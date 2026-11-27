@@ -211,6 +211,13 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - Statistics lead with the ECO code and opening name (Masters and Lichess), then the game count and the White, draw, and Black shares as text. The moves table has a Move column whose cells are buttons showing the move and named "Play {move}", then Games, "White / Draws / Black" as percentages in text above a thin decorative bar (maple, border, and dark wood colors; hidden from assistive technology), and Average rating for Masters and Lichess. Then the top games (Masters and Lichess) or "Your recent games here" with links to their Game Reviews (My games).
 - Every Lichess answer says when it was saved. A stale answer says in a warning-rule notice that Lichess could not be reached and gives the saved date. A rate limit names the wait in seconds and says that My games still works; both failures offer "Try again".
 
+## Game Review opening context
+
+- The Moves panel of a Game Review leads with an "Opening" block above the move list. It shows the ECO code in the technical typeface and the name from the bundled Lichess opening table for the shown position, or for the last named position before it with one muted line "Last named position: after {move}.". The start position reads "Starting position."; a later position before any named one reads "No named opening yet." It needs no network.
+- The block offers "Find where I left theory" as a secondary button, with one muted line saying that it asks the Lichess Masters database about the owner's first 15 moves and that answers are saved. Nothing is asked of Lichess until the owner presses it. While it runs, the button reads "Checking Masters games…" and is disabled.
+- The answer is a status region. It names the first own move that left Masters theory in the technical typeface and says how many Masters games had it ("Only 1", "No", or not among the 12 most played). When the position before it was already out of theory, one line names the opponent's move that left first. Then "Main Masters moves there" lists up to three moves with their game counts, and the actions "Show the position" (the position before the move, with focus on the board) and "Open in the explorer". A game that stayed in theory says so with the number of moves checked. A saved answer used because Lichess could not be reached is stated in a warning-rule line.
+- A failure is an alert in a warning-rule line with "Try again": a rate limit names the wait in seconds; an unreachable Lichess says so; both say that the opening name does not need Lichess.
+
 ## Components
 
 ### Buttons

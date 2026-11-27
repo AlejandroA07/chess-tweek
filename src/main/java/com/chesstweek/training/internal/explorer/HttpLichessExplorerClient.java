@@ -41,7 +41,7 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
 
     static final URI MASTERS_ENDPOINT = URI.create("https://explorer.lichess.org/masters");
     static final URI LICHESS_ENDPOINT = URI.create("https://explorer.lichess.org/lichess");
-    private static final int MOVES = 12;
+    private static final int MOVES = OpeningExplorer.LISTED_MOVES;
     private static final int MASTERS_TOP_GAMES = 15;
     private static final int LICHESS_TOP_GAMES = 4;
     private static final int MAX_RESPONSE_BYTES = 256 * 1024;

@@ -1,5 +1,6 @@
 package com.chesstweek.composition.web;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.dao.DataAccessException;
@@ -19,10 +20,15 @@ import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.shared.chess.OpeningTable;
 
 /** Reads one stored game and the newest analysis of one side for review. */
 @RestController
 public final class GameReviewController {
+
+    /** Transpositions can reach a named position a few plies later than its own line. */
+    private static final int OPENING_PLY_MARGIN = 10;
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GameReviews gameReviews;
@@ -92,10 +98,34 @@ public final class GameReviewController {
                 GameCatalogController.toCard(review.game(), summary),
                 review.initialFen(),
                 review.plies(),
+                openings(review),
                 review.phases(),
                 version(review.myMoves()),
                 version(review.opponentMoves()),
                 selected(review.selected()));
+    }
+
+    /**
+     * The positions the bundled Lichess opening table names, by position index (0 is the start).
+     * Only the first plies are looked up: a game cannot reach a named position much later than the
+     * table's deepest line.
+     */
+    static List<OpeningResponse> openings(GameReviews.GameReview review) {
+        List<GameReviews.Ply> plies = review.plies() == null ? List.of() : review.plies();
+        if (plies.isEmpty()) {
+            return List.of();
+        }
+        OpeningTable table = OpeningTable.bundled();
+        int last = Math.min(plies.size(), table.deepestPly() + OPENING_PLY_MARGIN);
+        var openings = new ArrayList<OpeningResponse>();
+        for (int index = 0; index <= last; index++) {
+            String fen = index == 0 ? review.initialFen() : plies.get(index - 1).fen();
+            int ply = index;
+            ExplorerPosition.parse(fen)
+                    .flatMap(table::at)
+                    .ifPresent(opening -> openings.add(new OpeningResponse(ply, opening.eco(), opening.name())));
+        }
+        return openings;
     }
 
     private static GameAnalysisSummaries.Version summaryVersion(GameReviews.VersionInfo info) {
@@ -131,10 +161,14 @@ public final class GameReviewController {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(new ReviewError(code));
     }
 
+    /** A named position: {@code ply} is its position index, 0 for the start. */
+    public record OpeningResponse(int ply, String eco, String name) {}
+
     public record ReviewResponse(
             GameCatalogController.GameCardResponse game,
             String initialFen,
             List<GameReviews.Ply> plies,
+            List<OpeningResponse> openings,
             GameReviews.Phases phases,
             VersionResponse myMoves,
             VersionResponse opponentMoves,

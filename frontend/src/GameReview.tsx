@@ -29,6 +29,7 @@ import {
 } from './reviewData'
 import { openingLabel } from './gameCatalog'
 import { useGameAnalysis } from './useGameAnalysis'
+import { GameReviewOpening } from './GameReviewOpening'
 
 type LoadState =
   | { kind: 'loading' }
@@ -148,6 +149,7 @@ export function GameReview({
         setFocusedPly(null)
       }}
       boardPanel={boardPanel}
+      onSessionFailure={onSessionFailure}
       analysisPanel={(
         <GameAnalysisPanel
           job={analysis.job === null || gameKey(jobGame(analysis.job)) === gameKey(review.game) ? analysis.job : null}
@@ -262,6 +264,7 @@ function ReviewWorkspace({
   onViewFinding,
   onSelectSide,
   boardPanel,
+  onSessionFailure,
   analysisPanel,
   analysisLocked,
   onAnalyze,
@@ -275,6 +278,7 @@ function ReviewWorkspace({
   onViewFinding: (move: JudgedMove) => void
   onSelectSide: (side: ReviewSide) => void
   boardPanel: RefObject<HTMLDivElement | null>
+  onSessionFailure: (failure: 'not_connected') => void
   analysisPanel: ReactNode
   analysisLocked: boolean
   onAnalyze: (perspective: AnalysisPerspective) => void
@@ -440,6 +444,19 @@ function ReviewWorkspace({
 
           <section className={styles.movesColumn} aria-label="Moves">
             <h2>Moves</h2>
+            <GameReviewOpening
+              key={gameKey(game)}
+              game={game}
+              initialFen={review.initialFen}
+              plies={plies}
+              openings={review.openings}
+              index={index}
+              onShowPosition={(next) => {
+                goTo(next)
+                boardPanel.current?.focus()
+              }}
+              onSessionFailure={onSessionFailure}
+            />
             <MoveList
               plies={plies}
               index={line === null ? index : -1}

@@ -54,7 +54,32 @@
   display: grid;
   gap: var(--space-1);
   margin: 0;
-  padding-left: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.mainMoves li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.moveButton {
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+  font-family: var(--font-technical);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.moveButton:hover {
+  background: var(--color-surface-subtle);
 }
 
 .actions {
@@ -100,6 +125,7 @@
 }
 
 .secondaryButton:focus-visible,
+.moveButton:focus-visible,
 .link:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;

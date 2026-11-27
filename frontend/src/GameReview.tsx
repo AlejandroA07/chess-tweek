@@ -29,7 +29,7 @@ import {
 } from './reviewData'
 import { openingLabel } from './gameCatalog'
 import { useGameAnalysis } from './useGameAnalysis'
-import { GameReviewOpening } from './GameReviewOpening'
+import { GameReviewOpening, type BoardMark } from './GameReviewOpening'
 
 type LoadState =
   | { kind: 'loading' }
@@ -284,6 +284,9 @@ function ReviewWorkspace({
   onAnalyze: (perspective: AnalysisPerspective) => void
 }) {
   const [lineView, setLineView] = useState<LineView | null>(null)
+  // A position shown from the opening panel, with one move marked and one arrow.
+  const [mark, setMark] = useState<BoardMark | null>(null)
+  const [theoryPly, setTheoryPly] = useState<number | null>(null)
   const { game, plies, selected } = review
   const baseOrientation: BoardOrientation = selected?.analyzedColor ?? game.ownerColor
   const orientation: BoardOrientation = flipped
@@ -297,7 +300,8 @@ function ReviewWorkspace({
   const focused = focusedPly === null ? null : judgedByPly.get(focusedPly) ?? null
   const lineFinding = lineView === null ? null : judgedByPly.get(lineView.ply) ?? null
   const line = lineView !== null && lineFinding !== null ? resolveLine(lineView, lineFinding, plies) : null
-  const showingFinding = line === null && focused !== null && index === focused.ply
+  const showingMark = line === null && mark !== null && index === mark.index
+  const showingFinding = line === null && !showingMark && focused !== null && index === focused.ply
 
   const lastPly = index === 0 ? null : plies[index - 1]
   let fen = index === 0 ? review.initialFen : plies[index - 1].fen
@@ -312,12 +316,17 @@ function ReviewWorkspace({
     positionText = step === 0
       ? `Engine line, not played in the game: starts from the position ${line.view.source === 'best' ? 'before' : 'after'} ${moveLabel(line.finding.ply, line.finding.san)}.`
       : `Engine line, not played in the game: ${formatVariation(line.firstPly, line.line.pvSan.slice(0, step))}.`
+  } else if (showingMark && mark) {
+    highlight = mark.highlight
+    arrow = mark.arrow
+    positionText = mark.caption
   } else if (showingFinding && focused) {
     positionText = `Position after your ${SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>].toLowerCase()} ${moveLabel(focused.ply, focused.san)}. Best was ${moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}.`
   }
 
   const goTo = (next: number) => {
     setLineView(null)
+    setMark(null)
     onIndexChange(Math.max(0, Math.min(plies.length, next)))
   }
   const stepTo = (next: number) => {
@@ -446,15 +455,15 @@ function ReviewWorkspace({
             <h2>Moves</h2>
             <GameReviewOpening
               key={gameKey(game)}
-              game={game}
-              initialFen={review.initialFen}
-              plies={plies}
-              openings={review.openings}
+              review={review}
               index={index}
-              onShowPosition={(next) => {
-                goTo(next)
+              onShowOnBoard={(next) => {
+                setLineView(null)
+                onIndexChange(next.index)
+                setMark(next)
                 boardPanel.current?.focus()
               }}
+              onLeftTheory={setTheoryPly}
               onSessionFailure={onSessionFailure}
             />
             <MoveList
@@ -462,6 +471,7 @@ function ReviewWorkspace({
               index={line === null ? index : -1}
               judgedByPly={judgedByPly}
               phases={review.phases}
+              theoryPly={theoryPly}
               onSelect={goTo}
             />
           </section>
@@ -752,12 +762,15 @@ function MoveList({
   index,
   judgedByPly,
   phases,
+  theoryPly,
   onSelect,
 }: {
   plies: Review['plies']
   index: number
   judgedByPly: Map<number, JudgedMove>
   phases: Review['phases']
+  /** The move that left Masters theory, once the owner has asked. */
+  theoryPly: number | null
   onSelect: (index: number) => void
 }) {
   const rows: { number: number; white?: Review['plies'][number]; black?: Review['plies'][number] }[] = []
@@ -780,14 +793,16 @@ function MoveList({
     if (ply === undefined) return <span className={styles.moveEmpty} />
     const judged = judgedByPly.get(ply.ply)
     const severity = judged && judged.label !== 'none' ? judged.label : null
+    const leftTheory = ply.ply === theoryPly
     return (
       <button
         type="button"
         className={styles.moveButton}
         aria-current={index === ply.ply ? 'step' : undefined}
         data-severity={severity ?? undefined}
+        data-left-theory={leftTheory || undefined}
         onClick={() => onSelect(ply.ply)}
-        aria-label={`${moveLabel(ply.ply, ply.san)}${severity ? `, ${SEVERITY_TEXT[severity]}` : ''}`}
+        aria-label={`${moveLabel(ply.ply, ply.san)}${severity ? `, ${SEVERITY_TEXT[severity]}` : ''}${leftTheory ? ', left Masters theory' : ''}`}
       >
         {ply.san}
         {severity && <span className={styles.symbol} aria-hidden="true">{SEVERITY_SYMBOL[severity]}</span>}
@@ -800,8 +815,10 @@ function MoveList({
       {rows.map((row) => {
         const firstPly = row.white?.ply ?? row.black?.ply ?? 0
         const phaseStart = phaseStartsAt(firstPly) ?? (row.black ? phaseStartsAt(row.black.ply) : null)
+        const theoryHere = theoryPly !== null && (row.white?.ply === theoryPly || row.black?.ply === theoryPly)
         return (
           <li key={row.number} className={styles.moveRow}>
+            {theoryHere && <span className={styles.phaseMarker}>Left theory</span>}
             {phaseStart && <span className={styles.phaseMarker}>{phaseStart}</span>}
             <span className={styles.moveNumber}>{row.number}.</span>
             {cell(row.white)}

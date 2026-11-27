@@ -273,20 +273,22 @@ export function openingAt(openings: readonly NamedOpening[], index: number): Nam
 export type MainMove = { uci: string; san: string; games: number }
 
 export type LeftTheory =
-  | { status: 'in_theory'; checkedMoves: number; stale: boolean }
+  | { status: 'in_theory'; checkedPlies: number; stale: boolean }
   | {
       status: 'left_theory'
-      checkedMoves: number
+      checkedPlies: number
       stale: boolean
       move: {
         ply: number
+        color: 'white' | 'black'
+        /** True when the owner played the move that left theory, false for the opponent. */
+        byOwner: boolean
         san: string
         uci: string
         fenBefore: string
         /** Null when the move is not among the moves Lichess listed (only the most played). */
         playedGames: number | null
         positionGames: number
-        opponentLeftFirst: boolean
         mainMoves: MainMove[]
       }
     }
@@ -304,7 +306,7 @@ export class LeftTheoryRequestError extends Error {
   }
 }
 
-/** Asks the server where the owner left Masters theory; it asks Lichess Masters at most 15 times. */
+/** Asks the server for the first move, by either side, that left Masters theory (at most 30 Masters requests). */
 export async function requestLeftTheory(game: GameRef, plyCount: number): Promise<LeftTheory> {
   if (!isGameRef(game.source, game.id)) throw new LeftTheoryRequestError({ kind: 'unavailable' })
   const response = await fetch(`${gameApiPath(game)}/left-theory`, {
@@ -336,23 +338,25 @@ export async function requestLeftTheory(game: GameRef, plyCount: number): Promis
 }
 
 export function parseLeftTheory(value: unknown, plyCount: number): LeftTheory {
-  if (!isRecord(value) || !isInteger(value.checkedMoves, 0, 15) || typeof value.stale !== 'boolean') {
+  if (!isRecord(value) || !isInteger(value.checkedPlies, 0, 30) || typeof value.stale !== 'boolean') {
     throw new Error('Invalid left theory')
   }
   if (value.status === 'in_theory' && value.move === null) {
-    return { status: 'in_theory', checkedMoves: value.checkedMoves, stale: value.stale }
+    return { status: 'in_theory', checkedPlies: value.checkedPlies, stale: value.stale }
   }
   const move = value.move
   if (
     value.status !== 'left_theory' ||
     !isRecord(move) ||
     !isInteger(move.ply, 1, plyCount) ||
+    !isInteger(move.ply, 1, value.checkedPlies) ||
+    move.color !== (move.ply % 2 === 1 ? 'white' : 'black') ||
+    typeof move.byOwner !== 'boolean' ||
     !isText(move.san, 10) ||
     !isUci(move.uci) ||
     !isFen(move.fenBefore) ||
     !(move.playedGames === null || isInteger(move.playedGames, 0, Number.MAX_SAFE_INTEGER)) ||
     !isInteger(move.positionGames, 0, Number.MAX_SAFE_INTEGER) ||
-    typeof move.opponentLeftFirst !== 'boolean' ||
     !Array.isArray(move.mainMoves) ||
     move.mainMoves.length > 3
   ) {
@@ -366,16 +370,17 @@ export function parseLeftTheory(value: unknown, plyCount: number): LeftTheory {
   })
   return {
     status: 'left_theory',
-    checkedMoves: value.checkedMoves,
+    checkedPlies: value.checkedPlies,
     stale: value.stale,
     move: {
       ply: move.ply,
+      color: move.color as 'white' | 'black',
+      byOwner: move.byOwner,
       san: move.san,
       uci: move.uci,
       fenBefore: move.fenBefore,
       playedGames: move.playedGames as number | null,
       positionGames: move.positionGames,
-      opponentLeftFirst: move.opponentLeftFirst,
       mainMoves,
     },
   }

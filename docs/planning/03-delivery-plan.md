@@ -151,17 +151,29 @@ The Themes page from Stage 7 Part 3b already lists these themes and plays puzzle
 **Branch:** `feature/opening-explorer` · **Needs:** Stage 5 and Stage 7 Part 2.
 
 - Move statistics for any position from Lichess Masters, Lichess by rating band and speed, and My games computed from stored games of both sites.
-- Opening context in Game Review (owner decision, 2026-11-22), kept simple: the named opening at each move from the free Lichess opening table (CC0, bundled as data), and the first own move that left known theory, using the Lichess rule of at most one Lichess Masters game, with the main moves at that point.
+- Opening context in Game Review (owner decision, 2026-11-22), kept simple: the named opening at each move from the free Lichess opening table (CC0, bundled as data), and the first move that left known theory (by either side since 2026-11-27, see the decisions below), using the Lichess rule of at most one Lichess Masters game, with the main moves at that point.
 - The purpose of an opening or line is authored text, not engine output.
 
 Decisions (owner, 2026-11-26):
 
 - **Starter notes:** the project ships short starter notes, written for this project, on the plans of the London System and the Caro-Kann Defense. The owner can edit them. No generated or copied text (Wikibooks is CC BY-SA and is not used).
 - **Explorer calls in Game Review:** only on an explicit owner action. The review opens offline with the opening name from the bundled table; a "find where I left theory" action makes the bounded, cached Masters requests.
-- **Left theory:** the Lichess rule only: the first own move with at most one Lichess Masters game, checked for at most the first 15 moves. There is no second check against rating-band games; the explorer page still shows Lichess statistics by rating band and speed.
+- **Left theory:** the Lichess rule only: a move with at most one Lichess Masters game. There is no second check against rating-band games. Changed by owner decision on 2026-11-27: the first such move by **either** side, checked for at most the first 15 moves of each side, so the review says when the opponent left theory first. The stored Stockfish analysis then judges that move and the owner's reply, and the board shows the move played with an arrow for a main Masters move or Stockfish's move.
 - **Opening table:** bundling the CC0 Lichess opening-name table as data is approved. No code dependency is added, and no LLM is used.
 - **Parts:** Part 1 is the backend: the server-side explorer proxy with its cache, failure handling, and My games statistics from stored games of both sites. Part 2 is the explorer page and the starter notes. Part 3 is the opening context in Game Review.
 - Acceptance: the Lichess token never reaches the browser; upstream failure and 429 leave My games usable; responses are cached.
+
+Decisions (owner, 2026-11-27), after the first live use of Part 3:
+
+- **Part 4, "Study this variation":** a page opened from where theory ended, to understand the variation deeply. It holds:
+  - the main line: the most played Masters moves until theory ends, then Stockfish for a few moves, playable on the board;
+  - 10 Masters games of the variation to step through. Downloading the full moves of Masters games from Lichess is approved, saved after the first time;
+  - studies: public Lichess studies added by link, attached to the positions they cover, and the Wikibooks "Chess Opening Theory" page for the line or the nearest one before it. Both are fetched when asked, shown with their author and a link, saved only in the local database, and never committed to the repository. This replaces the 2026-11-26 rule that Wikibooks is not used. A starter list of good public studies for the London System and the Caro-Kann Defense is researched and proposed to the owner;
+  - two puzzle packages of the variation, Opening and Middlegame, rated 1800–2199, with the guided-course quality gates, hardest first, remembering the owner's place like pattern ladders, and counting in the Training Lists;
+  - the owner's notes at the position.
+- **Strong players only:** the study page never shows games of lower-rated players, and the explorer's Lichess default becomes the strongest rating group.
+- **No measured plan statistics and no AI explanations** for now (counts of castling sides, pawn breaks, or puzzle themes were rejected as not instructive).
+- **Part 5:** play against Stockfish from any position, with strength levels.
 
 ### Stage 11 — Repertoire builder
 
@@ -522,16 +534,18 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10 Part 3, the opening context in Game Review, is implemented on `feature/game-review-opening-context` and awaits review (`docs/dev/2026-11-27-game-review-opening-context.md`). The review names the opening at each move from the bundled CC0 Lichess opening table, offline, and "Find where I left theory" asks Lichess Masters, only on request, for at most the owner's first 15 moves.
+- Stage 10 Part 3, the opening context in Game Review, is implemented on `feature/game-review-opening-context` and awaits review (`docs/dev/2026-11-27-game-review-opening-context.md`). The review names the opening at each move from the bundled CC0 Lichess opening table, offline. "Find where theory ended" asks Lichess Masters, only on request, for at most the first 15 moves of each side. After the owner's first live use on 2026-11-27, it names the first move by either side that left theory, judges it and the owner's reply with the stored Stockfish analysis, and shows them on the board.
+- Stage 10 Part 4, "Study this variation", and Part 5, play against Stockfish, follow (owner decisions, 2026-11-27, recorded under Stage 10).
 - Stages 11 to 13 follow in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
 **Next immediate action (2026-11-27):**
 
-1. Review and merge Stage 10 Part 3 (`feature/game-review-opening-context`). Live check: open a reviewed London or Caro-Kann game and step through the first moves to see the opening names, then use "Find where I left theory" and check the move it names, the main Masters moves, "Show the position", and "Open in the explorer". Stage 10 is then complete.
-2. Live check of Part 2, still open: open Openings, open the London setup note, and check that Masters, Lichess (Rapid 1600–1999), and My games show statistics; edit, hide, and restore a starter note; add a note to another position and find it in the notes list. Read the 10 starter notes and correct anything that does not match how you play these openings.
-3. Owner checks still open:
+1. Review and merge Stage 10 Part 3 (`feature/game-review-opening-context`). Live check: open the game against pradeep4091 again and use "Find where theory ended". It should say that your opponent left theory with 5… Ne4, give Stockfish's verdict on it and on your 6. Nbd2, and mark 5… Ne4 in the move list. "Show on the board", "Show your reply", and the main-move buttons should mark the move and draw the arrows. Then try a game where you left theory yourself.
+2. Then Stage 10 Part 4, starting with the researched list of Lichess studies for the owner to approve.
+3. Live check of Part 2, still open: open Openings, open the London setup note, and check that Masters, Lichess (Rapid 1600–1999), and My games show statistics; edit, hide, and restore a starter note; add a note to another position and find it in the notes list. Read the 10 starter notes and correct anything that does not match how you play these openings.
+4. Owner checks still open:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.
    - Part 3c: the automatic next round in the merged app, and the Mastered view once a puzzle reaches Mastered.

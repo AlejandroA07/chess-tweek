@@ -1,7 +1,6 @@
 package com.chesstweek.composition.web;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Function;
 
 import com.chesstweek.gamereview.GameReviews;
@@ -9,13 +8,14 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningExplorer;
 
 /**
- * Finds the first own move that left known theory, by the Lichess rule: the first of the owner's
- * first {@value #MAX_OWN_MOVES} moves with at most one Lichess Masters game. Each position is asked
- * once, in game order, and the search stops at the first such move or the first failed answer.
+ * Finds the first move of the game, by either side, that left known theory: by the Lichess rule, a
+ * move with at most one Lichess Masters game. Only the first {@value #MAX_PLIES} plies (15 moves
+ * each) are checked. Each position is asked once, in game order, and the search stops at the first
+ * such move or the first failed answer.
  */
 final class LeftTheory {
 
-    static final int MAX_OWN_MOVES = 15;
+    static final int MAX_PLIES = 30;
     /** A move played in at most this many Masters games has left theory. */
     static final long MAX_GAMES_OUT_OF_THEORY = 1;
     static final int MAIN_MOVES = 3;
@@ -24,24 +24,24 @@ final class LeftTheory {
 
     sealed interface Outcome {}
 
-    /** Every checked own move was played in at least two Masters games. */
-    record StayedInTheory(int checkedMoves, boolean stale) implements Outcome {}
+    /** Every checked move was played in at least two Masters games. */
+    record StayedInTheory(int checkedPlies, boolean stale) implements Outcome {}
 
     /**
      * {@code playedGames} is null when the move is not among the moves the explorer listed, which
-     * are only the most played ones. {@code opponentLeftFirst} is true when the position before the
-     * move already had at most one Masters game, so the opponent's previous move left theory.
+     * are only the most played ones. {@code positionGames} counts the Masters games that reached the
+     * position before the move, and {@code mainMoves} are the most played Masters moves there.
      */
     record Left(
             int ply,
+            String color,
             String san,
             String uci,
             String fenBefore,
             Long playedGames,
             long positionGames,
-            boolean opponentLeftFirst,
             List<MainMove> mainMoves,
-            int checkedMoves,
+            int checkedPlies,
             boolean stale) implements Outcome {
 
         Left {
@@ -54,20 +54,15 @@ final class LeftTheory {
     /** A Masters answer that was not a success; the search stopped there. */
     record Failed(OpeningExplorer.Answer answer) implements Outcome {}
 
-    /** {@code ownerColor} is "white" or "black"; {@code masters} answers one position. */
+    /** {@code masters} answers one position. */
     static Outcome search(
-            String ownerColor,
             String initialFen,
             List<GameReviews.Ply> plies,
             Function<ExplorerPosition, OpeningExplorer.Answer> masters) {
-        Objects.requireNonNull(ownerColor);
         int checked = 0;
         boolean stale = false;
         for (GameReviews.Ply ply : plies) {
-            if (!ownerColor.equals(ply.color())) {
-                continue;
-            }
-            if (checked == MAX_OWN_MOVES) {
+            if (checked == MAX_PLIES) {
                 break;
             }
             String fenBefore = ply.ply() == 1 ? initialFen : plies.get(ply.ply() - 2).fen();
@@ -82,19 +77,19 @@ final class LeftTheory {
             stale |= statistics.stale();
             Long played = playedGames(statistics.moves(), ply);
             if (played == null || played <= MAX_GAMES_OUT_OF_THEORY) {
-                long positionGames = games(statistics.results());
                 return new Left(
                         ply.ply(),
+                        ply.color(),
                         ply.san(),
                         ply.uci(),
                         before.fen(),
                         played,
-                        positionGames,
-                        ply.ply() > 1 && positionGames <= MAX_GAMES_OUT_OF_THEORY,
+                        games(statistics.results()),
                         statistics.moves().stream()
                                 .filter(move -> games(move.results()) > 0)
                                 .limit(MAIN_MOVES)
-                                .map(move -> new MainMove(move.uci(), move.san(), games(move.results())))
+                                .map(move -> new MainMove(standardUci(move.uci(), move.san()), move.san(),
+                                        games(move.results())))
                                 .toList(),
                         checked,
                         stale);
@@ -119,6 +114,16 @@ final class LeftTheory {
     /** Lichess may write castling as the king taking its rook, so SAN decides when UCI differs. */
     private static boolean sameMove(OpeningExplorer.NextMove move, GameReviews.Ply ply) {
         return move.uci().equals(ply.uci()) || bareSan(move.san()).equals(bareSan(ply.san()));
+    }
+
+    /** Castling as the king's own two-square move, so the board can draw its arrow. */
+    static String standardUci(String uci, String san) {
+        String bare = bareSan(san);
+        if (!bare.equals("O-O") && !bare.equals("O-O-O")) {
+            return uci;
+        }
+        char rank = uci.charAt(1);
+        return "e" + rank + (bare.equals("O-O") ? "g" : "c") + rank;
     }
 
     private static String bareSan(String san) {

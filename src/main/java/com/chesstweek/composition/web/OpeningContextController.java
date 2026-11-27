@@ -22,9 +22,9 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.OpeningExplorer;
 
 /**
- * The opening context of a stored game that needs Lichess: where the owner left Masters theory.
- * It runs only on an explicit owner action, so it is a same-origin POST; each position is asked
- * through the cached explorer, at most {@value LeftTheory#MAX_OWN_MOVES} times.
+ * The opening context of a stored game that needs Lichess: the first move, by either side, that
+ * left Masters theory. It runs only on an explicit owner action, so it is a same-origin POST; each
+ * position is asked through the cached explorer, at most {@value LeftTheory#MAX_PLIES} times.
  */
 @RestController
 public final class OpeningContextController {
@@ -89,7 +89,6 @@ public final class OpeningContextController {
         LeftTheory.Outcome outcome;
         try {
             outcome = LeftTheory.search(
-                    review.game().ownerColor().value(),
                     review.initialFen(),
                     review.plies(),
                     position -> authorization.useAccessToken(token -> openingExplorer.masters(token, position)));
@@ -98,11 +97,12 @@ public final class OpeningContextController {
         }
         return switch (outcome) {
             case LeftTheory.StayedInTheory stayed -> ok(new LeftTheoryResponse(
-                    "in_theory", stayed.checkedMoves(), stayed.stale(), null));
+                    "in_theory", stayed.checkedPlies(), stayed.stale(), null));
             case LeftTheory.Left left -> ok(new LeftTheoryResponse(
-                    "left_theory", left.checkedMoves(), left.stale(), new LeftMoveResponse(
-                            left.ply(), left.san(), left.uci(), left.fenBefore(), left.playedGames(),
-                            left.positionGames(), left.opponentLeftFirst(),
+                    "left_theory", left.checkedPlies(), left.stale(), new LeftMoveResponse(
+                            left.ply(), left.color(), left.color().equals(review.game().ownerColor().value()),
+                            left.san(), left.uci(), left.fenBefore(), left.playedGames(),
+                            left.positionGames(),
                             left.mainMoves().stream()
                                     .map(move -> new MainMoveResponse(move.uci(), move.san(), move.games()))
                                     .toList())));
@@ -132,16 +132,18 @@ public final class OpeningContextController {
     }
 
     /** {@code status} is "left_theory" (with {@code move}) or "in_theory" (without). */
-    public record LeftTheoryResponse(String status, int checkedMoves, boolean stale, LeftMoveResponse move) {}
+    public record LeftTheoryResponse(String status, int checkedPlies, boolean stale, LeftMoveResponse move) {}
 
+    /** {@code byOwner} is true when the owner played the move that left theory. */
     public record LeftMoveResponse(
             int ply,
+            String color,
+            boolean byOwner,
             String san,
             String uci,
             String fenBefore,
             Long playedGames,
             long positionGames,
-            boolean opponentLeftFirst,
             List<MainMoveResponse> mainMoves) {}
 
     public record MainMoveResponse(String uci, String san, long games) {}

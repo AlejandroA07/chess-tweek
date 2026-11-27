@@ -41,6 +41,8 @@ class OpeningContextControllerTest {
     private final List<String> explorerCalls = new ArrayList<>();
     private GameReviews.GameReview review = GameReviewControllerTest.reviewOf("e2e4", "c7c6", "f2f3", "d7d5");
     private RuntimeException reviewFailure;
+    /** Positions where the played move has a single Masters game, besides f3. */
+    private final java.util.Map<String, String> overrides = new java.util.HashMap<>();
     private OpeningExplorer.Answer failure;
 
     @Test
@@ -49,22 +51,38 @@ class OpeningContextControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.status").value("left_theory"))
-                .andExpect(jsonPath("$.checkedMoves").value(2))
+                .andExpect(jsonPath("$.checkedPlies").value(3))
                 .andExpect(jsonPath("$.stale").value(false))
                 .andExpect(jsonPath("$.move.ply").value(3))
+                .andExpect(jsonPath("$.move.color").value("white"))
+                .andExpect(jsonPath("$.move.byOwner").value(true))
                 .andExpect(jsonPath("$.move.san").value("f3"))
                 .andExpect(jsonPath("$.move.uci").value("f2f3"))
                 .andExpect(jsonPath("$.move.fenBefore").value(review.plies().get(1).fen()))
                 .andExpect(jsonPath("$.move.playedGames").value(1))
                 .andExpect(jsonPath("$.move.positionGames").value(901))
-                .andExpect(jsonPath("$.move.opponentLeftFirst").value(false))
                 .andExpect(jsonPath("$.move.mainMoves[0].san").value("d4"))
                 .andExpect(jsonPath("$.move.mainMoves[0].games").value(900))
                 .andExpect(content().string(not(containsString("liu_token"))));
 
         assertThat(reviews).containsExactly("owner-id lichess:game0001 null");
         assertThat(explorerCalls).containsExactly(
-                "liu_token " + review.initialFen(), "liu_token " + review.plies().get(1).fen());
+                "liu_token " + review.initialFen(),
+                "liu_token " + review.plies().get(0).fen(),
+                "liu_token " + review.plies().get(1).fen());
+    }
+
+    @Test
+    void saysWhenTheOpponentLeftTheory() throws Exception {
+        review = GameReviewControllerTest.reviewOf("e2e4", "f7f6", "d2d4");
+        overrides.put(review.plies().get(0).fen(), "f7f6");
+
+        mvc(connected()).perform(request())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.move.ply").value(2))
+                .andExpect(jsonPath("$.move.color").value("black"))
+                .andExpect(jsonPath("$.move.byOwner").value(false))
+                .andExpect(jsonPath("$.move.playedGames").value(1));
     }
 
     @Test
@@ -74,7 +92,7 @@ class OpeningContextControllerTest {
         mvc(connected()).perform(request())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("in_theory"))
-                .andExpect(jsonPath("$.checkedMoves").value(2))
+                .andExpect(jsonPath("$.checkedPlies").value(3))
                 .andExpect(jsonPath("$.move").isEmpty());
     }
 
@@ -202,7 +220,8 @@ class OpeningContextControllerTest {
                 moves.add(new NextMove("d2d4", "d4", 2450, new Results(900, 0, 0), null));
                 if (!played.equals("d2d4")) {
                     moves.add(new NextMove(played, played, 2400,
-                            new Results(played.equals("f2f3") ? 1 : 100, 0, 0), null));
+                            new Results(played.equals("f2f3") || played.equals(overrides.get(position.fen())) ? 1 : 100, 0, 0),
+                            null));
                 }
                 long total = moves.stream().mapToLong(move -> move.results().white()).sum();
                 return Answer.success(new Statistics(null, new Results(total, 0, 0), moves, List.of(), FETCHED, false));

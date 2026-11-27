@@ -173,7 +173,7 @@ Decisions (owner, 2026-11-27), after the first live use of Part 3:
   - the owner's notes at the position.
 - **Strong players only:** the study page never shows games of lower-rated players, and the explorer's Lichess default becomes the strongest rating group.
 - **No measured plan statistics and no AI explanations** for now (counts of castling sides, pawn breaks, or puzzle themes were rejected as not instructive).
-- **Part 5:** play against Stockfish from any position, with strength levels.
+- **Part 5, an interactive playthrough with Stockfish (owner clarification, 2026-11-27):** not play for its own sake. From any position (where theory ended, a Masters game, the end of the main line), the owner plays moves on a board with the evaluation bar updated after every move. After each owner move, Stockfish judges it with the Game Review labels within about a second. When it was not the best move, an arrow shows the better move, with "Take back and play it" and "Keep my move". Back and forward step through everything played, and a move from an earlier position starts a branch, so nothing is lost. "Why" comes only from Stockfish's lines and the proven tactic and observation rules: the engine's answer to the owner's move and the line after the better move. Inside Masters theory the other side plays the most common Masters move, afterwards Stockfish's best move, and a switch lets the owner move both sides. There are no strength levels. Stockfish is shared with game analysis, and the board says when it is waiting for an analysis.
 
 ### Stage 11 — Repertoire builder
 
@@ -535,7 +535,7 @@ Acceptance:
 ### Not yet delivered
 
 - Stage 10 Part 3, the opening context in Game Review, is implemented on `feature/game-review-opening-context` and awaits review (`docs/dev/2026-11-27-game-review-opening-context.md`). The review names the opening at each move from the bundled CC0 Lichess opening table, offline. "Find where theory ended" asks Lichess Masters, only on request, for at most the first 15 moves of each side. After the owner's first live use on 2026-11-27, it names the first move by either side that left theory, judges it and the owner's reply with the stored Stockfish analysis, and shows them on the board.
-- Stage 10 Part 4, "Study this variation", and Part 5, play against Stockfish, follow (owner decisions, 2026-11-27, recorded under Stage 10).
+- Stage 10 Part 4, "Study this variation", and Part 5, the interactive playthrough with Stockfish, follow (owner decisions, 2026-11-27, recorded under Stage 10).
 - Stages 11 to 13 follow in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.

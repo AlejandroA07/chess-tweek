@@ -4,6 +4,8 @@ Researched on 2026-11-29 for the owner's report of rushing, overlooking the oppo
 
 **Status:** Research and a proposal for discussion. This does not approve implementation, change Training List rules, or schedule work. The current stopping point remains in `03-delivery-plan.md`.
 
+**Later owner clarification and decision (2026-11-29):** The immediate goal is repeated reasoning and familiarity with the questions, without clock pressure. The owner selected three untimed modes under Training: Guided Reasoning, Puzzle Loop, and Guided Game. The selected design is in `12-thinking-practice.md`, scheduled after the opening work in `03-delivery-plan.md`. The timing discussion below is research context and an earlier proposal, not a requirement for that feature; none of its modes has a speed target.
+
 ## Main finding
 
 There is a reasonable evidence base for trying short, explicit reasoning practice, then reducing help and checking performance without prompts. There is no study here that establishes an optimal every-move checklist for a roughly 1300 rapid player, proves that this particular app drill will become automatic, or promises a rating gain. The recommendation below combines narrow chess experiments, experiments in other learning tasks, and identified coaching advice; those kinds of evidence should not be treated as interchangeable.

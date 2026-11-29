@@ -128,7 +128,7 @@ Decisions (owner, 2026-11-26):
 - **Quality gates:** as for the guided course. Rating deviation at most 90, popularity at least 80, at least 200 plays.
 - **Real puzzles only:** every puzzle comes from the imported, already verified corpus. Positions are not generated or altered.
 - **Training state:** attempts update the same Puzzle Training List state as every other puzzle, so misses reach Repetition as usual. Ladders reference shared Puzzles and never copy them.
-- **Build-up:** training the set-up before a pattern is not part of this stage (owner decision, 2026-11-26). The ideas below stay for later, alongside the thinking-habit trainer.
+- **Build-up:** training the set-up before a pattern is not part of this stage (owner decision, 2026-11-26). The ideas below stay for later; Thinking Practice is separately scheduled as Stage 10B.
 - **Jump (Part 2, owner request, 2026-11-26):** in a package, go to any puzzle number, or to the last 20 or last 10 puzzles when the package has more than that.
 - **Fast ladder (Part 2, owner request, 2026-11-26):** a card first on each ladder page. Each start draws a new random set: one puzzle of the pattern from each 200-point step (below 800, 800–999, up to 2000–2199), then, in random order, one puzzle of the pattern that also carries each other pattern Theme (a "combination", for example Advanced pawn with Capture the defender), rated 2000–2199 or, when there is none, as near to it as possible. A combination that never occurs is left out. Mastered puzzles are skipped.
 
@@ -175,9 +175,21 @@ Decisions (owner, 2026-11-27), after the first live use of Part 3:
 - **No measured plan statistics and no AI explanations** for now (counts of castling sides, pawn breaks, or puzzle themes were rejected as not instructive).
 - **Part 5, an interactive playthrough with Stockfish (owner clarification, 2026-11-27):** not play for its own sake. From any position (where theory ended, a Masters game, the end of the main line), the owner plays moves on a board with the evaluation bar updated after every move. After each owner move, Stockfish judges it with the Game Review labels within about a second. When it was not the best move, an arrow shows the better move, with "Take back and play it" and "Keep my move". Back and forward step through everything played, and a move from an earlier position starts a branch, so nothing is lost. "Why" comes only from Stockfish's lines and the proven tactic and observation rules: the engine's answer to the owner's move and the line after the better move. The other side always moves by itself: inside Masters theory it plays the most common Masters move, afterwards Stockfish's best move. The owner never has to move the other side (owner decision, 2026-11-27), so there is no switch for it. There are no strength levels. Stockfish is shared with game analysis, and the board says when it is waiting for an analysis.
 
+### Stage 10B — Thinking Practice
+
+**Needs:** Stage 10, including its interactive Stockfish playthrough. Owner decision, 2026-11-29: record now and implement after the current opening work. Scope and acceptance contract: `12-thinking-practice.md`; research: `11-thinking-process-practice-research.md`.
+
+Deliver three independently reviewed slices, each on its own `feature/<topic>` branch:
+
+1. **Guided Reasoning and the new view.** Add **Training → Thinking Practice**, alongside the existing Grandmaster Thinking Method. Deliver original worked examples, prediction with explanation, response-first feedback, and the choice of full questions, short cues, or no prompts. Reuse the legal board and canonical design. Validate the curated positions and reference lines; save practice separately from existing course progress and Puzzle Training Lists. Owner tries this mode before its experience informs the following slices.
+2. **Puzzle Loop.** Apply the same routine repeatedly to suitable Own Puzzles, library Puzzles, and ordinary positions, preserving provenance and reference identities. Show the preceding move; accept reasoning and a tentative candidate before the final move; provide supported reference feedback, exploration, and Next position. Repeat the routine after opponent replies in multi-move exercises. Never classify a source Puzzle or move its Training List state through this mode.
+3. **Guided Game.** An untimed game from the starting position, owner colour selection, the same questions before every owner move, and automatic local Stockfish replies. Reuse the shared engine/board capability from Stage 10; hide evaluations and suggestions until commitment, offer review and retry, and handle engine contention/failure without losing the position. Decide playing-strength controls and exact resume storage before this slice.
+
+All three modes are untimed. No speed target or mandatory delay is part of this feature. Explain that free-text answers are self-compared, and grade board answers only where validated evidence supports it. Each slice includes account isolation, same-origin write protection, answer withholding, illegal/stale/duplicate-action checks, keyboard and responsive use, manual exercise, and the complete verification gate. Do not promise habit formation or rating gains.
+
 ### Stage 11 — Repertoire builder
 
-**Branch:** `feature/repertoire-builder` · **Needs:** Stage 10.
+**Branch:** `feature/repertoire-builder` · **Needs:** Stage 10B.
 
 - White and Black repertoires starting with the London System and the Caro-Kann Defense; move tree, coverage target, next and biggest gap, transpositions, notes, PGN import and export.
 - Acceptance: imported PGN comments become notes; export round-trips; gaps match the coverage rule.
@@ -458,18 +470,16 @@ Acceptance:
 - A failed restore leaves the original database usable.
 - Compaction demonstrably reclaims deleted space.
 
-## Maybe later — Thinking-habit trainer
+## Maybe later — Additional thinking-course content
 
-**Needs:** Stage 8 for Own Puzzles, and preferably Stage 8B. Source: `10-thinking-habit-trainer-ideas.md` (owner request, 2026-11-23; not yet decided).
+The practice-view part of `10-thinking-habit-trainer-ideas.md` was selected on 2026-11-29 as Stage 10B above. Its proposed placement only inside the Grandmaster Thinking Method is superseded by a separate Thinking Practice view under Training. The existing course already includes "What's wrong with my opponent's move?"; its wording alone is not a missing feature.
 
-Consider:
+Still to consider separately:
 
 - Grandmaster Thinking Method content for three weaknesses: overlooking threats (partly covered by Module 1), misjudging positions (not covered), and finding plans (the Planned "Plans and Pawn Structures" module).
-- A new routine question, "What's wrong with my opponent's last move?", that looks for what the opponent's move weakened, beside the existing defensive "What did it attack or uncover?".
-- A habit drill that presents the routine's questions one at a time on a puzzle, asks for an answer to each, and only then accepts a move.
-- Running that drill over the owner's Own Puzzles from inside the Grandmaster Thinking Method.
+- Broader authored material on evaluation and planning beyond the small ordinary-position set needed for Thinking Practice.
 
-The open decisions, including how answers are checked without generated commentary, are listed in the source document.
+These course expansions are not prerequisites for the selected practice feature and are not scheduled.
 
 ## Maybe later — Game Review explanation extras
 
@@ -503,7 +513,7 @@ Acceptance:
 
 - `node scripts/verify.mjs`, CodeQL, dependency audit, secret scan, and workflow hardening are green.
 - No external or paid AI call exists.
-- No live-game or in-app-play capability exists.
+- No online play or external live-game assistance exists. Local Stockfish play follows the explicitly approved opening playthrough and Thinking Practice training contracts.
 - Every promised view and Admin control is manually exercised.
 
 ## Current stopping point
@@ -536,7 +546,8 @@ Acceptance:
 
 - Stage 10 Part 3, the opening context in Game Review, is implemented on `feature/game-review-opening-context` and awaits review (`docs/dev/2026-11-27-game-review-opening-context.md`). The review names the opening at each move from the bundled CC0 Lichess opening table, offline. "Find where theory ended" asks Lichess Masters, only on request, for at most the first 15 moves of each side. After the owner's first live use on 2026-11-27, it names the first move by either side that left theory, judges it and the owner's reply with the stored Stockfish analysis, and shows them on the board.
 - Stage 10 Part 4, "Study this variation", and Part 5, the interactive playthrough with Stockfish, follow (owner decisions, 2026-11-27, recorded under Stage 10).
-- Stages 11 to 13 follow in order.
+- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
+- Stages 11 to 13 follow Stage 10B in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
@@ -546,7 +557,7 @@ Where work stopped on 2026-11-29: Stage 10 Part 3 is complete on the local branc
 
 1. Optional quick recheck: in the game against pradeep4091, "Show your reply" should show 6. Nbd2 played, with an arrow from b1 to d2.
 2. Then push the branch, open the PR, and the owner merges.
-3. Then Stage 10 Part 4, "Study this variation", on a new `feature/<topic>` branch. Its first step is a researched list of good public Lichess studies for the London System and the Caro-Kann Defense, for the owner to approve. Part 5, the interactive playthrough, follows. Both are described under Stage 10, "Decisions (owner, 2026-11-27)".
+3. Then Stage 10 Part 4, "Study this variation", on a new `feature/<topic>` branch. Its first step is a researched list of good public Lichess studies for the London System and the Caro-Kann Defense, for the owner to approve. Part 5, the interactive playthrough, follows. Both are described under Stage 10, "Decisions (owner, 2026-11-27)". After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
 4. Owner checks still open:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.

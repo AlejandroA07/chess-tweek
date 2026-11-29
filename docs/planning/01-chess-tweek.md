@@ -22,7 +22,7 @@ The first success milestone is not the whole product. It is one verified vertica
 - macOS on Apple Silicon is the only supported platform.
 - One Lichess account is active at a time. All persisted records remain scoped by the Lichess account ID.
 - The owner plays games on Lichess and chess.com, not inside Chess Tweek. Owner decision, 2026-11-14: both sites are in scope.
-- There is no live-game monitoring, engine assistance, or Board API integration.
+- There is no external live-game monitoring or assistance, or Board API integration. Explicitly approved local Stockfish training experiences use the engine within Chess Tweek.
 - Expensive or destructive work is always manually initiated.
 - Work is delivered as small feature branches. The full gate and a real manual drive are required before handoff.
 
@@ -112,7 +112,7 @@ Failure behavior:
 
 ### Grandmaster Thinking Method guided course (owner decision, 2026-11-16)
 
-- Training is a first-class destination after Dashboard and a shortcut on Dashboard. It opens a standalone course dashboard titled **Grandmaster Thinking Method**.
+- Training is a first-class destination after Dashboard and a shortcut on Dashboard. The existing course dashboard is titled **Grandmaster Thinking Method**; Thinking Practice becomes a separate view under Training when delivered.
 - The course is independent, original Chess Tweek material inspired by GM Igor Smirnov's publicly described principles. It does not copy paid lessons, branded curriculum, prose, videos, screenshots, or exercises.
 - The first release teaches one repeatable move routine in four browseable lessons: read the last move, generate serious candidates, test the opponent's strongest reply, and make a final safety check.
 - Each lesson has original explanation, a recall checklist, and three original board exercises. The 12 exercise solutions remain server-side until a correct attempt or an explicit reveal.
@@ -121,13 +121,22 @@ Failure behavior:
 - Lessons show one active exercise board with adjacent teaching. Answered positions remain available for legal local exploration, keep a wheel-navigable move history, and do not turn exploratory continuations into course attempts.
 - Planning arrows stack and may start on occupied or empty squares. They accept straight, diagonal, and knight movement vectors without checking blockers; impossible vectors are rejected, and knight arrows use a right-angle path.
 
+### Thinking Practice (owner decision, 2026-11-29)
+
+- Add **Training → Thinking Practice**, alongside the existing course, with three modes delivered in order: **Guided Reasoning**, **Puzzle Loop**, and **Guided Game** against local Stockfish. Implement after the current opening work, as Stage 10B in `03-delivery-plan.md`.
+- Practise asking the questions and reasoning through concrete answers. All three modes are untimed, with no countdown or fast-solve threshold. The shared starting routine is Read, Choose, Test, Verify; the detailed experience and acceptance contract are in `12-thinking-practice.md`.
+- Guided Reasoning uses original worked examples, prediction with explanation, feedback, and optional reduced help. Puzzle Loop repeats the routine over suitable puzzles and ordinary positions. Guided Game reapplies it before each owner move while Stockfish plays the other side.
+- Keep evaluations and reference answers hidden until the relevant response is committed. Free-text reasoning is self-compared with supported reference explanations; engine move rankings do not automatically grade a thought process. No language-model service or new dependency is approved.
+- Thinking Practice has independent practice progress and does not change existing course completion or the normal-/Own-Puzzle Training Lists. It reuses canonical puzzle references and provenance without creating another puzzle library.
+- Preserve the existing course and its normal-Puzzle performance rules. The new practice mode is an explicit exception to the general Training Method classification rule below.
+
 ### Puzzle performance training (owner decisions, 2026-11-19)
 
 - An interactive board drawn with project styles. The owner moves pieces by click or drag. Course attempts are validated by the backend with the approved `chessgame` library; post-answer local exploration uses the shared board's local legality boundary and never records another attempt. No frontend chess dependency is added.
 - Every completed Puzzle attempt records Solve Time, Wrong Moves, hint use, and completion. The deterministic rules in `07-performance-training-lists.md` place the Puzzle in exactly one of Hard to Solve, Wrong Moves, Worth Repeating, Retiring, or Mastered.
 - The application maintains performance lists and counters, but it never assigns review dates or a due schedule. The owner chooses which list and when to practice it.
 - The normal Puzzle dashboard exposes Random, By Category, and Repetition over one canonical full-corpus Puzzle Library. Own Puzzles use the same performance rules in a completely separate dashboard, state, history, and selection pool.
-- A Training Method references the same canonical Puzzle and updates its normal-Puzzle performance state without merging that state with authored course progress.
+- A classifying Training Method such as the Grandmaster Thinking Method references the same canonical Puzzle and updates its normal-Puzzle performance state without merging that state with authored course progress. Untimed Thinking Practice references source puzzles without classifying them or changing Training Lists.
 - Hints keep the existing two levels: piece, then destination.
 - Solutions stay server-side until validation or an authorized hint.
 
@@ -167,7 +176,7 @@ Failure behavior:
 
 ### Stockfish analysis
 
-- Analysis happens only after a finished game is stored and the owner requests it.
+- Analysis of imported games happens only after a finished game is stored and the owner requests it. Separately, the approved opening playthrough and Thinking Practice Guided Game may analyze local practice positions after the owner starts those experiences.
 - Single-game analysis offers three perspectives: My moves, Opponent moves, or Both.
 - Bulk analysis accepts 2 through 20 games and always analyzes My moves only. Maybe later: the bulk queue, thermal-aware pausing, and low-heat mode below are postponed (owner decision, 2026-11-14).
 - Only one game is processed at a time.
@@ -413,7 +422,8 @@ Admin exposes every project operation that exists in v1:
 - [ ] **8. Own Puzzles** — deliver separate game-derived Puzzle storage, New/Discarded/Restore flows, source-game links, and an independent repetition dashboard using the same performance rules. Needs 7c.
 - [ ] **9. Pattern ladders** — train recognition of one mate or tactic pattern with real corpus puzzles, chosen by fixed rating package and played from the lowest rating to the highest, with resume. Replaces the curated collections (owner request, 2026-11-24; simplified 2026-11-26). Needs 7c.
 - [ ] **10. Opening explorer** — deliver Masters, Lichess by rating and speed, and My games move statistics. Needs 5 and 7b.
-- [ ] **11. Repertoire builder** — deliver London and Caro-Kann trees, coverage and gaps, notes, and PGN import/export. Needs 10.
+- [ ] **10B. Thinking Practice** — after the opening work, add the separate Training view and deliver Guided Reasoning, Puzzle Loop, then an untimed Guided Game against local Stockfish. Keep practice progress independent from Puzzle Training Lists. See `12-thinking-practice.md`. Needs 10.
+- [ ] **11. Repertoire builder** — deliver London and Caro-Kann trees, coverage and gaps, notes, and PGN import/export. Needs 10B.
 - [ ] **12. Repertoire trainer** — after separately deciding its progression rules, deliver drilling of repertoire moves with popularity-weighted replies and notes. Needs 11.
 - [ ] **13. Backup and hardening** — deliver a simple local backup and restore, then security, accessibility, visual QA, a real drive, and full verification. Needs all prior slices.
 

@@ -92,6 +92,7 @@ The first completed attempt classifies the Puzzle; it does not count as one of t
 - By Category can select any normal Puzzle except a Mastered Puzzle, including unclassified Puzzles and Puzzles already in an active repetition list. It never mixes in game-derived Own Puzzles.
 - Completing an already-classified Puzzle through By Category applies the rules of its current Training List. The entry point does not create a separate counter or classification history.
 - Completing a shared Puzzle through a Training Method such as Grandmaster Thinking Method updates the same normal-Puzzle performance state. Wrong Moves, hints, Solve Time, counters, and list movement use the global rules, while authored course and lesson completion remain separate.
+- The separately planned **Thinking Practice** modes are untimed process practice, not classifying Training Method attempts. They may reference normal or Own Puzzles but never change either Training List, its counters, or course completion. This explicit exception is recorded in `12-thinking-practice.md` (owner decision, 2026-11-29); it does not change the existing classifying methods' rules.
 
 ## Analysis and Own Puzzle creation
 

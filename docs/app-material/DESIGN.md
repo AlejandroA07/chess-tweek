@@ -220,6 +220,15 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - The move that left theory is underlined with a dashed warning-colored rule in the move list, its row starts with a "Left theory" marker, and its accessible name ends with "left Masters theory". A game that stayed in theory says so. A saved answer used because Lichess could not be reached is stated in a warning-rule line.
 - A failure is an alert in a warning-rule line with "Try again": a rate limit names the wait in seconds; an unreachable Lichess says so; both say that the opening name does not need Lichess.
 
+## Thinking Practice (planned, owner decision 2026-11-29)
+
+- Add **Thinking Practice** as a separate view under Training alongside the Grandmaster Thinking Method. Use the existing shell, tokens, typography, solid panels, and CSS Modules. Do not add another top-level navigation destination.
+- The view offers **Guided Reasoning**, **Puzzle Loop**, and **Guided Game**, in that teaching order. Each has a plain description and an explicit start/continue action. There are no speed badges, countdowns, streaks, or artificial unlocks.
+- Use one shared legal board as the primary workspace and an adjacent question panel, stacked below on narrow screens. Show the current Read, Choose, Test, or Verify question, a labelled short explanation field where relevant, the existing accessible annotations, Not sure, and an explicit continue/commit action. Keep a tentative candidate distinct from a committed move.
+- Show worked-example/reference explanations in a distinct teaching or review state. Keep engine scores, best-move arrows, theme clues, and reference answers hidden during independent reasoning, until the relevant answer is committed. Announce question and feedback changes accessibly, preserve drafts, and let the owner restore full questions from compact/no-prompt practice.
+- The Guided Game is an explicitly approved untimed local Stockfish training experience. It shares the board and engine work with the opening playthrough; it does not adopt the generated bot-selection/match design, external live-game assistance, online play, or a separate visual system. Keep the current board position visible during engine waiting and recoverable failure.
+- Detailed behaviour, feedback limits, and acceptance checks live in `docs/planning/12-thinking-practice.md`. These rules apply when the feature is implemented; delivery status remains solely in `docs/planning/03-delivery-plan.md`.
+
 ## Components
 
 ### Buttons
@@ -318,7 +327,7 @@ Skeletons must match the final layout. Errors must give a useful next action wit
 | Hero dashboard | Palette, checkerboard canvas, typography, shell proportions, card rhythm. | New Game, Play Bot, Go Pro, generic Coach, invented mastery scores, global search, chat bubble. |
 | Centered login | Warm surfaces, focused setup composition, wordmark treatment. | Email/password, forgot password, request access. Replace with Lichess connection and local readiness. |
 | Puzzle studio | Board/panel hierarchy, warm surface layering, section typography. | Invented global puzzle ratings, competitive scores, daily challenge, image-card category tiles. By Category follows the Puzzle training view rules above. |
-| Bot selection and match | Board material, notation hierarchy, control sizing. | All bot play, live analysis, clocks, resign, hints during a game, and live insights. |
+| Bot selection and match | Board material, notation hierarchy, control sizing. | Generated bot-selection/match UI, online play, clocks, and live insights. Explicitly approved local Stockfish training follows its own view contract. |
 | Physical chess-set photos | Palette and material inspiration only. | Do not ship the photographs as runtime assets. |
 
 Generated HTML, Tailwind classes, Material Symbols, external image URLs, and remote font links are not implementation dependencies. Stage 1 uses CSS Modules and design tokens and proposes any additional dependency before adding it.
@@ -329,7 +338,7 @@ Generated HTML, Tailwind classes, Material Symbols, external image URLs, and rem
 - Describe the product as a local-first macOS application.
 - All platform-specific copy and installation guidance targets macOS.
 - Do not invent a Chess Tweek rating or claim model-generated coaching.
-- Never imply live-game assistance, in-app play, cloud synchronization, subscription tiers, or puzzle-result submission to Lichess.
+- Never imply external live-game assistance, online play, cloud synchronization, subscription tiers, or puzzle-result submission to Lichess. Local Stockfish play is limited to explicitly approved training experiences such as the opening playthrough and Thinking Practice Guided Game; do not imply they are delivered before their implementation.
 - Use realistic chess data and include at least one intentionally long value in visual tests.
 
 ## Stage 1 implementation contract

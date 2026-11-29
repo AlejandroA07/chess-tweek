@@ -1,6 +1,6 @@
 # Thinking-habit trainer: owner ideas
 
-Recorded on 2026-11-23 from an owner request, to be decided later. Nothing here is scheduled. Before any of it is built, the chosen parts must be copied into `01-chess-tweek.md` and `03-delivery-plan.md`, and the open questions below must be closed.
+Historical ideas recorded on 2026-11-23. On 2026-11-29 the owner selected a separate **Thinking Practice** view under Training, with Guided Reasoning, Puzzle Loop, then an untimed Guided Game against Stockfish, to be implemented after the opening work. The selected scope is recorded in `12-thinking-practice.md`, `01-chess-tweek.md`, and `03-delivery-plan.md`; those decisions supersede the possible shape and open questions below where they conflict. Broader evaluation/planning course content remains for later. The dated app audit below is historical: the course now already includes "What's wrong with my opponent's move?".
 
 ## The owner's ideas
 

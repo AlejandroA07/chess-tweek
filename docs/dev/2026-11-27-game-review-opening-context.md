@@ -22,7 +22,7 @@ Stage 10 Part 3 adds the opening context to Game Review (`docs/planning/03-deliv
 
 - `theoryVerdict.ts` reads the verdicts from the stored analysis shown in the review, with no new engine work. A move of the analyzed side has its full verdict: label, whether it was the best move, and the best move. A move of the other side has the change in the owner's expected score, from the positions evaluated around the analyzed moves.
 - When the opponent left theory, the owner's reply is judged too. In the owner's game, My Moves shows that 5… Ne4 raised the owner's expected score and that 6. Nbd2 was Stockfish's best move.
-- "Show on the board", the main-move buttons, "Show Stockfish's move", and "Show your reply" show a game position with the played move's squares marked and one arrow, described in the board's label. Any navigation returns to the normal view. The move list marks the move that left theory.
+- "Show on the board", the main-move buttons, "Show Stockfish's move" show a game position with the played move's squares marked and one arrow, described in the board's label. Any navigation returns to the normal view. "Show your reply" shows the position after the owner's reply, with its squares marked and an arrow from where the piece moved to where it stands (owner request after the live check, 2026-11-29). When Stockfish preferred another reply, "Show Stockfish's reply" shows the position before it, with the played reply's squares marked and Stockfish's move as the arrow. The move list marks the move that left theory.
 
 ## Tests
 
@@ -30,7 +30,7 @@ Stage 10 Part 3 adds the opening context to Game Review (`docs/planning/03-deliv
 - `GameReviewControllerTest`: the named plies of a real Caro-Kann game, and no names for a game without moves.
 - `LeftTheoryTest`: the owner's real game where the opponent left theory with 5… Ne4, the owner leaving theory, every position asked once in order, the main moves with castling as the king's move, a move missing from a full list, castling written as the king taking its rook, the 30-ply limit, a short game, a failed answer stopping the search, and stale answers.
 - `OpeningContextControllerTest`: the answer without the token, the opponent leaving theory, a game that stayed in theory, same-origin POST only, validation before the session check, the session requirement, missing games, games without moves, read failures, and each Lichess failure code.
-- `GameReview.test.tsx`: the name at the shown move with no Lichess request; the opponent leaving theory with the expected-score change, the reply verdict, the move-list marker, and the marked squares and arrow on the board; the owner leaving theory with a blunder and Stockfish's move; no analysis, an unlisted move, and a saved answer; the rate-limit wait with Try again; an unreachable Lichess; a malformed answer; and the parsing rules.
+- `GameReview.test.tsx`: the name at the shown move with no Lichess request; the opponent leaving theory with the expected-score change, the reply verdict, the move-list marker, and the marked squares and arrow on the board; the reply shown played with its arrow; Stockfish's better reply; the owner leaving theory with a blunder and Stockfish's move; no analysis, an unlisted move, and a saved answer; the rate-limit wait with Try again; an unreachable Lichess; a malformed answer; and the parsing rules.
 
 ## Security checklist
 

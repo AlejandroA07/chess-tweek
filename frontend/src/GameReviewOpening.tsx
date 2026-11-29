@@ -171,15 +171,27 @@ function LeftTheoryResult({
     arrow: best.uci,
     caption: `${before} Arrow: ${best.san}, Stockfish's best move.`,
   })
+  // The position after the owner's reply, with the reply's squares marked and its arrow drawn.
   const showReply = () => {
     if (replyPly === null) return
     const reply = review.plies[replyPly - 1]
-    const better = replyVerdict?.kind === 'judged' && !replyVerdict.playedBest ? replyVerdict : null
+    onShowOnBoard({
+      index: replyPly,
+      highlight: reply.uci,
+      arrow: reply.uci,
+      caption: `After your reply ${label(replyPly)}. Marked squares and arrow: ${label(replyPly)}, played in the game.`,
+    })
+  }
+  const betterReply = replyVerdict?.kind === 'judged' && !replyVerdict.playedBest ? replyVerdict : null
+  // The position before the owner's reply, with the reply's squares marked and Stockfish's move as the arrow.
+  const showBetterReply = () => {
+    if (replyPly === null || betterReply === null) return
+    const replyText = label(replyPly)
     onShowOnBoard({
       index: replyPly - 1,
-      highlight: reply.uci,
-      arrow: better?.bestUci ?? null,
-      caption: `After ${moveText}. Marked squares: your reply ${label(replyPly)}.${better ? ` Arrow: ${better.bestSan}, Stockfish's best move.` : ''}`,
+      highlight: review.plies[replyPly - 1].uci,
+      arrow: betterReply.bestUci,
+      caption: `Before your reply ${replyText}. Marked squares: ${replyText}, played in the game. Arrow: ${betterReply.bestSan}, Stockfish's best reply.`,
     })
   }
   const stockfishBest = verdict?.kind === 'judged' && !verdict.playedBest
@@ -236,6 +248,11 @@ function LeftTheoryResult({
         {replyPly !== null && (
           <button type="button" className={styles.secondaryButton} onClick={showReply}>
             Show your reply
+          </button>
+        )}
+        {betterReply !== null && (
+          <button type="button" className={styles.secondaryButton} onClick={showBetterReply}>
+            Show Stockfish's reply
           </button>
         )}
         <a className={styles.link} href={explorerLink}>Open in the explorer</a>

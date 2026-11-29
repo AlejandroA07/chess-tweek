@@ -564,13 +564,51 @@ describe('Game review', () => {
     expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
     expect(screen.getByLabelText(/Board navigation/)).toHaveFocus()
 
+    // The reply is shown played: the knight stands on c6, with the move's squares and arrow.
+    expect(within(result).queryByRole('button', { name: "Show Stockfish's reply" })).not.toBeInTheDocument()
     fireEvent.click(within(result).getByRole('button', { name: 'Show your reply' }))
-    expect(screen.getByRole('img', { name: /After 2\. Bc4\. Marked squares: your reply 2… Nc6\./ })).toBeInTheDocument()
-    expect(screen.queryByTestId('best-move-arrow')).not.toBeInTheDocument()
+    expect(screen.getByRole('img', {
+      name: /After your reply 2… Nc6\. Marked squares and arrow: 2… Nc6, played in the game\./,
+    })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="b8"]')).toHaveAttribute('data-marked', 'true')
+    expect(container.querySelector('[data-square="c6"]')).toHaveAttribute('data-marked', 'true')
+    expect(container.querySelector('[data-square="c6"] [data-color="black"]')).toHaveTextContent('♞')
+    expect(container.querySelector('[data-square="b8"] [data-color]')).toBeNull()
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
 
     // Moving on returns to the normal view of the game.
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
-    expect(screen.getByRole('img', { name: /Position after 2… Nc6\./ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Position after 3\. Qh5\./ })).toBeInTheDocument()
+    expect(screen.queryByTestId('best-move-arrow')).not.toBeInTheDocument()
+  })
+
+  it('shows Stockfish reply when the owner reply was not its best move', async () => {
+    leftTheory = [json(200, {
+      status: 'left_theory',
+      checkedPlies: 5,
+      stale: false,
+      move: {
+        ply: 5, color: 'white', byOwner: false, san: 'Qh5', uci: 'd1h5', fenBefore: PLIES[3][3],
+        playedGames: 0, positionGames: 900, mainMoves: [],
+      },
+    })]
+    const { container } = render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    const result = await within(opening).findByRole('status')
+    expect(result).toHaveTextContent("Your reply 3… Nf6: a blunder. Stockfish's best move was Qe7.")
+
+    fireEvent.click(within(result).getByRole('button', { name: 'Show your reply' }))
+    expect(screen.getByRole('img', { name: /After your reply 3… Nf6\./ })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="f6"]')).toHaveAttribute('data-marked', 'true')
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
+
+    fireEvent.click(within(result).getByRole('button', { name: "Show Stockfish's reply" }))
+    expect(screen.getByRole('img', {
+      name: /Before your reply 3… Nf6\. Marked squares: 3… Nf6, played in the game\. Arrow: Qe7, Stockfish's best reply\./,
+    })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="g8"]')).toHaveAttribute('data-marked', 'true')
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
   })
 
   it('judges the owner leaving theory and shows the Stockfish move', async () => {

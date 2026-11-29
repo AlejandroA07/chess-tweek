@@ -752,3 +752,9 @@
 .boardPanel > [role='img']:last-child {
   max-width: none;
 }
+
+.moveButton[data-left-theory] {
+  text-decoration: underline dashed var(--color-warning);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}

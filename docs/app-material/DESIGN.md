@@ -211,6 +211,24 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - Statistics lead with the ECO code and opening name (Masters and Lichess), then the game count and the White, draw, and Black shares as text. The moves table has a Move column whose cells are buttons showing the move and named "Play {move}", then Games, "White / Draws / Black" as percentages in text above a thin decorative bar (maple, border, and dark wood colors; hidden from assistive technology), and Average rating for Masters and Lichess. Then the top games (Masters and Lichess) or "Your recent games here" with links to their Game Reviews (My games).
 - Every Lichess answer says when it was saved. A stale answer says in a warning-rule notice that Lichess could not be reached and gives the saved date. A rate limit names the wait in seconds and says that My games still works; both failures offer "Try again".
 
+## Game Review opening context
+
+- The Moves panel of a Game Review leads with an "Opening" block above the move list. It shows the ECO code in the technical typeface and the name from the bundled Lichess opening table for the shown position, or for the last named position before it with one muted line "Last named position: after {move}.". The start position reads "Starting position."; a later position before any named one reads "No named opening yet." It needs no network.
+- The block offers "Find where theory ended" as a secondary button, with one muted line saying that it asks the Lichess Masters database about the first 15 moves of both sides and that answers are saved. Nothing is asked of Lichess until the owner presses it. While it runs, the button reads "Checking Masters games…" and is disabled.
+- The answer is a status region. It leads with who left theory, "You" or "Your opponent", and the move in the technical typeface, and says how many Masters games had it ("Only 1", "No", or not among the 12 most played). The next lines give Stockfish's stored verdict on that move (the analyzed side's label and best move, or the change in the owner's expected score) and, when the opponent left theory, on the owner's reply. Without an analysis that can judge a move, the line says which analysis to run.
+- "Main Masters moves instead of {move}" lists up to three moves, each a button "Show {move} on the board" with its game count. The actions are "Show on the board", "Show Stockfish's move" when the analyzed move was not the best, "Show your reply" when the opponent left theory, "Show Stockfish's reply" when the owner's reply was not Stockfish's best move, and "Open in the explorer". Showing a move on the board moves focus to the board, marks the squares of the move played in the game, draws one arrow, and says both in the board's description and position line. For an alternative, the board shows the position before the played move and the arrow is the chosen alternative. "Show your reply" shows the position after the owner's reply, with the piece on its new square and the arrow along the reply itself. Any navigation returns to the normal game view.
+- The move that left theory is underlined with a dashed warning-colored rule in the move list, its row starts with a "Left theory" marker, and its accessible name ends with "left Masters theory". A game that stayed in theory says so. A saved answer used because Lichess could not be reached is stated in a warning-rule line.
+- A failure is an alert in a warning-rule line with "Try again": a rate limit names the wait in seconds; an unreachable Lichess says so; both say that the opening name does not need Lichess.
+
+## Thinking Practice (planned, owner decision 2026-11-29)
+
+- Add **Thinking Practice** as a separate view under Training alongside the Grandmaster Thinking Method. Use the existing shell, tokens, typography, solid panels, and CSS Modules. Do not add another top-level navigation destination.
+- The view offers **Guided Reasoning**, **Puzzle Loop**, and **Guided Game**, in that teaching order. Each has a plain description and an explicit start/continue action. There are no speed badges, countdowns, streaks, or artificial unlocks.
+- Use one shared legal board as the primary workspace and an adjacent question panel, stacked below on narrow screens. Show the current Read, Choose, Test, or Verify question, a labelled short explanation field where relevant, the existing accessible annotations, Not sure, and an explicit continue/commit action. Keep a tentative candidate distinct from a committed move.
+- Show worked-example/reference explanations in a distinct teaching or review state. Keep engine scores, best-move arrows, theme clues, and reference answers hidden during independent reasoning, until the relevant answer is committed. Announce question and feedback changes accessibly, preserve drafts, and let the owner restore full questions from compact/no-prompt practice.
+- The Guided Game is an explicitly approved untimed local Stockfish training experience. It shares the board and engine work with the opening playthrough; it does not adopt the generated bot-selection/match design, external live-game assistance, online play, or a separate visual system. Keep the current board position visible during engine waiting and recoverable failure.
+- Detailed behaviour, feedback limits, and acceptance checks live in `docs/planning/12-thinking-practice.md`. These rules apply when the feature is implemented; delivery status remains solely in `docs/planning/03-delivery-plan.md`.
+
 ## Components
 
 ### Buttons
@@ -309,7 +327,7 @@ Skeletons must match the final layout. Errors must give a useful next action wit
 | Hero dashboard | Palette, checkerboard canvas, typography, shell proportions, card rhythm. | New Game, Play Bot, Go Pro, generic Coach, invented mastery scores, global search, chat bubble. |
 | Centered login | Warm surfaces, focused setup composition, wordmark treatment. | Email/password, forgot password, request access. Replace with Lichess connection and local readiness. |
 | Puzzle studio | Board/panel hierarchy, warm surface layering, section typography. | Invented global puzzle ratings, competitive scores, daily challenge, image-card category tiles. By Category follows the Puzzle training view rules above. |
-| Bot selection and match | Board material, notation hierarchy, control sizing. | All bot play, live analysis, clocks, resign, hints during a game, and live insights. |
+| Bot selection and match | Board material, notation hierarchy, control sizing. | Generated bot-selection/match UI, online play, clocks, and live insights. Explicitly approved local Stockfish training follows its own view contract. |
 | Physical chess-set photos | Palette and material inspiration only. | Do not ship the photographs as runtime assets. |
 
 Generated HTML, Tailwind classes, Material Symbols, external image URLs, and remote font links are not implementation dependencies. Stage 1 uses CSS Modules and design tokens and proposes any additional dependency before adding it.
@@ -320,7 +338,7 @@ Generated HTML, Tailwind classes, Material Symbols, external image URLs, and rem
 - Describe the product as a local-first macOS application.
 - All platform-specific copy and installation guidance targets macOS.
 - Do not invent a Chess Tweek rating or claim model-generated coaching.
-- Never imply live-game assistance, in-app play, cloud synchronization, subscription tiers, or puzzle-result submission to Lichess.
+- Never imply external live-game assistance, online play, cloud synchronization, subscription tiers, or puzzle-result submission to Lichess. Local Stockfish play is limited to explicitly approved training experiences such as the opening playthrough and Thinking Practice Guided Game; do not imply they are delivered before their implementation.
 - Use realistic chess data and include at least one intentionally long value in visual tests.
 
 ## Stage 1 implementation contract

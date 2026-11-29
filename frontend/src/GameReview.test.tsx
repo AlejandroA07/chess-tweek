@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from './App'
 import { formatVariation, moveLabel } from './GameReview'
-import { parseReview } from './reviewData'
+import { openingAt, parseLeftTheory, parseReview } from './reviewData'
 
 const GAME_ID = 'game0001'
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -17,6 +17,16 @@ const PLIES = [
 ] as const
 
 type Review = ReturnType<typeof review>
+
+const OPENINGS = [
+  { ply: 1, eco: 'C20', name: "King's Pawn Game" },
+  { ply: 3, eco: 'C23', name: "Bishop's Opening" },
+]
+
+async function openingPanel() {
+  const heading = await screen.findByRole('heading', { level: 3, name: 'Opening' })
+  return heading.parentElement as HTMLElement
+}
 
 function card(analyzed: { my: boolean; opponent: boolean }, overrides: Record<string, unknown> = {}) {
   const version = (id: number) => ({
@@ -102,6 +112,7 @@ function review(options: { my?: boolean; opponent?: boolean } = {}) {
     game: card({ my, opponent }),
     initialFen: START,
     plies: PLIES.map(([color, san, uci, fen], index) => ({ ply: index + 1, color, san, uci, fen })),
+    openings: [] as { ply: number; eco: string; name: string }[],
     phases: { source: 'inferred', middlegameStart: 20, endgameStart: null },
     myMoves: my ? { id: 12, completedAt: '2026-11-14T12:02:00Z', currentProfile: true } : null,
     opponentMoves: opponent ? { id: 13, completedAt: '2026-11-14T12:03:00Z', currentProfile: true } : null,
@@ -157,8 +168,10 @@ describe('Game review', () => {
   let reviews: Record<string, { status: number; body: unknown }>
   let requests: { url: string; init?: RequestInit }[]
   let startResponse: { status: number; body: unknown }
+  let leftTheory: Response[]
 
   beforeEach(() => {
+    leftTheory = []
     window.history.replaceState(null, '', `/#/games/lichess/${GAME_ID}`)
     requests = []
     reviews = { '': { status: 200, body: review() } }
@@ -187,6 +200,10 @@ describe('Game review', () => {
       if (url === '/api/lichess/session') return json(200, connectedSession())
       if (url === '/api/analysis') return json(200, { job: null })
       if (url === `/api/games/lichess/${GAME_ID}/analyses`) return json(startResponse.status, startResponse.body)
+      if (url === `/api/games/lichess/${GAME_ID}/left-theory`) {
+        const next = leftTheory.shift()
+        if (next) return next
+      }
       const prefix = `/api/games/lichess/${GAME_ID}/review`
       if (url.startsWith(prefix)) {
         const response = reviews[url.slice(prefix.length)]
@@ -480,6 +497,206 @@ describe('Game review', () => {
     expect(screen.getByRole('button', { name: 'Analyze Both Sides' })).toBeEnabled()
   })
 
+  it('names the opening at the shown move from the bundled table without asking Lichess', async () => {
+    reviews[''] = { status: 200, body: { ...review(), openings: OPENINGS } }
+    render(<App />)
+    const opening = await openingPanel()
+    expect(within(opening).getByText('Starting position.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
+    expect(within(opening).getByText("King's Pawn Game")).toBeInTheDocument()
+    expect(within(opening).getByText('C20')).toBeInTheDocument()
+    expect(within(opening).queryByText(/Last named position/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '2… Nc6' }))
+    expect(within(opening).getByText("Bishop's Opening")).toBeInTheDocument()
+    expect(within(opening).getByText('Last named position: after 2. Bc4.')).toBeInTheDocument()
+    expect(within(opening).getByRole('button', { name: 'Find where theory ended' })).toBeEnabled()
+    expect(requests.some((request) => request.url.includes('left-theory') || request.url.includes('/api/explorer'))).toBe(false)
+  })
+
+  it('says when the opponent left theory, judges the reply, and shows both on the board', async () => {
+    reviews[''] = { status: 200, body: { ...review(), openings: OPENINGS } }
+    leftTheory = [json(200, {
+      status: 'left_theory',
+      checkedPlies: 3,
+      stale: false,
+      move: {
+        ply: 3,
+        color: 'white',
+        byOwner: false,
+        san: 'Bc4',
+        uci: 'f1c4',
+        fenBefore: PLIES[1][3],
+        playedGames: 0,
+        positionGames: 1800,
+        mainMoves: [
+          { uci: 'g1f3', san: 'Nf3', games: 1200 },
+          { uci: 'b1c3', san: 'Nc3', games: 1 },
+        ],
+      },
+    })]
+    const { container } = render(<App />)
+    const opening = await openingPanel()
+
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    const result = await within(opening).findByRole('status')
+    const request = requests.find((entry) => entry.url.endsWith('/left-theory'))
+    expect(request?.init?.method).toBe('POST')
+    expect(result).toHaveTextContent('Your opponent left Masters theory with 2. Bc4. No Masters game has this move there.')
+    // The owner's analysis (Black) cannot judge White's move, so the change in expected score is shown.
+    expect(result).toHaveTextContent('Stockfish: your expected score went from 50% to 50%.')
+    expect(result).toHaveTextContent("Your reply 2… Nc6: Stockfish's best move.")
+    expect(within(result).getByText('Main Masters moves instead of 2. Bc4')).toBeInTheDocument()
+    expect(within(result).getByRole('link', { name: 'Open in the explorer' }))
+      .toHaveAttribute('href', '#/openings/explore/line/e2e4,e7e5')
+
+    // The move list marks the move that left theory.
+    expect(screen.getByRole('button', { name: '2. Bc4, left Masters theory' })).toBeInTheDocument()
+    expect(screen.getByText('Left theory')).toBeInTheDocument()
+
+    fireEvent.click(within(result).getByRole('button', { name: 'Show Nc3 on the board' }))
+    expect(screen.getByRole('img', {
+      name: /Before 2\. Bc4\. Marked squares: 2\. Bc4, played in the game\. Arrow: Nc3, a main Masters move\./,
+    })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="f1"]')).toHaveAttribute('data-marked', 'true')
+    expect(container.querySelector('[data-square="c4"]')).toHaveAttribute('data-marked', 'true')
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Board navigation/)).toHaveFocus()
+
+    // The reply is shown played: the knight stands on c6, with the move's squares and arrow.
+    expect(within(result).queryByRole('button', { name: "Show Stockfish's reply" })).not.toBeInTheDocument()
+    fireEvent.click(within(result).getByRole('button', { name: 'Show your reply' }))
+    expect(screen.getByRole('img', {
+      name: /After your reply 2… Nc6\. Marked squares and arrow: 2… Nc6, played in the game\./,
+    })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="b8"]')).toHaveAttribute('data-marked', 'true')
+    expect(container.querySelector('[data-square="c6"]')).toHaveAttribute('data-marked', 'true')
+    expect(container.querySelector('[data-square="c6"] [data-color="black"]')).toHaveTextContent('♞')
+    expect(container.querySelector('[data-square="b8"] [data-color]')).toBeNull()
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
+
+    // Moving on returns to the normal view of the game.
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
+    expect(screen.getByRole('img', { name: /Position after 3\. Qh5\./ })).toBeInTheDocument()
+    expect(screen.queryByTestId('best-move-arrow')).not.toBeInTheDocument()
+  })
+
+  it('shows Stockfish reply when the owner reply was not its best move', async () => {
+    leftTheory = [json(200, {
+      status: 'left_theory',
+      checkedPlies: 5,
+      stale: false,
+      move: {
+        ply: 5, color: 'white', byOwner: false, san: 'Qh5', uci: 'd1h5', fenBefore: PLIES[3][3],
+        playedGames: 0, positionGames: 900, mainMoves: [],
+      },
+    })]
+    const { container } = render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    const result = await within(opening).findByRole('status')
+    expect(result).toHaveTextContent("Your reply 3… Nf6: a blunder. Stockfish's best move was Qe7.")
+
+    fireEvent.click(within(result).getByRole('button', { name: 'Show your reply' }))
+    expect(screen.getByRole('img', { name: /After your reply 3… Nf6\./ })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="f6"]')).toHaveAttribute('data-marked', 'true')
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
+
+    fireEvent.click(within(result).getByRole('button', { name: "Show Stockfish's reply" }))
+    expect(screen.getByRole('img', {
+      name: /Before your reply 3… Nf6\. Marked squares: 3… Nf6, played in the game\. Arrow: Qe7, Stockfish's best reply\./,
+    })).toBeInTheDocument()
+    expect(container.querySelector('[data-square="g8"]')).toHaveAttribute('data-marked', 'true')
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
+  })
+
+  it('judges the owner leaving theory and shows the Stockfish move', async () => {
+    leftTheory = [json(200, {
+      status: 'left_theory',
+      checkedPlies: 6,
+      stale: false,
+      move: {
+        ply: 6, color: 'black', byOwner: true, san: 'Nf6', uci: 'g8f6', fenBefore: PLIES[4][3],
+        playedGames: 1, positionGames: 40, mainMoves: [{ uci: 'g7g6', san: 'g6', games: 35 }],
+      },
+    })]
+    render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    const result = await within(opening).findByRole('status')
+
+    expect(result).toHaveTextContent('You left Masters theory with 3… Nf6. Only 1 Masters game has this move there.')
+    expect(result).toHaveTextContent('Stockfish: a blunder. Its best move was Qe7.')
+    expect(within(result).queryByRole('button', { name: 'Show your reply' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(result).getByRole('button', { name: "Show Stockfish's move" }))
+    expect(screen.getByRole('img', { name: /Before 3… Nf6\..*Arrow: Qe7, Stockfish's best move\./ })).toBeInTheDocument()
+    fireEvent.click(within(result).getByRole('button', { name: 'Show on the board' }))
+    expect(screen.getByRole('img', { name: /Arrow: g6, a main Masters move\./ })).toBeInTheDocument()
+  })
+
+  it('asks for an analysis when none can judge, and notes an unlisted move and a saved answer', async () => {
+    reviews[''] = { status: 200, body: review({ my: false }) }
+    leftTheory = [json(200, {
+      status: 'left_theory',
+      checkedPlies: 1,
+      stale: true,
+      move: {
+        ply: 1, color: 'white', byOwner: false, san: 'e4', uci: 'e2e4', fenBefore: START, playedGames: null,
+        positionGames: 0, mainMoves: [],
+      },
+    })]
+    render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    const result = await within(opening).findByRole('status')
+
+    expect(result).toHaveTextContent('It is not among the 12 most played Masters moves there.')
+    expect(result).toHaveTextContent("Analyze this game to see Stockfish's verdict on this move.")
+    expect(result).toHaveTextContent("Analyze My Moves to see Stockfish's verdict on your reply 1… e5.")
+    expect(result).toHaveTextContent('Some answers are saved copies, because Lichess could not be reached.')
+    expect(within(result).queryByText(/Main Masters moves/)).not.toBeInTheDocument()
+    expect(within(result).getByRole('link', { name: 'Open in the explorer' })).toHaveAttribute('href', '#/openings/explore')
+  })
+
+  it('names the Lichess wait after a rate limit, and retries on request', async () => {
+    leftTheory = [
+      {
+        ok: false,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '30' }),
+        json: async () => ({ error: 'lichess_rate_limited' }),
+      } as Response,
+      json(200, { status: 'in_theory', checkedPlies: 7, stale: false, move: null }),
+    ]
+    render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+
+    expect(await within(opening).findByRole('alert'))
+      .toHaveTextContent('Lichess is limiting explorer requests. Try again in 30 seconds. The opening name does not need Lichess.')
+    fireEvent.click(within(opening).getByRole('button', { name: 'Try again' }))
+    expect(await within(opening).findByRole('status'))
+      .toHaveTextContent('Every move of this game followed Masters theory: each was played in at least 2 Masters games.')
+    expect(requests.filter((entry) => entry.url.endsWith('/left-theory'))).toHaveLength(2)
+  })
+
+  it('reports Lichess Masters as unreachable and treats a malformed answer as unavailable', async () => {
+    leftTheory = [
+      json(503, { error: 'lichess_unavailable' }),
+      json(200, { status: 'left_theory', checkedPlies: 2, stale: false, move: { ply: 99 } }),
+    ]
+    render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    expect(await within(opening).findByRole('alert'))
+      .toHaveTextContent('Lichess Masters could not be reached. The opening name does not need Lichess.')
+
+    fireEvent.click(within(opening).getByRole('button', { name: 'Try again' }))
+    expect(await within(opening).findByText('Where theory ended could not be found. Try again.')).toBeInTheDocument()
+  })
+
   it('explains that catalog-only games have no moves to replay', async () => {
     reviews[''] = {
       status: 200,
@@ -564,6 +781,40 @@ describe('Review formatting and parsing', () => {
     expect(() => parseReview(badLine)).toThrow()
     const badFen = { ...review(), initialFen: '<script>' }
     expect(() => parseReview(badFen)).toThrow()
+  })
+
+  it('accepts named openings in game order and finds the one in force at a position', () => {
+    const parsed = parseReview({ ...review(), openings: OPENINGS })
+    expect(openingAt(parsed.openings, 0)).toBeNull()
+    expect(openingAt(parsed.openings, 2)?.name).toBe("King's Pawn Game")
+    expect(openingAt(parsed.openings, 7)?.name).toBe("Bishop's Opening")
+    const withoutOpenings: Record<string, unknown> = { ...review() }
+    delete withoutOpenings.openings
+    expect(() => parseReview(withoutOpenings)).toThrow()
+    expect(() => parseReview({ ...review(), openings: [OPENINGS[1], OPENINGS[0]] })).toThrow()
+    expect(() => parseReview({ ...review(), openings: [{ ply: 8, eco: 'C20', name: 'Past the end' }] })).toThrow()
+    expect(() => parseReview({ ...review(), openings: [{ ply: 1, eco: 'F00', name: 'Bad code' }] })).toThrow()
+    expect(() => parseReview({ ...review(), openings: [{ ply: 1, eco: 'C20', name: '' }] })).toThrow()
+  })
+
+  it('rejects malformed left-theory answers', () => {
+    const left = {
+      status: 'left_theory', checkedPlies: 4, stale: false,
+      move: {
+        ply: 4, color: 'black', byOwner: true, san: 'Nc6', uci: 'b8c6', fenBefore: START, playedGames: 0,
+        positionGames: 5, mainMoves: [],
+      },
+    }
+    expect(parseLeftTheory(left, 7).status).toBe('left_theory')
+    expect(() => parseLeftTheory(left, 3)).toThrow()
+    expect(() => parseLeftTheory({ ...left, checkedPlies: 31 }, 7)).toThrow()
+    expect(() => parseLeftTheory({ ...left, checkedPlies: 3 }, 7)).toThrow()
+    expect(() => parseLeftTheory({ ...left, move: { ...left.move, color: 'white' } }, 7)).toThrow()
+    expect(() => parseLeftTheory({ ...left, move: { ...left.move, byOwner: 'yes' } }, 7)).toThrow()
+    expect(() => parseLeftTheory({ ...left, move: { ...left.move, uci: 'O-O' } }, 7)).toThrow()
+    expect(() => parseLeftTheory({ ...left, move: { ...left.move, mainMoves: [{ uci: 'g8f6', san: 'Nf6', games: 0 }] } }, 7)).toThrow()
+    expect(() => parseLeftTheory({ status: 'in_theory', checkedPlies: 3, stale: false, move: left.move }, 7)).toThrow()
+    expect(parseLeftTheory({ status: 'in_theory', checkedPlies: 3, stale: false, move: null }, 7).status).toBe('in_theory')
   })
 
   it('accepts positional observations and an only move, and rejects malformed ones', () => {

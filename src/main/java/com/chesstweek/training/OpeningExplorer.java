@@ -14,6 +14,9 @@ import com.chesstweek.shared.chess.ExplorerPosition;
  */
 public interface OpeningExplorer {
 
+    /** The most moves one answer lists, most played first. */
+    int LISTED_MOVES = 12;
+
     /** Games played by titled masters over the board. */
     Answer masters(String accessToken, ExplorerPosition position);
 

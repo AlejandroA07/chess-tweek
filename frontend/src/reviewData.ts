@@ -149,10 +149,14 @@ export type SelectedSide = {
   moves: JudgedMove[]
 }
 
+/** A position the bundled Lichess opening table names; `ply` is its position index (0 is the start). */
+export type NamedOpening = { ply: number; eco: string; name: string }
+
 export type GameReview = {
   game: CatalogGame
   initialFen: string
   plies: Ply[]
+  openings: NamedOpening[]
   phases: Phases | null
   myMoves: ReviewVersion | null
   opponentMoves: ReviewVersion | null
@@ -173,6 +177,7 @@ export class ReviewRequestError extends Error {
 
 const MAX_PLIES = 1_200
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
+const ECO = /^[A-E][0-9]{2}$/
 const PHASES: readonly Phase[] = ['opening', 'middlegame', 'endgame']
 
 export async function requestReview(
@@ -212,12 +217,18 @@ async function safeErrorCode(response: Response) {
 
 /** Validates the whole response; any unexpected shape is rejected rather than partially shown. */
 export function parseReview(value: unknown): GameReview {
-  if (!isRecord(value) || !isFen(value.initialFen) || !Array.isArray(value.plies)) {
+  if (
+    !isRecord(value) ||
+    !isFen(value.initialFen) ||
+    !Array.isArray(value.plies) ||
+    !Array.isArray(value.openings)
+  ) {
     throw new Error('Invalid review')
   }
   const game = parseGame(value.game)
   if (value.plies.length > MAX_PLIES) throw new Error('Invalid review')
   const plies = value.plies.map((ply, index) => parsePly(ply, index))
+  const openings = parseOpenings(value.openings, plies.length)
   const phases = value.phases === null ? null : parsePhases(value.phases)
   const selected = value.selected === null ? null : parseSelected(value.selected, plies.length)
   const myMoves = parseVersion(value.myMoves)
@@ -228,7 +239,151 @@ export function parseReview(value: unknown): GameReview {
   ) {
     throw new Error('Invalid review')
   }
-  return { game, initialFen: value.initialFen, plies, phases, myMoves, opponentMoves, selected }
+  return { game, initialFen: value.initialFen, plies, openings, phases, myMoves, opponentMoves, selected }
+}
+
+/** Named positions in strictly increasing position order, each within the game. */
+function parseOpenings(value: unknown[], plyCount: number): NamedOpening[] {
+  let previous = -1
+  return value.map((opening) => {
+    if (
+      !isRecord(opening) ||
+      !isInteger(opening.ply, previous + 1, plyCount) ||
+      typeof opening.eco !== 'string' ||
+      !ECO.test(opening.eco) ||
+      !isText(opening.name, 160)
+    ) {
+      throw new Error('Invalid review')
+    }
+    previous = opening.ply
+    return { ply: opening.ply, eco: opening.eco, name: opening.name }
+  })
+}
+
+/** The opening named at position `index` or most recently before it, or null before any name. */
+export function openingAt(openings: readonly NamedOpening[], index: number): NamedOpening | null {
+  let current: NamedOpening | null = null
+  for (const opening of openings) {
+    if (opening.ply > index) break
+    current = opening
+  }
+  return current
+}
+
+export type MainMove = { uci: string; san: string; games: number }
+
+export type LeftTheory =
+  | { status: 'in_theory'; checkedPlies: number; stale: boolean }
+  | {
+      status: 'left_theory'
+      checkedPlies: number
+      stale: boolean
+      move: {
+        ply: number
+        color: 'white' | 'black'
+        /** True when the owner played the move that left theory, false for the opponent. */
+        byOwner: boolean
+        san: string
+        uci: string
+        fenBefore: string
+        /** Null when the move is not among the moves Lichess listed (only the most played). */
+        playedGames: number | null
+        positionGames: number
+        mainMoves: MainMove[]
+      }
+    }
+
+export type LeftTheoryFailure =
+  | { kind: 'not_connected' }
+  | { kind: 'session_unavailable' }
+  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | { kind: 'lichess_unavailable' }
+  | { kind: 'unavailable' }
+
+export class LeftTheoryRequestError extends Error {
+  constructor(readonly failure: LeftTheoryFailure) {
+    super(failure.kind)
+  }
+}
+
+/** Asks the server for the first move, by either side, that left Masters theory (at most 30 Masters requests). */
+export async function requestLeftTheory(game: GameRef, plyCount: number): Promise<LeftTheory> {
+  if (!isGameRef(game.source, game.id)) throw new LeftTheoryRequestError({ kind: 'unavailable' })
+  const response = await fetch(`${gameApiPath(game)}/left-theory`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    const error = await safeErrorCode(response)
+    if (response.status === 401 || error === 'not_connected') throw new LeftTheoryRequestError({ kind: 'not_connected' })
+    if (error === 'session_unavailable') throw new LeftTheoryRequestError({ kind: 'session_unavailable' })
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('Retry-After'))
+      throw new LeftTheoryRequestError({
+        kind: 'rate_limited',
+        retryAfterSeconds: Number.isInteger(seconds) && seconds > 0 && seconds <= 86_400 ? seconds : 60,
+      })
+    }
+    if (error === 'lichess_unavailable' || error === 'invalid_lichess_response' || error === 'lichess_explorer_refused') {
+      throw new LeftTheoryRequestError({ kind: 'lichess_unavailable' })
+    }
+    throw new LeftTheoryRequestError({ kind: 'unavailable' })
+  }
+  try {
+    return parseLeftTheory(await response.json() as unknown, plyCount)
+  } catch {
+    throw new LeftTheoryRequestError({ kind: 'unavailable' })
+  }
+}
+
+export function parseLeftTheory(value: unknown, plyCount: number): LeftTheory {
+  if (!isRecord(value) || !isInteger(value.checkedPlies, 0, 30) || typeof value.stale !== 'boolean') {
+    throw new Error('Invalid left theory')
+  }
+  if (value.status === 'in_theory' && value.move === null) {
+    return { status: 'in_theory', checkedPlies: value.checkedPlies, stale: value.stale }
+  }
+  const move = value.move
+  if (
+    value.status !== 'left_theory' ||
+    !isRecord(move) ||
+    !isInteger(move.ply, 1, plyCount) ||
+    !isInteger(move.ply, 1, value.checkedPlies) ||
+    move.color !== (move.ply % 2 === 1 ? 'white' : 'black') ||
+    typeof move.byOwner !== 'boolean' ||
+    !isText(move.san, 10) ||
+    !isUci(move.uci) ||
+    !isFen(move.fenBefore) ||
+    !(move.playedGames === null || isInteger(move.playedGames, 0, Number.MAX_SAFE_INTEGER)) ||
+    !isInteger(move.positionGames, 0, Number.MAX_SAFE_INTEGER) ||
+    !Array.isArray(move.mainMoves) ||
+    move.mainMoves.length > 3
+  ) {
+    throw new Error('Invalid left theory')
+  }
+  const mainMoves = move.mainMoves.map((main: unknown) => {
+    if (!isRecord(main) || !isUci(main.uci) || !isText(main.san, 10) || !isInteger(main.games, 1, Number.MAX_SAFE_INTEGER)) {
+      throw new Error('Invalid left theory')
+    }
+    return { uci: main.uci, san: main.san, games: main.games }
+  })
+  return {
+    status: 'left_theory',
+    checkedPlies: value.checkedPlies,
+    stale: value.stale,
+    move: {
+      ply: move.ply,
+      color: move.color as 'white' | 'black',
+      byOwner: move.byOwner,
+      san: move.san,
+      uci: move.uci,
+      fenBefore: move.fenBefore,
+      playedGames: move.playedGames as number | null,
+      positionGames: move.positionGames,
+      mainMoves,
+    },
+  }
 }
 
 function parsePly(value: unknown, index: number): Ply {

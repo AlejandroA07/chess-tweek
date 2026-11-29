@@ -1,0 +1,77 @@
+# Thinking Practice
+
+## Owner decisions (2026-11-29)
+
+- Add a separate view under **Training**, named **Thinking Practice**, alongside the existing Grandmaster Thinking Method course.
+- Provide several ways to practise the same thinking routine so the owner can try them all. Deliver **Guided Reasoning** first, based on the learning research; then **Puzzle Loop**; then **Guided Game** against local Stockfish.
+- The immediate purpose is familiarity with the questions and repeated, concrete reasoning. All three modes are untimed. Do not make speed, a countdown, or a fast-solve threshold part of this feature.
+- Record the feature now and implement it after the current opening work. The ordered slices and delivery status live in `03-delivery-plan.md`.
+
+This selects the practice feature from `10-thinking-habit-trainer-ideas.md`, informed by `11-thinking-process-practice-research.md`. It does not approve every earlier suggestion, a new course on positional judgement/planning, or a claim of automatic habits or rating improvement.
+
+## Shared practice experience
+
+One board remains visible with the current question beside it, or below it on narrow screens. The player can inspect the position, draw arrows, give a short explanation, and revise their answer. Provide an explicit **Not sure** response. No minimum waiting time or required paragraph length measures the quality of thinking.
+
+The starting routine groups the existing course's ideas into four steps:
+
+1. **Read:** What changed after the opponent's move? Am I in check? What did the move attack, uncover, stop defending, or make possible? What happens if I ignore it? There may be no immediate threat or exploitable error.
+2. **Choose:** What useful move should I consider, and why? Answer urgent threats; consider checks, captures, threats, and improving moves as appropriate. Do not require an arbitrary number of candidates.
+3. **Test:** After my intended move, what is the opponent's most dangerous reply, and how would I answer it? Continue analysis if the resulting position is still tactically unsettled. A candidate is tentative and can be changed.
+4. **Verify:** Is the destination safe? What becomes undefended, and which lines open when my piece moves? Recheck if I change my intended move, then commit it.
+
+Keep the wording consistent across the modes. The detailed questions are initially visible; later the player may choose short cues or try without prompts and restore help at any time. There are no mandatory unlocks. The routine's wording can be refined after the owner tries the first mode.
+
+Distinguish the submitted reasoning, the move played, and assistance used. A correct move alone does not demonstrate that the routine was applied; advancing through question screens does not demonstrate a correct answer.
+
+## Mode 1 — Guided Reasoning
+
+This is the research-based starting mode: worked examples, prediction with explanation, feedback, and progressively less help. The cited studies support testing those learning techniques; they do not prove this particular app experience.
+
+- Begin with an original worked example that shows the opponent's last move and explains the relevant board relationships and a candidate/reply line.
+- Follow with a related exercise where part of the reasoning is missing. Ask the player to predict a move or reply and explain why, before revealing the reference answer.
+- Let the player complete the whole routine on another position with full questions, then optionally with short cues or no prompts.
+- Give feedback after each committed teaching response. In an independent check, withhold the reference answer until the whole response is committed. Record which kind of exercise it was so assisted and independent results are distinguishable.
+- Allow **Review example**, **Try another position**, and returning to more help. Completion records practice, not mastery or a rating prediction.
+
+Use a small, curated set of legal positions with original explanations and provenance. Include a threat, an opportunity, a tempting unsafe candidate, and an ordinary position without a tactical win. Determine the exact initial set and accepted board answers during this slice; validate every reference line before shipping it.
+
+## Mode 2 — Puzzle Loop
+
+- A session repeatedly presents a position, plays or shows the opponent's preceding move, and asks the shared questions before accepting the player's final move.
+- Permit repeated practice over Own Puzzles and suitable shared Lichess Puzzles, keeping their provenance and source identities. Ordinary authored or completed-game positions should also be included so every decision does not announce a winning tactic. Initial selection controls and pool size are implementation details to settle with the first content set.
+- Hide theme names, error severity, engine scores, solution arrows, and evaluative prompts before the response. A source identifier need not reveal the exercise's answer.
+- After the reasoning and move are committed, show the supported reference explanation and line, allow local exploration, and offer **Next position**. Reapply the questions at each owner decision in a multi-move exercise.
+- Use a session order without immediate accidental repeats; explicit **Try again** remains available. Leaving early never creates a successful completion.
+- An empty Own Puzzle pool gives a useful next action or another available source rather than blocking the entire feature.
+
+The loop is process practice. It must not invoke the classifying Puzzle attempt flow merely to check a move. Keep its records separate from the existing normal- and Own-Puzzle Training Lists; thinking, hints, and reference-answer review do not change their counters or categories.
+
+## Mode 3 — Guided Game
+
+- Play an untimed local game against Stockfish with the same routine before every owner move. The engine plays the other side automatically; after its reply, restart at **Read**.
+- A game from the standard starting position is required. If the owner has White, adapt the first Read prompt to the initial position rather than inventing an opponent's previous move. Starting from a selected practice position can be added by reusing the Puzzle Loop context.
+- Let the player select their colour. Use the existing local engine and board capabilities, preferably shared with the opening playthrough delivered before this feature. Do not create a second engine installation or bypass its shared resource control.
+- Keep engine evaluations, suggested moves, and arrows hidden while the player reasons. After committing a move, allow review of the engine's response and alternatives before continuing. The player may retain their move or retry from the reviewed position; retries must not be presented as an untouched game.
+- Stockfish continues from any legal owner move. A legal alternative to the top engine move is not an illegal move or automatically a failed thinking response.
+- Support stopping the session and reaching normal game-ending states. Missing, busy, canceled, or failed engine work gives a recoverable state without losing the current position or applying a stale reply twice.
+- Engine playing-strength controls and exact session-resume storage are not yet decided. They must be specified before this slice, using the owner's experience of the first two modes; neither is needed to deliver those earlier modes.
+
+This is training against a local engine. It does not connect to an ongoing Lichess/chess.com game or require online playing permissions. The opening playthrough may expose evaluations immediately under its own contract; Thinking Practice withholds them until the owner commits the decision.
+
+## Feedback and evidence limits
+
+Use original authored explanations for curated examples and only chess facts established by validated lines or deterministic rules elsewhere. Free-text reasoning is initially self-compared with a reference, not automatically graded. Label that comparison as the player's own assessment. No language-model service or new dependency is approved.
+
+A stored top engine line does not establish every current threat, every acceptable candidate, or the strongest reply to an arbitrary proposed move. An `allowed` tactic after an error does not by itself prove an immediate threat existed before the error. Do not generate comprehensive feedback from those fields alone. New candidate analysis belongs in the shared engine capability, with bounded work and honest unavailable/uncertain states.
+
+The first useful observations are concrete recognition of a changed attack, a relevant predicted reply, the need for help, and independent performance on a new position. Keep self-ratings separate from objectively checked answers. No invented overall thinking score, streak, or promised habit-formation date is required.
+
+## Implementation and acceptance contract
+
+- Use `docs/app-material/DESIGN.md`, the existing design tokens and CSS Modules, and the shared legal chessboard. Keep the existing course accessible and its completion/progress intact.
+- Keep practice progress account-scoped and durable where saved. Starting/mutating sessions and accessing private Own Puzzle evidence require the existing authorized account and same-origin protections. Validate identifiers, answer bounds, board positions and submitted moves server-side; clients cannot set the account or supply executable engine commands.
+- Keep unrevealed reference answers server-side. Cross-account reads/writes, missing authorization, illegal moves, forged step transitions, duplicate submissions, and stale engine results need denied-path tests before the relevant slice is complete.
+- Cover click, keyboard, drag, and accessible annotation paths. Preserve drafts while navigating within a decision, announce question/feedback changes, and provide focused loading, empty, connection, and engine-error states.
+- Verify that practice does not mutate either Puzzle Training List or existing course progress, and that a displayed or remembered reference answer is not recorded as independent success.
+- Manually exercise each delivered mode, including its relevant recoverable states, and run `node scripts/verify.mjs` before committing. Use a separate `feature/<topic>` branch per independently reviewed slice.

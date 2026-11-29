@@ -16,6 +16,8 @@ import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.shared.chess.ExplorerLine;
+import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -48,6 +50,7 @@ class GameReviewControllerTest {
                 .andExpect(jsonPath("$.game.analysis.myMoves.blunders").value(2))
                 .andExpect(jsonPath("$.initialFen").value("start-fen"))
                 .andExpect(jsonPath("$.plies[0].san").value("e4"))
+                .andExpect(jsonPath("$.openings.length()").value(0))
                 .andExpect(jsonPath("$.phases.source").value("inferred"))
                 .andExpect(jsonPath("$.myMoves.completedAt").value("2026-11-14T12:00:00Z"))
                 .andExpect(jsonPath("$.opponentMoves").isEmpty())
@@ -69,6 +72,32 @@ class GameReviewControllerTest {
                 .andExpect(content().string(not(containsString("e4 e5"))));
 
         assertThat(requests).containsExactly("owner-id lichess:game0001 OPPONENT_MOVES");
+    }
+
+    @Test
+    void namesTheOpeningAtEachNamedPositionFromTheBundledTable() throws Exception {
+        review = reviewOf("e2e4", "c7c6", "d2d4", "d7d5", "e4e5", "c8f5", "h2h4", "h7h5", "a2a3", "a7a6");
+
+        mockMvc(connected()).perform(get("/api/games/lichess/game0001/review").cookie(SESSION))
+                .andExpect(status().isOk())
+                // Plies 1-5 and 7 are named; 6 and 8-10 are not, and the last name carries on in the UI.
+                .andExpect(jsonPath("$.openings[*].ply").value(org.hamcrest.Matchers.contains(1, 2, 3, 4, 5, 7)))
+                .andExpect(jsonPath("$.openings[0].eco").value("B00"))
+                .andExpect(jsonPath("$.openings[0].name").value("King's Pawn Game"))
+                .andExpect(jsonPath("$.openings[1].name").value("Caro-Kann Defense"))
+                .andExpect(jsonPath("$.openings[4].eco").value("B12"))
+                .andExpect(jsonPath("$.openings[4].name").value("Caro-Kann Defense: Advance Variation"))
+                .andExpect(jsonPath("$.openings[5].name")
+                        .value("Caro-Kann Defense: Advance Variation, Tal Variation"));
+    }
+
+    @Test
+    void namesNoOpeningForAGameWithoutMoves() throws Exception {
+        review = new GameReviews.GameReview(game(), null, List.of(), null, null, null, null);
+
+        mockMvc(connected()).perform(get("/api/games/lichess/game0001/review").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openings.length()").value(0));
     }
 
     @Test
@@ -179,7 +208,22 @@ class GameReviewControllerTest {
                         List.of(new GameReviews.PositionEvaluation(0, 1_050, 20, null)), List.of(move)));
     }
 
-    private static CatalogGame game() {
+    /** A review of a real line from the standard start, with no analysis. */
+    static GameReviews.GameReview reviewOf(String... moves) {
+        ExplorerPosition start = ExplorerPosition.parse(
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").orElseThrow();
+        List<ExplorerLine.Step> steps = ExplorerLine.play(start, List.of(moves)).orElseThrow().steps();
+        var plies = new ArrayList<GameReviews.Ply>();
+        for (int index = 0; index < steps.size(); index++) {
+            ExplorerLine.Step step = steps.get(index);
+            plies.add(new GameReviews.Ply(
+                    index + 1, index % 2 == 0 ? "white" : "black", step.san(), step.uci(), step.position().fen()));
+        }
+        return new GameReviews.GameReview(
+                game(), start.fen(), plies, new GameReviews.Phases("inferred", 20, null), null, null, null);
+    }
+
+    static CatalogGame game() {
         return new CatalogGame(
                 GameRef.lichess("game0001"),
                 Instant.parse("2026-11-13T10:00:00Z"),

@@ -86,7 +86,7 @@ final class LeftTheory {
                         played,
                         games(statistics.results()),
                         statistics.moves().stream()
-                                .filter(move -> games(move.results()) > 0)
+                                .filter(move -> games(move.results()) > 0 && !sameMove(move, ply))
                                 .limit(MAIN_MOVES)
                                 .map(move -> new MainMove(standardUci(move.uci(), move.san()), move.san(),
                                         games(move.results())))

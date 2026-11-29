@@ -70,6 +70,21 @@ class LeftTheoryTest {
     }
 
     @Test
+    void neverListsThePlayedMoveAmongTheMainMoves() {
+        // Few moves are listed, so the played move with its one Masters game would fit in the top three.
+        var review = GameReviewControllerTest.reviewOf("e2e4", "c7c6", "d2d4", "d7d5", "f2f3", "e7e6");
+        var masters = new FakeMasters(review);
+        masters.answers.put(fenBefore(review, 5), statistics(
+                move("e4e5", "e5", 900), move("f2f3", "f3", 1), move("b1c3", "Nc3", 700)));
+
+        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters);
+
+        assertThat(outcome.san()).isEqualTo("f3");
+        assertThat(outcome.playedGames()).isEqualTo(1L);
+        assertThat(outcome.mainMoves()).extracting(LeftTheory.MainMove::san).containsExactly("e5", "Nc3");
+    }
+
+    @Test
     void aMoveMissingFromAFullListHasAnUnknownCount() {
         var review = GameReviewControllerTest.reviewOf("g1h3");
         var masters = new FakeMasters(review);

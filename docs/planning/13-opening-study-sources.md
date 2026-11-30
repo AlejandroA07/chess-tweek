@@ -6,17 +6,17 @@ Researched on 2026-11-29 for Stage 10 Part 4, "Study this variation": a starter 
 
 ## Owner decision (2026-11-30)
 
-The starter list is these eight studies, numbered as in section 1:
+The starter list is these nine studies, numbered as in section 1:
 
 - London: 1 "Ideas in the London System" (KjivNw7F), 2 "The Mighty London System!" (HM0m7zRB), 4 "Tips for London System" (NboFy7hm), 5 "Key to the London System!" (K4oR74Te), and 6 the Jobava London study (xIlJj2fw), kept because the owner may take up 2.Nc3.
-- Caro-Kann: 1 the ChessDojo study (8isfzJc8), 2 FM Mr_Penings (PDVt7Kbh), and 3 Northern05 (JgYRYH3Q).
+- Caro-Kann: 1 the ChessDojo study (8isfzJc8), 2 FM Mr_Penings (PDVt7Kbh), 3 Northern05 (JgYRYH3Q), and 5 Kampfschach's "Greatest Caro Kann: Living Repertoire" (8Uztu7Xx). The owner added Kampfschach on 2026-11-30 because it is the most complete and most explained Caro-Kann study: its size does not clutter the app, since studies show only at the positions they cover, and the app can refresh the saved copy when the study changes.
 
-Not in the starter list: London 3 (davidharoldchess, uneven chapters), Caro-Kann 4 (MSHARK19, unusual repertoire choices) and Caro-Kann 5 (Kampfschach, too new and very large; look at it again later). The owner can still add any study by link.
+Not in the starter list: London 3 (davidharoldchess, uneven chapters), and Caro-Kann 4 (MSHARK19, unusual repertoire choices). The owner can still add any study by link.
 
 Answers to section 4:
 - Questions 1 to 5 need no answer. Studies attach to the positions they cover, so a study about a line the owner does not play is simply never shown.
 - Question 6: untitled authors are acceptable.
-- Question 7: Kampfschach waits.
+- Question 7: keep Kampfschach in the starter list.
 - Question 8: the app sends the User-Agent `chess-tweek (personal local app)`, with no contact email.
 
 ## Main finding

@@ -372,15 +372,25 @@ export function parseExplorerRoute(hash: string): ExplorerRoute | null {
   return { from, moves }
 }
 
-/** The "Study this variation" route: the same grammar as the explorer, under `#/openings/study`. */
-export function studyHref(route: ExplorerRoute): string {
-  return explorerHref(route).replace('#/openings/explore', '#/openings/study')
+/** The study route, optionally playing one of the variation's puzzle packages. */
+export type StudyRoute = ExplorerRoute & { puzzles: 'opening' | 'middlegame' | null }
+
+/**
+ * The "Study this variation" route: the same grammar as the explorer, under `#/openings/study`,
+ * with `/puzzles/{opening|middlegame}` at the end while a puzzle package is played.
+ */
+export function studyHref(route: ExplorerRoute & { puzzles?: StudyRoute['puzzles'] }): string {
+  const base = explorerHref(route).replace('#/openings/explore', '#/openings/study')
+  return route.puzzles ? `${base}/puzzles/${route.puzzles}` : base
 }
 
-/** Parses `#/openings/study[/from/{fen}][/line/{uci,...}]`; null for any other hash. */
-export function parseStudyRoute(hash: string): ExplorerRoute | null {
+/** Parses `#/openings/study[/from/{fen}][/line/{uci,...}][/puzzles/{phase}]`; null for any other hash. */
+export function parseStudyRoute(hash: string): StudyRoute | null {
   if (hash !== '#/openings/study' && !hash.startsWith('#/openings/study/')) return null
-  return parseExplorerRoute(hash.replace('#/openings/study', '#/openings/explore'))
+  const puzzles = /\/puzzles\/(opening|middlegame)$/.exec(hash)
+  const base = puzzles === null ? hash : hash.slice(0, puzzles.index)
+  const route = parseExplorerRoute(base.replace('#/openings/study', '#/openings/explore'))
+  return route === null ? null : { ...route, puzzles: puzzles === null ? null : puzzles[1] as 'opening' | 'middlegame' }
 }
 
 export type StudyMove = { uci: string; san: string; fen: string }

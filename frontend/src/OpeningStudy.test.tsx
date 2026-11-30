@@ -9,7 +9,7 @@ const BF4 = { uci: 'c1f4', san: 'Bf4', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP
 const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
 const E3 = { uci: 'e2e3', san: 'e3', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3' }
 const C5 = { uci: 'c7c5', san: 'c5', fen: 'rnbqkb1r/pp2pppp/5n2/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 0 4' }
-const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'] }
+const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'], puzzles: null }
 
 type Handler = (url: string, init?: RequestInit) => Response | undefined
 
@@ -63,6 +63,7 @@ function api(overrides: Partial<Record<'variation' | 'engine' | 'game', () => Re
     if (url === '/api/study/masters-games/AbCd1234') return (overrides.game ?? (() => response(GAME)))()
     if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
     if (url.startsWith('/api/study/sources/at?')) return response({ matches: [] })
+    if (url.startsWith('/api/study/puzzles?')) return response({ opening: 'London System', source: null, packages: [] })
     return undefined
   }
 }
@@ -73,7 +74,11 @@ describe('OpeningStudy', () => {
   it('parses study routes with the explorer grammar', () => {
     expect(studyHref(ROUTE)).toBe('#/openings/study/line/d2d4,d7d5,c1f4')
     expect(parseStudyRoute('#/openings/study/line/d2d4,d7d5,c1f4')).toEqual(ROUTE)
-    expect(parseStudyRoute('#/openings/study')).toEqual({ from: null, moves: [] })
+    expect(parseStudyRoute('#/openings/study')).toEqual({ from: null, moves: [], puzzles: null })
+    expect(parseStudyRoute('#/openings/study/line/d2d4/puzzles/middlegame')).toEqual({ from: null, moves: ['d2d4'], puzzles: 'middlegame' })
+    expect(parseStudyRoute('#/openings/study/puzzles/opening')).toEqual({ from: null, moves: [], puzzles: 'opening' })
+    expect(parseStudyRoute('#/openings/study/line/d2d4/puzzles/endgame')).toBeNull()
+    expect(studyHref({ ...ROUTE, puzzles: 'opening' })).toBe('#/openings/study/line/d2d4,d7d5,c1f4/puzzles/opening')
     expect(parseStudyRoute('#/openings/studyx')).toBeNull()
     expect(parseStudyRoute('#/openings/study/line/d2d9')).toBeNull()
     expect(parseStudyRoute('#/openings/explore/line/d2d4')).toBeNull()
@@ -202,7 +207,7 @@ describe('OpeningStudy', () => {
     vi.unstubAllGlobals()
     stub(api({ variation: () => response({ error: 'not_connected' }, 401) }))
     const onSessionFailure = vi.fn()
-    render(<OpeningStudy route={{ from: null, moves: [] }} onSessionFailure={onSessionFailure} />)
+    render(<OpeningStudy route={{ from: null, moves: [], puzzles: null }} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 

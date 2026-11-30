@@ -131,3 +131,10 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+
+.packages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

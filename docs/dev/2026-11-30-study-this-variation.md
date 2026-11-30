@@ -18,8 +18,12 @@ Stage 10 Part 4 is delivered in three pull requests. This is the first one, 4a. 
 
 - `POST /api/study/variation` takes `{from, moves}`. It is same-origin only.
 - The line is replayed on the server (`ExplorerLine`, at most 200 moves). Then `StudyMainLine` walks from its end. At each position it takes the most played Masters move, as long as that move was played in at least 2 Masters games. This is the opposite of the left-theory rule, so the main line ends exactly where theory ends.
-- The walk stops after 20 moves (`ply_limit`). It also stops when Lichess fails after the first position (`interrupted`): the steps found so far are kept. A failure at the first position is returned as a Lichess error.
-- Each position is asked through the cached Part 1 Masters explorer. So one walk makes at most 20 requests, and opening the same variation again is answered from the cache.
+- The walk follows theory to its real end (owner decision, 2026-11-30, replacing a first 20-move cap). Two safety stops keep it finite:
+  - `repetition`: the main line returns to a position it already reached, as Masters games drawn by repetition do; without this stop it would cycle forever.
+  - `ply_limit`: 200 moves, the longest line the explorer holds.
+- It also stops when Lichess fails after the first position (`interrupted`): the steps found so far are kept, and Try again continues from the cache. A failure at the first position is returned as a Lichess error.
+- Each position is asked once, through the cached Part 1 Masters explorer, one request at a time. A long main line costs one request per move the first time; opening the same variation again is answered from the cache.
+- Stockfish is asked only when the walk ended because theory ended (`left_theory`), not after a repetition.
 - The answer contains:
   - the variation with SAN and FENs;
   - the deepest named opening;
@@ -72,7 +76,7 @@ Stage 10 Part 4 is delivered in three pull requests. This is the first one, 4a. 
 ## Tests
 
 - Backend:
-  - `StudyMainLineTest`: the walk to the end of theory, the move limit, a later failure keeping its steps, a first failure, a position already out of theory, an illegal upstream move, and stale answers.
+  - `StudyMainLineTest`: the walk to the end of theory, a main line longer than 20 moves, a repeated position, the safety limit, a later failure keeping its steps, a first failure, a position already out of theory, an illegal upstream move, and stale answers.
   - `StudyControllerTest`: the variation answer without the token, Lichess failures, Stockfish's legal prefix and score, each engine problem, a Masters game with positions, game failures, same-origin POST only, validation before the session, and the session requirement.
   - `StockfishPositionAnalysisServiceTest`: the profile's settings, the deep budget and `position fen`, the White-side score and mate, and a missing or outdated profile, a failed search, and a missing engine.
   - `MastersPgnTest`: headers, the main line without comments or variations, compact move numbers, and rejected input (illegal moves, repeated or malformed headers, set-up positions, variants, bad results, unclosed comments or variations, foreign tokens, games too long).

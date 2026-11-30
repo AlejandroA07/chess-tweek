@@ -48,7 +48,26 @@ class StudyMainLineTest {
     }
 
     @Test
-    void stopsAtTheMoveLimitWithoutAskingFurther() {
+    void followsTheoryPastTwentyMovesToItsRealEnd() {
+        assertThat(StudyMainLine.MAX_PLIES).isEqualTo(200);
+        String[][] line = {
+            {"g8f6", "Nf6"}, {"e2e3", "e3"}, {"c7c5", "c5"}, {"c2c3", "c3"}, {"b8c6", "Nc6"}, {"b1d2", "Nd2"},
+            {"e7e6", "e6"}, {"g1f3", "Nf3"}, {"f8d6", "Bd6"}, {"f4g3", "Bg3"}, {"e8g8", "O-O"}, {"f1d3", "Bd3"},
+            {"b7b6", "b6"}, {"f3e5", "Ne5"}, {"c8b7", "Bb7"}, {"f2f4", "f4"}, {"a8c8", "Rc8"}, {"d1f3", "Qf3"},
+            {"c6e7", "Ne7"}, {"a2a3", "a3"}, {"e7g6", "Ng6"}, {"h2h4", "h4"},
+        };
+        for (int ply = 0; ply < line.length; ply++) {
+            answers.put(ply, success(50, null, move(line[ply][0], line[ply][1], 50)));
+        }
+
+        var walked = (StudyMainLine.Walked) walk();
+
+        assertThat(walked.walk().steps()).hasSize(22);
+        assertThat(walked.walk().ending()).isEqualTo(StudyMainLine.Ending.LEFT_THEORY);
+    }
+
+    @Test
+    void stopsWhenTheMainLineRepeatsAPosition() {
         for (int ply = 0; ply < 40; ply++) {
             answers.put(ply, ply % 4 == 0 ? success(9, null, move("g8f6", "Nf6", 9))
                     : ply % 4 == 1 ? success(9, null, move("b1c3", "Nc3", 9))
@@ -58,9 +77,25 @@ class StudyMainLineTest {
 
         var walked = (StudyMainLine.Walked) walk();
 
-        assertThat(walked.walk().steps()).hasSize(StudyMainLine.MAX_PLIES);
+        assertThat(walked.walk().steps()).extracting(StudyMainLine.Step::san)
+                .containsExactly("Nf6", "Nc3", "Ng8", "Nb1");
+        assertThat(walked.walk().ending()).isEqualTo(StudyMainLine.Ending.REPETITION);
+        assertThat(asked).hasSize(4);
+    }
+
+    @Test
+    void stopsAtTheSafetyLimitWithoutAskingFurther() {
+        answers.put(0, success(50, null, move("g8f6", "Nf6", 50)));
+        answers.put(1, success(50, null, move("e2e3", "e3", 50)));
+
+        var walked = (StudyMainLine.Walked) StudyMainLine.walk(LONDON, position -> {
+            asked.add(position.fen());
+            return answers.getOrDefault(asked.size() - 1, success(0, null));
+        }, 2);
+
+        assertThat(walked.walk().steps()).hasSize(2);
         assertThat(walked.walk().ending()).isEqualTo(StudyMainLine.Ending.PLY_LIMIT);
-        assertThat(asked).hasSize(StudyMainLine.MAX_PLIES);
+        assertThat(asked).hasSize(2);
     }
 
     @Test

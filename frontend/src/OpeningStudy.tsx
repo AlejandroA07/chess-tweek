@@ -258,7 +258,8 @@ function MainLinePanel({ data, engine, cursor, disabled, whiteFirst, firstMove, 
           return `${games.toLocaleString('en-US')} ${games === 1 ? 'game' : 'games'}`
         }} />}
     {data.ending === 'left_theory' && data.mainLine.length > 0 && <p className={studyStyles.endNote}>Theory ends here: no Masters move from this position was played in at least 2 games.</p>}
-    {data.ending === 'ply_limit' && <p className={styles.muted}>The main line is shown for its first 20 moves; theory continues.</p>}
+    {data.ending === 'repetition' && <p className={studyStyles.endNote}>Theory ends here: the main line repeats a position, as Masters games do when they are drawn by repetition.</p>}
+    {data.ending === 'ply_limit' && <p className={styles.muted}>The main line is shown for its first 100 moves; theory continues.</p>}
     {data.ending === 'interrupted' && <div className={styles.notice} role="alert">
       <p>Lichess stopped answering, so the main line ends early.</p>
       <button type="button" onClick={onRetry}>Try again</button>

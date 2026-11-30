@@ -386,7 +386,7 @@ export function parseStudyRoute(hash: string): ExplorerRoute | null {
 export type StudyMove = { uci: string; san: string; fen: string }
 export type MainLineMove = StudyMove & { games: number }
 export type GameSummary = { id: string; white: Player; black: Player; winner: 'white' | 'black' | null; year: number | null }
-export type StudyEnding = 'left_theory' | 'ply_limit' | 'interrupted'
+export type StudyEnding = 'left_theory' | 'repetition' | 'ply_limit' | 'interrupted'
 export type Variation = {
   start: string
   variation: StudyMove[]
@@ -503,7 +503,8 @@ function studyPlayer(value: unknown): Player {
 export function parseVariation(value: unknown): Variation {
   if (!isRecord(value) || typeof value.start !== 'string' || !FEN.test(value.start) ||
       typeof value.fen !== 'string' || !FEN.test(value.fen) || !isCount(value.positionGames) ||
-      (value.ending !== 'left_theory' && value.ending !== 'ply_limit' && value.ending !== 'interrupted') ||
+      (value.ending !== 'left_theory' && value.ending !== 'repetition' && value.ending !== 'ply_limit' &&
+        value.ending !== 'interrupted') ||
       typeof value.stale !== 'boolean') throw studyInvalid()
   let opening: Opening | null
   try {
@@ -520,7 +521,7 @@ export function parseVariation(value: unknown): Variation {
     mainLine: studyList(value.mainLine, (item) => {
       if (!isRecord(item) || !isCount(item.games)) throw studyInvalid()
       return { ...parseStudyMove(item), games: item.games }
-    }, 20),
+    }, 200),
     ending: value.ending,
     games: studyList(value.games, (item) => {
       if (!isRecord(item) || !isText(item.id, 12) || !/^[A-Za-z0-9]{8,12}$/.test(item.id) ||

@@ -2,8 +2,10 @@ package com.chesstweek.composition.web;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import com.chesstweek.shared.chess.ExplorerLine;
@@ -13,13 +15,14 @@ import com.chesstweek.training.OpeningExplorer;
 /**
  * The main line of a variation: from its position, the most played Lichess Masters move, again
  * and again, while that move is still theory (played in at least {@value #MIN_GAMES} Masters
- * games, the opposite of the left-theory rule). It stops after {@value #MAX_PLIES} moves. Each
- * position is asked once, through the cached explorer, so one walk makes at most
- * {@value #MAX_PLIES} requests.
+ * games, the opposite of the left-theory rule), to theory's real end (owner decision, 2026-11-30).
+ * Two safety stops keep it finite: a repeated position, where a drawn main line would otherwise
+ * cycle forever, and {@value #MAX_PLIES} moves, the longest line the explorer holds. Each position
+ * is asked once, through the cached explorer.
  */
 final class StudyMainLine {
 
-    static final int MAX_PLIES = 20;
+    static final int MAX_PLIES = ExplorerLine.MAX_MOVES;
     static final long MIN_GAMES = 2;
     /** The most Masters games of the variation that are listed. */
     static final int GAMES = 10;
@@ -29,7 +32,9 @@ final class StudyMainLine {
     enum Ending {
         /** No Masters move from the last position was played in at least two games. */
         LEFT_THEORY,
-        /** The walk reached {@value #MAX_PLIES} moves. */
+        /** The main line returned to a position it had reached, as in a draw by repetition. */
+        REPETITION,
+        /** The walk reached {@value #MAX_PLIES} moves, a safety stop. */
         PLY_LIMIT,
         /** Lichess failed after the first position; the steps so far are kept. */
         INTERRUPTED
@@ -63,6 +68,12 @@ final class StudyMainLine {
     record Failed(OpeningExplorer.Answer answer) implements Outcome {}
 
     static Outcome walk(ExplorerPosition start, Function<ExplorerPosition, OpeningExplorer.Answer> masters) {
+        return walk(start, masters, MAX_PLIES);
+    }
+
+    /** {@code maxPlies} is the safety stop; tests use a small one. */
+    static Outcome walk(
+            ExplorerPosition start, Function<ExplorerPosition, OpeningExplorer.Answer> masters, int maxPlies) {
         OpeningExplorer.Answer first = masters.apply(start);
         if (first.status() != OpeningExplorer.Answer.Status.SUCCESS) {
             return new Failed(first);
@@ -73,6 +84,7 @@ final class StudyMainLine {
         OpeningExplorer.Opening opening = statistics.opening();
         boolean stale = statistics.stale();
         var steps = new ArrayList<Step>();
+        Set<String> seen = new HashSet<>(Set.of(start.key()));
         ExplorerPosition position = start;
         Ending ending;
         while (true) {
@@ -88,7 +100,11 @@ final class StudyMainLine {
             ExplorerLine.Step step = played.get().steps().getFirst();
             steps.add(new Step(step.uci(), step.san(), step.position().fen(), games(main.get().results())));
             position = step.position();
-            if (steps.size() == MAX_PLIES) {
+            if (!seen.add(position.key())) {
+                ending = Ending.REPETITION;
+                break;
+            }
+            if (steps.size() == maxPlies) {
                 ending = Ending.PLY_LIMIT;
                 break;
             }

@@ -173,6 +173,14 @@ describe('OpeningStudy', () => {
     expect(await screen.findByText('Lichess no longer has this game.')).toBeInTheDocument()
   })
 
+  it('ends a repeating main line without asking Stockfish', async () => {
+    const requests = stub(api({ variation: () => response(variation({ ending: 'repetition' })) }))
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/the main line repeats a position/)).toBeInTheDocument()
+    expect(requests.some((request) => request.includes('/api/study/engine-line'))).toBe(false)
+  })
+
   it('asks Stockfish only when theory ended, and reports an interrupted main line', async () => {
     const requests = stub(api({ variation: () => response(variation({ ending: 'interrupted' })) }))
     render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)

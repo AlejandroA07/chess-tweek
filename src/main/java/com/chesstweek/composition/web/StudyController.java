@@ -237,7 +237,7 @@ public final class StudyController {
     public record OpeningResponse(String eco, String name) {}
 
     /**
-     * {@code ending} is "left_theory", "ply_limit", or "interrupted"; {@code games} are the Masters
+     * {@code ending} is "left_theory", "repetition", "ply_limit", or "interrupted"; {@code games} are the Masters
      * games that reached the variation's position, most relevant first.
      */
     public record VariationResponse(
@@ -265,6 +265,7 @@ public final class StudyController {
                             .toList(),
                     switch (walk.ending()) {
                         case LEFT_THEORY -> "left_theory";
+                        case REPETITION -> "repetition";
                         case PLY_LIMIT -> "ply_limit";
                         case INTERRUPTED -> "interrupted";
                     },

@@ -8,7 +8,7 @@ const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/
 const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
 const BF4 = { uci: 'c1f4', san: 'Bf4', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2' }
 const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
-const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'] }
+const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'], puzzles: null }
 const SAVED = {
   id: 'KjivNw7F', name: 'Ideas in the London System', author: 'FunnyAnimatorJimTV', chapters: 16,
   fetchedAt: '2026-11-30T12:00:00Z', url: 'https://lichess.org/study/KjivNw7F',
@@ -134,6 +134,7 @@ describe('Study page sources', () => {
         positionGames: 5000, mainLine: [{ ...NF6, games: 3000 }], ending: 'ply_limit', games: [], stale: false,
       })
       if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
+      if (url.startsWith('/api/study/puzzles?')) return response({ opening: 'London System', source: null, packages: [] })
       if (url.startsWith('/api/study/sources/at?')) return response({ matches: new URL(url, 'http://localhost').searchParams.get('fen') === BF4.fen ? [{
         study: SAVED, chapterIndex: 2, chapterName: 'Main ideas', chapterUrl: 'https://lichess.org/study/KjivNw7F/AbCdEfGh',
         ply: 3, comment: 'The London bishop comes out early.', next: ['Nf6', 'e3'],
@@ -197,7 +198,7 @@ describe('Study page sources', () => {
 
   it('says there is no Wikibooks page for a saved start position', async () => {
     stub(api())
-    render(<OpeningStudy route={{ from: BF4.fen, moves: [] }} onSessionFailure={vi.fn()} />)
+    render(<OpeningStudy route={{ from: BF4.fen, moves: [], puzzles: null }} onSessionFailure={vi.fn()} />)
 
     const panel = await screen.findByRole('region', { name: 'Wikibooks' })
     expect(within(panel).getByText(/there is none for a saved position/)).toBeInTheDocument()

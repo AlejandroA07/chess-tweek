@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
+import { VariationPuzzlePlayer, VariationPuzzlesPanel } from './VariationPuzzles'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
@@ -14,7 +15,7 @@ import {
   START_FEN,
   StudyRequestError,
   type EngineLine,
-  type ExplorerRoute,
+  type StudyRoute,
   type GameSummary,
   type MastersGame,
   type Player,
@@ -40,7 +41,16 @@ type Shown = { kind: 'main' } | { kind: 'game'; summary: GameSummary } | { kind:
  * theory ends, the Masters games that reached the position, and the owner's note at each position.
  */
 export function OpeningStudy({ route, onSessionFailure }: {
-  route: ExplorerRoute
+  route: StudyRoute
+  onSessionFailure: (failure: SessionFailure) => void
+}) {
+  return route.puzzles === null
+    ? <StudyPage route={route} onSessionFailure={onSessionFailure} />
+    : <VariationPuzzlePlayer route={route} onSessionFailure={onSessionFailure} />
+}
+
+function StudyPage({ route, onSessionFailure }: {
+  route: StudyRoute
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const [variation, setVariation] = useState<Load<Variation>>({ kind: 'loading' })
@@ -261,6 +271,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
               </ul>
             </>}
         </section>
+        <VariationPuzzlesPanel route={route} onSessionFailure={onSessionFailure} />
         <WikibooksPanel route={route} onSessionFailure={onSessionFailure} />
         <NotePanel fen={fen} onEditingChange={setNoteEditing} onSessionFailure={onSessionFailure} />
       </div>

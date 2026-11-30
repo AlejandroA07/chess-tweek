@@ -532,3 +532,56 @@ export function isSquare(value: unknown): value is string {
 export function isInteger(value: unknown, minimum: number, maximum: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && value <= maximum
 }
+
+/** The two puzzle packages of a variation on the study page (Stage 10 Part 4c). */
+export type VariationPhase = 'opening' | 'middlegame'
+export const VARIATION_PHASES: readonly VariationPhase[] = ['opening', 'middlegame']
+export type VariationSource = { kind: 'opening_family' | 'opening_variation'; key: string; name: string }
+export type VariationPackage = { phase: VariationPhase; low: number; high: number; puzzles: number; progress: LadderProgress | null }
+export type VariationPackages = { opening: string | null; source: VariationSource | null; packages: VariationPackage[] }
+
+export async function loadVariationPackages(
+  route: { from: string | null; moves: readonly string[] }, signal?: AbortSignal,
+): Promise<VariationPackages> {
+  const query = new URLSearchParams()
+  if (route.from !== null) query.set('from', route.from)
+  if (route.moves.length > 0) query.set('moves', route.moves.join(','))
+  const value = await read(`/api/study/puzzles?${query}`, signal)
+  if (!isRecord(value) || (value.opening !== null && !isText(value.opening, 200)) || !Array.isArray(value.packages) ||
+      value.packages.length > 2) throw new PuzzleRequestError('unavailable')
+  let source: VariationSource | null = null
+  if (value.source !== null) {
+    const raw = value.source
+    if (!isRecord(raw) || (raw.kind !== 'opening_family' && raw.kind !== 'opening_variation') ||
+        !isCategoryKey(raw.key) || !isText(raw.name, 200)) throw new PuzzleRequestError('unavailable')
+    source = { kind: raw.kind, key: raw.key, name: raw.name }
+  }
+  const packages = value.packages.map((entry): VariationPackage => {
+    if (!isRecord(entry) || !VARIATION_PHASES.includes(entry.phase as VariationPhase) ||
+        !isInteger(entry.low, 0, 4000) || !isInteger(entry.high, 0, 4100) || !isInteger(entry.puzzles, 0, 100_000_000)) {
+      throw new PuzzleRequestError('unavailable')
+    }
+    const progress = entry.progress === null ? null : parseProgress(entry.progress)
+    if (entry.progress !== null && progress === null) throw new PuzzleRequestError('unavailable')
+    return { phase: entry.phase as VariationPhase, low: entry.low, high: entry.high, puzzles: entry.puzzles, progress }
+  })
+  return { opening: value.opening as string | null, source, packages }
+}
+
+function variationPath(source: VariationSource, phase: VariationPhase) {
+  if (!isCategoryKey(source.key) || !VARIATION_PHASES.includes(phase)) throw new PuzzleRequestError('unavailable')
+  return `/api/study/puzzles/${source.kind}/${encodeURIComponent(source.key)}/${phase}`
+}
+
+export async function nextVariationPuzzle(source: VariationSource, phase: VariationPhase): Promise<LadderStep> {
+  const response = await send(`${variationPath(source, phase)}/attempts`)
+  const value: unknown = await response.json()
+  if (!isRecord(value)) throw new PuzzleRequestError('unavailable')
+  const progress = parseProgress(value.progress)
+  if (progress === null) throw new PuzzleRequestError('unavailable')
+  return { attempt: parseAttempt(value.attempt), progress }
+}
+
+export async function restartVariationPackage(source: VariationSource, phase: VariationPhase): Promise<void> {
+  await send(`${variationPath(source, phase)}/restart`)
+}

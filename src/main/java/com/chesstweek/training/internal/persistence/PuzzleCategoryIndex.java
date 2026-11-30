@@ -97,7 +97,58 @@ class PuzzleCategoryIndex {
                     WHERE m.category_id = training_puzzle_category.id)
                 """);
         refreshLadders();
+        refreshVariationPackages();
     }
+
+    /**
+     * Rebuilds the Opening and Middlegame packages of every opening family and variation: the
+     * quality-gated members rated 1800-2199 (migration V24 holds the same definition).
+     */
+    private void refreshVariationPackages() {
+        jdbc.update("DELETE FROM training_puzzle_variation_count");
+        jdbc.update("DELETE FROM training_puzzle_variation_member");
+        // Driven from the gated Puzzles, whose opening tags are split from the current observation;
+        // see migration V24 for why.
+        jdbc.update("""
+                WITH RECURSIVE
+                gated (puzzle_id, rating, tags) AS (
+                    SELECT puzzle_id, rating, source_opening_tags FROM training_puzzle_current
+                    WHERE rating >= ? AND rating < ?
+                      AND rating_deviation <= ? AND popularity >= ? AND play_count >= ?
+                      AND source_opening_tags <> ''
+                ),
+                phased (puzzle_id, rating, phase, tags) AS (
+                    SELECT g.puzzle_id, g.rating, phase.classification_key, g.tags
+                    FROM gated g
+                    JOIN training_puzzle_category phase
+                      ON phase.kind = 'theme' AND phase.classification_key IN ('opening', 'middlegame')
+                    JOIN training_puzzle_category_member pm ON pm.category_id = phase.id AND pm.puzzle_id = g.puzzle_id
+                ),
+                split (puzzle_id, rating, phase, tag, rest) AS (
+                    SELECT puzzle_id, rating, phase, '', tags || ' ' FROM phased
+                    UNION ALL
+                    SELECT puzzle_id, rating, phase, substr(rest, 1, instr(rest, ' ') - 1), substr(rest, instr(rest, ' ') + 1)
+                    FROM split WHERE rest <> ''
+                )
+                INSERT OR IGNORE INTO training_puzzle_variation_member (category_id, phase, rating, puzzle_id)
+                SELECT opening.id, s.phase, s.rating, s.puzzle_id
+                FROM split s
+                JOIN training_puzzle_category opening
+                  ON opening.kind IN ('opening_family', 'opening_variation') AND opening.classification_key = s.tag
+                WHERE s.tag <> ''
+                """,
+                VARIATION_LOW, VARIATION_HIGH, LADDER_MAX_RATING_DEVIATION, LADDER_MIN_POPULARITY, LADDER_MIN_PLAYS);
+        jdbc.update("""
+                INSERT INTO training_puzzle_variation_count (category_id, phase, puzzle_count)
+                SELECT category_id, phase, COUNT(*)
+                FROM training_puzzle_variation_member
+                GROUP BY category_id, phase
+                """);
+    }
+
+    /** The rating range of a variation's packages (owner decision, 2026-11-27); upper bound exclusive. */
+    static final int VARIATION_LOW = 1800;
+    static final int VARIATION_HIGH = 2200;
 
     /**
      * Rebuilds the quality-gated, rating-ordered members of every pattern Theme and their counts

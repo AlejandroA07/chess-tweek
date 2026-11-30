@@ -10,7 +10,7 @@ import { GamesLibrary } from './GamesLibrary'
 import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { OpeningStudy } from './OpeningStudy'
 import { Openings } from './Openings'
-import { explorerHref, parseExplorerRoute, parseStudyRoute } from './openingExplorer'
+import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
 import { TrainingCourse } from './TrainingCourse'
 import { TrainingShortcut } from './TrainingShortcut'
 
@@ -355,7 +355,7 @@ export function App() {
               />
             ) : route.href === '#/openings' && session.kind === 'connected' && studyView !== null ? (
               <OpeningStudy
-                key={`${session.account.id} ${explorerHref(studyView)}`}
+                key={`${session.account.id} ${studyHref(studyView)}`}
                 route={studyView}
                 onSessionFailure={handleCatalogSessionFailure}
               />

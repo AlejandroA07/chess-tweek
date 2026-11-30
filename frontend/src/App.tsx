@@ -8,8 +8,9 @@ import { GameReview } from './GameReview'
 import { gameKey, parseGameKey } from './gameRef'
 import { GamesLibrary } from './GamesLibrary'
 import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
+import { OpeningStudy } from './OpeningStudy'
 import { Openings } from './Openings'
-import { parseExplorerRoute } from './openingExplorer'
+import { explorerHref, parseExplorerRoute, parseStudyRoute } from './openingExplorer'
 import { TrainingCourse } from './TrainingCourse'
 import { TrainingShortcut } from './TrainingShortcut'
 
@@ -114,6 +115,7 @@ export function App() {
   const [trainingLesson, setTrainingLesson] = useState(currentTrainingLesson)
   const [puzzleView, setPuzzleView] = useState(currentPuzzleRoute)
   const [explorerView, setExplorerView] = useState(currentExplorerRoute)
+  const [studyView, setStudyView] = useState(currentStudyRoute)
   const [navigationOpen, setNavigationOpen] = useState(false)
   const [session, setSession] = useState<SessionState>({ kind: 'checking' })
   const [accountAction, setAccountAction] = useState<'idle' | 'connecting' | 'logging-out'>('idle')
@@ -159,6 +161,7 @@ export function App() {
       setTrainingLesson(currentTrainingLesson())
       setPuzzleView(currentPuzzleRoute())
       setExplorerView(currentExplorerRoute())
+      setStudyView(currentStudyRoute())
       setNavigationOpen(false)
     }
     window.addEventListener('hashchange', updateRoute)
@@ -297,7 +300,7 @@ export function App() {
         <main className={styles.workspace}>
           <div
             className={styles.workspaceStack}
-            data-wide={reviewGame !== null || trainingLesson !== null || puzzleView !== null || explorerView !== null}
+            data-wide={reviewGame !== null || trainingLesson !== null || puzzleView !== null || explorerView !== null || studyView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
@@ -348,6 +351,12 @@ export function App() {
                 accountId={session.kind === 'connected' ? session.account.id : null}
                 connectionState={session.kind}
                 route={puzzleView}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
+            ) : route.href === '#/openings' && session.kind === 'connected' && studyView !== null ? (
+              <OpeningStudy
+                key={`${session.account.id} ${explorerHref(studyView)}`}
+                route={studyView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : route.href === '#/openings' && session.kind === 'connected' ? (
@@ -552,7 +561,7 @@ function currentRoute() {
   if (currentPuzzleRoute() !== null) {
     return navigation.find((item) => item.href === '#/puzzles') ?? navigation[0]
   }
-  if (hash === '#/openings' || currentExplorerRoute() !== null) {
+  if (hash === '#/openings' || currentExplorerRoute() !== null || currentStudyRoute() !== null) {
     return navigation.find((item) => item.href === '#/openings') ?? navigation[0]
   }
   return navigation.find((item) => item.href === hash) ?? navigation[0]
@@ -574,6 +583,11 @@ function currentReviewGame() {
 /** The opening explorer's position, or null for any other route (including the Openings home). */
 function currentExplorerRoute() {
   return parseExplorerRoute(window.location.hash)
+}
+
+/** The "Study this variation" position, or null for any other route. */
+function currentStudyRoute() {
+  return parseStudyRoute(window.location.hash)
 }
 
 /** The Puzzles dashboard or player route, or null for any other route. */

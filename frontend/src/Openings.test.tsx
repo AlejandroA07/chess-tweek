@@ -104,6 +104,7 @@ describe('Openings', () => {
     expect(screen.getByText(/Caro-Kann Defense/, { selector: 'p' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '1. e4' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'c6' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('link', { name: 'Study this variation' })).toHaveAttribute('href', '#/openings/study/line/e2e4,c7c6')
     expect(screen.getByText((_, element) => element?.tagName === 'P' &&
       element.textContent === '100 games · White wins 50% · Draws 30% · Black wins 20%')).toBeInTheDocument()
     expect(screen.getByText('57% / 29% / 14%')).toBeInTheDocument()
@@ -118,9 +119,10 @@ describe('Openings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(requests).toContain(`GET /api/explorer/masters?fen=${AFTER_E4}`))
     expect(screen.getByRole('button', { name: '1. e4' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('link', { name: 'Study this variation' })).toHaveAttribute('href', '#/openings/study/line/e2e4')
   })
 
-  it('asks Lichess with the default rapid 1600–1999 filter and keeps My games usable when rate limited', async () => {
+  it('asks Lichess with the default rapid, strongest-group filter and keeps My games usable when rate limited', async () => {
     const requests = stub((url) => {
       if (url.startsWith('/api/explorer/line')) return response(line([]))
       if (url.startsWith('/api/explorer/masters')) return response(statistics())
@@ -139,10 +141,10 @@ describe('Openings', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Lichess' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 75 seconds. My games still works.')
-    expect(requests).toContain(`GET /api/explorer/lichess?fen=${START_FEN}&speeds=rapid&ratings=1600,1800`)
+    expect(requests).toContain(`GET /api/explorer/lichess?fen=${START_FEN}&speeds=rapid&ratings=2500`)
     expect(screen.getByRole('checkbox', { name: 'Rapid' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: '1600–1799' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: '2500 and above' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '2500 and above' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '1600–1799' })).not.toBeChecked()
 
     fireEvent.click(screen.getByRole('radio', { name: 'My games' }))
     const link = await screen.findByRole('link', { name: 'Won as white against Rival (1500)' })

@@ -5,6 +5,8 @@ public final class ExplorerClientException extends RuntimeException {
 
     public enum Reason {
         UNAUTHORIZED,
+        /** Lichess has no such game. */
+        NOT_FOUND,
         RATE_LIMITED,
         INVALID_RESPONSE,
         UNAVAILABLE

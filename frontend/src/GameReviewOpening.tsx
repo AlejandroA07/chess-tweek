@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './GameReviewOpening.module.css'
 import { moveLabel } from './GameReview'
-import { explorerHref, START_FEN } from './openingExplorer'
+import { explorerHref, START_FEN, studyHref } from './openingExplorer'
 import {
   LeftTheoryRequestError,
   openingAt,
@@ -109,10 +109,8 @@ export function GameReviewOpening({
             review={review}
             label={label}
             onShowOnBoard={onShowOnBoard}
-            explorerLink={explorerHref({
-              from: review.initialFen === START_FEN ? null : review.initialFen,
-              moves: plies.slice(0, search.result.move.ply - 1).map((ply) => ply.uci),
-            })}
+            explorerLink={explorerHref(theoryRoute(review, search.result.move.ply))}
+            studyLink={studyHref(theoryRoute(review, search.result.move.ply))}
           />
         )
       ) : (
@@ -145,12 +143,14 @@ function LeftTheoryResult({
   label,
   onShowOnBoard,
   explorerLink,
+  studyLink,
 }: {
   result: LeftResult
   review: GameReview
   label: (ply: number) => string
   onShowOnBoard: (mark: BoardMark) => void
   explorerLink: string
+  studyLink: string
 }) {
   const { move } = result
   const moveText = label(move.ply)
@@ -255,10 +255,19 @@ function LeftTheoryResult({
             Show Stockfish's reply
           </button>
         )}
+        <a className={styles.link} href={studyLink}>Study this variation</a>
         <a className={styles.link} href={explorerLink}>Open in the explorer</a>
       </div>
     </div>
   )
+}
+
+/** The game's position before the move that left theory, as an explorer or study route. */
+function theoryRoute(review: GameReview, ply: number) {
+  return {
+    from: review.initialFen === START_FEN ? null : review.initialFen,
+    moves: review.plies.slice(0, ply - 1).map((item) => item.uci),
+  }
 }
 
 function StaleNote() {

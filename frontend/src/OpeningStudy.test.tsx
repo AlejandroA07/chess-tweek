@@ -1,0 +1,176 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OpeningStudy } from './OpeningStudy'
+import { parseStudyRoute, scoreText, START_FEN, studyHref } from './openingExplorer'
+
+const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1' }
+const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
+const BF4 = { uci: 'c1f4', san: 'Bf4', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2' }
+const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
+const E3 = { uci: 'e2e3', san: 'e3', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3' }
+const C5 = { uci: 'c7c5', san: 'c5', fen: 'rnbqkb1r/pp2pppp/5n2/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 0 4' }
+const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'] }
+
+type Handler = (url: string, init?: RequestInit) => Response | undefined
+
+function stub(handler: Handler) {
+  const requests: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input.toString()
+    requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.replace(/\+/g, ' '))}${init?.body ? ` ${String(init.body)}` : ''}`)
+    const result = handler(url, init)
+    if (result === undefined) throw new Error(`Unexpected request: ${url}`)
+    return result
+  }))
+  return requests
+}
+
+function response(body: unknown, status = 200, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+}
+
+function variation(extra: Record<string, unknown> = {}) {
+  return {
+    start: START_FEN,
+    variation: [D4, D5, BF4],
+    fen: BF4.fen,
+    opening: { eco: 'D02', name: 'London System' },
+    positionGames: 5120,
+    mainLine: [{ ...NF6, games: 3100 }, { ...E3, games: 2400 }],
+    ending: 'left_theory',
+    games: [{
+      id: 'AbCd1234', winner: null, year: 2023,
+      white: { name: 'Carlsen, Magnus', rating: 2859, title: 'GM' },
+      black: { name: 'Giri, Anish', rating: 2764, title: 'GM' },
+    }],
+    stale: false,
+    ...extra,
+  }
+}
+
+const GAME = {
+  id: 'AbCd1234',
+  white: { name: 'Carlsen, Magnus', rating: 2859, title: 'GM' },
+  black: { name: 'Giri, Anish', rating: 2764, title: 'GM' },
+  result: '1/2-1/2', year: 2023, event: 'Tata Steel Masters',
+  moves: [D4, D5, BF4, NF6], totalPlies: 4,
+}
+
+function api(overrides: Partial<Record<'variation' | 'engine' | 'game', () => Response>> = {}): Handler {
+  return (url) => {
+    if (url === '/api/study/variation') return (overrides.variation ?? (() => response(variation())))()
+    if (url === '/api/study/engine-line') return (overrides.engine ?? (() => response({ moves: [C5], centipawns: 35, mate: null })))()
+    if (url === '/api/study/masters-games/AbCd1234') return (overrides.game ?? (() => response(GAME)))()
+    if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
+    return undefined
+  }
+}
+
+describe('OpeningStudy', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('parses study routes with the explorer grammar', () => {
+    expect(studyHref(ROUTE)).toBe('#/openings/study/line/d2d4,d7d5,c1f4')
+    expect(parseStudyRoute('#/openings/study/line/d2d4,d7d5,c1f4')).toEqual(ROUTE)
+    expect(parseStudyRoute('#/openings/study')).toEqual({ from: null, moves: [] })
+    expect(parseStudyRoute('#/openings/studyx')).toBeNull()
+    expect(parseStudyRoute('#/openings/study/line/d2d9')).toBeNull()
+    expect(parseStudyRoute('#/openings/explore/line/d2d4')).toBeNull()
+    expect(scoreText({ centipawns: 35, mate: null })).toBe('+0.35')
+    expect(scoreText({ centipawns: -120, mate: null })).toBe('−1.20')
+    expect(scoreText({ centipawns: null, mate: -3 })).toBe('Mate in 3 for Black')
+  })
+
+  it('shows the main line until theory ends, then Stockfish, and steps through it', async () => {
+    const requests = stub(api())
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
+    expect(screen.getByText(/5,120 Masters games reached this position/)).toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'Main line' })
+    expect(within(panel).getByRole('button', { name: '2… Nf6' })).toBeInTheDocument()
+    expect(within(panel).getByText('3,100 games')).toBeInTheDocument()
+    expect(within(panel).getByText(/Theory ends here/)).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: '3… c5' })).toBeInTheDocument()
+    expect(within(panel).getByText('+0.35')).toBeInTheDocument()
+
+    expect(requests).toContain('POST /api/study/variation {"from":null,"moves":["d2d4","d7d5","c1f4"]}')
+    expect(requests).toContain(`POST /api/study/engine-line {"fen":"${E3.fen}"}`)
+    expect(screen.getByRole('img', { name: 'Study board, main line: after 2. Bf4: Black to move' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: '2. Bf4' })).toHaveAttribute('aria-current', 'step')
+
+    fireEvent.click(within(panel).getByRole('button', { name: '3… c5' }))
+    expect(screen.getByRole('img', { name: 'Study board, main line: after 3… c5: White to move' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('img', { name: 'Study board, main line: after 3. e3: Black to move' })).toBeInTheDocument()
+    await waitFor(() => expect(requests).toContain(`GET /api/explorer/notes?fen=${E3.fen}`))
+    expect(screen.getByRole('link', { name: 'Back to the explorer' })).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
+  })
+
+  it('steps through a Masters game from the study position and returns to the main line', async () => {
+    const requests = stub(api())
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'GM Carlsen, Magnus (2859) – GM Giri, Anish (2764)' }))
+    const panel = await screen.findByRole('region', { name: 'Carlsen, Magnus – Giri, Anish, 2023' })
+    expect(await within(panel).findByText('Tata Steel Masters · 2023 · ½–½')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Study board, Carlsen, Magnus – Giri, Anish, 2023: after 2. Bf4: Black to move' })).toBeInTheDocument()
+    expect(requests).toContain('POST /api/study/masters-games/AbCd1234')
+
+    fireEvent.click(screen.getByRole('button', { name: 'End' }))
+    expect(within(panel).getByRole('button', { name: 'Nf6' })).toHaveAttribute('aria-current', 'step')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Back to the main line' }))
+    expect(screen.getByRole('region', { name: 'Main line' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Masters games' })).toHaveFocus()
+  })
+
+  it('names Stockfish and game problems and offers Try again', async () => {
+    let engineAnswers = 0
+    stub(api({
+      engine: () => ++engineAnswers === 1
+        ? response({ error: 'engine_busy' }, 503)
+        : response({ error: 'engine_profile_missing' }, 409),
+      game: () => response({ error: 'masters_game_not_found' }, 404),
+    }))
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('Stockfish is busy with a game analysis. Try again when it finishes.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(/Run the Stockfish benchmark in Admin first/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Carlsen/ }))
+    expect(await screen.findByText('Lichess no longer has this game.')).toBeInTheDocument()
+  })
+
+  it('asks Stockfish only when theory ended, and reports an interrupted main line', async () => {
+    const requests = stub(api({ variation: () => response(variation({ ending: 'interrupted' })) }))
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('Lichess stopped answering, so the main line ends early.')).toBeInTheDocument()
+    expect(requests.some((request) => request.includes('/api/study/engine-line'))).toBe(false)
+  })
+
+  it('names a rate limit, retries, and hands a lost session to the app', async () => {
+    let calls = 0
+    stub(api({ variation: () => ++calls === 1 ? response({ error: 'lichess_rate_limited' }, 429, { 'Retry-After': '45' }) : response(variation()) }))
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 45 seconds.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
+
+    vi.unstubAllGlobals()
+    stub(api({ variation: () => response({ error: 'not_connected' }, 401) }))
+    const onSessionFailure = vi.fn()
+    render(<OpeningStudy route={{ from: null, moves: [] }} onSessionFailure={onSessionFailure} />)
+    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
+  it('rejects a malformed answer', async () => {
+    stub(api({ variation: () => response(variation({ mainLine: [{ ...NF6, games: -1 }] })) }))
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('The variation could not be studied.')).toBeInTheDocument()
+  })
+})

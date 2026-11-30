@@ -287,5 +287,10 @@ class OpeningExplorerControllerTest {
                 String accessToken, ExplorerPosition position, Set<Speed> speeds, Set<RatingGroup> ratings) {
             return Answer.success(statistics());
         }
+
+        @Override
+        public GameAnswer mastersGame(String accessToken, String gameId) {
+            throw new AssertionError("No game is downloaded");
+        }
     }
 }

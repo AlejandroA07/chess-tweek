@@ -21,4 +21,11 @@ public interface LichessExplorerClient {
             ExplorerPosition position,
             Set<OpeningExplorer.Speed> speeds,
             Set<OpeningExplorer.RatingGroup> ratings);
+
+    /**
+     * The PGN of one Masters game, as text; parsing and validation are left to the caller.
+     *
+     * @throws ExplorerClientException when Lichess refuses, has no such game, limits, or fails
+     */
+    String mastersPgn(String accessToken, String gameId);
 }

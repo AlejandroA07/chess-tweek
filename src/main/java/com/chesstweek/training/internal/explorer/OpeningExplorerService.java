@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningExplorer;
 import com.chesstweek.training.internal.persistence.ExplorerCacheStore;
+import com.chesstweek.training.internal.persistence.MastersGameStore;
 
 /**
  * Serves explorer answers from the cache while they are fresh and otherwise asks Lichess, one
@@ -41,12 +42,14 @@ public class OpeningExplorerService implements OpeningExplorer {
     static final Duration MASTERS_FRESH = Duration.ofDays(30);
     static final Duration LICHESS_FRESH = Duration.ofDays(7);
     static final int MAX_CACHE_ENTRIES = 20_000;
+    static final int MAX_SAVED_GAMES = 5_000;
     private static final long DEFAULT_RETRY_SECONDS = 60;
     /** How long a request waits behind another upstream request before giving up. */
     static final Duration UPSTREAM_WAIT = Duration.ofSeconds(20);
 
     private final LichessExplorerClient client;
     private final ExplorerCacheStore cache;
+    private final MastersGameStore games;
     private final Clock clock;
     private final Duration upstreamWait;
     private final ObjectMapper objectMapper;
@@ -54,18 +57,25 @@ public class OpeningExplorerService implements OpeningExplorer {
     private final AtomicReference<Instant> retryAllowedAt = new AtomicReference<>(Instant.EPOCH);
 
     @Autowired
-    public OpeningExplorerService(LichessExplorerClient client, ExplorerCacheStore cache) {
-        this(client, cache, Clock.systemUTC(), UPSTREAM_WAIT);
-    }
-
-    OpeningExplorerService(LichessExplorerClient client, ExplorerCacheStore cache, Clock clock) {
-        this(client, cache, clock, UPSTREAM_WAIT);
+    public OpeningExplorerService(
+            LichessExplorerClient client, ExplorerCacheStore cache, MastersGameStore games) {
+        this(client, cache, games, Clock.systemUTC(), UPSTREAM_WAIT);
     }
 
     OpeningExplorerService(
-            LichessExplorerClient client, ExplorerCacheStore cache, Clock clock, Duration upstreamWait) {
+            LichessExplorerClient client, ExplorerCacheStore cache, MastersGameStore games, Clock clock) {
+        this(client, cache, games, clock, UPSTREAM_WAIT);
+    }
+
+    OpeningExplorerService(
+            LichessExplorerClient client,
+            ExplorerCacheStore cache,
+            MastersGameStore games,
+            Clock clock,
+            Duration upstreamWait) {
         this.client = client;
         this.cache = cache;
+        this.games = games;
         this.clock = clock;
         this.upstreamWait = upstreamWait;
         this.objectMapper = JsonMapper.builder().build();
@@ -139,6 +149,7 @@ public class OpeningExplorerService implements OpeningExplorer {
             } catch (ExplorerClientException exception) {
                 return switch (exception.reason()) {
                     case UNAUTHORIZED -> Answer.failed(Answer.Status.UNAUTHORIZED, null);
+                    case NOT_FOUND -> staleOr(cached, Answer.failed(Answer.Status.UNAVAILABLE, null));
                     case RATE_LIMITED -> staleOr(
                             cached,
                             Answer.failed(
@@ -155,6 +166,80 @@ public class OpeningExplorerService implements OpeningExplorer {
         } finally {
             upstream.unlock();
         }
+    }
+
+    @Override
+    public GameAnswer mastersGame(String accessToken, String gameId) {
+        Objects.requireNonNull(accessToken);
+        if (!OpeningExplorer.validGameId(gameId)) {
+            return GameAnswer.failed(GameAnswer.Status.NOT_FOUND, null);
+        }
+        Optional<MastersGame> saved = savedGame(gameId);
+        if (saved.isPresent()) {
+            return GameAnswer.success(saved.get());
+        }
+        Long waiting = remainingRetryDelay();
+        if (waiting != null) {
+            return GameAnswer.failed(GameAnswer.Status.RATE_LIMITED, waiting);
+        }
+        try {
+            if (!upstream.tryLock(upstreamWait.toMillis(), TimeUnit.MILLISECONDS)) {
+                return GameAnswer.failed(GameAnswer.Status.UNAVAILABLE, null);
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return GameAnswer.failed(GameAnswer.Status.UNAVAILABLE, null);
+        }
+        try {
+            saved = savedGame(gameId);
+            if (saved.isPresent()) {
+                return GameAnswer.success(saved.get());
+            }
+            waiting = remainingRetryDelay();
+            if (waiting != null) {
+                return GameAnswer.failed(GameAnswer.Status.RATE_LIMITED, waiting);
+            }
+            MastersGame game;
+            try {
+                game = MastersPgn.parse(gameId, client.mastersPgn(accessToken, gameId));
+            } catch (ExplorerClientException exception) {
+                return switch (exception.reason()) {
+                    case UNAUTHORIZED -> GameAnswer.failed(GameAnswer.Status.UNAUTHORIZED, null);
+                    case NOT_FOUND -> GameAnswer.failed(GameAnswer.Status.NOT_FOUND, null);
+                    case RATE_LIMITED -> GameAnswer.failed(
+                            GameAnswer.Status.RATE_LIMITED, waitAfterRateLimit(exception.retryAfterSeconds()));
+                    case INVALID_RESPONSE -> GameAnswer.failed(GameAnswer.Status.INVALID_RESPONSE, null);
+                    case UNAVAILABLE -> GameAnswer.failed(GameAnswer.Status.UNAVAILABLE, null);
+                };
+            } catch (IllegalArgumentException exception) {
+                return GameAnswer.failed(GameAnswer.Status.INVALID_RESPONSE, null);
+            }
+            try {
+                games.put(gameId, objectMapper.writeValueAsString(game), clock.instant(), MAX_SAVED_GAMES);
+            } catch (DataAccessException | IllegalArgumentException exception) {
+                // The game is still shown; it is downloaded again next time.
+            }
+            return GameAnswer.success(game);
+        } finally {
+            upstream.unlock();
+        }
+    }
+
+    private Optional<MastersGame> savedGame(String gameId) {
+        Optional<String> json;
+        try {
+            json = games.find(gameId);
+        } catch (DataAccessException exception) {
+            return Optional.empty();
+        }
+        return json.flatMap(found -> {
+            try {
+                MastersGame game = objectMapper.readValue(found, MastersGame.class);
+                return game.id().equals(gameId) ? Optional.of(game) : Optional.empty();
+            } catch (RuntimeException exception) {
+                return Optional.empty();
+            }
+        });
     }
 
     private Optional<Statistics> cached(String cacheKey) {

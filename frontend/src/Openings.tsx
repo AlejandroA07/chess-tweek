@@ -5,6 +5,7 @@ import styles from './Openings.module.css'
 import {
   explorerHref,
   ExplorerRequestError,
+  studyHref,
   fetchLichess,
   fetchLine,
   fetchMasters,
@@ -45,7 +46,8 @@ export function Openings({ explore, onSessionFailure }: Props) {
 }
 
 const DEFAULT_SPEEDS: Speed[] = ['rapid']
-const DEFAULT_RATINGS: RatingGroup[] = [1600, 1800]
+/** The strongest rating group (owner decision, 2026-11-27: strong players only). */
+const DEFAULT_RATINGS: RatingGroup[] = [2500]
 const DATABASE_LABELS: Record<Database, string> = { masters: 'Masters', lichess: 'Lichess', mine: 'My games' }
 
 function ratingLabel(group: RatingGroup) {
@@ -131,7 +133,7 @@ function NoteLink({ entry }: { entry: NoteEntry }) {
  * A move with its number when White plays it, or when it opens a line with Black to move.
  * {@code firstMove} is the move number of the line's start position.
  */
-function moveLabel(index: number, san: string, whiteFirst: boolean, firstMove = 1) {
+export function moveLabel(index: number, san: string, whiteFirst: boolean, firstMove = 1) {
   const ply = whiteFirst ? index : index + 1
   if (ply % 2 === 0) return `${firstMove + ply / 2}. ${san}`
   return index === 0 ? `${firstMove + (ply - 1) / 2}… ${san}` : san
@@ -231,6 +233,9 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
       <div className={styles.sideColumn}>
         <section className={styles.panel} aria-labelledby="line-title">
           <h2 id="line-title">Line</h2>
+          <a className={styles.studyLink} href={studyHref({ from: route.from, moves: line?.moves.slice(0, cursor).map((move) => move.uci) ?? route.moves })}>
+            Study this variation
+          </a>
           {sans.length === 0
             ? <p className={styles.muted}>{route.from === null ? 'Starting position. Play a move on the board or choose one below.' : 'Saved position. Play a move on the board or choose one below.'}</p>
             : <ol className={styles.moveList}>
@@ -410,7 +415,7 @@ type NoteState =
   | { kind: 'ready'; note: Note | null }
   | { kind: 'failed' }
 
-function NotePanel({ fen, onEditingChange, onSessionFailure }: {
+export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
   fen: string | null
   onEditingChange: (editing: boolean) => void
   onSessionFailure: (failure: SessionFailure) => void

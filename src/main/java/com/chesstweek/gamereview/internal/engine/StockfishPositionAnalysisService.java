@@ -1,0 +1,82 @@
+package com.chesstweek.gamereview.internal.engine;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Service;
+
+import com.chesstweek.gamereview.EngineProfile;
+import com.chesstweek.gamereview.EngineStatus;
+import com.chesstweek.gamereview.PositionAnalysis;
+import com.chesstweek.gamereview.internal.analysis.Evaluation;
+import com.chesstweek.gamereview.internal.analysis.Score;
+import com.chesstweek.gamereview.internal.persistence.EngineProfileStore;
+import com.chesstweek.shared.chess.ExplorerPosition;
+
+/** One fixed-node Stockfish search of a position, with the benchmarked profile's settings. */
+@Service
+class StockfishPositionAnalysisService implements PositionAnalysis {
+
+    static final Duration SETTINGS_TIMEOUT = Duration.ofSeconds(15);
+    static final Duration SEARCH_TIMEOUT = Duration.ofSeconds(60);
+
+    private final StockfishEngineAccess engine;
+    private final EngineProfileStore profiles;
+
+    StockfishPositionAnalysisService(StockfishEngineAccess engine, EngineProfileStore profiles) {
+        this.engine = engine;
+        this.profiles = profiles;
+    }
+
+    @Override
+    public Result bestLine(ExplorerPosition position) {
+        EngineProfile profile;
+        try {
+            profile = profiles.latest().orElse(null);
+        } catch (DataAccessException exception) {
+            return Result.failed(Status.FAILED);
+        }
+        if (profile == null) {
+            return Result.failed(Status.NO_PROFILE);
+        }
+        boolean whiteToMove = position.fen().split(" ")[1].equals("w");
+        var outcome = engine.withReadyEngine((connection, engineName) -> {
+            if (!engineName.equals(profile.engineName())) {
+                return Result.failed(Status.PROFILE_OUTDATED);
+            }
+            connection.send("setoption name Threads value " + profile.threads());
+            connection.send("setoption name Hash value " + profile.hashMb());
+            connection.send("setoption name MultiPV value 1");
+            connection.send("setoption name UCI_ShowWDL value true");
+            connection.send("ucinewgame");
+            connection.send("isready");
+            connection.awaitLine("readyok"::equals, line -> {}, SETTINGS_TIMEOUT);
+            // The FEN comes from a parsed, validated position, so it holds no line breaks.
+            connection.send("position fen " + position.fen());
+            connection.send("go nodes " + profile.deepNodes());
+            var output = new UciSearchOutput();
+            String bestMove = connection.awaitLine(
+                    line -> line.startsWith("bestmove "), output::accept, SEARCH_TIMEOUT);
+            Evaluation evaluation = output.finish(bestMove);
+            return evaluation == null ? Result.failed(Status.FAILED) : result(evaluation.best(), whiteToMove);
+        });
+        EngineStatus.State state = outcome.status().state();
+        if (state == EngineStatus.State.BUSY) {
+            return Result.failed(Status.ENGINE_BUSY);
+        }
+        if (state != EngineStatus.State.READY) {
+            return Result.failed(Status.ENGINE_UNAVAILABLE);
+        }
+        return outcome.value() == null ? Result.failed(Status.FAILED) : outcome.value();
+    }
+
+    private static Result result(Evaluation.Line line, boolean whiteToMove) {
+        List<String> moves = line.pv().subList(0, Math.min(line.pv().size(), MAX_LINE_MOVES));
+        int sign = whiteToMove ? 1 : -1;
+        return switch (line.score()) {
+            case Score.Centipawns centipawns -> new Result(Status.READY, moves, sign * centipawns.value(), null);
+            case Score.Mate mate -> new Result(Status.READY, moves, null, sign * mate.moves());
+        };
+    }
+}

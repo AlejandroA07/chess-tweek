@@ -543,21 +543,41 @@ Acceptance:
 - Stage 10 Parts 1 and 2 are complete: the explorer backend (PR #79) and the Openings page with starter notes (PR #80), both merged on 2026-11-27, and the owner's live check of Part 2 on 2026-11-29 found it working (`docs/dev/2026-11-26-opening-explorer-backend.md`, `docs/dev/2026-11-27-openings-explorer-page.md`). By owner decision on 2026-11-27, Openings is a seventh navigation item, notes are saved per position, and the Lichess database starts with Rapid 1600–1999. Since Part 4a, by the same day's "Strong players only" decision, it starts with Rapid and the 2500-and-above group.
 - Stage 10 Part 3 is complete in PR #81, merged on 2026-11-29: the opening context in Game Review (`docs/dev/2026-11-27-game-review-opening-context.md`). The review names the opening at each move from the bundled CC0 Lichess opening table, offline. "Find where theory ended" asks Lichess Masters, only on request, for at most the first 15 moves of each side, names the first move by either side that left theory, judges it and the owner's reply with the stored Stockfish analysis, and shows them on the board. The owner's live check on 2026-11-29 found it working; "Show your reply" was then changed to show the reply played with its arrow, and "Show Stockfish's reply" was added.
 
+- Stage 10 Part 4, "Study this variation", is complete. All of its PRs merged on 2026-11-30 or 2026-12-01:
+  - Part 4a, PR #83: the page, opened from Game Review's "Find where theory ended" and from the explorer, with the main line of most played Masters moves, Stockfish's best line after theory, 10 Masters games to step through (downloaded once and saved), and the owner's notes (`docs/dev/2026-11-30-study-this-variation.md`).
+  - PR #84: the main line follows theory to its real end, stopping on a repeated position (owner decision, 2026-11-30).
+  - Part 4b, PR #85: the nine approved Lichess starter studies and any study added by link, attached to the positions their main lines cover, and the Wikibooks page, fetched on request (`docs/dev/2026-11-30-opening-studies-and-wikibooks.md`).
+  - Part 4c, PR #86: the Opening and Middlegame puzzle packages, rated 1800–2199, hardest first (`docs/dev/2026-11-30-variation-puzzle-packages.md`).
+  - PR #87: each package holds at most its 1,000 hardest Puzzles (owner decision, 2026-11-30).
+  - PR #88: study downloads are paced, wait out a Lichess pause, and can be stopped (owner report, 2026-12-01).
+  - The owner's live check on 2026-12-01: "Add all" stopped at the seventh study on a Lichess rate limit; after PR #88 it downloaded the remaining three. Stepping through a Masters game worked. The rest of the page has not been checked live yet (see below).
+
 ### Not yet delivered
 
-- Stage 10 Part 4, "Study this variation", is complete: Part 4a (main line, Stockfish after theory, Masters games, notes) in PR #83 with its follow-up in PR #84, Part 4b (studies and Wikibooks) in PR #85, and Part 4c (puzzle packages) in PR #86, all merged on 2026-11-30. The owner's cap of 1,000 Puzzles per package is on `feature/variation-package-cap`, not yet merged. Part 5, the interactive playthrough with Stockfish, follows them (owner decisions, 2026-11-27, recorded under Stage 10).
+- Stage 10 Part 5, the interactive playthrough with Stockfish, is the last part of Stage 10 (owner decisions, 2026-11-27, recorded under Stage 10). Implementation has not started.
 - Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-11-30):**
+**Next immediate action (2026-12-01):**
 
-Where work stopped on 2026-11-30: Stage 10 Part 4, "Study this variation", is merged (PRs #83 to #86). On the owner's request after PR #86, each puzzle package holds at most its 1,000 hardest Puzzles; this is implemented and verified on `feature/variation-package-cap` (migration V25), awaiting its PR.
+Where work stopped on 2026-12-01: Stage 10 Part 4 is merged and partly checked live (PRs #83 to #88). The owner's main checkout was on `feature/thinking-and-coordinate-research`, a branch from another session at the same commit as `main`; Part 4 follow-ups were made in separate worktrees so as not to disturb it.
 
-1. The owner merges the cap PR, restarts the app (migrations V22 to V25 run; V24 and V25 took about 3 seconds together on a copy of the owner's library), then on the Openings page adds the starter studies and opens a variation live: from a Game Review's "Find where theory ended" answer and from the explorer, check the main line, Stockfish's moves after theory (the benchmark must have been run), stepping through a Masters game, a note, the studies at a position and stepping through a chapter, the Wikibooks page, and both puzzle packages (start, leave, continue, restart).
-2. Then Part 5, the interactive playthrough with Stockfish, on a new `feature/<topic>` branch. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
-3. Owner checks still open:
+1. Finish the Part 4 live check in the running app (restart it from an up-to-date `main` with `./scripts/start.sh` first, so PRs #87 and #88 are in it). Open a London or Caro-Kann variation from a Game Review's "Find where theory ended" and from the explorer, then check:
+   - the main line and Stockfish's moves after theory (the Stockfish benchmark must have been run in Admin);
+   - "Studies at this position" and "Step through this chapter";
+   - the Wikibooks page ("Load the Wikibooks page");
+   - both puzzle packages: start, leave, continue, and restart, and that a solved puzzle appears in the Training Lists;
+   - a note at a position.
+2. Owner decisions still open from Part 4 (none blocks Part 5):
+   - **Family fallback:** when Lichess has no puzzles tagged with the exact variation, the packages use the whole opening family (for example all of Queen's Pawn Game), and the panel says so. Keep it, or show no puzzles for such lines?
+   - **Study side lines:** only each chapter's main line is attached to positions; study variations are not downloaded. Add them (a larger change: download variations and index every position in them), or keep main lines only?
+3. Then Part 5, the interactive playthrough with Stockfish, on a new `feature/<topic>` branch, as described under Stage 10, "Decisions (owner, 2026-11-27)": from any position, the owner plays moves; Stockfish judges each with the Game Review labels within about a second; an arrow shows the better move with "Take back and play it" and "Keep my move"; branches are kept; the other side plays the most common Masters move inside theory and Stockfish's best move after it. Starting points:
+   - `gamereview.PositionAnalysis` (Part 4a) already runs one Stockfish search of a position with the benchmarked profile and shares the engine lock with game analysis. Part 5 needs a faster, per-move search ("about a second"), Game Review labels for a single move, and a board that accepts moves (the study board is read-only today).
+   - Begin by proposing the slices and the engine budget to the owner before writing code.
+4. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
+5. Owner checks still open from earlier stages:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.
    - Part 3c: the automatic next round in the merged app, and the Mastered view once a puzzle reaches Mastered.

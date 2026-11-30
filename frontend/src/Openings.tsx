@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { gameReviewHref } from './gameRef'
 import styles from './Openings.module.css'
+import { StudySourcesPanel } from './OpeningStudySources'
 import {
   explorerHref,
   ExplorerRequestError,
@@ -114,6 +115,7 @@ function OpeningsHome({ onSessionFailure }: { onSessionFailure: (failure: Sessio
         <ul className={styles.noteList}>{others.map((entry) => <NoteLink key={entry.fen} entry={entry} />)}</ul>
       </div>}
     </section>
+    <StudySourcesPanel onSessionFailure={onSessionFailure} />
   </div>
 }
 

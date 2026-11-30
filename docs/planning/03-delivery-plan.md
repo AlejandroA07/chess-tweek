@@ -545,7 +545,7 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10 Part 4, "Study this variation": Part 4a (main line, Stockfish after theory, Masters games, notes) is implemented on `feature/study-this-variation` and not yet merged; Parts 4b (studies and Wikibooks) and 4c (puzzle packages) follow. Part 5, the interactive playthrough with Stockfish, follows them (owner decisions, 2026-11-27, recorded under Stage 10).
+- Stage 10 Part 4, "Study this variation": Part 4a (main line, Stockfish after theory, Masters games, notes) merged in PR #83, with its follow-up in PR #84; Part 4b (studies and Wikibooks) is implemented on `feature/opening-studies-and-wikibooks` and not yet merged; Part 4c (puzzle packages) follows. Part 5, the interactive playthrough with Stockfish, follows them (owner decisions, 2026-11-27, recorded under Stage 10).
 - Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
@@ -553,10 +553,10 @@ This section is the only record of delivery status. Update it here when a stage 
 
 **Next immediate action (2026-11-30):**
 
-Where work stopped on 2026-11-30: PR #82 (the approved starter list of nine studies) merged. Stage 10 Part 4 is delivered in three parts: 4a, the page with the main line, Stockfish after theory, 10 Masters games, and notes; 4b, the approved studies and the Wikibooks page; 4c, the two puzzle packages. Part 4a is implemented and verified on `feature/study-this-variation` (`docs/dev/2026-11-30-study-this-variation.md`), awaiting its PR and the owner's review.
+Where work stopped on 2026-11-30: PR #82 (the approved starter list of nine studies) merged. Stage 10 Part 4 is delivered in three parts: 4a, the page with the main line, Stockfish after theory, 10 Masters games, and notes; 4b, the approved studies and the Wikibooks page; 4c, the two puzzle packages. Part 4a merged in PR #83; its follow-up, the main line to theory's real end, is PR #84. Part 4b is implemented and verified on `feature/opening-studies-and-wikibooks` (`docs/dev/2026-11-30-opening-studies-and-wikibooks.md`), awaiting its PR and the owner's review.
 
-1. The owner reviews and merges the Part 4a PR (#83; on 2026-11-30 the owner asked that the main line follow theory to its real end, and kept the explorer's "Study this variation" link), then opens a variation live: from a Game Review's "Find where theory ended" answer and from the explorer, check the main line, Stockfish's moves after theory (the benchmark must have been run), stepping through a Masters game, and a note.
-2. Then Part 4b on a new `feature/<topic>` branch: the nine approved studies attached to the positions they cover, and the Wikibooks page, as described under Stage 10, "Decisions (owner, 2026-11-27)", and in `13-opening-study-sources.md`. Then Part 4c, the puzzle packages, and Part 5, the interactive playthrough. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
+1. The owner merges PR #84 and the Part 4b PR, then on the Openings page adds the starter studies and opens a variation live: from a Game Review's "Find where theory ended" answer and from the explorer, check the main line, Stockfish's moves after theory (the benchmark must have been run), stepping through a Masters game, a note, the studies at a position and stepping through a chapter, and the Wikibooks page.
+2. Then Part 4c, the two puzzle packages of the variation, on a new `feature/<topic>` branch, and Part 5, the interactive playthrough. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
 3. Owner checks still open:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.

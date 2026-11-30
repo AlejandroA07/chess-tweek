@@ -62,6 +62,7 @@ function api(overrides: Partial<Record<'variation' | 'engine' | 'game', () => Re
     if (url === '/api/study/engine-line') return (overrides.engine ?? (() => response({ moves: [C5], centipawns: 35, mate: null })))()
     if (url === '/api/study/masters-games/AbCd1234') return (overrides.game ?? (() => response(GAME)))()
     if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
+    if (url.startsWith('/api/study/sources/at?')) return response({ matches: [] })
     return undefined
   }
 }

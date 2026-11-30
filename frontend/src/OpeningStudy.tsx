@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
+import { StudiesAtPosition, studyFailureText, WikibooksPanel } from './OpeningStudySources'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
   explorerHref,
+  fetchChapter,
   fetchEngineLine,
   fetchMastersGame,
   fetchVariation,
@@ -16,7 +18,9 @@ import {
   type GameSummary,
   type MastersGame,
   type Player,
+  type StudyChapter,
   type StudyFailure,
+  type StudyMatch,
   type StudyMove,
   type Variation,
 } from './openingExplorer'
@@ -28,8 +32,8 @@ type Load<T> =
   | { kind: 'ready'; data: T }
   | { kind: 'failed'; failure: StudyFailure }
 
-/** What the board steps through: the main line, or one Masters game. */
-type Shown = { kind: 'main' } | { kind: 'game'; summary: GameSummary }
+/** What the board steps through: the main line, one Masters game, or one study chapter. */
+type Shown = { kind: 'main' } | { kind: 'game'; summary: GameSummary } | { kind: 'chapter'; match: StudyMatch }
 
 /**
  * "Study this variation": the variation's main line from Lichess Masters, Stockfish's moves after
@@ -42,6 +46,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
   const [variation, setVariation] = useState<Load<Variation>>({ kind: 'loading' })
   const [engine, setEngine] = useState<Load<EngineLine> | null>(null)
   const [game, setGame] = useState<Load<MastersGame> | null>(null)
+  const [chapter, setChapter] = useState<Load<StudyChapter> | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'main' })
   const [cursor, setCursor] = useState(route.moves.length)
   const [orientation, setOrientation] = useState<BoardOrientation>('white')
@@ -49,7 +54,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
   const [retry, setRetry] = useState(0)
   const [engineRetry, setEngineRetry] = useState(0)
   const gamesHeading = useRef<HTMLHeadingElement>(null)
-  /** The game download in flight; a newer choice or leaving the page cancels it. */
+  /** The game or chapter request in flight; a newer choice or leaving the page cancels it. */
   const gameRequest = useRef<AbortController | null>(null)
   useEffect(() => () => gameRequest.current?.abort(), [])
 
@@ -113,10 +118,28 @@ export function OpeningStudy({ route, onSessionFailure }: {
     })
   }
 
+  const openChapter = (match: StudyMatch) => {
+    gameRequest.current?.abort()
+    const controller = new AbortController()
+    gameRequest.current = controller
+    setShown({ kind: 'chapter', match })
+    setChapter({ kind: 'loading' })
+    fetchChapter(match.study.id, match.chapterIndex, controller.signal).then((loaded) => {
+      if (controller.signal.aborted) return
+      setChapter({ kind: 'ready', data: loaded })
+      setCursor(Math.min(match.ply, loaded.moves.length))
+    }, (error: unknown) => {
+      if (controller.signal.aborted) return
+      const failure = failed(error)
+      if (failure !== null) setChapter({ kind: 'failed', failure })
+    })
+  }
+
   const showMain = () => {
     gameRequest.current?.abort()
     setShown({ kind: 'main' })
     setGame(null)
+    setChapter(null)
     setCursor(data?.variation.length ?? 0)
     gamesHeading.current?.focus()
   }
@@ -127,8 +150,11 @@ export function OpeningStudy({ route, onSessionFailure }: {
     ...(engine?.kind === 'ready' ? engine.data.moves : []),
   ]
   const gameData = shown.kind === 'game' && game?.kind === 'ready' ? game.data : null
-  const moves = shown.kind === 'main' ? mainMoves : gameData?.moves ?? []
-  const start = shown.kind === 'main' ? data?.start ?? null : gameData === null ? null : START_FEN
+  const chapterData = shown.kind === 'chapter' && chapter?.kind === 'ready' ? chapter.data : null
+  const moves: StudyMove[] = shown.kind === 'main' ? mainMoves
+    : shown.kind === 'game' ? gameData?.moves ?? [] : chapterData?.moves ?? []
+  const start = shown.kind === 'main' ? data?.start ?? null
+    : shown.kind === 'game' ? (gameData === null ? null : START_FEN) : chapterData?.start ?? null
   const position = Math.min(cursor, moves.length)
   const fen = start === null ? null : position === 0 ? start : moves[position - 1].fen
   const toMove = fen === null ? null : fen.split(' ')[1] === 'w' ? 'White' : 'Black'
@@ -138,7 +164,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
   const currentMove = position === 0 ? null : moves[position - 1]
 
   const boardLabel = fen === null ? '' : [
-    shown.kind === 'main' ? 'Study board, main line' : `Study board, ${gameTitle(shown.summary)}`,
+    `Study board, ${shownTitle(shown)}`,
     currentMove === null ? 'start position' : `after ${numberedLabel(position - 1, currentMove.san, whiteFirst, firstMove)}`,
     `${toMove} to move`,
   ].join(': ')
@@ -172,7 +198,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
           <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
         </div>
         <p className={styles.muted}>
-          {shown.kind === 'main' ? 'Showing the main line.' : `Showing ${gameTitle(shown.summary)}.`}
+          {`Showing ${shown.kind === 'main' ? 'the main line' : shownTitle(shown)}.`}
           {' '}{orientation === 'white' ? 'White' : 'Black'} at the bottom.{toMove !== null && ` ${toMove} to move.`}
         </p>
         {noteEditing && <p className={styles.muted} role="status">Save or cancel the note to move to another position.</p>}
@@ -190,7 +216,18 @@ export function OpeningStudy({ route, onSessionFailure }: {
             onRetry={() => setRetry(retry + 1)}
             onEngineRetry={() => setEngineRetry(engineRetry + 1)}
           />
-          : <GamePanel
+          : shown.kind === 'chapter'
+            ? <ChapterPanel
+              match={shown.match}
+              chapter={chapter}
+              cursor={position}
+              disabled={!steppable}
+              onSelect={setCursor}
+              onRetry={() => openChapter(shown.match)}
+              onBack={showMain}
+              backDisabled={noteEditing}
+            />
+            : <GamePanel
             summary={shown.summary}
             game={game}
             cursor={position}
@@ -200,6 +237,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
             onBack={showMain}
             backDisabled={noteEditing}
           />}
+        <StudiesAtPosition fen={fen} disabled={noteEditing} onOpenChapter={openChapter} onSessionFailure={onSessionFailure} />
         <section className={styles.panel} aria-labelledby="study-games-title">
           <h2 id="study-games-title" ref={gamesHeading} tabIndex={-1}>Masters games</h2>
           {data.games.length === 0
@@ -223,6 +261,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
               </ul>
             </>}
         </section>
+        <WikibooksPanel route={route} onSessionFailure={onSessionFailure} />
         <NotePanel fen={fen} onEditingChange={setNoteEditing} onSessionFailure={onSessionFailure} />
       </div>
     </div>}
@@ -275,6 +314,43 @@ function MainLinePanel({ data, engine, cursor, disabled, whiteFirst, firstMove, 
         <p className={styles.muted}>Stockfish's best line after theory, scored from White's side: <span className={styles.technical}>{scoreText(engine.data)}</span>.</p>
         <MoveButtons moves={engine.data.moves} from={engineOffset} cursor={cursor} disabled={disabled} whiteFirst={whiteFirst} firstMove={firstMove} onSelect={onSelect} />
       </>}
+    </>}
+  </section>
+}
+
+function ChapterPanel({ match, chapter, cursor, disabled, onSelect, onRetry, onBack, backDisabled }: {
+  match: StudyMatch
+  chapter: Load<StudyChapter> | null
+  cursor: number
+  disabled: boolean
+  onSelect: (index: number) => void
+  onRetry: () => void
+  onBack: () => void
+  backDisabled: boolean
+}) {
+  const data = chapter?.kind === 'ready' ? chapter.data : null
+  const comment = data === null ? null : cursor === 0 ? data.intro : data.moves[cursor - 1]?.comment ?? null
+  const whiteFirst = (data?.start ?? START_FEN).split(' ')[1] === 'w'
+  const firstMove = Number((data?.start ?? START_FEN).split(' ')[5]) || 1
+  return <section className={styles.panel} aria-labelledby="chapter-title">
+    <h2 id="chapter-title">{match.chapterName}</h2>
+    <p className={styles.muted}>
+      From <a href={match.chapterUrl} target="_blank" rel="noreferrer">{match.study.name}</a>
+      {match.study.author === null ? '' : ` by ${match.study.author}`} on Lichess.
+    </p>
+    <button type="button" className={studyStyles.backButton} onClick={onBack} disabled={backDisabled}>Back to the main line</button>
+    {chapter?.kind === 'loading' && <p role="status">Opening the chapter…</p>}
+    {chapter?.kind === 'failed' && <div className={styles.notice} role="alert">
+      <p>{chapter.failure.kind === 'study_not_found' ? 'This study is no longer saved.' : studyFailureText(chapter.failure)}</p>
+      <button type="button" onClick={onRetry}>Try again</button>
+    </div>}
+    {data !== null && <>
+      {data.moves.length === 0
+        ? <p className={styles.muted}>This chapter has no moves.</p>
+        : <MoveButtons moves={data.moves} from={0} cursor={cursor} disabled={disabled} whiteFirst={whiteFirst} firstMove={firstMove} onSelect={onSelect} />}
+      <div aria-live="polite">
+        {comment !== null && <p className={studyStyles.chapterComment}>{comment}</p>}
+      </div>
     </>}
   </section>
 }
@@ -359,6 +435,12 @@ function movesText(moves: readonly StudyMove[], whiteFirst: boolean, firstMove: 
 
 function player(value: Player) {
   return `${value.title === null ? '' : `${value.title} `}${value.name}${value.rating === null ? '' : ` (${value.rating})`}`
+}
+
+function shownTitle(shown: Shown) {
+  if (shown.kind === 'main') return 'main line'
+  if (shown.kind === 'game') return gameTitle(shown.summary)
+  return `${shown.match.chapterName} (${shown.match.study.name})`
 }
 
 function gameTitle(summary: GameSummary) {

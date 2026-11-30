@@ -69,6 +69,22 @@ class VariationPuzzlesTest {
     }
 
     @Test
+    void aPackageKeepsOnlyItsHardestPuzzlesUpToTheCap() {
+        try (var application = start()) {
+            List<Long> ids = fixture(application);
+            assertThat(VariationPuzzles.MAX_PUZZLES).isEqualTo(1000);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+
+            application.getBean(PuzzleCategoryIndex.class).trimVariationPackages(2);
+
+            // Opening had 2100, 1950 (id 3), and 1950 (id 2); the cap of 2 keeps the hardest two.
+            assertThat(jdbc.queryForList(
+                    "SELECT DISTINCT puzzle_id FROM training_puzzle_variation_member WHERE phase = 'opening' ORDER BY puzzle_id",
+                    Long.class)).containsExactly(ids.get(1), ids.get(3));
+        }
+    }
+
+    @Test
     void aPackageRunsHardestFirstResumesAndRestarts() {
         try (var application = start()) {
             List<Long> ids = fixture(application);

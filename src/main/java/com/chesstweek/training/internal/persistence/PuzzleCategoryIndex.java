@@ -138,6 +138,7 @@ class PuzzleCategoryIndex {
                 WHERE s.tag <> ''
                 """,
                 VARIATION_LOW, VARIATION_HIGH, LADDER_MAX_RATING_DEVIATION, LADDER_MIN_POPULARITY, LADDER_MIN_PLAYS);
+        trimVariationPackages(VARIATION_CAP);
         jdbc.update("""
                 INSERT INTO training_puzzle_variation_count (category_id, phase, puzzle_count)
                 SELECT category_id, phase, COUNT(*)
@@ -145,6 +146,27 @@ class PuzzleCategoryIndex {
                 GROUP BY category_id, phase
                 """);
     }
+
+    /**
+     * Keeps only the {@code cap} hardest members of every package (highest rating, then the higher
+     * Puzzle ID, the order the packages are played in). Migration V25 holds the same statement.
+     */
+    void trimVariationPackages(int cap) {
+        jdbc.update("""
+                DELETE FROM training_puzzle_variation_member
+                WHERE (category_id, phase, rating, puzzle_id) IN (
+                    SELECT category_id, phase, rating, puzzle_id FROM (
+                        SELECT category_id, phase, rating, puzzle_id,
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY category_id, phase
+                                   ORDER BY rating DESC, puzzle_id DESC) AS position
+                        FROM training_puzzle_variation_member)
+                    WHERE position > ?)
+                """, cap);
+    }
+
+    /** The most Puzzles one variation package holds (owner decision, 2026-11-30). */
+    static final int VARIATION_CAP = com.chesstweek.training.VariationPuzzles.MAX_PUZZLES;
 
     /** The rating range of a variation's packages (owner decision, 2026-11-27); upper bound exclusive. */
     static final int VARIATION_LOW = 1800;

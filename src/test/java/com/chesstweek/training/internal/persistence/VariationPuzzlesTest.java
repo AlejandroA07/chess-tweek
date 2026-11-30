@@ -81,6 +81,10 @@ class VariationPuzzlesTest {
             assertThat(jdbc.queryForList(
                     "SELECT DISTINCT puzzle_id FROM training_puzzle_variation_member WHERE phase = 'opening' ORDER BY puzzle_id",
                     Long.class)).containsExactly(ids.get(1), ids.get(3));
+            // Each package is capped on its own: the single Middlegame Puzzle stays.
+            assertThat(jdbc.queryForList(
+                    "SELECT DISTINCT puzzle_id FROM training_puzzle_variation_member WHERE phase = 'middlegame'",
+                    Long.class)).containsExactly(ids.get(6));
         }
     }
 

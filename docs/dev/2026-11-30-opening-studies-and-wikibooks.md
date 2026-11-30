@@ -26,6 +26,10 @@ Both are fetched only when the owner asks, shown with their author or credit and
     - "Tips for London System": 8 chapters, 216 moves.
     - The ChessDojo Caro-Kann: 26 chapters.
     - Kampfschach's Caro-Kann: 64 chapters, 3,318 moves, 247 KB without variations, read in about 0.1 s.
+- Owner report, 2026-12-01: "Add all" stopped at the seventh study on a Lichess rate limit. Since then:
+  - A batch leaves 1.5 seconds between downloads.
+  - When Lichess answers 429 to any add or refresh, the panel announces the pause once, shows a silent countdown of the server's wait, and tries the same study again, up to three times, before stopping with the study's name.
+  - "Stop adding" ends a batch or a wait. The server's rate-limit wait is unchanged: no request is sent to Lichess until it is over.
 - Variations are not downloaded. Lichess drops them for us. The chapter link always leads to the full study on Lichess.
 - Migration V23 adds three tables, all per account:
   - `training_study`;

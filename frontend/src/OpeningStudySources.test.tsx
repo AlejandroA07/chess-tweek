@@ -65,7 +65,8 @@ describe('StudySourcesPanel', () => {
     expect(screen.getByText('No studies yet. Add a starter study or paste a link.')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Add all 2 starter studies' }))
-    expect(await screen.findByText('2 studies were saved.')).toBeInTheDocument()
+    // Downloads in a batch are 1.5 seconds apart.
+    expect(await screen.findByText('2 studies were saved.', {}, { timeout: 4_000 })).toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
       'POST /api/study/sources {"link":"KjivNw7F"}',
       'POST /api/study/sources {"link":"8isfzJc8"}',
@@ -203,5 +204,80 @@ describe('Study page sources', () => {
     const panel = await screen.findByRole('region', { name: 'Wikibooks' })
     expect(within(panel).getByText(/there is none for a saved position/)).toBeInTheDocument()
     await waitFor(() => expect(within(panel).queryByRole('button')).not.toBeInTheDocument())
+  })
+})
+
+describe('Adding many studies', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  function batch(limitedOnce: boolean, alwaysLimited = false) {
+    const saved = new Set<string>()
+    let limited = false
+    const requests = stub((url, init) => {
+      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') return response({
+        starters: [starter('KjivNw7F', 'London System', 'First', saved.has('KjivNw7F')),
+          starter('8isfzJc8', 'London System', 'Second', saved.has('8isfzJc8'))],
+        studies: [], limit: 40,
+      })
+      if (url === '/api/study/sources') {
+        const id = String(init?.body).includes('KjivNw7F') ? 'KjivNw7F' : '8isfzJc8'
+        if (alwaysLimited || (limitedOnce && id === '8isfzJc8' && !limited)) {
+          limited = true
+          return response({ error: 'lichess_rate_limited' }, 429, { 'Retry-After': '2' })
+        }
+        saved.add(id)
+        return response({ ...SAVED, id, url: `https://lichess.org/study/${id}` })
+      }
+      return undefined
+    })
+    return requests
+  }
+
+  it('waits out a Lichess pause, announcing it once, and continues with the same study', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const requests = batch(true)
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
+    const status = await screen.findByText('Lichess asked for a pause. Continuing with Second in about 2 seconds.', {}, { timeout: 4_000 })
+    expect(status).toHaveAttribute('role', 'status')
+    expect(screen.getByText(/left$/)).toHaveAttribute('aria-hidden', 'true')
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(await screen.findByText('2 studies were saved.', {}, { timeout: 4_000 })).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
+      'POST /api/study/sources {"link":"KjivNw7F"}',
+      'POST /api/study/sources {"link":"8isfzJc8"}',
+      'POST /api/study/sources {"link":"8isfzJc8"}',
+    ])
+  })
+
+  it('stops after the most waits and names the study', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const requests = batch(false, true)
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add First' }))
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(await screen.findByText('First: Lichess asked Chess Tweek to slow down. Try again in 2 seconds.')).toBeInTheDocument()
+    // The first try and three waits.
+    expect(requests.filter((request) => request.startsWith('POST'))).toHaveLength(4)
+  })
+
+  it('stops adding when asked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const requests = batch(false, true)
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop adding' }))
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(await screen.findByText('Adding was stopped. No study was saved.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith('POST'))).toHaveLength(1)
   })
 })

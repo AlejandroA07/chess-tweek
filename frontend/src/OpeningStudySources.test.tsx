@@ -1,0 +1,206 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OpeningStudy } from './OpeningStudy'
+import { StudySourcesPanel } from './OpeningStudySources'
+import { START_FEN } from './openingExplorer'
+
+const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1' }
+const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
+const BF4 = { uci: 'c1f4', san: 'Bf4', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2' }
+const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
+const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'] }
+const SAVED = {
+  id: 'KjivNw7F', name: 'Ideas in the London System', author: 'FunnyAnimatorJimTV', chapters: 16,
+  fetchedAt: '2026-11-30T12:00:00Z', url: 'https://lichess.org/study/KjivNw7F',
+}
+
+type Handler = (url: string, init?: RequestInit) => Response | undefined
+
+function stub(handler: Handler) {
+  const requests: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input.toString()
+    requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url)}${init?.body ? ` ${String(init.body)}` : ''}`)
+    const result = handler(url, init)
+    if (result === undefined) throw new Error(`Unexpected request: ${url}`)
+    return result
+  }))
+  return requests
+}
+
+function response(body: unknown, status = 200, headers: Record<string, string> = {}) {
+  return status === 204
+    ? new Response(null, { status })
+    : new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+}
+
+function starter(id: string, opening: string, name: string, added = false) {
+  return { id, opening, name, author: 'Author', url: `https://lichess.org/study/${id}`, added }
+}
+
+describe('StudySourcesPanel', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('adds every missing starter study one at a time and lists saved studies', async () => {
+    let saved = false
+    const requests = stub((url, init) => {
+      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') return response({
+        starters: [
+          starter('KjivNw7F', 'London System', 'Ideas in the London System', saved),
+          starter('8isfzJc8', 'Caro-Kann Defense', 'Learn the Caro-Kann like a BOSS', saved),
+        ],
+        studies: saved ? [SAVED] : [],
+        limit: 40,
+      })
+      if (url === '/api/study/sources') {
+        saved = true
+        return response(SAVED)
+      }
+      return undefined
+    })
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ideas in the London System' })).toHaveAttribute('href', 'https://lichess.org/study/KjivNw7F')
+    expect(screen.getByText('No studies yet. Add a starter study or paste a link.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add all 2 starter studies' }))
+    expect(await screen.findByText('2 studies were saved.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
+      'POST /api/study/sources {"link":"KjivNw7F"}',
+      'POST /api/study/sources {"link":"8isfzJc8"}',
+    ])
+    expect(await screen.findByText(/by FunnyAnimatorJimTV · 16 chapters/)).toBeInTheDocument()
+    expect(screen.getByText('1 of 40 studies.')).toBeInTheDocument()
+  })
+
+  it('names a failed link, stops a batch at the first failure, and removes a study after confirming', async () => {
+    const requests = stub((url, init) => {
+      const method = init?.method ?? 'GET'
+      if (url === '/api/study/sources' && method === 'GET') return response({
+        starters: [starter('KjivNw7F', 'London System', 'Ideas'), starter('8isfzJc8', 'London System', 'Second')],
+        studies: [SAVED], limit: 40,
+      })
+      if (url === '/api/study/sources' && String(init?.body).includes('KjivNw7F')) {
+        return response({ error: 'study_not_shareable' }, 409)
+      }
+      if (url === '/api/study/sources') return response({ error: 'study_not_found' }, 404)
+      if (url === '/api/study/sources/KjivNw7F' && method === 'DELETE') return response(null, 204)
+      return undefined
+    })
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.change(await screen.findByLabelText('Lichess study link'), { target: { value: 'https://lichess.org/study/AbCd1234' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add study' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That link: Lichess has no public study at that link.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add all 2 starter studies' }))
+    expect(await screen.findByText('Ideas: The author of this study does not allow it to be downloaded.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.includes('8isfzJc8'))).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ideas in the London System' }))
+    const confirm = screen.getByRole('group', { name: 'Remove Ideas in the London System' })
+    expect(within(confirm).getByRole('button', { name: 'Keep study' })).toHaveFocus()
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Ideas in the London System was removed.')).toBeInTheDocument()
+    expect(requests).toContain('DELETE /api/study/sources/KjivNw7F')
+  })
+
+  it('says a study was already removed', async () => {
+    stub((url, init) => {
+      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') {
+        return response({ starters: [], studies: [SAVED], limit: 40 })
+      }
+      if (url === '/api/study/sources/KjivNw7F') return response({ error: 'study_not_found' }, 404)
+      return undefined
+    })
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Ideas in the London System' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Remove Ideas in the London System' })).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Ideas in the London System was already removed.')).toBeInTheDocument()
+  })
+})
+
+describe('Study page sources', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function api(extra: Handler = () => undefined): Handler {
+    return (url, init) => {
+      const custom = extra(url, init)
+      if (custom !== undefined) return custom
+      if (url === '/api/study/variation') return response({
+        start: START_FEN, variation: [D4, D5, BF4], fen: BF4.fen, opening: { eco: 'D02', name: 'London System' },
+        positionGames: 5000, mainLine: [{ ...NF6, games: 3000 }], ending: 'ply_limit', games: [], stale: false,
+      })
+      if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
+      if (url.startsWith('/api/study/sources/at?')) return response({ matches: new URL(url, 'http://localhost').searchParams.get('fen') === BF4.fen ? [{
+        study: SAVED, chapterIndex: 2, chapterName: 'Main ideas', chapterUrl: 'https://lichess.org/study/KjivNw7F/AbCdEfGh',
+        ply: 3, comment: 'The London bishop comes out early.', next: ['Nf6', 'e3'],
+      }] : [] })
+      if (url === '/api/study/sources/KjivNw7F/chapters/2') return response({
+        study: SAVED, chapterIndex: 2, name: 'Main ideas', url: 'https://lichess.org/study/KjivNw7F/AbCdEfGh',
+        start: START_FEN, intro: 'Welcome.',
+        moves: [{ ...D4, comment: null }, { ...D5, comment: null }, { ...BF4, comment: 'The London bishop comes out early.' },
+          { ...NF6, comment: 'Black develops.' }],
+      })
+      return undefined
+    }
+  }
+
+  it('shows the chapters at the position and steps through one with its comments', async () => {
+    stub(api())
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    const panel = await screen.findByRole('region', { name: 'Studies at this position' })
+    expect(await within(panel).findByRole('link', { name: 'Main ideas' })).toHaveAttribute('href', 'https://lichess.org/study/KjivNw7F/AbCdEfGh')
+    expect(within(panel).getByText('The London bishop comes out early.')).toBeInTheDocument()
+    expect(within(panel).getByText('Nf6 e3')).toBeInTheDocument()
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Step through this chapter' }))
+    const chapter = await screen.findByRole('region', { name: 'Main ideas' })
+    expect(await screen.findByRole('img', { name: 'Study board, Main ideas (Ideas in the London System): after 2. Bf4: Black to move' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }))
+    expect(within(chapter).getByText('Black develops.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    expect(within(chapter).getByText('Welcome.')).toBeInTheDocument()
+
+    fireEvent.click(within(chapter).getByRole('button', { name: 'Back to the main line' }))
+    expect(screen.getByRole('region', { name: 'Main line' })).toBeInTheDocument()
+  })
+
+  it('loads the Wikibooks page only when asked and credits it', async () => {
+    let calls = 0
+    const requests = stub(api((url) => {
+      if (url !== '/api/study/wikibooks') return undefined
+      calls++
+      return calls === 1 ? response({ error: 'wikibooks_unavailable' }, 503) : response({ status: 'found', page: {
+        title: 'Chess Opening Theory/1. d4/1...d5', url: 'https://en.wikibooks.org/wiki/Chess_Opening_Theory/1._d4/1...d5',
+        plies: 2, text: 'Black contests the centre.\n\nSecond paragraph.', fetchedAt: '2026-11-30T12:00:00Z', stale: false,
+        license: 'CC BY-SA 4.0',
+      } })
+    }))
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    const panel = await screen.findByRole('region', { name: 'Wikibooks' })
+    expect(requests.some((request) => request.includes('/api/study/wikibooks'))).toBe(false)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Load the Wikibooks page' }))
+    expect(await within(panel).findByText('Wikibooks could not be reached.')).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Try again' }))
+
+    expect(await within(panel).findByRole('link', { name: '1. d4/1...d5' })).toBeInTheDocument()
+    expect(within(panel).getByText('The nearest page covers the first 2 of the line\'s 3 moves.')).toBeInTheDocument()
+    expect(within(panel).getByText(/Black contests the centre/)).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/4.0/')
+    expect(requests).toContain('POST /api/study/wikibooks {"from":null,"moves":["d2d4","d7d5","c1f4"]}')
+  })
+
+  it('says there is no Wikibooks page for a saved start position', async () => {
+    stub(api())
+    render(<OpeningStudy route={{ from: BF4.fen, moves: [] }} onSessionFailure={vi.fn()} />)
+
+    const panel = await screen.findByRole('region', { name: 'Wikibooks' })
+    expect(within(panel).getByText(/there is none for a saved position/)).toBeInTheDocument()
+    await waitFor(() => expect(within(panel).queryByRole('button')).not.toBeInTheDocument())
+  })
+})

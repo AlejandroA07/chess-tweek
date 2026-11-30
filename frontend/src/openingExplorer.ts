@@ -417,6 +417,11 @@ export type StudyFailure =
   | { kind: 'engine_busy' }
   | { kind: 'engine_unavailable' }
   | { kind: 'game_not_found' }
+  | { kind: 'study_not_found' }
+  | { kind: 'study_not_shareable' }
+  | { kind: 'too_many_studies' }
+  | { kind: 'study_empty' }
+  | { kind: 'wikibooks_unavailable' }
 
 export class StudyRequestError extends Error {
   constructor(readonly failure: StudyFailure) {
@@ -443,11 +448,21 @@ const STUDY_CODES: Record<string, StudyFailure> = {
   engine_busy: { kind: 'engine_busy' },
   engine_unavailable: { kind: 'engine_unavailable' },
   masters_game_not_found: { kind: 'game_not_found' },
+  study_not_found: { kind: 'study_not_found' },
+  study_not_shareable: { kind: 'study_not_shareable' },
+  too_many_studies: { kind: 'too_many_studies' },
+  study_empty: { kind: 'study_empty' },
+  wikibooks_unavailable: { kind: 'wikibooks_unavailable' },
 }
 
 async function post(url: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+  return studyRequest('POST', url, body, signal)
+}
+
+/** One study request; a known error code becomes a {@link StudyRequestError}. Null for no content. */
+async function studyRequest(method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -461,7 +476,7 @@ async function post(url: string, body: unknown, signal?: AbortSignal): Promise<u
     } catch {
       code = null
     }
-    if (typeof code === 'string' && code in STUDY_CODES) throw new StudyRequestError(STUDY_CODES[code])
+    if (typeof code === 'string' && Object.hasOwn(STUDY_CODES, code)) throw new StudyRequestError(STUDY_CODES[code])
     try {
       await requireResponse(response)
     } catch (error: unknown) {
@@ -469,6 +484,7 @@ async function post(url: string, body: unknown, signal?: AbortSignal): Promise<u
       throw error
     }
   }
+  if (response.status === 204) return null
   try {
     return await response.json()
   } catch {
@@ -572,4 +588,141 @@ export function scoreText(line: Pick<EngineLine, 'centipawns' | 'mate'>): string
   if (line.mate !== null) return `Mate in ${Math.abs(line.mate)} for ${line.mate > 0 ? 'White' : 'Black'}`
   const pawns = (line.centipawns ?? 0) / 100
   return `${pawns > 0 ? '+' : pawns < 0 ? '−' : ''}${Math.abs(pawns).toFixed(2)}`
+}
+
+export type StarterStudy = { id: string; opening: string; name: string; author: string; url: string; added: boolean }
+export type SavedStudy = { id: string; name: string; author: string | null; chapters: number; fetchedAt: string; url: string }
+export type StudySources = { starters: StarterStudy[]; studies: SavedStudy[]; limit: number }
+export type StudyMatch = {
+  study: SavedStudy
+  chapterIndex: number
+  chapterName: string
+  chapterUrl: string
+  ply: number
+  comment: string | null
+  next: string[]
+}
+export type ChapterMove = StudyMove & { comment: string | null }
+export type StudyChapter = {
+  study: SavedStudy
+  chapterIndex: number
+  name: string
+  url: string
+  start: string
+  intro: string | null
+  moves: ChapterMove[]
+}
+export type WikibooksPage = {
+  title: string
+  url: string
+  plies: number
+  text: string
+  fetchedAt: string
+  stale: boolean
+  license: string
+}
+
+
+export async function fetchSources(signal?: AbortSignal): Promise<StudySources> {
+  const body = await studyRead('/api/study/sources', signal)
+  if (!isRecord(body) || !isCount(body.limit)) throw studyInvalid()
+  return {
+    starters: studyList(body.starters, (item) => {
+      if (!isRecord(item) || typeof item.id !== 'string' || !STUDY_ID.test(item.id) || !isText(item.opening, 80) ||
+          !isText(item.name, 200) || !isText(item.author, 100) || item.url !== `https://lichess.org/study/${item.id}` ||
+          typeof item.added !== 'boolean') throw studyInvalid()
+      return { id: item.id, opening: item.opening, name: item.name, author: item.author, url: item.url, added: item.added }
+    }, 40),
+    studies: studyList(body.studies, parseSavedStudy, 100),
+    limit: body.limit,
+  }
+}
+
+export async function addStudy(link: string): Promise<SavedStudy> {
+  return parseSavedStudy(await post('/api/study/sources', { link }))
+}
+
+export async function removeStudy(id: string): Promise<void> {
+  if (!STUDY_ID.test(id)) throw new StudyRequestError({ kind: 'invalid' })
+  await studyWrite('DELETE', `/api/study/sources/${id}`)
+}
+
+export async function fetchStudiesAt(fen: string, signal?: AbortSignal): Promise<StudyMatch[]> {
+  const body = await studyRead(`/api/study/sources/at?${new URLSearchParams({ fen })}`, signal)
+  if (!isRecord(body)) throw studyInvalid()
+  return studyList(body.matches, (item) => {
+    if (!isRecord(item) || !isCount(item.chapterIndex) || !isText(item.chapterName, 200) ||
+        !isLichessStudyUrl(item.chapterUrl) || !isCount(item.ply) ||
+        (item.comment !== null && !isText(item.comment, 2000)) ||
+        !Array.isArray(item.next) || item.next.length > 6 ||
+        !item.next.every((san) => typeof san === 'string' && SAN.test(san))) throw studyInvalid()
+    return {
+      study: parseSavedStudy(item.study), chapterIndex: item.chapterIndex, chapterName: item.chapterName,
+      chapterUrl: item.chapterUrl, ply: item.ply, comment: item.comment as string | null, next: item.next as string[],
+    }
+  }, 20)
+}
+
+export async function fetchChapter(studyId: string, chapterIndex: number, signal?: AbortSignal): Promise<StudyChapter> {
+  if (!STUDY_ID.test(studyId) || !Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex >= MAX_CHAPTERS) {
+    throw new StudyRequestError({ kind: 'invalid' })
+  }
+  const body = await studyRead(`/api/study/sources/${studyId}/chapters/${chapterIndex}`, signal)
+  if (!isRecord(body) || !isCount(body.chapterIndex) || !isText(body.name, 200) || !isLichessStudyUrl(body.url) ||
+      typeof body.start !== 'string' || !FEN.test(body.start) ||
+      (body.intro !== null && !isText(body.intro, 4000))) throw studyInvalid()
+  return {
+    study: parseSavedStudy(body.study),
+    chapterIndex: body.chapterIndex,
+    name: body.name,
+    url: body.url,
+    start: body.start,
+    intro: body.intro as string | null,
+    moves: studyList(body.moves, (item) => {
+      if (!isRecord(item) || (item.comment !== null && !isText(item.comment, 2000))) throw studyInvalid()
+      return { ...parseStudyMove(item), comment: item.comment as string | null }
+    }, 400),
+  }
+}
+
+/** The nearest Wikibooks page for a line from the standard start, or null when there is none. */
+export async function fetchWikibooks(route: ExplorerRoute, signal?: AbortSignal): Promise<WikibooksPage | null> {
+  const body = await post('/api/study/wikibooks', { from: route.from, moves: route.moves }, signal)
+  if (!isRecord(body) || (body.status !== 'found' && body.status !== 'none')) throw studyInvalid()
+  if (body.status === 'none') return null
+  const page = body.page
+  if (!isRecord(page) || !isText(page.title, 600) || typeof page.url !== 'string' ||
+      !page.url.startsWith('https://en.wikibooks.org/wiki/Chess_Opening_Theory') || !isCount(page.plies) ||
+      !isText(page.text, 20_000) || !isText(page.fetchedAt, 40) || typeof page.stale !== 'boolean' ||
+      !isText(page.license, 40)) throw studyInvalid()
+  return {
+    title: page.title, url: page.url, plies: page.plies, text: page.text,
+    fetchedAt: page.fetchedAt, stale: page.stale, license: page.license,
+  }
+}
+
+const STUDY_ID = /^[A-Za-z0-9]{8}$/
+/** The most chapters a Lichess study has. */
+const MAX_CHAPTERS = 64
+
+function isLichessStudyUrl(value: unknown): value is string {
+  return typeof value === 'string' && /^https:\/\/lichess\.org\/study\/[A-Za-z0-9]{8}(\/[A-Za-z0-9]{8})?$/.test(value)
+}
+
+function parseSavedStudy(value: unknown): SavedStudy {
+  if (!isRecord(value) || typeof value.id !== 'string' || !STUDY_ID.test(value.id) || !isText(value.name, 200) ||
+      (value.author !== null && !isText(value.author, 100)) || !isCount(value.chapters) ||
+      !isText(value.fetchedAt, 40) || value.url !== `https://lichess.org/study/${value.id}`) throw studyInvalid()
+  return {
+    id: value.id, name: value.name, author: value.author as string | null, chapters: value.chapters,
+    fetchedAt: value.fetchedAt, url: value.url,
+  }
+}
+
+async function studyRead(url: string, signal?: AbortSignal): Promise<unknown> {
+  return studyRequest('GET', url, undefined, signal)
+}
+
+async function studyWrite(method: 'DELETE', url: string): Promise<void> {
+  await studyRequest(method, url)
 }

@@ -34,7 +34,7 @@ function useFailure(onSessionFailure: (failure: SessionFailure) => void) {
 export function studyFailureText(failure: StudyFailure): string {
   switch (failure.kind) {
     case 'rate_limited':
-      return `Lichess asked Chess Tweek to slow down. Try again in ${failure.retryAfterSeconds} seconds.`
+      return `Lichess asked Chess Tweek to slow down. Try again in ${failure.retryAfterSeconds} ${failure.retryAfterSeconds === 1 ? 'second' : 'seconds'}.`
     case 'study_not_found':
       return 'Lichess has no public study at that link.'
     case 'study_not_shareable':
@@ -52,7 +52,20 @@ export function studyFailureText(failure: StudyFailure): string {
   }
 }
 
-type Busy = { kind: 'adding'; label: string } | { kind: 'removing'; id: string } | null
+type Busy =
+  | { kind: 'adding'; label: string }
+  | { kind: 'waiting'; label: string; seconds: number }
+  | { kind: 'removing'; id: string }
+  | null
+
+/** The gap between two downloads of one batch, so Lichess is not asked too often. */
+export const STUDY_PAUSE_MS = 1_500
+/** How many times one study waits out a Lichess rate limit before the batch stops. */
+export const STUDY_MAX_WAITS = 3
+
+function sleep(milliseconds: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
+}
 
 /**
  * The Studies panel of the Openings home page: the approved starter studies, adding a study by
@@ -70,6 +83,14 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
   const linkId = useId()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     if (confirming !== null) keepRef.current?.focus()
@@ -86,21 +107,45 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     return () => controller.abort()
   }, [failed, reload])
 
-  /** Adds studies one at a time and stops at the first failure, saying which study failed. */
+  /** Counts down a Lichess rate-limit wait; false when the panel was left meanwhile. */
+  const waitFor = async (label: string, seconds: number) => {
+    for (let left = seconds; left > 0; left--) {
+      if (!mounted.current) return false
+      setBusy({ kind: 'waiting', label, seconds: left })
+      await sleep(1_000)
+    }
+    return mounted.current
+  }
+
+  /**
+   * Adds studies one at a time with a short gap between downloads. When Lichess asks for a pause,
+   * it waits and tries the same study again, up to {@link STUDY_MAX_WAITS} times; any other
+   * failure stops the batch and names the study.
+   */
   const add = async (items: { link: string; name: string }[]) => {
     setMessage(null)
     let added = 0
-    for (const item of items) {
-      setBusy({ kind: 'adding', label: item.name })
-      try {
-        await addStudy(item.link)
-        added++
-      } catch (error: unknown) {
-        const failure = failed(error)
-        if (failure !== null) setMessage({ text: `${item.name}: ${studyFailureText(failure)}`, alert: true })
-        break
+    batch: for (const [index, item] of items.entries()) {
+      if (index > 0) await sleep(STUDY_PAUSE_MS)
+      for (let waits = 0; ; waits++) {
+        if (!mounted.current) return
+        setBusy({ kind: 'adding', label: item.name })
+        try {
+          await addStudy(item.link)
+          added++
+          break
+        } catch (error: unknown) {
+          const failure = failed(error)
+          if (failure?.kind === 'rate_limited' && waits < STUDY_MAX_WAITS) {
+            if (!await waitFor(item.name, failure.retryAfterSeconds)) return
+            continue
+          }
+          if (failure !== null) setMessage({ text: `${item.name}: ${studyFailureText(failure)}`, alert: true })
+          break batch
+        }
       }
     }
+    if (!mounted.current) return
     setBusy(null)
     if (added > 0) {
       setMessage((current) => current ?? { text: added === 1 ? 'The study was saved.' : `${added} studies were saved.`, alert: false })
@@ -141,6 +186,9 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     {loadFailed && <p role="alert">The studies could not be loaded. Reload the page to try again.</p>}
     {sources === null && !loadFailed && <p role="status">Loading studies…</p>}
     {busy?.kind === 'adding' && <p role="status">Downloading {busy.label} from Lichess…</p>}
+    {busy?.kind === 'waiting' && <p role="status">
+      Lichess asked for a pause. Continuing with {busy.label} in {busy.seconds} {busy.seconds === 1 ? 'second' : 'seconds'}…
+    </p>}
     {message !== null && <p role={message.alert ? 'alert' : 'status'} className={message.alert ? styles.notice : styles.muted}>{message.text}</p>}
     {sources !== null && <>
       <h3>Starter studies</h3>

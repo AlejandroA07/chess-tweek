@@ -13,6 +13,7 @@ Stage 10 Part 4c adds the variation's puzzle packages to the study page (`docs/p
 - **Phase:** the Lichess Theme `opening` or `middlegame`.
 - **Rating and quality:** rated 1800–2199, with the guided-course quality gates: rating deviation at most 90, popularity at least 80, and at least 200 plays.
 - **Order:** the highest rating first, then the higher Puzzle ID.
+- **Cap (owner decision, 2026-11-30, after PR #86):** a package holds at most its 1,000 hardest Puzzles in that order. Migration V25 trims the existing index, and the rebuild after every import applies the same cap (`PuzzleCategoryIndex.trimVariationPackages`). On a copy of the owner's library, V25 took 0.2 seconds and left 186,660 rows. The Caro-Kann Defense family and the Advance Variation's Middlegame package now hold 1,000 each. The Advance Variation's Opening package (243) and the London System packages (101 and 515) are unchanged.
 - **Skipped:** Puzzles the account has Mastered, as in pattern ladders.
 - **Place:** each account and package keeps its place (the last presented Puzzle's rating and ID, and its position). Restart forgets the place only.
 - **Attempts:** ordinary category attempts of the shared Puzzle engine. Wrong moves, hints, Show solution, and Solve Time update the Training Lists as for every other Puzzle.
@@ -61,7 +62,8 @@ Stage 10 Part 4c adds the variation's puzzle packages to the study page (`docs/p
 - `VariationPuzzlesControllerTest`: the opening named offline from the line, no named opening, starting, a used-up package, restart, and validation and same-origin checks before the session.
 - `VariationPuzzles.test.tsx`: both cards with Continue links and Restart with confirmation; a failed load with retry and a library without puzzles; and playing a package with the shared player to its end, with the links back to the variation.
 - `OpeningStudy.test.tsx`: the study route with the puzzle suffix.
-- `DatabaseFoundationTest`: 24 migrations.
+- `VariationPuzzlesTest` also checks the cap with a cap of 2: the hardest two remain.
+- `DatabaseFoundationTest`: 25 migrations.
 
 ## Security checklist
 

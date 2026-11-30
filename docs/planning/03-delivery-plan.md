@@ -545,7 +545,7 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10 Part 4, "Study this variation": Part 4a (main line, Stockfish after theory, Masters games, notes) merged in PR #83, with its follow-up in PR #84; Part 4b (studies and Wikibooks) is in PR #85, and Part 4c (puzzle packages) is implemented on `feature/variation-puzzle-packages`; neither is merged yet. Part 5, the interactive playthrough with Stockfish, follows them (owner decisions, 2026-11-27, recorded under Stage 10).
+- Stage 10 Part 4, "Study this variation", is complete: Part 4a (main line, Stockfish after theory, Masters games, notes) in PR #83 with its follow-up in PR #84, Part 4b (studies and Wikibooks) in PR #85, and Part 4c (puzzle packages) in PR #86, all merged on 2026-11-30. The owner's cap of 1,000 Puzzles per package is on `feature/variation-package-cap`, not yet merged. Part 5, the interactive playthrough with Stockfish, follows them (owner decisions, 2026-11-27, recorded under Stage 10).
 - Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
@@ -553,9 +553,9 @@ This section is the only record of delivery status. Update it here when a stage 
 
 **Next immediate action (2026-11-30):**
 
-Where work stopped on 2026-11-30: PR #82 (the approved starter list of nine studies) merged. Stage 10 Part 4 is delivered in three parts: 4a, the page with the main line, Stockfish after theory, 10 Masters games, and notes; 4b, the approved studies and the Wikibooks page; 4c, the two puzzle packages. Part 4a merged in PR #83; its follow-up, the main line to theory's real end, is PR #84. Part 4b is in PR #85. Part 4c, the two puzzle packages, is implemented and verified on `feature/variation-puzzle-packages` (`docs/dev/2026-11-30-variation-puzzle-packages.md`), built on top of PR #85, awaiting its PR and the owner's review.
+Where work stopped on 2026-11-30: Stage 10 Part 4, "Study this variation", is merged (PRs #83 to #86). On the owner's request after PR #86, each puzzle package holds at most its 1,000 hardest Puzzles; this is implemented and verified on `feature/variation-package-cap` (migration V25), awaiting its PR.
 
-1. The owner merges PR #84, PR #85, and the Part 4c PR in that order, then on the Openings page adds the starter studies and opens a variation live: from a Game Review's "Find where theory ended" answer and from the explorer, check the main line, Stockfish's moves after theory (the benchmark must have been run), stepping through a Masters game, a note, the studies at a position and stepping through a chapter, the Wikibooks page, and both puzzle packages (start, leave, continue, restart). Starting the app runs migration V24, measured at about 3 seconds on the owner's library.
+1. The owner merges the cap PR, restarts the app (migrations V22 to V25 run; V24 and V25 took about 3 seconds together on a copy of the owner's library), then on the Openings page adds the starter studies and opens a variation live: from a Game Review's "Find where theory ended" answer and from the explorer, check the main line, Stockfish's moves after theory (the benchmark must have been run), stepping through a Masters game, a note, the studies at a position and stepping through a chapter, the Wikibooks page, and both puzzle packages (start, leave, continue, restart).
 2. Then Part 5, the interactive playthrough with Stockfish, on a new `feature/<topic>` branch. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
 3. Owner checks still open:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.

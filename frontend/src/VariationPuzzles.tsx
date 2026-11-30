@@ -72,7 +72,8 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
     {state.kind === 'ready' && source !== null && <>
       <p className={openingStyles.muted}>
         Lichess puzzles from games of {state.data.opening ?? source.name}, rated {rangeText(state.data.packages)},
-        hardest first. Mastered puzzles are skipped, your place is saved, and every attempt counts in your Training Lists.
+        hardest first, up to the 1,000 hardest in each package. Mastered puzzles are skipped, your place is saved, and
+        every attempt counts in your Training Lists.
         {source.kind === 'opening_family' && state.data.opening !== null && /[:,]/.test(state.data.opening) &&
           ` The library has no puzzles tagged with this variation, so these come from the whole ${source.name} family.`}
       </p>
@@ -138,7 +139,7 @@ function PackageCard({ route, source, entry, onRestarted, onSessionFailure }: {
     <h3 id={`${id}-title`}>{label} <span className={styles.count}>{formatCount(entry.puzzles)}</span></h3>
     <p>{entry.progress === null
       ? 'Not started.'
-      : `At puzzle ${formatCount(entry.progress.presented)} of ${formatCount(entry.puzzles)}. Last rating ${entry.progress.lastRating}.`}</p>
+      : `At puzzle ${formatCount(Math.min(entry.progress.presented, entry.puzzles))} of ${formatCount(entry.puzzles)}. Last rating ${entry.progress.lastRating}.`}</p>
     {entry.puzzles === 0 ? (
       <p className={styles.muted}>No {label.toLowerCase()} puzzles of this opening in this rating range.</p>
     ) : confirming ? (

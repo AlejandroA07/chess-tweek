@@ -60,6 +60,9 @@ class VariationPuzzlesTest {
             assertThat(family.source().kind()).isEqualTo(VariationPuzzles.Kind.FAMILY);
             assertThat(family.packages()).extracting(VariationPuzzles.PackageEntry::puzzles).containsExactly(3, 1);
 
+            // A name with a comma but no variation level uses the family before the comma.
+            assertThat(puzzles.packages(OWNER, "Caro-Kann Defense, with something").orElseThrow().source().kind())
+                    .isEqualTo(VariationPuzzles.Kind.FAMILY);
             assertThat(puzzles.packages(OWNER, "No Such Opening")).isEmpty();
             assertThat(puzzles.packages(OWNER, " ")).isEmpty();
         }

@@ -21,15 +21,22 @@ import {
 
 const PHASE_LABELS: Record<VariationPhase, string> = { opening: 'Opening', middlegame: 'Middlegame' }
 
+/** The packages' rating range as the server states it, such as "1800–2199". */
+function rangeText(packages: readonly VariationPackage[]) {
+  const first = packages[0]
+  return first === undefined ? '1800–2199' : `${first.low}–${first.high - 1}`
+}
+
 type Load = { kind: 'loading' } | { kind: 'ready'; data: VariationPackages } | { kind: 'failed' }
 
-/** Loads the variation's packages; `reload` asks again. */
+/** Loads the variation's packages; `reload` asks again, keeping the shown packages meanwhile. */
 function usePackages(route: StudyRoute, onSessionFailure: (failure: SessionFailure) => void) {
   const [state, setState] = useState<Load>({ kind: 'loading' })
   const [reload, setReload] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    setState({ kind: 'loading' })
+    // A reload keeps the cards mounted, so focus stays where the owner left it.
+    setState((current) => current.kind === 'ready' ? current : { kind: 'loading' })
     loadVariationPackages(route, controller.signal).then((data) => setState({ kind: 'ready', data }), (error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') return
       reportSessionFailure(error, onSessionFailure)
@@ -49,6 +56,7 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const { state, reload } = usePackages(route, onSessionFailure)
+  const source = state.kind === 'ready' ? state.data.source : null
   return <section className={openingStyles.panel} aria-labelledby="variation-puzzles-title">
     <h2 id="variation-puzzles-title">Puzzles of this variation</h2>
     {state.kind === 'loading' && <p role="status">Looking for puzzles…</p>}
@@ -61,15 +69,15 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
         ? 'This position has no named opening yet, so there are no puzzles of it.'
         : `The Puzzle Library has no puzzles of ${state.data.opening}. Import the Lichess puzzles in Admin to get them.`}
     </p>}
-    {state.kind === 'ready' && state.data.source !== null && <>
+    {state.kind === 'ready' && source !== null && <>
       <p className={openingStyles.muted}>
-        Lichess puzzles from games of {state.data.source.name}, rated 1800–2199, hardest first. Mastered puzzles are
-        skipped, your place is saved, and every attempt counts in your Training Lists.
-        {state.data.opening !== null && state.data.opening !== state.data.source.name &&
-          ` The library tags puzzles by opening and variation, so these cover ${state.data.source.name}, which includes ${state.data.opening}.`}
+        Lichess puzzles from games of {state.data.opening ?? source.name}, rated {rangeText(state.data.packages)},
+        hardest first. Mastered puzzles are skipped, your place is saved, and every attempt counts in your Training Lists.
+        {source.kind === 'opening_family' && state.data.opening !== null && /[:,]/.test(state.data.opening) &&
+          ` The library has no puzzles tagged with this variation, so these come from the whole ${source.name} family.`}
       </p>
       <div className={studyStyles.packages}>
-        {state.data.packages.map((entry) => <PackageCard key={entry.phase} route={route} source={state.data.source!}
+        {state.data.packages.map((entry) => <PackageCard key={entry.phase} route={route} source={source}
           entry={entry} onRestarted={reload} onSessionFailure={onSessionFailure} />)}
       </div>
     </>}
@@ -90,19 +98,30 @@ function PackageCard({ route, source, entry, onRestarted, onSessionFailure }: {
   const [error, setError] = useState<string | null>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const restartRef = useRef<HTMLButtonElement>(null)
+  const playRef = useRef<HTMLAnchorElement>(null)
   const wasConfirming = useRef(false)
+  const restarted = useRef(false)
 
   useEffect(() => {
     if (confirming) keepRef.current?.focus()
-    else if (wasConfirming.current) restartRef.current?.focus()
+    else if (wasConfirming.current && !restarted.current) restartRef.current?.focus()
     wasConfirming.current = confirming
   }, [confirming])
+
+  // After a restart the Restart button is gone, so focus moves to Start once the package reloads.
+  useEffect(() => {
+    if (restarted.current && entry.progress === null) {
+      restarted.current = false
+      playRef.current?.focus()
+    }
+  }, [entry.progress])
 
   const restart = async () => {
     setBusy(true)
     setError(null)
     try {
       await restartVariationPackage(source, entry.phase)
+      restarted.current = true
       setConfirming(false)
       onRestarted()
     } catch (requestError) {
@@ -115,7 +134,7 @@ function PackageCard({ route, source, entry, onRestarted, onSessionFailure }: {
   }
 
   return <section className={styles.module} aria-labelledby={`${id}-title`}>
-    <p className={styles.eyebrow}>Rated 1800–2199</p>
+    <p className={styles.eyebrow}>Rated {rangeText([entry])}</p>
     <h3 id={`${id}-title`}>{label} <span className={styles.count}>{formatCount(entry.puzzles)}</span></h3>
     <p>{entry.progress === null
       ? 'Not started.'
@@ -137,7 +156,7 @@ function PackageCard({ route, source, entry, onRestarted, onSessionFailure }: {
       </div>
     ) : (
       <div className={styles.actions}>
-        <a className={styles.primaryLink} href={studyHref({ ...route, puzzles: entry.phase })}
+        <a ref={playRef} className={styles.primaryLink} href={studyHref({ ...route, puzzles: entry.phase })}
           aria-label={`${entry.progress === null ? 'Start' : 'Continue'} the ${label} puzzles`}>
           {entry.progress === null ? 'Start' : 'Continue'}
         </a>
@@ -174,7 +193,7 @@ export function VariationPuzzlePlayer({ route, onSessionFailure }: {
     back: { href: studyLink, label: 'Study this variation' },
     eyebrow: `Puzzles of this variation · ${label}`,
     title: source.name,
-    description: 'Rated 1800–2199, from the hardest down, skipping Mastered puzzles. Your place is saved after each puzzle.',
+    description: `Rated ${rangeText(state.data.packages)}, from the hardest down, skipping Mastered puzzles. Your place is saved after each puzzle.`,
     practice: false,
     nextLabel: 'Next puzzle',
     start: {

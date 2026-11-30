@@ -63,7 +63,18 @@ describe('Puzzles of this variation', () => {
     fireEvent.click(within(opening).getByRole('button', { name: 'Restart the Opening puzzles' }))
     expect(screen.getByRole('button', { name: 'Keep my place' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
-    expect(await screen.findByRole('link', { name: 'Start the Opening puzzles' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Start the Opening puzzles' })).toHaveFocus()
+    expect(screen.queryByText(/come from the whole/)).not.toBeInTheDocument()
+  })
+
+  it('says when the puzzles come from the whole family', async () => {
+    stub((url) => url.startsWith('/api/study/puzzles?') ? response({
+      ...packages(false), opening: 'Caro-Kann Defense: Rare Line',
+      source: { kind: 'opening_family', key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense' },
+    }) : undefined)
+    render(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/so these come from the whole Caro-Kann Defense family/)).toBeInTheDocument()
   })
 
   it('explains a position without puzzles and a failed load', async () => {

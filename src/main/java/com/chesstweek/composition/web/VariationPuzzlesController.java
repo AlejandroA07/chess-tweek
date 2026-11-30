@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +39,7 @@ public final class VariationPuzzlesController {
     private final VariationPuzzles puzzles;
     private final OpeningTable openings;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     VariationPuzzlesController(LichessSessionAuthorizer sessionAuthorizer, VariationPuzzles puzzles) {
         this(sessionAuthorizer, puzzles, OpeningTable.bundled());
     }

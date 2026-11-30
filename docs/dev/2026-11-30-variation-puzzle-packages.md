@@ -7,7 +7,8 @@ Stage 10 Part 4c adds the variation's puzzle packages to the study page (`docs/p
 - **The variation's opening:** the deepest position along the variation that the bundled Lichess opening table names, such as "Caro-Kann Defense: Advance Variation, Short Variation". This works offline.
 - **Matching puzzles to the opening:** Lichess tags each Puzzle with an opening family and a variation, written as names with spaces turned into underscores and other punctuation dropped (`VariationPuzzles.tagKey`):
   - "Caro-Kann Defense: Advance Variation" becomes `Caro-Kann_Defense_Advance_Variation`.
-  - Sub-variations after a comma are not tagged, so the packages use the variation's Puzzles when there are any, and otherwise the family's.
+  - Sub-variations after a comma are not tagged, so the packages use the variation's Puzzles when there are any, and otherwise the family's. A name with a comma but no colon ("London System, with Be2", 31 names in the table) has no variation level, so its family ends at the comma.
+  - When the family is used for a variation, the panel says that the puzzles come from the whole family.
   - Some names differ in the puzzle tags. The table's London System is tagged `Queens_Pawn_Game_London_System`, and both tags exist in the library. The panel names the source it used.
 - **Phase:** the Lichess Theme `opening` or `middlegame`.
 - **Rating and quality:** rated 1800–2199, with the guided-course quality gates: rating deviation at most 90, popularity at least 80, and at least 200 plays.

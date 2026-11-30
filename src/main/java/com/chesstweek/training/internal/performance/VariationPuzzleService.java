@@ -40,10 +40,15 @@ public class VariationPuzzleService implements VariationPuzzles {
         if (openingName == null || openingName.isBlank()) {
             return Optional.empty();
         }
+        // "Family: Variation, Sub-variation" is tagged as the family and "Family: Variation"; a name
+        // such as "London System, with Be2" has no variation level, so its family ends at the comma.
         int colon = openingName.indexOf(':');
         int comma = openingName.indexOf(',');
-        String family = colon < 0 ? openingName : openingName.substring(0, colon);
-        String variation = colon < 0 ? null : comma < 0 ? openingName : openingName.substring(0, comma);
+        int familyEnd = colon < 0 ? (comma < 0 ? openingName.length() : comma)
+                : comma < 0 ? colon : Math.min(colon, comma);
+        String family = openingName.substring(0, familyEnd);
+        String variation = colon < 0 || (comma >= 0 && comma < colon) ? null
+                : comma < 0 ? openingName : openingName.substring(0, comma);
         List<Source> candidates = new ArrayList<>();
         if (variation != null) {
             candidates.add(new Source(Kind.VARIATION, VariationPuzzles.tagKey(variation), null));

@@ -46,13 +46,10 @@ public class JdbcVariationPuzzleStore {
         jdbc.query("""
                 SELECT phase, puzzle_count FROM training_puzzle_variation_count WHERE category_id = ?
                 """, row -> {
-                    Phase.fromKey(row.getString(1)).ifPresent(phase -> {
-                        try {
-                            sizes.put(phase, row.getInt(2));
-                        } catch (java.sql.SQLException exception) {
-                            throw new IllegalStateException(exception);
-                        }
-                    });
+                    Phase phase = Phase.fromKey(row.getString(1)).orElse(null);
+                    if (phase != null) {
+                        sizes.put(phase, row.getInt(2));
+                    }
                 }, categoryId);
         return sizes;
     }

@@ -468,3 +468,17 @@
     min-width: 7rem;
   }
 }
+
+.studyLink[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.studyLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-bottom: var(--space-2);
+  color: var(--color-primary);
+  font-weight: 700;
+}

@@ -371,3 +371,204 @@ export function parseExplorerRoute(hash: string): ExplorerRoute | null {
   if (moves.length > 200 || moves.some((move) => !UCI.test(move))) return null
   return { from, moves }
 }
+
+/** The "Study this variation" route: the same grammar as the explorer, under `#/openings/study`. */
+export function studyHref(route: ExplorerRoute): string {
+  return explorerHref(route).replace('#/openings/explore', '#/openings/study')
+}
+
+/** Parses `#/openings/study[/from/{fen}][/line/{uci,...}]`; null for any other hash. */
+export function parseStudyRoute(hash: string): ExplorerRoute | null {
+  if (hash !== '#/openings/study' && !hash.startsWith('#/openings/study/')) return null
+  return parseExplorerRoute(hash.replace('#/openings/study', '#/openings/explore'))
+}
+
+export type StudyMove = { uci: string; san: string; fen: string }
+export type MainLineMove = StudyMove & { games: number }
+export type GameSummary = { id: string; white: Player; black: Player; winner: 'white' | 'black' | null; year: number | null }
+export type StudyEnding = 'left_theory' | 'ply_limit' | 'interrupted'
+export type Variation = {
+  start: string
+  variation: StudyMove[]
+  fen: string
+  opening: Opening | null
+  positionGames: number
+  mainLine: MainLineMove[]
+  ending: StudyEnding
+  games: GameSummary[]
+  stale: boolean
+}
+export type EngineLine = { moves: StudyMove[]; centipawns: number | null; mate: number | null }
+export type MastersGame = {
+  id: string
+  white: Player
+  black: Player
+  result: '1-0' | '0-1' | '1/2-1/2' | '*'
+  year: number | null
+  event: string | null
+  moves: StudyMove[]
+  totalPlies: number
+}
+
+export type StudyFailure =
+  | ExplorerFailure
+  | { kind: 'engine_profile_missing' }
+  | { kind: 'engine_profile_outdated' }
+  | { kind: 'engine_busy' }
+  | { kind: 'engine_unavailable' }
+  | { kind: 'game_not_found' }
+
+export class StudyRequestError extends Error {
+  constructor(readonly failure: StudyFailure) {
+    super(failure.kind)
+  }
+}
+
+export async function fetchVariation(route: ExplorerRoute, signal?: AbortSignal): Promise<Variation> {
+  return parseVariation(await post('/api/study/variation', { from: route.from, moves: route.moves }, signal))
+}
+
+export async function fetchEngineLine(fen: string, signal?: AbortSignal): Promise<EngineLine> {
+  return parseEngineLine(await post('/api/study/engine-line', { fen }, signal))
+}
+
+export async function fetchMastersGame(id: string, signal?: AbortSignal): Promise<MastersGame> {
+  if (!/^[A-Za-z0-9]{8,12}$/.test(id)) throw new StudyRequestError({ kind: 'invalid' })
+  return parseMastersGame(await post(`/api/study/masters-games/${id}`, undefined, signal))
+}
+
+const STUDY_CODES: Record<string, StudyFailure> = {
+  engine_profile_missing: { kind: 'engine_profile_missing' },
+  engine_profile_outdated: { kind: 'engine_profile_outdated' },
+  engine_busy: { kind: 'engine_busy' },
+  engine_unavailable: { kind: 'engine_unavailable' },
+  masters_game_not_found: { kind: 'game_not_found' },
+}
+
+async function post(url: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal,
+  })
+  if (!response.ok) {
+    let code: unknown = null
+    try {
+      const failure: unknown = await response.clone().json()
+      code = isRecord(failure) ? failure.error : null
+    } catch {
+      code = null
+    }
+    if (typeof code === 'string' && code in STUDY_CODES) throw new StudyRequestError(STUDY_CODES[code])
+    try {
+      await requireResponse(response)
+    } catch (error: unknown) {
+      if (error instanceof ExplorerRequestError) throw new StudyRequestError(error.failure)
+      throw error
+    }
+  }
+  try {
+    return await response.json()
+  } catch {
+    throw new StudyRequestError({ kind: 'unavailable' })
+  }
+}
+
+function studyInvalid() {
+  return new StudyRequestError({ kind: 'unavailable' })
+}
+
+function parseStudyMove(value: unknown): StudyMove {
+  if (!isRecord(value) || typeof value.uci !== 'string' || !UCI.test(value.uci) ||
+      typeof value.san !== 'string' || !SAN.test(value.san) ||
+      typeof value.fen !== 'string' || !FEN.test(value.fen)) throw studyInvalid()
+  return { uci: value.uci, san: value.san, fen: value.fen }
+}
+
+function studyList<T>(value: unknown, parse: (item: unknown) => T, maximum: number): T[] {
+  if (!Array.isArray(value) || value.length > maximum) throw studyInvalid()
+  return value.map(parse)
+}
+
+function studyPlayer(value: unknown): Player {
+  try {
+    return parsePlayer(value)
+  } catch {
+    throw studyInvalid()
+  }
+}
+
+export function parseVariation(value: unknown): Variation {
+  if (!isRecord(value) || typeof value.start !== 'string' || !FEN.test(value.start) ||
+      typeof value.fen !== 'string' || !FEN.test(value.fen) || !isCount(value.positionGames) ||
+      (value.ending !== 'left_theory' && value.ending !== 'ply_limit' && value.ending !== 'interrupted') ||
+      typeof value.stale !== 'boolean') throw studyInvalid()
+  let opening: Opening | null
+  try {
+    opening = parseOpening(value.opening)
+  } catch {
+    throw studyInvalid()
+  }
+  return {
+    start: value.start,
+    variation: studyList(value.variation, parseStudyMove, 200),
+    fen: value.fen,
+    opening,
+    positionGames: value.positionGames,
+    mainLine: studyList(value.mainLine, (item) => {
+      if (!isRecord(item) || !isCount(item.games)) throw studyInvalid()
+      return { ...parseStudyMove(item), games: item.games }
+    }, 20),
+    ending: value.ending,
+    games: studyList(value.games, (item) => {
+      if (!isRecord(item) || !isText(item.id, 12) || !/^[A-Za-z0-9]{8,12}$/.test(item.id) ||
+          (item.winner !== null && item.winner !== 'white' && item.winner !== 'black') ||
+          (item.year !== null && !isCount(item.year))) throw studyInvalid()
+      return {
+        id: item.id, white: studyPlayer(item.white), black: studyPlayer(item.black),
+        winner: item.winner as GameSummary['winner'], year: item.year as number | null,
+      }
+    }, 10),
+    stale: value.stale,
+  }
+}
+
+function isScore(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && Math.abs(value) <= 100_000
+}
+
+export function parseEngineLine(value: unknown): EngineLine {
+  if (!isRecord(value) || (value.centipawns !== null && !isScore(value.centipawns)) ||
+      (value.mate !== null && !isScore(value.mate)) || (value.centipawns === null) === (value.mate === null)) {
+    throw studyInvalid()
+  }
+  const moves = studyList(value.moves, parseStudyMove, 6)
+  if (moves.length === 0) throw studyInvalid()
+  return { moves, centipawns: value.centipawns as number | null, mate: value.mate as number | null }
+}
+
+export function parseMastersGame(value: unknown): MastersGame {
+  if (!isRecord(value) || !isText(value.id, 12) ||
+      (value.result !== '1-0' && value.result !== '0-1' && value.result !== '1/2-1/2' && value.result !== '*') ||
+      (value.year !== null && !isCount(value.year)) || (value.event !== null && !isText(value.event, 120)) ||
+      !isCount(value.totalPlies)) throw studyInvalid()
+  return {
+    id: value.id,
+    white: studyPlayer(value.white),
+    black: studyPlayer(value.black),
+    result: value.result,
+    year: value.year as number | null,
+    event: value.event as string | null,
+    moves: studyList(value.moves, parseStudyMove, 200),
+    totalPlies: value.totalPlies,
+  }
+}
+
+/** Stockfish's score from White's side as text, such as "+0.35" or "Mate in 3 for Black". */
+export function scoreText(line: Pick<EngineLine, 'centipawns' | 'mate'>): string {
+  if (line.mate !== null) return `Mate in ${Math.abs(line.mate)} for ${line.mate > 0 ? 'White' : 'Black'}`
+  const pawns = (line.centipawns ?? 0) / 100
+  return `${pawns > 0 ? '+' : pawns < 0 ? '−' : ''}${Math.abs(pawns).toFixed(2)}`
+}

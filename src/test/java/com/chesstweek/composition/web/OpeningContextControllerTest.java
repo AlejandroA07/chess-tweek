@@ -232,6 +232,11 @@ class OpeningContextControllerTest {
                     Set<RatingGroup> ratings) {
                 throw new AssertionError("Only Masters is asked");
             }
+
+            @Override
+            public GameAnswer mastersGame(String accessToken, String gameId) {
+                throw new AssertionError("No game is downloaded");
+            }
         };
         return MockMvcBuilders.standaloneSetup(new OpeningContextController(authorizer, reviewsFake, explorer))
                 .build();

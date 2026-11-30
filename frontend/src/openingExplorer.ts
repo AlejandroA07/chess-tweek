@@ -448,6 +448,11 @@ const STUDY_CODES: Record<string, StudyFailure> = {
   engine_busy: { kind: 'engine_busy' },
   engine_unavailable: { kind: 'engine_unavailable' },
   masters_game_not_found: { kind: 'game_not_found' },
+  study_not_found: { kind: 'study_not_found' },
+  study_not_shareable: { kind: 'study_not_shareable' },
+  too_many_studies: { kind: 'too_many_studies' },
+  study_empty: { kind: 'study_empty' },
+  wikibooks_unavailable: { kind: 'wikibooks_unavailable' },
 }
 
 async function post(url: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
@@ -617,13 +622,6 @@ export type WikibooksPage = {
   license: string
 }
 
-Object.assign(STUDY_CODES, {
-  study_not_found: { kind: 'study_not_found' },
-  study_not_shareable: { kind: 'study_not_shareable' },
-  too_many_studies: { kind: 'too_many_studies' },
-  study_empty: { kind: 'study_empty' },
-  wikibooks_unavailable: { kind: 'wikibooks_unavailable' },
-} satisfies Record<string, StudyFailure>)
 
 export async function fetchSources(signal?: AbortSignal): Promise<StudySources> {
   const body = await studyRead('/api/study/sources', signal)
@@ -666,7 +664,7 @@ export async function fetchStudiesAt(fen: string, signal?: AbortSignal): Promise
 }
 
 export async function fetchChapter(studyId: string, chapterIndex: number, signal?: AbortSignal): Promise<StudyChapter> {
-  if (!STUDY_ID.test(studyId) || !Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex > 63) {
+  if (!STUDY_ID.test(studyId) || !Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex >= MAX_CHAPTERS) {
     throw new StudyRequestError({ kind: 'invalid' })
   }
   const body = await studyRead(`/api/study/sources/${studyId}/chapters/${chapterIndex}`, signal)
@@ -704,6 +702,8 @@ export async function fetchWikibooks(route: ExplorerRoute, signal?: AbortSignal)
 }
 
 const STUDY_ID = /^[A-Za-z0-9]{8}$/
+/** The most chapters a Lichess study has. */
+const MAX_CHAPTERS = 64
 
 function isLichessStudyUrl(value: unknown): value is string {
   return typeof value === 'string' && /^https:\/\/lichess\.org\/study\/[A-Za-z0-9]{8}(\/[A-Za-z0-9]{8})?$/.test(value)

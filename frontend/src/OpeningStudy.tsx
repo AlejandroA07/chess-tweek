@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
-import { StudiesAtPosition, studyFailureText, WikibooksPanel } from './OpeningStudySources'
+import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
@@ -55,8 +55,8 @@ export function OpeningStudy({ route, onSessionFailure }: {
   const [engineRetry, setEngineRetry] = useState(0)
   const gamesHeading = useRef<HTMLHeadingElement>(null)
   /** The game or chapter request in flight; a newer choice or leaving the page cancels it. */
-  const gameRequest = useRef<AbortController | null>(null)
-  useEffect(() => () => gameRequest.current?.abort(), [])
+  const sideRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => sideRequest.current?.abort(), [])
 
   /** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
   const failed = useCallback((error: unknown): StudyFailure | null => {
@@ -102,9 +102,9 @@ export function OpeningStudy({ route, onSessionFailure }: {
   }, [theoryEnd, engineRetry, failed])
 
   const openGame = (summary: GameSummary) => {
-    gameRequest.current?.abort()
+    sideRequest.current?.abort()
     const controller = new AbortController()
-    gameRequest.current = controller
+    sideRequest.current = controller
     setShown({ kind: 'game', summary })
     setGame({ kind: 'loading' })
     fetchMastersGame(summary.id, controller.signal).then((loaded) => {
@@ -119,9 +119,9 @@ export function OpeningStudy({ route, onSessionFailure }: {
   }
 
   const openChapter = (match: StudyMatch) => {
-    gameRequest.current?.abort()
+    sideRequest.current?.abort()
     const controller = new AbortController()
-    gameRequest.current = controller
+    sideRequest.current = controller
     setShown({ kind: 'chapter', match })
     setChapter({ kind: 'loading' })
     fetchChapter(match.study.id, match.chapterIndex, controller.signal).then((loaded) => {
@@ -136,7 +136,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
   }
 
   const showMain = () => {
-    gameRequest.current?.abort()
+    sideRequest.current?.abort()
     setShown({ kind: 'main' })
     setGame(null)
     setChapter(null)
@@ -341,8 +341,8 @@ function ChapterPanel({ match, chapter, cursor, disabled, onSelect, onRetry, onB
     <button type="button" className={studyStyles.backButton} onClick={onBack} disabled={backDisabled}>Back to the main line</button>
     {chapter?.kind === 'loading' && <p role="status">Opening the chapter…</p>}
     {chapter?.kind === 'failed' && <div className={styles.notice} role="alert">
-      <p>{chapter.failure.kind === 'study_not_found' ? 'This study is no longer saved.' : studyFailureText(chapter.failure)}</p>
-      <button type="button" onClick={onRetry}>Try again</button>
+      <p>{chapter.failure.kind === 'study_not_found' ? 'This study is no longer saved.' : 'The chapter could not be opened.'}</p>
+      <button type="button" onClick={onRetry} disabled={backDisabled}>Try again</button>
     </div>}
     {data !== null && <>
       {data.moves.length === 0

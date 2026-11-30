@@ -19,6 +19,8 @@ public interface OpeningStudies {
 
     /** The most studies one account keeps. */
     int MAX_STUDIES = 40;
+    /** The most chapters one study keeps, as Lichess allows. */
+    int MAX_CHAPTERS = 64;
     /** The most chapters shown at one position. */
     int MAX_MATCHES = 20;
     /** The moves of a chapter shown after the position. */

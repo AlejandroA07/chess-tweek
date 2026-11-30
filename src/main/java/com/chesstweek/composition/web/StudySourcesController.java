@@ -83,7 +83,7 @@ public final class StudySourcesController {
                 case NOT_SHAREABLE -> TrainingRequests.error(HttpStatus.CONFLICT, "study_not_shareable");
                 case TOO_MANY -> TrainingRequests.error(HttpStatus.CONFLICT, "too_many_studies");
                 case EMPTY -> TrainingRequests.error(HttpStatus.CONFLICT, "study_empty");
-                case RATE_LIMITED -> rateLimited(result.retryAfterSeconds());
+                case RATE_LIMITED -> rateLimited("lichess_rate_limited", result.retryAfterSeconds());
                 case INVALID_RESPONSE -> TrainingRequests.error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
                 case UNAVAILABLE -> TrainingRequests.error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
             };
@@ -124,7 +124,7 @@ public final class StudySourcesController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("studyId") String studyId,
             @PathVariable("chapterIndex") int chapterIndex) {
-        if (!OpeningStudies.validStudyId(studyId) || chapterIndex < 0 || chapterIndex > 63) {
+        if (!OpeningStudies.validStudyId(studyId) || chapterIndex < 0 || chapterIndex >= OpeningStudies.MAX_CHAPTERS) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         }
         return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> studies
@@ -155,22 +155,18 @@ public final class StudySourcesController {
             return switch (answer.status()) {
                 case FOUND -> TrainingRequests.ok(new WikibooksBody("found", PageBody.from(answer.page())));
                 case NONE -> TrainingRequests.ok(new WikibooksBody("none", null));
-                case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                        .cacheControl(CacheControl.noStore())
-                        .header(HttpHeaders.RETRY_AFTER, Long.toString(
-                                answer.retryAfterSeconds() == null ? 60 : answer.retryAfterSeconds()))
-                        .body(new TrainingRequests.TrainingError("wikibooks_rate_limited"));
+                case RATE_LIMITED -> rateLimited("wikibooks_rate_limited", answer.retryAfterSeconds());
                 case INVALID_RESPONSE, UNAVAILABLE -> TrainingRequests.error(
                         HttpStatus.SERVICE_UNAVAILABLE, "wikibooks_unavailable");
             };
         });
     }
 
-    private static ResponseEntity<?> rateLimited(Long retryAfterSeconds) {
+    private static ResponseEntity<?> rateLimited(String code, Long retryAfterSeconds) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds == null ? 60 : retryAfterSeconds))
-                .body(new TrainingRequests.TrainingError("lichess_rate_limited"));
+                .body(new TrainingRequests.TrainingError(code));
     }
 
     public record AddRequest(String link) {}

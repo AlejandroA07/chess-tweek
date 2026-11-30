@@ -18,7 +18,7 @@ Both are fetched only when the owner asks, shown with their author or credit and
   - Refresh is the same call. It replaces the study only after the new export has been read.
 - `StudyPgn` reads the export:
   - Each chapter's name and link come from `ChapterName` and `ChapterURL`. A chapter link that does not belong to the study falls back to the study link.
-  - The author is the `Annotator` Lichess user.
+  - The author is the `Annotator` Lichess user of any chapter, preferred over free-text annotators such as "Original analysis, engine-verified".
   - Comments keep their text and line breaks. Drawing commands (`[%cal …]`) and control characters are dropped, and each comment is cut at 2,000 characters.
   - The main line is replayed for legality from the chapter's start position, including set-up positions, and cut at its first illegal move. At most 400 moves are kept.
   - Chapters in other variants are left out. At most 64 chapters are kept.
@@ -31,7 +31,7 @@ Both are fetched only when the owner asks, shown with their author or credit and
   - `training_study`;
   - `training_study_chapter`, with the cleaned main line as JSON;
   - `training_study_position`, with each position a chapter's main line reaches, at its first ply.
-- An account keeps at most 40 studies.
+- An account keeps at most 40 studies. The limit is checked and the study stored under the download lock, so two adds at once cannot pass it.
 - Endpoints:
   - `GET /api/study/sources`: the starter list with "added", the saved studies, and the limit.
   - `POST /api/study/sources {link}`: same-origin.
@@ -51,7 +51,7 @@ Both are fetched only when the owner asks, shown with their author or credit and
 - `POST /api/study/wikibooks {from, moves}` is same-origin. It applies only to lines from the standard start, since Wikibooks pages are named by moves from the start. Any other position answers "none".
 - The page for a line is found with two requests to `en.wikibooks.org/w/api.php`:
   - The first asks which prefix titles of the line exist (up to 40 moves, such as `Chess Opening Theory/1. d4/1...d5/2. Bf4`).
-  - The second reads the plain text of the longest one (TextExtracts).
+  - The second reads the plain text of the longest one (TextExtracts). Redirect pages, which Wikibooks uses for transpositions, are not counted, so a shorter page with text is chosen instead.
 - Every query value is form-encoded, so a `+` in a check such as `Bxf7+` is not read as a space and a title cannot add parameters.
 - The text is cleaned of control characters and cut at 20,000 characters. It is rendered as text, never as HTML.
 - The answer, including "no page", is saved in `training_wikibooks_page` for 30 days, and kept as a stale copy while Wikibooks cannot be reached. At most 2,000 lines are kept.

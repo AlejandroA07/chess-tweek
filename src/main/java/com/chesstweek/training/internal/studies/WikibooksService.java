@@ -106,7 +106,7 @@ public class WikibooksService implements OpeningTheoryPages {
                 .forEach(kept::appendCodePoint);
         String clean = kept.toString().replaceAll("\n{3,}", "\n\n").strip();
         int max = HttpSourceClients.MAX_PAGE_TEXT;
-        return clean.length() <= max ? clean : clean.substring(0, max - 1).strip() + "…";
+        return clean.length() <= max ? clean : StudyPgn.cut(clean, max - 1) + "…";
     }
 
     private Optional<WikibooksPageStore.Entry> saved(String key) {

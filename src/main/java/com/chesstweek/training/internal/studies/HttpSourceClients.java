@@ -76,7 +76,8 @@ final class HttpSourceClients implements SourceClients {
         return get(uri, MediaType.APPLICATION_JSON, MAX_WIKI_BYTES, body -> {
             var found = new LinkedHashMap<String, Long>();
             for (JsonNode page : pages(objectMapper.readTree(body))) {
-                if (page.has("missing") || page.has("invalid")) {
+                // A redirect (Wikibooks uses them for transpositions) has no text of its own.
+                if (page.has("missing") || page.has("invalid") || page.path("redirect").asBoolean(false)) {
                     continue;
                 }
                 JsonNode title = page.get("title");

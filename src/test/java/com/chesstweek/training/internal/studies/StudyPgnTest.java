@@ -66,6 +66,34 @@ class StudyPgnTest {
     }
 
     @Test
+    void keepsChaptersApartAfterALineCommentAndPrefersALichessUserAsAuthor() {
+        StudyPgn.Parsed parsed = StudyPgn.parse("AbCd1234", """
+                [ChapterName "First"]
+                [Annotator "Original analysis, engine-verified"]
+
+                1. d4 ; a line comment with a { brace
+                1... d5 *
+
+                [ChapterName "Second"]
+                [Annotator "https://lichess.org/@/RealAuthor"]
+
+                1. e4 *
+                """);
+
+        assertThat(parsed.chapters()).extracting(StudyPgn.ParsedChapter::name).containsExactly("First", "Second");
+        assertThat(parsed.chapters().get(0).moves()).hasSize(2);
+        assertThat(parsed.author()).isEqualTo("RealAuthor");
+    }
+
+    @Test
+    void neverSplitsAnEmojiWhenCuttingText() {
+        String text = "a".repeat(StudyPgn.MAX_COMMENT - 2) + "\uD83D\uDC38" + "b".repeat(10);
+        String cut = StudyPgn.clean(text);
+        assertThat(cut).endsWith("…");
+        assertThat(Character.isHighSurrogate(cut.charAt(cut.length() - 2))).isFalse();
+    }
+
+    @Test
     void boundsAndCleansCommentsAndToleratesBrokenText() {
         assertThat(StudyPgn.clean("  a\u0007b [%csl Ge4]  \n\n\n\nc  ")).isEqualTo("ab\n\nc");
         assertThat(StudyPgn.clean("x".repeat(5000))).hasSize(StudyPgn.MAX_COMMENT);

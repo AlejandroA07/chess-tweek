@@ -73,10 +73,6 @@ public class OpeningStudyService implements OpeningStudies {
         if (!OpeningStudies.validStudyId(studyId)) {
             return AddResult.failed(AddResult.Status.NOT_FOUND, null);
         }
-        boolean known = store.study(accountId, studyId).isPresent();
-        if (!known && store.studies(accountId).size() >= MAX_STUDIES) {
-            return AddResult.failed(AddResult.Status.TOO_MANY, null);
-        }
         Long waiting = remainingWait();
         if (waiting != null) {
             return AddResult.failed(AddResult.Status.RATE_LIMITED, waiting);
@@ -89,9 +85,22 @@ public class OpeningStudyService implements OpeningStudies {
             Thread.currentThread().interrupt();
             return AddResult.failed(AddResult.Status.UNAVAILABLE, null);
         }
+        // The limit is checked and the study stored under the lock, so two adds cannot pass it together.
+        try {
+            boolean known = store.study(accountId, studyId).isPresent();
+            if (!known && store.studies(accountId).size() >= MAX_STUDIES) {
+                return AddResult.failed(AddResult.Status.TOO_MANY, null);
+            }
+            return download(accountId, studyId);
+        } finally {
+            upstream.unlock();
+        }
+    }
+
+    private AddResult download(String accountId, String studyId) {
         String pgn;
         try {
-            waiting = remainingWait();
+            Long waiting = remainingWait();
             if (waiting != null) {
                 return AddResult.failed(AddResult.Status.RATE_LIMITED, waiting);
             }
@@ -105,8 +114,6 @@ public class OpeningStudyService implements OpeningStudies {
                 case INVALID_RESPONSE -> AddResult.failed(AddResult.Status.INVALID_RESPONSE, null);
                 case UNAVAILABLE -> AddResult.failed(AddResult.Status.UNAVAILABLE, null);
             };
-        } finally {
-            upstream.unlock();
         }
         StudyPgn.Parsed parsed;
         try {

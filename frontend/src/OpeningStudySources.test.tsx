@@ -105,6 +105,21 @@ describe('StudySourcesPanel', () => {
     expect(await screen.findByText('Ideas in the London System was removed.')).toBeInTheDocument()
     expect(requests).toContain('DELETE /api/study/sources/KjivNw7F')
   })
+
+  it('says a study was already removed', async () => {
+    stub((url, init) => {
+      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') {
+        return response({ starters: [], studies: [SAVED], limit: 40 })
+      }
+      if (url === '/api/study/sources/KjivNw7F') return response({ error: 'study_not_found' }, 404)
+      return undefined
+    })
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Ideas in the London System' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Remove Ideas in the London System' })).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Ideas in the London System was already removed.')).toBeInTheDocument()
+  })
 })
 
 describe('Study page sources', () => {
@@ -176,7 +191,7 @@ describe('Study page sources', () => {
     expect(await within(panel).findByRole('link', { name: '1. d4/1...d5' })).toBeInTheDocument()
     expect(within(panel).getByText('The nearest page covers the first 2 of the line\'s 3 moves.')).toBeInTheDocument()
     expect(within(panel).getByText(/Black contests the centre/)).toBeInTheDocument()
-    expect(within(panel).getByText(/under CC BY-SA 4.0/)).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/4.0/')
     expect(requests).toContain('POST /api/study/wikibooks {"from":null,"moves":["d2d4","d7d5","c1f4"]}')
   })
 

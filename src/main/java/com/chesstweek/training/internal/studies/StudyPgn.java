@@ -24,7 +24,7 @@ import com.chesstweek.training.OpeningStudies;
  */
 final class StudyPgn {
 
-    static final int MAX_CHAPTERS = 64;
+    static final int MAX_CHAPTERS = OpeningStudies.MAX_CHAPTERS;
     static final int MAX_PLIES = 400;
     static final int MAX_COMMENT = 2000;
     private static final String START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -63,8 +63,10 @@ final class StudyPgn {
             if (studyName == null) {
                 studyName = text(headers.getOrDefault("StudyName", beforeColon(headers.get("Event"))), 120);
             }
-            if (author == null) {
-                author = author(headers.get("Annotator"));
+            // A Lichess user named as annotator is preferred over free text in any chapter.
+            String annotator = author(headers.get("Annotator"));
+            if (annotator != null && (author == null || (!isUser(author) && isUser(annotator)))) {
+                author = annotator;
             }
             chapter(studyId, chapters.size(), headers, game.movetext()).ifPresent(chapters::add);
         }
@@ -94,6 +96,10 @@ final class StudyPgn {
             movetext.append(raw).append('\n');
             for (int i = 0; i < raw.length(); i++) {
                 char c = raw.charAt(i);
+                if (depth == 0 && c == ';') {
+                    // A line comment runs to the end of the line; its braces open nothing.
+                    break;
+                }
                 if (c == '{') {
                     depth = 1;
                 } else if (c == '}') {
@@ -256,7 +262,17 @@ final class StudyPgn {
         if (result.isEmpty()) {
             return null;
         }
-        return result.length() <= MAX_COMMENT ? result : result.substring(0, MAX_COMMENT - 1).strip() + "…";
+        return result.length() <= MAX_COMMENT ? result : cut(result, MAX_COMMENT - 1) + "…";
+    }
+
+    /** The first {@code length} characters, never splitting a surrogate pair. */
+    static String cut(String text, int length) {
+        int end = Character.isHighSurrogate(text.charAt(length - 1)) ? length - 1 : length;
+        return text.substring(0, end).strip();
+    }
+
+    private static boolean isUser(String author) {
+        return author.matches("[A-Za-z0-9_-]{2,30}");
     }
 
     private static String author(String annotator) {
@@ -296,6 +312,6 @@ final class StudyPgn {
         if (trimmed.isEmpty() || trimmed.equals("?")) {
             return null;
         }
-        return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength - 1).strip() + "…";
+        return trimmed.length() <= maxLength ? trimmed : cut(trimmed, maxLength - 1) + "…";
     }
 }

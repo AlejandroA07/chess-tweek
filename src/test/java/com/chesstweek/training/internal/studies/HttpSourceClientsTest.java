@@ -63,7 +63,8 @@ class HttpSourceClientsTest {
                 .andRespond(withSuccess("""
                         {"query": {"pages": [
                           {"title": "Chess Opening Theory/1. e4/1...e5/2. Bc4/2...Nf6/3. Bxf7+", "missing": true},
-                          {"title": "Chess Opening Theory/1. e4", "lastrevid": 42}
+                          {"title": "Chess Opening Theory/1. e4", "lastrevid": 42},
+                          {"title": "Chess Opening Theory/1. e4/1...e5/2. Bc4/2...Nf6", "lastrevid": 7, "redirect": true}
                         ]}}
                         """, MediaType.APPLICATION_JSON));
 

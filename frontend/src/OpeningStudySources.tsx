@@ -117,7 +117,9 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
       await removeStudy(study.id)
       setMessage({ text: `${study.name} was removed.`, alert: false })
     } catch (error: unknown) {
-      if (failed(error) !== null) setMessage({ text: 'The study was not removed. Nothing has changed.', alert: true })
+      const failure = failed(error)
+      if (failure?.kind === 'study_not_found') setMessage({ text: `${study.name} was already removed.`, alert: false })
+      else if (failure !== null) setMessage({ text: 'The study was not removed. Nothing has changed.', alert: true })
     }
     setBusy(null)
     setConfirming(null)
@@ -221,12 +223,13 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
 
   return <section className={styles.panel} aria-labelledby="study-sources-title">
     <h2 id="study-sources-title">Studies at this position</h2>
-    {state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
-    {state.kind === 'failed' && <p role="alert">Your studies could not be searched.</p>}
-    {state.kind === 'ready' && state.data.length === 0 && <p className={styles.muted}>
+    {fen === null && <p className={styles.muted}>Studies are shown once the board shows a position.</p>}
+    {fen !== null && state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
+    {fen !== null && state.kind === 'failed' && <p role="alert">Your studies could not be searched.</p>}
+    {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={styles.muted}>
       None of your studies reaches this position. <a href="#/openings">Add studies on the Openings page</a>.
     </p>}
-    {state.kind === 'ready' && state.data.length > 0 && <ul className={studyStyles.matches}>
+    {fen !== null && state.kind === 'ready' && state.data.length > 0 && <ul className={studyStyles.matches}>
       {state.data.map((match) => <li key={`${match.study.id}:${match.chapterIndex}`}>
         <p className={studyStyles.matchTitle}>
           <a href={match.chapterUrl} target="_blank" rel="noreferrer">{match.chapterName}</a>
@@ -279,7 +282,13 @@ export function WikibooksPanel({ route, onSessionFailure }: {
       {state.data.plies < route.moves.length && <p className={styles.muted}>The nearest page covers the first {state.data.plies} of the line's {route.moves.length} moves.</p>}
       {state.data.stale && <p className={styles.notice} role="status">Wikibooks could not be reached, so this is the copy saved on {new Date(state.data.fetchedAt).toLocaleDateString()}.</p>}
       <div className={studyStyles.pageText}>{state.data.text === '' ? 'This page has no text yet.' : state.data.text}</div>
-      <p className={styles.muted}>From Wikibooks, "Chess Opening Theory", by its contributors, under {state.data.license}. <a href={state.data.url} target="_blank" rel="noreferrer">Open on Wikibooks</a>.</p>
+      <p className={styles.muted}>
+        From Wikibooks, "Chess Opening Theory", by its contributors, under{' '}
+        {state.data.license === 'CC BY-SA 4.0'
+          ? <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">{state.data.license}</a>
+          : state.data.license}
+        . <a href={state.data.url} target="_blank" rel="noreferrer">Open on Wikibooks</a>.
+      </p>
     </article>}
   </section>
 }

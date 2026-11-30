@@ -213,8 +213,7 @@ describe('Adding many studies', () => {
     vi.unstubAllGlobals()
   })
 
-  it('waits out a Lichess pause and continues with the same study', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+  function batch(limitedOnce: boolean, alwaysLimited = false) {
     const saved = new Set<string>()
     let limited = false
     const requests = stub((url, init) => {
@@ -225,7 +224,7 @@ describe('Adding many studies', () => {
       })
       if (url === '/api/study/sources') {
         const id = String(init?.body).includes('KjivNw7F') ? 'KjivNw7F' : '8isfzJc8'
-        if (id === '8isfzJc8' && !limited) {
+        if (alwaysLimited || (limitedOnce && id === '8isfzJc8' && !limited)) {
           limited = true
           return response({ error: 'lichess_rate_limited' }, 429, { 'Retry-After': '2' })
         }
@@ -234,14 +233,19 @@ describe('Adding many studies', () => {
       }
       return undefined
     })
+    return requests
+  }
+
+  it('waits out a Lichess pause, announcing it once, and continues with the same study', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const requests = batch(true)
     render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
-    expect(await screen.findByText('Lichess asked for a pause. Continuing with Second in 2 seconds…', {}, { timeout: 4_000 }))
-      .toBeInTheDocument()
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await screen.findByText('Lichess asked for a pause. Continuing with Second in 1 second…')).toBeInTheDocument()
-    await vi.advanceTimersByTimeAsync(1_500)
+    const status = await screen.findByText('Lichess asked for a pause. Continuing with Second in about 2 seconds.', {}, { timeout: 4_000 })
+    expect(status).toHaveAttribute('role', 'status')
+    expect(screen.getByText(/left$/)).toHaveAttribute('aria-hidden', 'true')
+    await vi.advanceTimersByTimeAsync(3_000)
 
     expect(await screen.findByText('2 studies were saved.', {}, { timeout: 4_000 })).toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
@@ -251,20 +255,29 @@ describe('Adding many studies', () => {
     ])
   })
 
-  it('stops after waiting the most times and names the study', async () => {
+  it('stops after the most waits and names the study', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    stub((url, init) => {
-      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') {
-        return response({ starters: [starter('KjivNw7F', 'London System', 'First')], studies: [], limit: 40 })
-      }
-      if (url === '/api/study/sources') return response({ error: 'lichess_rate_limited' }, 429, { 'Retry-After': '1' })
-      return undefined
-    })
+    const requests = batch(false, true)
     render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add First' }))
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(10_000)
 
-    expect(await screen.findByText('First: Lichess asked Chess Tweek to slow down. Try again in 1 second.')).toBeInTheDocument()
+    expect(await screen.findByText('First: Lichess asked Chess Tweek to slow down. Try again in 2 seconds.')).toBeInTheDocument()
+    // The first try and three waits.
+    expect(requests.filter((request) => request.startsWith('POST'))).toHaveLength(4)
+  })
+
+  it('stops adding when asked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const requests = batch(false, true)
+    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop adding' }))
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(await screen.findByText('Adding was stopped. No study was saved.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith('POST'))).toHaveLength(1)
   })
 })

@@ -54,7 +54,7 @@ export function studyFailureText(failure: StudyFailure): string {
 
 type Busy =
   | { kind: 'adding'; label: string }
-  | { kind: 'waiting'; label: string; seconds: number }
+  | { kind: 'waiting'; label: string; seconds: number; total: number }
   | { kind: 'removing'; id: string }
   | null
 
@@ -84,6 +84,7 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
   const headingRef = useRef<HTMLHeadingElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const mounted = useRef(true)
+  const stopped = useRef(false)
 
   useEffect(() => {
     mounted.current = true
@@ -107,14 +108,16 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     return () => controller.abort()
   }, [failed, reload])
 
-  /** Counts down a Lichess rate-limit wait; false when the panel was left meanwhile. */
+  const going = () => mounted.current && !stopped.current
+
+  /** Counts down a Lichess rate-limit wait; false when the panel was left or adding was stopped. */
   const waitFor = async (label: string, seconds: number) => {
     for (let left = seconds; left > 0; left--) {
-      if (!mounted.current) return false
-      setBusy({ kind: 'waiting', label, seconds: left })
+      if (!going()) return false
+      setBusy({ kind: 'waiting', label, seconds: left, total: seconds })
       await sleep(1_000)
     }
-    return mounted.current
+    return going()
   }
 
   /**
@@ -124,11 +127,13 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
    */
   const add = async (items: { link: string; name: string }[]) => {
     setMessage(null)
+    stopped.current = false
     let added = 0
     batch: for (const [index, item] of items.entries()) {
+      setBusy({ kind: 'adding', label: item.name })
       if (index > 0) await sleep(STUDY_PAUSE_MS)
       for (let waits = 0; ; waits++) {
-        if (!mounted.current) return
+        if (!going()) break batch
         setBusy({ kind: 'adding', label: item.name })
         try {
           await addStudy(item.link)
@@ -137,7 +142,7 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
         } catch (error: unknown) {
           const failure = failed(error)
           if (failure?.kind === 'rate_limited' && waits < STUDY_MAX_WAITS) {
-            if (!await waitFor(item.name, failure.retryAfterSeconds)) return
+            if (!await waitFor(item.name, failure.retryAfterSeconds)) break batch
             continue
           }
           if (failure !== null) setMessage({ text: `${item.name}: ${studyFailureText(failure)}`, alert: true })
@@ -147,8 +152,11 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     }
     if (!mounted.current) return
     setBusy(null)
-    if (added > 0) {
-      setMessage((current) => current ?? { text: added === 1 ? 'The study was saved.' : `${added} studies were saved.`, alert: false })
+    const saved = added === 1 ? 'The study was saved.' : `${added} studies were saved.`
+    if (stopped.current) {
+      setMessage({ text: `Adding was stopped. ${added === 0 ? 'No study was saved.' : saved}`, alert: false })
+    } else if (added > 0) {
+      setMessage((current) => current ?? { text: saved, alert: false })
       setLink('')
     }
     setReload((value) => value + 1)
@@ -186,9 +194,13 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     {loadFailed && <p role="alert">The studies could not be loaded. Reload the page to try again.</p>}
     {sources === null && !loadFailed && <p role="status">Loading studies…</p>}
     {busy?.kind === 'adding' && <p role="status">Downloading {busy.label} from Lichess…</p>}
-    {busy?.kind === 'waiting' && <p role="status">
-      Lichess asked for a pause. Continuing with {busy.label} in {busy.seconds} {busy.seconds === 1 ? 'second' : 'seconds'}…
-    </p>}
+    {busy?.kind === 'waiting' && <>
+      {/* Announced once; the countdown below changes every second and is not read out. */}
+      <p role="status">Lichess asked for a pause. Continuing with {busy.label} in about {busy.total} seconds.</p>
+      <p className={styles.muted} aria-hidden="true">{busy.seconds} {busy.seconds === 1 ? 'second' : 'seconds'} left</p>
+    </>}
+    {(busy?.kind === 'adding' || busy?.kind === 'waiting') &&
+      <button type="button" className={studyStyles.gameButton} onClick={() => { stopped.current = true }}>Stop adding</button>}
     {message !== null && <p role={message.alert ? 'alert' : 'status'} className={message.alert ? styles.notice : styles.muted}>{message.text}</p>}
     {sources !== null && <>
       <h3>Starter studies</h3>

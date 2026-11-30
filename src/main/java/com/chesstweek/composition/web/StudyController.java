@@ -168,7 +168,7 @@ public final class StudyController {
                 break;
             }
             ExplorerLine.Step played = step.get().steps().getFirst();
-            legal.add(new MoveResponse(played.uci(), played.san(), played.position().fen()));
+            legal.add(MoveResponse.from(played));
             position = played.position();
         }
         return legal;
@@ -216,7 +216,12 @@ public final class StudyController {
 
     public record ErrorResponse(String error) {}
 
-    public record MoveResponse(String uci, String san, String fen) {}
+    public record MoveResponse(String uci, String san, String fen) {
+
+        static MoveResponse from(ExplorerLine.Step step) {
+            return new MoveResponse(step.uci(), step.san(), step.position().fen());
+        }
+    }
 
     public record MainLineMoveResponse(String uci, String san, String fen, long games) {}
 
@@ -250,7 +255,7 @@ public final class StudyController {
             return new VariationResponse(
                     line.start().fen(),
                     line.steps().stream()
-                            .map(step -> new MoveResponse(step.uci(), step.san(), step.position().fen()))
+                            .map(MoveResponse::from)
                             .toList(),
                     line.end().fen(),
                     walk.opening() == null ? null : new OpeningResponse(walk.opening().eco(), walk.opening().name()),
@@ -298,7 +303,7 @@ public final class StudyController {
                     game.year(),
                     game.event(),
                     line.steps().stream()
-                            .map(step -> new MoveResponse(step.uci(), step.san(), step.position().fen()))
+                            .map(MoveResponse::from)
                             .toList(),
                     game.movesUci().size());
         }

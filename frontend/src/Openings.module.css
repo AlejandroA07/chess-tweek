@@ -469,6 +469,11 @@
   }
 }
 
+.studyLink[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 .studyLink {
   display: inline-flex;
   align-items: center;

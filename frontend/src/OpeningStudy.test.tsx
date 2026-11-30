@@ -125,6 +125,36 @@ describe('OpeningStudy', () => {
     expect(screen.getByRole('heading', { name: 'Masters games' })).toHaveFocus()
   })
 
+  it('shows only the last chosen game and keeps a note draft while a game is shown', async () => {
+    const second = { id: 'EfGh5678', winner: 'white', year: 2024,
+      white: { name: 'Nakamura, Hikaru', rating: 2789, title: 'GM' }, black: { name: 'So, Wesley', rating: 2757, title: 'GM' } }
+    let releaseFirst: (value: Response) => void = () => undefined
+    const handler = api({
+      variation: () => response(variation({ games: [variation().games[0], second] })),
+    })
+    stub((url, init) => {
+      if (url === '/api/study/masters-games/AbCd1234') {
+        return new Promise<Response>((resolve) => { releaseFirst = resolve }) as unknown as Response
+      }
+      if (url === '/api/study/masters-games/EfGh5678') return response({ ...GAME, id: 'EfGh5678', white: second.white, black: second.black, year: 2024 })
+      return handler(url, init)
+    })
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Carlsen/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Nakamura/ }))
+    const panel = await screen.findByRole('region', { name: 'Nakamura, Hikaru – So, Wesley, 2024' })
+    releaseFirst(response(GAME))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.getByRole('region', { name: 'Nakamura, Hikaru – So, Wesley, 2024' })).toBe(panel)
+    expect(within(panel).getByText('Tata Steel Masters · 2024 · ½–½')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Carlsen/ })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add note' }))
+    expect(within(panel).getByRole('button', { name: 'Back to the main line' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Carlsen/ })).toBeDisabled()
+  })
+
   it('names Stockfish and game problems and offers Try again', async () => {
     let engineAnswers = 0
     stub(api({

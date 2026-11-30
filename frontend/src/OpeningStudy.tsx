@@ -49,6 +49,9 @@ export function OpeningStudy({ route, onSessionFailure }: {
   const [retry, setRetry] = useState(0)
   const [engineRetry, setEngineRetry] = useState(0)
   const gamesHeading = useRef<HTMLHeadingElement>(null)
+  /** The game download in flight; a newer choice or leaving the page cancels it. */
+  const gameRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => gameRequest.current?.abort(), [])
 
   /** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
   const failed = useCallback((error: unknown): StudyFailure | null => {
@@ -94,18 +97,24 @@ export function OpeningStudy({ route, onSessionFailure }: {
   }, [theoryEnd, engineRetry, failed])
 
   const openGame = (summary: GameSummary) => {
+    gameRequest.current?.abort()
+    const controller = new AbortController()
+    gameRequest.current = controller
     setShown({ kind: 'game', summary })
     setGame({ kind: 'loading' })
-    fetchMastersGame(summary.id).then((loaded) => {
+    fetchMastersGame(summary.id, controller.signal).then((loaded) => {
+      if (controller.signal.aborted) return
       setGame({ kind: 'ready', data: loaded })
       setCursor(reachIndex(loaded.moves, data?.fen ?? null))
     }, (error: unknown) => {
+      if (controller.signal.aborted) return
       const failure = failed(error)
       if (failure !== null) setGame({ kind: 'failed', failure })
     })
   }
 
   const showMain = () => {
+    gameRequest.current?.abort()
     setShown({ kind: 'main' })
     setGame(null)
     setCursor(data?.variation.length ?? 0)
@@ -189,6 +198,7 @@ export function OpeningStudy({ route, onSessionFailure }: {
             onSelect={setCursor}
             onRetry={() => openGame(shown.summary)}
             onBack={showMain}
+            backDisabled={noteEditing}
           />}
         <section className={styles.panel} aria-labelledby="study-games-title">
           <h2 id="study-games-title" ref={gamesHeading} tabIndex={-1}>Masters games</h2>
@@ -268,7 +278,7 @@ function MainLinePanel({ data, engine, cursor, disabled, whiteFirst, firstMove, 
   </section>
 }
 
-function GamePanel({ summary, game, cursor, disabled, onSelect, onRetry, onBack }: {
+function GamePanel({ summary, game, cursor, disabled, onSelect, onRetry, onBack, backDisabled }: {
   summary: GameSummary
   game: Load<MastersGame> | null
   cursor: number
@@ -276,11 +286,12 @@ function GamePanel({ summary, game, cursor, disabled, onSelect, onRetry, onBack 
   onSelect: (index: number) => void
   onRetry: () => void
   onBack: () => void
+  backDisabled: boolean
 }) {
   const data = game?.kind === 'ready' ? game.data : null
   return <section className={styles.panel} aria-labelledby="game-title">
     <h2 id="game-title">{gameTitle(summary)}</h2>
-    <button type="button" className={studyStyles.backButton} onClick={onBack}>Back to the main line</button>
+    <button type="button" className={studyStyles.backButton} onClick={onBack} disabled={backDisabled}>Back to the main line</button>
     {game?.kind === 'loading' && <p role="status">Downloading the game from Lichess…</p>}
     {game?.kind === 'failed' && <div className={styles.notice} role="alert">
       <p>{failureText(game.failure, 'The game could not be loaded.')}</p>

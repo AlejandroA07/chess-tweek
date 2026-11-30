@@ -230,9 +230,11 @@ describe('Openings', () => {
     expect(screen.getByRole('button', { name: '1. e4' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Play d4' })).toBeDisabled()
     expect(screen.getByText('Save or cancel the note to move to another position.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Study this variation' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Study this variation' })).toBeInTheDocument()
   })
 
   it('numbers moves from the move number of a saved start position', async () => {

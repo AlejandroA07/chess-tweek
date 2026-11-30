@@ -2,7 +2,22 @@
 
 Researched on 2026-11-29 for Stage 10 Part 4, "Study this variation": a starter list of public Lichess studies for the owner's London System (White) and Caro-Kann Defense (Black), at about 1300 rapid.
 
-**Status:** A proposal for owner approval. It changes no delivery status and approves no implementation. The current stopping point remains in `03-delivery-plan.md`.
+**Status:** Approved by the owner on 2026-11-30 (see "Owner decision" below). It changes no delivery status. The current stopping point remains in `03-delivery-plan.md`.
+
+## Owner decision (2026-11-30)
+
+The starter list is these eight studies, numbered as in section 1:
+
+- London: 1 "Ideas in the London System" (KjivNw7F), 2 "The Mighty London System!" (HM0m7zRB), 4 "Tips for London System" (NboFy7hm), 5 "Key to the London System!" (K4oR74Te), and 6 the Jobava London study (xIlJj2fw), kept because the owner may take up 2.Nc3.
+- Caro-Kann: 1 the ChessDojo study (8isfzJc8), 2 FM Mr_Penings (PDVt7Kbh), and 3 Northern05 (JgYRYH3Q).
+
+Not in the starter list: London 3 (davidharoldchess, uneven chapters), Caro-Kann 4 (MSHARK19, unusual repertoire choices) and Caro-Kann 5 (Kampfschach, too new and very large; look at it again later). The owner can still add any study by link.
+
+Answers to section 4:
+- Questions 1 to 5 need no answer. Studies attach to the positions they cover, so a study about a line the owner does not play is simply never shown.
+- Question 6: untitled authors are acceptable.
+- Question 7: Kampfschach waits.
+- Question 8: the app sends the User-Agent `chess-tweek (personal local app)`, with no contact email.
 
 ## Main finding
 

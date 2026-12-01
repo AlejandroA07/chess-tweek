@@ -6,8 +6,8 @@ import java.util.Objects;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * Stockfish's best line from one position, searched once with the benchmarked profile's deep node
- * budget. It shares the single engine with game analysis, so it answers {@link Status#ENGINE_BUSY}
+ * Stockfish's best line from one position, searched once with the benchmarked profile's deep or
+ * quick node budget. It shares the single engine with game analysis, so it answers {@link Status#ENGINE_BUSY}
  * while an analysis runs. Nothing is stored.
  */
 public interface PositionAnalysis {
@@ -15,7 +15,13 @@ public interface PositionAnalysis {
     /** The most moves of the best line that are returned. */
     int MAX_LINE_MOVES = 6;
 
-    Result bestLine(ExplorerPosition position);
+    /** The best line at the deep node budget. */
+    default Result bestLine(ExplorerPosition position) {
+        return bestLine(position, MoveJudge.Depth.DEEP);
+    }
+
+    /** The best line at the node budget of {@code depth}. */
+    Result bestLine(ExplorerPosition position, MoveJudge.Depth depth);
 
     enum Status {
         READY,

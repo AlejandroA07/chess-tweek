@@ -561,7 +561,12 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10 Part 5, the interactive playthrough with Stockfish, is the last part of Stage 10 (owner decisions, 2026-11-27 and 2026-12-01, recorded under Stage 10). Part 5a, judging a move and the other side's reply, merged in PR #91 on 2026-12-01 (`docs/dev/2026-12-01-playthrough-move-judge.md`). Part 5b, the board, the evaluation bar, and branches (`docs/dev/2026-12-01-playthrough-board.md`), was merged by mistake into the 5a branch in PR #92 after #91 had merged. It reaches `main` through a new PR from `feature/playthrough-board`, with the fixes from the post-merge code review. Part 5c, "Why", is on `feature/playthrough-why` (`docs/dev/2026-12-01-playthrough-why.md`). Part 5d (saving to Games) has not started.
+- Stage 10 Part 5, the interactive playthrough with Stockfish, is the last part of Stage 10 (owner decisions, 2026-11-27 and 2026-12-01, recorded under Stage 10). Parts 5a to 5c are merged and checked live:
+  - Part 5a, PR #91: judging a move and the other side's reply (`docs/dev/2026-12-01-playthrough-move-judge.md`).
+  - Part 5b, PR #93: the board, the evaluation bar, and branches, with the review fixes (`docs/dev/2026-12-01-playthrough-board.md`). PR #92 had merged it into the 5a branch only, so #93 brought it to `main`.
+  - Part 5c, PR #94: the Game Review coach card for each labelled move (`docs/dev/2026-12-01-playthrough-why.md`).
+  - The owner played a playthrough in the running app on 2026-12-01 and found it working.
+  - Part 5d, saving a playthrough to Games, has not started.
 - Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
@@ -569,12 +574,9 @@ This section is the only record of delivery status. Update it here when a stage 
 
 **Next immediate action (2026-12-01):**
 
-Where work stopped on 2026-12-01: Stage 10 Part 5a is merged (PR #91), and Part 5b with its review fixes waits for its PR from `feature/playthrough-board` to `main`. Neither has been played in the running app yet.
+Where work stopped on 2026-12-01: Stage 10 Parts 5a to 5c are merged (PRs #91, #93, #94) and the owner found the playthrough working live.
 
-1. Stage 10 Part 5, in the slices the owner approved on 2026-12-01 (Stage 10, "Decisions (owner, 2026-12-01)"):
-   - Check 5b live once it is merged. Restart with `./scripts/start.sh`, open a variation, press "Play from here", and play a few moves at Quick and at Deep: a Masters reply inside theory, a Stockfish reply after it, a weaker move with "Take back and play it" and "Keep my move", and a branch.
-   - 5c, "Why", follows in its own PR: the Game Review's coach card for each labelled playthrough move.
-   - Settle the 5d saving questions with the owner before 5d: one line or every branch, how Games marks a saved playthrough, and whether it can be analyzed or counts in My games statistics.
+1. Stage 10 Part 5d, saving a playthrough to Games, the last slice of Stage 10. First settle with the owner: one line or every branch, how Games marks a saved playthrough, and whether it can be analyzed or counts in My games statistics.
 2. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
 3. Owner checks still open from earlier stages:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.

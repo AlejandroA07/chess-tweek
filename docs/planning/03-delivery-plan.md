@@ -565,14 +565,15 @@ Acceptance:
   - The owner's live check on 2026-12-01: "Add all" stopped at the seventh study on a Lichess rate limit; after PR #88 it downloaded the remaining three. Stepping through a Masters game worked. The owner then finished the live check of the rest of the page the same day.
   - Owner decisions on 2026-12-01 after that check: the puzzle packages no longer fall back to the whole opening family, so a variation Lichess does not tag shows no puzzles (`feature/variation-puzzles-exact-only`); study side lines stay out for now and are listed for later consideration below.
 
-### Not yet delivered
-
-- Stage 10 Part 5, the interactive playthrough with Stockfish, is the last part of Stage 10 (owner decisions, 2026-11-27 and 2026-12-01, recorded under Stage 10). Parts 5a to 5c are merged and checked live:
+- Stage 10 Part 5, the interactive playthrough with Stockfish, is complete, so Stage 10 is complete (owner decisions, 2026-11-27 and 2026-12-01, recorded under Stage 10). All of its PRs merged on 2026-12-01:
   - Part 5a, PR #91: judging a move and the other side's reply (`docs/dev/2026-12-01-playthrough-move-judge.md`).
   - Part 5b, PR #93: the board, the evaluation bar, and branches, with the review fixes (`docs/dev/2026-12-01-playthrough-board.md`). PR #92 had merged it into the 5a branch only, so #93 brought it to `main`.
   - Part 5c, PR #94: the Game Review coach card for each labelled move (`docs/dev/2026-12-01-playthrough-why.md`).
-  - The owner played a playthrough in the running app on 2026-12-01 and found it working.
-  - Part 5d, saving a playthrough to Games, has not started.
+  - Part 5d, PR #96: saving a playthrough to Games and opening it again (migration V26, `docs/dev/2026-12-01-saved-playthroughs.md`).
+  - The owner played a playthrough in the running app on 2026-12-01 and found it working, then saved one to Games and opened it again the same day.
+
+### Not yet delivered
+
 - Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
@@ -580,10 +581,10 @@ This section is the only record of delivery status. Update it here when a stage 
 
 **Next immediate action (2026-12-01):**
 
-Where work stopped on 2026-12-01: Stage 10 Parts 5a to 5c are merged (PRs #91, #93, #94) and the owner found the playthrough working live.
+Where work stopped on 2026-12-01: Stage 10 is complete (Part 5d merged in PR #96 and checked live).
 
-1. Stage 10 Part 5d, saving a playthrough to Games, the last slice of Stage 10. First settle with the owner: one line or every branch, how Games marks a saved playthrough, and whether it can be analyzed or counts in My games statistics.
-2. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
+1. Stage 10B, Thinking Practice, in its three-part order (`12-thinking-practice.md`): Guided Reasoning first, then Puzzle Loop, then the untimed Guided Game under Training. Begin by proposing Guided Reasoning's slices to the owner before writing code.
+2. After Stage 10B, Stages 11 to 13 in order.
 3. Owner checks still open from earlier stages:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.

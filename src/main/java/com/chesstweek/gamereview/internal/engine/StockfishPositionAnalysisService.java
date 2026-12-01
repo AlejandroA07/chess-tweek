@@ -8,13 +8,14 @@ import org.springframework.stereotype.Service;
 
 import com.chesstweek.gamereview.EngineProfile;
 import com.chesstweek.gamereview.EngineStatus;
+import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.gamereview.PositionAnalysis;
 import com.chesstweek.gamereview.internal.analysis.Evaluation;
 import com.chesstweek.gamereview.internal.analysis.Score;
 import com.chesstweek.gamereview.internal.persistence.EngineProfileStore;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
-/** One fixed-node Stockfish search of a position, with the benchmarked profile's settings. */
+/** One fixed-node Stockfish search of a position, with the benchmarked profile's settings and MultiPV 1. */
 @Service
 class StockfishPositionAnalysisService implements PositionAnalysis {
 
@@ -30,7 +31,7 @@ class StockfishPositionAnalysisService implements PositionAnalysis {
     }
 
     @Override
-    public Result bestLine(ExplorerPosition position) {
+    public Result bestLine(ExplorerPosition position, MoveJudge.Depth depth) {
         EngineProfile profile;
         try {
             profile = profiles.latest().orElse(null);
@@ -54,7 +55,7 @@ class StockfishPositionAnalysisService implements PositionAnalysis {
             connection.awaitLine("readyok"::equals, line -> {}, SETTINGS_TIMEOUT);
             // The FEN comes from a parsed, validated position, so it holds no line breaks.
             connection.send("position fen " + position.fen());
-            connection.send("go nodes " + profile.deepNodes());
+            connection.send("go nodes " + (depth == MoveJudge.Depth.QUICK ? profile.quickNodes() : profile.deepNodes()));
             var output = new UciSearchOutput();
             String bestMove = connection.awaitLine(
                     line -> line.startsWith("bestmove "), output::accept, SEARCH_TIMEOUT);

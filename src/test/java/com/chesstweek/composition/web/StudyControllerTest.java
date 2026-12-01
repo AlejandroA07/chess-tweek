@@ -97,7 +97,7 @@ class StudyControllerTest {
                 .andExpect(jsonPath("$.centipawns").value(-25))
                 .andExpect(jsonPath("$.mate").isEmpty());
 
-        assertThat(calls).containsExactly("engine " + AFTER_BF4);
+        assertThat(calls).containsExactly("engine DEEP " + AFTER_BF4);
     }
 
     @Test
@@ -236,8 +236,8 @@ class StudyControllerTest {
                 return gameAnswer;
             }
         };
-        PositionAnalysis engine = position -> {
-            calls.add("engine " + position.fen());
+        PositionAnalysis engine = (position, depth) -> {
+            calls.add("engine " + depth + " " + position.fen());
             return engineResult;
         };
         return MockMvcBuilders.standaloneSetup(new StudyController(authorizer, explorer, engine)).build();

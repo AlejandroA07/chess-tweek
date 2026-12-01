@@ -48,6 +48,19 @@ class StockfishPositionAnalysisServiceTest {
     }
 
     @Test
+    void theQuickDepthUsesTheQuickBudget(@TempDir Path directory) throws Exception {
+        var engine = engine("Stockfish 19", position -> List.of(
+                "info depth 18 multipv 1 score cp 30 wdl 100 800 100 nodes 880000 pv g8f6 e2e3",
+                "bestmove g8f6"));
+
+        PositionAnalysis.Result result = service(directory, engine, PROFILE)
+                .bestLine(BLACK_TO_MOVE, com.chesstweek.gamereview.MoveJudge.Depth.QUICK);
+
+        assertThat(result.moves()).containsExactly("g8f6", "e2e3");
+        assertThat(engine.received()).contains("go nodes 880000").doesNotContain("go nodes 3540000");
+    }
+
+    @Test
     void givesAMateFromWhitesSide(@TempDir Path directory) throws Exception {
         var engine = engine("Stockfish 19", position -> List.of(
                 "info depth 20 multipv 1 score mate 3 wdl 1000 0 0 nodes 10 pv g8f6",

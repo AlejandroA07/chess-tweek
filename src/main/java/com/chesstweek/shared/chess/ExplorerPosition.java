@@ -74,6 +74,11 @@ public final class ExplorerPosition {
         return key;
     }
 
+    /** Whether the side to move has a legal move, so the game has not ended on the board. */
+    public boolean hasLegalMove() {
+        return !new ChessGame(fen).getLegalMoves().isEmpty();
+    }
+
     /** Whether White is to move. */
     public boolean whiteToMove() {
         return key.split(" ")[1].equals("w");

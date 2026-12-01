@@ -11,7 +11,9 @@ Stage 10 Part 5b is the interface of the interactive playthrough (`docs/planning
 
 - The board is the shared `InteractiveChessBoard`. It now takes an optional engine `arrow`, drawn as the best-move arrow until the owner draws their own arrows.
 - Each owner move is sent with the shown position, the chosen depth, and whether the line is still in theory. The board shows the move while Stockfish judges it and goes back if the request fails.
-- After Stockfish's choice the board moves on to the other side's reply. After any other move it stays on the owner's move with the better move's arrow, "Take back and play it", and "Keep my move". The reply is already known, so keeping the move needs no request.
+- After Stockfish's choice the board moves on to the other side's reply. After any other move it stays on the owner's move with the better move's arrow, "Take back and play it", and "Keep my move". The reply is already known, so keeping the move needs no request. A weaker move that ended the game offers only "Take back and play it".
+- Checkmate or stalemate is stated whichever side delivered it, and the board then accepts no move.
+- While a game analysis holds Stockfish (`engine_busy`), the panel says that it is waiting and asks again every 5 seconds until Stockfish is free, or until "Stop waiting" or "End playthrough".
 - Depth: Quick (the default) or Deep, chosen in the panel and used from the next request on.
 
 ## Branches (`playthroughTree.ts`)
@@ -24,7 +26,7 @@ Stage 10 Part 5b is the interface of the interactive playthrough (`docs/planning
 ## Evaluation bar
 
 - The Game Review's bar moved into `EvaluationBar.tsx` with its styles, unchanged, and both views use it.
-- A position's evaluation is Stockfish's search of that position when the owner moved from it. Otherwise it is the search after the owner's move that led to it, which is the reply's position before the reply. Before the first judged move there is no bar.
+- A position's evaluation is Stockfish's search of that position when the owner moved from it. After the other side's move it is the reply's own evaluation (Part 5a). Otherwise it is the search after the owner's move that led to it. Before the first search there is no bar.
 
 ## Shared text
 
@@ -38,6 +40,9 @@ Stage 10 Part 5b is the interface of the interactive playthrough (`docs/planning
   - a mistake with the arrow, Keep my move, Take back and play it, and both branches kept;
   - the other side moving first, and the Deep depth;
   - an engine problem with Try again;
+  - waiting for a busy Stockfish, asking again, and stopping the wait;
+  - the bar following the other side's move;
+  - a reply that ends the game, and taking back a weaker move that ended it;
   - a Lichess failure, and ending the playthrough;
   - a lost session.
 - `OpeningStudy.test.tsx`: starting from a main-line position as the side at the bottom, and ending with focus back on the start button.

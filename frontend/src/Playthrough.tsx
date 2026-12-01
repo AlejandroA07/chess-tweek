@@ -31,6 +31,11 @@ type Request =
   | { kind: 'idle' }
   | { kind: 'pending'; what: 'move' | 'reply' }
   | { kind: 'failed'; failure: StudyFailure; retry: () => void }
+  /** Stockfish is busy with a game analysis; the request is tried again until it is free. */
+  | { kind: 'waiting'; what: 'move' | 'reply' }
+
+/** How long to wait before asking a busy Stockfish again. */
+export const BUSY_RETRY_MILLIS = 5_000
 
 const DEPTH_LABELS: Record<PlaythroughDepth, string> = {
   quick: 'Quick, about 1.5 seconds a move',
@@ -55,7 +60,15 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
   const [orientation, setOrientation] = useState<BoardOrientation>(ownerSide)
   const [request, setRequest] = useState<Request>({ kind: 'idle' })
   const inFlight = useRef<AbortController | null>(null)
-  useEffect(() => () => inFlight.current?.abort(), [])
+  const busyRetry = useRef<number | null>(null)
+  const stopWaiting = () => {
+    if (busyRetry.current !== null) window.clearTimeout(busyRetry.current)
+    busyRetry.current = null
+  }
+  useEffect(() => () => {
+    inFlight.current?.abort()
+    if (busyRetry.current !== null) window.clearTimeout(busyRetry.current)
+  }, [])
 
   /** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
   const failed = useCallback((error: unknown): StudyFailure | null => {
@@ -68,7 +81,18 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
     return failure
   }, [onSessionFailure])
 
+  /** The next state after a failed request: wait out a busy engine, otherwise offer Try again. */
+  const afterFailure = (failure: StudyFailure | null, what: 'move' | 'reply', retry: () => void): Request => {
+    if (failure === null) return { kind: 'idle' }
+    if (failure.kind === 'engine_busy') {
+      busyRetry.current = window.setTimeout(retry, BUSY_RETRY_MILLIS)
+      return { kind: 'waiting', what }
+    }
+    return { kind: 'failed', failure, retry }
+  }
+
   const begin = () => {
+    stopWaiting()
     inFlight.current?.abort()
     const controller = new AbortController()
     inFlight.current = controller
@@ -84,8 +108,7 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
       setRequest({ kind: 'idle' })
     }, (error: unknown) => {
       if (controller.signal.aborted) return
-      const failure = failed(error)
-      setRequest(failure === null ? { kind: 'idle' } : { kind: 'failed', failure, retry: () => requestReply(parent) })
+      setRequest(afterFailure(failed(error), 'reply', () => requestReply(parent)))
     })
   }, [depth, failed])
 
@@ -115,15 +138,10 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
       return true
     } catch (error: unknown) {
       if (controller.signal.aborted) return false
-      const failure = failed(error)
-      setRequest(failure === null ? { kind: 'idle' } : {
-        kind: 'failed',
-        failure,
-        retry: () => {
-          setTree((current) => goTo(current, parent.id))
-          void play(parent, uci)
-        },
-      })
+      setRequest(afterFailure(failed(error), 'move', () => {
+        setTree((current) => goTo(current, parent.id))
+        void play(parent, uci)
+      }))
       return false
     }
   }
@@ -131,10 +149,12 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
   const node = currentNode(tree)
   const line = shownLine(tree)
   const index = line.findIndex((item) => item.id === node.id)
-  const pending = request.kind === 'pending'
+  const pending = request.kind === 'pending' || request.kind === 'waiting'
   const toMove = sideToMove(node.fen)
-  const ended = node.judgement !== null && node.judgement.ending !== 'none'
-  const deciding = node.by === 'owner' && node.judgement !== null && !node.judgement.playedBest && node.children.length > 0
+  const ending = node.judgement?.ending ?? node.reply?.ending ?? 'none'
+  const ended = ending !== 'none'
+  // A move that was not Stockfish's choice can be taken back even when it ended the game.
+  const deciding = node.by === 'owner' && node.judgement !== null && !node.judgement.playedBest
   const canMove = !pending && !ended && toMove === ownerSide
   const whiteFirst = sideToMove(root.fen) === 'white'
   const firstMove = Number(root.fen.split(' ')[5]) || 1
@@ -145,12 +165,11 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
   const better = deciding ? node.judgement?.bestLine[0] ?? null : null
   const parent = node.parent === null ? null : tree.nodes[node.parent]
   const show = (id: number) => setTree((current) => goTo(current, id))
-  const navigationDisabled = pending
 
   const boardLabel = [
     'Playthrough board',
     node.move === null ? 'start position' : `after ${label(node)}`,
-    ended ? (node.judgement?.ending === 'checkmate' ? 'checkmate' : 'stalemate') : `${titleCase(toMove)} to move`,
+    ended ? ending : `${titleCase(toMove)} to move`,
     `You play ${titleCase(ownerSide)}`,
   ].join(': ')
 
@@ -170,10 +189,10 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
         />
       </div>
       <div className={styles.boardControls} role="group" aria-label="Move through the playthrough">
-        <button type="button" onClick={() => show(line[0].id)} disabled={navigationDisabled || index === 0}>Start</button>
-        <button type="button" onClick={() => parent !== null && show(parent.id)} disabled={navigationDisabled || parent === null}>Back</button>
-        <button type="button" onClick={() => show(line[index + 1].id)} disabled={navigationDisabled || index >= line.length - 1}>Forward</button>
-        <button type="button" onClick={() => show(line[line.length - 1].id)} disabled={navigationDisabled || index >= line.length - 1}>End</button>
+        <button type="button" onClick={() => show(line[0].id)} disabled={pending || index === 0}>Start</button>
+        <button type="button" onClick={() => parent !== null && show(parent.id)} disabled={pending || parent === null}>Back</button>
+        <button type="button" onClick={() => show(line[index + 1].id)} disabled={pending || index >= line.length - 1}>Forward</button>
+        <button type="button" onClick={() => show(line[line.length - 1].id)} disabled={pending || index >= line.length - 1}>End</button>
         <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
       </div>
       <p className={styles.muted}>
@@ -198,10 +217,18 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
           </label>)}
         </fieldset>
         <div aria-live="polite">
-          {pending && <p role="status">{request.what === 'move'
+          {request.kind === 'pending' && <p role="status">{request.what === 'move'
             ? 'Stockfish is judging your move…'
             : 'Waiting for the other side to move…'}</p>}
+          {request.kind === 'waiting' && <p role="status">
+            Stockfish is busy with a game analysis, so it is waiting. {request.what === 'move' ? 'Your move is' : 'The other side\'s move is'} asked
+            for again every {BUSY_RETRY_MILLIS / 1000} seconds until it is free.
+          </p>}
         </div>
+        {request.kind === 'waiting' && <button type="button" className={playStyles.end} onClick={() => {
+          stopWaiting()
+          setRequest({ kind: 'idle' })
+        }}>Stop waiting</button>}
         {request.kind === 'failed' && <div className={styles.notice} role="alert">
           <p>{playthroughFailureText(request.failure)}</p>
           <button type="button" onClick={request.retry}>Try again</button>
@@ -224,7 +251,7 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
           {node.lichessFailed && <p className={playStyles.warning}>
             Lichess could not be reached, so Stockfish moved instead of the Masters games. Lichess is asked again at your next move.
           </p>}
-          {ended && <p className={playStyles.feedback}>{node.judgement?.ending === 'checkmate' ? 'Checkmate. The game is over.' : 'Stalemate. The game is drawn.'}</p>}
+          {ended && <p className={playStyles.feedback}>{ending === 'checkmate' ? 'Checkmate. The game is over.' : 'Stalemate. The game is drawn.'}</p>}
         </div>
         {deciding && better !== null && <div className={playStyles.actions}>
           <button type="button" className={playStyles.primary} onClick={() => {
@@ -232,17 +259,17 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
             show(parent.id)
             void play(parent, better.uci)
           }}>Take back and play it</button>
-          <button type="button" onClick={() => {
+          {node.children.length > 0 && <button type="button" onClick={() => {
             const next = node.next ?? node.children[0]
             if (next !== undefined) show(next)
-          }}>Keep my move</button>
+          }}>Keep my move</button>}
         </div>}
         <h3>Moves</h3>
         {line.length === 1
           ? <p className={styles.muted}>No moves yet.</p>
           : <ol className={styles.moveList}>
             {line.slice(1).map((item) => <li key={item.id}>
-              <button type="button" aria-current={item.id === node.id ? 'step' : undefined} disabled={navigationDisabled}
+              <button type="button" aria-current={item.id === node.id ? 'step' : undefined} disabled={pending}
                 onClick={() => show(item.id)}>{label(item)}</button>
               {item.judgement !== null && item.judgement.label !== 'none' &&
                 <span className={playStyles.label} data-label={item.judgement.label}>{LABEL_TEXT[item.judgement.label]}</span>}
@@ -252,12 +279,13 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
           <h3>Other moves from here</h3>
           <ol className={styles.moveList}>
             {otherMoves(tree).map((item) => <li key={item.id}>
-              <button type="button" disabled={navigationDisabled} onClick={() => show(item.id)}>{label(item)}</button>
+              <button type="button" disabled={pending} onClick={() => show(item.id)}>{label(item)}</button>
             </li>)}
           </ol>
         </>}
         <p className={styles.muted}>{node.theory ? 'This line is still in Masters theory.' : 'This line has left Masters theory.'}</p>
         <button type="button" className={playStyles.end} onClick={() => {
+          stopWaiting()
           inFlight.current?.abort()
           onExit()
         }}>End playthrough</button>
@@ -294,8 +322,9 @@ function Verdict({ judgement, played, better, arrowShown }: {
 }
 
 /**
- * The evaluation of a position: Stockfish's search of it when the owner moved from it, otherwise
- * the search after the owner's move that led to it. Null before any move was judged.
+ * The evaluation of a position: Stockfish's search of it when the owner moved from it, the
+ * reply's own evaluation after the other side's move, otherwise the search after the owner's move
+ * that led to it. Null before any position was searched.
  */
 function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluation | null {
   const judgedChild = node.children.map((id) => tree.nodes[id]).find((child) => child.judgement !== null)
@@ -303,6 +332,8 @@ function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluati
     const judgement = judgedChild.judgement
     return { whiteExpected: judgement.whiteExpectedBefore, whiteCp: judgement.scoreBefore.centipawns, whiteMate: judgement.scoreBefore.mate }
   }
+  const reply = node.reply?.evaluation
+  if (reply != null) return { whiteExpected: reply.whiteExpected, whiteCp: reply.centipawns, whiteMate: reply.mate }
   const owner = node.judgement !== null ? node : node.parent === null ? null : tree.nodes[node.parent]
   if (owner?.judgement == null) return null
   const judgement = owner.judgement

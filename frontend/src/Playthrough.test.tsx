@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Playthrough } from './Playthrough'
+import { BUSY_RETRY_MILLIS, Playthrough } from './Playthrough'
 
 const BF4 = 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2'
 const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
@@ -36,8 +36,11 @@ function judgement(extra: Record<string, unknown> = {}) {
   }
 }
 
+const NONE = { ending: 'none', evaluation: null }
 const NF6_PLAYED = {
-  move: NF6, judgement: judgement(), reply: { ...E3, source: 'masters', games: 40 }, theory: true, lichessFailed: false,
+  move: NF6, judgement: judgement(),
+  reply: { ...E3, source: 'masters', games: 40, ending: 'none', evaluation: { whiteExpected: 1200, centipawns: 45, mate: null } },
+  theory: true, lichessFailed: false,
 }
 const C5_PLAYED = {
   move: C5,
@@ -45,7 +48,7 @@ const C5_PLAYED = {
     playedBest: false, label: 'mistake', lossPercentagePoints: 20, whiteExpectedAfter: 1400,
     scoreAfter: { centipawns: 80, mate: null }, answerLine: [DXC5],
   }),
-  reply: { ...DXC5, source: 'stockfish', games: null }, theory: false, lichessFailed: false,
+  reply: { ...DXC5, source: 'stockfish', games: null, ...NONE }, theory: false, lichessFailed: false,
 }
 
 function playMove(from: string, to: string) {
@@ -69,7 +72,11 @@ describe('Playthrough', () => {
     expect(screen.getByText(/The other side played 3. e3, the most played Masters move here \(40 games\)/)).toBeInTheDocument()
     expect(requests).toEqual([{ url: '/api/study/playthrough/move', fen: BF4, move: 'g8f6', depth: 'quick', theory: true }])
     expect(screen.getByRole('group', { name: /after 3. e3: Black to move/ })).toBeInTheDocument()
+    // The bar follows the other side's move: its own evaluation, not the one before it.
+    expect(screen.getByRole('img', { name: 'Evaluation bar: +0.5 for White, White\'s expected score 60 percent.' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '2… Nf6' }))
     expect(screen.getByRole('img', { name: 'Evaluation bar: +0.2 for White, White\'s expected score 50 percent.' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'End' }))
     const moves = screen.getByRole('heading', { name: 'Moves' }).nextElementSibling as HTMLElement
     expect(within(moves).getAllByRole('button').map((button) => button.textContent)).toEqual(['2… Nf6', '3. e3'])
     expect(screen.getByText('This line is still in Masters theory.')).toBeInTheDocument()
@@ -104,8 +111,8 @@ describe('Playthrough', () => {
 
   it('lets the other side move first and uses the deep depth when chosen', async () => {
     const requests = stub((url) => url === '/api/study/playthrough/reply'
-      ? response({ reply: { ...NF6, source: 'masters', games: 300 }, theory: true, lichessFailed: false })
-      : url === '/api/study/playthrough/move' ? response({ ...NF6_PLAYED, move: E3, reply: { ...C5, source: 'masters', games: 5 } }) : undefined)
+      ? response({ reply: { ...NF6, source: 'masters', games: 300, ...NONE }, theory: true, lichessFailed: false })
+      : url === '/api/study/playthrough/move' ? response({ ...NF6_PLAYED, move: E3, reply: { ...C5, source: 'masters', games: 5, ...NONE } }) : undefined)
     render(<Playthrough startFen={BF4} ownerSide="white" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for the other side to move…')
@@ -121,12 +128,12 @@ describe('Playthrough', () => {
     let calls = 0
     stub(() => {
       calls++
-      return calls === 1 ? response({ error: 'engine_busy' }, 503) : response(NF6_PLAYED)
+      return calls === 1 ? response({ error: 'engine_unavailable' }, 503) : response(NF6_PLAYED)
     })
     render(<Playthrough startFen={BF4} ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
 
     playMove('g8', 'f6')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with a game analysis.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish could not be started.')
     expect(screen.getByRole('group', { name: /start position/ })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -136,7 +143,7 @@ describe('Playthrough', () => {
 
   it('says when Lichess could not answer and when the game ended', async () => {
     stub((_url, body) => body.move === 'g8f6'
-      ? response({ ...NF6_PLAYED, reply: { ...E3, source: 'stockfish', games: null }, lichessFailed: true })
+      ? response({ ...NF6_PLAYED, reply: { ...E3, source: 'stockfish', games: null, ...NONE }, lichessFailed: true })
       : undefined)
     const onExit = vi.fn()
     render(<Playthrough startFen={BF4} ownerSide="black" onExit={onExit} onSessionFailure={vi.fn()} />)
@@ -145,6 +152,78 @@ describe('Playthrough', () => {
     expect(await screen.findByText(/Lichess could not be reached, so Stockfish moved instead/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'End playthrough' }))
     expect(onExit).toHaveBeenCalled()
+  })
+
+  it('waits while Stockfish is busy with a game analysis and plays the move when it is free', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let calls = 0
+      stub(() => {
+        calls++
+        return calls === 1 ? response({ error: 'engine_busy' }, 503) : response(NF6_PLAYED)
+      })
+      render(<Playthrough startFen={BF4} ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
+
+      playMove('g8', 'f6')
+      expect(await screen.findByText(/Stockfish is busy with a game analysis, so it is waiting/)).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: /Quick/ })).toBeDisabled()
+
+      await act(() => vi.advanceTimersByTimeAsync(BUSY_RETRY_MILLIS))
+      expect(await screen.findByText(/2… Nf6 was Stockfish's choice/)).toBeInTheDocument()
+      expect(calls).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops waiting for a busy Stockfish on request', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let calls = 0
+      stub(() => {
+        calls++
+        return response({ error: 'engine_busy' }, 503)
+      })
+      render(<Playthrough startFen={BF4} ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
+
+      playMove('g8', 'f6')
+      fireEvent.click(await screen.findByRole('button', { name: 'Stop waiting' }))
+      await act(() => vi.advanceTimersByTimeAsync(BUSY_RETRY_MILLIS * 2))
+      expect(calls).toBe(1)
+      expect(screen.queryByText(/so it is waiting/)).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says when the other side\'s reply ends the game', async () => {
+    const mate = { uci: 'e2e3', san: 'e3', fen: E3.fen }
+    stub(() => response({ ...NF6_PLAYED, reply: { ...mate, source: 'stockfish', games: null, ending: 'checkmate',
+      evaluation: { whiteExpected: 2000, centipawns: null, mate: null } } }))
+    render(<Playthrough startFen={BF4} ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
+
+    playMove('g8', 'f6')
+    expect(await screen.findByText('Checkmate. The game is over.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /after 3. e3: checkmate/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^g8, / })).toBeDisabled()
+    expect(screen.getByRole('img', { name: /Evaluation bar: 1-0 for White/ })).toBeInTheDocument()
+  })
+
+  it('offers taking back a weaker move that ended the game', async () => {
+    stub(() => response({
+      move: C5,
+      judgement: judgement({ playedBest: false, label: 'blunder', mateEvent: 'missed_mate', lossPercentagePoints: 50,
+        whiteExpectedAfter: 1000, scoreAfter: null, answerLine: [], ending: 'stalemate' }),
+      reply: null, theory: true, lichessFailed: false,
+    }))
+    render(<Playthrough startFen={BF4} ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
+
+    playMove('c7', 'c5')
+    expect(await screen.findByText('Stalemate. The game is drawn.')).toBeInTheDocument()
+    expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Take back and play it' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Keep my move' })).not.toBeInTheDocument()
   })
 
   it('hands a lost session to the app', async () => {

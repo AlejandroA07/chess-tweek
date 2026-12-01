@@ -59,3 +59,9 @@ The interface now uses the canonical design tokens and shared shell at desktop a
 | `2026-11-26-fast-ladder-and-jump.md` | Records Stage 9 Part 2: jumping inside a ladder package and the fast ladder. | dated report |
 | `2026-11-26-opening-explorer-backend.md` | Records Stage 10 Part 1: explorer positions, the My games position index (V19), the cached Lichess explorer proxy (V20), and the explorer endpoints. | dated report |
 | `2026-11-27-openings-explorer-page.md` | Records Stage 10 Part 2: the Openings destination, the line endpoint, starter and owner opening notes (V21), and the explorer page. | dated report |
+| `2026-11-27-game-review-opening-context.md` | Records Stage 10 Part 3: the opening name at each move from the bundled table, and "Find where theory ended" with Masters and the stored Stockfish analysis. | dated report |
+| `2026-11-30-study-this-variation.md` | Records Stage 10 Part 4a: the study page with the Masters main line, Stockfish after theory, Masters games, and notes. | dated report |
+| `2026-11-30-opening-studies-and-wikibooks.md` | Records Stage 10 Part 4b: Lichess studies attached to positions, the starter studies, and the Wikibooks page. | dated report |
+| `2026-11-30-variation-puzzle-packages.md` | Records Stage 10 Part 4c: the Opening and Middlegame puzzle packages of a variation, with no family fallback. | dated report |
+| `2026-12-01-playthrough-move-judge.md` | Records Stage 10 Part 5a: judging a playthrough move with the Game Review rules at Quick or Deep depth, and the other side's reply. | dated report |
+| `2026-12-01-playthrough-board.md` | Records Stage 10 Part 5b: the playthrough board, the shared evaluation bar, branches, and the study entry point. | dated report |

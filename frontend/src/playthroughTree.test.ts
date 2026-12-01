@@ -19,7 +19,7 @@ function judgement(extra: Partial<MoveJudgement> = {}): MoveJudgement {
 
 function played(move: typeof NF6, reply: typeof E3, extra: Partial<MoveJudgement> = {}, theory = true): PlayedMove {
   return {
-    move, judgement: judgement(extra), reply: { ...reply, source: theory ? 'masters' : 'stockfish', games: theory ? 40 : null },
+    move, judgement: judgement(extra), reply: { ...reply, source: theory ? 'masters' : 'stockfish', games: theory ? 40 : null, ending: 'none', evaluation: null },
     theory, lichessFailed: false,
   }
 }
@@ -30,7 +30,7 @@ describe('playthrough tree', () => {
 
     expect(currentNode(tree).move?.san).toBe('e3')
     expect(currentNode(tree).by).toBe('other')
-    expect(currentNode(tree).reply).toEqual({ source: 'masters', games: 40 })
+    expect(currentNode(tree).reply).toEqual({ source: 'masters', games: 40, ending: 'none', evaluation: null })
     expect(shownLine(tree).map((node) => node.move?.san ?? 'start')).toEqual(['start', 'Nf6', 'e3'])
   })
 
@@ -67,7 +67,7 @@ describe('playthrough tree', () => {
   })
 
   it('adds the other side\'s first move', () => {
-    const tree = addReply(createTree(NF6.fen), 0, { reply: { ...E3, source: 'stockfish', games: null }, theory: false, lichessFailed: true })
+    const tree = addReply(createTree(NF6.fen), 0, { reply: { ...E3, source: 'stockfish', games: null, ending: 'none', evaluation: null }, theory: false, lichessFailed: true })
 
     expect(currentNode(tree).move?.san).toBe('e3')
     expect(currentNode(tree).theory).toBe(false)

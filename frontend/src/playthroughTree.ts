@@ -13,7 +13,7 @@ export type PlaythroughNode = {
   move: StudyMove | null
   by: 'owner' | 'other' | null
   judgement: MoveJudgement | null
-  reply: Pick<PlaythroughReply, 'source' | 'games'> | null
+  reply: Pick<PlaythroughReply, 'source' | 'games' | 'ending' | 'evaluation'> | null
   theory: boolean
   lichessFailed: boolean
   children: number[]
@@ -114,7 +114,8 @@ function replyNode(
 ): PlaythroughNode {
   return {
     id, parent, fen: reply.fen, move: { uci: reply.uci, san: reply.san, fen: reply.fen }, by: 'other',
-    judgement: null, reply: { source: reply.source, games: reply.games }, theory, lichessFailed,
+    judgement: null, reply: { source: reply.source, games: reply.games, ending: reply.ending, evaluation: reply.evaluation },
+    theory, lichessFailed,
     children: [], next: null,
   }
 }

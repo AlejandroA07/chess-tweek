@@ -615,7 +615,15 @@ export type MoveJudgement = {
   answerLine: StudyMove[]
   ending: 'none' | 'checkmate' | 'stalemate'
 }
-export type PlaythroughReply = StudyMove & { source: 'masters' | 'stockfish'; games: number | null }
+/** White's expected score (0–2000) and the score from White's side, both null once the game ended. */
+export type PositionScore = { whiteExpected: number; centipawns: number | null; mate: number | null }
+export type PlaythroughReply = StudyMove & {
+  source: 'masters' | 'stockfish'
+  games: number | null
+  ending: 'none' | 'checkmate' | 'stalemate'
+  /** The position after the reply; null when it could not be searched. */
+  evaluation: PositionScore | null
+}
 export type PlayedMove = {
   move: StudyMove
   judgement: MoveJudgement
@@ -658,10 +666,26 @@ function isExpectedScore(value: unknown): value is number {
 
 function parseReply(value: unknown): PlaythroughReply {
   if (!isRecord(value) || (value.source !== 'masters' && value.source !== 'stockfish') ||
-      (value.games !== null && !isCount(value.games)) || (value.source === 'masters') === (value.games === null)) {
+      (value.games !== null && !isCount(value.games)) || (value.source === 'masters') === (value.games === null) ||
+      (value.ending !== 'none' && value.ending !== 'checkmate' && value.ending !== 'stalemate')) {
     throw studyInvalid()
   }
-  return { ...parseStudyMove(value), source: value.source, games: value.games as number | null }
+  return {
+    ...parseStudyMove(value),
+    source: value.source,
+    games: value.games as number | null,
+    ending: value.ending,
+    evaluation: value.evaluation === null ? null : parsePositionScore(value.evaluation, value.ending !== 'none'),
+  }
+}
+
+function parsePositionScore(value: unknown, ended: boolean): PositionScore {
+  if (!isRecord(value) || !isExpectedScore(value.whiteExpected) ||
+      (value.centipawns !== null && !isScore(value.centipawns)) || (value.mate !== null && !isScore(value.mate)) ||
+      (ended ? value.centipawns !== null || value.mate !== null : (value.centipawns === null) === (value.mate === null))) {
+    throw studyInvalid()
+  }
+  return { whiteExpected: value.whiteExpected, centipawns: value.centipawns as number | null, mate: value.mate as number | null }
 }
 
 export function parsePlayedMove(value: unknown): PlayedMove {

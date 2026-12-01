@@ -39,8 +39,15 @@ public interface PositionAnalysis {
     /**
      * {@code moves} is Stockfish's best line in UCI, at most {@link #MAX_LINE_MOVES}. The score is
      * from White's side: {@code centipawns} or {@code mate} (positive when White mates), never both.
+     * {@code whiteExpected} is White's expected score from Stockfish's win, draw, and loss chances,
+     * 0 to 2000, or null when it is not known.
      */
-    record Result(Status status, List<String> moves, Integer centipawns, Integer mate) {
+    record Result(Status status, List<String> moves, Integer centipawns, Integer mate, Integer whiteExpected) {
+
+        /** A result without an expected score. */
+        public Result(Status status, List<String> moves, Integer centipawns, Integer mate) {
+            this(status, moves, centipawns, mate, null);
+        }
 
         public Result {
             Objects.requireNonNull(status);
@@ -50,6 +57,9 @@ public interface PositionAnalysis {
             }
             if (status == Status.READY && (centipawns == null) == (mate == null)) {
                 throw new IllegalArgumentException("A ready result has exactly one score");
+            }
+            if (whiteExpected != null && (whiteExpected < 0 || whiteExpected > MoveJudge.EXPECTED_SCORE_MAX)) {
+                throw new IllegalArgumentException("Expected scores are from 0 to 2000");
             }
         }
 

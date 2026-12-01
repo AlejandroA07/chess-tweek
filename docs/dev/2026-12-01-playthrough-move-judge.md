@@ -21,6 +21,12 @@ Stage 10 Part 5a is the backend of the interactive playthrough (`docs/planning/0
 - With no such move, the line has left theory, and Stockfish's best move replies: the first move of its line after the owner's move. The client then sends `theory: false`, and Lichess is not asked again.
 - If Lichess cannot answer (rate limit, outage), Stockfish replies, the line stays in theory, and `lichessFailed` is true, so the interface can say so and the next move asks again.
 
+## How the game stands after the reply
+
+- Each reply carries its `ending` (`none`, `checkmate`, or `stalemate`) and an `evaluation` of the position after it: White's expected score and the score from White's side, both scores null once the game ended.
+- Stockfish's reply is the first move of the line it scored, so that score is used as it is.
+- A Masters reply is searched once more at the chosen depth (`PositionAnalysis.bestLine`, which now also returns White's expected score). If that search cannot run, for example while a game analysis holds the engine, the evaluation is null and the board keeps the last one it had.
+
 ## Endpoints
 
 - `POST /api/study/playthrough/move` with `{fen, move, depth, theory}`:

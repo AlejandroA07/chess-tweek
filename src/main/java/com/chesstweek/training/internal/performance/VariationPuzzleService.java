@@ -49,25 +49,12 @@ public class VariationPuzzleService implements VariationPuzzles {
         String family = openingName.substring(0, familyEnd);
         String variation = colon < 0 || (comma >= 0 && comma < colon) ? null
                 : comma < 0 ? openingName : openingName.substring(0, comma);
-        List<Source> candidates = new ArrayList<>();
-        if (variation != null) {
-            candidates.add(new Source(Kind.VARIATION, VariationPuzzles.tagKey(variation), null));
-        }
-        candidates.add(new Source(Kind.FAMILY, VariationPuzzles.tagKey(family), null));
-        Packages first = null;
-        for (Source candidate : candidates) {
-            Optional<Packages> packages = packagesOf(accountId, candidate);
-            if (packages.isEmpty()) {
-                continue;
-            }
-            if (packages.get().packages().stream().anyMatch(entry -> entry.puzzles() > 0)) {
-                return packages;
-            }
-            if (first == null) {
-                first = packages.get();
-            }
-        }
-        return Optional.ofNullable(first);
+        // Only the line's own level is used: a variation never falls back to its family (owner
+        // decision, 2026-12-01), so a variation Lichess does not tag has no packages.
+        Source source = variation != null
+                ? new Source(Kind.VARIATION, VariationPuzzles.tagKey(variation), null)
+                : new Source(Kind.FAMILY, VariationPuzzles.tagKey(family), null);
+        return packagesOf(accountId, source);
     }
 
     private Optional<Packages> packagesOf(String accountId, Source source) {

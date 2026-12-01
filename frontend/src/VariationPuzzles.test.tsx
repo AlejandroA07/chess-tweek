@@ -64,17 +64,16 @@ describe('Puzzles of this variation', () => {
     expect(screen.getByRole('button', { name: 'Keep my place' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
     expect(await screen.findByRole('link', { name: 'Start the Opening puzzles' })).toHaveFocus()
-    expect(screen.queryByText(/come from the whole/)).not.toBeInTheDocument()
   })
 
-  it('says when the puzzles come from the whole family', async () => {
-    stub((url) => url.startsWith('/api/study/puzzles?') ? response({
-      ...packages(false), opening: 'Caro-Kann Defense: Rare Line',
-      source: { kind: 'opening_family', key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense' },
-    }) : undefined)
+  it('never offers the family for a variation without its own puzzles', async () => {
+    stub((url) => url.startsWith('/api/study/puzzles?')
+      ? response({ opening: 'Caro-Kann Defense: Rare Line', source: null, packages: [] }) : undefined)
     render(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByText(/so these come from the whole Caro-Kann Defense family/)).toBeInTheDocument()
+    expect(await screen.findByText(/no puzzles tagged with Caro-Kann Defense: Rare Line/)).toBeInTheDocument()
+    expect(screen.getByText(/Puzzles of the whole opening family are not used for a variation/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /the Opening puzzles/ })).not.toBeInTheDocument()
   })
 
   it('explains a position without puzzles and a failed load', async () => {
@@ -89,7 +88,7 @@ describe('Puzzles of this variation', () => {
 
     expect(await screen.findByText('The puzzles could not be loaded.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/The Puzzle Library has no puzzles of Caro-Kann Defense/)).toBeInTheDocument()
+    expect(await screen.findByText(/The Puzzle Library has no puzzles tagged with Caro-Kann Defense\./)).toBeInTheDocument()
   })
 
   it('plays a package with the shared player and returns to the variation at the end', async () => {

@@ -169,7 +169,7 @@ Decisions (owner, 2026-11-27), after the first live use of Part 3:
   - the main line: the most played Masters moves until theory ends, then Stockfish for a few moves, playable on the board;
   - 10 Masters games of the variation to step through. Downloading the full moves of Masters games from Lichess is approved, saved after the first time;
   - studies: public Lichess studies added by link, attached to the positions they cover, and the Wikibooks "Chess Opening Theory" page for the line or the nearest one before it. Both are fetched when asked, shown with their author and a link, saved only in the local database, and never committed to the repository. This replaces the 2026-11-26 rule that Wikibooks is not used. A starter list of good public studies for the London System and the Caro-Kann Defense is researched and proposed to the owner;
-  - two puzzle packages of the variation, Opening and Middlegame, rated 1800–2199, with the guided-course quality gates, hardest first, remembering the owner's place like pattern ladders, and counting in the Training Lists;
+  - two puzzle packages of the variation, Opening and Middlegame, rated 1800–2199, with the guided-course quality gates, hardest first, remembering the owner's place like pattern ladders, and counting in the Training Lists. A variation never uses its whole family's puzzles: when Lichess tags none with the variation, the page shows no packages (owner decision, 2026-12-01);
   - the owner's notes at the position.
 - **Strong players only:** the study page never shows games of lower-rated players, and the explorer's Lichess default becomes the strongest rating group.
 - **No measured plan statistics and no AI explanations** for now (counts of castling sides, pawn breaks, or puzzle themes were rejected as not instructive).
@@ -556,7 +556,8 @@ Acceptance:
   - Part 4c, PR #86: the Opening and Middlegame puzzle packages, rated 1800–2199, hardest first (`docs/dev/2026-11-30-variation-puzzle-packages.md`).
   - PR #87: each package holds at most its 1,000 hardest Puzzles (owner decision, 2026-11-30).
   - PR #88: study downloads are paced, wait out a Lichess pause, and can be stopped (owner report, 2026-12-01).
-  - The owner's live check on 2026-12-01: "Add all" stopped at the seventh study on a Lichess rate limit; after PR #88 it downloaded the remaining three. Stepping through a Masters game worked. The rest of the page has not been checked live yet (see below).
+  - The owner's live check on 2026-12-01: "Add all" stopped at the seventh study on a Lichess rate limit; after PR #88 it downloaded the remaining three. Stepping through a Masters game worked. The owner then finished the live check of the rest of the page the same day.
+  - Owner decisions on 2026-12-01 after that check: the puzzle packages no longer fall back to the whole opening family, so a variation Lichess does not tag shows no puzzles (`feature/variation-puzzles-exact-only`); study side lines stay out for now and are listed for later consideration below.
 
 ### Not yet delivered
 
@@ -568,23 +569,16 @@ This section is the only record of delivery status. Update it here when a stage 
 
 **Next immediate action (2026-12-01):**
 
-Where work stopped on 2026-12-01: Stage 10 Part 4 is merged and partly checked live (PRs #83 to #88). The owner's main checkout was on `feature/thinking-and-coordinate-research`, a branch from another session at the same commit as `main`; Part 4 follow-ups were made in separate worktrees so as not to disturb it.
+Where work stopped on 2026-12-01: Stage 10 Part 4 is merged and checked live. Its two open decisions are settled: no family fallback for the puzzle packages, and study side lines left for later consideration.
 
-1. Finish the Part 4 live check in the running app (restart it from an up-to-date `main` with `./scripts/start.sh` first, so PRs #87 and #88 are in it). Open a London or Caro-Kann variation from a Game Review's "Find where theory ended" and from the explorer, then check:
-   - the main line and Stockfish's moves after theory (the Stockfish benchmark must have been run in Admin);
-   - "Studies at this position" and "Step through this chapter";
-   - the Wikibooks page ("Load the Wikibooks page");
-   - both puzzle packages: start, leave, continue, and restart, and that a solved puzzle appears in the Training Lists;
-   - a note at a position.
-2. Owner decisions still open from Part 4 (none blocks Part 5):
-   - **Family fallback:** when Lichess has no puzzles tagged with the exact variation, the packages use the whole opening family (for example all of Queen's Pawn Game), and the panel says so. Keep it, or show no puzzles for such lines?
-   - **Study side lines:** only each chapter's main line is attached to positions; study variations are not downloaded. Add them (a larger change: download variations and index every position in them), or keep main lines only?
-3. Then Part 5, the interactive playthrough with Stockfish, on a new `feature/<topic>` branch, as described under Stage 10, "Decisions (owner, 2026-11-27)": from any position, the owner plays moves; Stockfish judges each with the Game Review labels within about a second; an arrow shows the better move with "Take back and play it" and "Keep my move"; branches are kept; the other side plays the most common Masters move inside theory and Stockfish's best move after it. Starting points:
+1. Stage 10 Part 5, the interactive playthrough with Stockfish, on a new `feature/<topic>` branch, as described under Stage 10, "Decisions (owner, 2026-11-27)": from any position, the owner plays moves; Stockfish judges each with the Game Review labels within about a second; an arrow shows the better move with "Take back and play it" and "Keep my move"; branches are kept; the other side plays the most common Masters move inside theory and Stockfish's best move after it. Starting points:
    - `gamereview.PositionAnalysis` (Part 4a) already runs one Stockfish search of a position with the benchmarked profile and shares the engine lock with game analysis. Part 5 needs a faster, per-move search ("about a second"), Game Review labels for a single move, and a board that accepts moves (the study board is read-only today).
    - Begin by proposing the slices and the engine budget to the owner before writing code.
-4. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
-5. Owner checks still open from earlier stages:
+2. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
+3. Owner checks still open from earlier stages:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.
    - Part 3c: the automatic next round in the merged app, and the Mastered view once a puzzle reaches Mastered.
    - Part 3d: solve one guided exercise in the merged app and confirm that the completion message names the Training List move and that the puzzle appears on the Repetition dashboard.
+
+**For later consideration (owner, 2026-12-01):** study side lines. Only each Lichess study chapter's main line is attached to positions today; adding the chapters' variations means downloading them and indexing every position in them.

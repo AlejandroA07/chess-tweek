@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Variation packages over the built-in Puzzles, re-tagged and re-rated per test: the rating range
- * and quality gates, variation before family, hardest first, resume and restart, the Mastered skip,
+ * and quality gates, the variation never falling back to its family, hardest first, resume and restart, the Mastered skip,
  * and that attempts are ordinary Puzzle attempts.
  */
 class VariationPuzzlesTest {
@@ -55,8 +55,16 @@ class VariationPuzzlesTest {
             // Opening: 2100, 1950, 1950 qualify; 2250 is above, 1700 below, and one fails a gate.
             assertThat(packages.packages()).extracting(VariationPuzzles.PackageEntry::puzzles).containsExactly(3, 1);
 
-            // A family without variation puzzles falls back to the family.
-            VariationPuzzles.Packages family = puzzles.packages(OWNER, "Caro-Kann Defense: Panov Attack").orElseThrow();
+            // A variation without puzzles keeps its own empty packages; it never falls back to the family.
+            VariationPuzzles.Packages panov = puzzles.packages(OWNER, "Caro-Kann Defense: Panov Attack").orElseThrow();
+            assertThat(panov.source().kind()).isEqualTo(VariationPuzzles.Kind.VARIATION);
+            assertThat(panov.source().key()).isEqualTo("Caro-Kann_Defense_Panov_Attack");
+            assertThat(panov.packages()).extracting(VariationPuzzles.PackageEntry::puzzles).containsExactly(0, 0);
+            // A variation Lichess does not tag has no packages, although its family has puzzles.
+            assertThat(puzzles.packages(OWNER, "Caro-Kann Defense: Rare Line, Sub-line")).isEmpty();
+
+            // The family itself uses the family's puzzles.
+            VariationPuzzles.Packages family = puzzles.packages(OWNER, "Caro-Kann Defense").orElseThrow();
             assertThat(family.source().kind()).isEqualTo(VariationPuzzles.Kind.FAMILY);
             assertThat(family.packages()).extracting(VariationPuzzles.PackageEntry::puzzles).containsExactly(3, 1);
 

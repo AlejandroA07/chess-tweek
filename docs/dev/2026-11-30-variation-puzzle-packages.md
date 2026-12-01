@@ -7,8 +7,8 @@ Stage 10 Part 4c adds the variation's puzzle packages to the study page (`docs/p
 - **The variation's opening:** the deepest position along the variation that the bundled Lichess opening table names, such as "Caro-Kann Defense: Advance Variation, Short Variation". This works offline.
 - **Matching puzzles to the opening:** Lichess tags each Puzzle with an opening family and a variation, written as names with spaces turned into underscores and other punctuation dropped (`VariationPuzzles.tagKey`):
   - "Caro-Kann Defense: Advance Variation" becomes `Caro-Kann_Defense_Advance_Variation`.
-  - Sub-variations after a comma are not tagged, so the packages use the variation's Puzzles when there are any, and otherwise the family's. A name with a comma but no colon ("London System, with Be2", 31 names in the table) has no variation level, so its family ends at the comma.
-  - When the family is used for a variation, the panel says that the puzzles come from the whole family.
+  - Sub-variations after a comma are not tagged, so a name with a variation level uses that variation's Puzzles. A name with a comma but no colon ("London System, with Be2", 31 names in the table) has no variation level, so its family ends at the comma and the family's Puzzles are used.
+  - **No family fallback (owner decision, 2026-12-01):** a variation never uses its family's Puzzles. When Lichess has no tag for the variation, the panel says the library has no puzzles tagged with it and offers no package; when the tag exists but no Puzzle qualifies, both cards say they are empty. The first version fell back to the family and said so.
   - Some names differ in the puzzle tags. The table's London System is tagged `Queens_Pawn_Game_London_System`, and both tags exist in the library. The panel names the source it used.
 - **Phase:** the Lichess Theme `opening` or `middlegame`.
 - **Rating and quality:** rated 1800–2199, with the guided-course quality gates: rating deviation at most 90, popularity at least 80, and at least 200 plays.
@@ -53,14 +53,14 @@ Stage 10 Part 4c adds the variation's puzzle packages to the study page (`docs/p
 - `VariationPuzzlesTest` (real database, built-in Puzzles re-tagged):
   - tag names, including an apostrophe and an accent;
   - the rating range and the gates;
-  - the variation before the family;
+  - a variation never falling back to its family (an empty tagged variation, an untagged variation), and the family's own name;
   - unknown openings;
   - hardest first, with equal ratings by ID;
   - resume per package and account, the end of a package, and restart;
   - the Mastered skip;
   - an attempt changing Training List state.
 - `VariationPuzzlesControllerTest`: the opening named offline from the line, no named opening, starting, a used-up package, restart, and validation and same-origin checks before the session.
-- `VariationPuzzles.test.tsx`: both cards with Continue links and Restart with confirmation; a failed load with retry and a library without puzzles; and playing a package with the shared player to its end, with the links back to the variation.
+- `VariationPuzzles.test.tsx`: both cards with Continue links and Restart with confirmation; a failed load with retry, a library without puzzles, and a variation without its own puzzles that offers no family packages; and playing a package with the shared player to its end, with the links back to the variation.
 - `OpeningStudy.test.tsx`: the study route with the puzzle suffix.
 - `VariationPuzzlesTest` also checks the cap with a cap of 2: the hardest two remain.
 - `DatabaseFoundationTest`: 25 migrations.

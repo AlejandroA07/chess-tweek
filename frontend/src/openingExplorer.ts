@@ -1,4 +1,5 @@
 import { isGameRef, type GameRef } from './gameRef'
+import { parseJudgedMove, type JudgedMove } from './reviewData'
 
 /** The client for `/api/explorer`. Every response is parsed strictly. */
 
@@ -614,6 +615,8 @@ export type MoveJudgement = {
   /** Stockfish's line after the move, starting with its answer; empty when the game ended. */
   answerLine: StudyMove[]
   ending: 'none' | 'checkmate' | 'stalemate'
+  /** The Game Review's finding for the move, for the coach card. */
+  review: JudgedMove
 }
 /** White's expected score (0–2000) and the score from White's side, both null once the game ended. */
 export type PositionScore = { whiteExpected: number; centipawns: number | null; mate: number | null }
@@ -636,11 +639,15 @@ export type PlayedMove = {
 }
 export type PlayedReply = { reply: PlaythroughReply; theory: boolean; lichessFailed: boolean }
 
+/** The other side's move into the position, for the tactic rules that look one move back. */
+export type PreviousMove = { fen: string; move: string }
+
 /** Judges the owner's move with Stockfish and plays the other side's reply. */
 export async function playPlaythroughMove(
-  fen: string, move: string, depth: PlaythroughDepth, theory: boolean, signal?: AbortSignal,
+  fen: string, move: string, depth: PlaythroughDepth, theory: boolean, previous: PreviousMove | null, signal?: AbortSignal,
 ): Promise<PlayedMove> {
-  return parsePlayedMove(await post('/api/study/playthrough/move', { fen, move, depth, theory }, signal))
+  return parsePlayedMove(await post('/api/study/playthrough/move',
+    { fen, move, depth, theory, ...(previous === null ? {} : { previous }) }, signal))
 }
 
 /** The other side's move, for a playthrough that starts with the other side to move. */
@@ -650,6 +657,20 @@ export async function fetchPlaythroughReply(
   const value = await post('/api/study/playthrough/reply', { fen, depth, theory }, signal)
   if (!isRecord(value) || typeof value.theory !== 'boolean' || typeof value.lichessFailed !== 'boolean') throw studyInvalid()
   return { reply: parseReply(value.reply), theory: value.theory, lichessFailed: value.lichessFailed }
+}
+
+/** The longest game whose plies a playthrough move can be numbered with (move 9999 of a FEN). */
+const MAX_PLAYTHROUGH_PLY = 20_000
+
+function parsePlaythroughReview(value: unknown, move: unknown): JudgedMove {
+  let review: JudgedMove
+  try {
+    review = parseJudgedMove(value, MAX_PLAYTHROUGH_PLY)
+  } catch {
+    throw studyInvalid()
+  }
+  if (!isRecord(move) || review.uci !== move.uci) throw studyInvalid()
+  return review
 }
 
 function parseWhiteScore(value: unknown): WhiteScore {
@@ -720,6 +741,7 @@ export function parsePlayedMove(value: unknown): PlayedMove {
       scoreAfter: ended ? null : parseWhiteScore(judgement.scoreAfter),
       answerLine,
       ending: judgement.ending,
+      review: parsePlaythroughReview(judgement.review, value.move),
     },
     reply: ended ? null : parseReply(value.reply),
     theory: value.theory,

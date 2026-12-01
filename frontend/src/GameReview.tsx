@@ -11,6 +11,7 @@ import {
 import styles from './GameReview.module.css'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { EvaluationBar, formatEngineScore, type BarEvaluation } from './EvaluationBar'
+import { CoachPanel } from './CoachPanel'
 import { playUci } from './boardPosition'
 import { coachCard, tacticLabel, type CoachCard } from './coach'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
@@ -534,42 +535,6 @@ function lineEvaluation(line: ResolvedLine): BarEvaluation {
     whiteCp: line.line.cp === null ? null : line.line.cp * sign,
     whiteMate: line.line.mate === null ? null : line.line.mate * sign,
   }
-}
-
-const COACH_QUESTIONS = [
-  { key: 'why', label: 'Why?' },
-  { key: 'threat', label: 'What was the threat?' },
-  { key: 'train', label: 'What should I train?' },
-] as const
-
-/** Three fixed questions about the shown mistake, answered from the stored analysis. */
-function CoachPanel({ card }: { card: CoachCard }) {
-  const [question, setQuestion] = useState<(typeof COACH_QUESTIONS)[number]['key']>('why')
-  return (
-    <section className={styles.coach} aria-label="Coach">
-      <div className={styles.coachQuestions} role="group" aria-label="Coach questions">
-        {COACH_QUESTIONS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={question === item.key}
-            onClick={() => setQuestion(item.key)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className={styles.coachAnswer} aria-live="polite">
-        {question === 'train' ? (
-          <ul>
-            {card.train.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        ) : (
-          <p>{card[question]}</p>
-        )}
-      </div>
-    </section>
-  )
 }
 
 /** The numbered moves of an engine line as buttons; step k shows the position after move k. */

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { EvaluationBar, formatEngineScore, type BarEvaluation } from './EvaluationBar'
+import { CoachPanel } from './CoachPanel'
+import { coachCardAfter } from './coach'
 import styles from './Openings.module.css'
 import playStyles from './Playthrough.module.css'
 import {
@@ -132,7 +134,11 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
     const controller = begin()
     setRequest({ kind: 'pending', what: 'move' })
     try {
-      const played = await playPlaythroughMove(parent.fen, uci, depth, parent.theory, controller.signal)
+      // The other side's move into this position lets the tactic rules look one move back.
+      const before = parent.by === 'other' && parent.parent !== null && parent.move !== null
+        ? { fen: tree.nodes[parent.parent].fen, move: parent.move.uci }
+        : null
+      const played = await playPlaythroughMove(parent.fen, uci, depth, parent.theory, before, controller.signal)
       setTree((current) => addOwnerMove(current, parent.id, played))
       setRequest({ kind: 'idle' })
       return true
@@ -253,6 +259,8 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
           </p>}
           {ended && <p className={playStyles.feedback}>{ending === 'checkmate' ? 'Checkmate. The game is over.' : 'Stalemate. The game is drawn.'}</p>}
         </div>
+        {judged !== null && judged.judgement !== null && judged.judgement.label !== 'none' &&
+          <CoachPanel key={judged.id} card={coachCardAfter(judged.judgement.review, judged.fen, true)} />}
         {deciding && better !== null && <div className={playStyles.actions}>
           <button type="button" className={playStyles.primary} onClick={() => {
             if (parent === null) return

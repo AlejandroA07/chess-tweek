@@ -64,4 +64,5 @@ The interface now uses the canonical design tokens and shared shell at desktop a
 | `2026-11-30-opening-studies-and-wikibooks.md` | Records Stage 10 Part 4b: Lichess studies attached to positions, the starter studies, and the Wikibooks page. | dated report |
 | `2026-11-30-variation-puzzle-packages.md` | Records Stage 10 Part 4c: the Opening and Middlegame puzzle packages of a variation, with no family fallback. | dated report |
 | `2026-12-01-playthrough-move-judge.md` | Records Stage 10 Part 5a: judging a playthrough move with the Game Review rules at Quick or Deep depth, and the other side's reply. | dated report |
+| `2026-12-01-playthrough-why.md` | Records Stage 10 Part 5c: the Game Review's finding and coach card for each playthrough move. | dated report |
 | `2026-12-01-playthrough-board.md` | Records Stage 10 Part 5b: the playthrough board, the shared evaluation bar, branches, and the study entry point. | dated report |

@@ -28,7 +28,7 @@ import com.chesstweek.gamereview.internal.persistence.GameLookup;
 
 /** Builds a review from the stored game and the newest stored analysis of one side. */
 @Service
-class GameReviewService implements GameReviews {
+public class GameReviewService implements GameReviews {
 
     /** Centipawn losses are capped per move, and a mate counts as this many centipawns. */
     static final int CENTIPAWN_CAP = 1_000;
@@ -121,7 +121,11 @@ class GameReviewService implements GameReviews {
         return new TacticDetector.Previous(replay.before(ply - 1).fen(), replay.moves().get(ply - 2).uci());
     }
 
-    static JudgedMove judgedMove(StoredMove move, TacticDetector.Previous previous) {
+    /**
+     * The review of one judged move: its lines with SAN, proven tactic labels, measured positional
+     * observations, and only-move signal. A game review and a playthrough move share it.
+     */
+    public static JudgedMove judgedMove(StoredMove move, TacticDetector.Previous previous) {
         List<String> bestPv = move.before().isEmpty() ? List.of() : move.before().getFirst().pv();
         List<String> replyPv = move.after().isEmpty() ? List.of() : move.after().getFirst().pv();
         List<Tactic> tactics = TacticDetector.detect(

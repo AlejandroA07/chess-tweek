@@ -27,12 +27,24 @@ function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+/** The Game Review's finding for a move from BF4, as the server sends it. */
+function review(uci: string, san: string, extra: Record<string, unknown> = {}) {
+  return {
+    ply: 4, san, uci, fenBefore: BF4, phase: 'opening', pass: 'quick', label: 'none', mateEvent: 'none',
+    playedBest: uci === 'g8f6', bestMove: 'g8f6', bestMoveSan: 'Nf6', expectedBefore: 1000, expectedAfter: 1000, loss: 0,
+    afterTerminal: 'none',
+    before: [{ move: 'g8f6', moveSan: 'Nf6', cp: 20, mate: null, win: 100, draw: 800, loss: 100,
+      pv: ['g8f6', 'e2e3'], pvSan: ['Nf6', 'e3'] }],
+    after: [], tactics: [], positional: null, onlyMove: null, ...extra,
+  }
+}
+
 function judgement(extra: Record<string, unknown> = {}) {
   return {
     playedBest: true, label: 'none', mateEvent: 'none', lossPercentagePoints: 0,
     whiteExpectedBefore: 1000, whiteExpectedAfter: 1000,
     scoreBefore: { centipawns: -20, mate: null }, bestLine: [NF6, E3],
-    scoreAfter: { centipawns: 20, mate: null }, answerLine: [E3], ending: 'none', ...extra,
+    scoreAfter: { centipawns: 20, mate: null }, answerLine: [E3], ending: 'none', review: review('g8f6', 'Nf6'), ...extra,
   }
 }
 
@@ -47,6 +59,12 @@ const C5_PLAYED = {
   judgement: judgement({
     playedBest: false, label: 'mistake', lossPercentagePoints: 20, whiteExpectedAfter: 1400,
     scoreAfter: { centipawns: 80, mate: null }, answerLine: [DXC5],
+    review: review('c7c5', 'c5', {
+      label: 'mistake', expectedAfter: 600, loss: 400,
+      after: [{ move: 'd4c5', moveSan: 'dxc5', cp: 80, mate: null, win: 400, draw: 600, loss: 0,
+        pv: ['d4c5', 'e7e6'], pvSan: ['dxc5', 'e6'] }],
+      tactics: [{ theme: 'hanging_piece', kind: 'allowed', piece: 'pawn', square: 'c5', targets: [], lineIndex: null }],
+    }),
   }),
   reply: { ...DXC5, source: 'stockfish', games: null, ...NONE }, theory: false, lichessFailed: false,
 }
@@ -92,6 +110,12 @@ describe('Playthrough', () => {
     expect(screen.getByTestId('best-move-arrow')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: /after 2… c5: White to move/ })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /White's expected score 70 percent/ })).toBeInTheDocument()
+    // The Game Review's coach card explains the move from the same searches.
+    const coach = screen.getByRole('region', { name: 'Coach' })
+    expect(within(coach).getByText(/2… c5 lowered your expected score from 50% to 30%/)).toBeInTheDocument()
+    expect(within(coach).getByText(/left your pawn on c5 undefended, and dxc5 takes it/)).toBeInTheDocument()
+    fireEvent.click(within(coach).getByRole('button', { name: 'What should I train?' }))
+    expect(within(coach).getByText(/Hanging piece puzzles/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep my move' }))
     expect(screen.getByText(/The other side played 3. dxc5, Stockfish's best move. Theory ended here./)).toBeInTheDocument()
@@ -121,7 +145,9 @@ describe('Playthrough', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Deep/ }))
     playMove('e2', 'e3')
     await waitFor(() => expect(requests).toHaveLength(2))
-    expect(requests[1]).toMatchObject({ url: '/api/study/playthrough/move', fen: NF6.fen, move: 'e2e3', depth: 'deep' })
+    // The other side's move into the position goes along for the tactic rules.
+    expect(requests[1]).toEqual({ url: '/api/study/playthrough/move', fen: NF6.fen, move: 'e2e3', depth: 'deep', theory: true,
+      previous: { fen: BF4, move: 'g8f6' } })
   })
 
   it('names an engine problem and tries the move again', async () => {
@@ -214,7 +240,8 @@ describe('Playthrough', () => {
     stub(() => response({
       move: C5,
       judgement: judgement({ playedBest: false, label: 'blunder', mateEvent: 'missed_mate', lossPercentagePoints: 50,
-        whiteExpectedAfter: 1000, scoreAfter: null, answerLine: [], ending: 'stalemate' }),
+        whiteExpectedAfter: 1000, scoreAfter: null, answerLine: [], ending: 'stalemate',
+        review: review('c7c5', 'c5', { label: 'blunder', afterTerminal: 'stalemate' }) }),
       reply: null, theory: true, lichessFailed: false,
     }))
     render(<Playthrough startFen={BF4} ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)

@@ -46,7 +46,7 @@ import com.chesstweek.gamereview.GameReviews.Tactic;
  * <p>Any change here or in {@link LineMotifs} that can change a label must raise
  * {@link com.chesstweek.gamereview.GameReviews#TACTIC_RULES_VERSION}.
  */
-final class TacticDetector {
+public final class TacticDetector {
 
     static final String ALLOWED = "allowed";
     static final String MISSED = "missed";
@@ -63,7 +63,8 @@ final class TacticDetector {
     private TacticDetector() {}
 
     /** The opponent's move into the judged position and the position it was played from. */
-    record Previous(String fenBefore, String uci) {}
+    /** The opponent's move into the judged position, from the position before it. */
+    public record Previous(String fenBefore, String uci) {}
 
     static List<Tactic> detect(
             String fenBefore,

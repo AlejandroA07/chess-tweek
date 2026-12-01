@@ -484,7 +484,8 @@ function parseEvaluation(value: unknown, plyCount: number): PositionEvaluation {
   return value as PositionEvaluation
 }
 
-function parseJudgedMove(value: unknown, plyCount: number): JudgedMove {
+/** Parses one judged move of at most {@code plyCount} plies into the game; throws when it is invalid. */
+export function parseJudgedMove(value: unknown, plyCount: number): JudgedMove {
   if (
     !isRecord(value) ||
     !isInteger(value.ply, 1, plyCount) ||

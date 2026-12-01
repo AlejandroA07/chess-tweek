@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.gamereview.PositionAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorization;
@@ -74,13 +75,16 @@ public final class PlaythroughController {
         Optional<ExplorerLine> played = before.isEmpty() || body.move() == null
                 ? Optional.empty()
                 : ExplorerLine.play(before.get(), List.of(body.move()));
-        if (played.isEmpty() || depth.isEmpty()) {
+        Optional<Optional<MoveJudge.Previous>> previous = before.isEmpty() ? Optional.empty()
+                : previous(body.previous(), before.get());
+        if (played.isEmpty() || depth.isEmpty() || previous.isEmpty()) {
             return error(HttpStatus.BAD_REQUEST, "invalid_playthrough_request");
         }
         ExplorerLine.Step step = played.get().steps().getFirst();
         boolean theory = body.theory() == null || body.theory();
         return withSession(sealedSession, authorization -> {
-            MoveJudge.Result result = moveJudge.judge(before.get(), step.uci(), depth.get());
+            MoveJudge.Result result = moveJudge.judge(
+                    before.get(), step.uci(), depth.get(), previous.get().orElse(null));
             if (result.status() != MoveJudge.Status.READY) {
                 return engineFailure(result.status());
             }
@@ -214,6 +218,24 @@ public final class PlaythroughController {
         return move.results().white() + move.results().draws() + move.results().black();
     }
 
+    /**
+     * The opponent's move into {@code before}: none when absent, empty when it is invalid or does
+     * not reach {@code before}.
+     */
+    private static Optional<Optional<MoveJudge.Previous>> previous(PreviousRequest previous, ExplorerPosition before) {
+        if (previous == null) {
+            return Optional.of(Optional.empty());
+        }
+        Optional<ExplorerPosition> from = ExplorerPosition.parse(previous.fen());
+        Optional<ExplorerLine> line = from.isEmpty() || previous.move() == null
+                ? Optional.empty()
+                : ExplorerLine.play(from.get(), List.of(previous.move()));
+        if (line.isEmpty() || !line.get().end().equals(before)) {
+            return Optional.empty();
+        }
+        return Optional.of(Optional.of(new MoveJudge.Previous(from.get(), line.get().steps().getFirst().uci())));
+    }
+
     private static Optional<MoveJudge.Depth> depth(String value) {
         if (value == null || value.equals("quick")) {
             return Optional.of(MoveJudge.Depth.QUICK);
@@ -278,7 +300,10 @@ public final class PlaythroughController {
         static final Masters FAILED = new Masters(null, null, true, true);
     }
 
-    public record MoveRequest(String fen, String move, String depth, Boolean theory) {}
+    /** {@code previous} is the other side's move into {@code fen}, when there was one. */
+    public record MoveRequest(String fen, String move, String depth, Boolean theory, PreviousRequest previous) {}
+
+    public record PreviousRequest(String fen, String move) {}
 
     public record ReplyRequest(String fen, String depth, Boolean theory) {}
 
@@ -316,7 +341,8 @@ public final class PlaythroughController {
      * "blunder"; {@code mateEvent} is "none", "missed_mate", or "allowed_mate"; {@code ending} is
      * "none", "checkmate", or "stalemate".
      * {@code bestLine} starts with the better move from the position before the move;
-     * {@code answerLine} starts with Stockfish's answer to the move.
+     * {@code answerLine} starts with Stockfish's answer to the move. {@code review} is the Game
+     * Review's finding for the move, in the Game Review's shape, for the coach card.
      */
     public record JudgementResponse(
             boolean playedBest,
@@ -329,7 +355,8 @@ public final class PlaythroughController {
             List<MoveResponse> bestLine,
             ScoreResponse scoreAfter,
             List<MoveResponse> answerLine,
-            String ending) {
+            String ending,
+            GameReviews.JudgedMove review) {
 
         static JudgementResponse from(
                 MoveJudge.Judgement judgement, List<MoveResponse> bestLine, List<MoveResponse> answerLine) {
@@ -357,7 +384,8 @@ public final class PlaythroughController {
                         case NONE -> "none";
                         case CHECKMATE -> "checkmate";
                         case STALEMATE -> "stalemate";
-                    });
+                    },
+                    judgement.review());
         }
     }
 

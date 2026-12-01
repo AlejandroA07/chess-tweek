@@ -22,9 +22,24 @@ public interface MoveJudge {
 
     /**
      * Judges {@code uci}, which must be a legal move in {@code before}, in the standard castling
-     * form ({@code e1g1}).
+     * form ({@code e1g1}). {@code previous} is the opponent's move into {@code before}, used by
+     * the tactic rules that look one move back; it may be null.
      */
-    Result judge(ExplorerPosition before, String uci, Depth depth);
+    Result judge(ExplorerPosition before, String uci, Depth depth, Previous previous);
+
+    /** Judges a move without the opponent's move before it. */
+    default Result judge(ExplorerPosition before, String uci, Depth depth) {
+        return judge(before, uci, depth, null);
+    }
+
+    /** The opponent's move {@code uci} from {@code before}, which must reach the judged position. */
+    record Previous(ExplorerPosition before, String uci) {
+
+        public Previous {
+            Objects.requireNonNull(before);
+            Objects.requireNonNull(uci);
+        }
+    }
 
     /**
      * How long each search runs (owner decision, 2026-12-01). {@link #QUICK} is the default, about
@@ -92,6 +107,9 @@ public interface MoveJudge {
      * expected score from Stockfish's win, draw, and loss chances, from 0 (White loses) to
      * {@value #EXPECTED_SCORE_MAX} (White wins), as the Game Review's evaluation bar uses it; a move
      * that ended the game scores its result. {@code scoreAfter} is null when the move ended the game.
+     * {@code review} is the Game Review's finding for the move, built from the same two searches:
+     * its lines with SAN, proven tactic labels, positional observations, and only-move signal, so
+     * the coach card can explain it (Part 5c).
      */
     record Judgement(
             boolean playedBest,
@@ -104,9 +122,11 @@ public interface MoveJudge {
             List<String> bestLine,
             Score scoreAfter,
             List<String> answerLine,
-            Ending ending) {
+            Ending ending,
+            GameReviews.JudgedMove review) {
 
         public Judgement {
+            Objects.requireNonNull(review);
             Objects.requireNonNull(label);
             Objects.requireNonNull(mateEvent);
             Objects.requireNonNull(scoreBefore);

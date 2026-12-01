@@ -13,7 +13,13 @@ function judgement(extra: Partial<MoveJudgement> = {}): MoveJudgement {
     playedBest: true, label: 'none', mateEvent: 'none', lossPercentagePoints: 0,
     whiteExpectedBefore: 1000, whiteExpectedAfter: 1000,
     scoreBefore: { centipawns: 20, mate: null }, bestLine: [NF6],
-    scoreAfter: { centipawns: 20, mate: null }, answerLine: [E3], ending: 'none', ...extra,
+    scoreAfter: { centipawns: 20, mate: null }, answerLine: [E3], ending: 'none',
+    review: {
+      ply: 4, san: 'Nf6', uci: 'g8f6', fenBefore: START, phase: 'opening', pass: 'quick', label: 'none', mateEvent: 'none',
+      playedBest: true, bestMove: 'g8f6', bestMoveSan: 'Nf6', expectedBefore: 1000, expectedAfter: 1000, loss: 0,
+      afterTerminal: 'none', before: [], after: [], tactics: [], positional: null, onlyMove: null,
+    },
+    ...extra,
   }
 }
 

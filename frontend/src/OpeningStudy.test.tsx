@@ -113,6 +113,25 @@ describe('OpeningStudy', () => {
     expect(screen.getByRole('link', { name: 'Back to the explorer' })).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
   })
 
+  it('starts a playthrough from the shown position as the side at the bottom and ends it', async () => {
+    const requests = stub(api())
+    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    const panel = await screen.findByRole('region', { name: 'Main line' })
+    fireEvent.click(within(panel).getByRole('button', { name: '3. e3' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flip Board' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play from here as Black' }))
+
+    expect(screen.getByRole('heading', { name: 'Your playthrough' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /Playthrough board: start position: Black to move: You play Black/ })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Main line' })).not.toBeInTheDocument()
+    expect(requests.filter((request) => request.includes('/playthrough/'))).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'End playthrough' }))
+    expect(await screen.findByRole('region', { name: 'Main line' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Play from here as Black' })).toHaveFocus())
+  })
+
   it('steps through a Masters game from the study position and returns to the main line', async () => {
     const requests = stub(api())
     render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)

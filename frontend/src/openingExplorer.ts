@@ -593,6 +593,116 @@ export function parseMastersGame(value: unknown): MastersGame {
   }
 }
 
+/** How long Stockfish searches each position around a playthrough move (owner decision, 2026-12-01). */
+export type PlaythroughDepth = 'quick' | 'deep'
+export type MoveVerdictLabel = 'none' | 'inaccuracy' | 'mistake' | 'blunder'
+/** A score from White's side: centipawns or mate, the other null. */
+export type WhiteScore = { centipawns: number | null; mate: number | null }
+export type MoveJudgement = {
+  playedBest: boolean
+  label: MoveVerdictLabel
+  mateEvent: 'none' | 'missed_mate' | 'allowed_mate'
+  lossPercentagePoints: number
+  /** White's expected score, 0–2000, before and after the move. */
+  whiteExpectedBefore: number
+  whiteExpectedAfter: number
+  scoreBefore: WhiteScore
+  /** Stockfish's line from the position before the move, starting with the better move. */
+  bestLine: StudyMove[]
+  /** Null when the move ended the game. */
+  scoreAfter: WhiteScore | null
+  /** Stockfish's line after the move, starting with its answer; empty when the game ended. */
+  answerLine: StudyMove[]
+  ending: 'none' | 'checkmate' | 'stalemate'
+}
+export type PlaythroughReply = StudyMove & { source: 'masters' | 'stockfish'; games: number | null }
+export type PlayedMove = {
+  move: StudyMove
+  judgement: MoveJudgement
+  /** Null when the move ended the game. */
+  reply: PlaythroughReply | null
+  /** Whether the line is still in Masters theory for the next request. */
+  theory: boolean
+  /** Lichess could not answer, so Stockfish replied inside theory. */
+  lichessFailed: boolean
+}
+export type PlayedReply = { reply: PlaythroughReply; theory: boolean; lichessFailed: boolean }
+
+/** Judges the owner's move with Stockfish and plays the other side's reply. */
+export async function playPlaythroughMove(
+  fen: string, move: string, depth: PlaythroughDepth, theory: boolean, signal?: AbortSignal,
+): Promise<PlayedMove> {
+  return parsePlayedMove(await post('/api/study/playthrough/move', { fen, move, depth, theory }, signal))
+}
+
+/** The other side's move, for a playthrough that starts with the other side to move. */
+export async function fetchPlaythroughReply(
+  fen: string, depth: PlaythroughDepth, theory: boolean, signal?: AbortSignal,
+): Promise<PlayedReply> {
+  const value = await post('/api/study/playthrough/reply', { fen, depth, theory }, signal)
+  if (!isRecord(value) || typeof value.theory !== 'boolean' || typeof value.lichessFailed !== 'boolean') throw studyInvalid()
+  return { reply: parseReply(value.reply), theory: value.theory, lichessFailed: value.lichessFailed }
+}
+
+function parseWhiteScore(value: unknown): WhiteScore {
+  if (!isRecord(value) || (value.centipawns !== null && !isScore(value.centipawns)) ||
+      (value.mate !== null && !isScore(value.mate)) || (value.centipawns === null) === (value.mate === null)) {
+    throw studyInvalid()
+  }
+  return { centipawns: value.centipawns as number | null, mate: value.mate as number | null }
+}
+
+function isExpectedScore(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2_000
+}
+
+function parseReply(value: unknown): PlaythroughReply {
+  if (!isRecord(value) || (value.source !== 'masters' && value.source !== 'stockfish') ||
+      (value.games !== null && !isCount(value.games)) || (value.source === 'masters') === (value.games === null)) {
+    throw studyInvalid()
+  }
+  return { ...parseStudyMove(value), source: value.source, games: value.games as number | null }
+}
+
+export function parsePlayedMove(value: unknown): PlayedMove {
+  if (!isRecord(value) || typeof value.theory !== 'boolean' || typeof value.lichessFailed !== 'boolean') throw studyInvalid()
+  const judgement = value.judgement
+  if (!isRecord(judgement) || typeof judgement.playedBest !== 'boolean' ||
+      (judgement.label !== 'none' && judgement.label !== 'inaccuracy' && judgement.label !== 'mistake' &&
+        judgement.label !== 'blunder') ||
+      (judgement.mateEvent !== 'none' && judgement.mateEvent !== 'missed_mate' && judgement.mateEvent !== 'allowed_mate') ||
+      typeof judgement.lossPercentagePoints !== 'number' || !Number.isFinite(judgement.lossPercentagePoints) ||
+      judgement.lossPercentagePoints < 0 || judgement.lossPercentagePoints > 100 ||
+      !isExpectedScore(judgement.whiteExpectedBefore) || !isExpectedScore(judgement.whiteExpectedAfter) ||
+      (judgement.ending !== 'none' && judgement.ending !== 'checkmate' && judgement.ending !== 'stalemate')) {
+    throw studyInvalid()
+  }
+  const ended = judgement.ending !== 'none'
+  const bestLine = studyList(judgement.bestLine, parseStudyMove, 8)
+  const answerLine = studyList(judgement.answerLine, parseStudyMove, 8)
+  if (bestLine.length === 0 || ended !== (answerLine.length === 0) || ended !== (judgement.scoreAfter === null) ||
+      ended !== (value.reply === null)) throw studyInvalid()
+  return {
+    move: parseStudyMove(value.move),
+    judgement: {
+      playedBest: judgement.playedBest,
+      label: judgement.label,
+      mateEvent: judgement.mateEvent,
+      lossPercentagePoints: judgement.lossPercentagePoints,
+      whiteExpectedBefore: judgement.whiteExpectedBefore,
+      whiteExpectedAfter: judgement.whiteExpectedAfter,
+      scoreBefore: parseWhiteScore(judgement.scoreBefore),
+      bestLine,
+      scoreAfter: ended ? null : parseWhiteScore(judgement.scoreAfter),
+      answerLine,
+      ending: judgement.ending,
+    },
+    reply: ended ? null : parseReply(value.reply),
+    theory: value.theory,
+    lichessFailed: value.lichessFailed,
+  }
+}
+
 /** Stockfish's score from White's side as text, such as "+0.35" or "Mate in 3 for Black". */
 export function scoreText(line: Pick<EngineLine, 'centipawns' | 'mate'>): string {
   if (line.mate !== null) return `Mate in ${Math.abs(line.mate)} for ${line.mate > 0 ? 'White' : 'Black'}`

@@ -1,0 +1,88 @@
+/* The playthrough with Stockfish: additions to the Openings view styles. */
+
+.boardRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.boardRow > [role='group'] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.feedback {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-primary);
+  line-height: 1.5;
+}
+
+.feedback[data-label='inaccuracy'] {
+  border-left-color: var(--color-warning);
+}
+
+.feedback[data-label='mistake'],
+.feedback[data-label='blunder'] {
+  border-left-color: var(--color-error);
+}
+
+/* The same severity colors as the Game Review. */
+.label {
+  align-self: center;
+  margin-left: var(--space-1);
+  font-family: var(--font-technical);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.label[data-label='inaccuracy'] {
+  color: var(--color-warning);
+}
+
+.label[data-label='mistake'],
+.label[data-label='blunder'] {
+  color: var(--color-error);
+}
+
+.warning {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-warning);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.actions button,
+.end {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.actions .primary {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.end {
+  justify-self: start;
+  margin-top: var(--space-3);
+}
+
+.actions button:focus-visible,
+.end:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

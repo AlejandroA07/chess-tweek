@@ -37,6 +37,14 @@ export function tacticLabel(tactic: Tactic) {
  *     opponent's (named by color)
  */
 export function coachCard(finding: JudgedMove, plies: Ply[], owner: boolean): CoachCard {
+  return coachCardAfter(finding, plies[finding.ply - 1]?.fen ?? null, owner)
+}
+
+/**
+ * The coach card for a finding whose position after the move is {@code afterFen}, such as a
+ * playthrough move that is not part of a stored game.
+ */
+export function coachCardAfter(finding: JudgedMove, afterFen: string | null, owner: boolean): CoachCard {
   const mover = finding.ply % 2 === 1 ? 'White' : 'Black'
   const other = mover === 'White' ? 'Black' : 'White'
   const words = owner
@@ -48,7 +56,6 @@ export function coachCard(finding: JudgedMove, plies: Ply[], owner: boolean): Co
   const after = Math.round(finding.expectedAfter / 20)
   const bestLine = finding.before[0]?.pvSan ?? []
   const replyLine = finding.after[0]?.pvSan ?? []
-  const afterFen = plies[finding.ply - 1]?.fen ?? null
 
   const why = [
     `${played} lowered ${words.possessive} expected score from ${before}% to ${after}% (${(finding.loss / 20).toFixed(1)} points). The engine preferred ${best}, which keeps it near ${before}%.`,

@@ -61,6 +61,18 @@ class StockfishMoveJudgeServiceTest {
         assertThat(judgement.bestLine()).containsExactly("g8f6", "e2e3", "c7c5");
         assertThat(judgement.answerLine()).containsExactly("d4c5", "e7e6", "b1c3");
         assertThat(judgement.ending()).isEqualTo(MoveJudge.Ending.NONE);
+        // The Game Review's finding for the coach card, from the same two searches.
+        var review = judgement.review();
+        assertThat(review.ply()).isEqualTo(4);
+        assertThat(review.san()).isEqualTo("c5");
+        assertThat(review.phase()).isEqualTo("opening");
+        assertThat(review.pass()).isEqualTo("quick");
+        assertThat(review.label()).isEqualTo("mistake");
+        assertThat(review.bestMoveSan()).isEqualTo("Nf6");
+        assertThat(review.expectedBefore()).isEqualTo(1000);
+        assertThat(review.expectedAfter()).isEqualTo(600);
+        assertThat(review.before()).extracting(line -> line.moveSan()).containsExactly("Nf6", "c5");
+        assertThat(review.after().getFirst().pvSan()).containsExactly("dxc5", "e6", "Nc3");
         assertThat(engine.received()).containsSubsequence(
                 "setoption name Threads value 2",
                 "setoption name Hash value 256",
@@ -142,6 +154,17 @@ class StockfishMoveJudgeServiceTest {
     }
 
     @Test
+    void namesThePhaseAsTheGameReviewInfersIt() {
+        int ply = StockfishMoveJudgeService.ply(BLACK_TO_MOVE);
+        assertThat(ply).isEqualTo(4);
+        assertThat(StockfishMoveJudgeService.phase(BLACK_TO_MOVE, ply)).isEqualTo("opening");
+        ExplorerPosition queens = ExplorerPosition.parse("r3k3/8/8/8/8/8/8/3QK2R w - - 0 30").orElseThrow();
+        assertThat(StockfishMoveJudgeService.phase(queens, StockfishMoveJudgeService.ply(queens))).isEqualTo("middlegame");
+        ExplorerPosition rooks = ExplorerPosition.parse("r3k3/8/8/8/8/8/8/4K2R w - - 0 30").orElseThrow();
+        assertThat(StockfishMoveJudgeService.phase(rooks, StockfishMoveJudgeService.ply(rooks))).isEqualTo("endgame");
+    }
+
+    @Test
     void reportsAMissingEngine(@TempDir Path directory) {
         var access = new StockfishEngineAccess(
                 new StockfishLocator(null, directory.resolve("bin/stockfish"), directory.resolve("Cellar/stockfish")),
@@ -164,6 +187,11 @@ class StockfishMoveJudgeServiceTest {
         assertThatThrownBy(() -> service.judge(BLACK_TO_MOVE, "e2e4", Depth.QUICK))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.judge(BLACK_TO_MOVE, "c7c5", null))
+                .isInstanceOf(IllegalArgumentException.class);
+        // The opponent's previous move must lead to the judged position.
+        ExplorerPosition start = ExplorerPosition.parse(
+                "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2").orElseThrow();
+        assertThatThrownBy(() -> service.judge(BLACK_TO_MOVE, "c7c5", Depth.QUICK, new MoveJudge.Previous(start, "g1f3")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(engine.received()).isEmpty();
     }

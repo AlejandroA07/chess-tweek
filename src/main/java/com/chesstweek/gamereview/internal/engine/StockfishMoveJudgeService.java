@@ -2,6 +2,7 @@ package com.chesstweek.gamereview.internal.engine;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.dao.DataAccessException;
@@ -9,15 +10,22 @@ import org.springframework.stereotype.Service;
 
 import com.chesstweek.gamereview.EngineProfile;
 import com.chesstweek.gamereview.EngineStatus;
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.gamereview.internal.analysis.Evaluation;
+import com.chesstweek.gamereview.internal.analysis.GamePhases;
 import com.chesstweek.gamereview.internal.analysis.MoveRules;
 import com.chesstweek.gamereview.internal.analysis.ReplayedGame;
+import com.chesstweek.gamereview.internal.persistence.AnalysisVersionReader;
 import com.chesstweek.gamereview.internal.persistence.EngineProfileStore;
+import com.chesstweek.gamereview.internal.review.GameReviewService;
+import com.chesstweek.gamereview.internal.review.TacticDetector;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 import io.github.wolfraam.chessgame.ChessGame;
+import io.github.wolfraam.chessgame.board.PieceType;
+import io.github.wolfraam.chessgame.board.Square;
 
 /**
  * Two fixed-node searches in one engine session, the position before the move and the position
@@ -39,12 +47,17 @@ class StockfishMoveJudgeService implements MoveJudge {
     }
 
     @Override
-    public Result judge(ExplorerPosition before, String uci, Depth depth) {
+    public Result judge(ExplorerPosition before, String uci, Depth depth, Previous previous) {
         Optional<ExplorerLine> played = ExplorerLine.play(before, List.of(uci));
         if (played.isEmpty() || !played.get().steps().getFirst().uci().equals(uci) || depth == null) {
             throw new IllegalArgumentException("The move must be legal in the position, in standard form");
         }
+        if (previous != null && !ExplorerLine.play(previous.before(), List.of(previous.uci()))
+                .map(line -> line.end().equals(before)).orElse(false)) {
+            throw new IllegalArgumentException("The previous move must reach the judged position");
+        }
         ExplorerPosition after = played.get().end();
+        String san = played.get().steps().getFirst().san();
         ReplayedGame.Terminal terminal = terminal(after);
         EngineProfile profile;
         try {
@@ -81,7 +94,7 @@ class StockfishMoveJudgeService implements MoveJudge {
             } else {
                 afterJudged = new MoveRules.After.Finished(terminal);
             }
-            return new Result(Status.READY, judgement(uci, before, beforeSearch, afterJudged, terminal));
+            return new Result(Status.READY, judgement(uci, san, before, beforeSearch, afterJudged, terminal, depth, previous));
         });
         EngineStatus.State state = outcome.status().state();
         if (state == EngineStatus.State.BUSY) {
@@ -105,10 +118,13 @@ class StockfishMoveJudgeService implements MoveJudge {
 
     private static Judgement judgement(
             String uci,
+            String san,
             ExplorerPosition before,
             Evaluation beforeSearch,
             MoveRules.After after,
-            ReplayedGame.Terminal terminal) {
+            ReplayedGame.Terminal terminal,
+            Depth depth,
+            Previous previous) {
         MoveRules.Verdict verdict = MoveRules.judge(uci, beforeSearch, after);
         boolean whiteMoved = before.whiteToMove();
         Evaluation.Line best = beforeSearch.best();
@@ -144,7 +160,92 @@ class StockfishMoveJudgeService implements MoveJudge {
                     case NONE -> Ending.NONE;
                     case CHECKMATE -> Ending.CHECKMATE;
                     case STALEMATE -> Ending.STALEMATE;
-                });
+                },
+                review(uci, san, before, beforeSearch, after, verdict, depth, previous));
+    }
+
+    /**
+     * The Game Review's finding for the move, built exactly as a stored analysis move is: the
+     * searches' lines, the verdict, the phase, and the opponent's previous move for the tactic
+     * rules that look one move back.
+     */
+    private static GameReviews.JudgedMove review(
+            String uci,
+            String san,
+            ExplorerPosition before,
+            Evaluation beforeSearch,
+            MoveRules.After after,
+            MoveRules.Verdict verdict,
+            Depth depth,
+            Previous previous) {
+        int ply = ply(before);
+        var stored = new AnalysisVersionReader.StoredMove(
+                ply,
+                san,
+                uci,
+                before.fen(),
+                phase(before, ply),
+                depth == Depth.DEEP ? "deep" : "quick",
+                lower(verdict.label()),
+                lower(verdict.mateEvent()),
+                verdict.playedBest(),
+                beforeSearch.best().move(),
+                verdict.before().halfPermille(),
+                verdict.after().halfPermille(),
+                verdict.loss(),
+                after instanceof MoveRules.After.Finished finished ? lower(finished.terminal()) : "none",
+                storedLines(beforeSearch),
+                after instanceof MoveRules.After.Searched searched ? storedLines(searched.evaluation()) : List.of());
+        return GameReviewService.judgedMove(stored, previous == null
+                ? null
+                : new TacticDetector.Previous(previous.before().fen(), previous.uci()));
+    }
+
+    /** The move's ply counted from the game's start, from the position's move number. */
+    static int ply(ExplorerPosition before) {
+        int fullMove = Integer.parseInt(before.fen().split(" ")[5]);
+        return (fullMove - 1) * 2 + (before.whiteToMove() ? 1 : 2);
+    }
+
+    /**
+     * The Game Review's inferred phase for a lone position: the opening for the first
+     * {@value GamePhases#INFERRED_OPENING_PLIES} plies, the endgame once no queen remains and
+     * non-pawn material is at most {@value GamePhases#INFERRED_ENDGAME_MAX_NON_PAWN_MATERIAL}, and
+     * the middlegame otherwise.
+     */
+    static String phase(ExplorerPosition before, int ply) {
+        if (ply - 1 < GamePhases.INFERRED_OPENING_PLIES) {
+            return "opening";
+        }
+        ChessGame game = new ChessGame(before.fen());
+        int queens = 0;
+        int material = 0;
+        for (Square square : game.getOccupiedSquares()) {
+            PieceType type = game.getPiece(square).pieceType;
+            queens += type == PieceType.QUEEN ? 1 : 0;
+            material += switch (type) {
+                case KNIGHT, BISHOP -> 3;
+                case ROOK -> 5;
+                case QUEEN -> 9;
+                case PAWN, KING -> 0;
+            };
+        }
+        return queens == 0 && material <= GamePhases.INFERRED_ENDGAME_MAX_NON_PAWN_MATERIAL ? "endgame" : "middlegame";
+    }
+
+    private static List<AnalysisVersionReader.StoredLine> storedLines(Evaluation evaluation) {
+        return evaluation.lines().stream().map(line -> {
+            Integer cp = line.score() instanceof com.chesstweek.gamereview.internal.analysis.Score.Centipawns centipawns
+                    ? centipawns.value() : null;
+            Integer mate = line.score() instanceof com.chesstweek.gamereview.internal.analysis.Score.Mate moves
+                    ? moves.moves() : null;
+            return new AnalysisVersionReader.StoredLine(
+                    line.move(), cp, mate, line.wdl().win(), line.wdl().draw(), line.wdl().loss(), line.pv());
+        }).toList();
+    }
+
+    private static String lower(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
     }
 
     /** An expected score for the mover, as White's. */

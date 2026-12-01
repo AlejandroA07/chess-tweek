@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.gamereview.PositionAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorization;
@@ -44,6 +45,12 @@ class PlaythroughControllerTest {
     private static final String BEFORE_MATE = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2";
     private static final String MATED = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
 
+    /** The Game Review's finding for 2... c5, as the coach card reads it. */
+    private static final GameReviews.JudgedMove REVIEW = new GameReviews.JudgedMove(
+            4, "c5", "c7c5", AFTER_BF4, "opening", "quick", "mistake", "none", false, "g8f6", "Nf6",
+            1000, 600, 400, "none", List.of(), List.of(),
+            List.of(new GameReviews.Tactic("hanging_piece", "allowed", "pawn", "c5", List.of())), null, null);
+
     private final List<String> calls = new ArrayList<>();
     private final List<String> authorizations = new ArrayList<>();
     private final Map<String, List<OpeningExplorer.NextMove>> mastersMoves = new HashMap<>(Map.of(
@@ -57,7 +64,7 @@ class PlaythroughControllerTest {
             false, MoveJudge.Label.MISTAKE, MoveJudge.MateEvent.NONE, 20.04, 1000, 1400,
             new MoveJudge.Score(-30, null), List.of("g8f6", "e2e3"),
             new MoveJudge.Score(80, null), List.of("d4c5", "e7e6"),
-            MoveJudge.Ending.NONE));
+            MoveJudge.Ending.NONE, REVIEW));
     private PositionAnalysis.Result engineLine =
             new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("g8f6", "e2e3"), -25, null, 1100);
 
@@ -80,6 +87,9 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.judgement.scoreAfter.centipawns").value(80))
                 .andExpect(jsonPath("$.judgement.answerLine[0].san").value("dxc5"))
                 .andExpect(jsonPath("$.judgement.ending").value("none"))
+                .andExpect(jsonPath("$.judgement.review.ply").value(4))
+                .andExpect(jsonPath("$.judgement.review.bestMoveSan").value("Nf6"))
+                .andExpect(jsonPath("$.judgement.review.tactics[0].theme").value("hanging_piece"))
                 .andExpect(jsonPath("$.reply.san").value("e3"))
                 .andExpect(jsonPath("$.reply.source").value("masters"))
                 .andExpect(jsonPath("$.reply.games").value(40))
@@ -93,6 +103,23 @@ class PlaythroughControllerTest {
 
         assertThat(calls).containsExactly(
                 "judge QUICK c7c5 " + AFTER_BF4, "masters liu_token " + AFTER_C5, "engine QUICK " + AFTER_E3);
+    }
+
+    @Test
+    void passesTheOpponentsPreviousMoveToTheTacticRules() throws Exception {
+        String afterD5 = "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2";
+        mvc(connected()).perform(move("{\"fen\":\"" + AFTER_BF4 + "\",\"move\":\"c7c5\",\"previous\":{\"fen\":\""
+                        + afterD5 + "\",\"move\":\"c1f4\"}}"))
+                .andExpect(status().isOk());
+        assertThat(calls.getFirst()).isEqualTo("judge QUICK c7c5 " + AFTER_BF4 + " after c1f4 from " + afterD5);
+
+        // A previous move that does not reach the position is refused before the session.
+        calls.clear();
+        mvc(connected()).perform(move("{\"fen\":\"" + AFTER_BF4 + "\",\"move\":\"c7c5\",\"previous\":{\"fen\":\""
+                        + afterD5 + "\",\"move\":\"g1f3\"}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_playthrough_request"));
+        assertThat(calls).isEmpty();
     }
 
     @Test
@@ -144,7 +171,7 @@ class PlaythroughControllerTest {
     void aMoveThatEndsTheGameHasNoReply() throws Exception {
         judged = new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
                 true, MoveJudge.Label.NONE, MoveJudge.MateEvent.NONE, 0, 0, 0,
-                new MoveJudge.Score(null, -1), List.of("d8h4"), null, List.of(), MoveJudge.Ending.CHECKMATE));
+                new MoveJudge.Score(null, -1), List.of("d8h4"), null, List.of(), MoveJudge.Ending.CHECKMATE, REVIEW));
         String beforeMate = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2";
 
         mvc(connected()).perform(move("{\"fen\":\"" + beforeMate + "\",\"move\":\"d8h4\"}"))
@@ -180,7 +207,7 @@ class PlaythroughControllerTest {
         judged = new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
                 false, MoveJudge.Label.NONE, MoveJudge.MateEvent.NONE, 1, 1000, 1000,
                 new MoveJudge.Score(0, null), List.of("a1a8"), new MoveJudge.Score(0, null), List.of("d4c5"),
-                MoveJudge.Ending.NONE));
+                MoveJudge.Ending.NONE, REVIEW));
         mvc(connected()).perform(move("{\"fen\":\"" + AFTER_BF4 + "\",\"move\":\"c7c5\"}"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("engine_failed"));
@@ -324,8 +351,9 @@ class PlaythroughControllerTest {
                 throw new AssertionError("No Masters game is downloaded");
             }
         };
-        MoveJudge judge = (before, uci, depth) -> {
-            calls.add("judge " + depth + " " + uci + " " + before.fen());
+        MoveJudge judge = (before, uci, depth, previous) -> {
+            calls.add("judge " + depth + " " + uci + " " + before.fen()
+                    + (previous == null ? "" : " after " + previous.uci() + " from " + previous.before().fen()));
             return judged;
         };
         PositionAnalysis engine = (position, depth) -> {

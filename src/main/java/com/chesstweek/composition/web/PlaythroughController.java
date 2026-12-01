@@ -244,7 +244,7 @@ public final class PlaythroughController {
     }
 
     /** Engine output is untrusted: only the legal moves at the start of its line are kept. */
-    private static List<MoveResponse> legalPrefix(ExplorerPosition start, List<String> moves) {
+    static List<MoveResponse> legalPrefix(ExplorerPosition start, List<String> moves) {
         var legal = new ArrayList<MoveResponse>();
         ExplorerPosition position = start;
         for (String uci : moves) {

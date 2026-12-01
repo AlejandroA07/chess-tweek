@@ -433,6 +433,8 @@ export type StudyFailure =
   | { kind: 'too_many_studies' }
   | { kind: 'study_empty' }
   | { kind: 'wikibooks_unavailable' }
+  | { kind: 'playthrough_not_found' }
+  | { kind: 'too_many_playthroughs' }
 
 export class StudyRequestError extends Error {
   constructor(readonly failure: StudyFailure) {
@@ -464,6 +466,8 @@ const STUDY_CODES: Record<string, StudyFailure> = {
   too_many_studies: { kind: 'too_many_studies' },
   study_empty: { kind: 'study_empty' },
   wikibooks_unavailable: { kind: 'wikibooks_unavailable' },
+  playthrough_not_found: { kind: 'playthrough_not_found' },
+  too_many_playthroughs: { kind: 'too_many_playthroughs' },
 }
 
 async function post(url: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
@@ -471,7 +475,7 @@ async function post(url: string, body: unknown, signal?: AbortSignal): Promise<u
 }
 
 /** One study request; a known error code becomes a {@link StudyRequestError}. Null for no content. */
-async function studyRequest(method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+async function studyRequest(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
     method,
     credentials: 'same-origin',
@@ -711,7 +715,20 @@ function parsePositionScore(value: unknown, ended: boolean): PositionScore {
 
 export function parsePlayedMove(value: unknown): PlayedMove {
   if (!isRecord(value) || typeof value.theory !== 'boolean' || typeof value.lichessFailed !== 'boolean') throw studyInvalid()
-  const judgement = value.judgement
+  const judgement = parseJudgement(value.judgement, value.move)
+  const ended = judgement.ending !== 'none'
+  if (ended !== (value.reply === null)) throw studyInvalid()
+  return {
+    move: parseStudyMove(value.move),
+    judgement,
+    reply: ended ? null : parseReply(value.reply),
+    theory: value.theory,
+    lichessFailed: value.lichessFailed,
+  }
+}
+
+/** Stockfish's judgement of {@code move}, as the move endpoint and a saved playthrough return it. */
+function parseJudgement(judgement: unknown, move: unknown): MoveJudgement {
   if (!isRecord(judgement) || typeof judgement.playedBest !== 'boolean' ||
       (judgement.label !== 'none' && judgement.label !== 'inaccuracy' && judgement.label !== 'mistake' &&
         judgement.label !== 'blunder') ||
@@ -725,27 +742,113 @@ export function parsePlayedMove(value: unknown): PlayedMove {
   const ended = judgement.ending !== 'none'
   const bestLine = studyList(judgement.bestLine, parseStudyMove, 8)
   const answerLine = studyList(judgement.answerLine, parseStudyMove, 8)
-  if (bestLine.length === 0 || ended !== (answerLine.length === 0) || ended !== (judgement.scoreAfter === null) ||
-      ended !== (value.reply === null)) throw studyInvalid()
+  if (bestLine.length === 0 || ended !== (answerLine.length === 0) || ended !== (judgement.scoreAfter === null)) {
+    throw studyInvalid()
+  }
   return {
-    move: parseStudyMove(value.move),
-    judgement: {
-      playedBest: judgement.playedBest,
-      label: judgement.label,
-      mateEvent: judgement.mateEvent,
-      lossPercentagePoints: judgement.lossPercentagePoints,
-      whiteExpectedBefore: judgement.whiteExpectedBefore,
-      whiteExpectedAfter: judgement.whiteExpectedAfter,
-      scoreBefore: parseWhiteScore(judgement.scoreBefore),
-      bestLine,
-      scoreAfter: ended ? null : parseWhiteScore(judgement.scoreAfter),
-      answerLine,
-      ending: judgement.ending,
-      review: parsePlaythroughReview(judgement.review, value.move),
-    },
-    reply: ended ? null : parseReply(value.reply),
-    theory: value.theory,
-    lichessFailed: value.lichessFailed,
+    playedBest: judgement.playedBest,
+    label: judgement.label,
+    mateEvent: judgement.mateEvent,
+    lossPercentagePoints: judgement.lossPercentagePoints,
+    whiteExpectedBefore: judgement.whiteExpectedBefore,
+    whiteExpectedAfter: judgement.whiteExpectedAfter,
+    scoreBefore: parseWhiteScore(judgement.scoreBefore),
+    bestLine,
+    scoreAfter: ended ? null : parseWhiteScore(judgement.scoreAfter),
+    answerLine,
+    ending: judgement.ending,
+    review: parsePlaythroughReview(judgement.review, move),
+  }
+}
+
+/** A playthrough saved to Games, as the list shows it. */
+export type SavedPlaythroughSummary = {
+  id: number
+  title: string | null
+  startFen: string
+  ownerSide: 'white' | 'black'
+  plies: number
+  inaccuracies: number
+  mistakes: number
+  blunders: number
+  savedAt: string
+}
+/** One move of a saved line: the owner's with its judgement, or the other side's reply. */
+export type SavedLineMove =
+  | { move: StudyMove; by: 'owner'; judgement: MoveJudgement; theory: boolean; lichessFailed: boolean }
+  | { move: StudyMove; by: 'other'; reply: PlaythroughReply; theory: boolean; lichessFailed: boolean }
+export type OpenedPlaythrough = { playthrough: SavedPlaythroughSummary; moves: SavedLineMove[] }
+
+export async function listPlaythroughs(signal?: AbortSignal): Promise<SavedPlaythroughSummary[]> {
+  const value = await studyRequest('GET', '/api/playthroughs', undefined, signal)
+  if (!isRecord(value)) throw studyInvalid()
+  return studyList(value.playthroughs, parsePlaythroughSummary, 500)
+}
+
+export async function openPlaythrough(id: number, signal?: AbortSignal): Promise<OpenedPlaythrough> {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new StudyRequestError({ kind: 'invalid' })
+  const value = await studyRequest('GET', `/api/playthroughs/${id}`, undefined, signal)
+  if (!isRecord(value)) throw studyInvalid()
+  return {
+    playthrough: parsePlaythroughSummary(value.playthrough),
+    moves: studyList(value.moves, (item): SavedLineMove => {
+      if (!isRecord(item) || typeof item.theory !== 'boolean' || typeof item.lichessFailed !== 'boolean') throw studyInvalid()
+      const move = parseStudyMove(item.move)
+      if (item.by === 'owner') {
+        return { move, by: 'owner', judgement: parseJudgement(item.judgement, item.move), theory: item.theory, lichessFailed: item.lichessFailed }
+      }
+      if (item.by !== 'other') throw studyInvalid()
+      const reply = parseReply(item.reply)
+      if (reply.uci !== move.uci) throw studyInvalid()
+      return { move, by: 'other', reply, theory: item.theory, lichessFailed: item.lichessFailed }
+    }, 400),
+  }
+}
+
+/** What a save sends: the line on the board, with engine lines as UCI. */
+export type PlaythroughDraft = { title: string | null; startFen: string; ownerSide: 'white' | 'black'; moves: SavedLineMove[] }
+
+/** Saves a new playthrough, or replaces saved playthrough {@code id}; returns its id. */
+export async function savePlaythrough(draft: PlaythroughDraft, id: number | null): Promise<number> {
+  const body = {
+    title: draft.title,
+    startFen: draft.startFen,
+    ownerSide: draft.ownerSide,
+    moves: draft.moves.map((item) => item.by === 'owner'
+      ? {
+        uci: item.move.uci, by: 'owner', theory: item.theory, lichessFailed: item.lichessFailed,
+        judgement: {
+          ...item.judgement,
+          bestLine: item.judgement.bestLine.map((move) => move.uci),
+          answerLine: item.judgement.answerLine.map((move) => move.uci),
+        },
+      }
+      : {
+        uci: item.move.uci, by: 'other', theory: item.theory, lichessFailed: item.lichessFailed,
+        reply: { source: item.reply.source, games: item.reply.games, evaluation: item.reply.evaluation },
+      }),
+  }
+  const value = id === null
+    ? await post('/api/playthroughs', body)
+    : await studyRequest('PUT', `/api/playthroughs/${id}`, body)
+  if (!isRecord(value) || !Number.isSafeInteger(value.id) || (value.id as number) <= 0) throw studyInvalid()
+  return value.id as number
+}
+
+export async function deletePlaythrough(id: number): Promise<void> {
+  await studyRequest('DELETE', `/api/playthroughs/${id}`)
+}
+
+function parsePlaythroughSummary(value: unknown): SavedPlaythroughSummary {
+  if (!isRecord(value) || !Number.isSafeInteger(value.id) || (value.id as number) <= 0 ||
+      (value.title !== null && !isText(value.title, 120)) || typeof value.startFen !== 'string' || !FEN.test(value.startFen) ||
+      (value.ownerSide !== 'white' && value.ownerSide !== 'black') || !isCount(value.plies) ||
+      !isCount(value.inaccuracies) || !isCount(value.mistakes) || !isCount(value.blunders) ||
+      typeof value.savedAt !== 'string' || Number.isNaN(Date.parse(value.savedAt))) throw studyInvalid()
+  return {
+    id: value.id as number, title: value.title as string | null, startFen: value.startFen, ownerSide: value.ownerSide,
+    plies: value.plies, inaccuracies: value.inaccuracies, mistakes: value.mistakes, blunders: value.blunders,
+    savedAt: value.savedAt,
   }
 }
 

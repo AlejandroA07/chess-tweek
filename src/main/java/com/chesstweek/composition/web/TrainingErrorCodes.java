@@ -27,6 +27,8 @@ final class TrainingErrorCodes {
     static final String NO_NEW_OWN_PUZZLES = "no_new_own_puzzles";
     static final String PATTERN_NOT_FOUND = "pattern_not_found";
     static final String LADDER_COMPLETE = "ladder_complete";
+    static final String PLAYTHROUGH_NOT_FOUND = "playthrough_not_found";
+    static final String TOO_MANY_PLAYTHROUGHS = "too_many_playthroughs";
 
     private TrainingErrorCodes() {}
 }

@@ -1,4 +1,4 @@
-import type { MoveJudgement, PlayedMove, PlayedReply, PlaythroughReply, StudyMove } from './openingExplorer'
+import type { MoveJudgement, PlayedMove, PlayedReply, PlaythroughReply, SavedLineMove, StudyMove } from './openingExplorer'
 
 /**
  * One position of a playthrough. The root has no move. An owner move carries Stockfish's
@@ -107,6 +107,37 @@ export function shownLine(tree: PlaythroughTree): PlaythroughNode[] {
 export function otherMoves(tree: PlaythroughTree): PlaythroughNode[] {
   const node = currentNode(tree)
   return node.children.filter((id) => id !== node.next).map((id) => tree.nodes[id])
+}
+
+/** The shown line as it is saved: every move from the start through the end of the shown branch. */
+export function savedLine(tree: PlaythroughTree): SavedLineMove[] {
+  return shownLine(tree).slice(1).flatMap((node): SavedLineMove[] => {
+    if (node.move === null) return []
+    if (node.by === 'owner' && node.judgement !== null) {
+      return [{ move: node.move, by: 'owner', judgement: node.judgement, theory: node.theory, lichessFailed: node.lichessFailed }]
+    }
+    if (node.by === 'other' && node.reply !== null) {
+      return [{ move: node.move, by: 'other', reply: { ...node.move, ...node.reply }, theory: node.theory, lichessFailed: node.lichessFailed }]
+    }
+    return []
+  })
+}
+
+/** A tree holding one saved line, shown at its last move. */
+export function treeFromLine(startFen: string, moves: readonly SavedLineMove[]): PlaythroughTree {
+  const nodes = createTree(startFen).nodes.map((node) => ({ ...node, children: [...node.children] }))
+  for (const item of moves) {
+    const id = nodes.length
+    const parent = id - 1
+    nodes.push(item.by === 'owner'
+      ? {
+        id, parent, fen: item.move.fen, move: item.move, by: 'owner', judgement: item.judgement, reply: null,
+        theory: item.theory, lichessFailed: item.lichessFailed, children: [], next: null,
+      }
+      : replyNode(id, parent, item.reply, item.theory, item.lichessFailed))
+    link(nodes, parent, id)
+  }
+  return { nodes, current: nodes.length - 1 }
 }
 
 function replyNode(

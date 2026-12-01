@@ -8,7 +8,9 @@ import playStyles from './Playthrough.module.css'
 import {
   fetchPlaythroughReply,
   playPlaythroughMove,
+  savePlaythrough,
   StudyRequestError,
+  type SavedLineMove,
   type MoveJudgement,
   type PlaythroughDepth,
   type StudyFailure,
@@ -21,7 +23,9 @@ import {
   currentNode,
   goTo,
   otherMoves,
+  savedLine,
   shownLine,
+  treeFromLine,
   type PlaythroughNode,
   type PlaythroughTree,
 } from './playthroughTree'
@@ -51,13 +55,23 @@ const LABEL_TEXT = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blu
  * labels, and the other side moves by itself, from Masters theory and then Stockfish. Every move
  * is kept: a move from an earlier position starts a branch. Nothing is saved when it ends.
  */
-export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
+export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, onSessionFailure }: {
   startFen: string
   ownerSide: Side
+  /** The opening's name, saved as the playthrough's title; null when unnamed. */
+  title: string | null
+  /** A playthrough saved to Games, opened again with its line. */
+  saved?: { id: number; moves: SavedLineMove[] } | null
   onExit: () => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [tree, setTree] = useState<PlaythroughTree>(() => createTree(startFen))
+  const [tree, setTree] = useState<PlaythroughTree>(() => saved === null
+    ? createTree(startFen)
+    : treeFromLine(startFen, saved.moves))
+  const [savedId, setSavedId] = useState<number | null>(saved?.id ?? null)
+  /** The moves of the line last saved, so the panel can say when the shown line differs. */
+  const [savedKey, setSavedKey] = useState<string | null>(saved === null ? null : saved.moves.map((item) => item.move.uci).join(' '))
+  const [saving, setSaving] = useState<'idle' | 'saving' | { failure: StudyFailure }>('idle')
   const [depth, setDepth] = useState<PlaythroughDepth>('quick')
   const [orientation, setOrientation] = useState<BoardOrientation>(ownerSide)
   const [request, setRequest] = useState<Request>({ kind: 'idle' })
@@ -115,7 +129,7 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
   }, [depth, failed])
 
   const root = tree.nodes[0]
-  const startsWithOther = sideToMove(root.fen) !== ownerSide
+  const startsWithOther = sideToMove(root.fen) !== ownerSide && root.children.length === 0
   const started = useRef(false)
   useEffect(() => {
     if (started.current || !startsWithOther) return
@@ -171,6 +185,21 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
   const better = deciding ? node.judgement?.bestLine[0] ?? null : null
   const parent = node.parent === null ? null : tree.nodes[node.parent]
   const show = (id: number) => setTree((current) => goTo(current, id))
+  const lineToSave = savedLine(tree)
+  const lineKey = lineToSave.map((item) => item.move.uci).join(' ')
+
+  const save = async () => {
+    setSaving('saving')
+    try {
+      const id = await savePlaythrough({ title, startFen, ownerSide, moves: lineToSave }, savedId)
+      setSavedId(id)
+      setSavedKey(lineKey)
+      setSaving('idle')
+    } catch (error: unknown) {
+      const failure = failed(error)
+      setSaving(failure === null ? 'idle' : { failure })
+    }
+  }
 
   const boardLabel = [
     'Playthrough board',
@@ -213,7 +242,7 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
         <p className={styles.muted}>
           Make your moves on the board. Stockfish judges each one with the Game Review labels, and the other side
           answers by itself: the most played Masters move while the line is in theory, then Stockfish's best move.
-          The playthrough is not saved when you end it.
+          Unless you save it to Games, the playthrough is discarded when you end it.
         </p>
         <fieldset className={styles.choice} disabled={pending}>
           <legend>Stockfish's time</legend>
@@ -292,6 +321,27 @@ export function Playthrough({ startFen, ownerSide, onExit, onSessionFailure }: {
           </ol>
         </>}
         <p className={styles.muted}>{node.theory ? 'This line is still in Masters theory.' : 'This line has left Masters theory.'}</p>
+        <div className={playStyles.actions}>
+          <button type="button" className={playStyles.primary} disabled={pending || saving === 'saving' || lineToSave.length === 0}
+            onClick={() => void save()}>
+            {savedId === null ? 'Save to Games' : 'Save changes'}
+          </button>
+        </div>
+        <div aria-live="polite">
+          {saving === 'saving' && <p role="status">Saving the line on the board…</p>}
+          {saving === 'idle' && savedId !== null && savedKey === lineKey &&
+            <p className={styles.muted}>This line is saved in <a href="#/games">Games</a>.</p>}
+          {saving === 'idle' && savedId !== null && savedKey !== lineKey &&
+            <p className={styles.muted}>The line on the board differs from the saved one. Save changes to keep it.</p>}
+        </div>
+        {typeof saving === 'object' && <div className={styles.notice} role="alert">
+          <p>{saving.failure.kind === 'too_many_playthroughs'
+            ? 'Games already keeps 500 playthroughs. Delete some in Games to save this one.'
+            : saving.failure.kind === 'playthrough_not_found'
+              ? 'This playthrough is no longer in Games.'
+              : 'The playthrough could not be saved.'}</p>
+          <button type="button" onClick={() => void save()}>Try again</button>
+        </div>}
         <button type="button" className={playStyles.end} onClick={() => {
           stopWaiting()
           inFlight.current?.abort()

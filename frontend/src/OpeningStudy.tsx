@@ -210,6 +210,7 @@ function StudyPage({ route, onSessionFailure }: {
     {data !== null && playing !== null && <Playthrough
       startFen={playing.fen}
       ownerSide={playing.side}
+      title={data.opening?.name ?? null}
       onExit={() => {
         returnFocus.current = true
         setPlaying(null)

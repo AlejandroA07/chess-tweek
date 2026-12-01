@@ -7,6 +7,7 @@ import { DashboardChessComRatings, DashboardRatingContext } from './DashboardRat
 import { GameReview } from './GameReview'
 import { gameKey, parseGameKey } from './gameRef'
 import { GamesLibrary } from './GamesLibrary'
+import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel } from './SavedPlaythroughs'
 import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { OpeningStudy } from './OpeningStudy'
 import { Openings } from './Openings'
@@ -116,6 +117,7 @@ export function App() {
   const [puzzleView, setPuzzleView] = useState(currentPuzzleRoute)
   const [explorerView, setExplorerView] = useState(currentExplorerRoute)
   const [studyView, setStudyView] = useState(currentStudyRoute)
+  const [savedPlaythrough, setSavedPlaythrough] = useState(currentSavedPlaythrough)
   const [navigationOpen, setNavigationOpen] = useState(false)
   const [session, setSession] = useState<SessionState>({ kind: 'checking' })
   const [accountAction, setAccountAction] = useState<'idle' | 'connecting' | 'logging-out'>('idle')
@@ -162,6 +164,7 @@ export function App() {
       setPuzzleView(currentPuzzleRoute())
       setExplorerView(currentExplorerRoute())
       setStudyView(currentStudyRoute())
+      setSavedPlaythrough(currentSavedPlaythrough())
       setNavigationOpen(false)
     }
     window.addEventListener('hashchange', updateRoute)
@@ -353,6 +356,12 @@ export function App() {
                 route={puzzleView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
+            ) : route.href === '#/openings' && session.kind === 'connected' && savedPlaythrough !== null ? (
+              <SavedPlaythroughPage
+                key={`${session.account.id} ${savedPlaythrough}`}
+                id={savedPlaythrough}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
             ) : route.href === '#/openings' && session.kind === 'connected' && studyView !== null ? (
               <OpeningStudy
                 key={`${session.account.id} ${studyHref(studyView)}`}
@@ -366,12 +375,18 @@ export function App() {
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : route.href === '#/games' ? (
-              <GamesLibrary
-                accountId={session.kind === 'connected' ? session.account.id : null}
-                accountUsername={session.kind === 'connected' ? session.account.username : null}
-                connectionState={session.kind}
-                onSessionFailure={handleCatalogSessionFailure}
-              />
+              <>
+                <GamesLibrary
+                  accountId={session.kind === 'connected' ? session.account.id : null}
+                  accountUsername={session.kind === 'connected' ? session.account.username : null}
+                  connectionState={session.kind}
+                  onSessionFailure={handleCatalogSessionFailure}
+                />
+                {session.kind === 'connected' && <SavedPlaythroughsPanel
+                  key={session.account.id}
+                  onSessionFailure={handleCatalogSessionFailure}
+                />}
+              </>
             ) : route.href === '#/admin' && session.kind === 'connected' ? (
               <>
                 <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
@@ -561,7 +576,8 @@ function currentRoute() {
   if (currentPuzzleRoute() !== null) {
     return navigation.find((item) => item.href === '#/puzzles') ?? navigation[0]
   }
-  if (hash === '#/openings' || currentExplorerRoute() !== null || currentStudyRoute() !== null) {
+  if (hash === '#/openings' || currentExplorerRoute() !== null || currentStudyRoute() !== null ||
+      currentSavedPlaythrough() !== null) {
     return navigation.find((item) => item.href === '#/openings') ?? navigation[0]
   }
   return navigation.find((item) => item.href === hash) ?? navigation[0]
@@ -583,6 +599,11 @@ function currentReviewGame() {
 /** The opening explorer's position, or null for any other route (including the Openings home). */
 function currentExplorerRoute() {
   return parseExplorerRoute(window.location.hash)
+}
+
+/** The id of a saved playthrough's route, or null for any other route. */
+function currentSavedPlaythrough() {
+  return parseSavedPlaythroughRoute(window.location.hash)
 }
 
 /** The "Study this variation" position, or null for any other route. */

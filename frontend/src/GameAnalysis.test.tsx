@@ -68,6 +68,7 @@ describe('Game analysis on Games', () => {
       requests.push({ url, init })
       if (url === '/api/health') return json(200, { status: 'ok' })
       if (url === '/api/lichess/session') return json(200, connectedSession())
+      if (url === '/api/playthroughs') return json(200, { playthroughs: [] })
       if (url.startsWith('/api/games?')) {
         const page = catalog(url)
         if (page !== undefined) return json(200, page)

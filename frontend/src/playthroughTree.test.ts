@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MoveJudgement, PlayedMove } from './openingExplorer'
-import { addOwnerMove, addReply, childByMove, createTree, currentNode, goTo, otherMoves, shownLine } from './playthroughTree'
+import { addOwnerMove, addReply, childByMove, createTree, currentNode, goTo, otherMoves, savedLine, shownLine, treeFromLine } from './playthroughTree'
 
 const START = 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2'
 const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
@@ -78,5 +78,25 @@ describe('playthrough tree', () => {
     expect(currentNode(tree).move?.san).toBe('e3')
     expect(currentNode(tree).theory).toBe(false)
     expect(currentNode(tree).lichessFailed).toBe(true)
+  })
+
+  it('saves the shown line through its end and restores it as one line', () => {
+    let tree = addOwnerMove(createTree(START), 0, played(NF6, E3))
+    tree = goTo(tree, 0)
+    tree = addOwnerMove(tree, 0, played(C5, DXC5, { playedBest: false, label: 'mistake' }, false))
+    // Shown from the start, the saved line still runs to the end of the shown branch.
+    tree = goTo(tree, 0)
+
+    const line = savedLine(tree)
+    expect(line.map((item) => `${item.by} ${item.move.san}`)).toEqual(['owner c5', 'other dxc5'])
+    expect(line[0].by === 'owner' && line[0].judgement.label).toBe('mistake')
+    expect(line[1].by === 'other' && line[1].reply).toMatchObject({ uci: 'd4c5', source: 'stockfish', games: null })
+
+    const restored = treeFromLine(START, line)
+    expect(currentNode(restored).move?.san).toBe('dxc5')
+    expect(shownLine(restored).map((node) => node.move?.san ?? 'start')).toEqual(['start', 'c5', 'dxc5'])
+    expect(restored.nodes[1].judgement?.label).toBe('mistake')
+    expect(restored.nodes[2].theory).toBe(false)
+    expect(savedLine(restored)).toEqual(line)
   })
 })

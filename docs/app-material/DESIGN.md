@@ -234,6 +234,10 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - For an Inaccuracy, Mistake, or Blunder, the Game Review's coach panel follows the judgement, with the same three questions ("Why?", "What was the threat?", "What should I train?") answered from the playthrough's two searches.
 - After a move that was not Stockfish's choice, the board stays on it with the better move drawn as the engine arrow, and "Take back and play it" (filled) and "Keep my move" follow the judgement. A move that ended the game offers only "Take back and play it".
 - "Moves" lists the shown line as move buttons in the explorer's move-list style, each owner move with its severity as colored technical text. "Other moves from here" lists the branches at the shown position. A muted line says whether the line is still in Masters theory. Engine and Lichess problems are alerts with "Try again", using the study's wording.
+- "Save to Games" (filled) saves the line on the board, from the start through the end of the shown branch. Once saved, a muted line says "This line is saved in Games" with a link; when the shown line differs, it says so and the button reads "Save changes". Failures are alerts with "Try again", naming a full list (500 playthroughs) or a playthrough that was deleted. The explanation says that an unsaved playthrough is discarded when it ends.
+- A saved playthrough opens at `#/openings/playthrough/{id}` with "Back to Games" leading, an intro card (eyebrow "Saved playthrough", the opening name or "Playthrough" as title, and its summary), and the playthrough at its last move with every verdict restored, so it can be continued. "End playthrough" returns to Games.
+- Games has a "Saved playthroughs" panel after the game library: a short explanation that they keep Stockfish's verdicts, are not analyzed again, and count in no game statistics; each playthrough as a link with a muted summary (the side played, moves, inaccuracies, mistakes, blunders, saved date); and a text-style Delete that confirms inline ("Keep playthrough" has focus). With none, it says how to save one.
+
 
 ## Game Review opening context
 

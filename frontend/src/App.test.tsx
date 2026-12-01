@@ -543,6 +543,9 @@ describe('App', () => {
       if (url === '/api/lichess/session') {
         return { ok: true, json: async () => connectedSession() } as Response
       }
+      if (url === '/api/playthroughs') {
+        return { ok: true, json: async () => ({ playthroughs: [] }) } as Response
+      }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,

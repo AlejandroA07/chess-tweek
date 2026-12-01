@@ -181,6 +181,12 @@ Decisions (owner, 2026-12-01), on the Part 5 proposal:
 - **Depth:** Quick is the default: both searches around a move use the quick node budget (about 0.75 seconds each), with no deep pass. The owner can choose Deep instead: both searches use the deep budget (about 3 seconds each), the searches the Game Review's deep pass uses, so its labels match the review's.
 - **Saving:** a playthrough is discarded by default when the page is left. The owner can choose to save it to Games. What a saved playthrough holds (one line or its branches), how Games marks it, and whether it can be analyzed or count in My games statistics are decided before 5d.
 
+Decisions (2026-12-01, owner delegated: "do what you think is best"), for Part 5d:
+
+- **What is saved:** the line on the board when "Save to Games" is pressed, from the start through the end of the shown branch. Each save is its own entry, so other branches can be saved too; a reopened playthrough saves its changes in place.
+- **Where it shows:** a "Saved playthroughs" panel on Games, not the game catalog. Opening one restores the playthrough at its last move with Stockfish's verdicts and coach cards, so it can be continued.
+- **What it counts for:** nothing else. A saved playthrough is not analyzed again (every move was already judged), counts in no game or My games statistics, and creates no Own Puzzles, because its moves were not played against a real opponent.
+
 ### Stage 10B — Thinking Practice
 
 **Needs:** Stage 10, including its interactive Stockfish playthrough. Owner decision, 2026-11-29: record now and implement after the current opening work. Scope and acceptance contract: `12-thinking-practice.md`; research: `11-thinking-process-practice-research.md`.

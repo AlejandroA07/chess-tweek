@@ -67,15 +67,13 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
     {state.kind === 'ready' && state.data.source === null && <p className={openingStyles.muted}>
       {state.data.opening === null
         ? 'This position has no named opening yet, so there are no puzzles of it.'
-        : `The Puzzle Library has no puzzles of ${state.data.opening}. Import the Lichess puzzles in Admin to get them.`}
+        : `The Puzzle Library has no puzzles tagged with ${state.data.opening}. Puzzles of the whole opening family are not used for a variation. If the Lichess puzzles are not imported yet, import them in Admin.`}
     </p>}
     {state.kind === 'ready' && source !== null && <>
       <p className={openingStyles.muted}>
         Lichess puzzles from games of {state.data.opening ?? source.name}, rated {rangeText(state.data.packages)},
         hardest first, up to the 1,000 hardest in each package. Mastered puzzles are skipped, your place is saved, and
         every attempt counts in your Training Lists.
-        {source.kind === 'opening_family' && state.data.opening !== null && /[:,]/.test(state.data.opening) &&
-          ` The library has no puzzles tagged with this variation, so these come from the whole ${source.name} family.`}
       </p>
       <div className={studyStyles.packages}>
         {state.data.packages.map((entry) => <PackageCard key={entry.phase} route={route} source={source}

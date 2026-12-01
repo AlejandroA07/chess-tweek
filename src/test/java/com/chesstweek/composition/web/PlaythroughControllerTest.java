@@ -51,7 +51,7 @@ class PlaythroughControllerTest {
                     new OpeningExplorer.NextMove("g8f6", "Nf6", 2500, new OpeningExplorer.Results(100, 100, 100), null))));
     private OpeningExplorer.Answer mastersFailure;
     private MoveJudge.Result judged = new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
-            false, MoveJudge.Label.MISTAKE, MoveJudge.MateEvent.NONE, 20.04,
+            false, MoveJudge.Label.MISTAKE, MoveJudge.MateEvent.NONE, 20.04, 1000, 1400,
             new MoveJudge.Score(-30, null), List.of("g8f6", "e2e3"),
             new MoveJudge.Score(80, null), List.of("d4c5", "e7e6"),
             MoveJudge.Ending.NONE));
@@ -69,6 +69,8 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.judgement.label").value("mistake"))
                 .andExpect(jsonPath("$.judgement.mateEvent").value("none"))
                 .andExpect(jsonPath("$.judgement.lossPercentagePoints").value(20.0))
+                .andExpect(jsonPath("$.judgement.whiteExpectedBefore").value(1000))
+                .andExpect(jsonPath("$.judgement.whiteExpectedAfter").value(1400))
                 .andExpect(jsonPath("$.judgement.scoreBefore.centipawns").value(-30))
                 .andExpect(jsonPath("$.judgement.bestLine[0].san").value("Nf6"))
                 .andExpect(jsonPath("$.judgement.bestLine[1].san").value("e3"))
@@ -121,7 +123,7 @@ class PlaythroughControllerTest {
     @Test
     void aMoveThatEndsTheGameHasNoReply() throws Exception {
         judged = new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
-                true, MoveJudge.Label.NONE, MoveJudge.MateEvent.NONE, 0,
+                true, MoveJudge.Label.NONE, MoveJudge.MateEvent.NONE, 0, 0, 0,
                 new MoveJudge.Score(null, -1), List.of("d8h4"), null, List.of(), MoveJudge.Ending.CHECKMATE));
         String beforeMate = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2";
 
@@ -156,7 +158,7 @@ class PlaythroughControllerTest {
                     .andExpect(jsonPath("$.error").value(item[2]));
         }
         judged = new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
-                false, MoveJudge.Label.NONE, MoveJudge.MateEvent.NONE, 1,
+                false, MoveJudge.Label.NONE, MoveJudge.MateEvent.NONE, 1, 1000, 1000,
                 new MoveJudge.Score(0, null), List.of("a1a8"), new MoveJudge.Score(0, null), List.of("d4c5"),
                 MoveJudge.Ending.NONE));
         mvc(connected()).perform(move("{\"fen\":\"" + AFTER_BF4 + "\",\"move\":\"c7c5\"}"))

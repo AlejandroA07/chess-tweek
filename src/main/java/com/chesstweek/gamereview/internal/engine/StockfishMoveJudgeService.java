@@ -134,6 +134,8 @@ class StockfishMoveJudgeService implements MoveJudge {
                     case ALLOWED_MATE -> MateEvent.ALLOWED_MATE;
                 },
                 verdict.lossPercentagePoints(),
+                forWhite(verdict.before().halfPermille(), whiteMoved),
+                forWhite(verdict.after().halfPermille(), whiteMoved),
                 fromWhite(best.score(), whiteMoved),
                 limit(best.pv()),
                 scoreAfter == null ? null : fromWhite(scoreAfter, !whiteMoved),
@@ -143,6 +145,11 @@ class StockfishMoveJudgeService implements MoveJudge {
                     case CHECKMATE -> Ending.CHECKMATE;
                     case STALEMATE -> Ending.STALEMATE;
                 });
+    }
+
+    /** An expected score for the mover, as White's. */
+    private static int forWhite(int moverExpected, boolean whiteMoved) {
+        return whiteMoved ? moverExpected : EXPECTED_SCORE_MAX - moverExpected;
     }
 
     /** The engine's score is from the side to move; {@link Score} is from White's side. */

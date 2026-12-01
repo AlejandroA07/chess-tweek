@@ -10,7 +10,7 @@ Stage 10 Part 5a is the backend of the interactive playthrough (`docs/planning/0
 - **Depth (owner decision, 2026-12-01):**
   - `quick` is the default. Each search uses the profile's quick budget (about 0.75 seconds), so a move takes about 1.5 seconds. There is no deep pass.
   - `deep` uses the deep budget for both searches (about 3 seconds each). These are the searches the Game Review's deep pass judges a move with, so a deep label matches the review's.
-- The result holds the label, the loss in percentage points, the mate event, the scores before and after from White's side, Stockfish's line from before the move (starting with the better move), and its line after the move (starting with its answer). Lines are at most 8 moves.
+- The result holds the label, the loss in percentage points, the mate event, White's expected score before and after (0 to 2000, from Stockfish's win, draw, and loss chances, as the Game Review's evaluation bar uses it), the scores before and after from White's side, Stockfish's line from before the move (starting with the better move), and its line after the move (starting with its answer). Lines are at most 8 moves.
 - The engine is shared with game analysis. While an analysis runs, the answer is `engine_busy`.
 
 `PositionAnalysis.bestLine` now also takes a depth. The study page's engine line still uses the deep budget.

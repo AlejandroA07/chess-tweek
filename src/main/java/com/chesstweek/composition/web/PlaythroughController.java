@@ -269,8 +269,10 @@ public final class PlaythroughController {
     }
 
     /**
-     * {@code label} is "none", "inaccuracy", "mistake", or "blunder"; {@code mateEvent} is "none",
-     * "missed_mate", or "allowed_mate"; {@code ending} is "none", "checkmate", or "stalemate".
+     * {@code whiteExpectedBefore} and {@code whiteExpectedAfter} are White's expected score, 0 to
+     * 2000, for the evaluation bar. {@code label} is "none", "inaccuracy", "mistake", or
+     * "blunder"; {@code mateEvent} is "none", "missed_mate", or "allowed_mate"; {@code ending} is
+     * "none", "checkmate", or "stalemate".
      * {@code bestLine} starts with the better move from the position before the move;
      * {@code answerLine} starts with Stockfish's answer to the move.
      */
@@ -279,6 +281,8 @@ public final class PlaythroughController {
             String label,
             String mateEvent,
             double lossPercentagePoints,
+            int whiteExpectedBefore,
+            int whiteExpectedAfter,
             ScoreResponse scoreBefore,
             List<MoveResponse> bestLine,
             ScoreResponse scoreAfter,
@@ -301,6 +305,8 @@ public final class PlaythroughController {
                         case ALLOWED_MATE -> "allowed_mate";
                     },
                     Math.round(judgement.lossPercentagePoints() * 10) / 10.0,
+                    judgement.whiteExpectedBefore(),
+                    judgement.whiteExpectedAfter(),
                     ScoreResponse.from(judgement.scoreBefore()),
                     bestLine,
                     ScoreResponse.from(judgement.scoreAfter()),

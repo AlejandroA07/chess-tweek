@@ -55,6 +55,9 @@ class StockfishMoveJudgeServiceTest {
         // Both scores are from White's side.
         assertThat(judgement.scoreBefore()).isEqualTo(new MoveJudge.Score(-30, null));
         assertThat(judgement.scoreAfter()).isEqualTo(new MoveJudge.Score(80, null));
+        // White's expected score for the evaluation bar: 50% before, 70% after.
+        assertThat(judgement.whiteExpectedBefore()).isEqualTo(1000);
+        assertThat(judgement.whiteExpectedAfter()).isEqualTo(1400);
         assertThat(judgement.bestLine()).containsExactly("g8f6", "e2e3", "c7c5");
         assertThat(judgement.answerLine()).containsExactly("d4c5", "e7e6", "b1c3");
         assertThat(judgement.ending()).isEqualTo(MoveJudge.Ending.NONE);
@@ -101,6 +104,8 @@ class StockfishMoveJudgeServiceTest {
         assertThat(judgement.scoreBefore()).isEqualTo(new MoveJudge.Score(null, -1));
         assertThat(judgement.scoreAfter()).isNull();
         assertThat(judgement.answerLine()).isEmpty();
+        // Black mated: White's expected score is a loss.
+        assertThat(judgement.whiteExpectedAfter()).isZero();
         assertThat(engine.received()).filteredOn(command -> command.startsWith("go ")).hasSize(1);
     }
 

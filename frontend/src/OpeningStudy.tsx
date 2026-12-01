@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
+import { engineFailureText, failureText, numberedLabel } from './studyText'
 import { VariationPuzzlePlayer, VariationPuzzlesPanel } from './VariationPuzzles'
+import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
@@ -63,6 +65,16 @@ function StudyPage({ route, onSessionFailure }: {
   const [noteEditing, setNoteEditing] = useState(false)
   const [retry, setRetry] = useState(0)
   const [engineRetry, setEngineRetry] = useState(0)
+  /** The playthrough in progress: its start position and the side the owner plays. */
+  const [playing, setPlaying] = useState<{ fen: string; side: BoardOrientation } | null>(null)
+  const playButton = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef(false)
+  useEffect(() => {
+    if (playing === null && returnFocus.current) {
+      returnFocus.current = false
+      playButton.current?.focus()
+    }
+  }, [playing])
   const gamesHeading = useRef<HTMLHeadingElement>(null)
   /** The game or chapter request in flight; a newer choice or leaving the page cancels it. */
   const sideRequest = useRef<AbortController | null>(null)
@@ -195,7 +207,16 @@ function StudyPage({ route, onSessionFailure }: {
         <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button>
       </div>}
     </section>
-    {data !== null && <div className={styles.workspace}>
+    {data !== null && playing !== null && <Playthrough
+      startFen={playing.fen}
+      ownerSide={playing.side}
+      onExit={() => {
+        returnFocus.current = true
+        setPlaying(null)
+      }}
+      onSessionFailure={onSessionFailure}
+    />}
+    {data !== null && playing === null && <div className={styles.workspace}>
       <div className={styles.boardColumn} data-active-board>
         {fen !== null
           ? <ChessBoard fen={fen} orientation={orientation} label={boardLabel} highlight={currentMove?.uci ?? null} arrow={null} />
@@ -206,6 +227,10 @@ function StudyPage({ route, onSessionFailure }: {
           <button type="button" onClick={() => setCursor(position + 1)} disabled={!steppable || position >= moves.length}>Forward</button>
           <button type="button" onClick={() => setCursor(moves.length)} disabled={!steppable || position >= moves.length}>End</button>
           <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
+          <button ref={playButton} type="button" className={studyStyles.playButton} disabled={fen === null || noteEditing}
+            onClick={() => fen !== null && setPlaying({ fen, side: orientation })}>
+            Play from here as {orientation === 'white' ? 'White' : 'Black'}
+          </button>
         </div>
         <p className={styles.muted}>
           {`Showing ${shown.kind === 'main' ? 'the main line' : shownTitle(shown)}.`}
@@ -421,12 +446,6 @@ function MoveButtons({ moves, from, cursor, disabled, whiteFirst, firstMove, onS
   </ol>
 }
 
-/** A move with its number even when Black plays it, such as "2… Nf6". */
-function numberedLabel(index: number, san: string, whiteFirst: boolean, firstMove: number) {
-  const ply = whiteFirst ? index : index + 1
-  return ply % 2 === 0 ? `${firstMove + ply / 2}. ${san}` : `${firstMove + (ply - 1) / 2}… ${san}`
-}
-
 /** The index after the first move that reaches the study position, or 0 when none does. */
 function reachIndex(moves: readonly StudyMove[], fen: string | null) {
   if (fen === null) return 0
@@ -460,34 +479,4 @@ function gameTitle(summary: GameSummary) {
 
 function resultText(winner: GameSummary['winner']) {
   return winner === 'white' ? '1–0' : winner === 'black' ? '0–1' : '½–½'
-}
-
-function failureText(failure: StudyFailure, fallback: string) {
-  switch (failure.kind) {
-    case 'rate_limited':
-      return `Lichess asked Chess Tweek to slow down. Try again in ${failure.retryAfterSeconds} seconds.`
-    case 'lichess_unavailable':
-      return 'Lichess could not be reached.'
-    case 'game_not_found':
-      return 'Lichess no longer has this game.'
-    case 'invalid':
-      return 'This variation could not be opened.'
-    default:
-      return fallback
-  }
-}
-
-function engineFailureText(failure: StudyFailure) {
-  switch (failure.kind) {
-    case 'engine_profile_missing':
-      return 'Run the Stockfish benchmark in Admin first, so Stockfish knows how long to think.'
-    case 'engine_profile_outdated':
-      return 'Stockfish was updated since its benchmark. Run the benchmark again in Admin.'
-    case 'engine_busy':
-      return 'Stockfish is busy with a game analysis. Try again when it finishes.'
-    case 'engine_unavailable':
-      return 'Stockfish could not be started. Check it in Admin.'
-    default:
-      return 'Stockfish could not finish looking at this position.'
-  }
 }

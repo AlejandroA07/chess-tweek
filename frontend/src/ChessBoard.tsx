@@ -139,6 +139,7 @@ export function InteractiveChessBoard({
   line = NO_MOVES,
   initialLastMove = null,
   hintSquare = null,
+  arrow = null,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -152,6 +153,8 @@ export function InteractiveChessBoard({
   initialLastMove?: string | null
   /** A square to mark as a hint, described in its accessible name. */
   hintSquare?: string | null
+  /** One engine move to draw, such as the better move; the owner's own arrows replace it while shown. */
+  arrow?: string | null
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? ''].join('|')
@@ -368,6 +371,9 @@ export function InteractiveChessBoard({
             orientation={orientation}
             testId="user-drawn-arrow"
           />
+        )}
+        {userArrows.length === 0 && arrow !== null && historyIndex === 0 && (
+          <ArrowOverlay moves={[arrow]} orientation={orientation} />
         )}
       </div>
       <div className={styles.annotationControls}>

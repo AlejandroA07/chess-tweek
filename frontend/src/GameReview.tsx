@@ -10,6 +10,7 @@ import {
 } from 'react'
 import styles from './GameReview.module.css'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
+import { EvaluationBar, formatEngineScore, type BarEvaluation } from './EvaluationBar'
 import { playUci } from './boardPosition'
 import { coachCard, tacticLabel, type CoachCard } from './coach'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
@@ -401,7 +402,7 @@ function ReviewWorkspace({
               onKeyDown={onBoardKey}
               aria-label="Board navigation. Use the arrow keys, Home, and End to move through the game or the shown engine line."
             >
-              <EvaluationBar
+              <GameEvaluationBar
                 review={review}
                 index={index}
                 orientation={orientation}
@@ -836,9 +837,7 @@ function MoveList({
  * own evaluation (the start or final position, depending on the analyzed side) uses the nearest
  * evaluated position before it, or after it at the start of the game.
  */
-type BarEvaluation = { whiteExpected: number; whiteCp: number | null; whiteMate: number | null }
-
-function EvaluationBar({
+function GameEvaluationBar({
   review,
   index,
   orientation,
@@ -856,34 +855,7 @@ function EvaluationBar({
   const evaluation: BarEvaluation = override
     ?? [...sorted].reverse().find((candidate) => candidate.index <= index)
     ?? sorted[0]
-  const whitePercent = evaluation.whiteExpected / 20
-  const score = barScore(evaluation)
-  const whiteAhead = evaluation.whiteExpected >= 1000
-  // The score sits at the end of the bar belonging to the side it favors.
-  const scoreAtBottom = whiteAhead === (orientation === 'white')
-  return (
-    <div
-      className={styles.evalBar}
-      data-orientation={orientation}
-      role="img"
-      aria-label={`Evaluation bar: ${score} for White, White's expected score ${Math.round(whitePercent)} percent.`}
-      data-testid="evaluation-bar"
-    >
-      <div className={styles.evalWhite} style={{ height: `${whitePercent}%` }} />
-      <span className={styles.evalScore} data-position={scoreAtBottom ? 'bottom' : 'top'} data-side={whiteAhead ? 'white' : 'black'}>
-        {score}
-      </span>
-    </div>
-  )
-}
-
-function barScore(evaluation: BarEvaluation) {
-  const engine = formatEngineScore(evaluation.whiteCp, evaluation.whiteMate)
-  if (engine !== null) return engine
-  // The game ended on the board: no engine score, only the result.
-  if (evaluation.whiteExpected === 2_000) return '1-0'
-  if (evaluation.whiteExpected === 0) return '0-1'
-  return '½-½'
+  return <EvaluationBar evaluation={evaluation} orientation={orientation} />
 }
 
 function FindingCard({
@@ -1030,13 +1002,6 @@ function afterScore(finding: JudgedMove, mover: 'white' | 'black') {
   const line = finding.after[0]
   if (!line) return '—'
   return formatLineScore(line, mover === 'white' ? 'black' : 'white')
-}
-
-function formatEngineScore(cp: number | null, mate: number | null) {
-  if (mate !== null) return mate > 0 ? `#${mate}` : `#−${Math.abs(mate)}`
-  if (cp === null) return null
-  const pawns = (cp / 100).toFixed(1)
-  return cp > 0 ? `+${pawns}` : cp < 0 ? `−${pawns.slice(1)}` : '0.0'
 }
 
 function titleCase(value: string) {

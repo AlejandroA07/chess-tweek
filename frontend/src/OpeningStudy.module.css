@@ -138,3 +138,10 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
+
+/* Starts the playthrough with Stockfish from the shown position. */
+.playButton {
+  background: var(--color-primary) !important;
+  color: var(--color-surface) !important;
+  font-weight: 700;
+}

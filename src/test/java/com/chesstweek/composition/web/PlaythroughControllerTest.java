@@ -39,6 +39,9 @@ class PlaythroughControllerTest {
     private static final Instant FETCHED = Instant.parse("2026-12-01T10:00:00Z");
     private static final String AFTER_BF4 = "rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2";
     private static final String AFTER_C5 = "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 0 3";
+    private static final String AFTER_E3 = "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3";
+    private static final String AFTER_NF6 = "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3";
+    private static final String BEFORE_MATE = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2";
     private static final String MATED = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
 
     private final List<String> calls = new ArrayList<>();
@@ -56,7 +59,7 @@ class PlaythroughControllerTest {
             new MoveJudge.Score(80, null), List.of("d4c5", "e7e6"),
             MoveJudge.Ending.NONE));
     private PositionAnalysis.Result engineLine =
-            new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("g8f6", "e2e3"), -25, null);
+            new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("g8f6", "e2e3"), -25, null, 1100);
 
     @Test
     void judgesTheMoveAndRepliesWithTheMastersMainMoveInTheory() throws Exception {
@@ -80,11 +83,25 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.reply.san").value("e3"))
                 .andExpect(jsonPath("$.reply.source").value("masters"))
                 .andExpect(jsonPath("$.reply.games").value(40))
+                .andExpect(jsonPath("$.reply.ending").value("none"))
+                // A Masters reply is searched once more, so the evaluation bar follows it.
+                .andExpect(jsonPath("$.reply.evaluation.whiteExpected").value(1100))
+                .andExpect(jsonPath("$.reply.evaluation.centipawns").value(-25))
                 .andExpect(jsonPath("$.theory").value(true))
                 .andExpect(jsonPath("$.lichessFailed").value(false))
                 .andExpect(content().string(not(containsString("liu_token"))));
 
-        assertThat(calls).containsExactly("judge QUICK c7c5 " + AFTER_BF4, "masters liu_token " + AFTER_C5);
+        assertThat(calls).containsExactly(
+                "judge QUICK c7c5 " + AFTER_BF4, "masters liu_token " + AFTER_C5, "engine QUICK " + AFTER_E3);
+    }
+
+    @Test
+    void aMastersReplyKeepsNoEvaluationWhenTheSearchCannotRun() throws Exception {
+        engineLine = PositionAnalysis.Result.failed(PositionAnalysis.Status.ENGINE_BUSY);
+        mvc(connected()).perform(move("{\"fen\":\"" + AFTER_BF4 + "\",\"move\":\"c7c5\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply.source").value("masters"))
+                .andExpect(jsonPath("$.reply.evaluation").isEmpty());
     }
 
     @Test
@@ -97,6 +114,9 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.reply.san").value("dxc5"))
                 .andExpect(jsonPath("$.reply.source").value("stockfish"))
                 .andExpect(jsonPath("$.reply.games").isEmpty())
+                // Stockfish's reply keeps the score of the line it starts.
+                .andExpect(jsonPath("$.reply.evaluation.whiteExpected").value(1400))
+                .andExpect(jsonPath("$.reply.evaluation.centipawns").value(80))
                 .andExpect(jsonPath("$.theory").value(false))
                 .andExpect(jsonPath("$.lichessFailed").value(false));
         assertThat(calls).containsExactly("judge DEEP c7c5 " + AFTER_BF4, "masters liu_token " + AFTER_C5);
@@ -174,14 +194,16 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.reply.san").value("Nf6"))
                 .andExpect(jsonPath("$.reply.source").value("masters"))
                 .andExpect(jsonPath("$.reply.games").value(300))
+                .andExpect(jsonPath("$.reply.evaluation.whiteExpected").value(1100))
                 .andExpect(jsonPath("$.theory").value(true));
-        assertThat(calls).containsExactly("masters liu_token " + AFTER_BF4);
+        assertThat(calls).containsExactly("masters liu_token " + AFTER_BF4, "engine QUICK " + AFTER_NF6);
 
         calls.clear();
         mvc(connected()).perform(reply("{\"fen\":\"" + AFTER_BF4 + "\",\"depth\":\"deep\",\"theory\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reply.san").value("Nf6"))
                 .andExpect(jsonPath("$.reply.source").value("stockfish"))
+                .andExpect(jsonPath("$.reply.evaluation.whiteExpected").value(1100))
                 .andExpect(jsonPath("$.theory").value(false))
                 .andExpect(jsonPath("$.lichessFailed").value(false));
         assertThat(calls).containsExactly("engine DEEP " + AFTER_BF4);
@@ -194,6 +216,18 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.theory").value(true))
                 .andExpect(jsonPath("$.lichessFailed").value(true));
         assertThat(calls).containsExactly("masters liu_token " + AFTER_BF4, "engine QUICK " + AFTER_BF4);
+    }
+
+    @Test
+    void saysWhenTheReplyEndsTheGame() throws Exception {
+        engineLine = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("d8h4"), null, -1, 0);
+        mvc(connected()).perform(reply("{\"fen\":\"" + BEFORE_MATE + "\",\"theory\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply.san").value("Qh4#"))
+                .andExpect(jsonPath("$.reply.ending").value("checkmate"))
+                // White is mated: White's expected score is a loss, with no engine score.
+                .andExpect(jsonPath("$.reply.evaluation.whiteExpected").value(0))
+                .andExpect(jsonPath("$.reply.evaluation.mate").isEmpty());
     }
 
     @Test

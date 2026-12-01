@@ -79,6 +79,11 @@ public final class ExplorerPosition {
         return !new ChessGame(fen).getLegalMoves().isEmpty();
     }
 
+    /** Whether the side to move is in check. */
+    public boolean inCheck() {
+        return new ChessGame(fen).isKingAttacked();
+    }
+
     /** Whether White is to move. */
     public boolean whiteToMove() {
         return key.split(" ")[1].equals("w");

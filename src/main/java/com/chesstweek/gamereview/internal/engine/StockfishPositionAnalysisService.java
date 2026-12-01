@@ -75,9 +75,12 @@ class StockfishPositionAnalysisService implements PositionAnalysis {
     private static Result result(Evaluation.Line line, boolean whiteToMove) {
         List<String> moves = line.pv().subList(0, Math.min(line.pv().size(), MAX_LINE_MOVES));
         int sign = whiteToMove ? 1 : -1;
+        int moverExpected = line.wdl().expectedScore().halfPermille();
+        int whiteExpected = whiteToMove ? moverExpected : MoveJudge.EXPECTED_SCORE_MAX - moverExpected;
         return switch (line.score()) {
-            case Score.Centipawns centipawns -> new Result(Status.READY, moves, sign * centipawns.value(), null);
-            case Score.Mate mate -> new Result(Status.READY, moves, null, sign * mate.moves());
+            case Score.Centipawns centipawns ->
+                    new Result(Status.READY, moves, sign * centipawns.value(), null, whiteExpected);
+            case Score.Mate mate -> new Result(Status.READY, moves, null, sign * mate.moves(), whiteExpected);
         };
     }
 }

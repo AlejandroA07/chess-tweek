@@ -97,7 +97,12 @@ public final class PlaythroughController {
                 return ok(new MovePlayedResponse(MoveResponse.from(step), judged, null, false, false));
             }
             Masters masters = theory ? masters(authorization, step.position()) : Masters.LEFT_THEORY;
-            ReplyResponse reply = masters.move() != null ? masters.move() : ReplyResponse.stockfish(answerLine.getFirst());
+            ReplyResponse reply = masters.move() != null
+                    ? reply(masters.move(), "masters", masters.games(), depth.get(), null)
+                    // Stockfish's reply is the first move of the line it scored, so that score holds after it.
+                    : reply(stepOf(step.position(), answerLine.getFirst().uci()), "stockfish", null, depth.get(),
+                            new EvaluationResponse(judgement.whiteExpectedAfter(),
+                                    judgement.scoreAfter().centipawns(), judgement.scoreAfter().mate()));
             return ok(new MovePlayedResponse(
                     MoveResponse.from(step), judged, reply, masters.inTheory(), masters.lichessFailed()));
         });
@@ -125,7 +130,8 @@ public final class PlaythroughController {
         return withSession(sealedSession, authorization -> {
             Masters masters = theory ? masters(authorization, position.get()) : Masters.LEFT_THEORY;
             if (masters.move() != null) {
-                return ok(new ReplyPlayedResponse(masters.move(), true, false));
+                return ok(new ReplyPlayedResponse(
+                        reply(masters.move(), "masters", masters.games(), depth.get(), null), true, false));
             }
             PositionAnalysis.Result result = positionAnalysis.bestLine(position.get(), depth.get());
             if (result.status() != PositionAnalysis.Status.READY) {
@@ -138,10 +144,14 @@ public final class PlaythroughController {
                 });
             }
             List<MoveResponse> line = legalPrefix(position.get(), result.moves());
-            return line.isEmpty()
-                    ? error(HttpStatus.SERVICE_UNAVAILABLE, "engine_failed")
-                    : ok(new ReplyPlayedResponse(
-                            ReplyResponse.stockfish(line.getFirst()), masters.inTheory(), masters.lichessFailed()));
+            if (line.isEmpty()) {
+                return error(HttpStatus.SERVICE_UNAVAILABLE, "engine_failed");
+            }
+            EvaluationResponse scored = result.whiteExpected() == null
+                    ? null
+                    : new EvaluationResponse(result.whiteExpected(), result.centipawns(), result.mate());
+            ReplyResponse reply = reply(stepOf(position.get(), line.getFirst().uci()), "stockfish", null, depth.get(), scored);
+            return ok(new ReplyPlayedResponse(reply, masters.inTheory(), masters.lichessFailed()));
         });
     }
 
@@ -166,9 +176,38 @@ public final class PlaythroughController {
         if (played.isEmpty()) {
             return Masters.LEFT_THEORY;
         }
-        ExplorerLine.Step step = played.get().steps().getFirst();
-        return new Masters(new ReplyResponse(step.uci(), step.san(), step.position().fen(), "masters", games(main.get())),
-                true, false);
+        return new Masters(played.get().steps().getFirst(), games(main.get()), true, false);
+    }
+
+    /**
+     * The other side's move with how the game stands after it: its ending, and its evaluation when
+     * {@code known} or after one more search of the position at {@code depth}. The evaluation is null
+     * when that search cannot run, so the board keeps the last one it had.
+     */
+    private ReplyResponse reply(
+            ExplorerLine.Step step, String source, Long games, MoveJudge.Depth depth, EvaluationResponse known) {
+        ExplorerPosition position = step.position();
+        String ending = "none";
+        EvaluationResponse evaluation = known;
+        if (!position.hasLegalMove()) {
+            boolean mated = position.inCheck();
+            ending = mated ? "checkmate" : "stalemate";
+            // The side to move has lost on the board when mated.
+            int whiteExpected = !mated ? MoveJudge.EXPECTED_SCORE_MAX / 2
+                    : position.whiteToMove() ? 0 : MoveJudge.EXPECTED_SCORE_MAX;
+            evaluation = new EvaluationResponse(whiteExpected, null, null);
+        } else if (evaluation == null) {
+            PositionAnalysis.Result searched = positionAnalysis.bestLine(position, depth);
+            if (searched.status() == PositionAnalysis.Status.READY && searched.whiteExpected() != null) {
+                evaluation = new EvaluationResponse(searched.whiteExpected(), searched.centipawns(), searched.mate());
+            }
+        }
+        return new ReplyResponse(step.uci(), step.san(), position.fen(), source, games, ending, evaluation);
+    }
+
+    /** The step of a move already checked to be legal from {@code position}. */
+    private static ExplorerLine.Step stepOf(ExplorerPosition position, String uci) {
+        return ExplorerLine.play(position, List.of(uci)).orElseThrow().steps().getFirst();
     }
 
     private static long games(OpeningExplorer.NextMove move) {
@@ -232,11 +271,11 @@ public final class PlaythroughController {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(new ErrorResponse(code));
     }
 
-    /** {@code move} is the Masters reply, or null when Stockfish replies. */
-    private record Masters(ReplyResponse move, boolean inTheory, boolean lichessFailed) {
+    /** {@code move} is the Masters reply with its game count, or null when Stockfish replies. */
+    private record Masters(ExplorerLine.Step move, Long games, boolean inTheory, boolean lichessFailed) {
 
-        static final Masters LEFT_THEORY = new Masters(null, false, false);
-        static final Masters FAILED = new Masters(null, true, true);
+        static final Masters LEFT_THEORY = new Masters(null, null, false, false);
+        static final Masters FAILED = new Masters(null, null, true, true);
     }
 
     public record MoveRequest(String fen, String move, String depth, Boolean theory) {}
@@ -252,13 +291,16 @@ public final class PlaythroughController {
         }
     }
 
-    /** {@code source} is "masters" or "stockfish"; {@code games} is the Masters count, else null. */
-    public record ReplyResponse(String uci, String san, String fen, String source, Long games) {
+    /**
+     * {@code source} is "masters" or "stockfish"; {@code games} is the Masters count, else null.
+     * {@code ending} is "none", "checkmate", or "stalemate". {@code evaluation} is the position
+     * after the reply, or null when it could not be searched.
+     */
+    public record ReplyResponse(
+            String uci, String san, String fen, String source, Long games, String ending, EvaluationResponse evaluation) {}
 
-        static ReplyResponse stockfish(MoveResponse move) {
-            return new ReplyResponse(move.uci(), move.san(), move.fen(), "stockfish", null);
-        }
-    }
+    /** White's expected score, 0 to 2000, and the score from White's side (both null after the game ended). */
+    public record EvaluationResponse(int whiteExpected, Integer centipawns, Integer mate) {}
 
     /** A score from White's side: centipawns or mate, the other null. */
     public record ScoreResponse(Integer centipawns, Integer mate) {

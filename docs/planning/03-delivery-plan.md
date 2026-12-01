@@ -561,7 +561,7 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10 Part 5, the interactive playthrough with Stockfish, is the last part of Stage 10 (owner decisions, 2026-11-27, recorded under Stage 10). Implementation has not started.
+- Stage 10 Part 5, the interactive playthrough with Stockfish, is the last part of Stage 10 (owner decisions, 2026-11-27 and 2026-12-01, recorded under Stage 10). Part 5a, judging a move and the other side's reply, merged in PR #91 on 2026-12-01 (`docs/dev/2026-12-01-playthrough-move-judge.md`). Part 5b, the board, the evaluation bar, and branches (`docs/dev/2026-12-01-playthrough-board.md`), was merged by mistake into the 5a branch in PR #92 after #91 had merged. It reaches `main` through a new PR from `feature/playthrough-board`, with the fixes from the post-merge code review. Parts 5c ("Why") and 5d (saving to Games) have not started.
 - Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Implementation has not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
@@ -569,11 +569,12 @@ This section is the only record of delivery status. Update it here when a stage 
 
 **Next immediate action (2026-12-01):**
 
-Where work stopped on 2026-12-01: Stage 10 Part 4 is merged and checked live. Its two open decisions are settled: no family fallback for the puzzle packages, and study side lines left for later consideration.
+Where work stopped on 2026-12-01: Stage 10 Part 5a is merged (PR #91), and Part 5b with its review fixes waits for its PR from `feature/playthrough-board` to `main`. Neither has been played in the running app yet.
 
-1. Stage 10 Part 5, the interactive playthrough with Stockfish, on a new `feature/<topic>` branch, as described under Stage 10, "Decisions (owner, 2026-11-27)": from any position, the owner plays moves; Stockfish judges each with the Game Review labels within about a second; an arrow shows the better move with "Take back and play it" and "Keep my move"; branches are kept; the other side plays the most common Masters move inside theory and Stockfish's best move after it. Starting points:
-   - `gamereview.PositionAnalysis` (Part 4a) already runs one Stockfish search of a position with the benchmarked profile and shares the engine lock with game analysis. Part 5 needs a faster, per-move search ("about a second"), Game Review labels for a single move, and a board that accepts moves (the study board is read-only today).
-   - Begin by proposing the slices and the engine budget to the owner before writing code.
+1. Stage 10 Part 5, in the slices the owner approved on 2026-12-01 (Stage 10, "Decisions (owner, 2026-12-01)"):
+   - Check 5b live once it is merged. Restart with `./scripts/start.sh`, open a variation, press "Play from here", and play a few moves at Quick and at Deep: a Masters reply inside theory, a Stockfish reply after it, a weaker move with "Take back and play it" and "Keep my move", and a branch.
+   - Then 5c, "Why": the Game Review's coach card for a playthrough move, from Stockfish's lines and the proven tactic and observation rules.
+   - Settle the 5d saving questions with the owner before 5d: one line or every branch, how Games marks a saved playthrough, and whether it can be analyzed or counts in My games statistics.
 2. After Stage 10, deliver Stage 10B Thinking Practice in its three-part order before the repertoire work.
 3. Owner checks still open from earlier stages:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.

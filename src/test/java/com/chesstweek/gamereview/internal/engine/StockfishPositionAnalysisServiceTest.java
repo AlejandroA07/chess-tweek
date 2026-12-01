@@ -38,6 +38,8 @@ class StockfishPositionAnalysisServiceTest {
         assertThat(result.moves()).containsExactly("g8f6", "e2e3", "c7c5", "c2c3", "b8c6", "b1d2");
         assertThat(result.centipawns()).isEqualTo(-30);
         assertThat(result.mate()).isNull();
+        // Black's 50% is White's 50%.
+        assertThat(result.whiteExpected()).isEqualTo(1000);
         assertThat(engine.received()).containsSubsequence(
                 "setoption name Threads value 2",
                 "setoption name Hash value 256",
@@ -69,6 +71,8 @@ class StockfishPositionAnalysisServiceTest {
         PositionAnalysis.Result result = service(directory, engine, PROFILE).bestLine(BLACK_TO_MOVE);
 
         assertThat(result.mate()).isEqualTo(-3);
+        // Black mates: White's expected score is a loss.
+        assertThat(result.whiteExpected()).isZero();
         assertThat(result.centipawns()).isNull();
     }
 

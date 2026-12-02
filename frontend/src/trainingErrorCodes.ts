@@ -18,4 +18,5 @@ export const SERVER_ERROR = {
   noNewOwnPuzzles: 'no_new_own_puzzles',
   patternNotFound: 'pattern_not_found',
   ladderComplete: 'ladder_complete',
+  practiceReferenceWithheld: 'practice_reference_withheld',
 } as const

@@ -45,6 +45,7 @@ class ThinkingPracticePersistenceTest {
                     .isEqualTo(ThinkingPractice.ExerciseKind.INDEPENDENT);
             assertThat(result.committed().referenceSeenBefore()).isFalse();
             assertThat(result.committed().reference().referenceLine()).startsWith("f2f4");
+            assertThat(result.committed().moveSan()).isEqualTo("Qf4");
 
             // The same attempt cannot be committed twice.
             assertThat(practice.commit("owner-id", attempt, full("c1e1")).outcome())

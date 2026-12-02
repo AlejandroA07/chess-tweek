@@ -57,7 +57,8 @@ class ThinkingPracticeControllerTest {
                 .andExpect(jsonPath("$.positions[1].stage").value("full_routine"))
                 .andExpect(jsonPath("$.positions[1].workedReference").isEmpty())
                 .andExpect(content().string(not(containsString("SECRET"))))
-                .andExpect(content().string(not(containsString("g1f3"))));
+                .andExpect(content().string(not(containsString("g1f3"))))
+                .andExpect(content().string(not(containsString("Nf3"))));
         assertThat(authorizations).hasValue(0);
     }
 
@@ -82,6 +83,8 @@ class ThinkingPracticeControllerTest {
                 .andExpect(jsonPath("$.moveResult").value("checked_answer"))
                 .andExpect(jsonPath("$.kind").value("independent"))
                 .andExpect(jsonPath("$.reference.referenceLine[1]").value("g1f3"))
+                .andExpect(jsonPath("$.reference.referenceLineSan[1]").value("Nf3"))
+                .andExpect(jsonPath("$.moveSan").value("f4"))
                 .andExpect(jsonPath("$.reference.steps.read").value("SECRET read"));
         ThinkingPractice.Response response = practice.response.get();
         assertThat(response.move()).isEqualTo("f2f4");
@@ -199,12 +202,15 @@ class ThinkingPracticeControllerTest {
 
         private static final Reference REFERENCE = new Reference(
                 List.of("e2e4"),
+                List.of("e4"),
                 List.of("e2e4", "g1f3"),
+                List.of("e4", "Nf3"),
                 Map.of(Step.READ, "SECRET read", Step.CHOOSE, "SECRET choose",
                         Step.TEST, "SECRET test", Step.VERIFY, "SECRET verify"),
                 "SECRET summary");
         private static final Reference EXAMPLE = new Reference(
-                List.of("e2e4"), List.of("e2e4"), Map.of(Step.READ, "Shown."), "Shown.");
+                List.of("e2e4"), List.of("e4"), List.of("e2e4"), List.of("e4"),
+                Map.of(Step.READ, "Shown."), "Shown.");
 
         final AtomicInteger calls = new AtomicInteger();
         final AtomicReference<String> account = new AtomicReference<>();
@@ -224,10 +230,10 @@ class ThinkingPracticeControllerTest {
                     List.of(new Theme("threat", "Threat", "Text.")),
                     List.of(
                             new Position("example", "threat", Stage.WORKED_EXAMPLE, source,
-                                    fen, "e2e4", fen, Orientation.WHITE,
+                                    fen, "e2e4", "e4", fen, Orientation.WHITE,
                                     EXAMPLE.steps(), EXAMPLE),
                             new Position("full", "threat", Stage.FULL_ROUTINE, source,
-                                    fen, "e2e4", fen, Orientation.WHITE, Map.of(), null)));
+                                    fen, "e2e4", "e4", fen, Orientation.WHITE, Map.of(), null)));
         }
 
         @Override
@@ -256,7 +262,7 @@ class ThinkingPracticeControllerTest {
             response.set(value);
             return commitOutcome == CommitOutcome.COMMITTED
                     ? new CommitResult(commitOutcome, new Committed(
-                            attemptId, "full", MoveResult.CHECKED_ANSWER,
+                            attemptId, "full", "f2f4", "f4", MoveResult.CHECKED_ANSWER,
                             ExerciseKind.INDEPENDENT, false, REFERENCE))
                     : new CommitResult(commitOutcome, null);
         }

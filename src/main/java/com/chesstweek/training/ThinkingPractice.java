@@ -79,6 +79,7 @@ public interface ThinkingPractice {
             Source source,
             String previousFen,
             String lastMove,
+            String lastMoveSan,
             String fen,
             Orientation orientation,
             Map<Step, String> givenSteps,
@@ -87,9 +88,12 @@ public interface ThinkingPractice {
     /** Provenance: a Lichess database game, and the Lichess puzzle when the position is one. */
     record Source(String kind, String gameId, String puzzleId, int ply) {}
 
+    /** Moves are UCI; each {@code ...San} list names the same moves in standard notation. */
     record Reference(
             List<String> acceptedMoves,
+            List<String> acceptedMovesSan,
             List<String> referenceLine,
+            List<String> referenceLineSan,
             Map<Step, String> steps,
             String summary) {}
 
@@ -149,9 +153,12 @@ public interface ThinkingPractice {
         INVALID
     }
 
+    /** {@code move} and {@code moveSan} are null when the move was Not sure. */
     record Committed(
             long attemptId,
             String positionKey,
+            String move,
+            String moveSan,
             MoveResult moveResult,
             ExerciseKind kind,
             boolean referenceSeenBefore,

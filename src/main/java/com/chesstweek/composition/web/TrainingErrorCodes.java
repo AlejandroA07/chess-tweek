@@ -29,6 +29,10 @@ final class TrainingErrorCodes {
     static final String LADDER_COMPLETE = "ladder_complete";
     static final String PLAYTHROUGH_NOT_FOUND = "playthrough_not_found";
     static final String TOO_MANY_PLAYTHROUGHS = "too_many_playthroughs";
+    static final String PRACTICE_POSITION_NOT_FOUND = "practice_position_not_found";
+    static final String PRACTICE_WRONG_STAGE = "practice_wrong_stage";
+    static final String PRACTICE_REFERENCE_WITHHELD = "practice_reference_withheld";
+    static final String PRACTICE_NOT_COMMITTED = "practice_not_committed";
 
     private TrainingErrorCodes() {}
 }

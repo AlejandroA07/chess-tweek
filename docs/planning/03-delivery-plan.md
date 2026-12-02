@@ -194,6 +194,11 @@ Decisions (2026-12-01, owner delegated: "do what you think is best"), for Part 5
 Deliver three independently reviewed slices, each on its own `feature/<topic>` branch:
 
 1. **Guided Reasoning and the new view.** Add **Training → Thinking Practice**, alongside the existing Grandmaster Thinking Method. Deliver original worked examples, prediction with explanation, response-first feedback, and the choice of full questions, short cues, or no prompts. Reuse the legal board and canonical design. Validate the curated positions and reference lines; save practice separately from existing course progress and Puzzle Training Lists. Owner tries this mode before its experience informs the following slices.
+
+   Owner decisions, 2026-12-02, deliver it as two independently reviewed parts:
+   - **Part 1a, content and service** (`feature/guided-reasoning-core`): 12 curated positions, the four themes (a threat, an opportunity, a tempting unsafe candidate, and an ordinary position without a tactical win) each at the three stages (worked example, partly completed exercise, full routine). The shipped set comes from Lichess CC0 sources: puzzle positions from the Lichess puzzle database and the ordinary positions from Lichess database games, with original explanations and recorded provenance. A test proves every position and reference line legal; each reference line is checked with local Stockfish while authoring. A new migration saves practice responses apart from course progress and both Puzzle Training Lists. The account-scoped API withholds reference answers until a response is committed, with denied-path tests.
+   - **Part 1b, the page** (`feature/guided-reasoning-page`): Training becomes a sub-menu, like Puzzles, with **Grandmaster Thinking Method** and **Thinking Practice**. The page provides the worked example, prediction with explanation, the full routine, the help levels, feedback, Review example, and Try another position.
+   - Adding positions from the owner's own games is a later option and is not part of Part 1.
 2. **Puzzle Loop.** Apply the same routine repeatedly to suitable Own Puzzles, library Puzzles, and ordinary positions, preserving provenance and reference identities. Show the preceding move; accept reasoning and a tentative candidate before the final move; provide supported reference feedback, exploration, and Next position. Repeat the routine after opponent replies in multi-move exercises. Never classify a source Puzzle or move its Training List state through this mode.
 3. **Guided Game.** An untimed game from the starting position, owner colour selection, the same questions before every owner move, and automatic local Stockfish replies. Reuse the shared engine/board capability from Stage 10; hide evaluations and suggestions until commitment, offer review and retry, and handle engine contention/failure without losing the position. Decide playing-strength controls and exact resume storage before this slice.
 
@@ -579,11 +584,11 @@ Acceptance:
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-12-01):**
+**Next immediate action (2026-12-02):**
 
 Where work stopped on 2026-12-01: Stage 10 is complete (Part 5d merged in PR #96 and checked live).
 
-1. Stage 10B, Thinking Practice, in its three-part order (`12-thinking-practice.md`): Guided Reasoning first, then Puzzle Loop, then the untimed Guided Game under Training. Begin by proposing Guided Reasoning's slices to the owner before writing code.
+1. Stage 10B, Thinking Practice, in its three-part order (`12-thinking-practice.md`): Guided Reasoning first, then Puzzle Loop, then the untimed Guided Game under Training. The owner approved Guided Reasoning's two parts on 2026-12-02 (recorded under Stage 10B); begin with Part 1a.
 2. After Stage 10B, Stages 11 to 13 in order.
 3. Owner checks still open from earlier stages:
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.

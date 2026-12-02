@@ -1,0 +1,427 @@
+{
+  "key": "thinking-practice",
+  "version": 1,
+  "title": "Thinking Practice",
+  "attribution": "Positions from the Lichess puzzle database and Lichess database games, both released under CC0. Explanations are original Chess Tweek instruction, checked with local Stockfish while writing them.",
+  "routine": [
+    {
+      "key": "read",
+      "title": "Read",
+      "cue": "What changed? Any check or threat?",
+      "questions": [
+        "What changed after the opponent's move? Am I in check?",
+        "What did the move attack, uncover, stop defending, or make possible?",
+        "What happens if I ignore it? There may be no immediate threat or exploitable error."
+      ]
+    },
+    {
+      "key": "choose",
+      "title": "Choose",
+      "cue": "Which useful move, and why?",
+      "questions": [
+        "What useful move should I consider, and why?",
+        "Answer urgent threats first; consider checks, captures, threats, and improving moves as they fit the position."
+      ]
+    },
+    {
+      "key": "test",
+      "title": "Test",
+      "cue": "Their most dangerous reply?",
+      "questions": [
+        "After my intended move, what is the opponent's most dangerous reply, and how would I answer it?",
+        "If the position is still tactically unsettled, keep going. A candidate is tentative and can be changed."
+      ]
+    },
+    {
+      "key": "verify",
+      "title": "Verify",
+      "cue": "Is it safe? What did I leave undefended?",
+      "questions": [
+        "Is the destination square safe?",
+        "What becomes undefended, and which lines open when my piece moves?",
+        "If I changed my intended move, check again before committing it."
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "key": "threat",
+      "title": "Answer a threat",
+      "description": "The opponent's move creates something you must deal with before your own plans."
+    },
+    {
+      "key": "opportunity",
+      "title": "Use an opportunity",
+      "description": "The opponent's move leaves something loose that a forcing move can win."
+    },
+    {
+      "key": "unsafe-candidate",
+      "title": "Spot the unsafe candidate",
+      "description": "A natural-looking move fails to a reply. Testing and verifying catch it."
+    },
+    {
+      "key": "ordinary",
+      "title": "An ordinary position",
+      "description": "Nothing tactical is happening. Read carefully, then choose a sensible improving move."
+    }
+  ],
+  "positions": [
+    {
+      "key": "threat-worked-example",
+      "theme": "threat",
+      "stage": "worked-example",
+      "source": {
+        "kind": "lichess-game",
+        "gameId": "jFxDFmhs",
+        "ply": 56
+      },
+      "previousFen": "r6r/p1p2kR1/2b1n1p1/1p3p2/4PP2/2PB4/PK5Q/7R b - - 0 28",
+      "lastMove": "f7g7",
+      "acceptedMoves": [
+        "h2g1",
+        "h2g3"
+      ],
+      "referenceLine": [
+        "h2g1",
+        "h8h1",
+        "g1h1",
+        "e6f4"
+      ],
+      "steps": {
+        "read": "Black's king took your rook on g7. Your queen on h2 still faces the rook on h8 along the open h-file. The queen is defended by the rook on h1, but if you ignore it, ...Rxh2 Rxh2 trades your queen for a rook.",
+        "choose": "The queen must move, and the threat comes first. Qg1 leaves the h-file and still guards the rook on h1.",
+        "test": "After Qg1, Black's most dangerous reply is ...Rxh1 Qxh1 and then ...Nxf4, winning a pawn. The position stays roughly level. Qg3 is also playable, but it leaves the h1 rook to be taken and relies on a sharp counterattack with exf5.",
+        "verify": "Qg2 looks natural but fails: ...Nxf4 attacks the queen on g2 and the bishop on d3 together. Qf2 or Qd2 leave the h1 rook undefended against ...Rxh1. g1 is safe, and from there the queen still guards h1."
+      },
+      "summary": "A queen facing an enemy rook on an open file is in danger even when it is defended. Move it to a square that is safe and still guards what it needs to."
+    },
+    {
+      "key": "threat-prediction",
+      "theme": "threat",
+      "stage": "prediction",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "Nl7zS",
+        "gameId": "7AQAmRuO",
+        "ply": 62
+      },
+      "previousFen": "r5k1/1q3ppp/3p1bn1/pBpP2N1/PpP3b1/1P4N1/3Q1PPP/4R1K1 b - - 0 31",
+      "lastMove": "g4d7",
+      "acceptedMoves": [
+        "g5e4",
+        "g3e4"
+      ],
+      "referenceLine": [
+        "g5e4",
+        "f6e5",
+        "h2h4"
+      ],
+      "steps": {
+        "read": "The bishop retreated from g4 to d7 and now attacks your bishop on b5, which the a4 and c4 pawns defend. The bigger danger was already there: ...Bc3, supported by the b4 pawn, would skewer your queen on d2 and the rook on e1 behind it.",
+        "choose": "N5e4 or N3e4 puts a knight where it covers c3 and attacks the bishop on f6. If Black plays ...Bc3 anyway, the knight takes it.",
+        "test": "After N5e4, Black's best is to keep the bishop with ...Be5. There is no fork left, and White is slightly better.",
+        "verify": "e4 is safe: no black piece attacks it. Bxd7 instead is playable but does nothing about ...Bc3. In the game White played Nh5, which allowed ...Bc3."
+      },
+      "summary": "A threat can exist before the opponent's last move. Read what every enemy piece can do next, not only the piece that just moved."
+    },
+    {
+      "key": "threat-full-routine",
+      "theme": "threat",
+      "stage": "full-routine",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "1JCfN",
+        "gameId": "5C6f03pA",
+        "ply": 80
+      },
+      "previousFen": "8/2R1nk1p/1p3pb1/3pq3/1r6/6PB/5Q1P/2R3K1 b - - 3 40",
+      "lastMove": "b4b2",
+      "acceptedMoves": [
+        "f2f4",
+        "c1e1"
+      ],
+      "referenceLine": [
+        "f2f4",
+        "g6d3",
+        "f4e5",
+        "f6e5"
+      ],
+      "steps": {
+        "read": "The rook came to b2 and now attacks your queen on f2 along the second rank. Only the king defends the queen, so if you ignore it, ...Rxf2 Kxf2 wins your queen for a rook.",
+        "choose": "Qf4 moves the queen to safety and offers a queen trade. Re1 is also fine: it attacks the black queen, so ...Rxf2 is answered by Rxe5.",
+        "test": "After Qf4, Black can trade queens or play ...Bd3. White keeps an active rook on c7 and stays slightly better.",
+        "verify": "Qf3 looks safe but fails to ...Qd4+. After Kh1, ...Be4 pins the queen on f3 to the king. Check which lines open toward your king before moving the queen."
+      },
+      "summary": "When your queen is attacked, look at every escape square and ask what checks the opponent gets afterwards."
+    },
+    {
+      "key": "opportunity-worked-example",
+      "theme": "opportunity",
+      "stage": "worked-example",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "Ib3t7",
+        "gameId": "yTHBd3KG",
+        "ply": 24
+      },
+      "previousFen": "r4bnr/2pQ1kpp/p4q2/1p2p3/3p4/8/PPP2PPP/RNB1K2R b KQ - 2 12",
+      "lastMove": "f6e7",
+      "acceptedMoves": [
+        "d7d5"
+      ],
+      "referenceLine": [
+        "d7d5",
+        "e7e6",
+        "d5a8"
+      ],
+      "steps": {
+        "read": "Black blocked your check with the queen on e7, and that queen now attacks your queen on d7, which has no defender. Your queen must move, so look for a queen move that does more. The rook on a8 has no defender, and the king on f7 and that rook sit on two lines that cross at d5.",
+        "choose": "Qd5+ checks the king along the d5-f7 diagonal and attacks the rook on a8 along the long diagonal. A check that also attacks something is the first candidate to look at.",
+        "test": "Black must answer the check first. ...Qe6 blocks, and Qxa8 takes the rook. A king move allows the same capture.",
+        "verify": "d5 is safe: no black piece attacks it. After Qxa8 White has won the rook."
+      },
+      "summary": "An undefended piece and a king that can be checked are the ingredients of a fork. Look for one square that hits both."
+    },
+    {
+      "key": "opportunity-prediction",
+      "theme": "opportunity",
+      "stage": "prediction",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "ZL9Oz",
+        "gameId": "AsV9PJ5l",
+        "ply": 59
+      },
+      "previousFen": "4r1k1/4r1pp/2pp1p1q/np1p4/3P4/PP1R1N1P/1R3PP1/4Q1K1 w - - 0 30",
+      "lastMove": "e1a5",
+      "acceptedMoves": [
+        "h6c1"
+      ],
+      "referenceLine": [
+        "h6c1",
+        "g1h2",
+        "c1b2"
+      ],
+      "steps": {
+        "read": "White's queen left e1 to take your knight on a5. On e1 it guarded the first rank. Now c1 is unguarded, and the rook on b2 has no defender.",
+        "choose": "...Qc1+ checks along the first rank and attacks the rook on b2 at the same time. The diagonal from h6 to c1 is open.",
+        "test": "White must answer the check. After Kh2, ...Qxb2 takes the rook; a block on the first rank also loses a rook. Black wins back more than the knight.",
+        "verify": "c1 is safe: no white piece attacks it. The rooks on e7 and e8 still guard each other and the back rank."
+      },
+      "summary": "When an opponent's piece goes off to capture, ask what it was guarding before it left."
+    },
+    {
+      "key": "opportunity-full-routine",
+      "theme": "opportunity",
+      "stage": "full-routine",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "9kjoP",
+        "gameId": "H5VHqe3E",
+        "ply": 29
+      },
+      "previousFen": "2k2r1r/pbpnqpbp/1p4p1/3Pp3/4P3/2PB1NQ1/PP1N2PP/R4RK1 w - - 6 15",
+      "lastMove": "d3b5",
+      "acceptedMoves": [
+        "e7c5"
+      ],
+      "referenceLine": [
+        "e7c5",
+        "f3d4",
+        "e5d4",
+        "b5d7",
+        "c8d7"
+      ],
+      "steps": {
+        "read": "The bishop moved to b5 and attacks your knight on d7, which the king and queen defend. The bishop on b5 itself has no defender, and the diagonal from c5 to g1 points at the white king.",
+        "choose": "...Qc5+ checks the king on g1 and attacks the loose bishop on b5.",
+        "test": "White's best is to block with Nd4, but ...exd4 wins the knight. If White answers the check another way, ...Qxb5 wins the bishop. Either way Black wins a piece.",
+        "verify": "c5 is safe: no white piece attacks it. Moving the queen leaves d7 defended by the king, so Bxd7+ Kxd7 loses nothing."
+      },
+      "summary": "A piece that moves forward to attack can leave itself undefended. Ask whether your reply can attack it with check."
+    },
+    {
+      "key": "unsafe-candidate-worked-example",
+      "theme": "unsafe-candidate",
+      "stage": "worked-example",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "Ca6Cq",
+        "gameId": "InpDBMtx",
+        "ply": 24
+      },
+      "previousFen": "r1q1kb1r/1p3ppp/p1B1p3/1Q2Nb2/8/6P1/PP1PPP1P/R1B1K2R b KQkq - 0 12",
+      "lastMove": "b7c6",
+      "acceptedMoves": [
+        "b5a4",
+        "b5a5",
+        "b5c4"
+      ],
+      "referenceLine": [
+        "b5a4",
+        "f7f6",
+        "e5c4"
+      ],
+      "steps": {
+        "read": "Black recaptured on c6 with the b-pawn. Your queen on b5 is now attacked by two pawns, on a6 and c6, so it must move.",
+        "choose": "Qxc6+ is the tempting candidate: a capture with check. Qa4 is safer: it pins the c6 pawn to the king on e8. Qa5 and Qc4 are also good.",
+        "test": "Test Qxc6+: Black replies ...Qxc6 Nxc6 Be4, and the bishop attacks both the knight on c6 and the rook on h1. White loses a piece. After Qa4, Black's best is ...f6, driving the knight back.",
+        "verify": "a4 is safe: no black piece attacks it, and the c6 pawn is now pinned to the king. A check is not automatically good: verify what the position looks like after the captures end."
+      },
+      "summary": "Checks and captures deserve to be considered first, then tested to the end of the forcing sequence."
+    },
+    {
+      "key": "unsafe-candidate-prediction",
+      "theme": "unsafe-candidate",
+      "stage": "prediction",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "807ML",
+        "gameId": "JrpQgTy7",
+        "ply": 51
+      },
+      "previousFen": "3rr1k1/3b1ppp/2qp1b2/1pP1p3/1n6/1P2BN2/3N1PPP/2RQR1K1 w - - 0 26",
+      "lastMove": "c5d6",
+      "acceptedMoves": [
+        "c6b7",
+        "c6d5",
+        "c6a8"
+      ],
+      "referenceLine": [
+        "c6b7",
+        "c1c7",
+        "b7d5"
+      ],
+      "steps": {
+        "read": "White captured on d6 with the c-pawn. That opened the c-file, and the rook on c1 now attacks your queen on c6. The new pawn on d6 looks free to take back.",
+        "choose": "The queen must move. ...Qb7, ...Qd5, or ...Qa8 keeps everything safe. ...Qxd6 is the tempting move.",
+        "test": "Test ...Qxd6: Bc5 attacks the queen and blocks its defence of the knight on b4. After the queen moves, Bxb4 wins the knight. After ...Qb7, Rc7 is met by ...Qd5.",
+        "verify": "b7 is safe for now, and no white piece attacks the knight on b4. The question to ask before ...Qxd6: what is my queen defending now, and can a piece step in between?"
+      },
+      "summary": "A pawn that looks free may be bait. Check whether taking it lets a piece interfere with your defences."
+    },
+    {
+      "key": "unsafe-candidate-full-routine",
+      "theme": "unsafe-candidate",
+      "stage": "full-routine",
+      "source": {
+        "kind": "lichess-puzzle",
+        "puzzleId": "6PqL8",
+        "gameId": "I18b5Uha",
+        "ply": 65
+      },
+      "previousFen": "1r3rk1/p7/3Pb2p/p1p1Pp2/3q4/PP1B2P1/3Q1R2/6K1 w - - 0 33",
+      "lastMove": "d2h6",
+      "acceptedMoves": [
+        "f8f7",
+        "e6d5",
+        "e6b3",
+        "b8e8"
+      ],
+      "referenceLine": [
+        "f8f7",
+        "h6e6",
+        "d4d3"
+      ],
+      "steps": {
+        "read": "White's queen took the h6 pawn. It now attacks your bishop on e6, which has no defender, and it threatens Qg6+ against your open king.",
+        "choose": "...Rf7 guards the seventh rank, and if Qxe6 then ...Qxd3 wins the bishop back. Moving the bishop to d5 or b3 or playing ...Rbe8 also holds. ...Qxe5 is the tempting pawn grab.",
+        "test": "Test ...Qxe5: White replies Qg6+, and after ...Qg7, Qxe6+ wins the bishop with check. After ...Rf7, Qxe6 is met by ...Qxd3 and the material is level.",
+        "verify": "Before grabbing a pawn with the queen, check what your queen stops defending and whether your king can be checked."
+      },
+      "summary": "When your king is open, a pawn grab with the queen needs a full check of the opponent's checks."
+    },
+    {
+      "key": "ordinary-worked-example",
+      "theme": "ordinary",
+      "stage": "worked-example",
+      "source": {
+        "kind": "lichess-game",
+        "gameId": "s9uDExk6",
+        "ply": 26
+      },
+      "previousFen": "r3k2r/p2qbppp/2p1bn2/3p2B1/N7/6P1/PPQ1PPBP/R4RK1 b kq - 5 13",
+      "lastMove": "e8g8",
+      "acceptedMoves": [
+        "a1c1",
+        "g5f6",
+        "f1e1",
+        "a1d1"
+      ],
+      "referenceLine": [
+        "a1c1",
+        "f8c8",
+        "f1d1"
+      ],
+      "steps": {
+        "read": "Black castled. The king is on g8 and a rook reached f8. The move attacks nothing and gives no check. If you ignore it, Black has no immediate threat.",
+        "choose": "With no threat to meet and no tactic to play, improve a piece. Rac1 puts a rook on the half-open c-file, behind the queen, where it presses on the c6 pawn.",
+        "test": "Black's most useful reply is ...Rfc8, defending c6. Nothing tactical follows. Bxf6, Rfe1, and Rad1 are equally sensible.",
+        "verify": "c1 is safe, and moving the a1 rook leaves the a2 pawn attacked by nothing. A quiet move still needs a quick safety check."
+      },
+      "summary": "Many positions have no tactic. Saying so is part of reading well; then pick a useful improving move."
+    },
+    {
+      "key": "ordinary-prediction",
+      "theme": "ordinary",
+      "stage": "prediction",
+      "source": {
+        "kind": "lichess-game",
+        "gameId": "s9uDExk6",
+        "ply": 32
+      },
+      "previousFen": "r4rk1/p2q1pp1/2p1bb1p/2Np4/8/6P1/PPQ1PPBP/R2R2K1 b - - 1 16",
+      "lastMove": "d7e7",
+      "acceptedMoves": [
+        "a1c1",
+        "c5e6",
+        "d1e1",
+        "a1b1",
+        "g2f3"
+      ],
+      "referenceLine": [
+        "a1c1",
+        "e6g4",
+        "h2h3"
+      ],
+      "steps": {
+        "read": "The queen moved from d7 to e7 and now attacks your knight on c5. The knight is attacked once and defended once, by the queen on c2, so nothing is lost. The bishop on f6 looks at b2, which the queen also defends.",
+        "choose": "Rac1 adds a second guard behind the queen on the c-file and improves the last undeveloped rook. Nxe6, Re1, Rab1, and Bf3 are all reasonable too.",
+        "test": "After Rac1, Black has nothing forcing. ...Bg4 is met calmly by h3.",
+        "verify": "The knight on c5 stays defended, and the b2 pawn remains guarded by the queen."
+      },
+      "summary": "Counting attackers and defenders often shows there is no threat. Then a developing move is a good answer."
+    },
+    {
+      "key": "ordinary-full-routine",
+      "theme": "ordinary",
+      "stage": "full-routine",
+      "source": {
+        "kind": "lichess-game",
+        "gameId": "5C6f03pA",
+        "ply": 27
+      },
+      "previousFen": "r2q1rk1/1pp3pp/pnn1bb2/4pp2/1P6/P1NPPNP1/1B2QPBP/R4RK1 w - - 2 14",
+      "lastMove": "f1d1",
+      "acceptedMoves": [
+        "d8e7",
+        "d8d7",
+        "d8e8",
+        "g8h8",
+        "d8d6"
+      ],
+      "referenceLine": [
+        "d8e7",
+        "a1b1",
+        "a8d8"
+      ],
+      "steps": {
+        "read": "White's rook moved from f1 to d1. It now stands on the d-file facing your queen on d8, but White's own pawn on d3 blocks the file, so nothing is attacked. If you ignore it, White has no immediate tactic.",
+        "choose": "...Qe7 steps off the d-file and connects your rooks, so one of them can come to d8. ...Qd7, ...Qe8, ...Kh8, and ...Qd6 are just as reasonable.",
+        "test": "After ...Qe7, White's natural reply is Rab1, and ...Rad8 follows. Nothing is hanging, and the position stays level.",
+        "verify": "e7 is safe: no white piece attacks it. The bishop on f6 stays defended by the queen and the rook, and the knight on c6 by the b7 pawn."
+      },
+      "summary": "Notice a piece lining up on your queen's file even when something blocks it, then make a calm, useful move."
+    }
+  ]
+}

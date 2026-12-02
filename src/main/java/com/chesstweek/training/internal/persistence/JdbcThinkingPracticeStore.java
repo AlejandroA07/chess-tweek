@@ -32,7 +32,7 @@ public class JdbcThinkingPracticeStore implements ThinkingPracticeStore {
                 :accountId, :contentVersion, :positionKey, :stage, :helpLevel, 'open', :timestamp
             )
             """;
-    private static final String ATTEMPT = """
+    private static final String ACCOUNT_ATTEMPT = """
             SELECT id, content_version, position_key, stage, state
             FROM training_thinking_attempt
             WHERE id = :attemptId AND account_id = :accountId
@@ -84,28 +84,30 @@ public class JdbcThinkingPracticeStore implements ThinkingPracticeStore {
                   WHERE id = :attemptId AND account_id = :accountId AND state = 'committed'
               )
             """;
-    private static final String VIEWS = """
+    private static final String EXAMPLE_VIEWS = """
             SELECT position_key, views
             FROM training_thinking_example_view
             WHERE account_id = :accountId AND content_version = :contentVersion
             """;
-    private static final String COMMITTED = """
-            SELECT position_key,
-                   COUNT(*) AS committed,
-                   SUM(CASE WHEN exercise_kind = 'independent'
-                             AND move_result = 'checked_answer' THEN 1 ELSE 0 END)
-                       AS independent_checked,
-                   MAX(id) AS last_id
-            FROM training_thinking_attempt
-            WHERE account_id = :accountId
-              AND content_version = :contentVersion
-              AND state = 'committed'
-            GROUP BY position_key
-            """;
-    private static final String LAST = """
-            SELECT move_result, exercise_kind
-            FROM training_thinking_attempt
-            WHERE id = :attemptId AND account_id = :accountId
+    /** Per position: committed count, independent checked answers, and the latest result. */
+    private static final String COMMITTED_PROGRESS = """
+            SELECT counts.position_key, counts.committed, counts.independent_checked,
+                   latest.move_result, latest.exercise_kind
+            FROM (
+                SELECT position_key,
+                       COUNT(*) AS committed,
+                       SUM(CASE WHEN exercise_kind = 'independent'
+                                 AND move_result = 'checked_answer' THEN 1 ELSE 0 END)
+                           AS independent_checked,
+                       MAX(id) AS latest_id
+                FROM training_thinking_attempt
+                WHERE account_id = :accountId
+                  AND content_version = :contentVersion
+                  AND state = 'committed'
+                GROUP BY position_key
+            ) AS counts
+            JOIN training_thinking_attempt AS latest
+                ON latest.id = counts.latest_id AND latest.account_id = :accountId
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -143,7 +145,7 @@ public class JdbcThinkingPracticeStore implements ThinkingPracticeStore {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
                 .addValue("accountId", accountId)
                 .addValue("attemptId", attemptId);
-        List<AttemptRow> rows = jdbc.query(ATTEMPT, parameters, (result, row) -> new AttemptRow(
+        List<AttemptRow> rows = jdbc.query(ACCOUNT_ATTEMPT, parameters, (result, row) -> new AttemptRow(
                 result.getLong("id"),
                 result.getInt("content_version"),
                 result.getString("position_key"),
@@ -221,38 +223,25 @@ public class JdbcThinkingPracticeStore implements ThinkingPracticeStore {
                 .addValue("accountId", accountId)
                 .addValue("contentVersion", contentVersion);
         Map<String, Integer> views = new HashMap<>();
-        jdbc.query(VIEWS, parameters, result -> {
+        jdbc.query(EXAMPLE_VIEWS, parameters, result -> {
             views.put(result.getString("position_key"), result.getInt("views"));
         });
-        // Read the aggregate rows first; each follow-up query runs after the result set closes.
-        List<CommittedRow> committed = jdbc.query(COMMITTED, parameters, (result, row) ->
-                new CommittedRow(
-                        result.getString("position_key"),
-                        result.getInt("committed"),
-                        result.getInt("independent_checked"),
-                        result.getLong("last_id")));
         Map<String, ThinkingPractice.PositionProgress> progress = new HashMap<>();
-        for (CommittedRow row : committed) {
-            MapSqlParameterSource last = new MapSqlParameterSource()
-                    .addValue("accountId", accountId)
-                    .addValue("attemptId", row.lastId());
-            progress.put(row.positionKey(), jdbc.queryForObject(LAST, last, (result, number) ->
-                    new ThinkingPractice.PositionProgress(
-                            views.getOrDefault(row.positionKey(), 0),
-                            row.committed(),
-                            row.independentChecked(),
-                            ThinkingPractice.MoveResult.valueOf(
-                                    result.getString("move_result").toUpperCase(Locale.ROOT)),
-                            ThinkingPractice.ExerciseKind.valueOf(
-                                    result.getString("exercise_kind").toUpperCase(Locale.ROOT)))));
-        }
+        jdbc.query(COMMITTED_PROGRESS, parameters, result -> {
+            String key = result.getString("position_key");
+            progress.put(key, new ThinkingPractice.PositionProgress(
+                    views.getOrDefault(key, 0),
+                    result.getInt("committed"),
+                    result.getInt("independent_checked"),
+                    ThinkingPractice.MoveResult.valueOf(
+                            result.getString("move_result").toUpperCase(Locale.ROOT)),
+                    ThinkingPractice.ExerciseKind.valueOf(
+                            result.getString("exercise_kind").toUpperCase(Locale.ROOT))));
+        });
         views.forEach((key, count) -> progress.putIfAbsent(
                 key, new ThinkingPractice.PositionProgress(count, 0, 0, null, null)));
         return Map.copyOf(progress);
     }
-
-    private record CommittedRow(
-            String positionKey, int committed, int independentChecked, long lastId) {}
 
     private static String lower(Enum<?> value) {
         return value.name().toLowerCase(Locale.ROOT);

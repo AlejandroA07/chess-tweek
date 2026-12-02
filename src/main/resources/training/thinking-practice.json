@@ -88,12 +88,12 @@
         "e6f4"
       ],
       "steps": {
-        "read": "Black recaptured on g7 with the king. That opened the h-file for the rook on h8, which now attacks your queen on h2. The queen is defended by the rook on h1, but if you ignore it, ...Rxh2 Rxh2 trades your queen for a rook.",
+        "read": "Black's king took your rook on g7. Your queen on h2 still faces the rook on h8 along the open h-file. The queen is defended by the rook on h1, but if you ignore it, ...Rxh2 Rxh2 trades your queen for a rook.",
         "choose": "The queen must move, and the threat comes first. Qg1 leaves the h-file and still guards the rook on h1.",
         "test": "After Qg1, Black's most dangerous reply is ...Rxh1 Qxh1 and then ...Nxf4, winning a pawn. The position stays roughly level. Qg3 is also playable, but it leaves the h1 rook to be taken and relies on a sharp counterattack with exf5.",
         "verify": "Qg2 looks natural but fails: ...Nxf4 attacks the queen on g2 and the bishop on d3 together. Qf2 or Qd2 leave the h1 rook undefended against ...Rxh1. g1 is safe, and from there the queen still guards h1."
       },
-      "summary": "A rook arriving on an open file can attack a defended queen. Move the queen to a square that is safe and still guards what it needs to."
+      "summary": "A queen facing an enemy rook on an open file is in danger even when it is defended. Move it to a square that is safe and still guards what it needs to."
     },
     {
       "key": "threat-prediction",
@@ -117,7 +117,7 @@
         "h2h4"
       ],
       "steps": {
-        "read": "The bishop retreated from g4 to d7 and now attacks your bishop on b5, which the a4 and c4 pawns defend. The bigger danger was already there: ...Bc3, supported by the b4 pawn, would attack your queen on d2 and your rook on e1 together.",
+        "read": "The bishop retreated from g4 to d7 and now attacks your bishop on b5, which the a4 and c4 pawns defend. The bigger danger was already there: ...Bc3, supported by the b4 pawn, would skewer your queen on d2 and the rook on e1 behind it.",
         "choose": "N5e4 or N3e4 puts a knight where it covers c3 and attacks the bishop on f6. If Black plays ...Bc3 anyway, the knight takes it.",
         "test": "After N5e4, Black's best is to keep the bishop with ...Be5. There is no fork left, and White is slightly better.",
         "verify": "e4 is safe: no black piece attacks it. Bxd7 instead is playable but does nothing about ...Bc3. In the game White played Nh5, which allowed ...Bc3."
@@ -175,7 +175,7 @@
         "d5a8"
       ],
       "steps": {
-        "read": "Black blocked your check by putting the queen on e7. Nothing of yours is attacked. The rook on a8 has no defender, and the king on f7 and that rook sit on two lines that cross at d5.",
+        "read": "Black blocked your check with the queen on e7, and that queen now attacks your queen on d7, which has no defender. Your queen must move, so look for a queen move that does more. The rook on a8 has no defender, and the king on f7 and that rook sit on two lines that cross at d5.",
         "choose": "Qd5+ checks the king along the d5-f7 diagonal and attacks the rook on a8 along the long diagonal. A check that also attacks something is the first candidate to look at.",
         "test": "Black must answer the check first. ...Qe6 blocks, and Qxa8 takes the rook. A king move allows the same capture.",
         "verify": "d5 is safe: no black piece attacks it. After Qxa8 White has won the rook."
@@ -398,30 +398,30 @@
       "stage": "full-routine",
       "source": {
         "kind": "lichess-game",
-        "gameId": "s9uDExk6",
-        "ply": 37
+        "gameId": "5C6f03pA",
+        "ply": 27
       },
-      "previousFen": "1r3rk1/p3qpp1/2p2b1p/2Np4/6b1/1P4P1/P1Q1PPBP/2RR2K1 w - - 1 19",
-      "lastMove": "d1e1",
+      "previousFen": "r2q1rk1/1pp3pp/pnn1bb2/4pp2/1P6/P1NPPNP1/1B2QPBP/R4RK1 w - - 2 14",
+      "lastMove": "f1d1",
       "acceptedMoves": [
-        "f8e8",
-        "f8d8",
-        "f6g5",
-        "b8b5",
-        "a7a5"
+        "d8e7",
+        "d8d7",
+        "d8e8",
+        "g8h8",
+        "d8d6"
       ],
       "referenceLine": [
-        "f8e8",
-        "e2e3",
-        "e7d6"
+        "d8e7",
+        "a1b1",
+        "a8d8"
       ],
       "steps": {
-        "read": "White's rook moved from d1 to e1. It defends the e2 pawn, which your bishop on g4 and queen on e7 both attack. It threatens nothing. If you ignore it, White has no immediate tactic.",
-        "choose": "...Rfe8 brings the last rook to the e-file. ...Rfd8, ...Bg5, ...Rb5, and ...a5 are just as reasonable.",
-        "test": "After ...Rfe8, White can play e3 or e4. Nothing is hanging, and the position stays level.",
-        "verify": "...Bxe2 looks like it wins a pawn, but e2 is defended twice, by the rook on e1 and the queen on c2. After Rxe2 the bishop is simply lost."
+        "read": "White's rook moved from f1 to d1. It now stands on the d-file facing your queen on d8, but White's own pawn on d3 blocks the file, so nothing is attacked. If you ignore it, White has no immediate tactic.",
+        "choose": "...Qe7 steps off the d-file and connects your rooks, so one of them can come to d8. ...Qd7, ...Qe8, ...Kh8, and ...Qd6 are just as reasonable.",
+        "test": "After ...Qe7, White's natural reply is Rab1, and ...Rad8 follows. Nothing is hanging, and the position stays level.",
+        "verify": "e7 is safe: no white piece attacks it. The bishop on f6 stays defended by the queen and the rook, and the knight on c6 by the b7 pawn."
       },
-      "summary": "In a quiet position, count attackers and defenders before taking anything, then make a useful move."
+      "summary": "Notice a piece lining up on your queen's file even when something blocks it, then make a calm, useful move."
     }
   ]
 }

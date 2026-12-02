@@ -1,6 +1,6 @@
 # Guided Reasoning: content and service (Stage 10B Part 1a)
 
-Scope and acceptance contract: `docs/planning/12-thinking-practice.md`. Owner decisions of 2026-12-02 are recorded under Stage 10B in `docs/planning/03-delivery-plan.md`. This part has no page; Part 1b adds it.
+Scope and acceptance contract: `docs/planning/12-thinking-practice.md`. Owner decisions of 2026-12-02 are recorded under Stage 10B in `docs/planning/03-delivery-plan.md` by the planning PR #98. This part has no page; Part 1b adds it.
 
 ## Content
 
@@ -11,9 +11,9 @@ Scope and acceptance contract: `docs/planning/12-thinking-practice.md`. Owner de
 | Answer a threat | game `jFxDFmhs` | puzzle `Nl7zS` | puzzle `1JCfN` |
 | Use an opportunity | puzzle `Ib3t7` | puzzle `ZL9Oz` | puzzle `9kjoP` |
 | Spot the unsafe candidate | puzzle `Ca6Cq` | puzzle `807ML` | puzzle `6PqL8` |
-| An ordinary position | game `s9uDExk6` | game `s9uDExk6` | game `s9uDExk6` |
+| An ordinary position | game `s9uDExk6` | game `s9uDExk6` | game `5C6f03pA` |
 
-- **Sources.** All positions come from Lichess CC0 data: puzzle positions from the Lichess puzzle database (2026-11-01 snapshot in the owner's corpus), and the ordinary positions from a Lichess database game. Threat and unsafe-candidate positions are mostly the position *before* a puzzle's setup move, where the player who erred faced the decision. Each position records its game ID, its ply, and its puzzle ID when it has one. No player names are stored.
+- **Sources.** All positions come from Lichess CC0 data: puzzle positions from the Lichess puzzle database (2026-11-01 snapshot in the owner's corpus), and the ordinary positions from Lichess database games. The ordinary full routine comes from a different game than its worked example and prediction, so the independent check is a new position. Threat and unsafe-candidate positions are mostly the position *before* a puzzle's setup move, where the player who erred faced the decision. Each position records its game ID, its ply, and its puzzle ID when it has one. No player names are stored.
 - **The opponent's last move.** Every position is stored as the previous position plus the opponent's last move, taken from the source game, so the Read step always has a real move to read. The loader derives the practice position by playing that move.
 - **Checked answers.** `acceptedMoves` lists the board answers that local Stockfish 19 rated within 90 centipawns of its best move (most within 50; the widest is Re1 in `threat-full-routine`, which keeps the position level), at depth 16 with one thread, using the multi-line output. Each reference line starts with an accepted move. A move outside the list is reported as "not among the checked answers", never as wrong: a stored engine line does not establish every acceptable move.
 - **Explanations** are original, and each claim was compared with a Stockfish line while writing. Any wording that a line did not support was rewritten or removed.

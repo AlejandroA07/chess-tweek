@@ -103,8 +103,13 @@ public final class ThinkingPracticeContentLoader {
             }
             Map<ThinkingPractice.Step, String> steps = steps(position.steps(), position.key());
             requireText(position.summary(), 1, 300, "summary");
-            ThinkingPractice.Reference reference =
-                    new ThinkingPractice.Reference(accepted, line, steps, position.summary());
+            ThinkingPractice.Reference reference = new ThinkingPractice.Reference(
+                    accepted,
+                    accepted.stream().map(move -> san(fen, move)).toList(),
+                    line,
+                    sanLine(fen, line),
+                    steps,
+                    position.summary());
             Map<ThinkingPractice.Step, String> given = switch (stage) {
                 case WORKED_EXAMPLE -> steps;
                 case PREDICTION -> Map.of(
@@ -118,6 +123,7 @@ public final class ThinkingPracticeContentLoader {
                     source,
                     position.previousFen(),
                     position.lastMove(),
+                    san(position.previousFen(), position.lastMove()),
                     fen,
                     orientation(fen),
                     given,
@@ -225,6 +231,26 @@ public final class ThinkingPracticeContentLoader {
         } catch (RuntimeException exception) {
             throw new IllegalStateException("Reference line is illegal: " + key, exception);
         }
+    }
+
+    /** The standard notation of a legal UCI move in {@code fen}. */
+    static String san(String fen, String uci) {
+        return sanLine(fen, List.of(uci)).getFirst();
+    }
+
+    /** The standard notation of a legal UCI line played from {@code fen}. */
+    static List<String> sanLine(String fen, List<String> moves) {
+        ChessGame game = new ChessGame(fen);
+        List<String> sans = new ArrayList<>();
+        for (String uci : moves) {
+            Move move = game.getMove(NotationType.UCI, uci);
+            if (move == null || !game.isLegalMove(move)) {
+                throw new IllegalStateException("Move is illegal: " + uci);
+            }
+            sans.add(game.getNotation(NotationType.SAN, move));
+            game.playMove(move);
+        }
+        return List.copyOf(sans);
     }
 
     /** Whether {@code move} is a legal UCI move in {@code fen}. */

@@ -108,8 +108,11 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Explore course' }))
 
     await waitFor(() => expect(window.location.hash).toBe('#/training'))
+    // Training is the current section; the course is the current page inside it.
     await waitFor(() => expect(screen.getByRole('link', { name: 'Training' }))
-      .toHaveAttribute('aria-current', 'page'))
+      .toHaveAttribute('aria-current', 'true'))
+    expect(within(screen.getByRole('list', { name: 'Training' }))
+      .getByRole('link', { name: 'Grandmaster Thinking Method' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('heading', { name: 'Five questions before you commit' }))
       .toBeInTheDocument()
     expect(screen.getByText('Course material remains available.')).toBeInTheDocument()
@@ -822,6 +825,29 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Puzzles' })).not.toBeInTheDocument())
+  })
+
+  it('expands Training into the guided course and Thinking Practice', async () => {
+    render(<App />)
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Training' }))
+    const sections = await screen.findByRole('list', { name: 'Training' })
+    expect(screen.getByRole('link', { name: 'Training' })).toHaveAttribute('aria-current', 'true')
+    expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
+      .toHaveAttribute('aria-current', 'page')
+    const practice = within(sections).getByRole('link', { name: 'Thinking Practice' })
+    expect(practice).toHaveAttribute('href', '#/training/thinking')
+
+    fireEvent.click(practice)
+    expect(await screen.findByRole('link', { name: 'Open Guided Reasoning' })).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Training' }))
+      .getByRole('link', { name: 'Thinking Practice' })).toHaveAttribute('aria-current', 'page'))
+    expect(within(screen.getByRole('list', { name: 'Training' }))
+      .getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+
+    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument())
   })
 
   it('toggles compact navigation and closes it after choosing a destination', async () => {

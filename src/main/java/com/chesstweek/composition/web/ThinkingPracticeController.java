@@ -309,6 +309,7 @@ public final class ThinkingPracticeController {
                                         position.source().ply()),
                                 position.previousFen(),
                                 position.lastMove(),
+                                position.lastMoveSan(),
                                 position.fen(),
                                 lower(position.orientation()),
                                 steps(position.givenSteps()),
@@ -333,6 +334,8 @@ public final class ThinkingPracticeController {
         return new CommitResponse(
                 committed.attemptId(),
                 committed.positionKey(),
+                committed.move(),
+                committed.moveSan(),
                 lower(committed.moveResult()),
                 lower(committed.kind()),
                 committed.referenceSeenBefore(),
@@ -342,7 +345,9 @@ public final class ThinkingPracticeController {
     private static ReferenceResponse reference(ThinkingPractice.Reference reference) {
         return new ReferenceResponse(
                 reference.acceptedMoves(),
+                reference.acceptedMovesSan(),
                 reference.referenceLine(),
+                reference.referenceLineSan(),
                 steps(reference.steps()),
                 reference.summary());
     }
@@ -397,6 +402,7 @@ public final class ThinkingPracticeController {
             SourceResponse source,
             String previousFen,
             String lastMove,
+            String lastMoveSan,
             String fen,
             String orientation,
             Map<String, String> givenSteps,
@@ -406,7 +412,9 @@ public final class ThinkingPracticeController {
 
     public record ReferenceResponse(
             List<String> acceptedMoves,
+            List<String> acceptedMovesSan,
             List<String> referenceLine,
+            List<String> referenceLineSan,
             Map<String, String> steps,
             String summary) {}
 
@@ -432,6 +440,8 @@ public final class ThinkingPracticeController {
     public record CommitResponse(
             long attemptId,
             String positionKey,
+            String move,
+            String moveSan,
             String moveResult,
             String kind,
             boolean referenceSeenBefore,

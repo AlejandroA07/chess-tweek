@@ -13,6 +13,7 @@ import { OpeningStudy } from './OpeningStudy'
 import { Openings } from './Openings'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
 import { TrainingCourse } from './TrainingCourse'
+import { THINKING_HOME, ThinkingPractice, thinkingRoute } from './ThinkingPractice'
 import { TrainingShortcut } from './TrainingShortcut'
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
@@ -110,10 +111,17 @@ const navigation: Route[] = [
   },
 ]
 
+/** The Training sub-menu: the guided course and Thinking Practice. */
+const TRAINING_SECTIONS: { label: string; href: string }[] = [
+  { label: 'Grandmaster Thinking Method', href: '#/training' },
+  { label: 'Thinking Practice', href: THINKING_HOME },
+]
+
 export function App() {
   const [route, setRoute] = useState(currentRoute)
   const [reviewGame, setReviewGame] = useState(currentReviewGame)
   const [trainingLesson, setTrainingLesson] = useState(currentTrainingLesson)
+  const [thinkingView, setThinkingView] = useState(currentThinkingRoute)
   const [puzzleView, setPuzzleView] = useState(currentPuzzleRoute)
   const [explorerView, setExplorerView] = useState(currentExplorerRoute)
   const [studyView, setStudyView] = useState(currentStudyRoute)
@@ -161,6 +169,7 @@ export function App() {
       setRoute(currentRoute())
       setReviewGame(currentReviewGame())
       setTrainingLesson(currentTrainingLesson())
+      setThinkingView(currentThinkingRoute())
       setPuzzleView(currentPuzzleRoute())
       setExplorerView(currentExplorerRoute())
       setStudyView(currentStudyRoute())
@@ -247,14 +256,36 @@ export function App() {
                   className={styles.navLink}
                   href={item.href}
                   aria-current={item.href === route.href
-                    ? puzzleView !== null && item.href === '#/puzzles' ? 'true' : 'page'
+                    ? (puzzleView !== null && item.href === '#/puzzles') || item.href === '#/training'
+                      ? 'true'
+                      : 'page'
                     : undefined}
-                  aria-expanded={item.href === '#/puzzles' ? puzzleView !== null : undefined}
+                  aria-expanded={item.href === '#/puzzles'
+                    ? puzzleView !== null
+                    : item.href === '#/training' ? route.href === '#/training' : undefined}
                   onClick={() => setNavigationOpen(false)}
                 >
                   <NavIcon name={item.icon} />
                   <span>{item.label}</span>
                 </a>
+                {item.href === '#/training' && route.href === '#/training' && (
+                  <ul className={styles.subNavigation} aria-label="Training">
+                    {TRAINING_SECTIONS.map((section) => (
+                      <li key={section.label}>
+                        <a
+                          className={styles.subNavLink}
+                          href={section.href}
+                          aria-current={(section.href === THINKING_HOME) === (thinkingView !== null)
+                            ? 'page'
+                            : undefined}
+                          onClick={() => setNavigationOpen(false)}
+                        >
+                          {section.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {item.href === '#/puzzles' && puzzleView !== null && (
                   <ul className={styles.subNavigation} aria-label="Puzzles">
                     {PUZZLE_SECTIONS.map((section) => (
@@ -303,7 +334,7 @@ export function App() {
         <main className={styles.workspace}>
           <div
             className={styles.workspaceStack}
-            data-wide={reviewGame !== null || trainingLesson !== null || puzzleView !== null || explorerView !== null || studyView !== null}
+            data-wide={reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
@@ -341,6 +372,13 @@ export function App() {
                 key={`${session.account.id}:${gameKey(reviewGame)}:${reviewGame.ply ?? ''}`}
                 game={reviewGame}
                 initialPly={reviewGame.ply}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
+            ) : thinkingView !== null ? (
+              <ThinkingPractice
+                key={session.kind === 'connected' ? session.account.id : session.kind}
+                connectionState={session.kind}
+                route={thinkingView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : route.href === '#/training' ? (
@@ -570,7 +608,7 @@ function readCallbackNotice(): CallbackNotice | null {
 function currentRoute() {
   const hash = window.location.hash || '#/dashboard'
   if (currentReviewGame() !== null) return navigation.find((item) => item.href === '#/games') ?? navigation[0]
-  if (currentTrainingLesson() !== null || hash === '#/training') {
+  if (currentTrainingLesson() !== null || currentThinkingRoute() !== null || hash === '#/training') {
     return navigation.find((item) => item.href === '#/training') ?? navigation[0]
   }
   if (currentPuzzleRoute() !== null) {
@@ -614,6 +652,11 @@ function currentStudyRoute() {
 /** The Puzzles dashboard or player route, or null for any other route. */
 function currentPuzzleRoute() {
   return puzzleRoute(window.location.hash)
+}
+
+/** The Thinking Practice route, or null for any other route. */
+function currentThinkingRoute() {
+  return thinkingRoute(window.location.hash)
 }
 
 /** The lesson key of a `#/training/lessons/{key}` link, or null for the course dashboard. */

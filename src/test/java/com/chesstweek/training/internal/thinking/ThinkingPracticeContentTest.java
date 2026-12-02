@@ -84,6 +84,13 @@ class ThinkingPracticeContentTest {
             assertThat(position.orientation().name().substring(0, 1).toLowerCase())
                     .isEqualTo(position.fen().split(" ")[1]);
         }
+        // Standard notation is derived from the same moves.
+        ThinkingPractice.Position threat = CONTENT.position("threat-worked-example").orElseThrow();
+        assertThat(threat.lastMoveSan()).isEqualTo("Kxg7");
+        assertThat(CONTENT.reference("threat-worked-example").acceptedMovesSan())
+                .containsExactly("Qg1", "Qg3");
+        assertThat(CONTENT.reference("opportunity-worked-example").referenceLineSan())
+                .containsExactly("Qd5+", "Qe6", "Qxa8");
         // The position after the opponent's move is derived, not copied.
         assertThat(CONTENT.position("threat-worked-example").orElseThrow().fen())
                 .startsWith("r6r/p1p3k1/2b1n1p1/1p3p2/4PP2/2PB4/PK5Q/7R w");

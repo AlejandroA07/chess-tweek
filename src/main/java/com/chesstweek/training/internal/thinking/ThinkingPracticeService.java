@@ -129,8 +129,16 @@ public class ThinkingPracticeService implements ThinkingPractice {
         if (!committed) {
             return new CommitResult(CommitOutcome.FINISHED, null);
         }
+        String move = response.moveNotSure() ? null : response.move();
         return new CommitResult(CommitOutcome.COMMITTED, new Committed(
-                attemptId, position.key(), moveResult, kind, seenBefore, reference));
+                attemptId,
+                position.key(),
+                move,
+                move == null ? null : ThinkingPracticeContentLoader.san(position.fen(), move),
+                moveResult,
+                kind,
+                seenBefore,
+                reference));
     }
 
     @Override

@@ -7,7 +7,10 @@ const FEN = 'r3k3/8/8/8/8/8/8/3QK3 w - - 2 30'
 const PREVIOUS = 'r3k3/r7/8/8/8/8/8/3QK3 b - - 1 29'
 
 describe('ThinkingPractice', () => {
-  beforeEach(() => window.localStorage.clear())
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+  })
   afterEach(() => vi.unstubAllGlobals())
 
   it('parses only its own routes', () => {
@@ -162,6 +165,80 @@ describe('ThinkingPractice', () => {
     expect(requests).toContain(`POST ${BASE}/positions/threat-prediction/attempts {"helpLevel":"cues"}`)
     expect(screen.getByRole('link', { name: 'Review example' }))
       .toHaveAttribute('href', '#/training/thinking/guided/threat-worked-example')
+  })
+
+  it('keeps a draft across a remount and reuses the started attempt when saving is retried', async () => {
+    const requests: string[] = []
+    let failSubmit = true
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input.toString()
+      requests.push(`${init?.method ?? 'GET'} ${url}`)
+      if (url === BASE) return response(catalog())
+      if (url.endsWith('/progress')) return response({ contentVersion: 1, positions: {} })
+      if (url.endsWith('/attempts')) return response({ attemptId: 41 }, 201)
+      if (url.endsWith('/attempts/41/response')) {
+        if (failSubmit) return response({ error: 'training_unavailable' }, 503)
+        return response({
+          attemptId: 41, positionKey: 'x', move: null, moveSan: null, moveResult: 'not_sure',
+          kind: 'assisted', referenceSeenBefore: false, reference: secretReference(),
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    const view = (
+      <ThinkingPractice
+        connectionState="connected"
+        route={{ kind: 'position', key: 'threat-prediction' }}
+        onSessionFailure={vi.fn()}
+      />
+    )
+    const first = render(view)
+    fireEvent.change(await screen.findByLabelText('Your reasoning'), { target: { value: 'Kept.' } })
+    fireEvent.click(screen.getByLabelText('Not sure of a move'))
+    first.unmount()
+
+    render(view)
+    expect(await screen.findByLabelText('Your reasoning')).toHaveValue('Kept.')
+    expect(screen.getByLabelText('Not sure of a move')).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Commit answer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your draft is kept')
+
+    failSubmit = false
+    fireEvent.click(screen.getByRole('button', { name: 'Commit answer' }))
+    expect(await screen.findByRole('heading', { name: 'Your answer is saved' })).toBeInTheDocument()
+    expect(requests.filter((request) => request.endsWith('/attempts'))).toHaveLength(1)
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it('asks for Verify again when the move changes after it, before committing', async () => {
+    vi.stubGlobal('fetch', fetchFor([]))
+    render(
+      <ThinkingPractice
+        connectionState="connected"
+        route={{ kind: 'position', key: 'threat-full-routine' }}
+        onSessionFailure={vi.fn()}
+      />,
+    )
+    for (const title of ['Read', 'Choose', 'Test']) {
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+      fireEvent.click(screen.getByLabelText('Not sure'))
+      if (title === 'Choose') {
+        fireEvent.click(screen.getByRole('button', { name: 'd1, white queen' }))
+        fireEvent.click(screen.getByRole('button', { name: 'd5, empty' }))
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    }
+    expect(await screen.findByRole('heading', { name: 'Verify' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Your reasoning'), { target: { value: 'd5 is safe.' } })
+    expect(screen.getByRole('button', { name: 'Commit answer' })).toBeEnabled()
+
+    // The move controls stay available on Verify; changing the move needs a recheck.
+    fireEvent.click(screen.getByRole('button', { name: 'd1, white queen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'd4, empty' }))
+    expect(screen.getByRole('button', { name: 'Commit answer' })).toBeDisabled()
+    expect(screen.getByText('Check Verify again for your new move before committing.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'I checked Verify again' }))
+    expect(screen.getByRole('button', { name: 'Commit answer' })).toBeEnabled()
   })
 
   it('keeps the draft when saving fails and hands session loss to the shell', async () => {

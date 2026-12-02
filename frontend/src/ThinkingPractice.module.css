@@ -293,6 +293,14 @@
   resize: vertical;
 }
 
+.helpControl select:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible,
+.check input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .check {
   display: inline-flex;
   align-items: center;
@@ -353,6 +361,11 @@
 .warning {
   border-color: var(--color-warning);
   color: var(--color-warning) !important;
+}
+
+.warning p {
+  margin: 0 0 var(--space-2);
+  color: var(--color-warning);
 }
 
 .error {

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractiveChessBoard } from './ChessBoard'
 import styles from './ThinkingPractice.module.css'
 import {
-  commitResponse,
   HELP_LABELS,
   HELP_ORDER,
   loadCatalog,
@@ -12,7 +11,9 @@ import {
   recordExampleView,
   saveSelfAssessment,
   STAGE_LABELS,
+  startAttempt,
   STEPS,
+  submitResponse,
   type Answer,
   type Catalog,
   type Committed,
@@ -36,6 +37,7 @@ export type ThinkingRoute =
 export const THINKING_HOME = '#/training/thinking'
 const GUIDED = '#/training/thinking/guided'
 const HELP_STORAGE_KEY = 'chess-tweek.thinking-practice.help'
+const DRAFT_STORAGE_PREFIX = 'chess-tweek.thinking-practice.draft.'
 
 /** The Thinking Practice route for a hash, or null when the hash is not one. */
 export function thinkingRoute(hash: string): ThinkingRoute | null {
@@ -282,10 +284,15 @@ function PositionView({
   const index = catalog.positions.indexOf(position)
   const next = catalog.positions[(index + 1) % catalog.positions.length]
 
+  // One reading is one view, even when a development double render runs the effect twice.
+  const viewRecorded = useRef(false)
   useEffect(() => {
-    if (!connected || position.stage !== 'worked_example') return
-    recordExampleView(position.key).catch((error: unknown) => reportSessionFailure(error, onSessionFailure))
-  }, [connected, position.key, position.stage, onSessionFailure])
+    if (!connected || position.stage !== 'worked_example' || viewRecorded.current) return
+    viewRecorded.current = true
+    recordExampleView(position.key)
+      .then(() => onAnswered())
+      .catch((error: unknown) => reportSessionFailure(error, onSessionFailure))
+  }, [connected, position.key, position.stage, onAnswered, onSessionFailure])
 
   return (
     <div className={styles.page}>
@@ -295,6 +302,13 @@ function PositionView({
         <h2>{STAGE_LABELS[position.stage]}</h2>
         <PositionFacts position={position} />
       </header>
+      {!connected && (
+        <p className={styles.notice} role="status">
+          {position.stage === 'worked_example'
+            ? 'You are not connected to Lichess, so this reading is not counted.'
+            : 'You can work through the routine now. Committing your answer and seeing the reference require a Lichess connection; your draft is kept.'}
+        </p>
+      )}
       {position.stage === 'worked_example' && position.workedReference !== null ? (
         <WorkedExample
           catalog={catalog}
@@ -377,7 +391,7 @@ function WorkedExample({
         <ReferenceMoves position={position} reference={reference} />
         <p className={styles.summary}>{reference.summary}</p>
         <div className={styles.actions}>
-          <a className={styles.primaryLink} href={nextHref}>Try the next position</a>
+          <a className={styles.primaryLink} href={nextHref}>Try another position</a>
         </div>
       </section>
     </div>
@@ -455,18 +469,23 @@ function Response({
   onSessionFailure: SessionFailure
 }) {
   const steps: Step[] = position.stage === 'prediction' ? ['choose'] : [...STEPS]
+  const [draft] = useState(() => readDraft(position.key, steps.length))
   const [phase, setPhase] = useState<Phase>({ kind: 'answering' })
-  const [stepIndex, setStepIndex] = useState(0)
-  const [answers, setAnswers] = useState<Partial<Record<Step, Answer>>>({})
-  const [candidate, setCandidate] = useState<string | null>(null)
-  const [moveNotSure, setMoveNotSure] = useState(false)
-  const [verifiedMove, setVerifiedMove] = useState<string | null | undefined>(undefined)
+  const [stepIndex, setStepIndex] = useState(draft?.stepIndex ?? 0)
+  const [answers, setAnswers] = useState<Partial<Record<Step, Answer>>>(draft?.answers ?? {})
+  const [candidate, setCandidate] = useState<string | null>(draft?.candidate ?? null)
+  const [moveNotSure, setMoveNotSure] = useState(draft?.moveNotSure ?? false)
+  const [verifiedMove, setVerifiedMove] = useState<string | null | undefined>(draft?.verifiedMove)
   const [helpLevel, setHelpLevel] = useState<HelpLevel>(storedHelpLevel)
-  const [mostHelp, setMostHelp] = useState<HelpLevel>(storedHelpLevel)
+  const [mostHelp, setMostHelp] = useState<HelpLevel>(() => draft?.mostHelp ?? storedHelpLevel())
   const [error, setError] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [loadingReference, setLoadingReference] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const reviewHeadingRef = useRef<HTMLHeadingElement>(null)
   const focusStep = useRef(false)
+  // A started attempt is reused when saving fails and is retried with the same help.
+  const pendingAttempt = useRef<{ id: number; help: HelpLevel } | null>(null)
 
   const step = steps[stepIndex]
   const routineStep = catalog.routine.find((candidateStep) => candidateStep.key === step)!
@@ -504,24 +523,46 @@ function Response({
     focusStep.current = true
   }
 
-  // Moving between steps puts focus on the new step's heading.
+  // Moving between steps, or starting again, puts focus on the step heading; the reference
+  // view takes focus when it opens.
   useEffect(() => {
+    if (phase.kind === 'reviewing') {
+      reviewHeadingRef.current?.focus()
+      return
+    }
     if (!focusStep.current) return
     focusStep.current = false
     headingRef.current?.focus()
-  }, [stepIndex])
+  }, [stepIndex, phase.kind])
+
+  // Drafts survive leaving the page or a reconnect, until the answer is committed.
+  useEffect(() => {
+    if (phase.kind !== 'answering') return
+    writeDraft(position.key, { stepIndex, answers, candidate, moveNotSure, verifiedMove, mostHelp })
+  }, [position.key, phase.kind, stepIndex, answers, candidate, moveNotSure, verifiedMove, mostHelp])
 
   const commit = async () => {
     if (!allAnswered || !moveChosen) return
     setPhase({ kind: 'committing' })
     setError(null)
     try {
-      const committed = await commitResponse(position.key, mostHelp, pick(answers, steps), moveNotSure ? null : candidate)
+      let attempt = pendingAttempt.current
+      if (attempt === null || attempt.help !== mostHelp) {
+        attempt = { id: await startAttempt(position.key, mostHelp), help: mostHelp }
+        pendingAttempt.current = attempt
+      }
+      const committed = await submitResponse(attempt.id, pick(answers, steps), moveNotSure ? null : candidate)
+      pendingAttempt.current = null
+      clearDraft(position.key)
       setPhase({ kind: 'committed', committed })
       setAnnouncement(resultSentence(committed))
       void onAnswered()
     } catch (failure) {
       setPhase({ kind: 'answering' })
+      // A finished or replaced attempt cannot be reused; the next try starts a new one.
+      if (failure instanceof PracticeRequestError && failure.code === 'attempt_finished') {
+        pendingAttempt.current = null
+      }
       if (reportSessionFailure(failure, onSessionFailure)) return
       setError(failure instanceof PracticeRequestError && failure.code === 'illegal_move'
         ? 'That move is not legal in this position. Choose another move.'
@@ -530,12 +571,17 @@ function Response({
   }
 
   const showReference = async () => {
+    if (loadingReference) return
+    setLoadingReference(true)
     setError(null)
     try {
       setPhase({ kind: 'reviewing', reference: await loadReference(position.key) })
+      setAnnouncement('Reference shown.')
     } catch (failure) {
       if (reportSessionFailure(failure, onSessionFailure)) return
       setError('The reference could not be loaded. Try again.')
+    } finally {
+      setLoadingReference(false)
     }
   }
 
@@ -548,7 +594,10 @@ function Response({
     setVerifiedMove(undefined)
     setMostHelp(helpLevel)
     setError(null)
+    pendingAttempt.current = null
+    clearDraft(position.key)
     setAnnouncement('A new answer started. Your earlier answers stay saved.')
+    focusStep.current = true
   }
 
   const reference = phase.kind === 'committed' ? phase.committed.reference
@@ -584,8 +633,13 @@ function Response({
                   You have answered this position before. A new answer counts as assisted
                   practice, because you have seen the reference.
                 </p>
-                <button className={styles.textButton} type="button" onClick={() => void showReference()}>
-                  Show reference
+                <button
+                  className={styles.textButton}
+                  type="button"
+                  disabled={!connected || loadingReference}
+                  onClick={() => void showReference()}
+                >
+                  {loadingReference ? 'Loading…' : 'Show reference'}
                 </button>
               </div>
             )}
@@ -628,7 +682,7 @@ function Response({
               />
               Not sure
             </label>
-            {(step === 'choose' || lastStep) && (
+            {step !== 'read' && (
               <MoveChoice
                 candidate={candidate}
                 notSure={moveNotSure}
@@ -640,9 +694,16 @@ function Response({
               />
             )}
             {moveChangedAfterVerify && lastStep && (
-              <p className={styles.warning} role="status">
-                Your move changed after you verified it. Check Verify again before committing.
-              </p>
+              <div className={styles.warning} role="status">
+                <p>Your move changed after you verified it. Check Verify again before committing.</p>
+                <button
+                  className={styles.textButton}
+                  type="button"
+                  onClick={() => setVerifiedMove(moveNotSure ? null : candidate)}
+                >
+                  I checked Verify again
+                </button>
+              </div>
             )}
             {error !== null && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.actions}>
@@ -664,14 +725,17 @@ function Response({
                 <button
                   className={styles.primaryButton}
                   type="button"
-                  disabled={!connected || !allAnswered || !moveChosen || phase.kind === 'committing'}
+                  disabled={!connected || !allAnswered || !moveChosen || moveChangedAfterVerify ||
+                    phase.kind === 'committing'}
                   onClick={() => void commit()}
                 >
                   {phase.kind === 'committing' ? 'Saving…' : 'Commit answer'}
                 </button>
               )}
             </div>
-            <p className={styles.reason}>{commitReason(connected, stepAnswered, allAnswered, moveChosen, lastStep)}</p>
+            <p className={styles.reason}>
+              {commitReason({ connected, stepAnswered, allAnswered, moveChosen, lastStep, moveChangedAfterVerify })}
+            </p>
           </section>
         )}
         {phase.kind === 'committed' && (
@@ -688,13 +752,14 @@ function Response({
         )}
         {phase.kind === 'reviewing' && (
           <section className={styles.panel} data-state="teaching" aria-labelledby="review-title">
-            <h3 id="review-title">Reference</h3>
+            <h3 id="review-title" ref={reviewHeadingRef} tabIndex={-1}>Reference</h3>
             <ReferenceSteps routine={catalog.routine} steps={phase.reference.steps} />
             <ReferenceMoves position={position} reference={phase.reference} />
             <p className={styles.summary}>{phase.reference.summary}</p>
             <div className={styles.actions}>
               <button className={styles.primaryButton} type="button" onClick={answerAgain}>Answer again</button>
               <a className={styles.secondaryLink} href={nextHref}>Try another position</a>
+              {exampleHref !== null && <a className={styles.secondaryLink} href={exampleHref}>Review example</a>}
             </div>
           </section>
         )}
@@ -880,19 +945,90 @@ function resultSentence(committed: Committed) {
   return `${committed.moveSan} is not among the checked answers. That does not make it wrong; compare it with the reference.`
 }
 
-function commitReason(
-  connected: boolean,
-  stepAnswered: boolean,
-  allAnswered: boolean,
-  moveChosen: boolean,
-  lastStep: boolean,
-) {
+function commitReason({
+  connected,
+  stepAnswered,
+  allAnswered,
+  moveChosen,
+  lastStep,
+  moveChangedAfterVerify,
+}: {
+  connected: boolean
+  stepAnswered: boolean
+  allAnswered: boolean
+  moveChosen: boolean
+  lastStep: boolean
+  moveChangedAfterVerify: boolean
+}) {
   if (!stepAnswered) return 'Write your reasoning or choose Not sure to continue.'
   if (!lastStep) return ''
   if (!allAnswered) return 'Answer every step, or choose Not sure, before committing.'
   if (!moveChosen) return 'Play your move on the board, or choose Not sure of a move, before committing.'
+  if (moveChangedAfterVerify) return 'Check Verify again for your new move before committing.'
   if (!connected) return 'Connect Lichess to save your answer and see the reference.'
   return 'The reference appears after you commit.'
+}
+
+type Draft = {
+  stepIndex: number
+  answers: Partial<Record<Step, Answer>>
+  candidate: string | null
+  moveNotSure: boolean
+  verifiedMove: string | null | undefined
+  mostHelp: HelpLevel
+}
+
+/** A saved draft for this position, or null when there is none or it is unreadable. */
+function readDraft(positionKey: string, stepCount: number): Draft | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_PREFIX + positionKey)
+    if (raw === null) return null
+    const value: unknown = JSON.parse(raw)
+    if (typeof value !== 'object' || value === null) return null
+    const draft = value as Record<string, unknown>
+    const answers: Partial<Record<Step, Answer>> = {}
+    if (typeof draft.answers === 'object' && draft.answers !== null) {
+      for (const step of STEPS) {
+        const answer = (draft.answers as Record<string, unknown>)[step]
+        if (typeof answer === 'object' && answer !== null) {
+          const { text, notSure } = answer as Record<string, unknown>
+          if (typeof text === 'string' && text.length <= 1000 && typeof notSure === 'boolean') {
+            answers[step] = { text, notSure }
+          }
+        }
+      }
+    }
+    const isMove = (move: unknown): move is string =>
+      typeof move === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)
+    return {
+      stepIndex: Number.isInteger(draft.stepIndex) && (draft.stepIndex as number) >= 0 &&
+        (draft.stepIndex as number) < stepCount ? draft.stepIndex as number : 0,
+      answers,
+      candidate: isMove(draft.candidate) ? draft.candidate : null,
+      moveNotSure: draft.moveNotSure === true,
+      verifiedMove: isMove(draft.verifiedMove) ? draft.verifiedMove
+        : draft.verifiedMove === null ? null : undefined,
+      mostHelp: draft.mostHelp === 'cues' || draft.mostHelp === 'none' ? draft.mostHelp : 'full',
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeDraft(positionKey: string, draft: Draft) {
+  try {
+    window.sessionStorage.setItem(DRAFT_STORAGE_PREFIX + positionKey, JSON.stringify(draft))
+  } catch {
+    // Storage is optional; the draft still lives in this page.
+  }
+}
+
+function clearDraft(positionKey: string) {
+  try {
+    window.sessionStorage.removeItem(DRAFT_STORAGE_PREFIX + positionKey)
+  } catch {
+    // Nothing to clear.
+  }
 }
 
 function pick(answers: Partial<Record<Step, Answer>>, steps: Step[]) {
@@ -926,7 +1062,7 @@ function moveText(previousFen: string, san: string) {
 }
 
 /** Numbered move text for a line played from {@code fen}. */
-export function lineText(fen: string, sans: string[]) {
+function lineText(fen: string, sans: string[]) {
   const fields = fen.split(' ')
   let white = fields[1] === 'w'
   let number = Number(fields[5]) || 1

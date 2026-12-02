@@ -132,27 +132,31 @@ export async function recordExampleView(positionKey: string) {
 }
 
 /**
- * Starts an attempt and commits the whole response in one action. The attempt records the most
- * help used while answering, so it is started only once the response is final.
+ * Starts an attempt with the most help used while answering. It is started only once the
+ * response is final; a failed submit can retry with the same attempt.
  */
-export async function commitResponse(
-  positionKey: string,
-  helpLevel: HelpLevel,
+export async function startAttempt(positionKey: string, helpLevel: HelpLevel): Promise<number> {
+  const response = await send(`${base}/positions/${encodeURIComponent(positionKey)}/attempts`, { helpLevel })
+  const value: unknown = await response.json()
+  if (!isRecord(value) || !isInteger(value.attemptId) || value.attemptId < 1) {
+    throw new PracticeRequestError('unavailable')
+  }
+  return value.attemptId
+}
+
+/** Commits the whole response once; the reference arrives only now. */
+export async function submitResponse(
+  attemptId: number,
   answers: Partial<Record<Step, Answer>>,
   move: string | null,
 ): Promise<Committed> {
-  const started = await send(`${base}/positions/${encodeURIComponent(positionKey)}/attempts`, { helpLevel })
-  const startedValue: unknown = await started.json()
-  if (!isRecord(startedValue) || !isInteger(startedValue.attemptId) || startedValue.attemptId < 1) {
-    throw new PracticeRequestError('unavailable')
-  }
   const body: Record<string, unknown> = {
     answers: Object.fromEntries(Object.entries(answers).map(([step, answer]) => [
       step, answer.notSure ? { text: answer.text, notSure: true } : { text: answer.text },
     ])),
     ...(move === null ? { moveNotSure: true } : { move }),
   }
-  const response = await send(`${base}/attempts/${startedValue.attemptId}/response`, body)
+  const response = await send(`${base}/attempts/${attemptId}/response`, body)
   const value: unknown = await response.json()
   if (
     !isRecord(value) || !isInteger(value.attemptId) ||

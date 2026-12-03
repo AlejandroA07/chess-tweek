@@ -103,8 +103,15 @@ record LoopLine(
         return List.of(decisionLine.get(2 * index));
     }
 
-    /** The reference line from a decision on. */
+    /**
+     * The reference line from a decision on. Before the last decision it stops at the opponent's
+     * reply, which the next decision shows anyway, so no later decision's answer is revealed
+     * before that decision is committed.
+     */
     List<String> reference(int index) {
+        if (index < decisions() - 1) {
+            return decisionLine.subList(2 * index, 2 * index + 2);
+        }
         if (index == 0) {
             return displayLine;
         }

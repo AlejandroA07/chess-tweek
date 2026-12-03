@@ -128,8 +128,9 @@ class PuzzleLoopPersistenceTest {
             assertThat(one.moveSan()).isEqualTo("d4");
             assertThat(one.acceptedMoves()).containsExactly("f3g5", "d2d4");
             assertThat(one.acceptedMovesSan()).containsExactly("Ng5", "d4");
-            assertThat(one.referenceLine()).containsExactly("f3g5", "d7d5", "e4d5", "c6a5");
-            assertThat(one.referenceLineSan()).containsExactly("Ng5", "d5", "exd5", "Na5");
+            // The line stops at the opponent's reply, so the next decision's answer stays hidden.
+            assertThat(one.referenceLine()).containsExactly("f3g5", "d7d5");
+            assertThat(one.referenceLineSan()).containsExactly("Ng5", "d5");
             assertThat(one.source()).isNull();
             // The next decision follows the reference move and the opponent's reply.
             assertThat(one.next().decisionIndex()).isEqualTo(1);
@@ -301,6 +302,10 @@ class PuzzleLoopPersistenceTest {
                         answer(solution.get(2 * decision))));
                 assertThat(feedback.moveResult()).isEqualTo(MoveResult.CHECKED_ANSWER);
                 assertThat(feedback.source() == null).isEqualTo(feedback.next() != null);
+                if (feedback.next() != null) {
+                    assertThat(feedback.referenceLine())
+                            .containsExactlyElementsOf(solution.subList(2 * decision, 2 * decision + 2));
+                }
             }
             assertThat(feedback.source().source()).isEqualTo(Source.LIBRARY);
             assertThat(feedback.source().puzzleId()).isEqualTo(puzzle.get("external_id"));

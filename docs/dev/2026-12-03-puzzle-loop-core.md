@@ -33,7 +33,7 @@ Each `next` picks one of the three sources at random, with equal chances. A sour
 
 - **Before a commit,** an exercise shows only the position, the opponent's last move (UCI and SAN), the side to move, whether it is independent or assisted, and the rating range. Its source, themes, rating, error label, and engine line stay on the server.
 - **What a commit needs:** all four steps, each as text or Not sure, the help level used, and a move or Not sure. That matches the Guided Reasoning full routine.
-- **What a commit returns:** the move result (`checked_answer`, `not_checked`, or `not_sure`, never "wrong"), the checked moves, and the reference line from this decision on. It then returns either the next decision, played on after the reference move and the opponent's reply, or, after the last decision, the source: the game and ply with its label, phase, and opening, or the Puzzle's ID, rating, themes, and game link.
+- **What a commit returns:** the move result (`checked_answer`, `not_checked`, or `not_sure`, never "wrong"), the checked moves, and the reference line from this decision on. Before the last decision that line stops at the opponent's reply, which the next decision shows anyway, so a later decision's answer is never revealed before it is committed and its independent result stays honest. It then returns either the next decision, played on after the reference move and the opponent's reply, or, after the last decision, the source: the game and ply with its label, phase, and opening, or the Puzzle's ID, rating, themes, and game link.
 - **Stale and repeated requests:** a commit names its decision index, and only the exercise's next decision is accepted, once. A repeated, stale, or late request answers `attempt_finished` and changes nothing.
 - **Independent or assisted:** an exercise is independent unless it is a Try again, or this account already committed a decision on that position in the loop. Leaving an exercise before committing shows nothing, so the next draw of that position is still independent. Seeing an Own Puzzle's or library Puzzle's solution outside the loop is not tracked.
 - **Leaving early:** starting a new exercise abandons the open one, and an abandoned exercise is never finished. `current` returns the open exercise at its next decision, so the page can continue it after a reload or restart.
@@ -72,7 +72,7 @@ Nothing here reads or writes Puzzle attempts, Puzzle or Own Puzzle performance, 
 
 - `PuzzleLoopPersistenceTest` covers:
   - collection: valid positions only, collected once per account;
-  - an Own Puzzle answered over two decisions, with the source revealed only at the end and the open exercise surviving a restart;
+  - an Own Puzzle answered over two decisions, with the first feedback's line stopping before the second decision's answer, the source revealed only at the end, and the open exercise surviving a restart;
   - foreign, unknown, illegal, misshapen, stale, and repeated commits;
   - Not sure answers;
   - independent versus assisted results, and Try again;

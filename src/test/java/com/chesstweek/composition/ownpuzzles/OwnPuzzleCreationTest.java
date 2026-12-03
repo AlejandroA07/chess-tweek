@@ -126,8 +126,10 @@ class OwnPuzzleCreationTest {
     @Test
     void theApplicationListensForCompletedAnalyses() {
         try (var application = start()) {
+            // Own Puzzle creation listens beside the Puzzle Loop's position collection.
             assertThat(application.getBeansOfType(AnalysisCompletionListener.class).values())
-                    .hasOnlyElementsOfType(OwnPuzzleCreation.class)
+                    .hasAtLeastOneElementOfType(OwnPuzzleCreation.class)
+                    .filteredOn(listener -> listener instanceof OwnPuzzleCreation)
                     .hasSize(1);
         }
     }

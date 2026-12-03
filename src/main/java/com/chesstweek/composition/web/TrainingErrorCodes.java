@@ -33,6 +33,7 @@ final class TrainingErrorCodes {
     static final String PRACTICE_WRONG_STAGE = "practice_wrong_stage";
     static final String PRACTICE_REFERENCE_WITHHELD = "practice_reference_withheld";
     static final String PRACTICE_NOT_COMMITTED = "practice_not_committed";
+    static final String LOOP_NO_POSITION = "loop_no_position";
 
     private TrainingErrorCodes() {}
 }

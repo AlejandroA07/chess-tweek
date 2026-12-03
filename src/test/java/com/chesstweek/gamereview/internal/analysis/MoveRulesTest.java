@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.internal.analysis.MoveRules.After;
 import com.chesstweek.gamereview.internal.analysis.MoveRules.Label;
 import com.chesstweek.gamereview.internal.analysis.MoveRules.MateEvent;
@@ -19,6 +20,11 @@ class MoveRulesTest {
 
     private static final String PLAYED = "e2e4";
     private static final String BEST = "d2d4";
+
+    @Test
+    void thePublicInaccuracyThresholdIsTheOneMovesAreLabelledWith() {
+        assertThat(GameReviews.INACCURACY_LOSS).isEqualTo(MoveRules.INACCURACY_LOSS);
+    }
 
     @Test
     void expectedScoreIsWinPlusHalfTheDrawForTheSideToMove() {

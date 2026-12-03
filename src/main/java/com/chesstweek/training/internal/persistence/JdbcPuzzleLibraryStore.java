@@ -38,6 +38,10 @@ public class JdbcPuzzleLibraryStore {
             LEFT JOIN training_puzzle_corpus_import i ON i.id = c.corpus_import_id
             """;
 
+    /** Rows read per seek of {@link #randomPuzzleIdInRatings}, and seeks before the last try. */
+    static final int RATING_SCAN_ROWS = 5_000;
+    static final int RATING_SEEKS = 4;
+
     private final JdbcTemplate jdbc;
     private final PuzzleCategoryIndex categories;
 
@@ -231,6 +235,40 @@ public class JdbcPuzzleLibraryStore {
                 ORDER BY puzzle_id LIMIT 1
                 """, category, random.nextLong(low, high + 1));
         return puzzleId == null ? Optional.empty() : puzzle(puzzleId);
+    }
+
+    /**
+     * A random current Puzzle rated {@code minRating} to {@code maxRating}: from a uniform point
+     * in the Puzzle ID range, the first Puzzle in the range among the next
+     * {@link #RATING_SCAN_ROWS} on the primary key. Each try reads a bounded number of rows; a
+     * last try starts at the lowest ID so a small library is always searched from its start.
+     */
+    public Optional<Long> randomPuzzleIdInRatings(int minRating, int maxRating, RandomGenerator random) {
+        Long low = firstId("SELECT min(puzzle_id) FROM training_puzzle_current");
+        Long high = firstId("SELECT max(puzzle_id) FROM training_puzzle_current");
+        if (low == null || high == null) {
+            return Optional.empty();
+        }
+        for (int attempt = 0; attempt <= RATING_SEEKS; attempt++) {
+            long start = attempt < RATING_SEEKS ? random.nextLong(low, high + 1) : low;
+            Long puzzleId = firstId("""
+                    SELECT puzzle_id FROM (
+                        SELECT puzzle_id, rating FROM training_puzzle_current
+                        WHERE puzzle_id >= ? ORDER BY puzzle_id LIMIT ?
+                    )
+                    WHERE rating BETWEEN ? AND ?
+                    LIMIT 1
+                    """, start, RATING_SCAN_ROWS, minRating, maxRating);
+            if (puzzleId != null) {
+                return Optional.of(puzzleId);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Whether any Puzzle is current, so the library can be drawn from. */
+    public boolean hasCurrentPuzzle() {
+        return firstId("SELECT puzzle_id FROM training_puzzle_current LIMIT 1") != null;
     }
 
     public Optional<PuzzleLibrary.Puzzle> exercisePuzzle(

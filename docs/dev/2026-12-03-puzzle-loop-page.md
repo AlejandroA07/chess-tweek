@@ -35,6 +35,8 @@ Builds on Part 2a (`2026-12-03-puzzle-loop-core.md`). Scope: `docs/planning/12-t
   - or the Lichess puzzle with its rating and themes, and a link to it on Lichess.
 
   **Next position** keeps the same range, and **Try again** repeats the position as assisted practice.
+- **No written explanation.** These positions have no authored reasoning, so the feedback says that only the moves are checked and asks the player to compare their own reasoning with the line. The comparison is saved per step as **Your own comparison**, labelled as the player's own assessment, and does not change the checked move result.
+- **Careful wording.** An ordinary move is described as one where the analysis flagged no error, tactic, or mate, never as one with nothing to find.
 - **States:**
   - loading;
   - a failed overview, with Retry;
@@ -46,7 +48,7 @@ Builds on Part 2a (`2026-12-03-puzzle-loop-core.md`). Scope: `docs/planning/12-t
 
 ## Shared parts
 
-The step prompt, move choice, answer text, move and line notation, help-level storage, and session-failure handling moved from `ThinkingPractice.tsx` to `thinkingPracticeParts.tsx`, so both modes use them. The session-failure handler now also recognises Puzzle Loop request errors. The interface reads the new `loop_no_position` error code from `trainingErrorCodes.ts`.
+The step prompt, move choice, answer text, move and line notation, help-level storage, and session-failure handling moved from `ThinkingPractice.tsx` to `thinkingPracticeParts.tsx`, so both modes use them. Both modes' request errors extend one `TrainingRequestError` (`trainingRequestError.ts`), so the shared session-failure handler reads its code without depending on either mode. The interface reads the new `loop_no_position` error code from `trainingErrorCodes.ts`.
 
 ## Tests
 
@@ -56,7 +58,9 @@ The step prompt, move choice, answer text, move and line notation, help-level st
   - the disconnected view, which asks for nothing;
   - range checks and storage, with the exact start request;
   - a two-decision position, with the exact commit body, the source hidden until the last move, focus moving to Read for the next move, and the game link at the right ply;
+  - the own comparison, with its exact request;
   - a library puzzle's source, and Try again recorded as assisted;
+  - the careful wording for an ordinary move's source;
   - continuing an unfinished position with its draft;
   - the empty-pool, failed-save, and stale-answer messages;
   - a lost session.

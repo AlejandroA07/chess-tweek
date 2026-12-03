@@ -1,13 +1,17 @@
 package com.chesstweek.training;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import com.chesstweek.training.ThinkingPractice.AssessmentOutcome;
 import com.chesstweek.training.ThinkingPractice.ExerciseKind;
 import com.chesstweek.training.ThinkingPractice.HelpLevel;
 import com.chesstweek.training.ThinkingPractice.MoveResult;
 import com.chesstweek.training.ThinkingPractice.Orientation;
 import com.chesstweek.training.ThinkingPractice.Response;
+import com.chesstweek.training.ThinkingPractice.SelfAssessment;
+import com.chesstweek.training.ThinkingPractice.Step;
 
 /**
  * Thinking Practice, Puzzle Loop: the shared four-step routine applied again and again to
@@ -33,7 +37,10 @@ public interface PuzzleLoop {
     /** The pools available to the account, and its practice counts. */
     Overview overview(String accountId);
 
-    /** Starts a new exercise from a source with positions, abandoning any open one. */
+    /**
+     * Starts a new exercise from a source with positions, abandoning any open one. The position of
+     * the account's latest exercise is served again only when no other position is available.
+     */
     NextResult next(String accountId, RatingRange range);
 
     /** The account's open exercise at its next decision, to continue after leaving the page. */
@@ -48,6 +55,13 @@ public interface PuzzleLoop {
 
     /** Starts the same position again as a new, assisted exercise. */
     NextResult tryAgain(String accountId, long exerciseId);
+
+    /**
+     * The player's own comparison of a committed decision's answers with the reference line. It
+     * is kept apart from, and never changes, the checked move result.
+     */
+    AssessmentOutcome assess(
+            String accountId, long exerciseId, int decisionIndex, Map<Step, SelfAssessment> assessments);
 
     /** A Puzzle rating range; only library Puzzles use it. */
     record RatingRange(int min, int max) {

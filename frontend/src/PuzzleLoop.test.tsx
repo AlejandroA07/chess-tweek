@@ -33,7 +33,7 @@ describe('PuzzleLoop', () => {
 
     expect(await screen.findByRole('heading', { name: 'What you are practising' })).toBeInTheDocument()
     expect(screen.getByText('None yet. Analyze one of your games under Games to add them.')).toBeInTheDocument()
-    expect(screen.getByText('5 positions from your analyzed games with no tactic or error to find.')).toBeInTheDocument()
+    expect(screen.getByText('5 positions from your analyzed games where the analysis flagged no error or tactic.')).toBeInTheDocument()
     expect(screen.getByText('Lichess puzzles rated 1400–1799.')).toBeInTheDocument()
     expect(screen.getByText(/shown only after your last move in it/)).toBeInTheDocument()
     expect(screen.getByText('2 positions finished; 1 independent checked answer.')).toBeInTheDocument()
@@ -79,6 +79,7 @@ describe('PuzzleLoop', () => {
       if (url === `${LOOP}/exercises/7/decisions/1`) {
         return json(feedback(1, null, { next: null, source: ownSource() }))
       }
+      if (url.endsWith('/self-assessment')) return new Response(null, { status: 204 })
       return undefined
     })
     renderLoop()
@@ -111,6 +112,12 @@ describe('PuzzleLoop', () => {
       },
       move: 'd1d5',
     })
+
+    // The own comparison is saved apart from the checked move result.
+    fireEvent.change(screen.getByLabelText('Read', { selector: 'select' }), { target: { value: 'partly' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save comparison' }))
+    expect(await screen.findByText('Comparison saved.')).toBeInTheDocument()
+    expect(requests).toContain(`POST ${LOOP}/exercises/7/decisions/0/self-assessment {"assessments":{"read":"partly"}}`)
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to your next move' }))
     const read = await screen.findByRole('heading', { name: 'Read' })
@@ -153,6 +160,25 @@ describe('PuzzleLoop', () => {
     expect(await screen.findByRole('heading', { name: 'Read' })).toBeInTheDocument()
     expect(screen.getByText('Assisted')).toBeInTheDocument()
     expect(requests).toContain(`POST ${LOOP}/exercises/7/try-again`)
+  })
+
+  it('says only what the analysis flagged for an ordinary move', async () => {
+    stubFetch([], (url) => {
+      if (url === `${LOOP}/exercises`) return json(exercise(0), 201)
+      if (url === `${LOOP}/exercises/7/decisions/0`) {
+        return json(feedback(0, null, { next: null, source: { ...ownSource(), kind: 'ordinary', label: 'none' } }))
+      }
+      return undefined
+    })
+    renderLoop()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start Puzzle Loop' }))
+    await answerRoutine({ move: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Commit answer' }))
+
+    expect(await screen.findByText(
+      /an ordinary move on move 30, where the analysis flagged no error, tactic, or mate\./)).toBeInTheDocument()
+    expect(screen.queryByText(/nothing to find|no tactic, error, or mate to find/)).not.toBeInTheDocument()
   })
 
   it('continues an unfinished position and keeps its draft', async () => {

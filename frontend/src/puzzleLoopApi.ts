@@ -1,5 +1,6 @@
 import type { GameSource } from './gameRef'
-import type { Answer, ExerciseKind, HelpLevel, MoveResult, Step } from './thinkingPracticeApi'
+import type { Answer, ExerciseKind, HelpLevel, MoveResult, SelfAssessment, Step } from './thinkingPracticeApi'
+import { TrainingRequestError } from './trainingRequestError'
 import { SERVER_ERROR } from './trainingErrorCodes'
 
 export type RatingRange = { min: number; max: number }
@@ -62,19 +63,9 @@ export type LoopFeedback = {
   source: LoopSource | null
 }
 
-export class LoopRequestError extends Error {
-  constructor(
-    readonly code:
-      | 'not_connected'
-      | 'session_unavailable'
-      | 'unavailable'
-      | 'attempt_finished'
-      | 'illegal_move'
-      | 'no_position',
-  ) {
-    super(code)
-  }
-}
+export class LoopRequestError extends TrainingRequestError<
+  'not_connected' | 'session_unavailable' | 'unavailable' | 'attempt_finished' | 'illegal_move' | 'no_position'
+> {}
 
 const base = '/api/training/puzzle-loop'
 
@@ -148,6 +139,15 @@ export async function commitDecision(
   const response = await send(
     `${base}/exercises/${exercise.exerciseId}/decisions/${exercise.decisionIndex}`, body)
   return parseFeedback(await response.json())
+}
+
+/** The player's own comparison of a committed decision; it never changes the checked move result. */
+export async function saveLoopSelfAssessment(
+  exercise: { exerciseId: number; decisionIndex: number },
+  assessments: Partial<Record<Step, SelfAssessment>>,
+) {
+  await send(`${base}/exercises/${exercise.exerciseId}/decisions/${exercise.decisionIndex}/self-assessment`,
+    { assessments })
 }
 
 async function send(url: string, body?: unknown) {

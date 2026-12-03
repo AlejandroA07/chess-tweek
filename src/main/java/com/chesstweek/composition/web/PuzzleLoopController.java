@@ -1,18 +1,11 @@
 package com.chesstweek.composition.web;
 
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -23,11 +16,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.PuzzleLoop;
 import com.chesstweek.training.ThinkingPractice;
+
+import static com.chesstweek.composition.web.ThinkingRequests.lower;
+import static com.chesstweek.composition.web.TrainingRequests.created;
+import static com.chesstweek.composition.web.TrainingRequests.error;
+import static com.chesstweek.composition.web.TrainingRequests.ok;
 
 /**
  * Thinking Practice, Puzzle Loop. Every endpoint is scoped to the authorized account, and every
@@ -38,7 +35,6 @@ import com.chesstweek.training.ThinkingPractice;
 @RequestMapping("/api/training/puzzle-loop")
 public final class PuzzleLoopController {
 
-    private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
     private static final int MAX_DECISION_INDEX = 63;
 
     private final LichessSessionAuthorizer sessionAuthorizer;
@@ -53,14 +49,15 @@ public final class PuzzleLoopController {
     public ResponseEntity<?> overview(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
-        return read(sealedSession, account -> ok(overview(loop.overview(account))));
+        return TrainingRequests.read(
+                sessionAuthorizer, sealedSession, account -> ok(overview(loop.overview(account))));
     }
 
     @GetMapping("/current")
     public ResponseEntity<?> current(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
-        return read(sealedSession, account -> loop.current(account)
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> loop.current(account)
                 .<ResponseEntity<?>>map(exercise -> ok(exercise(exercise)))
                 .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()));
     }
@@ -73,7 +70,7 @@ public final class PuzzleLoopController {
             @RequestBody(required = false) NextRequest body) {
         boolean valid = body != null && body.minRating() != null && body.maxRating() != null
                 && PuzzleLoop.RatingRange.valid(body.minRating(), body.maxRating());
-        return authorized(request, sealedSession, valid, account -> started(
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> started(
                 loop.next(account, new PuzzleLoop.RatingRange(body.minRating(), body.maxRating()))));
     }
 
@@ -83,7 +80,7 @@ public final class PuzzleLoopController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession,
             @PathVariable("exerciseId") long exerciseId) {
-        return authorized(request, sealedSession, exerciseId > 0,
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, exerciseId > 0,
                 account -> started(loop.tryAgain(account, exerciseId)));
     }
 
@@ -95,12 +92,13 @@ public final class PuzzleLoopController {
             @PathVariable("exerciseId") long exerciseId,
             @PathVariable("decisionIndex") int decisionIndex,
             @RequestBody(required = false) CommitRequest body) {
-        ThinkingPractice.HelpLevel helpLevel =
-                body == null ? null : parse(ThinkingPractice.HelpLevel.class, body.helpLevel());
-        ThinkingPractice.Response response = response(body);
+        ThinkingPractice.HelpLevel helpLevel = body == null
+                ? null : ThinkingRequests.parse(ThinkingPractice.HelpLevel.class, body.helpLevel());
+        ThinkingPractice.Response response = body == null
+                ? null : ThinkingRequests.response(body.answers(), body.move(), body.moveNotSure());
         boolean valid = exerciseId > 0 && decisionIndex >= 0 && decisionIndex <= MAX_DECISION_INDEX
                 && helpLevel != null && response != null;
-        return authorized(request, sealedSession, valid, account -> {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
             PuzzleLoop.CommitResult result =
                     loop.commit(account, exerciseId, decisionIndex, helpLevel, response);
             return switch (result.outcome()) {
@@ -113,106 +111,32 @@ public final class PuzzleLoopController {
         });
     }
 
+    @PostMapping("/exercises/{exerciseId}/decisions/{decisionIndex}/self-assessment")
+    public ResponseEntity<?> assess(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession,
+            @PathVariable("exerciseId") long exerciseId,
+            @PathVariable("decisionIndex") int decisionIndex,
+            @RequestBody(required = false) AssessmentRequest body) {
+        Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments =
+                body == null ? null : ThinkingRequests.assessments(body.assessments());
+        boolean valid = exerciseId > 0 && decisionIndex >= 0 && decisionIndex <= MAX_DECISION_INDEX
+                && assessments != null;
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account ->
+                switch (loop.assess(account, exerciseId, decisionIndex, assessments)) {
+                    case SAVED -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+                    case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.ATTEMPT_NOT_FOUND);
+                    case NOT_COMMITTED -> error(HttpStatus.CONFLICT, TrainingErrorCodes.PRACTICE_NOT_COMMITTED);
+                    case INVALID -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
+                });
+    }
+
     private static ResponseEntity<?> started(PuzzleLoop.NextResult result) {
         return switch (result.outcome()) {
-            case STARTED -> ResponseEntity.status(HttpStatus.CREATED)
-                    .cacheControl(CacheControl.noStore())
-                    .body(exercise(result.exercise()));
+            case STARTED -> created(exercise(result.exercise()));
             case NO_POSITION -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.LOOP_NO_POSITION);
             case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.ATTEMPT_NOT_FOUND);
-        };
-    }
-
-    /** The request as a domain response; null when its shape is invalid. */
-    private static ThinkingPractice.Response response(CommitRequest body) {
-        if (body == null || body.answers() == null || body.answers().isEmpty()
-                || body.answers().size() > ThinkingPractice.Step.values().length) {
-            return null;
-        }
-        Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers =
-                new EnumMap<>(ThinkingPractice.Step.class);
-        for (Map.Entry<String, AnswerRequest> entry : body.answers().entrySet()) {
-            ThinkingPractice.Step step = parse(ThinkingPractice.Step.class, entry.getKey());
-            AnswerRequest answer = entry.getValue();
-            if (step == null || answer == null || (answer.text() != null
-                    && answer.text().length() > ThinkingPractice.MAX_ANSWER_LENGTH * 2)) {
-                return null;
-            }
-            answers.put(step, new ThinkingPractice.Answer(
-                    answer.text(), Boolean.TRUE.equals(answer.notSure())));
-        }
-        boolean moveNotSure = Boolean.TRUE.equals(body.moveNotSure());
-        if (moveNotSure ? body.move() != null
-                : body.move() == null || !UCI.matcher(body.move()).matches()) {
-            return null;
-        }
-        return new ThinkingPractice.Response(answers, body.move(), moveNotSure);
-    }
-
-    /** A lowercase API value as its enum constant; null for anything else. */
-    private static <E extends Enum<E>> E parse(Class<E> type, String value) {
-        if (value == null || value.length() > 32 || !value.equals(value.toLowerCase(Locale.ROOT))) {
-            return null;
-        }
-        for (E constant : type.getEnumConstants()) {
-            if (lower(constant).equals(value)) {
-                return constant;
-            }
-        }
-        return null;
-    }
-
-    private ResponseEntity<?> read(String sealedSession, Function<String, ResponseEntity<?>> action) {
-        LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
-        ResponseEntity<LoopError> denied = deny(authorization);
-        if (denied != null) {
-            return denied;
-        }
-        return unavailableOnFailure(() -> action.apply(authorization.accountId()));
-    }
-
-    /** Same-origin check, then input validation, then authorization, then the action. */
-    private ResponseEntity<?> authorized(
-            HttpServletRequest request,
-            String sealedSession,
-            boolean valid,
-            Function<String, ResponseEntity<?>> action) {
-        if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        if (!valid) {
-            return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
-        }
-        LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
-        ResponseEntity<LoopError> denied = deny(authorization);
-        if (denied != null) {
-            return denied;
-        }
-        return unavailableOnFailure(() -> action.apply(authorization.accountId()));
-    }
-
-    private static ResponseEntity<?> unavailableOnFailure(Supplier<ResponseEntity<?>> action) {
-        try {
-            return action.get();
-        } catch (DataAccessException | IllegalArgumentException | IllegalStateException exception) {
-            return error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.TRAINING_UNAVAILABLE);
-        }
-    }
-
-    private static ResponseEntity<LoopError> deny(LichessSessionAuthorization authorization) {
-        return switch (authorization.type()) {
-            case CONNECTED -> null;
-            case DISCONNECTED -> {
-                var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .cacheControl(CacheControl.noStore());
-                if (authorization.clearCookie()) {
-                    response.header(
-                            HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
-                }
-                yield response.body(new LoopError(TrainingErrorCodes.NOT_CONNECTED));
-            }
-            case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
-                    HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.SESSION_UNAVAILABLE);
         };
     }
 
@@ -275,20 +199,6 @@ public final class PuzzleLoopController {
                         source.gameUrl()));
     }
 
-    private static String lower(Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
-    }
-
-    private static <T> ResponseEntity<T> ok(T body) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
-    }
-
-    private static ResponseEntity<LoopError> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new LoopError(code));
-    }
-
     public record OverviewResponse(
             int ownPuzzlePositions,
             int ordinaryPositions,
@@ -346,10 +256,8 @@ public final class PuzzleLoopController {
 
     public record NextRequest(Integer minRating, Integer maxRating) {}
 
-    public record AnswerRequest(String text, Boolean notSure) {}
-
     public record CommitRequest(
-            String helpLevel, Map<String, AnswerRequest> answers, String move, Boolean moveNotSure) {}
+            String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move, Boolean moveNotSure) {}
 
-    public record LoopError(String error) {}
+    public record AssessmentRequest(Map<String, String> assessments) {}
 }

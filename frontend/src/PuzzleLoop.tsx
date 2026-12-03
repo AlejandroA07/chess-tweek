@@ -7,6 +7,7 @@ import {
   loadCurrentExercise,
   loadLoopOverview,
   LoopRequestError,
+  saveLoopSelfAssessment,
   startExercise,
   tryExerciseAgain,
   type LoopExercise,
@@ -15,7 +16,16 @@ import {
   type LoopSource,
   type RatingRange,
 } from './puzzleLoopApi'
-import { HELP_LABELS, HELP_ORDER, STEPS, type Answer, type HelpLevel, type RoutineStep, type Step } from './thinkingPracticeApi'
+import {
+  HELP_LABELS,
+  HELP_ORDER,
+  STEPS,
+  type Answer,
+  type HelpLevel,
+  type RoutineStep,
+  type SelfAssessment,
+  type Step,
+} from './thinkingPracticeApi'
 import {
   answerText,
   HELP_STORAGE_KEY,
@@ -170,6 +180,7 @@ export function PuzzleLoop({
           answers={stage.answers}
           routine={routine}
           about={<LoopAbout overview={overview} range={shownRange} compact />}
+          onSessionFailure={onSessionFailure}
           onContinue={(next) => setStage({ kind: 'answering', exercise: next })}
           onNext={() => {
             const next = stage.exercise.range
@@ -254,10 +265,10 @@ function LoopAbout({
           <dt>Ordinary moves</dt>
           <dd>
             {overview === null
-              ? 'Positions from your analyzed games with no tactic or error to find.'
+              ? 'Positions from your analyzed games where the analysis flagged no error or tactic.'
               : overview.ordinaryPositions === 0
                 ? 'None yet. They come from your analyzed games too.'
-                : `${countText(overview.ordinaryPositions)} from your analyzed games with no tactic or error to find.`}
+                : `${countText(overview.ordinaryPositions)} from your analyzed games where the analysis flagged no error or tactic.`}
           </dd>
         </div>
         <div>
@@ -575,6 +586,7 @@ function Feedback({
   answers,
   routine,
   about,
+  onSessionFailure,
   onContinue,
   onNext,
   onTryAgain,
@@ -584,6 +596,7 @@ function Feedback({
   answers: Record<Step, Answer>
   routine: RoutineStep[]
   about: ReactNode
+  onSessionFailure: SessionFailure
   onContinue: (next: LoopExercise) => void
   onNext: () => void
   onTryAgain: () => void
@@ -628,7 +641,11 @@ function Feedback({
               <dd className={styles.move}>{lineText(exercise.fen, feedback.referenceLineSan)}</dd>
             </div>
           </dl>
-          <p className={styles.reason}>Compare your reasoning with the line yourself; free text is never graded.</p>
+          <p className={styles.reason}>
+            Only the moves are checked. There is no written explanation for these positions, so
+            compare your reasoning with the line yourself.
+          </p>
+          <OwnComparison feedback={feedback} routine={routine} onSessionFailure={onSessionFailure} />
           {feedback.next !== null ? (
             <>
               <p>
@@ -662,6 +679,74 @@ function Feedback({
   )
 }
 
+/** The player's own comparison of each answer with the line, saved apart from the move result. */
+function OwnComparison({
+  feedback,
+  routine,
+  onSessionFailure,
+}: {
+  feedback: LoopFeedback
+  routine: RoutineStep[]
+  onSessionFailure: SessionFailure
+}) {
+  const [assessments, setAssessments] = useState<Partial<Record<Step, SelfAssessment>>>({})
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+
+  const save = async () => {
+    setSaveState('saving')
+    try {
+      await saveLoopSelfAssessment(feedback, assessments)
+      setSaveState('saved')
+    } catch (failure) {
+      if (reportSessionFailure(failure, onSessionFailure)) return
+      setSaveState('failed')
+    }
+  }
+
+  return (
+    <fieldset className={styles.assessment}>
+      <legend>Your own comparison</legend>
+      <p>Compare each answer with the reference line. This is your own assessment; it does not change the checked move result.</p>
+      {routine.map((step) => (
+        <label key={step.key} className={styles.field}>
+          <span>{step.title}</span>
+          <select
+            value={assessments[step.key] ?? ''}
+            onChange={(event) => {
+              const value = event.target.value
+              setSaveState('idle')
+              setAssessments((current) => {
+                const next = { ...current }
+                if (value === '') delete next[step.key]
+                else next[step.key] = value as SelfAssessment
+                return next
+              })
+            }}
+          >
+            <option value="">Not compared</option>
+            <option value="matched">Matched the reference</option>
+            <option value="partly">Partly matched</option>
+            <option value="missed">Missed it</option>
+          </select>
+        </label>
+      ))}
+      <div className={styles.actions}>
+        <button
+          className={styles.secondaryButton}
+          type="button"
+          disabled={Object.keys(assessments).length === 0 || saveState === 'saving'}
+          onClick={() => void save()}
+        >
+          {saveState === 'saving' ? 'Saving…' : 'Save comparison'}
+        </button>
+        <span role="status">
+          {saveState === 'saved' ? 'Comparison saved.' : saveState === 'failed' ? 'The comparison could not be saved. Try again.' : ''}
+        </span>
+      </div>
+    </fieldset>
+  )
+}
+
 function SourceReveal({ source }: { source: LoopSource }) {
   if (source.kind === 'library') {
     return (
@@ -682,7 +767,7 @@ function SourceReveal({ source }: { source: LoopSource }) {
   }
   const move = source.ply === null ? '' : ` on move ${Math.ceil(source.ply / 2)}`
   const what = source.kind === 'ordinary'
-    ? `an ordinary move${move}, with no tactic, error, or mate to find`
+    ? `an ordinary move${move}, where the analysis flagged no error, tactic, or mate`
     : `${article(source.label ?? 'error')} ${source.label ?? 'error'} you played${move}`
   return (
     <div className={styles.given}>

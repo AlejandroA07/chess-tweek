@@ -43,8 +43,12 @@ public class LoopPositionCollection implements AnalysisCompletionListener, Appli
     /** Raise when a change to these rules should collect every analyzed game again. */
     public static final int RULES_VERSION = 1;
 
-    static final int DECIDED_LOW = 300;
-    static final int DECIDED_HIGH = 1_700;
+    /**
+     * The mover's expected score, 0 to 2000, must lie in this band (15% to 85%) for an ordinary
+     * move: outside it one side has already decided the game.
+     */
+    static final int UNDECIDED_FROM = 300;
+    static final int UNDECIDED_TO = 1_700;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LoopPositionCollection.class);
 
@@ -165,7 +169,7 @@ public class LoopPositionCollection implements AnalysisCompletionListener, Appli
     /** The move's kind, or null when it is neither an error nor an ordinary move. */
     static PuzzleLoopPositions.Kind kind(GameReviews.JudgedMove move, Map<Integer, Integer> whiteExpected) {
         if (!"none".equals(move.label())) {
-            return PuzzleLoopPositions.Kind.OWN_ERROR;
+            return PuzzleLoopPositions.Kind.OWN_PUZZLE;
         }
         if (!"none".equals(move.mateEvent()) || !"none".equals(move.afterTerminal())
                 || !move.tactics().isEmpty() || move.onlyMove() != null || move.positional() != null
@@ -173,7 +177,7 @@ public class LoopPositionCollection implements AnalysisCompletionListener, Appli
             return null;
         }
         int best = expected(move.before().getFirst());
-        if (best < DECIDED_LOW || best > DECIDED_HIGH) {
+        if (best < UNDECIDED_FROM || best > UNDECIDED_TO) {
             return null;
         }
         // Position indexes: the owner's move at ply p is played from index p - 1, and the
@@ -197,7 +201,7 @@ public class LoopPositionCollection implements AnalysisCompletionListener, Appli
                 accepted.add(line.pv().getFirst());
             }
         }
-        if (kind == PuzzleLoopPositions.Kind.OWN_ERROR) {
+        if (kind == PuzzleLoopPositions.Kind.OWN_PUZZLE) {
             accepted.remove(move.uci());
         } else {
             accepted.add(move.uci());

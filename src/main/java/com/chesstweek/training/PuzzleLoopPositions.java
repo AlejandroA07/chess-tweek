@@ -34,11 +34,22 @@ public interface PuzzleLoopPositions {
      */
     void recordRulesVersion(int version);
 
+    /** The kind of a game position; each is the Puzzle Loop source of the same name. */
     enum Kind {
-        /** An owner inaccuracy, mistake, or blunder. */
-        OWN_ERROR,
+        /** An owner inaccuracy, mistake, or blunder, the moves Own Puzzles come from. */
+        OWN_PUZZLE(PuzzleLoop.Source.OWN_PUZZLE),
         /** An owner move with no error, tactic, or mate event. */
-        ORDINARY
+        ORDINARY(PuzzleLoop.Source.ORDINARY);
+
+        private final PuzzleLoop.Source source;
+
+        Kind(PuzzleLoop.Source source) {
+            this.source = source;
+        }
+
+        public PuzzleLoop.Source source() {
+            return source;
+        }
     }
 
     /**

@@ -123,6 +123,31 @@ public class JdbcPuzzleLoopStore {
             INSERT INTO training_loop_answer (exercise_id, decision_index, step, answer_text, not_sure)
             VALUES (:exerciseId, :decisionIndex, :step, :text, :notSure)
             """;
+    /** The account's latest exercise's position, to avoid serving it again at once. */
+    private static final String LAST_ITEM = """
+            SELECT source, item_id FROM training_loop_exercise
+            WHERE account_id = :accountId
+            ORDER BY id DESC
+            LIMIT 1
+            """;
+    private static final String DECISION_COMMITTED = """
+            SELECT EXISTS (
+                SELECT 1 FROM training_loop_decision d
+                JOIN training_loop_exercise e ON e.id = d.exercise_id
+                WHERE e.id = :exerciseId AND e.account_id = :accountId
+                  AND d.decision_index = :decisionIndex
+            )
+            """;
+    private static final String ASSESS = """
+            UPDATE training_loop_answer
+            SET self_assessment = :assessment
+            WHERE step = :step
+              AND decision_index = :decisionIndex
+              AND exercise_id = (
+                  SELECT id FROM training_loop_exercise
+                  WHERE id = :exerciseId AND account_id = :accountId
+              )
+            """;
     private static final String COUNTS = """
             SELECT
                 (SELECT COUNT(*) FROM training_loop_exercise
@@ -152,7 +177,7 @@ public class JdbcPuzzleLoopStore {
                 .addValue("gameId", position.gameId())
                 .addValue("sourcePly", position.sourcePly())
                 .addValue("analysisVersionId", position.analysisVersionId())
-                .addValue("kind", lower(position.kind()))
+                .addValue("kind", storedKind(position.kind()))
                 .addValue("label", position.label())
                 .addValue("phase", position.phase())
                 .addValue("openingName", position.openingName())
@@ -181,15 +206,15 @@ public class JdbcPuzzleLoopStore {
     public int countGamePositions(String accountId, PuzzleLoopPositions.Kind kind) {
         Integer count = jdbc.queryForObject(COUNT_POSITIONS, new MapSqlParameterSource()
                 .addValue("accountId", accountId)
-                .addValue("kind", lower(kind)), Integer.class);
+                .addValue("kind", storedKind(kind)), Integer.class);
         return count == null ? 0 : count;
     }
 
     public Optional<Long> pickGamePosition(String accountId, PuzzleLoopPositions.Kind kind) {
         return jdbc.queryForList(PICK_POSITION, new MapSqlParameterSource()
                         .addValue("accountId", accountId)
-                        .addValue("kind", lower(kind))
-                        .addValue("source", lower(source(kind))), Long.class)
+                        .addValue("kind", storedKind(kind))
+                        .addValue("source", lower(kind.source())), Long.class)
                 .stream().findFirst();
     }
 
@@ -201,8 +226,7 @@ public class JdbcPuzzleLoopStore {
                         result.getString("game_source"),
                         result.getString("game_id"),
                         result.getInt("source_ply"),
-                        PuzzleLoopPositions.Kind.valueOf(
-                                result.getString("kind").toUpperCase(Locale.ROOT)),
+                        kind(result.getString("kind")),
                         result.getString("label"),
                         result.getString("phase"),
                         result.getString("opening_name"),
@@ -303,6 +327,38 @@ public class JdbcPuzzleLoopStore {
         return true;
     }
 
+    /** The position of the account's latest exercise, if it has one. */
+    public Optional<Item> lastItem(String accountId) {
+        return jdbc.query(LAST_ITEM, new MapSqlParameterSource("accountId", accountId),
+                (result, row) -> new Item(
+                        PuzzleLoop.Source.valueOf(result.getString("source").toUpperCase(Locale.ROOT)),
+                        result.getLong("item_id")))
+                .stream().findFirst();
+    }
+
+    /** Whether the account's exercise has this decision committed. */
+    public boolean decisionCommitted(String accountId, long exerciseId, int decisionIndex) {
+        Boolean committed = jdbc.queryForObject(DECISION_COMMITTED, new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("exerciseId", exerciseId)
+                .addValue("decisionIndex", decisionIndex), Boolean.class);
+        return Boolean.TRUE.equals(committed);
+    }
+
+    /** Stores the player's own comparison of a committed decision's answers. */
+    public void assess(
+            String accountId,
+            long exerciseId,
+            int decisionIndex,
+            Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments) {
+        assessments.forEach((step, assessment) -> jdbc.update(ASSESS, new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("exerciseId", exerciseId)
+                .addValue("decisionIndex", decisionIndex)
+                .addValue("step", lower(step))
+                .addValue("assessment", lower(assessment))));
+    }
+
     public PuzzleLoop.Counts counts(String accountId) {
         return jdbc.queryForObject(COUNTS, new MapSqlParameterSource("accountId", accountId),
                 (result, row) -> new PuzzleLoop.Counts(
@@ -312,10 +368,20 @@ public class JdbcPuzzleLoopStore {
                         result.getInt("not_sure")));
     }
 
-    public static PuzzleLoop.Source source(PuzzleLoopPositions.Kind kind) {
-        return kind == PuzzleLoopPositions.Kind.OWN_ERROR
-                ? PuzzleLoop.Source.OWN_PUZZLE
-                : PuzzleLoop.Source.ORDINARY;
+    /** The stored kind; V28 stores an Own Puzzle position as {@code own_error}. */
+    private static String storedKind(PuzzleLoopPositions.Kind kind) {
+        return switch (kind) {
+            case OWN_PUZZLE -> "own_error";
+            case ORDINARY -> "ordinary";
+        };
+    }
+
+    private static PuzzleLoopPositions.Kind kind(String stored) {
+        return switch (stored) {
+            case "own_error" -> PuzzleLoopPositions.Kind.OWN_PUZZLE;
+            case "ordinary" -> PuzzleLoopPositions.Kind.ORDINARY;
+            default -> throw new IllegalStateException("Unknown game position kind");
+        };
     }
 
     private static ExerciseRow exerciseRow(java.sql.ResultSet result, int row) throws java.sql.SQLException {
@@ -350,6 +416,9 @@ public class JdbcPuzzleLoopStore {
             boolean tryAgain,
             ExerciseState state,
             int nextDecision) {}
+
+    /** One position a Puzzle Loop exercise can be on. */
+    public record Item(PuzzleLoop.Source source, long itemId) {}
 
     public record GamePositionRow(
             long id,

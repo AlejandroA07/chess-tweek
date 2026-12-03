@@ -16,31 +16,18 @@ import {
   type LoopSource,
   type RatingRange,
 } from './puzzleLoopApi'
-import {
-  HELP_LABELS,
-  HELP_ORDER,
-  STEPS,
-  type Answer,
-  type HelpLevel,
-  type RoutineStep,
-  type SelfAssessment,
-  type Step,
-} from './thinkingPracticeApi'
+import { type Answer, type RoutineStep, type SelfAssessment, type Step } from './thinkingPracticeApi'
+import { RoutinePanel, useRoutineForm } from './RoutineForm'
 import {
   answerText,
-  HELP_STORAGE_KEY,
   lineText,
-  MoveChoice,
   moveText,
   reportSessionFailure,
-  StepPrompt,
-  storedHelpLevel,
   type ConnectionState,
   type SessionFailure,
 } from './thinkingPracticeParts'
 
 const RANGE_STORAGE_KEY = 'chess-tweek.puzzle-loop.range'
-const DRAFT_STORAGE_PREFIX = 'chess-tweek.puzzle-loop.draft.'
 const FALLBACK_RANGE: RatingRange = { min: 1400, max: 1799 }
 
 type Stage =
@@ -351,80 +338,32 @@ function Decision({
   onStale: () => void
   onSessionFailure: SessionFailure
 }) {
-  const draftKey = `${exercise.exerciseId}-${exercise.decisionIndex}`
-  const [draft] = useState(() => readDraft(draftKey))
-  const [stepIndex, setStepIndex] = useState(draft?.stepIndex ?? 0)
-  const [answers, setAnswers] = useState<Partial<Record<Step, Answer>>>(draft?.answers ?? {})
-  const [candidate, setCandidate] = useState<string | null>(draft?.candidate ?? null)
-  const [moveNotSure, setMoveNotSure] = useState(draft?.moveNotSure ?? false)
-  const [verifiedMove, setVerifiedMove] = useState<string | null | undefined>(draft?.verifiedMove)
-  const [helpLevel, setHelpLevel] = useState<HelpLevel>(storedHelpLevel)
-  const [mostHelp, setMostHelp] = useState<HelpLevel>(() => draft?.mostHelp ?? storedHelpLevel())
+  const form = useRoutineForm({
+    draftKey: `puzzle-loop.${exercise.exerciseId}-${exercise.decisionIndex}`,
+    routine,
+    allowMoveNotSure: true,
+    initialAnnouncement: exercise.decisionIndex === 0
+      ? 'New position. Step 1 of 4: Read'
+      : `The opponent replied ${exercise.lastMoveSan}. Step 1 of 4: Read`,
+    focusFirstStep: exercise.decisionIndex > 0,
+  })
   const [committing, setCommitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [announcement, setAnnouncement] = useState(
-    exercise.decisionIndex === 0 ? 'New position. Step 1 of 4: Read' : `The opponent replied ${exercise.lastMoveSan}. Step 1 of 4: Read`)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  const focusStep = useRef(exercise.decisionIndex > 0)
-
-  const step = STEPS[stepIndex]
-  const routineStep = routine.find((entry) => entry.key === step)!
-  const answer = answers[step] ?? { text: '', notSure: false }
-  const stepAnswered = answer.notSure || answer.text.trim().length > 0
-  const moveChosen = moveNotSure || candidate !== null
-  const lastStep = stepIndex === STEPS.length - 1
-  const allAnswered = STEPS.every((key) => {
-    const value = answers[key]
-    return value !== undefined && (value.notSure || value.text.trim().length > 0)
-  })
-  const moveChangedAfterVerify = verifiedMove !== undefined && verifiedMove !== (moveNotSure ? null : candidate)
-
-  useEffect(() => {
-    if (!focusStep.current) return
-    focusStep.current = false
-    headingRef.current?.focus()
-  }, [stepIndex])
-
-  useEffect(() => {
-    writeDraft(draftKey, { stepIndex, answers, candidate, moveNotSure, verifiedMove, mostHelp })
-  }, [draftKey, stepIndex, answers, candidate, moveNotSure, verifiedMove, mostHelp])
-
-  const changeHelp = (level: HelpLevel) => {
-    setHelpLevel(level)
-    if (HELP_ORDER.indexOf(level) < HELP_ORDER.indexOf(mostHelp)) setMostHelp(level)
-    try {
-      window.localStorage.setItem(HELP_STORAGE_KEY, level)
-    } catch {
-      // Storage is optional; the choice still applies to this page.
-    }
-  }
-
-  const updateAnswer = (value: Answer) => {
-    setAnswers((current) => ({ ...current, [step]: value }))
-    if (step === 'verify') setVerifiedMove(moveNotSure ? null : candidate)
-  }
-
-  const goToStep = (nextIndex: number) => {
-    setStepIndex(nextIndex)
-    const title = routine.find((entry) => entry.key === STEPS[nextIndex])?.title ?? ''
-    setAnnouncement(`Step ${nextIndex + 1} of ${STEPS.length}: ${title}`)
-    focusStep.current = true
-  }
 
   const commit = async () => {
-    if (!allAnswered || !moveChosen || committing) return
-    const final = trimmed(answers)
+    if (!form.ready || committing) return
+    const final = form.finalAnswers()
     setCommitting(true)
     setError(null)
     try {
-      const feedback = await commitDecision(exercise, mostHelp, final, moveNotSure ? null : candidate)
-      clearDraft(draftKey)
+      const feedback = await commitDecision(exercise, form.mostHelp, final, form.moveNotSure ? null : form.candidate)
+      form.clearDraft()
       onCommitted(feedback, final)
     } catch (failure) {
       setCommitting(false)
       if (reportSessionFailure(failure, onSessionFailure)) return
       if (failure instanceof LoopRequestError && failure.code === 'attempt_finished') {
-        clearDraft(draftKey)
+        form.clearDraft()
         onStale()
         return
       }
@@ -444,115 +383,34 @@ function Decision({
           disabled={committing}
           solution={null}
           initialLastMove={exercise.lastMove}
-          arrow={candidate}
+          arrow={form.candidate}
           onMove={(move) => {
-            setCandidate(move)
-            setMoveNotSure(false)
-            setAnnouncement(`Tentative move marked with an arrow: ${move}`)
+            form.chooseMove(move)
             return false
           }}
         />
       </div>
       <div className={styles.side}>
-        <p className={styles.visuallyHidden} aria-live="polite">{announcement}</p>
-        <section className={styles.panel} aria-labelledby="loop-step-title">
-          <ExerciseFacts exercise={exercise} />
-          {exercise.decisionIndex > 0 && (
-            <p className={styles.notice}>
-              Your next move in the same position. The opponent replied {exercise.lastMoveSan};
-              start again at Read.
-            </p>
+        <p className={styles.visuallyHidden} aria-live="polite">{form.announcement}</p>
+        <RoutinePanel
+          form={form}
+          idPrefix="loop"
+          error={error}
+          committing={committing}
+          readyReason="The checked moves appear after you commit."
+          onCommit={() => void commit()}
+          header={(
+            <>
+              <ExerciseFacts exercise={exercise} />
+              {exercise.decisionIndex > 0 && (
+                <p className={styles.notice}>
+                  Your next move in the same position. The opponent replied {exercise.lastMoveSan};
+                  start again at Read.
+                </p>
+              )}
+            </>
           )}
-          <div className={styles.stepHeader}>
-            <p className={styles.eyebrow}>Step {stepIndex + 1} of {STEPS.length}</p>
-            <h3 id="loop-step-title" ref={headingRef} tabIndex={-1}>{routineStep.title}</h3>
-          </div>
-          <label className={styles.helpControl}>
-            <span>Questions</span>
-            <select value={helpLevel} onChange={(event) => changeHelp(event.target.value as HelpLevel)}>
-              {HELP_ORDER.map((level) => <option key={level} value={level}>{HELP_LABELS[level]}</option>)}
-            </select>
-          </label>
-          <StepPrompt step={routineStep} helpLevel={helpLevel} onRestore={() => changeHelp('full')} />
-          <div className={styles.field}>
-            <label htmlFor={`loop-${draftKey}-${step}`}>Your reasoning</label>
-            <textarea
-              id={`loop-${draftKey}-${step}`}
-              value={answer.text}
-              maxLength={1000}
-              rows={4}
-              aria-describedby="loop-reasoning-help"
-              onChange={(event) => updateAnswer({ ...answer, text: event.target.value })}
-            />
-            <small id="loop-reasoning-help">Up to 1,000 characters. Free text is never graded.</small>
-          </div>
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={answer.notSure}
-              onChange={(event) => updateAnswer({ ...answer, notSure: event.target.checked })}
-            />
-            Not sure
-          </label>
-          {step !== 'read' && (
-            <MoveChoice
-              candidate={candidate}
-              notSure={moveNotSure}
-              onNotSure={(value) => {
-                setMoveNotSure(value)
-                if (value) setCandidate(null)
-              }}
-              onClear={() => setCandidate(null)}
-            />
-          )}
-          {moveChangedAfterVerify && lastStep && (
-            <div className={styles.warning} role="status">
-              <p>Your move changed after you verified it. Check Verify again before committing.</p>
-              <button
-                className={styles.textButton}
-                type="button"
-                onClick={() => setVerifiedMove(moveNotSure ? null : candidate)}
-              >
-                I checked Verify again
-              </button>
-            </div>
-          )}
-          {error !== null && <p className={styles.error} role="alert">{error}</p>}
-          <div className={styles.actions}>
-            {stepIndex > 0 && (
-              <button className={styles.secondaryButton} type="button" onClick={() => goToStep(stepIndex - 1)}>
-                Back
-              </button>
-            )}
-            {!lastStep ? (
-              <button
-                className={styles.primaryButton}
-                type="button"
-                disabled={!stepAnswered}
-                onClick={() => goToStep(stepIndex + 1)}
-              >
-                Continue
-              </button>
-            ) : (
-              <button
-                className={styles.primaryButton}
-                type="button"
-                disabled={!allAnswered || !moveChosen || moveChangedAfterVerify || committing}
-                onClick={() => void commit()}
-              >
-                {committing ? 'Saving…' : 'Commit answer'}
-              </button>
-            )}
-          </div>
-          <p className={styles.reason}>
-            {!stepAnswered ? 'Write your reasoning or choose Not sure to continue.'
-              : !lastStep ? ''
-                : !allAnswered ? 'Answer every step, or choose Not sure, before committing.'
-                  : !moveChosen ? 'Play your move on the board, or choose Not sure of a move, before committing.'
-                    : moveChangedAfterVerify ? 'Check Verify again for your new move before committing.'
-                      : 'The checked moves appear after you commit.'}
-          </p>
-        </section>
+        />
         {about}
       </div>
     </div>
@@ -852,76 +710,5 @@ function saveRange(range: RatingRange) {
     window.localStorage.setItem(RANGE_STORAGE_KEY, JSON.stringify(range))
   } catch {
     // Storage is optional; the range still applies to this page.
-  }
-}
-
-function trimmed(answers: Partial<Record<Step, Answer>>): Record<Step, Answer> {
-  const result = {} as Record<Step, Answer>
-  for (const step of STEPS) {
-    const answer = answers[step] ?? { text: '', notSure: true }
-    result[step] = { text: answer.text.trim(), notSure: answer.notSure }
-  }
-  return result
-}
-
-type Draft = {
-  stepIndex: number
-  answers: Partial<Record<Step, Answer>>
-  candidate: string | null
-  moveNotSure: boolean
-  verifiedMove: string | null | undefined
-  mostHelp: HelpLevel
-}
-
-/** A saved draft for this decision, or null when there is none or it is unreadable. */
-function readDraft(key: string): Draft | null {
-  try {
-    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_PREFIX + key)
-    if (raw === null) return null
-    const value: unknown = JSON.parse(raw)
-    if (typeof value !== 'object' || value === null) return null
-    const draft = value as Record<string, unknown>
-    const answers: Partial<Record<Step, Answer>> = {}
-    if (typeof draft.answers === 'object' && draft.answers !== null) {
-      for (const step of STEPS) {
-        const answer = (draft.answers as Record<string, unknown>)[step]
-        if (typeof answer === 'object' && answer !== null) {
-          const { text, notSure } = answer as Record<string, unknown>
-          if (typeof text === 'string' && text.length <= 1000 && typeof notSure === 'boolean') {
-            answers[step] = { text, notSure }
-          }
-        }
-      }
-    }
-    const isMove = (move: unknown): move is string =>
-      typeof move === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)
-    return {
-      stepIndex: Number.isInteger(draft.stepIndex) && (draft.stepIndex as number) >= 0 &&
-        (draft.stepIndex as number) < STEPS.length ? draft.stepIndex as number : 0,
-      answers,
-      candidate: isMove(draft.candidate) ? draft.candidate : null,
-      moveNotSure: draft.moveNotSure === true,
-      verifiedMove: isMove(draft.verifiedMove) ? draft.verifiedMove
-        : draft.verifiedMove === null ? null : undefined,
-      mostHelp: draft.mostHelp === 'cues' || draft.mostHelp === 'none' ? draft.mostHelp : 'full',
-    }
-  } catch {
-    return null
-  }
-}
-
-function writeDraft(key: string, draft: Draft) {
-  try {
-    window.sessionStorage.setItem(DRAFT_STORAGE_PREFIX + key, JSON.stringify(draft))
-  } catch {
-    // Storage is optional; the draft still lives in this page.
-  }
-}
-
-function clearDraft(key: string) {
-  try {
-    window.sessionStorage.removeItem(DRAFT_STORAGE_PREFIX + key)
-  } catch {
-    // Nothing to clear.
   }
 }

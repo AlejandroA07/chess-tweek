@@ -24,7 +24,7 @@ describe('PuzzleLoop', () => {
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('link', { name: 'Open Puzzle Loop' })).toHaveAttribute('href', '#/training/thinking/loop')
-    expect(screen.getAllByText('Planned')).toHaveLength(1)
+    expect(screen.queryByText('Planned')).not.toBeInTheDocument()
   })
 
   it('explains what is practised and where positions come from', async () => {

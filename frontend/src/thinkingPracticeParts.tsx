@@ -36,11 +36,14 @@ export function StepPrompt({
 export function MoveChoice({
   candidate,
   notSure,
+  allowNotSure = true,
   onNotSure,
   onClear,
 }: {
   candidate: string | null
   notSure: boolean
+  /** Whether Not sure of a move is offered; a game move is required. */
+  allowNotSure?: boolean
   onNotSure: (value: boolean) => void
   onClear: () => void
 }) {
@@ -56,10 +59,12 @@ export function MoveChoice({
         {candidate !== null && (
           <button className={styles.textButton} type="button" onClick={onClear}>Clear move</button>
         )}
-        <label className={styles.check}>
-          <input type="checkbox" checked={notSure} onChange={(event) => onNotSure(event.target.checked)} />
-          Not sure of a move
-        </label>
+        {allowNotSure && (
+          <label className={styles.check}>
+            <input type="checkbox" checked={notSure} onChange={(event) => onNotSure(event.target.checked)} />
+            Not sure of a move
+          </label>
+        )}
       </div>
     </fieldset>
   )

@@ -1,4 +1,4 @@
-import type { Answer, HelpLevel, Step } from './thinkingPracticeApi'
+import { STEPS, type Answer, type HelpLevel, type Step } from './thinkingPracticeApi'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
 
@@ -88,6 +88,9 @@ export class GameRequestError extends TrainingRequestError<
   | 'engine_profile_missing'
   | 'engine_profile_outdated'
 > {}
+
+/** The longest title a saved game may have, as the server checks it. */
+export const TITLE_MAX_LENGTH = 120
 
 const base = '/api/training/guided-game'
 
@@ -216,7 +219,7 @@ const ENDINGS: Ending[] = [
 function parseGame(value: unknown): GuidedGame {
   if (
     !isRecord(value) || !isId(value.id) || !isSide(value.ownerSide) || !isCount(value.rating) ||
-    typeof value.saved !== 'boolean' || !(value.title === null || isText(value.title, 120)) ||
+    typeof value.saved !== 'boolean' || !(value.title === null || isText(value.title, TITLE_MAX_LENGTH)) ||
     !isOneOf(value.phase, PHASES) || !(value.result === null || isOneOf(value.result, RESULTS)) ||
     !(value.ending === null || isOneOf(value.ending, ENDINGS)) ||
     !isText(value.startFen, 120) || !isText(value.fen, 120) ||
@@ -263,7 +266,7 @@ function parseAttempt(value: unknown): Attempt {
     !isRecord(value.answers)
   ) throw new GameRequestError('unavailable')
   const answers: Partial<Record<Step, Answer>> = {}
-  for (const step of ['read', 'choose', 'test', 'verify'] as const) {
+  for (const step of STEPS) {
     const answer = value.answers[step]
     if (answer === undefined) continue
     if (!isRecord(answer) || typeof answer.text !== 'string' || answer.text.length > 1000 ||
@@ -303,7 +306,7 @@ function parseReview(value: unknown): Review {
 
 function parseSaved(value: unknown): SavedGame {
   if (
-    !isRecord(value) || !isId(value.id) || !(value.title === null || isText(value.title, 120)) ||
+    !isRecord(value) || !isId(value.id) || !(value.title === null || isText(value.title, TITLE_MAX_LENGTH)) ||
     !isSide(value.ownerSide) || !isCount(value.rating) || !isCount(value.plies) ||
     !isOneOf(value.phase, PHASES) || !(value.result === null || isOneOf(value.result, RESULTS)) ||
     !isCount(value.inaccuracies) || !isCount(value.mistakes) || !isCount(value.blunders) ||

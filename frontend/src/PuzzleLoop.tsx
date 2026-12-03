@@ -342,9 +342,7 @@ function Decision({
     draftKey: `puzzle-loop.${exercise.exerciseId}-${exercise.decisionIndex}`,
     routine,
     allowMoveNotSure: true,
-    initialAnnouncement: exercise.decisionIndex === 0
-      ? 'New position. Step 1 of 4: Read'
-      : `The opponent replied ${exercise.lastMoveSan}. Step 1 of 4: Read`,
+    opening: exercise.decisionIndex === 0 ? 'New position.' : `The opponent replied ${exercise.lastMoveSan}.`,
     focusFirstStep: exercise.decisionIndex > 0,
   })
   const [committing, setCommitting] = useState(false)

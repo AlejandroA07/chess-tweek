@@ -12,31 +12,51 @@ import {
   saveGame,
   startGame,
   stopGame,
+  TITLE_MAX_LENGTH,
   type Attempt,
   type GuidedGame as Game,
   type Review,
   type SavedGames,
   type Side,
 } from './guidedGameApi'
+import {
+  failureText,
+  labelWord,
+  ownerMoveNote,
+  plyNumber,
+  resultSentence,
+  reviewSentence,
+  savedSummary,
+  sideName,
+} from './guidedGameText'
 import { RoutinePanel, useRoutineForm } from './RoutineForm'
 import styles from './ThinkingPractice.module.css'
 import type { RoutineStep } from './thinkingPracticeApi'
 import {
   answerText,
   lineText,
+  lineTextAt,
   moveText,
   reportSessionFailure,
+  turnAfterMove,
   type ConnectionState,
   type SessionFailure,
 } from './thinkingPracticeParts'
 
 export const GUIDED_GAME = '#/training/thinking/game'
-const RATING_STORAGE_KEY = 'chess-tweek.guided-game.rating'
-const SIDE_STORAGE_KEY = 'chess-tweek.guided-game.side'
 
 /** The link that reopens a saved game. */
 export function savedGameHref(id: number) {
   return `${GUIDED_GAME}/${id}`
+}
+
+/** The Read step before White's first move, when no opponent move has been played yet. */
+const FIRST_MOVE_READ = {
+  cue: 'What does each side want first?',
+  questions: [
+    'This is the starting position: no move has been played yet.',
+    'Which pieces can move, and which central squares or files matter first?',
+  ],
 }
 
 /**
@@ -44,6 +64,26 @@ export function savedGameHref(id: number) {
  * leaves and returns at once, so the discard waits a moment and is cancelled by the return.
  */
 const pendingDiscards = new Map<number, ReturnType<typeof setTimeout>>()
+
+/** The callbacks a game screen uses to report a changed game or a failure. */
+type GameHandlers = {
+  onGame: (game: Game) => void
+  onStale: () => void
+  onSessionFailure: SessionFailure
+}
+
+/**
+ * Hands a lost session to the shell, reloads the game after a stale request, or shows what went
+ * wrong; returns nothing so a caller can stop after it.
+ */
+function handleFailure(failure: unknown, handlers: GameHandlers, showError: (text: string) => void, fallback: string) {
+  if (reportSessionFailure(failure, handlers.onSessionFailure)) return
+  if (failure instanceof GameRequestError && failure.code === 'stale') {
+    handlers.onStale()
+    return
+  }
+  showError(failureText(failure, fallback))
+}
 
 export function GuidedGame({
   connectionState,
@@ -79,9 +119,12 @@ export function GuidedGame({
     }
   }, [gameId, connected, onSessionFailure])
 
-  // An unsaved game is discarded when its page is left (owner decision, 2026-12-03).
+  // An unsaved game is discarded when its page is left (owner decision, 2026-12-03). Before an
+  // unfinished one is lost to a reload or a closed tab, the browser asks for confirmation.
   const unsaved = useRef(false)
   unsaved.current = game !== null && !game.saved
+  const unfinished = useRef(false)
+  unfinished.current = game !== null && game.phase !== 'finished'
   const currentId = game?.id ?? null
   useEffect(() => {
     if (currentId === null) return
@@ -91,9 +134,14 @@ export function GuidedGame({
     const discard = () => {
       if (unsaved.current) void deleteGame(currentId, true).catch(() => undefined)
     }
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.current && unfinished.current) event.preventDefault()
+    }
     window.addEventListener('pagehide', discard)
+    window.addEventListener('beforeunload', warn)
     return () => {
       window.removeEventListener('pagehide', discard)
+      window.removeEventListener('beforeunload', warn)
       pendingDiscards.set(currentId, setTimeout(() => {
         pendingDiscards.delete(currentId)
         discard()
@@ -106,7 +154,8 @@ export function GuidedGame({
       <div className={styles.page}>
         <GameHero />
         <p className={styles.notice} role="status">
-          Guided Game needs a Lichess connection, because it keeps your game and answers on this computer for your account.
+          Sign in with Lichess to use Guided Game: your games and answers are kept on this computer
+          under your account. Nothing is played online; Stockfish runs on this computer.
         </p>
       </div>
     )
@@ -114,7 +163,7 @@ export function GuidedGame({
   if (loadState === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Thinking Practice</p>
+        <p className={styles.eyebrow}>Guided Game</p>
         <h2>Loading the game…</h2>
       </section>
     )
@@ -169,8 +218,9 @@ function GameSetup({
 }) {
   const [saved, setSaved] = useState<SavedGames | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [side, setSide] = useState<Side>(() => storedSide())
-  const [rating, setRating] = useState<string>(() => storedRating())
+  const [side, setSide] = useState<Side>('white')
+  // The owner picks the rating for each game; it starts at the server's default every time.
+  const [rating, setRating] = useState('')
   const [starting, setStarting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
@@ -191,21 +241,21 @@ function GameSetup({
     void load()
   }, [load])
 
-  const limits = saved?.ratings ?? { lowest: 1320, highest: 3190, standard: 1500 }
+  const limits = saved?.ratings ?? null
   const value = Number(rating)
-  const ratingError = rating.trim() === '' || !Number.isInteger(value)
-    ? 'Enter a whole number.'
-    : value < limits.lowest || value > limits.highest
-      ? `Choose a rating from ${limits.lowest} to ${limits.highest}.`
-      : null
+  const ratingError = limits === null
+    ? null
+    : rating.trim() === '' || !Number.isInteger(value)
+      ? 'Enter a whole number.'
+      : value < limits.lowest || value > limits.highest
+        ? `Choose a rating from ${limits.lowest} to ${limits.highest}.`
+        : null
 
   const start = async () => {
-    if (ratingError !== null || starting) return
+    if (limits === null || ratingError !== null || starting) return
     setStarting(true)
     setMessage(null)
     try {
-      remember(SIDE_STORAGE_KEY, side)
-      remember(RATING_STORAGE_KEY, String(value))
       onStarted(await startGame(side, value))
     } catch (error) {
       setStarting(false)
@@ -235,7 +285,7 @@ function GameSetup({
           {(['white', 'black'] as const).map((option) => (
             <label key={option} className={styles.check}>
               <input type="radio" name="guided-game-side" checked={side === option} onChange={() => setSide(option)} />
-              {option === 'white' ? 'White' : 'Black'}
+              {sideName(option)}
             </label>
           ))}
         </fieldset>
@@ -245,16 +295,18 @@ function GameSetup({
             <input
               type="number"
               inputMode="numeric"
-              min={limits.lowest}
-              max={limits.highest}
+              min={limits?.lowest}
+              max={limits?.highest}
               value={rating}
+              disabled={limits === null}
               aria-describedby="game-rating-help"
               onChange={(event) => setRating(event.target.value)}
             />
           </label>
           <small id="game-rating-help">
-            From {limits.lowest} to {limits.highest}; {limits.standard} by default. Stockfish
-            deliberately plays weaker moves to match it. Your own moves are still judged at full strength.
+            {limits === null
+              ? 'Loading the rating range…'
+              : `From ${limits.lowest} to ${limits.highest}; ${limits.standard} by default. Stockfish deliberately plays weaker moves to match it. Your own moves are still judged at full strength.`}
           </small>
           {ratingError !== null && <p className={styles.error} role="alert">{ratingError}</p>}
         </div>
@@ -266,7 +318,7 @@ function GameSetup({
           <button
             className={styles.primaryButton}
             type="button"
-            disabled={ratingError !== null || starting}
+            disabled={limits === null || ratingError !== null || starting}
             onClick={() => void start()}
           >
             {starting ? 'Starting…' : 'Start game'}
@@ -338,6 +390,8 @@ function PlayView({
     }
   }, [game.id, onGame, onSessionFailure])
 
+  const handlers: GameHandlers = { onGame, onStale: () => void refresh(), onSessionFailure }
+
   return (
     <div className={styles.page}>
       <a className={styles.backLink} href="#/training/thinking">Back to Thinking Practice</a>
@@ -347,14 +401,7 @@ function PlayView({
       </header>
       {message !== null && <p className={styles.notice} role="status">{message}</p>}
       {game.phase === 'owner_to_move' && (
-        <OwnerTurn
-          key={`${game.id}-${game.ply}-${game.retriedHere.length}`}
-          game={game}
-          routine={routine}
-          onGame={onGame}
-          onStale={() => void refresh()}
-          onSessionFailure={onSessionFailure}
-        />
+        <OwnerTurn key={`${game.id}-${game.ply}-${game.retriedHere.length}`} game={game} routine={routine} handlers={handlers} />
       )}
       {game.phase === 'review' && game.pending !== null && (
         <ReviewTurn
@@ -362,20 +409,10 @@ function PlayView({
           game={game}
           pending={game.pending}
           routine={routine}
-          onGame={onGame}
-          onStale={() => void refresh()}
-          onSessionFailure={onSessionFailure}
+          handlers={handlers}
         />
       )}
-      {game.phase === 'engine_to_move' && (
-        <EngineTurn
-          key={`${game.id}-${game.ply}`}
-          game={game}
-          onGame={onGame}
-          onStale={() => void refresh()}
-          onSessionFailure={onSessionFailure}
-        />
-      )}
+      {game.phase === 'engine_to_move' && <EngineTurn key={`${game.id}-${game.ply}`} game={game} handlers={handlers} />}
       {game.phase === 'finished' && (
         <div className={styles.workspace}>
           <div className={styles.board} data-active-board>
@@ -422,27 +459,17 @@ function GameFacts({ game }: { game: Game }) {
   )
 }
 
-function OwnerTurn({
-  game,
-  routine,
-  onGame,
-  onStale,
-  onSessionFailure,
-}: {
-  game: Game
-  routine: RoutineStep[]
-  onGame: (game: Game) => void
-  onStale: () => void
-  onSessionFailure: SessionFailure
-}) {
+function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineStep[]; handlers: GameHandlers }) {
   const retried = game.retriedHere
+  // Before White's first move there is no opponent move to read, so Read asks about the start.
+  const questions = game.ply === 0
+    ? routine.map((step) => step.key === 'read' ? { ...step, ...FIRST_MOVE_READ } : step)
+    : routine
   const form = useRoutineForm({
     draftKey: `guided-game.${game.id}-${game.ply}-${retried.length}`,
-    routine,
+    routine: questions,
     allowMoveNotSure: false,
-    initialAnnouncement: game.lastMoveSan === null
-      ? 'Your move. Step 1 of 4: Read'
-      : `Stockfish played ${game.lastMoveSan}. Step 1 of 4: Read`,
+    opening: game.lastMoveSan === null ? 'Your move.' : `Stockfish played ${game.lastMoveSan}.`,
     focusFirstStep: game.ply > 0 || retried.length > 0,
   })
   const [committing, setCommitting] = useState(false)
@@ -455,16 +482,11 @@ function OwnerTurn({
     try {
       const updated = await commitMove(game, form.mostHelp, form.finalAnswers(), form.candidate)
       form.clearDraft()
-      onGame(updated)
+      handlers.onGame(updated)
     } catch (failure) {
       setCommitting(false)
-      if (reportSessionFailure(failure, onSessionFailure)) return
-      if (failure instanceof GameRequestError && failure.code === 'stale') {
-        form.clearDraft()
-        onStale()
-        return
-      }
-      setError(failureText(failure, 'Your move could not be saved.'))
+      if (failure instanceof GameRequestError && failure.code === 'stale') form.clearDraft()
+      handleFailure(failure, handlers, setError, 'Your move could not be saved.')
     }
   }
 
@@ -518,19 +540,16 @@ function ReviewTurn({
   game,
   pending,
   routine,
-  onGame,
-  onStale,
-  onSessionFailure,
+  handlers,
 }: {
   game: Game
   pending: Attempt
   routine: RoutineStep[]
-  onGame: (game: Game) => void
-  onStale: () => void
-  onSessionFailure: SessionFailure
+  handlers: GameHandlers
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [shownLine, setShownLine] = useState<'yours' | 'preferred'>('yours')
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus(), [])
 
@@ -538,37 +557,51 @@ function ReviewTurn({
     setBusy(true)
     setError(null)
     try {
-      onGame(await action(game))
+      handlers.onGame(await action(game))
     } catch (failure) {
       setBusy(false)
-      if (reportSessionFailure(failure, onSessionFailure)) return
-      if (failure instanceof GameRequestError && failure.code === 'stale') {
-        onStale()
-        return
-      }
-      setError(failureText(failure, 'That could not be saved.'))
+      handleFailure(failure, handlers, setError, 'That could not be saved.')
     }
   }
 
   const review = pending.review
+  const line = review === null ? [pending.move]
+    : shownLine === 'preferred' ? review.bestLine : [pending.move, ...review.answerLine]
   return (
     <div className={styles.workspace}>
       <div className={styles.board} data-active-board>
         <InteractiveChessBoard
           fen={game.fen}
           orientation={game.ownerSide}
-          label="Your move on the board, with Stockfish's line to step through. Play moves to explore; nothing is saved."
+          label={shownLine === 'preferred'
+            ? "Stockfish's preferred line on the board, to step through. Play moves to explore; nothing is saved."
+            : "Your move on the board, with Stockfish's line after it to step through. Play moves to explore; nothing is saved."}
           disabled={busy}
           solution={null}
           initialLastMove={game.lastMove}
-          line={[pending.move, ...(review?.answerLine ?? [])]}
+          line={line}
           onMove={() => true}
         />
       </div>
       <div className={styles.side}>
         <section className={styles.panel} data-state="feedback" aria-labelledby="game-review-title">
           <h3 id="game-review-title" ref={headingRef} tabIndex={-1}>Stockfish&rsquo;s review</h3>
-          {review !== null && <ReviewDetails game={game} move={pending.moveSan} review={review} />}
+          {review !== null && (
+            <>
+              <ReviewDetails game={game} move={pending.moveSan} review={review} />
+              <fieldset className={styles.lineChoice}>
+                <legend>On the board</legend>
+                <label className={styles.check}>
+                  <input type="radio" name="review-line" checked={shownLine === 'yours'} onChange={() => setShownLine('yours')} />
+                  Your move and Stockfish&rsquo;s reply
+                </label>
+                <label className={styles.check}>
+                  <input type="radio" name="review-line" checked={shownLine === 'preferred'} onChange={() => setShownLine('preferred')} />
+                  Stockfish&rsquo;s preferred line
+                </label>
+              </fieldset>
+            </>
+          )}
           <ol className={styles.referenceSteps}>
             {routine.filter((step) => pending.answers[step.key] !== undefined).map((step) => (
               <li key={step.key}>
@@ -612,7 +645,7 @@ function ReviewDetails({ game, move, review }: { game: Game; move: string; revie
   const better = review.bestLineSan[0]
   return (
     <>
-      <p className={styles.result} data-result={review.label === 'none' ? 'checked_answer' : 'not_checked'}>
+      <p className={styles.result} data-review={review.label === 'none' ? 'clean' : 'error'}>
         {reviewSentence(move, review)}
       </p>
       <dl className={styles.referenceMoves}>
@@ -623,7 +656,7 @@ function ReviewDetails({ game, move, review }: { game: Game; move: string; revie
         {review.answerLineSan.length > 0 && (
           <div>
             <dt>After your move</dt>
-            <dd className={styles.move}>{lineText(numberingAfterOwnerMove(game), review.answerLineSan)}</dd>
+            <dd className={styles.move}>{lineTextAt(turnAfterMove(game.fen), review.answerLineSan)}</dd>
           </div>
         )}
       </dl>
@@ -631,43 +664,30 @@ function ReviewDetails({ game, move, review }: { game: Game; move: string; revie
   )
 }
 
-function EngineTurn({
-  game,
-  onGame,
-  onStale,
-  onSessionFailure,
-}: {
-  game: Game
-  onGame: (game: Game) => void
-  onStale: () => void
-  onSessionFailure: SessionFailure
-}) {
+function EngineTurn({ game, handlers }: { game: Game; handlers: GameHandlers }) {
   const [error, setError] = useState<string | null>(null)
   const [thinking, setThinking] = useState(false)
   const asked = useRef(false)
 
-  const ask = useCallback(async () => {
+  const ask = async () => {
     setThinking(true)
     setError(null)
     try {
-      onGame(await requestReply(game))
+      handlers.onGame(await requestReply(game))
     } catch (failure) {
       setThinking(false)
-      if (reportSessionFailure(failure, onSessionFailure)) return
-      if (failure instanceof GameRequestError && failure.code === 'stale') {
-        onStale()
-        return
-      }
-      setError(failureText(failure, 'Stockfish could not move.'))
+      handleFailure(failure, handlers, setError, 'Stockfish could not move.')
     }
-  }, [game, onGame, onStale, onSessionFailure])
+  }
 
   // Stockfish is asked once when its turn comes; the server refuses a repeated request.
+  const askOnce = useRef(ask)
+  askOnce.current = ask
   useEffect(() => {
     if (asked.current) return
     asked.current = true
-    void ask()
-  }, [ask])
+    void askOnce.current()
+  }, [])
 
   return (
     <div className={styles.workspace}>
@@ -710,20 +730,22 @@ function GameRecord({
   onSessionFailure: SessionFailure
 }) {
   const [title, setTitle] = useState(game.title ?? '')
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'full'>('idle')
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmStop, setConfirmStop] = useState(false)
   const [stopError, setStopError] = useState<string | null>(null)
   const trimmed = title.trim()
-  const titleError = trimmed.length > 120 ? 'A title has at most 120 characters.' : null
 
   const save = async () => {
     setState('saving')
+    setSaveError(null)
     try {
       onGame(await saveGame(game.id, trimmed === '' ? null : trimmed))
       setState('saved')
     } catch (failure) {
+      setState('idle')
       if (reportSessionFailure(failure, onSessionFailure)) return
-      setState(failure instanceof GameRequestError && failure.code === 'too_many' ? 'full' : 'failed')
+      setSaveError(failureText(failure, 'The game could not be saved.'))
     }
   }
 
@@ -757,23 +779,21 @@ function GameRecord({
           It stays under Saved games until you delete it.
         </p>
       ) : (
-        <div className={styles.rangeFields}>
+        <div className={styles.saveFields}>
           <label className={styles.field}>
             <span>Title (optional)</span>
-            <input type="text" value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} />
+            <input type="text" value={title} maxLength={TITLE_MAX_LENGTH} onChange={(event) => setTitle(event.target.value)} />
           </label>
           <button
             className={styles.secondaryButton}
             type="button"
-            disabled={state === 'saving' || titleError !== null}
+            disabled={state === 'saving'}
             onClick={() => void save()}
           >
             {state === 'saving' ? 'Saving…' : 'Save this game'}
           </button>
           <small>Unless you save it, the game is discarded when you leave this page.</small>
-          {titleError !== null && <p className={styles.error} role="alert">{titleError}</p>}
-          {state === 'failed' && <p className={styles.error} role="alert">The game could not be saved. Try again.</p>}
-          {state === 'full' && <p className={styles.error} role="alert">You keep 200 saved games already. Delete one to save this game.</p>}
+          {saveError !== null && <p className={styles.error} role="alert">{saveError}</p>}
         </div>
       )}
       <div className={styles.actions}>
@@ -790,124 +810,4 @@ function GameRecord({
       {stopError !== null && <p className={styles.error} role="alert">{stopError}</p>}
     </section>
   )
-}
-
-function ownerMoveNote(attempts: Attempt[]) {
-  const kept = attempts.find((attempt) => attempt.state === 'kept')
-  const retries = attempts.filter((attempt) => attempt.state === 'retried').length
-  const label = kept?.review === null || kept === undefined ? '' : ` ${labelWord(kept.review)}`
-  return `${label}${retries === 0 ? '' : retries === 1 ? ' (retried once)' : ` (retried ${retries} times)`}`
-}
-
-function labelWord(review: Review) {
-  return review.label === 'none' ? 'no error' : review.label
-}
-
-function reviewSentence(move: string, review: Review) {
-  const loss = `${review.lossPercentagePoints.toFixed(1)} percentage points`
-  const mate = review.mateEvent === 'missed_mate'
-    ? ' It missed a forced mate.'
-    : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
-  if (review.label === 'none') return `Stockfish found no error in ${move}.${mate}`
-  return `${move} is ${review.label === 'inaccuracy' ? 'an inaccuracy' : `a ${review.label}`}: your expected score fell by ${loss}.${mate}`
-}
-
-function resultSentence(game: Game) {
-  if (game.result === 'stopped') return 'You stopped the game.'
-  if (game.result === 'draw') return drawSentence(game.ending)
-  const ownerWon = (game.result === 'white_wins') === (game.ownerSide === 'white')
-  return ownerWon ? 'You won by checkmate.' : 'Stockfish won by checkmate.'
-}
-
-function drawSentence(ending: Game['ending']) {
-  switch (ending) {
-    case 'stalemate':
-      return 'Draw by stalemate.'
-    case 'insufficient_material':
-      return 'Draw: neither side has enough material to mate.'
-    case 'threefold_repetition':
-      return 'Draw by threefold repetition.'
-    case 'fifty_move_rule':
-      return 'Draw by the fifty-move rule.'
-    case 'move_limit':
-      return 'Draw: the game reached the limit of 600 plies.'
-    default:
-      return 'Draw.'
-  }
-}
-
-function savedSummary(entry: SavedGames['games'][number]) {
-  const moves = entry.plies === 1 ? '1 move' : `${entry.plies} moves`
-  const status = entry.phase === 'finished'
-    ? entry.result === 'stopped' ? 'stopped' : 'finished'
-    : 'in progress'
-  const errors = entry.inaccuracies + entry.mistakes + entry.blunders
-  const marks = errors === 0 ? 'no errors among kept moves' : `${entry.inaccuracies} inaccuracies, ${entry.mistakes} mistakes, ${entry.blunders} blunders`
-  const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
-  return `${sideName(entry.ownerSide)} against ${entry.rating}; ${moves}, ${status}; ${marks}${retries}`
-}
-
-/**
- * A FEN whose side to move and move number are those after the owner's move, for numbering
- * Stockfish's line after it. Only those two fields are read, so the board is left as it was.
- */
-function numberingAfterOwnerMove(game: Game) {
-  const [board, side, castling, passant, halfmove, fullmove] = game.fen.split(' ')
-  const nextSide = side === 'w' ? 'b' : 'w'
-  const nextNumber = side === 'b' ? Number(fullmove) + 1 : Number(fullmove)
-  return [board, nextSide, castling, passant, halfmove, String(nextNumber)].join(' ')
-}
-
-function plyNumber(ply: number) {
-  const number = Math.floor(ply / 2) + 1
-  return ply % 2 === 0 ? `${number}. ` : `${number}… `
-}
-
-function sideName(side: Side) {
-  return side === 'white' ? 'White' : 'Black'
-}
-
-function failureText(failure: unknown, fallback: string) {
-  if (!(failure instanceof GameRequestError)) return `${fallback} Try again.`
-  switch (failure.code) {
-    case 'illegal_move':
-      return 'That move is not legal in this position. Choose another move.'
-    case 'engine_busy':
-      return 'Stockfish is busy with another task, such as a game analysis. Your answer is kept; try again in a moment.'
-    case 'engine_unavailable':
-      return 'Stockfish could not be started. Check it under Admin; your answer is kept.'
-    case 'engine_profile_missing':
-      return 'Stockfish has not been benchmarked yet. Run the benchmark under Admin first.'
-    case 'engine_profile_outdated':
-      return 'The installed Stockfish changed since its benchmark. Run the benchmark again under Admin.'
-    case 'engine_failed':
-      return 'Stockfish did not give a usable result. Your answer is kept; try again.'
-    default:
-      return `${fallback} Your answer is kept; try again.`
-  }
-}
-
-function storedRating() {
-  try {
-    const value = window.localStorage.getItem(RATING_STORAGE_KEY)
-    return value !== null && /^\d{3,4}$/.test(value) ? value : ''
-  } catch {
-    return ''
-  }
-}
-
-function storedSide(): Side {
-  try {
-    return window.localStorage.getItem(SIDE_STORAGE_KEY) === 'black' ? 'black' : 'white'
-  } catch {
-    return 'white'
-  }
-}
-
-function remember(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value)
-  } catch {
-    // Storage is optional; the choice still applies to this game.
-  }
 }

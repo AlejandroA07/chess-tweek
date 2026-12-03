@@ -45,8 +45,15 @@ describe('GuidedGame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }))
 
     await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1650}`))
-    expect(window.localStorage.getItem('chess-tweek.guided-game.rating')).toBe('1650')
-    expect(window.localStorage.getItem('chess-tweek.guided-game.side')).toBe('black')
+  })
+
+  it('offers 1500 and White again for every new game', async () => {
+    stub(() => undefined)
+    renderGame()
+
+    await waitFor(() => expect(screen.getByLabelText('Stockfish rating')).toHaveValue(1500))
+    expect(screen.getByLabelText('White')).toBeChecked()
+    expect(window.localStorage.length).toBe(0)
   })
 
   it('plays a move through the routine, the review, Keep, and Stockfish’s reply', async () => {
@@ -74,6 +81,9 @@ describe('GuidedGame', () => {
     await clickStart()
     expect(await screen.findByRole('heading', { name: 'Read' })).toBeInTheDocument()
     expect(screen.getByText('Starting position')).toBeInTheDocument()
+    // Before White's first move there is no opponent move, so Read asks about the start.
+    expect(screen.getByText('This is the starting position: no move has been played yet.')).toBeInTheDocument()
+    expect(screen.queryByText('What changed after the move?')).not.toBeInTheDocument()
     expect(screen.getByText('Unless you save it, the game is discarded when you leave this page.')).toBeInTheDocument()
 
     await answerRoutine(['e2, white pawn', 'e4, empty'])
@@ -86,6 +96,9 @@ describe('GuidedGame', () => {
       .toBeInTheDocument()
     expect(screen.getByText('1. d4 d5')).toBeInTheDocument()
     expect(screen.getByText('1... e5 2. Nf3')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Your move on the board, with Stockfish's line after it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Stockfish’s preferred line'))
+    expect(screen.getByLabelText(/Stockfish's preferred line on the board/)).toBeInTheDocument()
     const commit = requests.find((request) => request.startsWith(`POST ${GAMES}/1/moves/0 `))!
     expect(JSON.parse(commit.slice(commit.indexOf('{')))).toEqual({
       helpLevel: 'full',
@@ -101,6 +114,8 @@ describe('GuidedGame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep my move' }))
     // The step heading (level 3), not the review's list of answers, takes focus for the next move.
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Read', level: 3 })).toHaveFocus())
+    // From the second move on, Read asks about the opponent's move again.
+    expect(screen.getByText('What changed after the move?')).toBeInTheDocument()
     expect(requests).toContain(`POST ${GAMES}/1/replies/1`)
     expect(requests.filter((request) => request === `POST ${GAMES}/1/replies/1`)).toHaveLength(1)
     expect(screen.getByText('1... e5')).toBeInTheDocument()
@@ -163,6 +178,10 @@ describe('GuidedGame', () => {
     const first = renderGame()
     await clickStart()
     await screen.findByRole('heading', { name: 'Read' })
+    // Leaving with an unsaved, unfinished game asks for confirmation first.
+    const leaving = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(leaving)
+    expect(leaving.defaultPrevented).toBe(true)
     first.unmount()
     await waitFor(() => expect(requests).toContain(`DELETE ${GAMES}/1`))
 
@@ -174,6 +193,9 @@ describe('GuidedGame', () => {
     expect(await screen.findByText(/It stays under Saved games until you delete it\./)).toBeInTheDocument()
     expect(requests).toContain(`POST ${GAMES}/1/save {"title":"Morning game"}`)
     expect(saved).toBe(true)
+    const leavingSaved = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(leavingSaved)
+    expect(leavingSaved.defaultPrevented).toBe(false)
     second.unmount()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 200))
@@ -218,7 +240,8 @@ describe('GuidedGame', () => {
   it('asks for a connection and hands a lost session to the shell', async () => {
     stub(() => undefined)
     render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('status')).toHaveTextContent('Guided Game needs a Lichess connection')
+    expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Guided Game')
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing is played online')
 
     vi.unstubAllGlobals()
     stub((method, url) => url === GAMES ? json({ error: 'not_connected' }, 401) : undefined)

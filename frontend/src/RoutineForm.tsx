@@ -14,7 +14,7 @@ export function useRoutineForm({
   draftKey,
   routine,
   allowMoveNotSure,
-  initialAnnouncement,
+  opening,
   focusFirstStep,
 }: {
   /** Where the draft is kept in session storage; a new key starts a fresh draft. */
@@ -22,7 +22,8 @@ export function useRoutineForm({
   routine: RoutineStep[]
   /** Whether the move may be Not sure; a game move may not. */
   allowMoveNotSure: boolean
-  initialAnnouncement: string
+  /** What the first announcement says before naming the first step, such as "New position." */
+  opening: string
   /** Moves focus to the first step's heading on mount, for a decision that follows another. */
   focusFirstStep: boolean
 }) {
@@ -34,7 +35,8 @@ export function useRoutineForm({
   const [verifiedMove, setVerifiedMove] = useState<string | null | undefined>(draft?.verifiedMove)
   const [helpLevel, setHelpLevel] = useState<HelpLevel>(storedHelpLevel)
   const [mostHelp, setMostHelp] = useState<HelpLevel>(() => draft?.mostHelp ?? storedHelpLevel())
-  const [announcement, setAnnouncement] = useState(initialAnnouncement)
+  const [announcement, setAnnouncement] = useState(
+    () => `${opening} Step 1 of ${STEPS.length}: ${routine.find((entry) => entry.key === STEPS[0])?.title ?? ''}`)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const focusStep = useRef(focusFirstStep)
 
@@ -78,7 +80,6 @@ export function useRoutineForm({
     allAnswered,
     moveChangedAfterVerify,
     ready: allAnswered && moveChosen && !moveChangedAfterVerify,
-    announce: setAnnouncement,
     changeHelp(level: HelpLevel) {
       setHelpLevel(level)
       if (HELP_ORDER.indexOf(level) < HELP_ORDER.indexOf(mostHelp)) setMostHelp(level)

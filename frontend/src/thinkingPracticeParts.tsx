@@ -94,8 +94,24 @@ export function moveText(previousFen: string, san: string) {
 /** Numbered move text for a line played from {@code fen}. */
 export function lineText(fen: string, sans: string[]) {
   const fields = fen.split(' ')
-  let white = fields[1] === 'w'
-  let number = Number(fields[5]) || 1
+  return lineTextAt({ whiteToMove: fields[1] === 'w', moveNumber: Number(fields[5]) || 1 }, sans)
+}
+
+/** The side to move and the move number of a position, as {@link lineTextAt} numbers from them. */
+export type Turn = { whiteToMove: boolean; moveNumber: number }
+
+/** The turn after one move is played from {@code fen}. */
+export function turnAfterMove(fen: string): Turn {
+  const fields = fen.split(' ')
+  const whiteToMove = fields[1] === 'w'
+  const moveNumber = Number(fields[5]) || 1
+  return { whiteToMove: !whiteToMove, moveNumber: whiteToMove ? moveNumber : moveNumber + 1 }
+}
+
+/** Numbered move text for a line played from a position with this turn. */
+export function lineTextAt(turn: Turn, sans: string[]) {
+  let white = turn.whiteToMove
+  let number = turn.moveNumber
   const parts: string[] = []
   sans.forEach((san, index) => {
     if (white) parts.push(`${number}. ${san}`)

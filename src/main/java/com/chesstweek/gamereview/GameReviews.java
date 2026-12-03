@@ -19,6 +19,13 @@ public interface GameReviews {
     int TACTIC_RULES_VERSION = 2;
 
     /**
+     * The smallest loss, in expected-score units (20 per percentage point), labelled an
+     * inaccuracy. An engine line that scores less than this below the best line is as good a
+     * move as the analysis can tell apart.
+     */
+    int INACCURACY_LOSS = 160;
+
+    /**
      * The account's game, or empty when it is not stored. {@code side} null selects the owner's
      * moves when analyzed, otherwise the opponent's, otherwise no side.
      */

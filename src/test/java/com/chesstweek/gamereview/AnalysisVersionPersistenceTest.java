@@ -170,6 +170,30 @@ class AnalysisVersionPersistenceTest {
     }
 
     @Test
+    void listsEachGameWithAnOwnerAnalysisOnce(@TempDir Path directory) throws Exception {
+        try (var application = start(directory)) {
+            long profileId = storeGameAndProfile(application);
+            List<TwoPassAnalysis.MoveFinding> findings = findings();
+            var store = application.getBean(AnalysisVersionStore.class);
+            var analyzed = application.getBean(AnalyzedGames.class);
+            assertThat(analyzed.withMyMoves()).isEmpty();
+
+            // An opponent-only analysis is not an owner analysis.
+            store.saveAll(List.of(version(AnalysisVersionStore.Side.OPPONENT, CatalogGame.Color.BLACK,
+                    profileId, findings, ReplayedGame.Color.BLACK)));
+            assertThat(analyzed.withMyMoves()).isEmpty();
+
+            store.saveAll(List.of(version(AnalysisVersionStore.Side.OWNER, CatalogGame.Color.WHITE,
+                    profileId, findings, ReplayedGame.Color.WHITE)));
+            store.saveAll(List.of(version(AnalysisVersionStore.Side.OWNER, CatalogGame.Color.WHITE,
+                    profileId, findings, ReplayedGame.Color.WHITE)));
+
+            assertThat(analyzed.withMyMoves())
+                    .containsExactly(new AnalyzedGames.AnalyzedGame(ACCOUNT, GAME));
+        }
+    }
+
+    @Test
     void findsOnlyTheAccountsOwnGameByAValidId(@TempDir Path directory) throws Exception {
         try (var application = start(directory)) {
             storeGameAndProfile(application);

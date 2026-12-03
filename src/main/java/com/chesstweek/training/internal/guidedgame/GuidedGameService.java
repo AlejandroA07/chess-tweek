@@ -204,6 +204,12 @@ public class GuidedGameService implements GuidedGames {
         return store.delete(accountId, gameId);
     }
 
+    @Override
+    @Transactional
+    public int discardUnsaved() {
+        return store.deleteAllUnsaved();
+    }
+
     /** Ends the game when its last move ended it on the board, or when it reached the ply limit. */
     private void finishIfOver(long gameId) {
         List<MoveRow> moves = store.moves(gameId);
@@ -215,7 +221,7 @@ public class GuidedGameService implements GuidedGames {
         if (result != null) {
             store.finish(gameId, result(result.chessGameResultType), ending(result));
         } else if (moves.size() >= MAX_PLIES) {
-            store.finish(gameId, Result.STOPPED, Ending.STOPPED);
+            store.finish(gameId, Result.DRAW, Ending.MOVE_LIMIT);
         }
     }
 
@@ -254,7 +260,13 @@ public class GuidedGameService implements GuidedGames {
                 : List.of();
         Attempt pending = here.stream().filter(attempt -> attempt.state() == AttemptState.PENDING)
                 .findFirst().orElse(null);
-        List<Attempt> retried = here.stream().filter(attempt -> attempt.state() == AttemptState.RETRIED).toList();
+        // While the owner reasons again, a retried attempt shows its move and answers but not
+        // Stockfish's review, which names the better move.
+        boolean reasoning = row.phase() == Phase.OWNER_TO_MOVE;
+        List<Attempt> retried = here.stream()
+                .filter(attempt -> attempt.state() == AttemptState.RETRIED)
+                .map(attempt -> reasoning ? withoutReview(attempt) : attempt)
+                .toList();
         ExplorerPosition previous = ply == 0 ? null : ply == 1 ? line.start() : line.steps().get(ply - 2).position();
         ExplorerLine.Step last = ply == 0 ? null : line.steps().getLast();
         return new Game(
@@ -276,6 +288,11 @@ public class GuidedGameService implements GuidedGames {
                 retried,
                 pending,
                 row.startedAt());
+    }
+
+    private static Attempt withoutReview(Attempt attempt) {
+        return new Attempt(attempt.attemptNumber(), attempt.move(), attempt.moveSan(), attempt.helpLevel(),
+                attempt.answers(), null, attempt.state());
     }
 
     private static List<Attempt> attemptsAt(List<AttemptRow> attempts, int ply, ExplorerPosition before) {

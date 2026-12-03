@@ -99,7 +99,7 @@ class GuidedGameControllerTest {
             // A repeated reply request is refused rather than played twice.
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.error").value("attempt_finished"));
+                    .andExpect(jsonPath("$.error").value("guided_game_stale"));
             assertThat(engine.ratings).hasSize(1);
 
             mvc.perform(write(post(BASE + "/games/" + id + "/save"), "{\"title\":\"Sicilian\"}"))
@@ -131,7 +131,10 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
                     .andExpect(jsonPath("$.ply").value(0))
                     .andExpect(jsonPath("$.retriedHere[0].move").value("e2e4"))
-                    .andExpect(jsonPath("$.retriedHere[0].state").value("retried"));
+                    .andExpect(jsonPath("$.retriedHere[0].state").value("retried"))
+                    // Stockfish's review of the retried move stays hidden while the owner reasons again.
+                    .andExpect(jsonPath("$.retriedHere[0].review").isEmpty())
+                    .andExpect(content().string(not(containsString("bestLine"))));
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null))
                     .andExpect(status().isConflict());
         }
@@ -183,7 +186,17 @@ class GuidedGameControllerTest {
                     .andExpect(status().isNotFound())
                     .andExpect(content().string(not(containsString("e2e4"))));
             other.perform(write(delete(BASE + "/games/" + id), null)).andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/moves/0/retry"), null)).andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null)).andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/replies/0"), null)).andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/stop"), null)).andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/save"), "{}")).andExpect(status().isNotFound());
+            other.perform(get(BASE + "/games").cookie(SESSION)).andExpect(jsonPath("$.games").isEmpty());
+            owner.perform(get(BASE + "/games/" + id).cookie(SESSION))
+                    .andExpect(jsonPath("$.saved").value(false))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"));
             assertThat(engine.judged).isEmpty();
+            assertThat(engine.ratings).isEmpty();
 
             owner.perform(post(BASE + "/games/" + id + "/moves/0").cookie(SESSION)
                             .header("Origin", "https://evil.example")
@@ -212,6 +225,20 @@ class GuidedGameControllerTest {
             disconnected.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4))
                     .andExpect(status().isUnauthorized());
             assertThat(engine.judged).isEmpty();
+        }
+    }
+
+    @Test
+    void everyEngineStatusButReadyIsAnEngineFailure() {
+        for (MoveJudge.Status status : MoveJudge.Status.values()) {
+            if (status != MoveJudge.Status.READY) {
+                assertThat(GuidedGamePlay.EngineFailure.of(status).name()).isEqualTo(status.name());
+            }
+        }
+        for (EnginePlayer.Status status : EnginePlayer.Status.values()) {
+            if (status != EnginePlayer.Status.READY) {
+                assertThat(GuidedGamePlay.EngineFailure.of(status).name()).isEqualTo(status.name());
+            }
         }
     }
 

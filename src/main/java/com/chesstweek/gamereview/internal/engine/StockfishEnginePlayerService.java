@@ -1,6 +1,7 @@
 package com.chesstweek.gamereview.internal.engine;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
@@ -58,18 +59,17 @@ class StockfishEnginePlayerService implements EnginePlayer {
             connection.send("ucinewgame");
             connection.send("isready");
             connection.awaitLine("readyok"::equals, line -> {},
-                    StockfishPositionAnalysisService.SETTINGS_TIMEOUT);
+                    EngineTimeouts.SETTINGS);
             // The FEN comes from a parsed, validated position, so it holds no line breaks.
             connection.send("position fen " + position.fen());
             connection.send("go nodes " + profile.quickNodes());
             String bestMove = connection.awaitLine(line -> line.startsWith("bestmove "), line -> {},
-                    StockfishPositionAnalysisService.SEARCH_TIMEOUT);
+                    EngineTimeouts.SEARCH);
             String[] parts = bestMove.split(" ");
             // Engine output is untrusted: only a legal move is played.
-            return parts.length >= 2 && ExplorerLine.play(position, List.of(parts[1])).isPresent()
-                    ? new Result(Status.READY, ExplorerLine.play(position, List.of(parts[1]))
-                            .orElseThrow().steps().getFirst().uci())
-                    : Result.failed(Status.FAILED);
+            return (parts.length >= 2 ? ExplorerLine.play(position, List.of(parts[1])) : Optional.<ExplorerLine>empty())
+                    .map(line -> new Result(Status.READY, line.steps().getFirst().uci()))
+                    .orElse(Result.failed(Status.FAILED));
         });
         EngineStatus.State state = outcome.status().state();
         if (state == EngineStatus.State.BUSY) {

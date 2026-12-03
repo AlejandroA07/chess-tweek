@@ -42,6 +42,7 @@ class GuidedGamePersistenceTest {
     void aGameAlternatesTheOwnersReviewedMovesAndStockfishsReplies() {
         Path database = directory.resolve("runtime/chess-tweek.db");
         long id;
+        long unsaved;
         try (var application = start(database)) {
             GuidedGames games = games(application);
             Game game = games.start(OWNER, Side.WHITE, 1500);
@@ -79,10 +80,14 @@ class GuidedGamePersistenceTest {
             assertThat(games.reply(OWNER, id, 1, "e2e4")).isEqualTo(Outcome.ILLEGAL_MOVE);
             assertThat(games.reply(OWNER, id, 1, "e7e5")).isEqualTo(Outcome.DONE);
             assertThat(games.reply(OWNER, id, 1, "e7e5")).isEqualTo(Outcome.STALE);
+            assertThat(games.save(OWNER, id, null)).isEqualTo(GuidedGames.SaveOutcome.SAVED);
+            unsaved = games.start(OTHER, Side.WHITE, 1500).id();
         }
 
-        // The game is kept across a restart, at the owner's turn after Stockfish's reply.
+        // A saved game is kept across a restart, at the owner's turn after Stockfish's reply;
+        // the startup cleanup discards an unsaved one.
         try (var restarted = start(database)) {
+            assertThat(games(restarted).game(OTHER, unsaved)).isEmpty();
             Game game = games(restarted).game(OWNER, id).orElseThrow();
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
             assertThat(game.ply()).isEqualTo(2);
@@ -108,8 +113,12 @@ class GuidedGamePersistenceTest {
             assertThat(games.retry(OWNER, id, 0)).isEqualTo(Outcome.DONE);
             Game game = games.game(OWNER, id).orElseThrow();
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
-            assertThat(game.retriedHere()).singleElement()
-                    .satisfies(attempt -> assertThat(attempt.move()).isEqualTo("f2f3"));
+            assertThat(game.retriedHere()).singleElement().satisfies(attempt -> {
+                assertThat(attempt.move()).isEqualTo("f2f3");
+                assertThat(attempt.answers()).containsKey(Step.READ);
+                // Stockfish's better move stays hidden while the owner reasons again.
+                assertThat(attempt.review()).isNull();
+            });
 
             games.propose(OWNER, id, 0, HelpLevel.NONE, answer("e2e4"), review("none", List.of("e2e4"), List.of("e7e5")));
             games.keep(OWNER, id, 0);
@@ -117,6 +126,7 @@ class GuidedGamePersistenceTest {
             assertThat(game.moves().getFirst().attempts()).extracting(GuidedGames.Attempt::state)
                     .containsExactly(AttemptState.RETRIED, AttemptState.KEPT);
             assertThat(game.moves().getFirst().attempts().getLast().helpLevel()).isEqualTo(HelpLevel.NONE);
+            assertThat(game.moves().getFirst().attempts().getFirst().review().review().label()).isEqualTo("inaccuracy");
             assertThat(game.retriedHere()).isEmpty();
         }
     }
@@ -222,6 +232,15 @@ class GuidedGamePersistenceTest {
             assertThat(games.delete(OWNER, kept)).isTrue();
             assertThat(games.saved(OWNER)).isEmpty();
             assertThatThrownBy(() -> games.save(OWNER, newest, " ")).isInstanceOf(IllegalArgumentException.class);
+
+            // The startup cleanup removes every account's unsaved games and keeps the saved ones.
+            // Starting this game already discarded the owner's unsaved one, so another account's remains.
+            long savedAgain = games.start(OWNER, Side.WHITE, 1500).id();
+            games.save(OWNER, savedAgain, null);
+            assertThat(games.game(OWNER, newest)).isEmpty();
+            assertThat(games.discardUnsaved()).isEqualTo(1);
+            assertThat(games.game(OTHER, otherAccount)).isEmpty();
+            assertThat(games.game(OWNER, savedAgain)).isPresent();
         }
     }
 

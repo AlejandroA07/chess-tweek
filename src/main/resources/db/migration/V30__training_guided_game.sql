@@ -13,7 +13,7 @@ CREATE TABLE training_guided_game (
     result TEXT CHECK (result IS NULL OR result IN ('white_wins', 'black_wins', 'draw', 'stopped')),
     ending TEXT CHECK (ending IS NULL OR ending IN (
         'checkmate', 'stalemate', 'insufficient_material', 'threefold_repetition',
-        'fifty_move_rule', 'stopped')),
+        'fifty_move_rule', 'move_limit', 'stopped')),
     started_at_ms INTEGER NOT NULL CHECK (started_at_ms >= 0),
     saved_at_ms INTEGER CHECK (saved_at_ms IS NULL OR saved_at_ms >= 0),
     CHECK ((phase = 'finished') = (result IS NOT NULL)),

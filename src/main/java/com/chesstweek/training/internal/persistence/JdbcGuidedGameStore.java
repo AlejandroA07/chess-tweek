@@ -84,8 +84,7 @@ public class JdbcGuidedGameStore {
                         result.getInt("saved") == 1,
                         result.getString("title"),
                         GuidedGames.Phase.valueOf(upper(result.getString("phase"))),
-                        result.getString("result") == null ? null
-                                : GuidedGames.Result.valueOf(upper(result.getString("result"))),
+                        gameResult(result.getString("result")),
                         result.getString("ending") == null ? null
                                 : GuidedGames.Ending.valueOf(upper(result.getString("ending"))),
                         Instant.ofEpochMilli(result.getLong("started_at_ms"))))
@@ -101,12 +100,12 @@ public class JdbcGuidedGameStore {
     }
 
     public List<AttemptRow> attempts(long gameId) {
-        Map<String, Map<ThinkingPractice.Step, ThinkingPractice.Answer>> answers = new HashMap<>();
+        Map<AttemptKey, Map<ThinkingPractice.Step, ThinkingPractice.Answer>> answers = new HashMap<>();
         jdbc.query("""
                 SELECT ply, attempt_no, step, answer_text, not_sure FROM training_guided_game_answer
                 WHERE game_id = :gameId
                 """, new MapSqlParameterSource("gameId", gameId), result -> {
-                    answers.computeIfAbsent(result.getInt("ply") + "/" + result.getInt("attempt_no"),
+                    answers.computeIfAbsent(new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")),
                                     ignored -> new EnumMap<>(ThinkingPractice.Step.class))
                             .put(ThinkingPractice.Step.valueOf(upper(result.getString("step"))),
                                     new ThinkingPractice.Answer(
@@ -132,7 +131,7 @@ public class JdbcGuidedGameStore {
                                 split(result.getString("best_line")),
                                 split(result.getString("answer_line"))),
                         Map.copyOf(answers.getOrDefault(
-                                result.getInt("ply") + "/" + result.getInt("attempt_no"), Map.of()))));
+                                new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")), Map.of()))));
     }
 
     /**
@@ -258,6 +257,10 @@ public class JdbcGuidedGameStore {
                 .addValue("timestamp", timestamp)) == 1;
     }
 
+    public int deleteAllUnsaved() {
+        return jdbc.getJdbcTemplate().update("DELETE FROM training_guided_game WHERE saved = 0");
+    }
+
     public boolean delete(String accountId, long gameId) {
         return jdbc.update("DELETE FROM training_guided_game WHERE id = :gameId AND account_id = :accountId",
                 new MapSqlParameterSource()
@@ -274,13 +277,16 @@ public class JdbcGuidedGameStore {
                         result.getInt("rating"),
                         result.getInt("plies"),
                         GuidedGames.Phase.valueOf(upper(result.getString("phase"))),
-                        result.getString("result") == null ? null
-                                : GuidedGames.Result.valueOf(upper(result.getString("result"))),
+                        gameResult(result.getString("result")),
                         result.getInt("inaccuracies"),
                         result.getInt("mistakes"),
                         result.getInt("blunders"),
                         result.getInt("retries"),
                         Instant.ofEpochMilli(result.getLong("saved_at_ms"))));
+    }
+
+    private static GuidedGames.Result gameResult(String stored) {
+        return stored == null ? null : GuidedGames.Result.valueOf(upper(stored));
     }
 
     private static List<String> split(String line) {
@@ -307,6 +313,8 @@ public class JdbcGuidedGameStore {
             Instant startedAt) {}
 
     public record MoveRow(int ply, String move, boolean byOwner) {}
+
+    private record AttemptKey(int ply, int attemptNumber) {}
 
     public record AttemptRow(
             int ply,

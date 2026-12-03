@@ -67,7 +67,7 @@ public final class GuidedGameController {
         boolean valid = side != null && body.rating() != null
                 && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
-                account -> created(game(games.start(account, side, body.rating()))));
+                account -> created(toResponse(games.start(account, side, body.rating()))));
     }
 
     @GetMapping("/games/{gameId}")
@@ -164,13 +164,13 @@ public final class GuidedGameController {
     }
 
     private ResponseEntity<?> played(String account, long gameId, GuidedGamePlay.Played played) {
-        if (played.outcome() == null) {
-            return switch (played.engine()) {
+        if (played.failure() != null) {
+            return switch (played.failure()) {
                 case NO_PROFILE -> error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_MISSING);
                 case PROFILE_OUTDATED -> error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_OUTDATED);
-                case BUSY -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_BUSY);
-                case UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_UNAVAILABLE);
-                case READY, FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
+                case ENGINE_BUSY -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_BUSY);
+                case ENGINE_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_UNAVAILABLE);
+                case FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
             };
         }
         return outcome(account, gameId, played.outcome());
@@ -180,7 +180,7 @@ public final class GuidedGameController {
         return switch (outcome) {
             case DONE -> current(account, gameId);
             case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND);
-            case STALE -> error(HttpStatus.CONFLICT, TrainingErrorCodes.ATTEMPT_FINISHED);
+            case STALE -> error(HttpStatus.CONFLICT, TrainingErrorCodes.GUIDED_GAME_STALE);
             case ILLEGAL_MOVE -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.ILLEGAL_MOVE);
             case INVALID -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         };
@@ -188,7 +188,7 @@ public final class GuidedGameController {
 
     private ResponseEntity<?> current(String account, long gameId) {
         return games.game(account, gameId)
-                .<ResponseEntity<?>>map(game -> ok(game(game)))
+                .<ResponseEntity<?>>map(game -> ok(toResponse(game)))
                 .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
     }
 
@@ -196,7 +196,7 @@ public final class GuidedGameController {
         return ply >= 0 && ply <= MAX_PLY;
     }
 
-    private static GameResponse game(GuidedGames.Game game) {
+    private static GameResponse toResponse(GuidedGames.Game game) {
         return new GameResponse(
                 game.id(),
                 lower(game.ownerSide()),
@@ -220,7 +220,7 @@ public final class GuidedGameController {
     }
 
     private static AttemptResponse attempt(GuidedGames.Attempt attempt) {
-        GuidedGames.Review review = attempt.review().review();
+        GuidedGames.ReviewView view = attempt.review();
         Map<String, AnswerResponse> answers = new LinkedHashMap<>();
         for (ThinkingPractice.Step step : ThinkingPractice.Step.values()) {
             ThinkingPractice.Answer answer = attempt.answers().get(step);
@@ -235,16 +235,16 @@ public final class GuidedGameController {
                 lower(attempt.helpLevel()),
                 lower(attempt.state()),
                 answers,
-                new ReviewResponse(
-                        review.label(),
-                        review.mateEvent(),
-                        review.lossPercentagePoints(),
-                        review.whiteExpectedBefore(),
-                        review.whiteExpectedAfter(),
-                        review.bestLine(),
-                        attempt.review().bestLineSan(),
-                        review.answerLine(),
-                        attempt.review().answerLineSan()));
+                view == null ? null : new ReviewResponse(
+                        view.review().label(),
+                        view.review().mateEvent(),
+                        view.review().lossPercentagePoints(),
+                        view.review().whiteExpectedBefore(),
+                        view.review().whiteExpectedAfter(),
+                        view.review().bestLine(),
+                        view.bestLineSan(),
+                        view.review().answerLine(),
+                        view.answerLineSan()));
     }
 
     private static SummaryResponse summary(GuidedGames.Summary summary) {

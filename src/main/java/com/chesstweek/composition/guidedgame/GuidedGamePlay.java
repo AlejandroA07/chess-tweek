@@ -33,25 +33,37 @@ public class GuidedGamePlay {
         this.player = player;
     }
 
-    /** What the engine could do: {@code READY} when it did its part. */
-    public enum Engine {
-        READY,
+    /**
+     * Why the engine could not do its part. The constants are named as in {@link MoveJudge.Status}
+     * and {@link EnginePlayer.Status}, so both map by name.
+     */
+    public enum EngineFailure {
         NO_PROFILE,
         PROFILE_OUTDATED,
-        BUSY,
-        UNAVAILABLE,
-        FAILED
+        ENGINE_BUSY,
+        ENGINE_UNAVAILABLE,
+        FAILED;
+
+        public static EngineFailure of(Enum<?> status) {
+            return valueOf(status.name());
+        }
     }
 
-    /** The game's outcome, or the engine's failure when the engine could not do its part. */
-    public record Played(GuidedGames.Outcome outcome, Engine engine) {
+    /** Exactly one of the game's outcome, or the engine's failure before the game was asked. */
+    public record Played(GuidedGames.Outcome outcome, EngineFailure failure) {
 
-        static Played engine(Engine engine) {
-            return new Played(null, engine);
+        public Played {
+            if ((outcome == null) == (failure == null)) {
+                throw new IllegalArgumentException("Either an outcome or an engine failure");
+            }
+        }
+
+        static Played failed(EngineFailure failure) {
+            return new Played(null, failure);
         }
 
         static Played game(GuidedGames.Outcome outcome) {
-            return new Played(outcome, Engine.READY);
+            return new Played(outcome, null);
         }
     }
 
@@ -79,11 +91,11 @@ public class GuidedGamePlay {
         MoveJudge.Result result = judge.judge(
                 before, played.steps().getFirst().uci(), MoveJudge.Depth.QUICK, previous);
         if (result.status() != MoveJudge.Status.READY) {
-            return Played.engine(engine(result.status()));
+            return Played.failed(EngineFailure.of(result.status()));
         }
         GuidedGames.Review review = review(result.judgement(), before, played.end());
         if (review == null) {
-            return Played.engine(Engine.FAILED);
+            return Played.failed(EngineFailure.FAILED);
         }
         return Played.game(games.propose(accountId, gameId, ply, helpLevel, response, review));
     }
@@ -99,13 +111,7 @@ public class GuidedGamePlay {
         }
         EnginePlayer.Result result = player.move(ExplorerPosition.parse(game.fen()).orElseThrow(), game.rating());
         if (result.status() != EnginePlayer.Status.READY) {
-            return Played.engine(switch (result.status()) {
-                case NO_PROFILE -> Engine.NO_PROFILE;
-                case PROFILE_OUTDATED -> Engine.PROFILE_OUTDATED;
-                case ENGINE_BUSY -> Engine.BUSY;
-                case ENGINE_UNAVAILABLE -> Engine.UNAVAILABLE;
-                case READY, FAILED -> Engine.FAILED;
-            });
+            return Played.failed(EngineFailure.of(result.status()));
         }
         return Played.game(games.reply(accountId, gameId, ply, result.move()));
     }
@@ -145,15 +151,5 @@ public class GuidedGamePlay {
             legal.add(played.steps().getLast().uci());
         }
         return List.copyOf(legal);
-    }
-
-    private static Engine engine(MoveJudge.Status status) {
-        return switch (status) {
-            case NO_PROFILE -> Engine.NO_PROFILE;
-            case PROFILE_OUTDATED -> Engine.PROFILE_OUTDATED;
-            case ENGINE_BUSY -> Engine.BUSY;
-            case ENGINE_UNAVAILABLE -> Engine.UNAVAILABLE;
-            case READY, FAILED -> Engine.FAILED;
-        };
     }
 }

@@ -72,6 +72,9 @@ public interface GuidedGames {
     /** Deletes the account's game, saved or not; false when there is none. */
     boolean delete(String accountId, long gameId);
 
+    /** Deletes every unsaved game of every account; returns how many. Run when the application starts. */
+    int discardUnsaved();
+
     enum Side {
         WHITE,
         BLACK
@@ -101,6 +104,8 @@ public interface GuidedGames {
         INSUFFICIENT_MATERIAL,
         THREEFOLD_REPETITION,
         FIFTY_MOVE_RULE,
+        /** The game reached {@value #MAX_PLIES} plies; it is scored as a draw. */
+        MOVE_LIMIT,
         STOPPED
     }
 
@@ -156,7 +161,11 @@ public interface GuidedGames {
     /** A review as shown, with each line also in standard notation. */
     record ReviewView(Review review, List<String> bestLineSan, List<String> answerLineSan) {}
 
-    /** One committed owner move with its answers and review. */
+    /**
+     * One committed owner move with its answers and review. {@code review} is null for a retried
+     * attempt at the position the owner is moving from again, so Stockfish's better move stays
+     * hidden while the owner reasons; it is shown once the next move is committed.
+     */
     record Attempt(
             int attemptNumber,
             String move,

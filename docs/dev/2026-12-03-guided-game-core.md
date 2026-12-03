@@ -13,11 +13,11 @@ An untimed game from the standard starting position against local Stockfish, whi
 | `owner_to_move` | The owner commits all four answers (text or Not sure), the help level, and a move. A game move cannot be Not sure. | `review` |
 | `review` | The move has been judged with the playthrough's quick judgement: its label, mate event, loss, Stockfish's better line, and its line after the move. | **Keep** → `engine_to_move` (or `finished`). **Retry** → `owner_to_move` at the same position. |
 | `engine_to_move` | Stockfish plays one move at the game's rating. | `owner_to_move` (or `finished`) |
-| `finished` | Checkmate, stalemate, insufficient material, threefold repetition, the fifty-move rule, or **Stop**. | none |
+| `finished` | Checkmate, stalemate, insufficient material, threefold repetition, the fifty-move rule, the 600-ply move limit (scored as a draw), or **Stop**. | none |
 
-- **Stale or repeated requests:** every change names the ply it expects and the phase it starts from. A stale, repeated, or late request is refused with `attempt_finished`, so a reply is never played twice and a move is never kept twice.
+- **Stale or repeated requests:** every change names the ply it expects and the phase it starts from. A stale, repeated, or late request is refused with `guided_game_stale`, so a reply is never played twice and a move is never kept twice.
 - **Retries:** a retried move stays recorded with its answers and review. A kept move lists the retried attempts before it, and the game's summary counts them, so a game with retries is never presented as untouched.
-- **Nothing is revealed early:** the review appears only after the move is committed. Earlier moves keep their reviews.
+- **Nothing is revealed early:** the review appears only after the move is committed. Earlier moves keep their reviews. While the owner reasons again after a Retry, the retried attempt is returned with its move and answers but without its review, which would name the better move. The review returns once the next move is committed.
 - **Engine failures:** if the engine is missing, busy (for example during a game analysis), or fails, or the profile is missing or outdated, the request fails with an engine error and changes nothing. The owner's draft stays in the page, and the same request can be repeated.
 
 ## Engine
@@ -28,7 +28,7 @@ An untimed game from the standard starting position against local Stockfish, whi
 
 ## Saving
 
-- A game is discarded by default: starting a new game deletes the account's unsaved games.
+- A game is discarded by default: starting a new game deletes the account's unsaved games, the page deletes an unsaved game when it is left (Part 3b), and `GuidedGameStartupCleanup` deletes any unsaved game left behind when the application starts.
 - **Save** keeps a game, with an optional title of up to 120 characters. An account keeps at most 200 saved games.
 - A saved game is listed newest first, with its plies, phase, result, the inaccuracies, mistakes, and blunders among kept moves, and its retries. It can be continued, stopped, or deleted.
 - Guided Games are not catalog games: they count in no statistics and create no Own Puzzles.
@@ -51,9 +51,15 @@ Every endpoint requires the connected account, and every write requires the same
 | `DELETE /games/{id}` | Delete |
 
 - **New error codes:**
-  - `guided_game_not_found` and `too_many_guided_games`;
+  - `guided_game_not_found`, `guided_game_stale`, and `too_many_guided_games`;
   - the engine errors `engine_profile_missing`, `engine_profile_outdated`, `engine_busy`, `engine_unavailable`, and `engine_failed`. They use the same values as the playthrough's errors.
-- **Reused error codes:** `attempt_finished` (stale), `illegal_training_move`, and `invalid_training_request`.
+- **Reused error codes:** `illegal_training_move` and `invalid_training_request`.
+
+## Decisions after review (2026-12-03, owner delegated)
+
+- **The rating range is fixed at 1320–3190**, the range the installed Stockfish 19 reports for its limited-strength mode. It is not read from the engine at run time. The benchmark profile already ties the engine to one Stockfish version, and a newer version fails with `engine_profile_outdated` until it is benchmarked again.
+- **Threefold repetition and the fifty-move rule end the game automatically.** Against a training engine, claiming a draw adds a step without teaching anything.
+- **Saved games keep an optional title**, and the list shows the labels of kept moves. These describe one saved game; they feed no game or My games statistics.
 
 ## Storage
 
@@ -69,17 +75,19 @@ Migration `V30__training_guided_game.sql` adds four tables:
 - `GuidedGamePersistenceTest` (real database) covers:
   - a game through review, Keep, and Stockfish's reply, kept across a restart;
   - stale and repeated commits, keeps, and replies;
-  - Retry, and its record;
+  - Retry, its record, and its review hidden while the owner reasons again;
   - foreign, illegal, misshapen, and Not-sure moves, and invalid reviews;
   - checkmate by Black, and Stop;
-  - discarding, saving, listing, continuing, and deleting;
+  - discarding (on a new game and at startup, across a restart), saving, listing, continuing, and deleting;
   - untouched catalog, analysis, playthrough, Puzzle, Own Puzzle, Guided Reasoning, and Puzzle Loop tables.
 - `GuidedGameControllerTest` runs the real service and database with a scripted engine. It covers:
   - every endpoint;
   - legal-prefix trimming of a review line;
   - a repeated reply refused without asking the engine again;
   - engine failures that leave the game unchanged;
-  - another account's game, cross-origin, disconnected, and malformed requests refused before the engine is asked;
+  - another account's game refused at every endpoint (read, commit, keep, retry, reply, stop, save, delete, and the list) before the engine is asked;
+  - cross-origin, disconnected, and malformed requests refused before the engine is asked;
+  - every engine status but ready mapped to an engine failure by name;
   - the rating range kept equal to the engine player's.
 - `StockfishEnginePlayerServiceTest` covers:
   - the limited-strength commands and the quick budget;

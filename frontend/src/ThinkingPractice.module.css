@@ -69,6 +69,60 @@
   border-top: 3px solid var(--color-primary);
 }
 
+/* Puzzle Loop: what the mode is for, kept beside the board while practising. */
+.panel[data-state='about'] {
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.panel[data-state='about'] p {
+  margin: var(--space-2) 0 0;
+}
+
+.sources {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.sources dt {
+  font-weight: 700;
+}
+
+.sources dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+.rangeFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.rangeFields legend {
+  margin-bottom: var(--space-2);
+  font-weight: 700;
+}
+
+.rangeFields .field input {
+  width: 7rem;
+  font-family: var(--font-technical);
+  font-variant-numeric: tabular-nums;
+}
+
+.rangeFields small,
+.rangeFields .error {
+  flex-basis: 100%;
+}
+
+.rangeFields small {
+  color: var(--color-text-muted);
+}
+
 .modeGrid,
 .themeGrid {
   display: grid;
@@ -278,6 +332,7 @@
 
 .helpControl select,
 .field select,
+.field input,
 .field textarea {
   min-height: 2.75rem;
   padding: var(--space-2);
@@ -295,6 +350,7 @@
 
 .helpControl select:focus-visible,
 .field select:focus-visible,
+.field input:focus-visible,
 .field textarea:focus-visible,
 .check input:focus-visible {
   outline: 2px solid var(--color-primary);

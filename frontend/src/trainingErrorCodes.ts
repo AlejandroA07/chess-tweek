@@ -19,4 +19,5 @@ export const SERVER_ERROR = {
   patternNotFound: 'pattern_not_found',
   ladderComplete: 'ladder_complete',
   practiceReferenceWithheld: 'practice_reference_withheld',
+  loopNoPosition: 'loop_no_position',
 } as const

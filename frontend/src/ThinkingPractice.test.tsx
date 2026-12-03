@@ -22,14 +22,16 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training')).toBeNull()
   })
 
-  it('offers Guided Reasoning and shows the later modes as planned', () => {
+  it('offers Guided Reasoning and Puzzle Loop, and shows Guided Game as planned', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(catalog())))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Thinking Practice' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
       .toHaveAttribute('href', '#/training/thinking/guided')
-    expect(screen.getAllByText('Planned')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Open Puzzle Loop' }))
+      .toHaveAttribute('href', '#/training/thinking/loop')
+    expect(screen.getAllByText('Planned')).toHaveLength(1)
   })
 
   it('keeps positions readable without an account and asks for a connection to answer', async () => {

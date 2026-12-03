@@ -1,0 +1,116 @@
+import {
+  GameRequestError,
+  type Attempt,
+  type GuidedGame,
+  type Review,
+  type SavedGame,
+  type Side,
+} from './guidedGameApi'
+
+/** How each review label reads: on its own, and in a sentence about a move. */
+const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
+  none: { word: 'no error', phrase: '' },
+  inaccuracy: { word: 'inaccuracy', phrase: 'an inaccuracy' },
+  mistake: { word: 'mistake', phrase: 'a mistake' },
+  blunder: { word: 'blunder', phrase: 'a blunder' },
+}
+
+export function labelWord(review: Review) {
+  return LABELS[review.label].word
+}
+
+export function reviewSentence(move: string, review: Review) {
+  const mate = review.mateEvent === 'missed_mate'
+    ? ' It missed a forced mate.'
+    : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
+  if (review.label === 'none') return `Stockfish found no error in ${move}.${mate}`
+  const loss = `${review.lossPercentagePoints.toFixed(1)} percentage points`
+  return `${move} is ${LABELS[review.label].phrase}: your expected score fell by ${loss}.${mate}`
+}
+
+/** A kept owner move's label and retries, for the game record. */
+export function ownerMoveNote(attempts: Attempt[]) {
+  const kept = attempts.find((attempt) => attempt.state === 'kept')
+  const retries = attempts.filter((attempt) => attempt.state === 'retried').length
+  const label = kept === undefined || kept.review === null ? '' : ` ${labelWord(kept.review)}`
+  return `${label}${retries === 0 ? '' : retries === 1 ? ' (retried once)' : ` (retried ${retries} times)`}`
+}
+
+export function resultSentence(game: GuidedGame) {
+  switch (game.result) {
+    case 'stopped':
+      return 'You stopped the game.'
+    case 'draw':
+      return drawSentence(game.ending)
+    case 'white_wins':
+    case 'black_wins':
+      return (game.result === 'white_wins') === (game.ownerSide === 'white')
+        ? 'You won by checkmate.'
+        : 'Stockfish won by checkmate.'
+    default:
+      return ''
+  }
+}
+
+function drawSentence(ending: GuidedGame['ending']) {
+  switch (ending) {
+    case 'stalemate':
+      return 'Draw by stalemate.'
+    case 'insufficient_material':
+      return 'Draw: neither side has enough material to mate.'
+    case 'threefold_repetition':
+      return 'Draw by threefold repetition.'
+    case 'fifty_move_rule':
+      return 'Draw by the fifty-move rule.'
+    case 'move_limit':
+      return 'Draw: the game reached the longest game kept here.'
+    default:
+      return 'Draw.'
+  }
+}
+
+export function savedSummary(entry: SavedGame) {
+  const moves = entry.plies === 1 ? '1 move' : `${entry.plies} moves`
+  const status = entry.phase === 'finished'
+    ? entry.result === 'stopped' ? 'stopped' : 'finished'
+    : 'in progress'
+  const errors = entry.inaccuracies + entry.mistakes + entry.blunders
+  const marks = errors === 0
+    ? 'no errors among kept moves'
+    : `${entry.inaccuracies} inaccuracies, ${entry.mistakes} mistakes, ${entry.blunders} blunders`
+  const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
+  return `${sideName(entry.ownerSide)} against ${entry.rating}; ${moves}, ${status}; ${marks}${retries}`
+}
+
+/** "1. " before White's ply, "1… " before Black's. */
+export function plyNumber(ply: number) {
+  const number = Math.floor(ply / 2) + 1
+  return ply % 2 === 0 ? `${number}. ` : `${number}… `
+}
+
+export function sideName(side: Side) {
+  return side === 'white' ? 'White' : 'Black'
+}
+
+/** What went wrong, and that the answer is kept where it is. */
+export function failureText(failure: unknown, fallback: string) {
+  if (!(failure instanceof GameRequestError)) return `${fallback} Try again.`
+  switch (failure.code) {
+    case 'illegal_move':
+      return 'That move is not legal in this position. Choose another move.'
+    case 'engine_busy':
+      return 'Stockfish is busy with another task, such as a game analysis. Your answer is kept; try again in a moment.'
+    case 'engine_unavailable':
+      return 'Stockfish could not be started. Check it under Admin; your answer is kept.'
+    case 'engine_profile_missing':
+      return 'Stockfish has not been benchmarked yet. Run the benchmark under Admin first.'
+    case 'engine_profile_outdated':
+      return 'The installed Stockfish changed since its benchmark. Run the benchmark again under Admin.'
+    case 'engine_failed':
+      return 'Stockfish did not give a usable result. Your answer is kept; try again.'
+    case 'too_many':
+      return 'You already keep the most saved games allowed. Delete one to save this game.'
+    default:
+      return `${fallback} Your answer is kept; try again.`
+  }
+}

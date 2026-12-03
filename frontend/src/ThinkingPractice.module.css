@@ -69,6 +69,61 @@
   border-top: 3px solid var(--color-primary);
 }
 
+/* Guided Game: the moves played, numbered, with each owner move's review label and retries. */
+.gameMoves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.gameMoves li {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+
+.gameMoves li span:not(.move) {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* Guided Game: saving with an optional title, and which line the review board shows. */
+.saveFields {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin: 0 0 var(--space-3);
+}
+
+.saveFields .field {
+  width: min(100%, 28rem);
+}
+
+.saveFields .field input {
+  width: 100%;
+}
+
+.saveFields small {
+  color: var(--color-text-muted);
+}
+
+.lineChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.lineChoice legend {
+  margin-bottom: var(--space-1);
+  font-weight: 700;
+}
+
 /* Puzzle Loop: what the mode is for, kept beside the board while practising. */
 .panel[data-state='about'] {
   border-top: 1px solid var(--color-border-strong);
@@ -435,7 +490,8 @@
   font-weight: 700;
 }
 
-.result[data-result='checked_answer'] {
+.result[data-result='checked_answer'],
+.result[data-review='clean'] {
   border-color: var(--color-success);
 }
 

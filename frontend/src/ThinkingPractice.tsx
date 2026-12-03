@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractiveChessBoard } from './ChessBoard'
+import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
 import {
@@ -44,6 +45,7 @@ export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
   | { kind: 'loop' }
+  | { kind: 'game'; gameId: number | null }
   | { kind: 'position'; key: string }
 
 export const THINKING_HOME = '#/training/thinking'
@@ -56,6 +58,9 @@ export function thinkingRoute(hash: string): ThinkingRoute | null {
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === PUZZLE_LOOP) return { kind: 'loop' }
+  if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
+  const saved = /^#\/training\/thinking\/game\/([1-9][0-9]{0,14})$/.exec(hash)
+  if (saved !== null) return { kind: 'game', gameId: Number(saved[1]) }
   const match = /^#\/training\/thinking\/guided\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(hash)
   return match === null || match[1].length > 64 ? null : { kind: 'position', key: match[1] }
 }
@@ -119,7 +124,7 @@ export function ThinkingPractice({
     return (
       <section className={styles.panel} aria-live="polite">
         <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>{route.kind === 'loop' ? 'Loading Puzzle Loop…' : 'Loading Guided Reasoning…'}</h2>
+        <h2>Loading {modeName(route)}…</h2>
       </section>
     )
   }
@@ -127,7 +132,7 @@ export function ThinkingPractice({
     return (
       <section className={styles.panel}>
         <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>{route.kind === 'loop' ? 'Puzzle Loop' : 'Guided Reasoning'} could not be loaded</h2>
+        <h2>{modeName(route)} could not be loaded</h2>
         <p>The local backend did not return valid practice material. Your saved practice is unchanged.</p>
         <button className={styles.secondaryButton} type="button" onClick={() => void load()}>
           Retry
@@ -140,6 +145,18 @@ export function ThinkingPractice({
       <PuzzleLoop
         connectionState={connectionState}
         routine={catalog.routine}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
+  if (route.kind === 'game') {
+    return (
+      <GuidedGame
+        // A different saved game starts fresh.
+        key={route.gameId ?? 'new'}
+        connectionState={connectionState}
+        routine={catalog.routine}
+        gameId={route.gameId}
         onSessionFailure={onSessionFailure}
       />
     )
@@ -169,6 +186,10 @@ export function ThinkingPractice({
       onSessionFailure={onSessionFailure}
     />
   )
+}
+
+function modeName(route: ThinkingRoute) {
+  return route.kind === 'loop' ? 'Puzzle Loop' : route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
 }
 
 function PracticeHome() {
@@ -201,8 +222,11 @@ function PracticeHome() {
         </li>
         <li className={styles.modeCard}>
           <h3>Guided Game</h3>
-          <p>An untimed game against local Stockfish, with the routine before each of your moves.</p>
-          <span className={styles.planned}>Planned</span>
+          <p>
+            An untimed game against Stockfish at a rating you choose, with the routine before each
+            of your moves and a review you can keep or retry.
+          </p>
+          <a className={styles.primaryLink} href={GUIDED_GAME}>Open Guided Game</a>
         </li>
       </ul>
     </div>

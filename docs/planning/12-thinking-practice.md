@@ -55,7 +55,7 @@ The loop is process practice. It must not invoke the classifying Puzzle attempt 
 - Keep engine evaluations, suggested moves, and arrows hidden while the player reasons. After committing a move, allow review of the engine's response and alternatives before continuing. The player may retain their move or retry from the reviewed position; retries must not be presented as an untouched game.
 - Stockfish continues from any legal owner move. A legal alternative to the top engine move is not an illegal move or automatically a failed thinking response.
 - Support stopping the session and reaching normal game-ending states. Missing, busy, canceled, or failed engine work gives a recoverable state without losing the current position or applying a stale reply twice.
-- Engine playing-strength controls and exact session-resume storage are not yet decided. They must be specified before this slice, using the owner's experience of the first two modes; neither is needed to deliver those earlier modes.
+- Engine playing-strength controls and saving were decided by the owner on 2026-12-03 and are recorded under Stage 10B in `03-delivery-plan.md`: a chosen target rating, every owner move judged with Keep or Retry, and games discarded by default unless the owner saves one to continue later.
 
 This is training against a local engine. It does not connect to an ongoing Lichess/chess.com game or require online playing permissions. The opening playthrough may expose evaluations immediately under its own contract; Thinking Practice withholds them until the owner commits the decision.
 

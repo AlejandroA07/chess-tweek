@@ -1,0 +1,367 @@
+package com.chesstweek.training.internal.guidedgame;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.chesstweek.shared.chess.ExplorerLine;
+import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.ThinkingPractice;
+import com.chesstweek.training.ThinkingPractice.Answer;
+import com.chesstweek.training.ThinkingPractice.HelpLevel;
+import com.chesstweek.training.ThinkingPractice.Response;
+import com.chesstweek.training.ThinkingPractice.Step;
+import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore;
+import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.AttemptRow;
+import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.GameRow;
+import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.MoveRow;
+
+import io.github.wolfraam.chessgame.ChessGame;
+import io.github.wolfraam.chessgame.notation.NotationType;
+import io.github.wolfraam.chessgame.result.ChessGameResult;
+import io.github.wolfraam.chessgame.result.ChessGameResultType;
+
+@Service
+public class GuidedGameService implements GuidedGames {
+
+    private static final Pattern ACCOUNT_ID = Pattern.compile("[A-Za-z0-9_-]{1,32}");
+    private static final Set<String> LABELS = Set.of("none", "inaccuracy", "mistake", "blunder");
+    private static final Set<String> MATE_EVENTS = Set.of("none", "missed_mate", "allowed_mate");
+    private static final String START_FEN = ChessGame.STANDARD_INITIAL_FEN;
+
+    private final JdbcGuidedGameStore store;
+    private final Clock clock;
+
+    @Autowired
+    public GuidedGameService(JdbcGuidedGameStore store) {
+        this(store, Clock.systemUTC());
+    }
+
+    GuidedGameService(JdbcGuidedGameStore store, Clock clock) {
+        this.store = store;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public Game start(String accountId, Side ownerSide, int rating) {
+        requireAccount(accountId);
+        if (ownerSide == null || rating < MIN_RATING || rating > MAX_RATING) {
+            throw new IllegalArgumentException("Side or rating is invalid");
+        }
+        Phase phase = ownerSide == Side.WHITE ? Phase.OWNER_TO_MOVE : Phase.ENGINE_TO_MOVE;
+        long id = store.start(accountId, ownerSide, rating, phase, now());
+        return game(accountId, id).orElseThrow();
+    }
+
+    @Override
+    public Optional<Game> game(String accountId, long gameId) {
+        requireAccount(accountId);
+        return store.game(accountId, gameId).map(row -> view(row, store.moves(row.id()), store.attempts(row.id())));
+    }
+
+    @Override
+    public List<Summary> saved(String accountId) {
+        requireAccount(accountId);
+        return store.saved(accountId);
+    }
+
+    @Override
+    @Transactional
+    public Outcome propose(
+            String accountId, long gameId, int ply, HelpLevel helpLevel, Response response, Review review) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        List<MoveRow> moves = store.moves(gameId);
+        if (row.phase() != Phase.OWNER_TO_MOVE || moves.size() != ply) {
+            return Outcome.STALE;
+        }
+        if (helpLevel == null || !validResponse(response)) {
+            return Outcome.INVALID;
+        }
+        ExplorerPosition position = replay(moves).end();
+        ExplorerLine played = ExplorerLine.play(position, List.of(response.move())).orElse(null);
+        if (played == null) {
+            return Outcome.ILLEGAL_MOVE;
+        }
+        String move = played.steps().getFirst().uci();
+        long attempts = store.attempts(gameId).stream().filter(attempt -> attempt.ply() == ply).count();
+        if (attempts >= MAX_ATTEMPTS || !validReview(review, position, played.end())) {
+            return Outcome.INVALID;
+        }
+        if (!store.movePhase(accountId, gameId, ply, Phase.OWNER_TO_MOVE, Phase.REVIEW)) {
+            return Outcome.STALE;
+        }
+        Map<Step, Answer> answers = new EnumMap<>(Step.class);
+        response.answers().forEach((step, answer) -> answers.put(step, new Answer(
+                answer.text() == null ? "" : answer.text().strip(), answer.notSure())));
+        store.insertAttempt(gameId, ply, (int) attempts, move, helpLevel, review, answers, now());
+        return Outcome.DONE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome keep(String accountId, long gameId, int ply) {
+        requireAccount(accountId);
+        if (store.game(accountId, gameId).isEmpty()) {
+            return Outcome.NOT_FOUND;
+        }
+        if (!store.movePhase(accountId, gameId, ply, Phase.REVIEW, Phase.ENGINE_TO_MOVE)) {
+            return Outcome.STALE;
+        }
+        String move = store.resolvePending(gameId, ply, AttemptState.KEPT)
+                .orElseThrow(() -> new IllegalStateException("A game under review has a pending move"));
+        store.insertMove(gameId, ply, move, true);
+        finishIfOver(gameId);
+        return Outcome.DONE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome retry(String accountId, long gameId, int ply) {
+        requireAccount(accountId);
+        if (store.game(accountId, gameId).isEmpty()) {
+            return Outcome.NOT_FOUND;
+        }
+        if (!store.movePhase(accountId, gameId, ply, Phase.REVIEW, Phase.OWNER_TO_MOVE)) {
+            return Outcome.STALE;
+        }
+        store.resolvePending(gameId, ply, AttemptState.RETRIED)
+                .orElseThrow(() -> new IllegalStateException("A game under review has a pending move"));
+        return Outcome.DONE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome reply(String accountId, long gameId, int ply, String move) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        List<MoveRow> moves = store.moves(gameId);
+        if (row.phase() != Phase.ENGINE_TO_MOVE || moves.size() != ply) {
+            return Outcome.STALE;
+        }
+        ExplorerLine played = move == null ? null
+                : ExplorerLine.play(replay(moves).end(), List.of(move)).orElse(null);
+        if (played == null) {
+            return Outcome.ILLEGAL_MOVE;
+        }
+        if (!store.movePhase(accountId, gameId, ply, Phase.ENGINE_TO_MOVE, Phase.OWNER_TO_MOVE)) {
+            return Outcome.STALE;
+        }
+        store.insertMove(gameId, ply, played.steps().getFirst().uci(), false);
+        finishIfOver(gameId);
+        return Outcome.DONE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome stop(String accountId, long gameId) {
+        requireAccount(accountId);
+        if (store.game(accountId, gameId).isEmpty()) {
+            return Outcome.NOT_FOUND;
+        }
+        return store.stop(accountId, gameId) ? Outcome.DONE : Outcome.STALE;
+    }
+
+    @Override
+    @Transactional
+    public SaveOutcome save(String accountId, long gameId, String title) {
+        requireAccount(accountId);
+        if (title != null && (title.isBlank() || title.strip().length() > MAX_TITLE_LENGTH)) {
+            throw new IllegalArgumentException("Title is invalid");
+        }
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return SaveOutcome.NOT_FOUND;
+        }
+        if (!row.saved() && store.savedCount(accountId) >= MAX_SAVED) {
+            return SaveOutcome.FULL;
+        }
+        store.save(accountId, gameId, title == null ? null : title.strip(), now());
+        return SaveOutcome.SAVED;
+    }
+
+    @Override
+    @Transactional
+    public boolean delete(String accountId, long gameId) {
+        requireAccount(accountId);
+        return store.delete(accountId, gameId);
+    }
+
+    @Override
+    @Transactional
+    public int discardUnsaved() {
+        return store.deleteAllUnsaved();
+    }
+
+    /** Ends the game when its last move ended it on the board, or when it reached the ply limit. */
+    private void finishIfOver(long gameId) {
+        List<MoveRow> moves = store.moves(gameId);
+        ChessGame game = new ChessGame();
+        for (MoveRow move : moves) {
+            game.playMove(game.getMove(NotationType.UCI, move.move()));
+        }
+        ChessGameResult result = game.getGameResult();
+        if (result != null) {
+            store.finish(gameId, result(result.chessGameResultType), ending(result));
+        } else if (moves.size() >= MAX_PLIES) {
+            store.finish(gameId, Result.DRAW, Ending.MOVE_LIMIT);
+        }
+    }
+
+    private static Result result(ChessGameResultType type) {
+        return switch (type) {
+            case WHITE_WINS -> Result.WHITE_WINS;
+            case BLACK_WINS -> Result.BLACK_WINS;
+            case DRAW -> Result.DRAW;
+        };
+    }
+
+    private static Ending ending(ChessGameResult result) {
+        if (result.chessGameResultType != ChessGameResultType.DRAW) {
+            return Ending.CHECKMATE;
+        }
+        return switch (result.drawType) {
+            case STALE_MATE -> Ending.STALEMATE;
+            case INSUFFICIENT_MATERIAL -> Ending.INSUFFICIENT_MATERIAL;
+            case THREEFOLD_REPETITION -> Ending.THREEFOLD_REPETITION;
+            case FIFTY_MOVE_RULE -> Ending.FIFTY_MOVE_RULE;
+        };
+    }
+
+    private static Game view(GameRow row, List<MoveRow> moves, List<AttemptRow> attempts) {
+        ExplorerLine line = replay(moves);
+        List<Move> played = new ArrayList<>();
+        for (int index = 0; index < moves.size(); index++) {
+            MoveRow move = moves.get(index);
+            ExplorerPosition before = index == 0 ? line.start() : line.steps().get(index - 1).position();
+            List<Attempt> at = move.byOwner() ? attemptsAt(attempts, move.ply(), before) : List.of();
+            played.add(new Move(move.ply(), move.move(), line.steps().get(index).san(), move.byOwner(), at));
+        }
+        int ply = moves.size();
+        List<Attempt> here = row.phase() == Phase.OWNER_TO_MOVE || row.phase() == Phase.REVIEW
+                ? attemptsAt(attempts, ply, line.end())
+                : List.of();
+        Attempt pending = here.stream().filter(attempt -> attempt.state() == AttemptState.PENDING)
+                .findFirst().orElse(null);
+        // While the owner reasons again, a retried attempt shows its move and answers but not
+        // Stockfish's review, which names the better move.
+        boolean reasoning = row.phase() == Phase.OWNER_TO_MOVE;
+        List<Attempt> retried = here.stream()
+                .filter(attempt -> attempt.state() == AttemptState.RETRIED)
+                .map(attempt -> reasoning ? withoutReview(attempt) : attempt)
+                .toList();
+        ExplorerPosition previous = ply == 0 ? null : ply == 1 ? line.start() : line.steps().get(ply - 2).position();
+        ExplorerLine.Step last = ply == 0 ? null : line.steps().getLast();
+        return new Game(
+                row.id(),
+                row.ownerSide(),
+                row.rating(),
+                row.saved(),
+                row.title(),
+                row.phase(),
+                row.result(),
+                row.ending(),
+                line.start().fen(),
+                line.end().fen(),
+                previous == null ? null : previous.fen(),
+                last == null ? null : last.uci(),
+                last == null ? null : last.san(),
+                ply,
+                List.copyOf(played),
+                retried,
+                pending,
+                row.startedAt());
+    }
+
+    private static Attempt withoutReview(Attempt attempt) {
+        return new Attempt(attempt.attemptNumber(), attempt.move(), attempt.moveSan(), attempt.helpLevel(),
+                attempt.answers(), null, attempt.state());
+    }
+
+    private static List<Attempt> attemptsAt(List<AttemptRow> attempts, int ply, ExplorerPosition before) {
+        return attempts.stream().filter(attempt -> attempt.ply() == ply).map(attempt -> {
+            ExplorerLine played = ExplorerLine.play(before, List.of(attempt.move())).orElseThrow();
+            return new Attempt(
+                    attempt.attemptNumber(),
+                    attempt.move(),
+                    played.steps().getFirst().san(),
+                    attempt.helpLevel(),
+                    attempt.answers(),
+                    new ReviewView(attempt.review(),
+                            san(before, attempt.review().bestLine()),
+                            san(played.end(), attempt.review().answerLine())),
+                    attempt.state());
+        }).toList();
+    }
+
+    private static List<String> san(ExplorerPosition position, List<String> line) {
+        return ExplorerLine.play(position, line).orElseThrow().steps().stream()
+                .map(ExplorerLine.Step::san).toList();
+    }
+
+    private static ExplorerLine replay(List<MoveRow> moves) {
+        ExplorerPosition start = ExplorerPosition.parse(START_FEN).orElseThrow();
+        return ExplorerLine.play(start, moves.stream().map(MoveRow::move).toList())
+                .orElseThrow(() -> new IllegalStateException("Stored game does not replay"));
+    }
+
+    /** All four steps, each text or Not sure, and a move: a game move cannot be Not sure. */
+    private static boolean validResponse(Response response) {
+        if (response == null || response.answers() == null || response.moveNotSure() || response.move() == null
+                || !response.answers().keySet().equals(Set.of(Step.values()))) {
+            return false;
+        }
+        for (Answer answer : response.answers().values()) {
+            if (answer == null) {
+                return false;
+            }
+            String text = answer.text() == null ? "" : answer.text().strip();
+            if (text.length() > ThinkingPractice.MAX_ANSWER_LENGTH || (!answer.notSure() && text.isEmpty())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A review whose lines replay and whose answer line is empty exactly when the move ended the game. */
+    private static boolean validReview(Review review, ExplorerPosition before, ExplorerPosition after) {
+        if (review == null || !LABELS.contains(review.label()) || !MATE_EVENTS.contains(review.mateEvent())
+                || !(review.lossPercentagePoints() >= 0 && review.lossPercentagePoints() <= 100)
+                || review.whiteExpectedBefore() < 0 || review.whiteExpectedBefore() > 2000
+                || review.whiteExpectedAfter() < 0 || review.whiteExpectedAfter() > 2000
+                || review.bestLine().isEmpty() || review.bestLine().size() > MAX_LINE_MOVES
+                || review.answerLine().size() > MAX_LINE_MOVES
+                || review.answerLine().isEmpty() == after.hasLegalMove()) {
+            return false;
+        }
+        return ExplorerLine.play(before, review.bestLine()).isPresent()
+                && ExplorerLine.play(after, review.answerLine()).isPresent();
+    }
+
+    private static void requireAccount(String accountId) {
+        if (accountId == null || !ACCOUNT_ID.matcher(accountId).matches()) {
+            throw new IllegalArgumentException("Account ID is invalid");
+        }
+    }
+
+    private long now() {
+        return clock.instant().toEpochMilli();
+    }
+}

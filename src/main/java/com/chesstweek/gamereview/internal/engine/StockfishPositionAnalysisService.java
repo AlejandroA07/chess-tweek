@@ -19,8 +19,8 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 @Service
 class StockfishPositionAnalysisService implements PositionAnalysis {
 
-    static final Duration SETTINGS_TIMEOUT = Duration.ofSeconds(15);
-    static final Duration SEARCH_TIMEOUT = Duration.ofSeconds(60);
+    static final Duration SETTINGS_TIMEOUT = EngineTimeouts.SETTINGS;
+    static final Duration SEARCH_TIMEOUT = EngineTimeouts.SEARCH;
 
     private final StockfishEngineAccess engine;
     private final EngineProfileStore profiles;

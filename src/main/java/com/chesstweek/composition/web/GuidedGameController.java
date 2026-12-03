@@ -1,0 +1,333 @@
+package com.chesstweek.composition.web;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.chesstweek.composition.guidedgame.GuidedGamePlay;
+import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.ThinkingPractice;
+
+import static com.chesstweek.composition.web.ThinkingRequests.lower;
+import static com.chesstweek.composition.web.TrainingRequests.created;
+import static com.chesstweek.composition.web.TrainingRequests.error;
+import static com.chesstweek.composition.web.TrainingRequests.ok;
+
+/**
+ * Thinking Practice, Guided Game. Every endpoint is scoped to the authorized account, and every
+ * write requires the same local origin. A move under review carries Stockfish's review only after
+ * the owner committed it; nothing in a game hints at the next move before that.
+ */
+@RestController
+@RequestMapping("/api/training/guided-game")
+public final class GuidedGameController {
+
+    private static final int MAX_PLY = GuidedGames.MAX_PLIES - 1;
+
+    private final LichessSessionAuthorizer sessionAuthorizer;
+    private final GuidedGames games;
+    private final GuidedGamePlay play;
+
+    GuidedGameController(LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play) {
+        this.sessionAuthorizer = sessionAuthorizer;
+        this.games = games;
+        this.play = play;
+    }
+
+    @GetMapping("/games")
+    public ResponseEntity<?> saved(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> ok(new SavedResponse(
+                new RatingLimitsResponse(GuidedGames.MIN_RATING, GuidedGames.MAX_RATING, GuidedGames.DEFAULT_RATING),
+                games.saved(account).stream().map(GuidedGameController::summary).toList())));
+    }
+
+    @PostMapping("/games")
+    public ResponseEntity<?> start(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @RequestBody(required = false) StartRequest body) {
+        GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
+        boolean valid = side != null && body.rating() != null
+                && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
+                account -> created(toResponse(games.start(account, side, body.rating()))));
+    }
+
+    @GetMapping("/games/{gameId}")
+    public ResponseEntity<?> game(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId) {
+        if (gameId < 1) {
+            return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
+        }
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> current(account, gameId));
+    }
+
+    @PostMapping("/games/{gameId}/moves/{ply}")
+    public ResponseEntity<?> commit(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @PathVariable("ply") int ply,
+            @RequestBody(required = false) CommitRequest body) {
+        ThinkingPractice.HelpLevel helpLevel = body == null
+                ? null : ThinkingRequests.parse(ThinkingPractice.HelpLevel.class, body.helpLevel());
+        ThinkingPractice.Response response = body == null
+                ? null : ThinkingRequests.response(body.answers(), body.move(), false);
+        boolean valid = gameId > 0 && validPly(ply) && helpLevel != null && response != null;
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
+                account -> played(account, gameId, play.commit(account, gameId, ply, helpLevel, response)));
+    }
+
+    @PostMapping("/games/{gameId}/moves/{ply}/keep")
+    public ResponseEntity<?> keep(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @PathVariable("ply") int ply) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0 && validPly(ply),
+                account -> outcome(account, gameId, games.keep(account, gameId, ply)));
+    }
+
+    @PostMapping("/games/{gameId}/moves/{ply}/retry")
+    public ResponseEntity<?> retry(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @PathVariable("ply") int ply) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0 && validPly(ply),
+                account -> outcome(account, gameId, games.retry(account, gameId, ply)));
+    }
+
+    @PostMapping("/games/{gameId}/replies/{ply}")
+    public ResponseEntity<?> reply(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @PathVariable("ply") int ply) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0 && validPly(ply),
+                account -> played(account, gameId, play.reply(account, gameId, ply)));
+    }
+
+    @PostMapping("/games/{gameId}/stop")
+    public ResponseEntity<?> stop(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0,
+                account -> outcome(account, gameId, games.stop(account, gameId)));
+    }
+
+    @PostMapping("/games/{gameId}/save")
+    public ResponseEntity<?> save(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @RequestBody(required = false) SaveRequest body) {
+        String title = body == null ? null : body.title();
+        boolean valid = gameId > 0 && (title == null
+                || (!title.isBlank() && title.strip().length() <= GuidedGames.MAX_TITLE_LENGTH));
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
+                account -> switch (games.save(account, gameId, title)) {
+                    case SAVED -> current(account, gameId);
+                    case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND);
+                    case FULL -> error(HttpStatus.CONFLICT, TrainingErrorCodes.TOO_MANY_GUIDED_GAMES);
+                });
+    }
+
+    @DeleteMapping("/games/{gameId}")
+    public ResponseEntity<?> delete(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0,
+                account -> games.delete(account, gameId)
+                        ? ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
+                        : error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
+    }
+
+    private ResponseEntity<?> played(String account, long gameId, GuidedGamePlay.Played played) {
+        if (played.failure() != null) {
+            return switch (played.failure()) {
+                case NO_PROFILE -> error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_MISSING);
+                case PROFILE_OUTDATED -> error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_OUTDATED);
+                case ENGINE_BUSY -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_BUSY);
+                case ENGINE_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_UNAVAILABLE);
+                case FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
+            };
+        }
+        return outcome(account, gameId, played.outcome());
+    }
+
+    private ResponseEntity<?> outcome(String account, long gameId, GuidedGames.Outcome outcome) {
+        return switch (outcome) {
+            case DONE -> current(account, gameId);
+            case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND);
+            case STALE -> error(HttpStatus.CONFLICT, TrainingErrorCodes.GUIDED_GAME_STALE);
+            case ILLEGAL_MOVE -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.ILLEGAL_MOVE);
+            case INVALID -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
+        };
+    }
+
+    private ResponseEntity<?> current(String account, long gameId) {
+        return games.game(account, gameId)
+                .<ResponseEntity<?>>map(game -> ok(toResponse(game)))
+                .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
+    }
+
+    private static boolean validPly(int ply) {
+        return ply >= 0 && ply <= MAX_PLY;
+    }
+
+    private static GameResponse toResponse(GuidedGames.Game game) {
+        return new GameResponse(
+                game.id(),
+                lower(game.ownerSide()),
+                game.rating(),
+                game.saved(),
+                game.title(),
+                lower(game.phase()),
+                game.result() == null ? null : lower(game.result()),
+                game.ending() == null ? null : lower(game.ending()),
+                game.startFen(),
+                game.fen(),
+                game.previousFen(),
+                game.lastMove(),
+                game.lastMoveSan(),
+                game.ply(),
+                game.moves().stream().map(move -> new MoveResponse(
+                        move.ply(), move.move(), move.san(), move.byOwner(),
+                        move.attempts().stream().map(GuidedGameController::attempt).toList())).toList(),
+                game.retriedHere().stream().map(GuidedGameController::attempt).toList(),
+                game.pending() == null ? null : attempt(game.pending()));
+    }
+
+    private static AttemptResponse attempt(GuidedGames.Attempt attempt) {
+        GuidedGames.ReviewView view = attempt.review();
+        Map<String, AnswerResponse> answers = new LinkedHashMap<>();
+        for (ThinkingPractice.Step step : ThinkingPractice.Step.values()) {
+            ThinkingPractice.Answer answer = attempt.answers().get(step);
+            if (answer != null) {
+                answers.put(lower(step), new AnswerResponse(answer.text(), answer.notSure()));
+            }
+        }
+        return new AttemptResponse(
+                attempt.attemptNumber(),
+                attempt.move(),
+                attempt.moveSan(),
+                lower(attempt.helpLevel()),
+                lower(attempt.state()),
+                answers,
+                view == null ? null : new ReviewResponse(
+                        view.review().label(),
+                        view.review().mateEvent(),
+                        view.review().lossPercentagePoints(),
+                        view.review().whiteExpectedBefore(),
+                        view.review().whiteExpectedAfter(),
+                        view.review().bestLine(),
+                        view.bestLineSan(),
+                        view.review().answerLine(),
+                        view.answerLineSan()));
+    }
+
+    private static SummaryResponse summary(GuidedGames.Summary summary) {
+        return new SummaryResponse(
+                summary.id(),
+                summary.title(),
+                lower(summary.ownerSide()),
+                summary.rating(),
+                summary.plies(),
+                lower(summary.phase()),
+                summary.result() == null ? null : lower(summary.result()),
+                summary.inaccuracies(),
+                summary.mistakes(),
+                summary.blunders(),
+                summary.retries(),
+                summary.savedAt().toEpochMilli());
+    }
+
+    public record StartRequest(String side, Integer rating) {}
+
+    public record CommitRequest(
+            String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move) {}
+
+    public record SaveRequest(String title) {}
+
+    public record RatingLimitsResponse(int lowest, int highest, int standard) {}
+
+    public record SavedResponse(RatingLimitsResponse ratings, List<SummaryResponse> games) {}
+
+    public record SummaryResponse(
+            long id,
+            String title,
+            String ownerSide,
+            int rating,
+            int plies,
+            String phase,
+            String result,
+            int inaccuracies,
+            int mistakes,
+            int blunders,
+            int retries,
+            long savedAtMs) {}
+
+    public record GameResponse(
+            long id,
+            String ownerSide,
+            int rating,
+            boolean saved,
+            String title,
+            String phase,
+            String result,
+            String ending,
+            String startFen,
+            String fen,
+            String previousFen,
+            String lastMove,
+            String lastMoveSan,
+            int ply,
+            List<MoveResponse> moves,
+            List<AttemptResponse> retriedHere,
+            AttemptResponse pending) {}
+
+    public record MoveResponse(int ply, String move, String san, boolean byOwner, List<AttemptResponse> attempts) {}
+
+    public record AnswerResponse(String text, boolean notSure) {}
+
+    public record AttemptResponse(
+            int attemptNumber,
+            String move,
+            String moveSan,
+            String helpLevel,
+            String state,
+            Map<String, AnswerResponse> answers,
+            ReviewResponse review) {}
+
+    public record ReviewResponse(
+            String label,
+            String mateEvent,
+            double lossPercentagePoints,
+            int whiteExpectedBefore,
+            int whiteExpectedAfter,
+            List<String> bestLine,
+            List<String> bestLineSan,
+            List<String> answerLine,
+            List<String> answerLineSan) {}
+}

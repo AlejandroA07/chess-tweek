@@ -1,0 +1,327 @@
+package com.chesstweek.training.internal.persistence;
+
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.ThinkingPractice;
+
+/**
+ * Guided Game storage. Every read and write of a game is scoped by its account; every change of
+ * phase names the phase and ply it expects, so a stale or repeated request changes nothing.
+ */
+@Repository
+public class JdbcGuidedGameStore {
+
+    private static final String GAME_COLUMNS = """
+            SELECT id, owner_side, rating, saved, title, phase, result, ending, started_at_ms, saved_at_ms
+            FROM training_guided_game
+            """;
+    /** Changes the phase only when the game is in {@code :from} with exactly {@code :ply} moves. */
+    private static final String MOVE_PHASE = """
+            UPDATE training_guided_game SET phase = :to
+            WHERE id = :gameId AND account_id = :accountId AND phase = :from
+              AND (SELECT COUNT(*) FROM training_guided_game_move m WHERE m.game_id = :gameId) = :ply
+            """;
+    private static final String SUMMARIES = """
+            SELECT g.id, g.title, g.owner_side, g.rating, g.phase, g.result, g.saved_at_ms,
+                   (SELECT COUNT(*) FROM training_guided_game_move m WHERE m.game_id = g.id) AS plies,
+                   (SELECT COUNT(*) FROM training_guided_game_attempt a
+                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'inaccuracy') AS inaccuracies,
+                   (SELECT COUNT(*) FROM training_guided_game_attempt a
+                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'mistake') AS mistakes,
+                   (SELECT COUNT(*) FROM training_guided_game_attempt a
+                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'blunder') AS blunders,
+                   (SELECT COUNT(*) FROM training_guided_game_attempt a
+                    WHERE a.game_id = g.id AND a.state = 'retried') AS retries
+            FROM training_guided_game g
+            WHERE g.account_id = :accountId AND g.saved = 1
+            ORDER BY g.saved_at_ms DESC, g.id DESC
+            """;
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public JdbcGuidedGameStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Deletes the account's unsaved games, then stores a new one; returns its ID. */
+    public long start(String accountId, GuidedGames.Side side, int rating, GuidedGames.Phase phase, long timestamp) {
+        MapSqlParameterSource parameters = new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("side", lower(side))
+                .addValue("rating", rating)
+                .addValue("phase", lower(phase))
+                .addValue("timestamp", timestamp);
+        jdbc.update("DELETE FROM training_guided_game WHERE account_id = :accountId AND saved = 0", parameters);
+        jdbc.update("""
+                INSERT INTO training_guided_game (account_id, owner_side, rating, saved, phase, started_at_ms)
+                VALUES (:accountId, :side, :rating, 0, :phase, :timestamp)
+                """, parameters);
+        Long id = jdbc.getJdbcTemplate().queryForObject("SELECT last_insert_rowid()", Long.class);
+        if (id == null) {
+            throw new IllegalStateException("Game was not stored");
+        }
+        return id;
+    }
+
+    public Optional<GameRow> game(String accountId, long gameId) {
+        return jdbc.query(GAME_COLUMNS + "WHERE id = :gameId AND account_id = :accountId",
+                new MapSqlParameterSource().addValue("accountId", accountId).addValue("gameId", gameId),
+                (result, row) -> new GameRow(
+                        result.getLong("id"),
+                        GuidedGames.Side.valueOf(upper(result.getString("owner_side"))),
+                        result.getInt("rating"),
+                        result.getInt("saved") == 1,
+                        result.getString("title"),
+                        GuidedGames.Phase.valueOf(upper(result.getString("phase"))),
+                        gameResult(result.getString("result")),
+                        result.getString("ending") == null ? null
+                                : GuidedGames.Ending.valueOf(upper(result.getString("ending"))),
+                        Instant.ofEpochMilli(result.getLong("started_at_ms"))))
+                .stream().findFirst();
+    }
+
+    public List<MoveRow> moves(long gameId) {
+        return jdbc.query("""
+                SELECT ply, move_uci, by_owner FROM training_guided_game_move
+                WHERE game_id = :gameId ORDER BY ply
+                """, new MapSqlParameterSource("gameId", gameId), (result, row) -> new MoveRow(
+                        result.getInt("ply"), result.getString("move_uci"), result.getInt("by_owner") == 1));
+    }
+
+    public List<AttemptRow> attempts(long gameId) {
+        Map<AttemptKey, Map<ThinkingPractice.Step, ThinkingPractice.Answer>> answers = new HashMap<>();
+        jdbc.query("""
+                SELECT ply, attempt_no, step, answer_text, not_sure FROM training_guided_game_answer
+                WHERE game_id = :gameId
+                """, new MapSqlParameterSource("gameId", gameId), result -> {
+                    answers.computeIfAbsent(new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")),
+                                    ignored -> new EnumMap<>(ThinkingPractice.Step.class))
+                            .put(ThinkingPractice.Step.valueOf(upper(result.getString("step"))),
+                                    new ThinkingPractice.Answer(
+                                            result.getString("answer_text"), result.getInt("not_sure") == 1));
+                });
+        return jdbc.query("""
+                SELECT ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
+                       white_expected_before, white_expected_after, best_line, answer_line
+                FROM training_guided_game_attempt
+                WHERE game_id = :gameId ORDER BY ply, attempt_no
+                """, new MapSqlParameterSource("gameId", gameId), (result, row) -> new AttemptRow(
+                        result.getInt("ply"),
+                        result.getInt("attempt_no"),
+                        result.getString("move_uci"),
+                        ThinkingPractice.HelpLevel.valueOf(upper(result.getString("help_level"))),
+                        GuidedGames.AttemptState.valueOf(upper(result.getString("state"))),
+                        new GuidedGames.Review(
+                                result.getString("label"),
+                                result.getString("mate_event"),
+                                result.getInt("loss_tenths") / 10.0,
+                                result.getInt("white_expected_before"),
+                                result.getInt("white_expected_after"),
+                                split(result.getString("best_line")),
+                                split(result.getString("answer_line"))),
+                        Map.copyOf(answers.getOrDefault(
+                                new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")), Map.of()))));
+    }
+
+    /**
+     * Moves the game from {@code from} to {@code to} when it has exactly {@code ply} moves;
+     * false, changing nothing, otherwise.
+     */
+    public boolean movePhase(
+            String accountId, long gameId, int ply, GuidedGames.Phase from, GuidedGames.Phase to) {
+        return jdbc.update(MOVE_PHASE, new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("gameId", gameId)
+                .addValue("ply", ply)
+                .addValue("from", lower(from))
+                .addValue("to", lower(to))) == 1;
+    }
+
+    public void insertAttempt(long gameId, int ply, int attemptNumber, String move,
+            ThinkingPractice.HelpLevel helpLevel, GuidedGames.Review review,
+            Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers, long timestamp) {
+        jdbc.update("""
+                INSERT INTO training_guided_game_attempt (
+                    game_id, ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
+                    white_expected_before, white_expected_after, best_line, answer_line, committed_at_ms
+                ) VALUES (
+                    :gameId, :ply, :attempt, :move, :helpLevel, 'pending', :label, :mateEvent, :loss,
+                    :before, :after, :bestLine, :answerLine, :timestamp
+                )
+                """, new MapSqlParameterSource()
+                .addValue("gameId", gameId)
+                .addValue("ply", ply)
+                .addValue("attempt", attemptNumber)
+                .addValue("move", move)
+                .addValue("helpLevel", lower(helpLevel))
+                .addValue("label", review.label())
+                .addValue("mateEvent", review.mateEvent())
+                .addValue("loss", (int) Math.round(review.lossPercentagePoints() * 10))
+                .addValue("before", review.whiteExpectedBefore())
+                .addValue("after", review.whiteExpectedAfter())
+                .addValue("bestLine", String.join(" ", review.bestLine()))
+                .addValue("answerLine", String.join(" ", review.answerLine()))
+                .addValue("timestamp", timestamp));
+        answers.forEach((step, answer) -> jdbc.update("""
+                INSERT INTO training_guided_game_answer (game_id, ply, attempt_no, step, answer_text, not_sure)
+                VALUES (:gameId, :ply, :attempt, :step, :text, :notSure)
+                """, new MapSqlParameterSource()
+                .addValue("gameId", gameId)
+                .addValue("ply", ply)
+                .addValue("attempt", attemptNumber)
+                .addValue("step", lower(step))
+                .addValue("text", answer.text() == null ? "" : answer.text())
+                .addValue("notSure", answer.notSure() ? 1 : 0)));
+    }
+
+    /** Sets the pending attempt at {@code ply} to {@code state}; returns its move, or empty. */
+    public Optional<String> resolvePending(long gameId, int ply, GuidedGames.AttemptState state) {
+        MapSqlParameterSource parameters = new MapSqlParameterSource()
+                .addValue("gameId", gameId)
+                .addValue("ply", ply)
+                .addValue("state", lower(state));
+        List<String> moves = jdbc.queryForList("""
+                SELECT move_uci FROM training_guided_game_attempt
+                WHERE game_id = :gameId AND ply = :ply AND state = 'pending'
+                """, parameters, String.class);
+        if (moves.size() != 1) {
+            return Optional.empty();
+        }
+        jdbc.update("""
+                UPDATE training_guided_game_attempt SET state = :state
+                WHERE game_id = :gameId AND ply = :ply AND state = 'pending'
+                """, parameters);
+        return Optional.of(moves.getFirst());
+    }
+
+    public void insertMove(long gameId, int ply, String move, boolean byOwner) {
+        jdbc.update("""
+                INSERT INTO training_guided_game_move (game_id, ply, move_uci, by_owner)
+                VALUES (:gameId, :ply, :move, :byOwner)
+                """, new MapSqlParameterSource()
+                .addValue("gameId", gameId)
+                .addValue("ply", ply)
+                .addValue("move", move)
+                .addValue("byOwner", byOwner ? 1 : 0));
+    }
+
+    /** Finishes the game; the phase must already be {@code finished}. */
+    public void finish(long gameId, GuidedGames.Result result, GuidedGames.Ending ending) {
+        jdbc.update("""
+                UPDATE training_guided_game SET result = :result, ending = :ending, phase = 'finished'
+                WHERE id = :gameId
+                """, new MapSqlParameterSource()
+                .addValue("gameId", gameId)
+                .addValue("result", lower(result))
+                .addValue("ending", lower(ending)));
+    }
+
+    /** Ends an unfinished game as stopped; false when it is finished or not the account's. */
+    public boolean stop(String accountId, long gameId) {
+        return jdbc.update("""
+                UPDATE training_guided_game SET phase = 'finished', result = 'stopped', ending = 'stopped'
+                WHERE id = :gameId AND account_id = :accountId AND phase <> 'finished'
+                """, new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("gameId", gameId)) == 1;
+    }
+
+    public int savedCount(String accountId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM training_guided_game WHERE account_id = :accountId AND saved = 1",
+                new MapSqlParameterSource("accountId", accountId), Integer.class);
+        return count == null ? 0 : count;
+    }
+
+    /** Saves the game with its title; false when it is not the account's. */
+    public boolean save(String accountId, long gameId, String title, long timestamp) {
+        return jdbc.update("""
+                UPDATE training_guided_game
+                SET saved = 1, title = :title, saved_at_ms = COALESCE(saved_at_ms, :timestamp)
+                WHERE id = :gameId AND account_id = :accountId
+                """, new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("gameId", gameId)
+                .addValue("title", title)
+                .addValue("timestamp", timestamp)) == 1;
+    }
+
+    public int deleteAllUnsaved() {
+        return jdbc.getJdbcTemplate().update("DELETE FROM training_guided_game WHERE saved = 0");
+    }
+
+    public boolean delete(String accountId, long gameId) {
+        return jdbc.update("DELETE FROM training_guided_game WHERE id = :gameId AND account_id = :accountId",
+                new MapSqlParameterSource()
+                        .addValue("accountId", accountId)
+                        .addValue("gameId", gameId)) == 1;
+    }
+
+    public List<GuidedGames.Summary> saved(String accountId) {
+        return jdbc.query(SUMMARIES, new MapSqlParameterSource("accountId", accountId),
+                (result, row) -> new GuidedGames.Summary(
+                        result.getLong("id"),
+                        result.getString("title"),
+                        GuidedGames.Side.valueOf(upper(result.getString("owner_side"))),
+                        result.getInt("rating"),
+                        result.getInt("plies"),
+                        GuidedGames.Phase.valueOf(upper(result.getString("phase"))),
+                        gameResult(result.getString("result")),
+                        result.getInt("inaccuracies"),
+                        result.getInt("mistakes"),
+                        result.getInt("blunders"),
+                        result.getInt("retries"),
+                        Instant.ofEpochMilli(result.getLong("saved_at_ms"))));
+    }
+
+    private static GuidedGames.Result gameResult(String stored) {
+        return stored == null ? null : GuidedGames.Result.valueOf(upper(stored));
+    }
+
+    private static List<String> split(String line) {
+        return line.isEmpty() ? List.of() : List.of(line.split(" "));
+    }
+
+    private static String lower(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static String upper(String value) {
+        return value.toUpperCase(Locale.ROOT);
+    }
+
+    public record GameRow(
+            long id,
+            GuidedGames.Side ownerSide,
+            int rating,
+            boolean saved,
+            String title,
+            GuidedGames.Phase phase,
+            GuidedGames.Result result,
+            GuidedGames.Ending ending,
+            Instant startedAt) {}
+
+    public record MoveRow(int ply, String move, boolean byOwner) {}
+
+    private record AttemptKey(int ply, int attemptNumber) {}
+
+    public record AttemptRow(
+            int ply,
+            int attemptNumber,
+            String move,
+            ThinkingPractice.HelpLevel helpLevel,
+            GuidedGames.AttemptState state,
+            GuidedGames.Review review,
+            Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers) {}
+}

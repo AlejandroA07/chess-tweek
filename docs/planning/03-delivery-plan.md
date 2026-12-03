@@ -215,6 +215,13 @@ Deliver three independently reviewed slices, each on its own `feature/<topic>` b
      - **A solution seen outside the loop** (in Puzzles or Own Puzzles) does not yet make a loop answer assisted. It is listed for later consideration below.
 3. **Guided Game.** An untimed game from the starting position, owner colour selection, the same questions before every owner move, and automatic local Stockfish replies. Reuse the shared engine/board capability from Stage 10; hide evaluations and suggestions until commitment, offer review and retry, and handle engine contention/failure without losing the position. Decide playing-strength controls and exact resume storage before this slice.
 
+   Owner decisions, 2026-12-03 (taken before the owner's live check of the first two modes, which the owner will do later), deliver it as two independently reviewed parts:
+   - **Playing strength:** the owner picks a target rating before each game, 1500 by default, within the range the installed Stockfish supports for its limited-strength mode (about 1320 to 3190). Stockfish plays deliberately weaker moves to match it. Judging the owner's moves still uses the benchmarked full-strength analysis.
+   - **Review of every move:** each committed owner move is judged with the playthrough's quick judgement: its label, the better move, and Stockfish's line. The owner then keeps the move, or retries from the position before it. A kept move after a retry is marked as retried, so the game is never presented as untouched.
+   - **Saving:** a game is discarded by default when the page is left. The owner can save it when it is worth keeping, with its moves, routine answers, judgements, and retries. A saved game can be reopened to continue, and is listed with Guided Game. A saved game counts in no game or My games statistics and creates no Own Puzzles, because it was not played against a real opponent.
+   - **Part 3a, engine play and service** (`feature/guided-game-core`): the limited-strength engine reply through the shared single-engine access, the move judgement, saved games with their answers, and the account-scoped API, with denied-path tests.
+   - **Part 3b, the page** (`feature/guided-game-page`): Guided Game under Thinking Practice, with colour and rating selection, the routine before every owner move, the review with Keep or Retry, game endings, engine waiting and failure states, and Save.
+
 All three modes are untimed. No speed target or mandatory delay is part of this feature. Explain that free-text answers are self-compared, and grade board answers only where validated evidence supports it. Each slice includes account isolation, same-origin write protection, answer withholding, illegal/stale/duplicate-action checks, keyboard and responsive use, manual exercise, and the complete verification gate. Do not promise habit formation or rating gains.
 
 ### Stage 11 — Repertoire builder
@@ -592,7 +599,7 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Guided Reasoning is delivered: Part 1a, the content and service, in PR #99 and Part 1b, the page and the Training sub-menu, in PR #100, both merged on 2026-12-02 (`docs/dev/2026-12-02-guided-reasoning-core.md`, `docs/dev/2026-12-02-guided-reasoning-page.md`). The owner's live check is still open. Puzzle Loop: Part 2a, the sources, sessions, and API, merged in PR #102 on 2026-12-03 (`docs/dev/2026-12-03-puzzle-loop-core.md`); Part 2b, the page, with the review fixes, is in PR #103 (`docs/dev/2026-12-03-puzzle-loop-page.md`). Guided Game is not started.
+- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Guided Reasoning is delivered: Part 1a, the content and service, in PR #99 and Part 1b, the page and the Training sub-menu, in PR #100, both merged on 2026-12-02 (`docs/dev/2026-12-02-guided-reasoning-core.md`, `docs/dev/2026-12-02-guided-reasoning-page.md`). The owner's live check is still open. Puzzle Loop is delivered: Part 2a, the sources, sessions, and API, in PR #102 and Part 2b, the page with the review fixes, in PR #103, both merged on 2026-12-03 (`docs/dev/2026-12-03-puzzle-loop-core.md`, `docs/dev/2026-12-03-puzzle-loop-page.md`). Its live check is open too. Guided Game is not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
@@ -601,10 +608,10 @@ This section is the only record of delivery status. Update it here when a stage 
 
 Where work stopped on 2026-12-02: Guided Reasoning, Stage 10B Part 1, is merged (PRs #99 and #100) but not yet checked live.
 
-1. Stage 10B Puzzle Loop: the owner reviews and merges PR #103 (Part 2b). Then Guided Game, whose playing-strength controls and resume storage the owner decides first (recorded under Stage 10B).
+1. Stage 10B Guided Game, in the two parts the owner approved on 2026-12-03 (recorded under Stage 10B): begin with Part 3a on `feature/guided-game-core`, then Part 3b.
 2. After Stage 10B, Stages 11 to 13 in order.
 3. Owner checks still open from earlier stages:
-   - Stage 10B Part 2, Puzzle Loop, after PR #103 merges: the first start collects positions from the already analyzed games. Open Training → Thinking Practice → Puzzle Loop, check the pool sizes in the explanation panel, answer a few positions (including one with a second move), save an own comparison, open a source link, and use Try again and Next position.
+   - Stage 10B Part 2, Puzzle Loop: the first start collects positions from the already analyzed games. Open Training → Thinking Practice → Puzzle Loop, check the pool sizes in the explanation panel, answer a few positions (including one with a second move), save an own comparison, open a source link, and use Try again and Next position.
    - Stage 10B Part 1, Guided Reasoning: open Training → Thinking Practice and try a worked example, a prediction, a full routine, the help levels, Review example, and Try another position. Confirm that a draft survives a reconnect and that changing the move after Verify asks for a recheck.
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.

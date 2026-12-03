@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractiveChessBoard } from './ChessBoard'
+import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
 import {
   HELP_LABELS,
@@ -25,24 +26,36 @@ import {
   type SelfAssessment,
   type Step,
 } from './thinkingPracticeApi'
+import {
+  answerText,
+  HELP_STORAGE_KEY,
+  lineText,
+  MoveChoice,
+  moveText,
+  reportSessionFailure,
+  StepPrompt,
+  storedHelpLevel,
+  type ConnectionState,
+  type SessionFailure,
+} from './thinkingPracticeParts'
 
-type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
-type SessionFailure = (failure: 'not_connected' | 'session_unavailable') => void
 
 export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
+  | { kind: 'loop' }
   | { kind: 'position'; key: string }
 
 export const THINKING_HOME = '#/training/thinking'
 const GUIDED = '#/training/thinking/guided'
-const HELP_STORAGE_KEY = 'chess-tweek.thinking-practice.help'
+export const PUZZLE_LOOP = '#/training/thinking/loop'
 const DRAFT_STORAGE_PREFIX = 'chess-tweek.thinking-practice.draft.'
 
 /** The Thinking Practice route for a hash, or null when the hash is not one. */
 export function thinkingRoute(hash: string): ThinkingRoute | null {
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
+  if (hash === PUZZLE_LOOP) return { kind: 'loop' }
   const match = /^#\/training\/thinking\/guided\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(hash)
   return match === null || match[1].length > 64 ? null : { kind: 'position', key: match[1] }
 }
@@ -106,7 +119,7 @@ export function ThinkingPractice({
     return (
       <section className={styles.panel} aria-live="polite">
         <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>Loading Guided Reasoning…</h2>
+        <h2>{route.kind === 'loop' ? 'Loading Puzzle Loop…' : 'Loading Guided Reasoning…'}</h2>
       </section>
     )
   }
@@ -114,12 +127,21 @@ export function ThinkingPractice({
     return (
       <section className={styles.panel}>
         <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>Guided Reasoning could not be loaded</h2>
+        <h2>{route.kind === 'loop' ? 'Puzzle Loop' : 'Guided Reasoning'} could not be loaded</h2>
         <p>The local backend did not return valid practice material. Your saved practice is unchanged.</p>
         <button className={styles.secondaryButton} type="button" onClick={() => void load()}>
           Retry
         </button>
       </section>
+    )
+  }
+  if (route.kind === 'loop') {
+    return (
+      <PuzzleLoop
+        connectionState={connectionState}
+        routine={catalog.routine}
+        onSessionFailure={onSessionFailure}
+      />
     )
   }
   if (route.kind === 'guided') {
@@ -171,8 +193,11 @@ function PracticeHome() {
         </li>
         <li className={styles.modeCard}>
           <h3>Puzzle Loop</h3>
-          <p>The same routine applied again and again to your own puzzles, library puzzles, and quiet positions.</p>
-          <span className={styles.planned}>Planned</span>
+          <p>
+            The same routine applied again and again to your own mistakes, ordinary moves from
+            your games, and library puzzles, without knowing which kind comes next.
+          </p>
+          <a className={styles.primaryLink} href={PUZZLE_LOOP}>Open Puzzle Loop</a>
         </li>
         <li className={styles.modeCard}>
           <h3>Guided Game</h3>
@@ -768,62 +793,6 @@ function Response({
   )
 }
 
-function StepPrompt({
-  step,
-  helpLevel,
-  onRestore,
-}: {
-  step: RoutineStep
-  helpLevel: HelpLevel
-  onRestore: () => void
-}) {
-  if (helpLevel === 'full') {
-    return (
-      <ul className={styles.questions}>
-        {step.questions.map((question) => <li key={question}>{question}</li>)}
-      </ul>
-    )
-  }
-  return (
-    <div className={styles.compactPrompt}>
-      {helpLevel === 'cues' && <p>{step.cue}</p>}
-      <button className={styles.textButton} type="button" onClick={onRestore}>Show full questions</button>
-    </div>
-  )
-}
-
-function MoveChoice({
-  candidate,
-  notSure,
-  onNotSure,
-  onClear,
-}: {
-  candidate: string | null
-  notSure: boolean
-  onNotSure: (value: boolean) => void
-  onClear: () => void
-}) {
-  return (
-    <fieldset className={styles.moveChoice}>
-      <legend>Your move</legend>
-      <p>
-        {candidate !== null
-          ? <>Tentative move: <span className={styles.move}>{squaresText(candidate)}</span>. It is not committed until you commit your answer.</>
-          : notSure ? 'You chose Not sure for the move.' : 'Play a move on the board to mark it as your tentative move.'}
-      </p>
-      <div className={styles.actions}>
-        {candidate !== null && (
-          <button className={styles.textButton} type="button" onClick={onClear}>Clear move</button>
-        )}
-        <label className={styles.check}>
-          <input type="checkbox" checked={notSure} onChange={(event) => onNotSure(event.target.checked)} />
-          Not sure of a move
-        </label>
-      </div>
-    </fieldset>
-  )
-}
-
 function Feedback({
   catalog,
   position,
@@ -1038,54 +1007,4 @@ function pick(answers: Partial<Record<Step, Answer>>, steps: Step[]) {
     if (answer !== undefined) picked[step] = { text: answer.text.trim(), notSure: answer.notSure }
   }
   return picked
-}
-
-function answerText(answer: Answer | undefined) {
-  if (answer === undefined) return ''
-  if (answer.text.length > 0) return answer.notSure ? `${answer.text} (Not sure)` : answer.text
-  return 'Not sure'
-}
-
-function storedHelpLevel(): HelpLevel {
-  try {
-    const value = window.localStorage.getItem(HELP_STORAGE_KEY)
-    return value === 'cues' || value === 'none' ? value : 'full'
-  } catch {
-    return 'full'
-  }
-}
-
-/** "29. Kxg7" style text for the move that produced the position after {@code fen}'s side. */
-function moveText(previousFen: string, san: string) {
-  const [, side, , , , fullmove] = previousFen.split(' ')
-  return side === 'w' ? `${fullmove}. ${san}` : `${fullmove}... ${san}`
-}
-
-/** Numbered move text for a line played from {@code fen}. */
-function lineText(fen: string, sans: string[]) {
-  const fields = fen.split(' ')
-  let white = fields[1] === 'w'
-  let number = Number(fields[5]) || 1
-  const parts: string[] = []
-  sans.forEach((san, index) => {
-    if (white) parts.push(`${number}. ${san}`)
-    else parts.push(index === 0 ? `${number}... ${san}` : san)
-    if (!white) number += 1
-    white = !white
-  })
-  return parts.join(' ')
-}
-
-function squaresText(move: string) {
-  return `${move.slice(0, 2)} to ${move.slice(2, 4)}${move.length > 4 ? ` (${move[4]})` : ''}`
-}
-
-/** Hands a session failure to the shell; true when it did. */
-function reportSessionFailure(error: unknown, onSessionFailure: SessionFailure) {
-  if (error instanceof PracticeRequestError &&
-      (error.code === 'not_connected' || error.code === 'session_unavailable')) {
-    onSessionFailure(error.code)
-    return true
-  }
-  return false
 }

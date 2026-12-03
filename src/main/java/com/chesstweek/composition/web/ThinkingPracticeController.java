@@ -1,6 +1,5 @@
 package com.chesstweek.composition.web;
 
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +38,6 @@ import com.chesstweek.training.ThinkingPractice;
 public final class ThinkingPracticeController {
 
     private static final Pattern KEY = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
-    private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final ThinkingPractice practice;
@@ -85,7 +83,8 @@ public final class ThinkingPracticeController {
             @PathVariable("positionKey") String positionKey,
             @RequestBody(required = false) StartRequest body) {
         ThinkingPractice.HelpLevel helpLevel =
-                body == null ? null : parse(ThinkingPractice.HelpLevel.class, body.helpLevel());
+                body == null ? null
+                        : ThinkingRequests.parse(ThinkingPractice.HelpLevel.class, body.helpLevel());
         return authorized(request, sealedSession, validKey(positionKey) && helpLevel != null,
                 account -> {
                     ThinkingPractice.StartResult result =
@@ -107,7 +106,8 @@ public final class ThinkingPracticeController {
                     String sealedSession,
             @PathVariable("attemptId") long attemptId,
             @RequestBody(required = false) CommitRequest body) {
-        ThinkingPractice.Response response = response(body);
+        ThinkingPractice.Response response = body == null ? null
+                : ThinkingRequests.response(body.answers(), body.move(), body.moveNotSure());
         return authorized(request, sealedSession, attemptId > 0 && response != null, account -> {
             ThinkingPractice.CommitResult result = practice.commit(account, attemptId, response);
             return switch (result.outcome()) {
@@ -146,7 +146,8 @@ public final class ThinkingPracticeController {
                     String sealedSession,
             @PathVariable("attemptId") long attemptId,
             @RequestBody(required = false) AssessmentRequest body) {
-        Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments = assessments(body);
+        Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments =
+                body == null ? null : ThinkingRequests.assessments(body.assessments());
         return authorized(request, sealedSession, attemptId > 0 && assessments != null,
                 account -> switch (practice.assess(account, attemptId, assessments)) {
                     case SAVED -> ResponseEntity.noContent()
@@ -158,65 +159,6 @@ public final class ThinkingPracticeController {
                     case INVALID -> error(
                             HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
                 });
-    }
-
-    /** The request as a domain response; null when its shape is invalid. */
-    private static ThinkingPractice.Response response(CommitRequest body) {
-        if (body == null || body.answers() == null || body.answers().isEmpty()
-                || body.answers().size() > ThinkingPractice.Step.values().length) {
-            return null;
-        }
-        Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers =
-                new EnumMap<>(ThinkingPractice.Step.class);
-        for (Map.Entry<String, AnswerRequest> entry : body.answers().entrySet()) {
-            ThinkingPractice.Step step = parse(ThinkingPractice.Step.class, entry.getKey());
-            AnswerRequest answer = entry.getValue();
-            if (step == null || answer == null || (answer.text() != null
-                    && answer.text().length() > ThinkingPractice.MAX_ANSWER_LENGTH * 2)) {
-                return null;
-            }
-            answers.put(step, new ThinkingPractice.Answer(
-                    answer.text(), Boolean.TRUE.equals(answer.notSure())));
-        }
-        boolean moveNotSure = Boolean.TRUE.equals(body.moveNotSure());
-        if (moveNotSure ? body.move() != null
-                : body.move() == null || !UCI.matcher(body.move()).matches()) {
-            return null;
-        }
-        return new ThinkingPractice.Response(answers, body.move(), moveNotSure);
-    }
-
-    private static Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments(
-            AssessmentRequest body) {
-        if (body == null || body.assessments() == null || body.assessments().isEmpty()
-                || body.assessments().size() > ThinkingPractice.Step.values().length) {
-            return null;
-        }
-        Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments =
-                new EnumMap<>(ThinkingPractice.Step.class);
-        for (Map.Entry<String, String> entry : body.assessments().entrySet()) {
-            ThinkingPractice.Step step = parse(ThinkingPractice.Step.class, entry.getKey());
-            ThinkingPractice.SelfAssessment assessment =
-                    parse(ThinkingPractice.SelfAssessment.class, entry.getValue());
-            if (step == null || assessment == null) {
-                return null;
-            }
-            assessments.put(step, assessment);
-        }
-        return assessments;
-    }
-
-    /** A lowercase API value as its enum constant; null for anything else. */
-    private static <E extends Enum<E>> E parse(Class<E> type, String value) {
-        if (value == null || value.length() > 32 || !value.equals(value.toLowerCase(Locale.ROOT))) {
-            return null;
-        }
-        for (E constant : type.getEnumConstants()) {
-            if (lower(constant).equals(value)) {
-                return constant;
-            }
-        }
-        return null;
     }
 
     private ResponseEntity<?> read(
@@ -432,10 +374,8 @@ public final class ThinkingPracticeController {
 
     public record StartResponse(long attemptId) {}
 
-    public record AnswerRequest(String text, Boolean notSure) {}
-
     public record CommitRequest(
-            Map<String, AnswerRequest> answers, String move, Boolean moveNotSure) {}
+            Map<String, ThinkingRequests.AnswerRequest> answers, String move, Boolean moveNotSure) {}
 
     public record CommitResponse(
             long attemptId,

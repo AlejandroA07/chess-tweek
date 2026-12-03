@@ -208,6 +208,11 @@ Deliver three independently reviewed slices, each on its own `feature/<topic>` b
    - **The page explains the mode**: a visible panel says what Puzzle Loop is for, where its positions come from, and the rating range in use, so the player knows what they are practising while playing.
    - **Part 2a, sources and service** (`feature/puzzle-loop-core`): the ordinary positions from analyzed games (new analyses and those already stored), the position pools, sessions without immediate repeats, practice records apart from both Puzzle Training Lists and from Guided Reasoning, and the account-scoped API that withholds the reference until commitment, with denied-path tests.
    - **Part 2b, the page** (`feature/puzzle-loop-page`): Puzzle Loop under Thinking Practice, with the explanation panel, the rating range, the routine at each owner decision, feedback with the reference line and exploration, Try again, and Next position.
+   - Decisions after the code and spec review of 2026-12-03, made on the owner's instruction to apply every fix and decide the best course:
+     - **Ordinary positions** keep the stricter filters added in Part 2a: past the opening, the mover's expected score between 15% and 85%, no only-move signal, and an opponent move into the position that gave away less than an inaccuracy. Without them, an "ordinary" position could hold a win the owner found, or be already decided.
+     - **The player's own comparison** of each answer with the reference line is saved per decision, as in Guided Reasoning, and never changes the checked move result.
+     - **The feedback has no written explanation**, only the checked moves and line, because these positions have no authored reasoning. The page says so.
+     - **A solution seen outside the loop** (in Puzzles or Own Puzzles) does not yet make a loop answer assisted. It is listed for later consideration below.
 3. **Guided Game.** An untimed game from the starting position, owner colour selection, the same questions before every owner move, and automatic local Stockfish replies. Reuse the shared engine/board capability from Stage 10; hide evaluations and suggestions until commitment, offer review and retry, and handle engine contention/failure without losing the position. Decide playing-strength controls and exact resume storage before this slice.
 
 All three modes are untimed. No speed target or mandatory delay is part of this feature. Explain that free-text answers are self-compared, and grade board answers only where validated evidence supports it. Each slice includes account isolation, same-origin write protection, answer withholding, illegal/stale/duplicate-action checks, keyboard and responsive use, manual exercise, and the complete verification gate. Do not promise habit formation or rating gains.
@@ -587,7 +592,7 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Guided Reasoning is delivered: Part 1a, the content and service, in PR #99 and Part 1b, the page and the Training sub-menu, in PR #100, both merged on 2026-12-02 (`docs/dev/2026-12-02-guided-reasoning-core.md`, `docs/dev/2026-12-02-guided-reasoning-page.md`). The owner's live check is still open. Puzzle Loop and Guided Game are not started.
+- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Guided Reasoning is delivered: Part 1a, the content and service, in PR #99 and Part 1b, the page and the Training sub-menu, in PR #100, both merged on 2026-12-02 (`docs/dev/2026-12-02-guided-reasoning-core.md`, `docs/dev/2026-12-02-guided-reasoning-page.md`). The owner's live check is still open. Puzzle Loop: Part 2a, the sources, sessions, and API, merged in PR #102 on 2026-12-03 (`docs/dev/2026-12-03-puzzle-loop-core.md`); Part 2b, the page, with the review fixes, is in PR #103 (`docs/dev/2026-12-03-puzzle-loop-page.md`). Guided Game is not started.
 - Stages 11 to 13 follow Stage 10B in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
@@ -596,13 +601,16 @@ This section is the only record of delivery status. Update it here when a stage 
 
 Where work stopped on 2026-12-02: Guided Reasoning, Stage 10B Part 1, is merged (PRs #99 and #100) but not yet checked live.
 
-1. Stage 10B Puzzle Loop, in the two parts the owner approved on 2026-12-03 (recorded under Stage 10B): begin with Part 2a on `feature/puzzle-loop-core`, then Part 2b. Guided Game follows.
+1. Stage 10B Puzzle Loop: the owner reviews and merges PR #103 (Part 2b). Then Guided Game, whose playing-strength controls and resume storage the owner decides first (recorded under Stage 10B).
 2. After Stage 10B, Stages 11 to 13 in order.
 3. Owner checks still open from earlier stages:
+   - Stage 10B Part 2, Puzzle Loop, after PR #103 merges: the first start collects positions from the already analyzed games. Open Training → Thinking Practice → Puzzle Loop, check the pool sizes in the explanation panel, answer a few positions (including one with a second move), save an own comparison, open a source link, and use Try again and Next position.
    - Stage 10B Part 1, Guided Reasoning: open Training → Thinking Practice and try a worked example, a prediction, a full routine, the help levels, Review example, and Try another position. Confirm that a draft survives a reconnect and that changing the move after Verify asks for a recheck.
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.
    - Part 3c: the automatic next round in the merged app, and the Mastered view once a puzzle reaches Mastered.
    - Part 3d: solve one guided exercise in the merged app and confirm that the completion message names the Training List move and that the puzzle appears on the Repetition dashboard.
+
+**For later consideration (2026-12-03):** Puzzle Loop answers on an Own Puzzle or library Puzzle whose solution was already shown in Puzzles or Own Puzzles still count as independent. Making them assisted means the loop reading the Puzzle and Own Puzzle attempt history, which crosses the separation between the loop's records and both Training Lists.
 
 **For later consideration (owner, 2026-12-01):** study side lines. Only each Lichess study chapter's main line is attached to positions today; adding the chapters' variations means downloading them and indexing every position in them.

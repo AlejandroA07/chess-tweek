@@ -1,3 +1,4 @@
+import { TrainingRequestError } from './trainingRequestError'
 import { SERVER_ERROR } from './trainingErrorCodes'
 
 export const STEPS = ['read', 'choose', 'test', 'verify'] as const
@@ -65,19 +66,9 @@ export type Committed = {
   reference: Reference
 }
 
-export class PracticeRequestError extends Error {
-  constructor(
-    readonly code:
-      | 'not_connected'
-      | 'session_unavailable'
-      | 'unavailable'
-      | 'attempt_finished'
-      | 'illegal_move'
-      | 'withheld',
-  ) {
-    super(code)
-  }
-}
+export class PracticeRequestError extends TrainingRequestError<
+  'not_connected' | 'session_unavailable' | 'unavailable' | 'attempt_finished' | 'illegal_move' | 'withheld'
+> {}
 
 export const STAGE_LABELS: Record<Stage, string> = {
   worked_example: 'Worked example',

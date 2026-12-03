@@ -37,8 +37,15 @@ Each `next` picks one of the three sources at random, with equal chances. A sour
 - **Stale and repeated requests:** a commit names its decision index, and only the exercise's next decision is accepted, once. A repeated, stale, or late request answers `attempt_finished` and changes nothing.
 - **Independent or assisted:** an exercise is independent unless it is a Try again, or this account already committed a decision on that position in the loop. Leaving an exercise before committing shows nothing, so the next draw of that position is still independent. Seeing an Own Puzzle's or library Puzzle's solution outside the loop is not tracked.
 - **Leaving early:** starting a new exercise abandons the open one, and an abandoned exercise is never finished. `current` returns the open exercise at its next decision, so the page can continue it after a reload or restart.
-- **No immediate repeats:** a game position is drawn never-served first, then least recently served, so a pool of two or more never repeats in a row. A library Puzzle is not drawn again within the account's last 100 exercises.
+- **No immediate repeats:** a game position is drawn never-served first, then least recently served. A library Puzzle is not drawn again within the account's last 100 exercises. Across sources, the position of the latest exercise is skipped when picked again, and is served again only when no other position is available, so the loop never repeats a position at once by accident (fixed after the 2026-12-03 review: a single-position source could otherwise return its position at once).
 - **Counts only, no score:** finished exercises, committed decisions, independent checked answers, and Not sure answers.
+
+## Review follow-ups (2026-12-03)
+
+- `PuzzleLoopPositions.Kind` names an Own Puzzle position `OWN_PUZZLE`, the same as its source, and carries that source. Only the store translates it to the `own_error` value V28 stores.
+- The ordinary-move cut-offs are named `UNDECIDED_FROM` and `UNDECIDED_TO`.
+- The controller uses the shared `TrainingRequests` checks. A new `ThinkingRequests` reads the routine response and the own comparison for both Thinking Practice controllers.
+- Migration `V29__training_puzzle_loop_self_assessment.sql` adds the player's own comparison per answer. `POST /exercises/{id}/decisions/{index}/self-assessment` takes `{"assessments": {"read": "matched" | "partly" | "missed", ...}}` for a committed decision and answers `practice_not_committed` before one.
 
 ## Library draws
 

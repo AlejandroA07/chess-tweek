@@ -47,7 +47,7 @@ class PuzzleLoopPersistenceTest {
     private static final RatingRange WHOLE_LIBRARY = new RatingRange(400, 3300);
 
     /** 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6: White erred at 4.d3; Ng5 d5 exd5 was best. */
-    private static final NewGamePosition OWN_ERROR = position("italian1", Kind.OWN_ERROR, "mistake",
+    private static final NewGamePosition OWN_PUZZLE_POSITION = position("italian1", Kind.OWN_PUZZLE, "mistake",
             List.of("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"),
             List.of("f3g5", "d2d4"), List.of("f3g5", "d7d5", "e4d5", "c6a5"));
     /** 1.d4 d5 2.c4 e6: an ordinary move for White. */
@@ -67,26 +67,26 @@ class PuzzleLoopPersistenceTest {
         try (var application = start()) {
             PuzzleLoopPositions positions = application.getBean(PuzzleLoopPositions.class);
             NewGamePosition illegalReference = new NewGamePosition("lichess", "badgame1", 7, 11,
-                    Kind.OWN_ERROR, "mistake", "middlegame", null, OWN_ERROR.previousFen(),
-                    OWN_ERROR.previousMoveUci(), OWN_ERROR.positionFen(), List.of("a1a8"), List.of("a1a8"),
+                    Kind.OWN_PUZZLE, "mistake", "middlegame", null, OWN_PUZZLE_POSITION.previousFen(),
+                    OWN_PUZZLE_POSITION.previousMoveUci(), OWN_PUZZLE_POSITION.positionFen(), List.of("a1a8"), List.of("a1a8"),
                     PLAYED);
             NewGamePosition wrongLastMove = new NewGamePosition("lichess", "badgame2", 7, 11,
-                    Kind.OWN_ERROR, "mistake", "middlegame", null, OWN_ERROR.previousFen(),
-                    "d7d6", OWN_ERROR.positionFen(), OWN_ERROR.acceptedMoves(),
-                    OWN_ERROR.referenceLine(), PLAYED);
+                    Kind.OWN_PUZZLE, "mistake", "middlegame", null, OWN_PUZZLE_POSITION.previousFen(),
+                    "d7d6", OWN_PUZZLE_POSITION.positionFen(), OWN_PUZZLE_POSITION.acceptedMoves(),
+                    OWN_PUZZLE_POSITION.referenceLine(), PLAYED);
             NewGamePosition mislabelled = new NewGamePosition("lichess", "badgame3", 7, 11,
-                    Kind.ORDINARY, "mistake", "middlegame", null, OWN_ERROR.previousFen(),
-                    OWN_ERROR.previousMoveUci(), OWN_ERROR.positionFen(), OWN_ERROR.acceptedMoves(),
-                    OWN_ERROR.referenceLine(), PLAYED);
+                    Kind.ORDINARY, "mistake", "middlegame", null, OWN_PUZZLE_POSITION.previousFen(),
+                    OWN_PUZZLE_POSITION.previousMoveUci(), OWN_PUZZLE_POSITION.positionFen(), OWN_PUZZLE_POSITION.acceptedMoves(),
+                    OWN_PUZZLE_POSITION.referenceLine(), PLAYED);
             NewGamePosition referenceNotAccepted = new NewGamePosition("lichess", "badgame4", 7, 11,
-                    Kind.OWN_ERROR, "mistake", "middlegame", null, OWN_ERROR.previousFen(),
-                    OWN_ERROR.previousMoveUci(), OWN_ERROR.positionFen(), List.of("d2d4"),
-                    OWN_ERROR.referenceLine(), PLAYED);
+                    Kind.OWN_PUZZLE, "mistake", "middlegame", null, OWN_PUZZLE_POSITION.previousFen(),
+                    OWN_PUZZLE_POSITION.previousMoveUci(), OWN_PUZZLE_POSITION.positionFen(), List.of("d2d4"),
+                    OWN_PUZZLE_POSITION.referenceLine(), PLAYED);
 
-            assertThat(positions.collect(OWNER, List.of(OWN_ERROR, ORDINARY_ONE, illegalReference,
+            assertThat(positions.collect(OWNER, List.of(OWN_PUZZLE_POSITION, ORDINARY_ONE, illegalReference,
                     wrongLastMove, mislabelled, referenceNotAccepted))).isEqualTo(2);
-            assertThat(positions.collect(OWNER, List.of(OWN_ERROR, ORDINARY_ONE))).isZero();
-            assertThat(positions.collect(OTHER, List.of(OWN_ERROR))).isEqualTo(1);
+            assertThat(positions.collect(OWNER, List.of(OWN_PUZZLE_POSITION, ORDINARY_ONE))).isZero();
+            assertThat(positions.collect(OTHER, List.of(OWN_PUZZLE_POSITION))).isEqualTo(1);
             assertThatThrownBy(() -> positions.collect("bad id!", List.of()))
                     .isInstanceOf(IllegalArgumentException.class);
 
@@ -109,7 +109,7 @@ class PuzzleLoopPersistenceTest {
         Path database = directory.resolve("runtime/chess-tweek.db");
         long exerciseId;
         try (var application = start(database)) {
-            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_ERROR));
+            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_PUZZLE_POSITION));
             PuzzleLoop loop = application.getBean(PuzzleLoop.class);
 
             Exercise first = started(loop.next(OWNER, NO_LIBRARY));
@@ -117,7 +117,7 @@ class PuzzleLoopPersistenceTest {
             assertThat(first.decisionIndex()).isZero();
             assertThat(first.lastMove()).isEqualTo("g8f6");
             assertThat(first.lastMoveSan()).isEqualTo("Nf6");
-            assertThat(first.fen()).startsWith(OWN_ERROR.positionFen().substring(0, 40));
+            assertThat(first.fen()).startsWith(OWN_PUZZLE_POSITION.positionFen().substring(0, 40));
             assertThat(first.orientation()).isEqualTo(ThinkingPractice.Orientation.WHITE);
             assertThat(first.kind()).isEqualTo(ExerciseKind.INDEPENDENT);
             assertThat(loop.current(OWNER)).contains(first);
@@ -252,9 +252,69 @@ class PuzzleLoopPersistenceTest {
     }
 
     @Test
+    void aPositionDoesNotComeBackAtOnceFromAnotherSourceEither() {
+        try (var application = start()) {
+            // One position in each of two sources: picking a source at random must still never
+            // serve the position just served.
+            application.getBean(PuzzleLoopPositions.class)
+                    .collect(OWNER, List.of(OWN_PUZZLE_POSITION, ORDINARY_ONE));
+            PuzzleLoop loop = application.getBean(PuzzleLoop.class);
+            String previous = null;
+            for (int draw = 0; draw < 12; draw++) {
+                String fen = started(loop.next(OWNER, NO_LIBRARY)).fen();
+                assertThat(fen).isNotEqualTo(previous);
+                previous = fen;
+            }
+        }
+    }
+
+    @Test
+    void theOnlyPositionAvailableIsServedAgainRatherThanNothing() {
+        try (var application = start()) {
+            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(ORDINARY_ONE));
+            PuzzleLoop loop = application.getBean(PuzzleLoop.class);
+            String first = started(loop.next(OWNER, NO_LIBRARY)).fen();
+
+            assertThat(started(loop.next(OWNER, NO_LIBRARY)).fen()).isEqualTo(first);
+        }
+    }
+
+    @Test
+    void theOwnComparisonIsKeptApartFromTheCheckedResult() {
+        try (var application = start()) {
+            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(ORDINARY_ONE));
+            PuzzleLoop loop = application.getBean(PuzzleLoop.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            long id = started(loop.next(OWNER, NO_LIBRARY)).exerciseId();
+            Map<Step, ThinkingPractice.SelfAssessment> partly =
+                    Map.of(Step.READ, ThinkingPractice.SelfAssessment.PARTLY);
+
+            assertThat(loop.assess(OWNER, id, 0, partly))
+                    .isEqualTo(ThinkingPractice.AssessmentOutcome.NOT_COMMITTED);
+            committed(loop.commit(OWNER, id, 0, HelpLevel.FULL, answer("a2a3")));
+            assertThat(loop.assess(OTHER, id, 0, partly))
+                    .isEqualTo(ThinkingPractice.AssessmentOutcome.NOT_FOUND);
+            assertThat(loop.assess(OWNER, id, 1, partly))
+                    .isEqualTo(ThinkingPractice.AssessmentOutcome.NOT_COMMITTED);
+            assertThat(loop.assess(OWNER, id, 0, Map.of()))
+                    .isEqualTo(ThinkingPractice.AssessmentOutcome.INVALID);
+            assertThat(loop.assess(OWNER, id, 0, partly))
+                    .isEqualTo(ThinkingPractice.AssessmentOutcome.SAVED);
+
+            assertThat(jdbc.queryForList(
+                    "SELECT step || '/' || COALESCE(self_assessment, '-') FROM training_loop_answer"
+                            + " WHERE exercise_id = ? ORDER BY step", String.class, id))
+                    .containsExactly("choose/-", "read/partly", "test/-", "verify/-");
+            assertThat(jdbc.queryForObject(
+                    "SELECT move_result FROM training_loop_decision WHERE exercise_id = ?", String.class, id))
+                    .isEqualTo("not_checked");
+        }
+    }
+
+    @Test
     void discardedOwnPuzzlesAreLeftOut() {
         try (var application = start()) {
-            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_ERROR));
+            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_PUZZLE_POSITION));
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
             jdbc.update("""
                     INSERT INTO training_own_puzzle (
@@ -263,7 +323,7 @@ class PuzzleLoopPersistenceTest {
                         game_played_at_ms, created_at_ms
                     ) VALUES (?, 'lichess', 'italian1', 7, 11, ?, 'g8f6', 'f3g5 d7d5 e4d5',
                               'mistake', 'middlegame', 0, 0)
-                    """, OWNER, OWN_ERROR.positionFen());
+                    """, OWNER, OWN_PUZZLE_POSITION.positionFen());
             PuzzleLoop loop = application.getBean(PuzzleLoop.class);
             assertThat(loop.overview(OWNER).ownPuzzlePositions()).isEqualTo(1);
 
@@ -321,7 +381,7 @@ class PuzzleLoopPersistenceTest {
     @Test
     void theLoopNeverTouchesPuzzleTrainingCourseProgressOrGuidedReasoning() {
         try (var application = start()) {
-            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_ERROR, ORDINARY_ONE));
+            application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_PUZZLE_POSITION, ORDINARY_ONE));
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
             String[] untouched = {
                     "training_puzzle_attempt",
@@ -391,7 +451,7 @@ class PuzzleLoopPersistenceTest {
         ChessGame after = new ChessGame();
         after.playMoves(NotationType.UCI, moves);
         return new NewGamePosition("lichess", gameId, moves.size() + 1, 11, kind, label, "middlegame",
-                kind == Kind.OWN_ERROR ? "Italian Game" : null, before.getFen(), moves.getLast(),
+                kind == Kind.OWN_PUZZLE ? "Italian Game" : null, before.getFen(), moves.getLast(),
                 after.getFen(), accepted, reference, PLAYED);
     }
 

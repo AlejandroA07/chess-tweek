@@ -20,10 +20,12 @@ import com.chesstweek.training.PuzzleLoop;
 import com.chesstweek.training.PuzzleLoopPositions;
 import com.chesstweek.training.ThinkingPractice;
 import com.chesstweek.training.ThinkingPractice.Answer;
+import com.chesstweek.training.ThinkingPractice.AssessmentOutcome;
 import com.chesstweek.training.ThinkingPractice.ExerciseKind;
 import com.chesstweek.training.ThinkingPractice.HelpLevel;
 import com.chesstweek.training.ThinkingPractice.MoveResult;
 import com.chesstweek.training.ThinkingPractice.Response;
+import com.chesstweek.training.ThinkingPractice.SelfAssessment;
 import com.chesstweek.training.ThinkingPractice.Step;
 import com.chesstweek.training.internal.persistence.JdbcPuzzleLibraryStore;
 import com.chesstweek.training.internal.persistence.JdbcPuzzleLoopStore;
@@ -61,7 +63,7 @@ public class PuzzleLoopService implements PuzzleLoop {
     public Overview overview(String accountId) {
         requireAccount(accountId);
         return new Overview(
-                store.countGamePositions(accountId, PuzzleLoopPositions.Kind.OWN_ERROR),
+                store.countGamePositions(accountId, PuzzleLoopPositions.Kind.OWN_PUZZLE),
                 store.countGamePositions(accountId, PuzzleLoopPositions.Kind.ORDINARY),
                 library.hasCurrentPuzzle(),
                 store.counts(accountId),
@@ -75,16 +77,28 @@ public class PuzzleLoopService implements PuzzleLoop {
         if (range == null) {
             throw new IllegalArgumentException("Rating range is required");
         }
+        JdbcPuzzleLoopStore.Item last = store.lastItem(accountId).orElse(null);
+        JdbcPuzzleLoopStore.Item repeat = null;
         List<Source> sources = new ArrayList<>(List.of(Source.values()));
-        // Each source is equally likely; an empty one passes the pick to the others.
+        // Each source is equally likely; an empty one passes the pick to the others. A source whose
+        // only offer is the position just served passes too, so it comes back at once only when
+        // nothing else is available.
         while (!sources.isEmpty()) {
             Source source = sources.remove(random.nextInt(sources.size()));
             Long itemId = pick(accountId, source, range).orElse(null);
-            if (itemId != null) {
-                return start(accountId, source, itemId, range, false);
+            if (itemId == null) {
+                continue;
             }
+            JdbcPuzzleLoopStore.Item item = new JdbcPuzzleLoopStore.Item(source, itemId);
+            if (item.equals(last)) {
+                repeat = item;
+                continue;
+            }
+            return start(accountId, source, itemId, range, false);
         }
-        return new NextResult(NextOutcome.NO_POSITION, null);
+        return repeat == null
+                ? new NextResult(NextOutcome.NO_POSITION, null)
+                : start(accountId, repeat.source(), repeat.itemId(), range, false);
     }
 
     @Override
@@ -178,6 +192,26 @@ public class PuzzleLoopService implements PuzzleLoop {
         return start(accountId, row.source(), row.itemId(), row.range(), true);
     }
 
+    @Override
+    @Transactional
+    public AssessmentOutcome assess(
+            String accountId, long exerciseId, int decisionIndex, Map<Step, SelfAssessment> assessments) {
+        requireAccount(accountId);
+        if (store.exercise(accountId, exerciseId).isEmpty()) {
+            return AssessmentOutcome.NOT_FOUND;
+        }
+        if (!store.decisionCommitted(accountId, exerciseId, decisionIndex)) {
+            return AssessmentOutcome.NOT_COMMITTED;
+        }
+        if (assessments == null || assessments.isEmpty()
+                || assessments.entrySet().stream().anyMatch(
+                        entry -> entry.getKey() == null || entry.getValue() == null)) {
+            return AssessmentOutcome.INVALID;
+        }
+        store.assess(accountId, exerciseId, decisionIndex, assessments);
+        return AssessmentOutcome.SAVED;
+    }
+
     private NextResult start(String accountId, Source source, long itemId, RatingRange range, boolean tryAgain) {
         LoopLine line = line(accountId, source, itemId).orElseThrow();
         // A position whose reference this account has seen can never be an independent result again.
@@ -192,7 +226,7 @@ public class PuzzleLoopService implements PuzzleLoop {
 
     private Optional<Long> pick(String accountId, Source source, RatingRange range) {
         return switch (source) {
-            case OWN_PUZZLE -> store.pickGamePosition(accountId, PuzzleLoopPositions.Kind.OWN_ERROR);
+            case OWN_PUZZLE -> store.pickGamePosition(accountId, PuzzleLoopPositions.Kind.OWN_PUZZLE);
             case ORDINARY -> store.pickGamePosition(accountId, PuzzleLoopPositions.Kind.ORDINARY);
             case LIBRARY -> pickLibrary(accountId, range);
         };
@@ -218,7 +252,7 @@ public class PuzzleLoopService implements PuzzleLoop {
             return library.puzzle(itemId).flatMap(PuzzleLoopService::libraryLine);
         }
         return store.gamePosition(accountId, itemId)
-                .filter(position -> JdbcPuzzleLoopStore.source(position.kind()) == source)
+                .filter(position -> position.kind().source() == source)
                 .flatMap(PuzzleLoopService::gameLine);
     }
 
@@ -230,7 +264,7 @@ public class PuzzleLoopService implements PuzzleLoop {
 
     private static Optional<LoopLine> gameLine(GamePositionRow position) {
         List<String> reference = position.referenceLine();
-        List<String> decisions = position.kind() == PuzzleLoopPositions.Kind.OWN_ERROR
+        List<String> decisions = position.kind() == PuzzleLoopPositions.Kind.OWN_PUZZLE
                 && reference.size() >= OWN_PUZZLE_DECISION_MOVES
                 ? reference.subList(0, OWN_PUZZLE_DECISION_MOVES)
                 : reference.subList(0, 1);

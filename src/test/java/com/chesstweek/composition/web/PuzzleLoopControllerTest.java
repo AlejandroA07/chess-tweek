@@ -211,6 +211,46 @@ class PuzzleLoopControllerTest {
     }
 
     @Test
+    void savesTheOwnComparisonOfACommittedDecision() throws Exception {
+        FakeLoop loop = new FakeLoop();
+        MockMvc mockMvc = mockMvc(sealed -> connected(), loop);
+        String path = BASE + "/exercises/9/decisions/1/self-assessment";
+
+        mockMvc.perform(post(path).cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assessments\":{\"read\":\"partly\",\"verify\":\"missed\"}}"))
+                .andExpect(status().isNoContent());
+        assertThat(loop.decision).hasValue(1);
+        assertThat(loop.assessments.get()).containsEntry(
+                ThinkingPractice.Step.READ, ThinkingPractice.SelfAssessment.PARTLY);
+
+        loop.assessOutcome = ThinkingPractice.AssessmentOutcome.NOT_COMMITTED;
+        mockMvc.perform(post(path).cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assessments\":{\"read\":\"partly\"}}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("practice_not_committed"));
+        loop.assessOutcome = ThinkingPractice.AssessmentOutcome.NOT_FOUND;
+        mockMvc.perform(post(path).cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assessments\":{\"read\":\"partly\"}}"))
+                .andExpect(status().isNotFound());
+
+        int calls = loop.calls.get();
+        for (String body : List.of("{}", "{\"assessments\":{}}", "{\"assessments\":{\"read\":\"great\"}}",
+                "{\"assessments\":{\"guess\":\"partly\"}}")) {
+            mockMvc.perform(post(path).cookie(SESSION).header("Origin", ORIGIN)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(post(path).cookie(SESSION).header("Origin", "https://evil.example")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assessments\":{\"read\":\"partly\"}}"))
+                .andExpect(status().isForbidden());
+        assertThat(loop.calls).hasValue(calls);
+    }
+
+    @Test
     void mapsDeniedOutcomesToSafeErrors() throws Exception {
         FakeLoop loop = new FakeLoop();
         MockMvc mockMvc = mockMvc(sealed -> connected(), loop);
@@ -266,6 +306,9 @@ class PuzzleLoopControllerTest {
         final AtomicReference<ThinkingPractice.HelpLevel> helpLevel = new AtomicReference<>();
         final AtomicReference<ThinkingPractice.Response> response = new AtomicReference<>();
         final AtomicReference<Integer> decision = new AtomicReference<>();
+        final AtomicReference<Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment>> assessments =
+                new AtomicReference<>();
+        ThinkingPractice.AssessmentOutcome assessOutcome = ThinkingPractice.AssessmentOutcome.SAVED;
         Optional<Exercise> current = Optional.empty();
         NextOutcome nextOutcome = NextOutcome.STARTED;
         CommitOutcome commitOutcome = CommitOutcome.COMMITTED;
@@ -314,6 +357,16 @@ class PuzzleLoopControllerTest {
                     last ? null : exercise(decisionIndex + 1),
                     last ? new SourceReveal(Source.LIBRARY, null, null, null, null, null, null,
                             "Ab12C", 1620, List.of("fork"), "https://lichess.org/abcd1234") : null));
+        }
+
+        @Override
+        public ThinkingPractice.AssessmentOutcome assess(
+                String accountId, long exerciseId, int decisionIndex,
+                Map<ThinkingPractice.Step, ThinkingPractice.SelfAssessment> assessments) {
+            record(accountId);
+            this.decision.set(decisionIndex);
+            this.assessments.set(assessments);
+            return assessOutcome;
         }
 
         @Override

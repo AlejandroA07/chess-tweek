@@ -178,6 +178,81 @@ describe('InteractiveChessBoard', () => {
     expect(screen.getByRole('button', { name: 'd8, black king' })).toBeInTheDocument()
   })
 
+  it('steps through its moves with the arrow buttons and, once clicked, the arrow keys', () => {
+    render(
+      <InteractiveChessBoard
+        fen={fen}
+        orientation="white"
+        label="Training position"
+        disabled={false}
+        solution="e1e2"
+        onMove={vi.fn()}
+      />,
+    )
+    // e1-e2 (the answer) and then ...Kd8: three positions, the last one shown.
+    fireEvent.click(screen.getByRole('button', { name: 'e8, black king' }))
+    fireEvent.click(screen.getByRole('button', { name: 'd8, empty' }))
+    expect(screen.getByRole('button', { name: 'Next move' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Last position' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    expect(screen.getByRole('button', { name: 'e8, black king' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    expect(screen.getByRole('button', { name: 'e1, white king' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous move' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
+    expect(screen.getByRole('button', { name: 'd8, black king' })).toBeInTheDocument()
+
+    // A click on the board gives it focus; then the keys step through the same moves.
+    const group = screen.getByRole('group', { name: 'Training position' })
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'a1, empty' }))
+    expect(group).toHaveFocus()
+    fireEvent.keyDown(group, { key: 'ArrowLeft' })
+    expect(screen.getByRole('button', { name: 'e8, black king' })).toBeInTheDocument()
+    fireEvent.keyDown(group, { key: 'Home' })
+    expect(screen.getByRole('button', { name: 'e1, white king' })).toBeInTheDocument()
+    fireEvent.keyDown(group, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: 'e2, white king' })).toBeInTheDocument()
+    fireEvent.keyDown(group, { key: 'End' })
+    expect(screen.getByRole('button', { name: 'd8, black king' })).toBeInTheDocument()
+  })
+
+  it('steps through the page’s own moves when the page keeps them', () => {
+    const onStep = vi.fn()
+    const { rerender } = render(
+      <InteractiveChessBoard
+        fen={fen}
+        orientation="white"
+        label="Explorer"
+        disabled={false}
+        solution={null}
+        onMove={vi.fn()}
+        navigation={{ atStart: false, atEnd: false, onStep }}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Explorer' }), { key: 'ArrowRight' })
+    expect(onStep.mock.calls.map((call) => call[0])).toEqual(['back', 'end', 'forward'])
+
+    // At the start, back and Home do nothing.
+    rerender(
+      <InteractiveChessBoard
+        fen={fen}
+        orientation="white"
+        label="Explorer"
+        disabled={false}
+        solution={null}
+        onMove={vi.fn()}
+        navigation={{ atStart: true, atEnd: false, onStep }}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'First position' })).toBeDisabled()
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Explorer' }), { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Explorer' }), { key: 'Home' })
+    expect(onStep).toHaveBeenCalledTimes(3)
+  })
+
   it('rejects illegal king exploration moves after the answer', () => {
     const onMove = vi.fn()
     render(

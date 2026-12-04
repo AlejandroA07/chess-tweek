@@ -221,12 +221,14 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
           solution={null}
           initialLastMove={cursor > 0 ? line!.moves[cursor - 1].uci : null}
           onMove={(move) => { play(move) }}
+          navigation={{
+            atStart: !moving || cursor === 0,
+            atEnd: !moving || cursor >= (line?.moves.length ?? 0),
+            onStep: (step) => setCursor(step === 'start' ? 0 : step === 'back' ? cursor - 1
+              : step === 'forward' ? cursor + 1 : line?.moves.length ?? 0),
+          }}
         />}
-        <div className={styles.boardControls} role="group" aria-label="Move through the line">
-          <button type="button" onClick={() => setCursor(0)} disabled={!moving || cursor === 0}>Start</button>
-          <button type="button" onClick={() => setCursor(cursor - 1)} disabled={!moving || cursor === 0}>Back</button>
-          <button type="button" onClick={() => setCursor(cursor + 1)} disabled={!moving || cursor >= (line?.moves.length ?? 0)}>Forward</button>
-          <button type="button" onClick={() => setCursor(line?.moves.length ?? 0)} disabled={!moving || cursor >= (line?.moves.length ?? 0)}>End</button>
+        <div className={styles.boardControls}>
           <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
         </div>
         <p className={styles.muted}>{orientation === 'white' ? 'White' : 'Black'} at the bottom. {toMove !== null && `${toMove} to move.`}</p>

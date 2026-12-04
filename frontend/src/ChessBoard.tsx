@@ -2,6 +2,7 @@ import {
   useId,
   useState,
   type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react'
@@ -125,6 +126,38 @@ export function ChessBoard({
   )
 }
 
+/** One step through a board's moves. */
+export type StepTo = 'start' | 'back' | 'forward' | 'end'
+
+/**
+ * Stepping through moves that a page keeps, such as a game or a line. Without it, a board steps
+ * through its own history of moves played on it.
+ */
+export type BoardNavigation = { atStart: boolean; atEnd: boolean; onStep: (step: StepTo) => void }
+
+const STEP_KEYS: Record<string, StepTo> = { ArrowLeft: 'back', ArrowRight: 'forward', Home: 'start', End: 'end' }
+
+/** The step for a key: the left and right arrows, Home, and End; null for any other key. */
+export function boardStepForKey(key: string): StepTo | null {
+  return STEP_KEYS[key] ?? null
+}
+
+/**
+ * The step buttons under a board: first, previous, next, and last, as in the Game Review. The
+ * arrow keys, Home, and End do the same while the board has focus.
+ */
+export function BoardSteps({ navigation, label = 'Move navigation' }: { navigation: BoardNavigation; label?: string }) {
+  const { atStart, atEnd, onStep } = navigation
+  return (
+    <div className={styles.steps} role="group" aria-label={label}>
+      <button type="button" disabled={atStart} aria-label="First position" onClick={() => onStep('start')}>|&lt;</button>
+      <button type="button" disabled={atStart} aria-label="Previous move" onClick={() => onStep('back')}>&lt;</button>
+      <button type="button" disabled={atEnd} aria-label="Next move" onClick={() => onStep('forward')}>&gt;</button>
+      <button type="button" disabled={atEnd} aria-label="Last position" onClick={() => onStep('end')}>&gt;|</button>
+    </div>
+  )
+}
+
 /**
  * A move-entry board. Click, keyboard, and drag all produce one UCI move; the server remains
  * responsible for legality and answer validation while accepted moves update the displayed board.
@@ -141,6 +174,7 @@ export function InteractiveChessBoard({
   hintSquare = null,
   arrow = null,
   shownMoves = null,
+  navigation = null,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -158,6 +192,8 @@ export function InteractiveChessBoard({
   arrow?: string | null
   /** How many of {@code line}'s moves to show at first; null shows the whole line. */
   shownMoves?: number | null
+  /** The page's own moves to step through; null steps through the board's own history. */
+  navigation?: BoardNavigation | null
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
@@ -301,11 +337,9 @@ export function InteractiveChessBoard({
     setAnnotationMessage(null)
   }
 
-  const scrollHistory = (event: ReactWheelEvent<HTMLDivElement>) => {
-    if (event.deltaY === 0) return
-    const nextIndex = historyIndex + (event.deltaY > 0 ? 1 : -1)
-    if (nextIndex < 0 || nextIndex >= history.length) return
-    event.preventDefault()
+  /** Shows another position of the board's own history; false when there is none there. */
+  const showHistory = (nextIndex: number) => {
+    if (nextIndex < 0 || nextIndex >= history.length || nextIndex === historyIndex) return false
     setHistoryIndex(nextIndex)
     setSelected(null)
     setDragged(null)
@@ -313,10 +347,46 @@ export function InteractiveChessBoard({
     setUserArrows([])
     setAnnotationMode(false)
     setAnnotationMessage(null)
+    return true
+  }
+
+  const scrollHistory = (event: ReactWheelEvent<HTMLDivElement>) => {
+    if (event.deltaY === 0) return
+    if (showHistory(historyIndex + (event.deltaY > 0 ? 1 : -1))) event.preventDefault()
+  }
+
+  const steps: BoardNavigation = navigation ?? {
+    atStart: historyIndex === 0,
+    atEnd: historyIndex >= history.length - 1,
+    onStep: (kind) => {
+      showHistory(kind === 'start' ? 0 : kind === 'back' ? historyIndex - 1
+        : kind === 'forward' ? historyIndex + 1 : history.length - 1)
+    },
+  }
+
+  // The arrow keys, Home, and End step through the moves while the board has focus.
+  const stepByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const kind = boardStepForKey(event.key)
+    if (kind === null || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    if ((kind === 'back' || kind === 'start') ? !steps.atStart : !steps.atEnd) steps.onStep(kind)
+  }
+
+  // A click on the board gives it focus, even where a browser does not focus a clicked button.
+  const focusBoard = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const frame = event.currentTarget
+    if (!frame.contains(document.activeElement)) frame.focus({ preventScroll: true })
   }
 
   return (
-    <div className={styles.frame} role="group" aria-label={label}>
+    <div
+      className={styles.frame}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      onKeyDown={stepByKey}
+      onMouseDown={focusBoard}
+    >
       <div
         className={styles.board}
         onContextMenu={(event) => event.preventDefault()}
@@ -380,6 +450,7 @@ export function InteractiveChessBoard({
         )}
       </div>
       <div className={styles.annotationControls}>
+        <BoardSteps navigation={steps} />
         <button
           className={styles.annotationToggle}
           type="button"

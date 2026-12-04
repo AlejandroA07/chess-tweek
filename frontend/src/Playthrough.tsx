@@ -221,13 +221,20 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
           initialLastMove={node.move?.uci ?? null}
           arrow={better?.uci ?? null}
           onMove={(uci) => play(node, uci)}
+          navigation={{
+            atStart: pending || parent === null,
+            atEnd: pending || index >= line.length - 1,
+            onStep: (step) => {
+              if (step === 'back') {
+                if (parent !== null) show(parent.id)
+                return
+              }
+              show(line[step === 'start' ? 0 : step === 'forward' ? index + 1 : line.length - 1].id)
+            },
+          }}
         />
       </div>
-      <div className={styles.boardControls} role="group" aria-label="Move through the playthrough">
-        <button type="button" onClick={() => show(line[0].id)} disabled={pending || index === 0}>Start</button>
-        <button type="button" onClick={() => parent !== null && show(parent.id)} disabled={pending || parent === null}>Back</button>
-        <button type="button" onClick={() => show(line[index + 1].id)} disabled={pending || index >= line.length - 1}>Forward</button>
-        <button type="button" onClick={() => show(line[line.length - 1].id)} disabled={pending || index >= line.length - 1}>End</button>
+      <div className={styles.boardControls}>
         <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
       </div>
       <p className={styles.muted}>

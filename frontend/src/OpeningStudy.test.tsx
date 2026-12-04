@@ -107,9 +107,15 @@ describe('OpeningStudy', () => {
 
     fireEvent.click(within(panel).getByRole('button', { name: '3… c5' }))
     expect(screen.getByRole('img', { name: 'Study board, main line: after 3… c5: White to move' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     expect(screen.getByRole('img', { name: 'Study board, main line: after 3. e3: Black to move' })).toBeInTheDocument()
     await waitFor(() => expect(requests).toContain(`GET /api/explorer/notes?fen=${E3.fen}`))
+    // The arrow keys, Home, and End step through the moves while the board has focus.
+    const board = screen.getByLabelText(/^Board navigation/)
+    fireEvent.keyDown(board, { key: 'ArrowRight' })
+    expect(screen.getByRole('img', { name: 'Study board, main line: after 3… c5: White to move' })).toBeInTheDocument()
+    fireEvent.keyDown(board, { key: 'ArrowLeft' })
+    expect(screen.getByRole('img', { name: 'Study board, main line: after 3. e3: Black to move' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the explorer' })).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
   })
 
@@ -142,7 +148,7 @@ describe('OpeningStudy', () => {
     expect(screen.getByRole('img', { name: 'Study board, Carlsen, Magnus – Giri, Anish, 2023: after 2. Bf4: Black to move' })).toBeInTheDocument()
     expect(requests).toContain('POST /api/study/masters-games/AbCd1234')
 
-    fireEvent.click(screen.getByRole('button', { name: 'End' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
     expect(within(panel).getByRole('button', { name: 'Nf6' })).toHaveAttribute('aria-current', 'step')
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Back to the main line' }))

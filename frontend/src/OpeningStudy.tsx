@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChessBoard, type BoardOrientation } from './ChessBoard'
+import { BoardSteps, boardStepForKey, ChessBoard, type BoardOrientation, type StepTo } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
 import { engineFailureText, failureText, numberedLabel } from './studyText'
@@ -181,6 +181,12 @@ function StudyPage({ route, onSessionFailure }: {
   const fen = start === null ? null : position === 0 ? start : moves[position - 1].fen
   const toMove = fen === null ? null : fen.split(' ')[1] === 'w' ? 'White' : 'Black'
   const steppable = fen !== null && !noteEditing
+  const navigation = {
+    atStart: !steppable || position === 0,
+    atEnd: !steppable || position >= moves.length,
+    onStep: (step: StepTo) => setCursor(step === 'start' ? 0 : step === 'back' ? position - 1
+      : step === 'forward' ? position + 1 : moves.length),
+  }
   const whiteFirst = (start ?? START_FEN).split(' ')[1] === 'w'
   const firstMove = Number((start ?? START_FEN).split(' ')[5]) || 1
   const currentMove = position === 0 ? null : moves[position - 1]
@@ -220,13 +226,22 @@ function StudyPage({ route, onSessionFailure }: {
     {data !== null && playing === null && <div className={styles.workspace}>
       <div className={styles.boardColumn} data-active-board>
         {fen !== null
-          ? <ChessBoard fen={fen} orientation={orientation} label={boardLabel} highlight={currentMove?.uci ?? null} arrow={null} />
+          ? <div
+              className={studyStyles.boardFocus}
+              tabIndex={0}
+              aria-label="Board navigation. Use the arrow keys, Home, and End to move through the moves."
+              onKeyDown={(event) => {
+                const step = boardStepForKey(event.key)
+                if (step === null || event.altKey || event.ctrlKey || event.metaKey) return
+                event.preventDefault()
+                if ((step === 'back' || step === 'start') ? !navigation.atStart : !navigation.atEnd) navigation.onStep(step)
+              }}
+            >
+              <ChessBoard fen={fen} orientation={orientation} label={boardLabel} highlight={currentMove?.uci ?? null} arrow={null} />
+            </div>
           : <p role="status">Loading the game…</p>}
-        <div className={styles.boardControls} role="group" aria-label="Move through the moves">
-          <button type="button" onClick={() => setCursor(0)} disabled={!steppable || position === 0}>Start</button>
-          <button type="button" onClick={() => setCursor(position - 1)} disabled={!steppable || position === 0}>Back</button>
-          <button type="button" onClick={() => setCursor(position + 1)} disabled={!steppable || position >= moves.length}>Forward</button>
-          <button type="button" onClick={() => setCursor(moves.length)} disabled={!steppable || position >= moves.length}>End</button>
+        <div className={styles.boardControls}>
+          <BoardSteps navigation={navigation} />
           <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
           <button ref={playButton} type="button" className={studyStyles.playButton} disabled={fen === null || noteEditing}
             onClick={() => fen !== null && setPlaying({ fen, side: orientation })}>

@@ -312,6 +312,7 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - The board is the primary visual element in review and puzzle views.
 - Board orientation always has a visible indicator and a labeled Flip Board control.
 - Highlight both squares of the selected or last move, with the destination stronger than the origin. Show at most one primary engine line by default. User-created annotation arrows may stack until the next normal left interaction or move clears them.
+- Every board can be stepped through its moves (owner request, 2026-12-04). Under the board, four step buttons in the technical typeface, named for assistive technology "First position", "Previous move", "Next move", and "Last position" and shown as `|<`, `<`, `>`, `>|`, as in the Game Review, are disabled at either end. Once the board is clicked or focused, the left and right arrow keys, Home, and End do the same. On a page that keeps its own moves (the explorer, the playthrough, "Study this variation", the Game Review), the steps move through those; elsewhere they move through the moves played on the board.
 - Move notation, clocks, and evaluations use the technical typeface and tabular numbers.
 - Board controls are keyboard operable and do not rely on drag-only interaction.
 

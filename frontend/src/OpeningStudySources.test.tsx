@@ -162,9 +162,9 @@ describe('Study page sources', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Step through this chapter' }))
     const chapter = await screen.findByRole('region', { name: 'Main ideas' })
     expect(await screen.findByRole('img', { name: 'Study board, Main ideas (Ideas in the London System): after 2. Bf4: Black to move' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Forward' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
     expect(within(chapter).getByText('Black develops.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
     expect(within(chapter).getByText('Welcome.')).toBeInTheDocument()
 
     fireEvent.click(within(chapter).getByRole('button', { name: 'Back to the main line' }))

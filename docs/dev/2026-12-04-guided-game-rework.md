@@ -108,3 +108,16 @@ The research already warned against a long mandatory form on every move (`11-thi
 ## Not checked live
 
 The owner has not yet played the reworked page.
+
+## Stepping through moves on every board (owner request, 2026-12-04)
+
+- **The shared `InteractiveChessBoard`** now has four step buttons under the board, named "First position", "Previous move", "Next move", and "Last position" and shown as `|<`, `<`, `>`, `>|`, as in the Game Review. With the board focused, the left and right arrow keys, Home, and End do the same.
+  - A mouse press on the board focuses it, so the keys work after a click even where a browser does not focus a clicked button.
+  - By default the steps move through the board's own history: the moves played or shown on it, such as a review line.
+  - With the new `navigation` prop, they move through the moves the page keeps instead. The explorer and the playthrough now use this, and their Start, Back, Forward, and End text buttons are gone. Flip Board stays.
+- **"Study this variation"** uses the non-interactive board. It now has the same step buttons (`BoardSteps`), and the board is focusable with the same keys.
+- **The Game Review** already had both and is unchanged.
+- **Tests:**
+  - `ChessBoard.test.tsx`: the board's own history through the buttons and the keys after a click, and a page's moves through `navigation`, with nothing done at the start.
+  - `OpeningStudy.test.tsx`: the keys.
+  - The explorer, playthrough, and study tests use the new button names.

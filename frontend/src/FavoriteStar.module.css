@@ -1,0 +1,29 @@
+/* The favorite star on game cards and in Guided Game's game lists. */
+.star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-primary);
+  font: 700 1.25rem / 1 var(--font-interface);
+  cursor: pointer;
+}
+
+.star:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.star:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.star:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}

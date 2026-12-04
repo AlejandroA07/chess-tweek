@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.chesstweek.gamereview.CatalogGame;
 import com.chesstweek.gamereview.EnginePlayer;
 import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
@@ -14,7 +15,6 @@ import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
-import com.chesstweek.training.OwnPuzzleTraining;
 import com.chesstweek.training.ThinkingPractice;
 
 /**
@@ -30,43 +30,33 @@ public class GuidedGamePlay {
     private final GuidedGames games;
     private final MoveJudge judge;
     private final EnginePlayer player;
-    private final OwnPuzzleTraining ownPuzzles;
     private final GameReviews reviews;
 
-    public GuidedGamePlay(
-            GuidedGames games, MoveJudge judge, EnginePlayer player, OwnPuzzleTraining ownPuzzles,
-            GameReviews reviews) {
+    public GuidedGamePlay(GuidedGames games, MoveJudge judge, EnginePlayer player, GameReviews reviews) {
         this.games = games;
         this.judge = judge;
         this.player = player;
-        this.ownPuzzles = ownPuzzles;
         this.reviews = reviews;
     }
 
     /**
-     * Starts a game at one of the owner's wrong moves: the position of a kept (not discarded) Own
-     * Puzzle, reached by the source game's moves before it, with the owner playing the side that
-     * made the mistake. Empty when the Own Puzzle is not the account's, is discarded, or its game
-     * is no longer stored or cannot be replayed to it.
+     * Starts a game in one of the owner's stored games after its first {@code ply} moves, with the
+     * owner playing their own colour in it. Empty when the game is not the account's, {@code ply}
+     * is past its end or more than {@link GuidedGames#MAX_OPENING_PLIES}, or the game has ended
+     * there.
      */
-    public Optional<GuidedGames.Game> startFromMistake(String accountId, long ownPuzzleId, int rating) {
-        OwnPuzzleTraining.SourceGame source = ownPuzzles.kept(accountId).stream()
-                .filter(puzzle -> puzzle.id() == ownPuzzleId)
-                .map(OwnPuzzleTraining.OwnPuzzle::sourceGame)
-                .findFirst().orElse(null);
-        GameRef ref = source == null ? null : GameRef.parse(source.source(), source.gameId()).orElse(null);
-        GameReviews.GameReview review = ref == null ? null : reviews.review(accountId, ref, null).orElse(null);
-        if (review == null || source.ply() < 1 || source.ply() > review.plies().size()
-                || source.ply() - 1 > GuidedGames.MAX_OPENING_PLIES) {
+    public Optional<GuidedGames.Game> startFromGame(String accountId, GameRef game, int ply, int rating) {
+        GameReviews.GameReview review = reviews.review(accountId, game, null).orElse(null);
+        if (review == null || review.game() == null || ply < 0 || ply > review.plies().size()
+                || ply > GuidedGames.MAX_OPENING_PLIES) {
             return Optional.empty();
         }
-        GameReviews.Ply mistake = review.plies().get(source.ply() - 1);
-        GuidedGames.Side side = "white".equals(mistake.color()) ? GuidedGames.Side.WHITE : GuidedGames.Side.BLACK;
-        List<String> before = review.plies().subList(0, source.ply() - 1).stream()
-                .map(GameReviews.Ply::uci).toList();
+        GuidedGames.Side side = review.game().ownerColor() == CatalogGame.Color.WHITE
+                ? GuidedGames.Side.WHITE : GuidedGames.Side.BLACK;
+        List<String> before = review.plies().subList(0, ply).stream().map(GameReviews.Ply::uci).toList();
         try {
             return Optional.of(games.start(accountId, side, rating, review.initialFen(), before));
-        } catch (IllegalArgumentException unreplayable) {
+        } catch (IllegalArgumentException ended) {
             return Optional.empty();
         }
     }

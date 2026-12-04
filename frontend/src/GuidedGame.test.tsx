@@ -1,6 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { requestReview, type GameReview } from './reviewData'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+
+vi.mock('./reviewData', async (original) => ({
+  ...await original<typeof import('./reviewData')>(),
+  requestReview: vi.fn(),
+}))
 
 const PRACTICE = '/api/training/thinking-practice'
 const GAMES = '/api/training/guided-game/games'
@@ -28,53 +34,74 @@ describe('GuidedGame', () => {
     expect(thinkingRoute('#/training/thinking/game/x')).toBeNull()
   })
 
-  it('starts at one of your mistakes, chosen or at random, as the side that made it', async () => {
-    const requests = stub((method, url) => method === 'POST' && url === GAMES
-      ? json(game({ ownerSide: 'black', openingPlies: 3, ply: 3, moves: [
-        move(0, 'e2e4', 'e4', false, []), move(1, 'e7e5', 'e5', false, []), move(2, 'g1f3', 'Nf3', false, [])],
-        fen: AFTER_NF3, previousFen: AFTER_E5, lastMove: 'g1f3', lastMoveSan: 'Nf3' }), 201)
-      : undefined, [], [mistake(7, 4, 'blunder'), mistake(9, 27, 'inaccuracy')])
-    const first = renderGame()
-
-    const select = await screen.findByLabelText('Mistake')
-    expect(screen.getByLabelText('One of your mistakes')).toBeChecked()
-    expect(within(select).getByRole('option', { name: 'Blunder at move 2… (Italian Game), 1 Dec 2026' })).toBeInTheDocument()
-    expect(within(select).getByRole('option', { name: 'Inaccuracy at move 14. (Italian Game), 1 Dec 2026' })).toBeInTheDocument()
-    // The side is the one that made the mistake, so it is not asked.
-    expect(screen.queryByLabelText('White')).not.toBeInTheDocument()
-    fireEvent.change(select, { target: { value: '9' } })
-    await clickStart()
-    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"rating":1500,"ownPuzzleId":9}`))
-    // The moves before it are marked as from your game, and the last one is named as played there.
-    expect(await screen.findByText('White played in your game')).toBeInTheDocument()
-    expect(screen.getAllByText('from your game')).toHaveLength(3)
-    first.unmount()
-
-    requests.length = 0
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0.1)
+  it('lists the last analyzed games and favorites, opens one before the first mistake, and starts anywhere', async () => {
+    const reviewed = vi.mocked(requestReview).mockResolvedValue(review())
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) {
+        return json(game({ openingPlies: 2, ply: 2, fen: AFTER_E5, previousFen: AFTER_E4, lastMove: 'e7e5', lastMoveSan: 'e5',
+          moves: [move(0, 'e2e4', 'e4', false, []), move(1, 'e7e5', 'e5', false, [])] }), 201)
+      }
+      if (method === 'PUT' || method === 'DELETE') return new Response(null, { status: 204 })
+      return undefined
+    }, [], { recent: [start(card('game0001', 'Rival'), true), start(card('game0002', 'Other'), false)],
+      favorites: [start(card('game0001', 'Rival'), true)] })
     renderGame()
-    await screen.findByLabelText('Mistake')
-    await clickStart()
-    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"rating":1500,"ownPuzzleId":7}`))
-    random.mockRestore()
+
+    const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
+    const favorites = screen.getByRole('region', { name: 'Favorites' })
+    expect(screen.getByLabelText('One of your games')).toBeChecked()
+    expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
+    expect(within(favorites).getAllByRole('button', { name: 'Win against Rival (1480)' })).toHaveLength(1)
+    // The side is the owner's own colour in the game, so it is not asked.
+    expect(screen.queryByLabelText('White')).not.toBeInTheDocument()
+
+    // Starring from the recent list adds the game to Favorites at once.
+    fireEvent.click(within(recent).getByRole('button', { name: 'Favorite: game against Other' }))
+    expect(within(recent).getByRole('button', { name: 'Favorite: game against Other' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(favorites).getByRole('button', { name: 'Win against Other (1480)' })).toBeInTheDocument()
+    await waitFor(() => expect(requests).toContain('PUT /api/games/lichess/game0002/favorite'))
+
+    // A chosen game opens just before the owner's first mistake, 3. Bc4 (ply 5).
+    fireEvent.click(within(recent).getByRole('button', { name: 'Win against Rival (1480)' }))
+    expect(await screen.findByText(/After 2… Nc6\. Just before your first mistake, 3\. Bc4 \(mistake\)\./)).toBeInTheDocument()
+    expect(reviewed).toHaveBeenCalledWith({ ...card('game0001', 'Rival') }, null, expect.anything())
+    // Back with the arrows and the keys, to any move.
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    expect(screen.getByText('After 2. Nf3.')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByLabelText(/^Board navigation/), { key: 'ArrowLeft' })
+    expect(screen.getByText('After 1… e5.')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByLabelText(/^Board navigation/), { key: 'Home' })
+    expect(screen.getByText('The starting position.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start from this position' }))
+    await waitFor(() => expect(requests).toContain(
+      `POST ${GAMES} {"rating":1500,"game":{"source":"lichess","id":"game0001"},"ply":2}`))
+    expect(await screen.findByText('Black played in your game')).toBeInTheDocument()
+    expect(screen.getAllByText('from your game')).toHaveLength(2)
   })
 
-  it('starts from the standard position instead, and says when there are no mistakes yet', async () => {
-    stub((method, url) => method === 'POST' && url === GAMES
-      ? json({ error: 'own_puzzle_not_found' }, 404) : undefined, [], [mistake(7, 4, 'blunder')])
+  it('starts from the standard position instead, and says when there are no games yet', async () => {
+    vi.mocked(requestReview).mockResolvedValue(review())
+    stub((method, url) => method === 'POST' && url === GAMES ? json({ error: 'game_not_found' }, 404) : undefined,
+      [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
     const first = renderGame()
-    await clickStart()
-    expect(await screen.findByRole('alert')).toHaveTextContent('That mistake can no longer be played')
+    expect(await screen.findByText('No favorites yet. Star a game here or under Games to keep it here.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Win against Rival (1480)' }))
+    const startHere = await screen.findByRole('button', { name: 'Start from this position' })
+    await waitFor(() => expect(startHere).toBeEnabled())
+    fireEvent.click(startHere)
+    expect(await screen.findByRole('alert')).toHaveTextContent('A game cannot start there')
     fireEvent.click(screen.getByLabelText('The standard starting position'))
     expect(screen.getByLabelText('White')).toBeChecked()
-    expect(screen.queryByLabelText('Mistake')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Favorites' })).not.toBeInTheDocument()
     first.unmount()
 
     vi.unstubAllGlobals()
     stub(() => undefined)
     renderGame()
-    expect(await screen.findByText(/No mistakes to start from yet/)).toBeInTheDocument()
-    expect(screen.getByLabelText('One of your mistakes')).toBeDisabled()
+    expect(await screen.findByText(/No games to start from yet/)).toBeInTheDocument()
+    expect(screen.getByLabelText('One of your games')).toBeDisabled()
     expect(screen.getByLabelText('The standard starting position')).toBeChecked()
   })
 
@@ -374,7 +401,7 @@ function renderGame(gameId: number | null = null) {
   return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
 }
 
-function stub(handler: Handler, savedGames: unknown[] = [], mistakes: unknown[] = []) {
+function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown = { recent: [], favorites: [] }) {
   const requests: string[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input.toString()
@@ -384,7 +411,7 @@ function stub(handler: Handler, savedGames: unknown[] = [], mistakes: unknown[] 
     if (handled !== undefined) return handled
     if (url === PRACTICE) return json(catalog())
     if (url === `${PRACTICE}/progress`) return json({ contentVersion: 1, positions: {} })
-    if (method === 'GET' && url === '/api/training/guided-game/mistakes') return json(mistakes)
+    if (method === 'GET' && url === '/api/training/guided-game/start-games') return json(startGames)
     if (method === 'GET' && url === GAMES) {
       return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: savedGames })
     }
@@ -454,11 +481,45 @@ function finding() {
   }
 }
 
-function mistake(ownPuzzleId: number, ply: number, label: string) {
+/** One of the owner's games as a Games card: a win as White against `opponent`, analyzed. */
+function card(id: string, opponent: string) {
   return {
-    ownPuzzleId, label, phase: 'opening', openingName: 'Italian Game', gameSource: 'lichess', ply,
-    gamePlayedAtMs: Date.UTC(2026, 11, 1, 18),
+    id, source: 'lichess', playedAt: '2026-12-01T18:00:00Z', result: 'win', ownerColor: 'white',
+    ownerRating: 1500, ownerRatingChange: 6,
+    opponent: { type: 'human', name: opponent, rating: 1480, title: null, aiLevel: null },
+    speed: 'blitz', rated: true, variant: 'standard',
+    timeControl: { initialSeconds: 300, incrementSeconds: 0, daysPerTurn: null, label: '5+0' },
+    opening: { eco: 'C50', name: 'Italian Game' },
+    analysis: {
+      eligible: true, status: 'analyzed', opponentMoves: null,
+      myMoves: { id: 3, completedAt: '2026-12-02T10:00:00Z', currentProfile: true, moves: 3, inaccuracies: 0, mistakes: 1, blunders: 0 },
+    },
   }
+}
+
+function start(game: unknown, favorite: boolean) {
+  return { game, favorite }
+}
+
+/** 1. e4 e5 2. Nf3 Nc6 3. Bc4, played as White, with the owner's first mistake at 3. Bc4. */
+function review(): GameReview {
+  const sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']
+  const ucis = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']
+  const fens = [AFTER_E4, AFTER_E5, AFTER_NF3,
+    'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+    'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3']
+  return {
+    initialFen: START,
+    plies: sans.map((san, index) => ({
+      ply: index + 1, color: index % 2 === 0 ? 'white' : 'black', san, uci: ucis[index], fen: fens[index],
+    })),
+    selected: {
+      side: 'my_moves',
+      moves: [
+        { ply: 1, label: 'none' }, { ply: 3, label: 'none' }, { ply: 5, label: 'mistake' },
+      ],
+    },
+  } as unknown as GameReview
 }
 
 function saved() {

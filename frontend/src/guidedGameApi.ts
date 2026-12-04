@@ -1,3 +1,5 @@
+import { parseGame as parseCatalogGame, type CatalogGame } from './gameCatalog'
+import type { GameRef } from './gameRef'
 import { parseJudgedMove, type JudgedMove } from './reviewData'
 import { STEPS, type Answer, type HelpLevel, type Step } from './thinkingPracticeApi'
 import { SERVER_ERROR } from './trainingErrorCodes'
@@ -62,16 +64,11 @@ export type GuidedGame = {
   finding: JudgedMove | null
 }
 
-/** One of the owner's wrong moves a game can start at; {@code ply} counts from the start of its game. */
-export type Mistake = {
-  ownPuzzleId: number
-  label: 'inaccuracy' | 'mistake' | 'blunder'
-  phase: 'opening' | 'middlegame' | 'endgame'
-  openingName: string | null
-  gameSource: 'lichess' | 'chesscom'
-  ply: number
-  gamePlayedAtMs: number
-}
+/** One of the owner's games to start a Guided Game in, and whether it is a favorite. */
+export type StartGame = { game: CatalogGame; favorite: boolean }
+
+/** The most recently analyzed games (at most 10) and the favorites. */
+export type StartGames = { recent: StartGame[]; favorites: StartGame[] }
 
 /** The most moves played before a game starts, as the server checks it. */
 const MAX_OPENING_PLIES = 200
@@ -106,7 +103,7 @@ export class GameRequestError extends TrainingRequestError<
   | 'engine_failed'
   | 'engine_profile_missing'
   | 'engine_profile_outdated'
-  | 'mistake_not_found'
+  | 'game_not_found'
 > {}
 
 /** The longest title a saved game may have, as the server checks it. */
@@ -134,18 +131,21 @@ export async function startGame(side: Side, rating: number): Promise<GuidedGame>
   return parseGame(await (await send('POST', `${base}/games`, { side, rating })).json())
 }
 
-/** Starts a game at one of the owner's wrong moves, as the side that made it. */
-export async function startFromMistake(ownPuzzleId: number, rating: number): Promise<GuidedGame> {
-  return parseGame(await (await send('POST', `${base}/games`, { rating, ownPuzzleId })).json())
+/** Starts a game in one of the owner's games after its first {@code ply} moves, as their own colour. */
+export async function startFromGame(game: GameRef, ply: number, rating: number): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games`, {
+    rating, game: { source: game.source, id: game.id }, ply,
+  })).json())
 }
 
-/** The owner's wrong moves a game can start at, newest game first. */
-export async function loadMistakes(signal?: AbortSignal): Promise<Mistake[]> {
-  const response = await fetch(`${base}/mistakes`, { credentials: 'same-origin', signal })
+/** The owner's games to start from: the most recently analyzed and the favorites. */
+export async function loadStartGames(signal?: AbortSignal): Promise<StartGames> {
+  const response = await fetch(`${base}/start-games`, { credentials: 'same-origin', signal })
   await requireResponse(response)
   const value: unknown = await response.json()
-  if (!Array.isArray(value) || value.length > 500) throw new GameRequestError('unavailable')
-  return value.map(parseMistake)
+  if (!isRecord(value) || !Array.isArray(value.recent) || value.recent.length > 10 ||
+      !Array.isArray(value.favorites) || value.favorites.length > 200) throw new GameRequestError('unavailable')
+  return { recent: value.recent.map(parseStartGame), favorites: value.favorites.map(parseStartGame) }
 }
 
 export async function loadGame(id: number): Promise<GuidedGame> {
@@ -225,7 +225,7 @@ const ERRORS: Record<string, GameRequestError['code']> = {
   [SERVER_ERROR.engineFailed]: 'engine_failed',
   [SERVER_ERROR.engineProfileMissing]: 'engine_profile_missing',
   [SERVER_ERROR.engineProfileOutdated]: 'engine_profile_outdated',
-  [SERVER_ERROR.ownPuzzleNotFound]: 'mistake_not_found',
+  [SERVER_ERROR.gameNotFound]: 'game_not_found',
 }
 
 async function requireResponse(response: Response) {
@@ -361,23 +361,12 @@ function parseReview(value: unknown): Review {
   }
 }
 
-function parseMistake(value: unknown): Mistake {
-  if (
-    !isRecord(value) || !isId(value.ownPuzzleId) ||
-    !isOneOf(value.label, ['inaccuracy', 'mistake', 'blunder'] as const) ||
-    !isOneOf(value.phase, ['opening', 'middlegame', 'endgame'] as const) ||
-    !(value.openingName === null || isText(value.openingName, 160)) ||
-    !isOneOf(value.gameSource, ['lichess', 'chesscom'] as const) ||
-    !isId(value.ply) || value.ply > 1200 || !isCount(value.gamePlayedAtMs)
-  ) throw new GameRequestError('unavailable')
-  return {
-    ownPuzzleId: value.ownPuzzleId,
-    label: value.label,
-    phase: value.phase,
-    openingName: value.openingName,
-    gameSource: value.gameSource,
-    ply: value.ply,
-    gamePlayedAtMs: value.gamePlayedAtMs,
+function parseStartGame(value: unknown): StartGame {
+  if (!isRecord(value) || typeof value.favorite !== 'boolean') throw new GameRequestError('unavailable')
+  try {
+    return { game: parseCatalogGame(value.game), favorite: value.favorite }
+  } catch {
+    throw new GameRequestError('unavailable')
   }
 }
 

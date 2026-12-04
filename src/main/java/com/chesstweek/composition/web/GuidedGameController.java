@@ -1,8 +1,13 @@
 package com.chesstweek.composition.web;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -19,11 +24,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.composition.guidedgame.GuidedGamePlay;
+import com.chesstweek.gamereview.CatalogGame;
+import com.chesstweek.gamereview.GameAnalysisSummaries;
+import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.GuidedGames;
-import com.chesstweek.training.OwnPuzzleTraining;
 import com.chesstweek.training.ThinkingPractice;
 
 import static com.chesstweek.composition.web.ThinkingRequests.lower;
@@ -41,21 +49,21 @@ import static com.chesstweek.composition.web.TrainingRequests.ok;
 public final class GuidedGameController {
 
     private static final int MAX_PLY = GuidedGames.MAX_PLIES - 1;
-    /** The most wrong moves listed to start from. */
-    private static final int MAX_MISTAKES = 500;
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GuidedGames games;
     private final GuidedGamePlay play;
-    private final OwnPuzzleTraining ownPuzzles;
+    private final GameShortlists shortlists;
+    private final GameAnalysisSummaries analysisSummaries;
 
     GuidedGameController(
             LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play,
-            OwnPuzzleTraining ownPuzzles) {
+            GameShortlists shortlists, GameAnalysisSummaries analysisSummaries) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.games = games;
         this.play = play;
-        this.ownPuzzles = ownPuzzles;
+        this.shortlists = shortlists;
+        this.analysisSummaries = analysisSummaries;
     }
 
     @GetMapping("/games")
@@ -73,35 +81,48 @@ public final class GuidedGameController {
             @RequestBody(required = false) StartRequest body) {
         boolean rated = body != null && body.rating() != null
                 && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
-        if (body != null && body.ownPuzzleId() != null) {
-            // At one of the owner's wrong moves: the side is the one that made it, so none is sent.
-            long ownPuzzleId = body.ownPuzzleId();
+        if (body != null && body.game() != null) {
+            // In one of the owner's games: they play their own colour in it, so no side is sent.
+            Optional<GameRef> game = GameRef.parse(body.game().source(), body.game().id());
+            int ply = body.ply() == null ? -1 : body.ply();
             return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
-                    rated && ownPuzzleId > 0 && body.side() == null,
-                    account -> play.startFromMistake(account, ownPuzzleId, body.rating())
-                            .<ResponseEntity<?>>map(game -> created(toResponse(game, null)))
-                            .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.OWN_PUZZLE_NOT_FOUND)));
+                    rated && game.isPresent() && ply >= 0 && ply <= GuidedGames.MAX_OPENING_PLIES && body.side() == null,
+                    account -> play.startFromGame(account, game.get(), ply, body.rating())
+                            .<ResponseEntity<?>>map(started -> created(toResponse(started, null)))
+                            .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GAME_NOT_FOUND)));
         }
         GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, rated && side != null,
                 account -> created(toResponse(games.start(account, side, body.rating(), null, List.of()), null)));
     }
 
-    /** The owner's wrong moves a game can start at: kept Own Puzzles, newest source game first. */
-    @GetMapping("/mistakes")
-    public ResponseEntity<?> mistakes(
+    /**
+     * The owner's games to start a game in: the {@value GameShortlists#RECENTLY_ANALYZED} most
+     * recently analyzed and the favorites, as Games cards, each saying whether it is a favorite.
+     */
+    @GetMapping("/start-games")
+    public ResponseEntity<?> startGames(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
-        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> ok(ownPuzzles.kept(account).stream()
-                .limit(MAX_MISTAKES)
-                .map(puzzle -> new MistakeResponse(
-                        puzzle.id(),
-                        puzzle.label(),
-                        puzzle.phase(),
-                        puzzle.openingName(),
-                        puzzle.sourceGame().source(),
-                        puzzle.sourceGame().ply(),
-                        puzzle.gamePlayedAt().toEpochMilli()))
-                .toList()));
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> {
+            List<CatalogGame> recent = shortlists.recentlyAnalyzed(account);
+            List<CatalogGame> favorites = shortlists.favorites(account);
+            Set<GameRef> starred = favorites.stream().map(CatalogGame::ref).collect(Collectors.toSet());
+            Map<GameRef, GameAnalysisSummaries.Summary> analyses = new HashMap<>();
+            List<GameRef> refs = Stream.concat(recent.stream(), favorites.stream()).map(CatalogGame::ref).distinct().toList();
+            for (int from = 0; from < refs.size(); from += GameAnalysisSummaries.MAX_GAMES) {
+                analyses.putAll(analysisSummaries.latest(
+                        account, refs.subList(from, Math.min(refs.size(), from + GameAnalysisSummaries.MAX_GAMES))));
+            }
+            return ok(new StartGamesResponse(
+                    recent.stream().map(game -> startGame(game, analyses, starred)).toList(),
+                    favorites.stream().map(game -> startGame(game, analyses, starred)).toList()));
+        });
+    }
+
+    private static StartGameResponse startGame(
+            CatalogGame game, Map<GameRef, GameAnalysisSummaries.Summary> analyses, Set<GameRef> starred) {
+        return new StartGameResponse(
+                GameCatalogController.toCard(game, analyses.get(game.ref())), starred.contains(game.ref()));
     }
 
     @GetMapping("/games/{gameId}")
@@ -308,15 +329,16 @@ public final class GuidedGameController {
     }
 
     /**
-     * A game from the standard starting position as {@code side}, or, with {@code ownPuzzleId} and
-     * no side, at that wrong move of the owner's.
+     * A game from the standard starting position as {@code side}, or, with {@code game} and no
+     * side, in one of the owner's games after its first {@code ply} moves.
      */
-    public record StartRequest(String side, Integer rating, Long ownPuzzleId) {}
+    public record StartRequest(String side, Integer rating, GameRequest game, Integer ply) {}
 
-    /** A wrong move to start at; {@code ply} counts from the start of its game. */
-    public record MistakeResponse(
-            long ownPuzzleId, String label, String phase, String openingName, String gameSource, int ply,
-            long gamePlayedAtMs) {}
+    public record GameRequest(String source, String id) {}
+
+    public record StartGameResponse(GameCatalogController.GameCardResponse game, boolean favorite) {}
+
+    public record StartGamesResponse(List<StartGameResponse> recent, List<StartGameResponse> favorites) {}
 
     public record CommitRequest(
             String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move) {}

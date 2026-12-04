@@ -23,6 +23,8 @@ export const SERVER_ERROR = {
   guidedGameNotFound: 'guided_game_not_found',
   guidedGameStale: 'guided_game_stale',
   tooManyGuidedGames: 'too_many_guided_games',
+  gameNotFound: 'game_not_found',
+  tooManyFavorites: 'too_many_favorite_games',
   engineProfileMissing: 'engine_profile_missing',
   engineProfileOutdated: 'engine_profile_outdated',
   engineBusy: 'engine_busy',

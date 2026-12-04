@@ -37,6 +37,8 @@ final class TrainingErrorCodes {
     static final String GUIDED_GAME_NOT_FOUND = "guided_game_not_found";
     static final String GUIDED_GAME_STALE = "guided_game_stale";
     static final String TOO_MANY_GUIDED_GAMES = "too_many_guided_games";
+    static final String GAME_NOT_FOUND = "game_not_found";
+    static final String TOO_MANY_FAVORITES = "too_many_favorite_games";
     static final String ENGINE_PROFILE_MISSING = "engine_profile_missing";
     static final String ENGINE_PROFILE_OUTDATED = "engine_profile_outdated";
     static final String ENGINE_BUSY = "engine_busy";

@@ -28,9 +28,10 @@ import com.chesstweek.gamereview.GameCatalogPage;
 import com.chesstweek.gamereview.GameCatalogQuery;
 import com.chesstweek.gamereview.GameCatalogWriteResult;
 import com.chesstweek.gamereview.GameRef;
+import com.chesstweek.gamereview.GameShortlists;
 
 @Repository
-public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLookup {
+public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLookup, GameShortlists {
 
     private static final Pattern ACCOUNT_ID = Pattern.compile("[A-Za-z0-9_-]{1,32}");
     private static final TypeReference<List<Integer>> INTEGER_LIST = new TypeReference<>() {};
@@ -343,6 +344,82 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
                 result.getString("pgn"),
                 objectMapper.readValue(result.getString("clocks_json"), INTEGER_LIST),
                 result.getInt("analysis_eligible") == 1);
+    }
+
+    @Override
+    @Transactional
+    public StarOutcome star(String accountId, GameRef game) {
+        requireAccountId(accountId);
+        if (find(accountId, game).isEmpty()) {
+            return StarOutcome.NOT_FOUND;
+        }
+        MapSqlParameterSource parameters = favoriteParameters(accountId, game)
+                .addValue("starredAt", System.currentTimeMillis());
+        Integer starred = namedJdbc.queryForObject("""
+                SELECT COUNT(*) FROM game_review_favorite
+                WHERE account_id = :accountId AND source = :source AND game_id = :gameId
+                """, parameters, Integer.class);
+        if (starred != null && starred > 0) {
+            return StarOutcome.STARRED;
+        }
+        Integer count = namedJdbc.queryForObject(
+                "SELECT COUNT(*) FROM game_review_favorite WHERE account_id = :accountId", parameters, Integer.class);
+        if (count != null && count >= MAX_FAVORITES) {
+            return StarOutcome.FULL;
+        }
+        namedJdbc.update("""
+                INSERT INTO game_review_favorite (account_id, source, game_id, starred_at_ms)
+                VALUES (:accountId, :source, :gameId, :starredAt)
+                """, parameters);
+        return StarOutcome.STARRED;
+    }
+
+    @Override
+    @Transactional
+    public boolean unstar(String accountId, GameRef game) {
+        requireAccountId(accountId);
+        return namedJdbc.update("""
+                DELETE FROM game_review_favorite
+                WHERE account_id = :accountId AND source = :source AND game_id = :gameId
+                """, favoriteParameters(accountId, game)) == 1;
+    }
+
+    @Override
+    public List<CatalogGame> favorites(String accountId) {
+        requireAccountId(accountId);
+        return namedJdbc.query("""
+                SELECT g.*
+                FROM game_review_game g
+                JOIN game_review_favorite f
+                  ON f.account_id = g.account_id AND f.source = g.source AND f.game_id = g.game_id
+                WHERE g.account_id = :accountId
+                ORDER BY f.starred_at_ms DESC, g.source, g.game_id
+                """, new MapSqlParameterSource("accountId", accountId), this::mapGame);
+    }
+
+    @Override
+    public List<CatalogGame> recentlyAnalyzed(String accountId) {
+        requireAccountId(accountId);
+        return namedJdbc.query("""
+                SELECT g.*
+                FROM game_review_game g
+                JOIN (SELECT source, game_id, MAX(completed_at_ms) AS analyzed_at_ms
+                      FROM game_review_analysis_version
+                      WHERE account_id = :accountId AND side = 'owner'
+                      GROUP BY source, game_id) v
+                  ON v.source = g.source AND v.game_id = g.game_id
+                WHERE g.account_id = :accountId
+                ORDER BY v.analyzed_at_ms DESC, g.played_at_ms DESC, g.source, g.game_id
+                LIMIT :limit
+                """, new MapSqlParameterSource("accountId", accountId).addValue("limit", RECENTLY_ANALYZED),
+                this::mapGame);
+    }
+
+    private static MapSqlParameterSource favoriteParameters(String accountId, GameRef game) {
+        return new MapSqlParameterSource()
+                .addValue("accountId", accountId)
+                .addValue("source", game.source().value())
+                .addValue("gameId", game.id());
     }
 
     private static CatalogGame.TimeControl timeControl(ResultSet result) throws SQLException {

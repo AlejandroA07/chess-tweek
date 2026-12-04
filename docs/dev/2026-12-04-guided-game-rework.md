@@ -12,7 +12,7 @@ The owner tried the merged page. They found three problems:
 
 The research already warned against a long mandatory form on every move (`11-thinking-process-practice-research.md`, finding 5).
 
-## Starting at a wrong move (backend)
+## Starting in one of the owner's games (backend)
 
 - **Migration V31** adds two columns to `training_guided_game`:
   - `start_fen`, which defaults to the standard position;
@@ -22,21 +22,22 @@ The research already warned against a long mandatory form on every move (`11-thi
 - **Earlier moves:** `GuidedGames.start` takes a start FEN and the moves played from it before the game begins. The service checks that the moves are legal and that the game has not ended after them.
   - These moves are stored as the game's first moves, marked by `opening_plies`, so plies, replay, the stale-request checks, and the 600-ply limit work unchanged.
   - They are neither the owner's attempts nor Stockfish's replies.
-  - The game begins with whichever side is to move.
-- **The owner's wrong moves:** `OwnPuzzleTraining.kept` lists the account's Own Puzzles that are not discarded, newest source game first. `GET /api/training/guided-game/mistakes` returns at most 500 of them:
-  - id;
-  - label and phase;
-  - opening;
-  - site;
-  - ply;
-  - game date.
-- **Starting at one:** `POST /api/training/guided-game/games` with `{rating, ownPuzzleId}` and no side goes to `GuidedGamePlay.startFromMistake`. It:
-  1. finds the account's kept Own Puzzle;
-  2. reads its stored game through `GameReviews`;
-  3. starts from the game's initial FEN with every move before the wrong one, the owner playing the side that made it.
+  - The game begins with whichever side is to move: the owner, or Stockfish.
+- **Favorites (migration V32):** `game_review_favorite` holds the account's starred games, with a foreign key to the stored game (deleted with it), at most 200 per account.
+  - `GameShortlists` (in `gamereview`, implemented by `JdbcGameCatalog`) stars, unstars, and lists favorites, most recently starred first.
+  - It also lists the 10 games whose own moves were analyzed most recently.
+  - `GET /api/games/favorites` returns the favorites' references. `PUT` and `DELETE /api/games/{source}/{id}/favorite` star and unstar a game: same-origin writes, for the account's own stored games only (`404 game_not_found` otherwise, `409 too_many_favorite_games` past the limit).
+- **The games to start from:** `GET /api/training/guided-game/start-games` returns `recent` (the 10 most recently analyzed) and `favorites`, each a Games card with a `favorite` flag.
+- **Starting:** `POST /api/training/guided-game/games` with `{rating, game: {source, id}, ply}` and no side goes to `GuidedGamePlay.startFromGame`.
+  - It reads the account's stored game through `GameReviews`.
+  - It starts from the game's initial FEN with its first `ply` moves, the owner playing their colour in that game.
+  - A game that is not the account's, a ply past its end, or a position where the game has ended gives `404 game_not_found`. A ply outside 0 to 200 is refused with `400`.
+  - The client never sends a position or moves.
+- **History:** two earlier versions of this branch were replaced the same day at the owner's request, and their code was removed:
+  - starting where theory ended, from Game Review and "Study this variation" links;
+  - starting at a random kept Own Puzzle, which opened an endgame.
 
-  A missing, discarded, or foreign Own Puzzle gives `404 own_puzzle_not_found`, and so does a game that is no longer stored or a mistake after ply 201. The client never sends a position or moves.
-- **History:** the first version of this branch started where theory ended, from Game Review and "Study this variation" links. The owner replaced it the same day. Those links and the client-supplied start position were removed, and V31 was kept as applied, because the owner's database already has it.
+  V31 was kept as applied, because the owner's database already has it.
 
 ## Only errors are reviewed (backend)
 
@@ -48,11 +49,12 @@ The research already warned against a long mandatory form on every move (`11-thi
 
 ## The page (interface)
 
-- **The start screen** offers "Start from": one of your mistakes, the default when there are any, or the standard starting position.
-  - A select lists "Any of them, chosen at random" and each mistake, for example "Blunder at move 14. (Italian Game), 1 Dec 2026". A random choice is made in the browser among the listed ones.
-  - The side is asked only for the standard position.
-  - With no mistakes yet, the screen says how they are created.
-  - If a mistake can no longer be played, a message says so.
+- **The start screen** offers "Start from": one of your games, the default when there are any, or the standard starting position.
+  - For a game, two panels list "Your last 10 analyzed games" and "Favorites", each entry with its result, opponent, colour, date, opening, speed, and the favorite star. Starring in one list updates the other at once and is undone if the request fails.
+  - A chosen game is read with the Game Review data. Its board opens just before the owner's first inaccuracy, mistake, or blunder in their own-moves analysis, or at the start when there is none.
+  - The step buttons and the arrow keys move to any position, and "Start from this position" starts there. The side is not asked.
+  - If a game cannot start at the shown position, a message says so.
+- **Games:** each card has the favorite star beside its date. The favorites are read once when Games opens, and a failed change puts the star back.
 - **The owner's turn:**
   - The "Your move" panel shows the facts, including the owner's last move and its label.
   - Below it, a "Before you move" checklist shows the routine's titles and cues. The Read cue asks about the start before the first move of a standard game.
@@ -79,17 +81,21 @@ The research already warned against a long mandatory form on every move (`11-thi
   - a game from earlier moves, for each side, kept across a restart with its plies and summary;
   - a game from a FEN ending in checkmate;
   - refused starts: an illegal move, a bad FEN, an ended position, and more than 200 moves.
-- `OwnPuzzleTrainingServiceTest`: `kept` leaves out discarded puzzles and other accounts'.
+- `GameShortlistsPersistenceTest`:
+  - favorites are the account's own stored games, most recently starred first, kept across a restart;
+  - starring twice, another account's game, or a missing game;
+  - the limit of 200;
+  - the 10 most recent own-move analyses, leaving out opponent-only analyses and other accounts.
+- `GameFavoritesControllerTest`: star, list, and unstar; another account's game, malformed references, a cross-origin write, and a missing session.
 - `GuidedGameControllerTest`:
   - the finding returned only with the move under review, and not on a later read;
   - a clean move kept with no finding;
-  - the mistakes list;
-  - a game started at a mistake as the side that made it;
-  - refused starts: an Own Puzzle with no stored game, an unknown or foreign one, with a side, or with a bad rating;
-  - a disconnected list and a cross-origin start.
+  - the games to start from, with their favorite flags, for the owner only;
+  - starting in a game at a ply, as the owner's colour, with the owner or Stockfish to move;
+  - refused starts: a game that is not stored or is another account's, a ply past its end, a missing, negative, or too large ply, a malformed game, a side, a bad rating, and a cross-origin start.
 - `DatabaseFoundationTest` now expects 31 migrations.
 - `GuidedGame.test.tsx`:
-  - the start screen: a chosen and a random mistake, a mistake that can no longer be played, the standard position, and no mistakes yet;
+  - the start screen: the two lists, starring from one into the other, a game opening before the first mistake, stepping with the buttons and keys, starting from another move, a position that cannot start, the standard position, and no games yet;
   - the review board opening on Stockfish's reply;
   - the checklist and the exact commit body;
   - the review with the coach card;
@@ -99,8 +105,9 @@ The research already warned against a long mandatory form on every move (`11-thi
 
 ## Security checklist
 
-- **Input:** the client sends only an Own Puzzle id and a rating. The position and moves come from the account's own stored game, are replayed as legal moves, and are capped at 200.
-- **Authorization:** the Own Puzzle and its game are read for the authorized account only, so another account's id gives 404.
+- `App.test.tsx`: the Games stars, pressed for a stored favorite, starring and unstarring a game.
+- **Input:** to start in a game, the client sends only a game reference, a ply, and a rating. The position and moves come from the account's own stored game, are replayed as legal moves, and are capped at 200. A star is a game reference, parsed with `GameRef.parse`.
+- **Authorization:** games and favorites are read and written for the authorized account only, so another account's game gives 404. Star and unstar are same-origin writes.
 - Every endpoint still needs the authorized account, and every write needs the same local origin.
 - **Output:** the finding holds only engine lines, labels, and numbers. The interface parses it with the Game Review's parser.
 - **Not applicable:** uploads, redirects, secrets, new dependencies, and CI changes.

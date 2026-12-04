@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { boardPositionAfter } from './boardPosition'
-import { InteractiveChessBoard } from './ChessBoard'
+import { BoardSteps, boardStepForKey, ChessBoard, InteractiveChessBoard, type StepTo } from './ChessBoard'
+import { FavoriteStar } from './FavoriteStar'
+import { FavoriteRequestError, setFavorite } from './favoriteGames'
+import type { CatalogGame } from './gameCatalog'
+import { gameKey } from './gameRef'
 import { CoachPanel } from './CoachPanel'
 import { coachCardAfter } from './coach'
 import {
@@ -9,18 +13,19 @@ import {
   GameRequestError,
   keepMove,
   loadGame,
-  loadMistakes,
+  loadStartGames,
   loadSavedGames,
   requestReply,
   retryMove,
   saveGame,
-  startFromMistake,
+  startFromGame,
   startGame,
   stopGame,
   TITLE_MAX_LENGTH,
   type Attempt,
   type GuidedGame as Game,
-  type Mistake,
+  type StartGame,
+  type StartGames,
   type Review,
   type SavedGames,
   type Side,
@@ -28,7 +33,8 @@ import {
 import {
   failureText,
   labelWord,
-  mistakeText,
+  gameSummary,
+  gameTitle,
   ownerMoveNote,
   plyNumber,
   resultSentence,
@@ -37,6 +43,7 @@ import {
   sideName,
 } from './guidedGameText'
 import { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
+import { requestReview, ReviewRequestError, type GameReview } from './reviewData'
 import styles from './ThinkingPractice.module.css'
 import type { Answer, RoutineStep, Step } from './thinkingPracticeApi'
 import {
@@ -199,8 +206,8 @@ function GameHero() {
         <p className={styles.eyebrow}>Thinking Practice</p>
         <h2>Guided Game</h2>
         <p>
-          An untimed game against Stockfish on this computer, from one of your own mistakes or from
-          the start. Before each move, a short checklist
+          An untimed game against Stockfish on this computer, from a position in one of your own
+          games or from the start. Before each move, a short checklist
           reminds you of Read, Choose, Test, and Verify. Play your move on the board: Stockfish
           checks it, and the game goes on when it finds no error. After an inaccuracy, mistake, or
           blunder, you see why, then keep the move or try again from the same position.
@@ -219,16 +226,17 @@ function GameSetup({
 }) {
   const [saved, setSaved] = useState<SavedGames | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [mistakes, setMistakes] = useState<Mistake[] | 'loading' | 'failed'>('loading')
-  // Where the game starts: one of the owner's mistakes (chosen, or at random) or the standard position.
-  const [from, setFrom] = useState<'mistake' | 'standard'>('mistake')
-  const [chosen, setChosen] = useState<number | 'random'>('random')
+  const [startGames, setStartGames] = useState<StartGames | 'loading' | 'failed'>('loading')
+  // Where the game starts: in one of the owner's games, or from the standard position.
+  const [from, setFrom] = useState<'game' | 'standard'>('game')
+  const [chosen, setChosen] = useState<CatalogGame | null>(null)
   const [side, setSide] = useState<Side>('white')
   // The owner picks the rating for each game; it starts at the server's default every time.
   const [rating, setRating] = useState('')
   const [starting, setStarting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
+  const chosenHeading = useRef<HTMLHeadingElement>(null)
 
   const load = useCallback(async () => {
     try {
@@ -248,21 +256,28 @@ function GameSetup({
 
   useEffect(() => {
     let active = true
-    loadMistakes()
+    loadStartGames()
       .then((loaded) => {
-        if (active) setMistakes(loaded)
+        if (!active) return
+        setStartGames(loaded)
+        if (loaded.recent.length === 0 && loaded.favorites.length === 0) setFrom('standard')
       })
       .catch((error: unknown) => {
         if (!active || reportSessionFailure(error, onSessionFailure)) return
-        setMistakes('failed')
+        setStartGames('failed')
+        setFrom('standard')
       })
     return () => {
       active = false
     }
   }, [onSessionFailure])
 
-  const hasMistakes = Array.isArray(mistakes) && mistakes.length > 0
-  const fromMistake = from === 'mistake' && hasMistakes
+  useEffect(() => {
+    if (chosen !== null) chosenHeading.current?.focus()
+  }, [chosen])
+
+  const hasGames = typeof startGames === 'object' && (startGames.recent.length > 0 || startGames.favorites.length > 0)
+  const fromGame = from === 'game' && hasGames
   const limits = saved?.ratings ?? null
   const value = Number(rating)
   const ratingError = limits === null
@@ -272,25 +287,43 @@ function GameSetup({
       : value < limits.lowest || value > limits.highest
         ? `Choose a rating from ${limits.lowest} to ${limits.highest}.`
         : null
+  const ready = limits !== null && ratingError === null && !starting
 
-  const start = async () => {
-    if (limits === null || ratingError !== null || starting) return
+  const start = async (begin: () => Promise<Game>) => {
+    if (!ready) return
     setStarting(true)
     setMessage(null)
     try {
-      if (fromMistake) {
-        const list = mistakes as Mistake[]
-        const id = chosen === 'random' ? list[Math.floor(Math.random() * list.length)].ownPuzzleId : chosen
-        onStarted(await startFromMistake(id, value))
-      } else {
-        onStarted(await startGame(side, value))
-      }
+      onStarted(await begin())
     } catch (error) {
       setStarting(false)
       if (reportSessionFailure(error, onSessionFailure)) return
-      setMessage(error instanceof GameRequestError && error.code === 'mistake_not_found'
-        ? 'That mistake can no longer be played: its game is not stored any more, or the puzzle was discarded. Choose another.'
+      setMessage(error instanceof GameRequestError && error.code === 'game_not_found'
+        ? 'A game cannot start there: the game may have ended at that move, or it is no longer stored. Choose another position.'
         : 'The game could not be started. Nothing has changed; try again.')
+    }
+  }
+
+  /** Stars or unstars a game in both lists, and puts the star back if the change fails. */
+  const toggleFavorite = async (game: CatalogGame) => {
+    if (typeof startGames !== 'object') return
+    const key = gameKey(game)
+    const favorite = !startGames.favorites.some((entry) => gameKey(entry.game) === key)
+    const before = startGames
+    const mark = (entry: StartGame) => gameKey(entry.game) === key ? { ...entry, favorite } : entry
+    setStartGames({
+      recent: before.recent.map(mark),
+      favorites: favorite
+        ? [{ game, favorite: true }, ...before.favorites]
+        : before.favorites.filter((entry) => gameKey(entry.game) !== key),
+    })
+    try {
+      await setFavorite(game, favorite)
+    } catch (error) {
+      setStartGames(before)
+      if (error instanceof FavoriteRequestError && error.code === 'too_many') {
+        setMessage('You already keep the most favorite games allowed. Remove one to add another.')
+      }
     }
   }
 
@@ -305,6 +338,30 @@ function GameSetup({
     }
   }
 
+  const ratingField = (
+    <div className={styles.rangeFields}>
+      <label className={styles.field}>
+        <span>Stockfish rating</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={limits?.lowest}
+          max={limits?.highest}
+          value={rating}
+          disabled={limits === null}
+          aria-describedby="game-rating-help"
+          onChange={(event) => setRating(event.target.value)}
+        />
+      </label>
+      <small id="game-rating-help">
+        {limits === null
+          ? 'Loading the rating range…'
+          : `From ${limits.lowest} to ${limits.highest}; ${limits.standard} by default. Stockfish deliberately plays weaker moves to match it. Your own moves are still judged at full strength.`}
+      </small>
+      {ratingError !== null && <p className={styles.error} role="alert">{ratingError}</p>}
+    </div>
+  )
+
   return (
     <div className={styles.page}>
       <GameHero />
@@ -316,92 +373,85 @@ function GameSetup({
             <input
               type="radio"
               name="guided-game-start"
-              checked={fromMistake}
-              disabled={!hasMistakes}
-              onChange={() => setFrom('mistake')}
+              checked={fromGame}
+              disabled={!hasGames}
+              onChange={() => setFrom('game')}
             />
-            One of your mistakes
+            One of your games
           </label>
           <label className={styles.check}>
-            <input type="radio" name="guided-game-start" checked={!fromMistake} onChange={() => setFrom('standard')} />
+            <input type="radio" name="guided-game-start" checked={!fromGame} onChange={() => setFrom('standard')} />
             The standard starting position
           </label>
         </fieldset>
-        {mistakes === 'loading' && <p className={styles.reason}>Loading your mistakes…</p>}
-        {mistakes === 'failed' && <p className={styles.reason} role="status">Your mistakes could not be loaded; you can still start from the standard position.</p>}
-        {Array.isArray(mistakes) && mistakes.length === 0 && (
+        {startGames === 'loading' && <p className={styles.reason}>Loading your games…</p>}
+        {startGames === 'failed' && <p className={styles.reason} role="status">Your games could not be loaded; you can still start from the standard position.</p>}
+        {typeof startGames === 'object' && !hasGames && (
           <p className={styles.reason}>
-            No mistakes to start from yet. Each inaccuracy, mistake, and blunder of yours in an analyzed
-            game appears here; analyze games under Games to add them.
+            No games to start from yet. Analyze your games under Games, or star one there as a favorite.
           </p>
         )}
-        {fromMistake && (
-          <div className={styles.rangeFields}>
-            <label className={styles.field}>
-              <span>Mistake</span>
-              <select
-                value={String(chosen)}
-                onChange={(event) => setChosen(event.target.value === 'random' ? 'random' : Number(event.target.value))}
-              >
-                <option value="random">Any of them, chosen at random</option>
-                {(mistakes as Mistake[]).map((mistake) => (
-                  <option key={mistake.ownPuzzleId} value={mistake.ownPuzzleId}>{mistakeText(mistake)}</option>
-                ))}
-              </select>
-            </label>
-            <small>
-              The game starts from your game&rsquo;s position just before the wrong move, with you playing
-              the side that made it. Find a better move, then play on against Stockfish.
-            </small>
-          </div>
-        )}
-        {!fromMistake && (
-          <fieldset className={styles.rangeFields}>
-            <legend>You play</legend>
-            {(['white', 'black'] as const).map((option) => (
-              <label key={option} className={styles.check}>
-                <input type="radio" name="guided-game-side" checked={side === option} onChange={() => setSide(option)} />
-                {sideName(option)}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        <div className={styles.rangeFields}>
-          <label className={styles.field}>
-            <span>Stockfish rating</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={limits?.lowest}
-              max={limits?.highest}
-              value={rating}
-              disabled={limits === null}
-              aria-describedby="game-rating-help"
-              onChange={(event) => setRating(event.target.value)}
-            />
-          </label>
-          <small id="game-rating-help">
-            {limits === null
-              ? 'Loading the rating range…'
-              : `From ${limits.lowest} to ${limits.highest}; ${limits.standard} by default. Stockfish deliberately plays weaker moves to match it. Your own moves are still judged at full strength.`}
-          </small>
-          {ratingError !== null && <p className={styles.error} role="alert">{ratingError}</p>}
-        </div>
-        <p className={styles.reason}>
-          A game is discarded when you leave this page, unless you save it.
-        </p>
+        {ratingField}
         {message !== null && <p className={styles.error} role="alert">{message}</p>}
-        <div className={styles.actions}>
-          <button
-            className={styles.primaryButton}
-            type="button"
-            disabled={limits === null || ratingError !== null || starting || mistakes === 'loading'}
-            onClick={() => void start()}
-          >
-            {starting ? 'Starting…' : 'Start game'}
-          </button>
-        </div>
+        {!fromGame && (
+          <>
+            <fieldset className={styles.rangeFields}>
+              <legend>You play</legend>
+              {(['white', 'black'] as const).map((option) => (
+                <label key={option} className={styles.check}>
+                  <input type="radio" name="guided-game-side" checked={side === option} onChange={() => setSide(option)} />
+                  {sideName(option)}
+                </label>
+              ))}
+            </fieldset>
+            <p className={styles.reason}>
+              A game is discarded when you leave this page, unless you save it.
+            </p>
+            <div className={styles.actions}>
+              <button
+                className={styles.primaryButton}
+                type="button"
+                disabled={!ready}
+                onClick={() => void start(() => startGame(side, value))}
+              >
+                {starting ? 'Starting…' : 'Start game'}
+              </button>
+            </div>
+          </>
+        )}
       </section>
+      {fromGame && typeof startGames === 'object' && (
+        <>
+          {chosen !== null && (
+            <ChosenGame
+              key={gameKey(chosen)}
+              game={chosen}
+              headingRef={chosenHeading}
+              starting={starting}
+              ready={ready}
+              onStart={(ply) => void start(() => startFromGame(chosen, ply, value))}
+              onClose={() => setChosen(null)}
+              onSessionFailure={onSessionFailure}
+            />
+          )}
+          <StartGameList
+            title="Your last 10 analyzed games"
+            empty="No analyzed games yet. Analyze your moves in a game under Games to see it here."
+            games={startGames.recent}
+            chosen={chosen}
+            onChoose={setChosen}
+            onFavorite={(game) => void toggleFavorite(game)}
+          />
+          <StartGameList
+            title="Favorites"
+            empty="No favorites yet. Star a game here or under Games to keep it here."
+            games={startGames.favorites}
+            chosen={chosen}
+            onChoose={setChosen}
+            onFavorite={(game) => void toggleFavorite(game)}
+          />
+        </>
+      )}
       <section className={styles.panel} aria-labelledby="saved-games-title">
         <h3 id="saved-games-title">Saved games</h3>
         {state === 'loading' && <p>Loading saved games…</p>}
@@ -440,6 +490,185 @@ function GameSetup({
     </div>
   )
 }
+
+/** A list of the owner's games to choose from, each with its favorite star. */
+function StartGameList({
+  title,
+  empty,
+  games,
+  chosen,
+  onChoose,
+  onFavorite,
+}: {
+  title: string
+  empty: string
+  games: StartGame[]
+  chosen: CatalogGame | null
+  onChoose: (game: CatalogGame) => void
+  onFavorite: (game: CatalogGame) => void
+}) {
+  const id = useId()
+  return (
+    <section className={styles.panel} aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {games.length === 0 ? <p>{empty}</p> : (
+        <ul className={styles.positionList}>
+          {games.map(({ game, favorite }) => (
+            <li key={gameKey(game)}>
+              <button
+                className={styles.textButton}
+                type="button"
+                aria-pressed={chosen !== null && gameKey(chosen) === gameKey(game)}
+                onClick={() => onChoose(game)}
+              >
+                {gameTitle(game)}
+              </button>
+              <span>{gameSummary(game)}</span>
+              <FavoriteStar favorite={favorite} opponent={game.opponent.name} onToggle={() => onFavorite(game)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The chosen game on a board, at the position just before the owner's first mistake. The steps
+ * and the arrow keys move to any position of the game, and the game starts from the one shown.
+ */
+function ChosenGame({
+  game,
+  headingRef,
+  starting,
+  ready,
+  onStart,
+  onClose,
+  onSessionFailure,
+}: {
+  game: CatalogGame
+  headingRef: RefObject<HTMLHeadingElement | null>
+  starting: boolean
+  ready: boolean
+  onStart: (ply: number) => void
+  onClose: () => void
+  onSessionFailure: SessionFailure
+}) {
+  const [review, setReview] = useState<GameReview | 'loading' | 'failed'>('loading')
+  const [index, setIndex] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    requestReview(game, null, controller.signal)
+      .then((loaded) => {
+        setReview(loaded)
+        const first = firstMistake(loaded)
+        setIndex(first === null ? 0 : first.ply - 1)
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        if (error instanceof ReviewRequestError &&
+            (error.failure === 'not_connected' || error.failure === 'session_unavailable')) {
+          onSessionFailure(error.failure)
+          return
+        }
+        setReview('failed')
+      })
+    return () => controller.abort()
+  }, [game, onSessionFailure])
+
+  const title = `${gameTitle(game)}: you play ${game.ownerColor === 'white' ? 'White' : 'Black'}`
+  if (typeof review !== 'object') {
+    return (
+      <section className={styles.panel} aria-labelledby="chosen-game-title">
+        <h3 id="chosen-game-title" ref={headingRef} tabIndex={-1}>{title}</h3>
+        {review === 'loading'
+          ? <p role="status">Loading the game…</p>
+          : <p role="alert">The game could not be loaded. Choose it again, or another game.</p>}
+        <button className={styles.textButton} type="button" onClick={onClose}>Close</button>
+      </section>
+    )
+  }
+
+  const plies = review.plies
+  const mistake = firstMistake(review)
+  const fen = index === 0 ? review.initialFen : plies[index - 1].fen
+  const navigation = {
+    atStart: index === 0,
+    atEnd: index >= plies.length,
+    onStep: (step: StepTo) => setIndex(step === 'start' ? 0 : step === 'back' ? Math.max(0, index - 1)
+      : step === 'forward' ? Math.min(plies.length, index + 1) : plies.length),
+  }
+  const moveText = (ply: number) => `${plyNumber(ply - 1, review.initialFen)}${plies[ply - 1].san}`
+  const position = index === 0 ? 'The starting position' : `After ${moveText(index)}`
+  const atMistake = mistake !== null && index === mistake.ply - 1
+  const tooLate = index > MAX_START_PLY
+  return (
+    <section className={styles.panel} aria-labelledby="chosen-game-title">
+      <h3 id="chosen-game-title" ref={headingRef} tabIndex={-1}>{title}</h3>
+      <div className={styles.workspace}>
+        <div className={styles.board}>
+          <div
+            tabIndex={0}
+            aria-label="Board navigation. Use the arrow keys, Home, and End to move through the game."
+            onKeyDown={(event) => {
+              const step = boardStepForKey(event.key)
+              if (step === null || event.altKey || event.ctrlKey || event.metaKey) return
+              event.preventDefault()
+              navigation.onStep(step)
+            }}
+          >
+            <ChessBoard
+              fen={fen}
+              orientation={game.ownerColor}
+              label={`${position}.`}
+              highlight={index === 0 ? null : plies[index - 1].uci}
+              arrow={null}
+            />
+          </div>
+          <BoardSteps navigation={navigation} label="Move through the game" />
+        </div>
+        <div className={styles.side}>
+          <p className={styles.result} aria-live="polite">
+            {position}.
+            {atMistake && mistake !== null && ` Just before your first mistake, ${moveText(mistake.ply)} (${mistake.label}).`}
+          </p>
+          <p className={styles.reason}>
+            {mistake === null
+              ? 'Stockfish found no mistake of yours in this game, so it opens at the start.'
+              : 'It opens just before your first mistake. Step back to try the opening again, or forward to any move.'}
+            {' '}The game starts from the position shown, with you playing your own colour.
+          </p>
+          {tooLate && <p className={styles.error} role="alert">A game can start within the first {MAX_START_PLY} moves of the game only.</p>}
+          <p className={styles.reason}>A game is discarded when you leave this page, unless you save it.</p>
+          <div className={styles.actions}>
+            <button
+              className={styles.primaryButton}
+              type="button"
+              disabled={!ready || tooLate}
+              onClick={() => onStart(index)}
+            >
+              {starting ? 'Starting…' : 'Start from this position'}
+            </button>
+            <button className={styles.textButton} type="button" onClick={onClose}>Choose another game</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** The owner's first inaccuracy, mistake, or blunder in the game's own-moves analysis; null if none. */
+function firstMistake(review: GameReview) {
+  if (review.selected === null || review.selected.side !== 'my_moves') return null
+  return review.selected.moves
+    .filter((move) => move.label !== 'none')
+    .reduce<{ ply: number; label: string } | null>(
+      (first, move) => first === null || move.ply < first.ply ? { ply: move.ply, label: move.label } : first, null)
+}
+
+/** The most moves a game can start after, as the server checks it. */
+const MAX_START_PLY = 200
 
 function PlayView({
   game,

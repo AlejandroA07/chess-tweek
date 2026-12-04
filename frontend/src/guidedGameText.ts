@@ -2,11 +2,11 @@ import {
   GameRequestError,
   type Attempt,
   type GuidedGame,
-  type Mistake,
   type Review,
   type SavedGame,
   type Side,
 } from './guidedGameApi'
+import type { CatalogGame } from './gameCatalog'
 
 /** How each review label reads: on its own, and in a sentence about a move. */
 const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
@@ -96,14 +96,19 @@ export function plyNumber(ply: number, startFen?: string) {
   return absolute % 2 === 0 ? `${number}. ` : `${number}… `
 }
 
-/** "Blunder at 14. (Italian Game), 3 Dec 2026": a wrong move to start a game at. */
-export function mistakeText(mistake: Mistake) {
-  const label = mistake.label.charAt(0).toUpperCase() + mistake.label.slice(1)
-  const number = Math.ceil(mistake.ply / 2)
-  const move = mistake.ply % 2 === 1 ? `${number}.` : `${number}…`
-  const opening = mistake.openingName === null ? '' : ` (${mistake.openingName})`
-  const date = new Date(mistake.gamePlayedAtMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  return `${label} at move ${move}${opening}, ${date}`
+/** "Win against Rival (1480)": one of the owner's games, as a list entry names it. */
+export function gameTitle(game: CatalogGame) {
+  const result = game.result === 'win' ? 'Win' : game.result === 'loss' ? 'Loss' : 'Draw'
+  const name = game.opponent.title === null ? game.opponent.name : `${game.opponent.title} ${game.opponent.name}`
+  return `${result} against ${name}${game.opponent.rating === null ? '' : ` (${game.opponent.rating})`}`
+}
+
+/** "White · 3 Dec 2026 · C50 · Italian Game · Blitz": the rest of a game's list entry. */
+export function gameSummary(game: CatalogGame) {
+  const date = new Date(game.playedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const speed = game.speed.charAt(0).toUpperCase() + game.speed.slice(1)
+  const opening = game.opening === null ? [] : [game.opening.name === null ? game.opening.eco : `${game.opening.eco} · ${game.opening.name}`]
+  return [sideName(game.ownerColor), date, ...opening, speed].join(' · ')
 }
 
 export function sideName(side: Side) {

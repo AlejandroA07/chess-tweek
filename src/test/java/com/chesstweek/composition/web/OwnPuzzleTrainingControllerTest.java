@@ -314,12 +314,6 @@ class OwnPuzzleTrainingControllerTest {
         }
 
         @Override
-        public List<OwnPuzzle> kept(String accountId) {
-            touch(accountId);
-            return List.of(PUZZLE);
-        }
-
-        @Override
         public Page inList(String accountId, TrainingList list, int offset, int limit) {
             touch(accountId);
             pages.add("list " + list + " " + offset + " " + limit);

@@ -176,9 +176,14 @@
   opacity: 0.45;
 }
 
-/* The board takes focus on a click so the arrow keys step through its moves; no outline for that. */
+/* The board takes focus, by Tab or a click, so the arrow keys step through its moves. */
 .frame:focus {
   outline: none;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .annotationToggle {

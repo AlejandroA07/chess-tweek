@@ -1,10 +1,3 @@
-/**
- * Plays one UCI move on a FEN and returns a FEN whose piece placement and side to move are
- * updated. It is only for drawing engine lines whose moves the server already checked as legal
- * (`pvSan` stops at the first illegal move), so it handles moving, capturing, castling, en
- * passant, and promotion without validating legality. Castling rights, the en-passant square, and
- * the move counters are not tracked. Returns null when the move does not start on a piece.
- */
 /** The position after playing server-checked UCI moves from {@code fen}, as {@link playUci}; null when one fails. */
 export function boardPositionAfter(fen: string, moves: readonly string[]): string | null {
   let position: string | null = fen
@@ -15,6 +8,13 @@ export function boardPositionAfter(fen: string, moves: readonly string[]): strin
   return position
 }
 
+/**
+ * Plays one UCI move on a FEN and returns a FEN whose piece placement and side to move are
+ * updated. It is only for drawing engine lines whose moves the server already checked as legal
+ * (`pvSan` stops at the first illegal move), so it handles moving, capturing, castling, en
+ * passant, and promotion without validating legality. Castling rights, the en-passant square, and
+ * the move counters are not tracked. Returns null when the move does not start on a piece.
+ */
 export function playUci(fen: string, uci: string): string | null {
   const [placement, side] = fen.split(' ')
   const grid = expand(placement)

@@ -128,3 +128,23 @@ The owner has not yet played the reworked page.
   - `ChessBoard.test.tsx`: the board's own history through the buttons and the keys after a click, and a page's moves through `navigation`, with nothing done at the start.
   - `OpeningStudy.test.tsx`: the keys.
   - The explorer, playthrough, and study tests use the new button names.
+
+## Review fixes before the pull request (2026-12-05)
+
+A standards review and a spec review of the branch found no hard violations. These smaller defects were fixed:
+- **The first mistake** now also counts a missed or allowed mate without a label, as the review step already did.
+- **A first mistake after 200 half-moves:** the board opens at the last position a game can start from. The note under the board now says half-moves.
+- **Stars:**
+  - In Games and in Guided Game, every star waits while a change is saved, so two quick clicks cannot cross.
+  - A failed change is undone with a message, for example when 200 favorites are already kept.
+  - A lost session is handed to the shell.
+  - In Games, a notice says when the favorites could not be loaded.
+- **Keyboard:** the shared board can be reached with Tab and shows a focus ring there. The study board and the chosen game's board are named groups, and the chosen game's board has a focus ring.
+- **Leftovers:** a misplaced doc comment in `boardPosition.ts`, the "wrong move" wording in `GuidedGames`, and an unused frontend error code were fixed or removed.
+
+Left as judgement calls for later:
+- the stepping logic repeated in `ChessBoard`, `OpeningStudy`, the explorer, the playthrough, and Guided Game;
+- `GameShortlists` living in `JdbcGameCatalog`;
+- the Games-card assembly in `GuidedGameController`;
+- the 200 limit written in four places;
+- the Why? card is still not stored, so a reopened game under review shows the review without it.

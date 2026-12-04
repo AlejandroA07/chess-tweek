@@ -14,7 +14,7 @@ import com.chesstweek.training.ThinkingPractice.Step;
 /**
  * Thinking Practice, Guided Game: an untimed game against local Stockfish at a chosen rating, from
  * the standard starting position or from a position reached by earlier moves, such as one of the
- * owner's wrong moves, with the routine's checklist before every owner move. This module
+ * owner's own games, with the routine's checklist before every owner move. This module
  * keeps the game and decides what may happen next; the engine's judgements and moves are supplied
  * by the caller, which reaches the engine. Every action is scoped to an authorized account ID.
  *
@@ -40,7 +40,7 @@ public interface GuidedGames {
     int DEFAULT_RATING = 1500;
     /** The most moves of a review line. */
     int MAX_LINE_MOVES = 8;
-    /** The most moves played before a game starts, such as the owner's game up to a wrong move. */
+    /** The most plies played before a game starts, such as the owner's own game up to a chosen move. */
     int MAX_OPENING_PLIES = 200;
 
     /**

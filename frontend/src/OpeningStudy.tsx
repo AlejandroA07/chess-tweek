@@ -228,6 +228,7 @@ function StudyPage({ route, onSessionFailure }: {
         {fen !== null
           ? <div
               className={studyStyles.boardFocus}
+              role="group"
               tabIndex={0}
               aria-label="Board navigation. Use the arrow keys, Home, and End to move through the moves."
               onKeyDown={(event) => {

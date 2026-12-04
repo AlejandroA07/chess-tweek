@@ -269,6 +269,9 @@ describe('App', () => {
     expect(botStar).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(botStar)
     expect(botStar).toHaveAttribute('aria-pressed', 'true')
+    // Every star waits while a change is saved, so a quick second click cannot cross it.
+    expect(variantStar).toBeDisabled()
+    await waitFor(() => expect(variantStar).toBeEnabled())
     fireEvent.click(variantStar)
     await waitFor(() => expect(favoriteRequests).toEqual([
       'PUT /api/games/lichess/game0001/favorite',

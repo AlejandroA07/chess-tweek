@@ -81,6 +81,27 @@ describe('GuidedGame', () => {
     expect(screen.getAllByText('from your game')).toHaveLength(2)
   })
 
+  it('counts a missed mate as the first mistake, and undoes a star that cannot be saved', async () => {
+    const missed = review()
+    missed.selected!.moves = [
+      { ply: 1, label: 'none', mateEvent: 'none' }, { ply: 3, label: 'none', mateEvent: 'missed_mate' },
+    ] as NonNullable<typeof missed.selected>['moves']
+    vi.mocked(requestReview).mockResolvedValue(missed)
+    stub((method) => method === 'PUT' ? json({ error: 'too_many_favorite_games' }, 409) : undefined,
+      [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
+    renderGame()
+
+    const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
+    const star = within(recent).getByRole('button', { name: 'Favorite: game against Rival' })
+    fireEvent.click(star)
+    expect(await screen.findByRole('alert')).toHaveTextContent('You already keep the most favorite games allowed (200)')
+    expect(star).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('No favorites yet. Star a game here or under Games to keep it here.')).toBeInTheDocument()
+
+    fireEvent.click(within(recent).getByRole('button', { name: 'Win against Rival (1480)' }))
+    expect(await screen.findByText(/After 1… e5\. Just before your first mistake, 2\. Nf3 \(missed mate\)\./)).toBeInTheDocument()
+  })
+
   it('starts from the standard position instead, and says when there are no games yet', async () => {
     vi.mocked(requestReview).mockResolvedValue(review())
     stub((method, url) => method === 'POST' && url === GAMES ? json({ error: 'game_not_found' }, 404) : undefined,
@@ -516,7 +537,8 @@ function review(): GameReview {
     selected: {
       side: 'my_moves',
       moves: [
-        { ply: 1, label: 'none' }, { ply: 3, label: 'none' }, { ply: 5, label: 'mistake' },
+        { ply: 1, label: 'none', mateEvent: 'none' }, { ply: 3, label: 'none', mateEvent: 'none' },
+        { ply: 5, label: 'mistake', mateEvent: 'none' },
       ],
     },
   } as unknown as GameReview

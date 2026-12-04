@@ -383,7 +383,7 @@ export function InteractiveChessBoard({
       className={styles.frame}
       role="group"
       aria-label={label}
-      tabIndex={-1}
+      tabIndex={0}
       onKeyDown={stepByKey}
       onMouseDown={focusBoard}
     >

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 
 import { boardPositionAfter } from './boardPosition'
 import { BoardSteps, boardStepForKey, ChessBoard, InteractiveChessBoard, type StepTo } from './ChessBoard'
 import { FavoriteStar } from './FavoriteStar'
-import { FavoriteRequestError, setFavorite } from './favoriteGames'
+import { FavoriteRequestError, favoriteFailureText, setFavorite } from './favoriteGames'
 import type { CatalogGame } from './gameCatalog'
 import { gameKey } from './gameRef'
 import { CoachPanel } from './CoachPanel'
@@ -236,6 +236,8 @@ function GameSetup({
   const [starting, setStarting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
+  // The game whose star is being changed; its star waits until the change is saved.
+  const [starring, setStarring] = useState<string | null>(null)
   const chosenHeading = useRef<HTMLHeadingElement>(null)
 
   const load = useCallback(async () => {
@@ -306,8 +308,10 @@ function GameSetup({
 
   /** Stars or unstars a game in both lists, and puts the star back if the change fails. */
   const toggleFavorite = async (game: CatalogGame) => {
-    if (typeof startGames !== 'object') return
+    if (typeof startGames !== 'object' || starring !== null) return
     const key = gameKey(game)
+    setStarring(key)
+    setMessage(null)
     const favorite = !startGames.favorites.some((entry) => gameKey(entry.game) === key)
     const before = startGames
     const mark = (entry: StartGame) => gameKey(entry.game) === key ? { ...entry, favorite } : entry
@@ -321,9 +325,13 @@ function GameSetup({
       await setFavorite(game, favorite)
     } catch (error) {
       setStartGames(before)
-      if (error instanceof FavoriteRequestError && error.code === 'too_many') {
-        setMessage('You already keep the most favorite games allowed. Remove one to add another.')
+      if (error instanceof FavoriteRequestError && error.code === 'not_connected') {
+        onSessionFailure('not_connected')
+        return
       }
+      setMessage(favoriteFailureText(error))
+    } finally {
+      setStarring(null)
     }
   }
 
@@ -440,6 +448,7 @@ function GameSetup({
             games={startGames.recent}
             chosen={chosen}
             onChoose={setChosen}
+            starring={starring}
             onFavorite={(game) => void toggleFavorite(game)}
           />
           <StartGameList
@@ -448,6 +457,7 @@ function GameSetup({
             games={startGames.favorites}
             chosen={chosen}
             onChoose={setChosen}
+            starring={starring}
             onFavorite={(game) => void toggleFavorite(game)}
           />
         </>
@@ -498,6 +508,7 @@ function StartGameList({
   games,
   chosen,
   onChoose,
+  starring,
   onFavorite,
 }: {
   title: string
@@ -505,6 +516,8 @@ function StartGameList({
   games: StartGame[]
   chosen: CatalogGame | null
   onChoose: (game: CatalogGame) => void
+  /** The key of the game whose star is being saved; every star waits until then. */
+  starring: string | null
   onFavorite: (game: CatalogGame) => void
 }) {
   const id = useId()
@@ -524,7 +537,7 @@ function StartGameList({
                 {gameTitle(game)}
               </button>
               <span>{gameSummary(game)}</span>
-              <FavoriteStar favorite={favorite} opponent={game.opponent.name} onToggle={() => onFavorite(game)} />
+              <FavoriteStar favorite={favorite} opponent={game.opponent.name} busy={starring !== null} onToggle={() => onFavorite(game)} />
             </li>
           ))}
         </ul>
@@ -563,7 +576,8 @@ function ChosenGame({
       .then((loaded) => {
         setReview(loaded)
         const first = firstMistake(loaded)
-        setIndex(first === null ? 0 : first.ply - 1)
+        // A game can start after at most MAX_START_PLY plies, so a later mistake opens there.
+        setIndex(first === null ? 0 : Math.min(first.ply - 1, MAX_START_PLY))
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
@@ -609,6 +623,8 @@ function ChosenGame({
       <div className={styles.workspace}>
         <div className={styles.board}>
           <div
+            className={styles.boardFocus}
+            role="group"
             tabIndex={0}
             aria-label="Board navigation. Use the arrow keys, Home, and End to move through the game."
             onKeyDown={(event) => {
@@ -639,7 +655,7 @@ function ChosenGame({
               : 'It opens just before your first mistake. Step back to try the opening again, or forward to any move.'}
             {' '}The game starts from the position shown, with you playing your own colour.
           </p>
-          {tooLate && <p className={styles.error} role="alert">A game can start within the first {MAX_START_PLY} moves of the game only.</p>}
+          {tooLate && <p className={styles.error}>A game can start only within its first {MAX_START_PLY / 2} moves for each side ({MAX_START_PLY} half-moves). Step back to start.</p>}
           <p className={styles.reason}>A game is discarded when you leave this page, unless you save it.</p>
           <div className={styles.actions}>
             <button
@@ -658,13 +674,17 @@ function ChosenGame({
   )
 }
 
-/** The owner's first inaccuracy, mistake, or blunder in the game's own-moves analysis; null if none. */
+/**
+ * The owner's first error in the game's own-moves analysis: an inaccuracy, mistake, or blunder, or
+ * a missed or allowed mate, as Guided Game's review counts errors. Null when there is none.
+ */
 function firstMistake(review: GameReview) {
   if (review.selected === null || review.selected.side !== 'my_moves') return null
   return review.selected.moves
-    .filter((move) => move.label !== 'none')
-    .reduce<{ ply: number; label: string } | null>(
-      (first, move) => first === null || move.ply < first.ply ? { ply: move.ply, label: move.label } : first, null)
+    .filter((move) => move.label !== 'none' || move.mateEvent !== 'none')
+    .reduce<{ ply: number; label: string } | null>((first, move) => first === null || move.ply < first.ply
+      ? { ply: move.ply, label: move.label !== 'none' ? move.label : move.mateEvent === 'missed_mate' ? 'missed mate' : 'allowed mate' }
+      : first, null)
 }
 
 /** The most moves a game can start after, as the server checks it. */

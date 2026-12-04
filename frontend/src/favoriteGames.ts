@@ -46,3 +46,14 @@ async function requireResponse(response: Response) {
   if (response.status === 409) throw new FavoriteRequestError('too_many')
   throw new FavoriteRequestError('unavailable')
 }
+
+/** What went wrong with a star, in words. */
+export function favoriteFailureText(error: unknown) {
+  if (error instanceof FavoriteRequestError && error.code === 'too_many') {
+    return 'You already keep the most favorite games allowed (200). Remove one to add another.'
+  }
+  if (error instanceof FavoriteRequestError && error.code === 'not_found') {
+    return 'That game is no longer stored, so it cannot be a favorite.'
+  }
+  return 'The favorite could not be changed. Try again.'
+}

@@ -121,6 +121,12 @@ class OwnPuzzleTrainingService implements OwnPuzzleTraining {
     }
 
     @Override
+    public List<OwnPuzzle> kept(String accountId) {
+        requireAccount(accountId);
+        return store.kept(accountId).stream().map(OwnPuzzleTrainingService::summary).toList();
+    }
+
+    @Override
     public ChangeOutcome discard(String accountId, long ownPuzzleId) {
         requireAccount(accountId);
         return store.discard(accountId, ownPuzzleId, now());

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './GameReviewOpening.module.css'
 import { moveLabel } from './GameReview'
-import { guidedGameStartHref } from './guidedGameRoute'
 import { explorerHref, START_FEN, studyHref } from './openingExplorer'
 import {
   LeftTheoryRequestError,
@@ -258,28 +257,9 @@ function LeftTheoryResult({
         )}
         <a className={styles.link} href={studyLink}>Study this variation</a>
         <a className={styles.link} href={explorerLink}>Open in the explorer</a>
-        <a className={styles.link} href={guidedGameLink(review, move)}>Play on in Guided Game</a>
       </div>
     </div>
   )
-}
-
-/**
- * A Guided Game from where theory ended, as the owner's side. When the owner left theory, the game
- * starts before that move, to choose it again; when the opponent did, it starts after their move,
- * so the owner answers it.
- */
-function guidedGameLink(review: GameReview, move: { ply: number; byOwner: boolean }) {
-  const mover = review.plies[move.ply - 1].color
-  const side = move.byOwner ? mover : mover === 'white' ? 'black' : 'white'
-  const played = move.byOwner ? move.ply - 1 : move.ply
-  return guidedGameStartHref({
-    position: {
-      from: review.initialFen === START_FEN ? null : review.initialFen,
-      moves: review.plies.slice(0, played).map((item) => item.uci),
-    },
-    side,
-  })
 }
 
 /** The game's position before the move that left theory, as an explorer or study route. */

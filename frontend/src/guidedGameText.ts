@@ -2,6 +2,7 @@ import {
   GameRequestError,
   type Attempt,
   type GuidedGame,
+  type Mistake,
   type Review,
   type SavedGame,
   type Side,
@@ -93,6 +94,16 @@ export function plyNumber(ply: number, startFen?: string) {
   const absolute = ply + offset
   const number = Math.floor(absolute / 2) + 1
   return absolute % 2 === 0 ? `${number}. ` : `${number}… `
+}
+
+/** "Blunder at 14. (Italian Game), 3 Dec 2026": a wrong move to start a game at. */
+export function mistakeText(mistake: Mistake) {
+  const label = mistake.label.charAt(0).toUpperCase() + mistake.label.slice(1)
+  const number = Math.ceil(mistake.ply / 2)
+  const move = mistake.ply % 2 === 1 ? `${number}.` : `${number}…`
+  const opening = mistake.openingName === null ? '' : ` (${mistake.openingName})`
+  const date = new Date(mistake.gamePlayedAtMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${label} at move ${move}${opening}, ${date}`
 }
 
 export function sideName(side: Side) {

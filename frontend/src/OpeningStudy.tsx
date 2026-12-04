@@ -4,7 +4,6 @@ import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
 import { engineFailureText, failureText, numberedLabel } from './studyText'
 import { VariationPuzzlePlayer, VariationPuzzlesPanel } from './VariationPuzzles'
-import { guidedGameStartHref } from './guidedGameRoute'
 import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
@@ -233,14 +232,6 @@ function StudyPage({ route, onSessionFailure }: {
             onClick={() => fen !== null && setPlaying({ fen, side: orientation })}>
             Play from here as {orientation === 'white' ? 'White' : 'Black'}
           </button>
-          {start !== null && !noteEditing && (
-            <a className={studyStyles.guidedGameLink} href={guidedGameStartHref({
-              position: { from: start === START_FEN ? null : start, moves: moves.slice(0, position).map((move) => move.uci) },
-              side: orientation,
-            })}>
-              Play on in Guided Game
-            </a>
-          )}
         </div>
         <p className={styles.muted}>
           {`Showing ${shown.kind === 'main' ? 'the main line' : shownTitle(shown)}.`}

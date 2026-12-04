@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { boardPositionAfter } from './boardPosition'
-import { ChessBoard, InteractiveChessBoard } from './ChessBoard'
+import { InteractiveChessBoard } from './ChessBoard'
 import { CoachPanel } from './CoachPanel'
 import { coachCardAfter } from './coach'
 import {
@@ -9,15 +9,18 @@ import {
   GameRequestError,
   keepMove,
   loadGame,
+  loadMistakes,
   loadSavedGames,
   requestReply,
   retryMove,
   saveGame,
+  startFromMistake,
   startGame,
   stopGame,
   TITLE_MAX_LENGTH,
   type Attempt,
   type GuidedGame as Game,
+  type Mistake,
   type Review,
   type SavedGames,
   type Side,
@@ -25,6 +28,7 @@ import {
 import {
   failureText,
   labelWord,
+  mistakeText,
   ownerMoveNote,
   plyNumber,
   resultSentence,
@@ -32,8 +36,7 @@ import {
   savedSummary,
   sideName,
 } from './guidedGameText'
-import { GUIDED_GAME, savedGameHref, type GameStart } from './guidedGameRoute'
-import { START_FEN } from './openingExplorer'
+import { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
 import styles from './ThinkingPractice.module.css'
 import type { Answer, RoutineStep, Step } from './thinkingPracticeApi'
 import {
@@ -46,7 +49,7 @@ import {
   type SessionFailure,
 } from './thinkingPracticeParts'
 
-export { GUIDED_GAME, parseGuidedGameStart, savedGameHref, type GameStart } from './guidedGameRoute'
+export { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
 
 /** The Read cue before the first move of a game from the standard position, with no move to read. */
 const FIRST_MOVE_READ_CUE = 'This is the starting position: what does each side want first?'
@@ -85,15 +88,12 @@ export function GuidedGame({
   connectionState,
   routine,
   gameId,
-  start = null,
   onSessionFailure,
 }: {
   connectionState: ConnectionState
   routine: RoutineStep[]
   /** A saved game to reopen, or null for the start screen. */
   gameId: number | null
-  /** A start position for the start screen, such as where theory ended. */
-  start?: GameStart | null
   onSessionFailure: SessionFailure
 }) {
   const connected = connectionState === 'connected'
@@ -178,7 +178,7 @@ export function GuidedGame({
     )
   }
   if (game === null) {
-    return <GameSetup initial={start} onStarted={setGame} onSessionFailure={onSessionFailure} />
+    return <GameSetup onStarted={setGame} onSessionFailure={onSessionFailure} />
   }
   return (
     <PlayView
@@ -199,7 +199,8 @@ function GameHero() {
         <p className={styles.eyebrow}>Thinking Practice</p>
         <h2>Guided Game</h2>
         <p>
-          An untimed game against Stockfish on this computer. Before each move, a short checklist
+          An untimed game against Stockfish on this computer, from one of your own mistakes or from
+          the start. Before each move, a short checklist
           reminds you of Read, Choose, Test, and Verify. Play your move on the board: Stockfish
           checks it, and the game goes on when it finds no error. After an inaccuracy, mistake, or
           blunder, you see why, then keep the move or try again from the same position.
@@ -210,18 +211,19 @@ function GameHero() {
 }
 
 function GameSetup({
-  initial,
   onStarted,
   onSessionFailure,
 }: {
-  initial: GameStart | null
   onStarted: (game: Game) => void
   onSessionFailure: SessionFailure
 }) {
   const [saved, setSaved] = useState<SavedGames | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [side, setSide] = useState<Side>(initial?.side ?? 'white')
-  const [fromPosition, setFromPosition] = useState(initial !== null)
+  const [mistakes, setMistakes] = useState<Mistake[] | 'loading' | 'failed'>('loading')
+  // Where the game starts: one of the owner's mistakes (chosen, or at random) or the standard position.
+  const [from, setFrom] = useState<'mistake' | 'standard'>('mistake')
+  const [chosen, setChosen] = useState<number | 'random'>('random')
+  const [side, setSide] = useState<Side>('white')
   // The owner picks the rating for each game; it starts at the server's default every time.
   const [rating, setRating] = useState('')
   const [starting, setStarting] = useState(false)
@@ -244,6 +246,23 @@ function GameSetup({
     void load()
   }, [load])
 
+  useEffect(() => {
+    let active = true
+    loadMistakes()
+      .then((loaded) => {
+        if (active) setMistakes(loaded)
+      })
+      .catch((error: unknown) => {
+        if (!active || reportSessionFailure(error, onSessionFailure)) return
+        setMistakes('failed')
+      })
+    return () => {
+      active = false
+    }
+  }, [onSessionFailure])
+
+  const hasMistakes = Array.isArray(mistakes) && mistakes.length > 0
+  const fromMistake = from === 'mistake' && hasMistakes
   const limits = saved?.ratings ?? null
   const value = Number(rating)
   const ratingError = limits === null
@@ -259,11 +278,19 @@ function GameSetup({
     setStarting(true)
     setMessage(null)
     try {
-      onStarted(await startGame(side, value, fromPosition && initial !== null ? initial.position : null))
+      if (fromMistake) {
+        const list = mistakes as Mistake[]
+        const id = chosen === 'random' ? list[Math.floor(Math.random() * list.length)].ownPuzzleId : chosen
+        onStarted(await startFromMistake(id, value))
+      } else {
+        onStarted(await startGame(side, value))
+      }
     } catch (error) {
       setStarting(false)
       if (reportSessionFailure(error, onSessionFailure)) return
-      setMessage('The game could not be started. Nothing has changed; try again.')
+      setMessage(error instanceof GameRequestError && error.code === 'mistake_not_found'
+        ? 'That mistake can no longer be played: its game is not stored any more, or the puzzle was discarded. Choose another.'
+        : 'The game could not be started. Nothing has changed; try again.')
     }
   }
 
@@ -283,23 +310,62 @@ function GameSetup({
       <GameHero />
       <section className={styles.panel} aria-labelledby="game-setup-title">
         <h3 id="game-setup-title">New game</h3>
-        {initial !== null && <StartChoice start={initial} side={side} fromPosition={fromPosition} onChange={setFromPosition} />}
-        {initial === null && (
+        <fieldset className={styles.lineChoice}>
+          <legend>Start from</legend>
+          <label className={styles.check}>
+            <input
+              type="radio"
+              name="guided-game-start"
+              checked={fromMistake}
+              disabled={!hasMistakes}
+              onChange={() => setFrom('mistake')}
+            />
+            One of your mistakes
+          </label>
+          <label className={styles.check}>
+            <input type="radio" name="guided-game-start" checked={!fromMistake} onChange={() => setFrom('standard')} />
+            The standard starting position
+          </label>
+        </fieldset>
+        {mistakes === 'loading' && <p className={styles.reason}>Loading your mistakes…</p>}
+        {mistakes === 'failed' && <p className={styles.reason} role="status">Your mistakes could not be loaded; you can still start from the standard position.</p>}
+        {Array.isArray(mistakes) && mistakes.length === 0 && (
           <p className={styles.reason}>
-            To start where theory ended, open one of your reviewed games and use
-            {' '}&ldquo;Find where theory ended&rdquo;, or open a variation under Openings with
-            {' '}&ldquo;Study this variation&rdquo;. Both offer &ldquo;Play on in Guided Game&rdquo;.
+            No mistakes to start from yet. Each inaccuracy, mistake, and blunder of yours in an analyzed
+            game appears here; analyze games under Games to add them.
           </p>
         )}
-        <fieldset className={styles.rangeFields}>
-          <legend>You play</legend>
-          {(['white', 'black'] as const).map((option) => (
-            <label key={option} className={styles.check}>
-              <input type="radio" name="guided-game-side" checked={side === option} onChange={() => setSide(option)} />
-              {sideName(option)}
+        {fromMistake && (
+          <div className={styles.rangeFields}>
+            <label className={styles.field}>
+              <span>Mistake</span>
+              <select
+                value={String(chosen)}
+                onChange={(event) => setChosen(event.target.value === 'random' ? 'random' : Number(event.target.value))}
+              >
+                <option value="random">Any of them, chosen at random</option>
+                {(mistakes as Mistake[]).map((mistake) => (
+                  <option key={mistake.ownPuzzleId} value={mistake.ownPuzzleId}>{mistakeText(mistake)}</option>
+                ))}
+              </select>
             </label>
-          ))}
-        </fieldset>
+            <small>
+              The game starts from your game&rsquo;s position just before the wrong move, with you playing
+              the side that made it. Find a better move, then play on against Stockfish.
+            </small>
+          </div>
+        )}
+        {!fromMistake && (
+          <fieldset className={styles.rangeFields}>
+            <legend>You play</legend>
+            {(['white', 'black'] as const).map((option) => (
+              <label key={option} className={styles.check}>
+                <input type="radio" name="guided-game-side" checked={side === option} onChange={() => setSide(option)} />
+                {sideName(option)}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div className={styles.rangeFields}>
           <label className={styles.field}>
             <span>Stockfish rating</span>
@@ -329,7 +395,7 @@ function GameSetup({
           <button
             className={styles.primaryButton}
             type="button"
-            disabled={limits === null || ratingError !== null || starting}
+            disabled={limits === null || ratingError !== null || starting || mistakes === 'loading'}
             onClick={() => void start()}
           >
             {starting ? 'Starting…' : 'Start game'}
@@ -372,50 +438,6 @@ function GameSetup({
         )}
       </section>
     </div>
-  )
-}
-
-/** The start position offered by a link, with the choice to start from the beginning instead. */
-function StartChoice({
-  start,
-  side,
-  fromPosition,
-  onChange,
-}: {
-  start: GameStart
-  side: Side
-  fromPosition: boolean
-  onChange: (fromPosition: boolean) => void
-}) {
-  const fen = boardPositionAfter(start.position.from ?? START_FEN, start.position.moves)
-  const count = start.position.moves.length
-  const toMove = fen === null ? null : fen.split(' ')[1] === 'w' ? 'White' : 'Black'
-  return (
-    <fieldset className={styles.lineChoice}>
-      <legend>Start from</legend>
-      <label className={styles.check}>
-        <input type="radio" name="guided-game-start" checked={fromPosition} onChange={() => onChange(true)} />
-        {count === 0
-          ? 'This position'
-          : `This position, after ${count === 1 ? '1 opening move' : `${count} opening moves`}`}
-        {toMove !== null && `; ${toMove} to move`}
-      </label>
-      <label className={styles.check}>
-        <input type="radio" name="guided-game-start" checked={!fromPosition} onChange={() => onChange(false)} />
-        The standard starting position
-      </label>
-      {fromPosition && fen !== null && (
-        <div className={styles.startBoard}>
-          <ChessBoard
-            fen={fen}
-            orientation={side}
-            label={`The start position${toMove === null ? '' : `, ${toMove} to move`}.`}
-            highlight={count === 0 ? null : start.position.moves[count - 1]}
-            arrow={null}
-          />
-        </div>
-      )}
-    </fieldset>
   )
 }
 
@@ -496,7 +518,7 @@ function GameFacts({ game }: { game: Game }) {
   const opponent = game.ownerSide === 'white' ? 'Black' : 'White'
   const lastOwn = [...game.moves].reverse().find((move) => move.byOwner)
   const lastKept = lastOwn?.attempts.find((attempt) => attempt.state === 'kept')
-  const opening = game.lastMoveSan !== null && game.ply === game.openingPlies
+  const fromYourGame = game.lastMoveSan !== null && game.ply === game.openingPlies
   return (
     <dl className={styles.facts}>
       <div>
@@ -508,7 +530,7 @@ function GameFacts({ game }: { game: Game }) {
         <dd className={styles.move}>{game.rating}</dd>
       </div>
       <div>
-        <dt>{game.lastMoveSan === null ? 'Position' : opening ? 'Last opening move' : `${opponent} just played`}</dt>
+        <dt>{game.lastMoveSan === null ? 'Position' : fromYourGame ? `${opponent} played in your game` : `${opponent} just played`}</dt>
         <dd className={styles.move}>
           {game.lastMoveSan === null || game.previousFen === null ? 'Starting position' : moveText(game.previousFen, game.lastMoveSan)}
         </dd>
@@ -646,12 +668,15 @@ function ReviewTurn({
           fen={game.fen}
           orientation={game.ownerSide}
           label={shownLine === 'preferred'
-            ? "Stockfish's preferred line on the board, to step through. Play moves to explore; nothing is saved."
-            : "Your move on the board, with Stockfish's line after it to step through. Play moves to explore; nothing is saved."}
+            ? "Stockfish's preferred line on the board, showing its better move first; step forward through the rest. Play moves to explore; nothing is saved."
+            : "Your move on the board, showing Stockfish's reply first; step forward through the rest of its line. Play moves to explore; nothing is saved."}
           disabled={busy}
           solution={null}
           initialLastMove={game.lastMove}
           line={line}
+          // Open on the moment that matters, not the end of an 8-move line: Stockfish's reply to
+          // the owner's move, or its better move.
+          shownMoves={shownLine === 'preferred' ? 1 : 2}
           onMove={() => true}
         />
       </div>
@@ -852,7 +877,7 @@ function GameRecord({
             <li key={move.ply}>
               <span className={styles.move}>{plyNumber(move.ply, game.startFen)}{move.san}</span>
               {move.byOwner && <span>{ownerMoveNote(move.attempts)}</span>}
-              {move.ply < game.openingPlies && <span>opening</span>}
+              {move.ply < game.openingPlies && <span>from your game</span>}
             </li>
           ))}
         </ol>

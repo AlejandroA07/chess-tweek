@@ -62,11 +62,19 @@ export type GuidedGame = {
   finding: JudgedMove | null
 }
 
-/** Where a game starts: a FEN (null for the standard position) and the moves played from it. */
-export type StartPosition = { from: string | null; moves: string[] }
+/** One of the owner's wrong moves a game can start at; {@code ply} counts from the start of its game. */
+export type Mistake = {
+  ownPuzzleId: number
+  label: 'inaccuracy' | 'mistake' | 'blunder'
+  phase: 'opening' | 'middlegame' | 'endgame'
+  openingName: string | null
+  gameSource: 'lichess' | 'chesscom'
+  ply: number
+  gamePlayedAtMs: number
+}
 
-/** The most opening moves a game may start with, as the server checks it. */
-export const MAX_OPENING_PLIES = 200
+/** The most moves played before a game starts, as the server checks it. */
+const MAX_OPENING_PLIES = 200
 
 export type SavedGame = {
   id: number
@@ -98,6 +106,7 @@ export class GameRequestError extends TrainingRequestError<
   | 'engine_failed'
   | 'engine_profile_missing'
   | 'engine_profile_outdated'
+  | 'mistake_not_found'
 > {}
 
 /** The longest title a saved game may have, as the server checks it. */
@@ -120,11 +129,23 @@ export async function loadSavedGames(signal?: AbortSignal): Promise<SavedGames> 
   }
 }
 
-export async function startGame(side: Side, rating: number, start: StartPosition | null = null): Promise<GuidedGame> {
-  const body = start === null
-    ? { side, rating }
-    : { side, rating, ...(start.from === null ? {} : { startFen: start.from }), moves: start.moves }
-  return parseGame(await (await send('POST', `${base}/games`, body)).json())
+/** Starts a game from the standard position as {@code side}. */
+export async function startGame(side: Side, rating: number): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games`, { side, rating })).json())
+}
+
+/** Starts a game at one of the owner's wrong moves, as the side that made it. */
+export async function startFromMistake(ownPuzzleId: number, rating: number): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games`, { rating, ownPuzzleId })).json())
+}
+
+/** The owner's wrong moves a game can start at, newest game first. */
+export async function loadMistakes(signal?: AbortSignal): Promise<Mistake[]> {
+  const response = await fetch(`${base}/mistakes`, { credentials: 'same-origin', signal })
+  await requireResponse(response)
+  const value: unknown = await response.json()
+  if (!Array.isArray(value) || value.length > 500) throw new GameRequestError('unavailable')
+  return value.map(parseMistake)
 }
 
 export async function loadGame(id: number): Promise<GuidedGame> {
@@ -204,6 +225,7 @@ const ERRORS: Record<string, GameRequestError['code']> = {
   [SERVER_ERROR.engineFailed]: 'engine_failed',
   [SERVER_ERROR.engineProfileMissing]: 'engine_profile_missing',
   [SERVER_ERROR.engineProfileOutdated]: 'engine_profile_outdated',
+  [SERVER_ERROR.ownPuzzleNotFound]: 'mistake_not_found',
 }
 
 async function requireResponse(response: Response) {
@@ -336,6 +358,26 @@ function parseReview(value: unknown): Review {
     bestLineSan: value.bestLineSan,
     answerLine: value.answerLine,
     answerLineSan: value.answerLineSan,
+  }
+}
+
+function parseMistake(value: unknown): Mistake {
+  if (
+    !isRecord(value) || !isId(value.ownPuzzleId) ||
+    !isOneOf(value.label, ['inaccuracy', 'mistake', 'blunder'] as const) ||
+    !isOneOf(value.phase, ['opening', 'middlegame', 'endgame'] as const) ||
+    !(value.openingName === null || isText(value.openingName, 160)) ||
+    !isOneOf(value.gameSource, ['lichess', 'chesscom'] as const) ||
+    !isId(value.ply) || value.ply > 1200 || !isCount(value.gamePlayedAtMs)
+  ) throw new GameRequestError('unavailable')
+  return {
+    ownPuzzleId: value.ownPuzzleId,
+    label: value.label,
+    phase: value.phase,
+    openingName: value.openingName,
+    gameSource: value.gameSource,
+    ply: value.ply,
+    gamePlayedAtMs: value.gamePlayedAtMs,
   }
 }
 

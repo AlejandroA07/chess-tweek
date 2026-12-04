@@ -140,6 +140,7 @@ export function InteractiveChessBoard({
   initialLastMove = null,
   hintSquare = null,
   arrow = null,
+  shownMoves = null,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -155,13 +156,15 @@ export function InteractiveChessBoard({
   hintSquare?: string | null
   /** One engine move to draw, such as the better move; the owner's own arrows replace it while shown. */
   arrow?: string | null
+  /** How many of {@code line}'s moves to show at first; null shows the whole line. */
+  shownMoves?: number | null
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
-  const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? ''].join('|')
+  const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
   const [history, setHistory] = useState<BoardStep[]>(
     () => createHistory(fen, solution, line, initialLastMove),
   )
-  const [historyIndex, setHistoryIndex] = useState(() => Math.max(0, history.length - 1))
+  const [historyIndex, setHistoryIndex] = useState(() => firstShown(history.length, shownMoves))
   const [syncedKey, setSyncedKey] = useState(inputKey)
   const [selected, setSelected] = useState<string | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
@@ -176,7 +179,7 @@ export function InteractiveChessBoard({
     const nextHistory = createHistory(fen, solution, line, initialLastMove)
     setSyncedKey(inputKey)
     setHistory(nextHistory)
-    setHistoryIndex(Math.max(0, nextHistory.length - 1))
+    setHistoryIndex(firstShown(nextHistory.length, shownMoves))
     setSelected(null)
     setDragged(null)
     setArrowStart(null)
@@ -411,6 +414,12 @@ function oppositeSide(side: Side): Side {
 }
 
 const NO_MOVES: readonly string[] = []
+
+/** The history index shown first: after {@code shownMoves} moves, or the last one. */
+function firstShown(length: number, shownMoves: number | null) {
+  const last = Math.max(0, length - 1)
+  return shownMoves === null ? last : Math.min(last, Math.max(0, shownMoves))
+}
 
 function createHistory(
   fen: string,

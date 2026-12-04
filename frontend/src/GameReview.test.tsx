@@ -552,9 +552,6 @@ describe('Game review', () => {
       .toHaveAttribute('href', '#/openings/explore/line/e2e4,e7e5')
     expect(within(result).getByRole('link', { name: 'Study this variation' }))
       .toHaveAttribute('href', '#/openings/study/line/e2e4,e7e5')
-    // The opponent left theory, so the Guided Game starts after their move, for the owner to answer it.
-    expect(within(result).getByRole('link', { name: 'Play on in Guided Game' }))
-      .toHaveAttribute('href', '#/training/thinking/game/start/line/e2e4,e7e5,f1c4/as/black')
 
     // The move list marks the move that left theory.
     expect(screen.getByRole('button', { name: '2. Bc4, left Masters theory' })).toBeInTheDocument()
@@ -639,9 +636,6 @@ describe('Game review', () => {
     expect(screen.getByRole('img', { name: /Before 3… Nf6\..*Arrow: Qe7, Stockfish's best move\./ })).toBeInTheDocument()
     fireEvent.click(within(result).getByRole('button', { name: 'Show on the board' }))
     expect(screen.getByRole('img', { name: /Arrow: g6, a main Masters move\./ })).toBeInTheDocument()
-    // The owner left theory, so the Guided Game starts before that move, to choose it again.
-    expect(within(result).getByRole('link', { name: 'Play on in Guided Game' }))
-      .toHaveAttribute('href', '#/training/thinking/game/start/line/e2e4,e7e5,f1c4,b8c6,d1h5/as/black')
   })
 
   it('asks for an analysis when none can judge, and notes an unlisted move and a saved answer', async () => {

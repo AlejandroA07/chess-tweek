@@ -228,11 +228,15 @@ class OwnPuzzleTrainingServiceTest {
                     .extracting(OwnPuzzleTraining.OwnPuzzle::id).containsExactly(italian);
             assertThat(training.discarded(OWNER, 0, 50).puzzles())
                     .extracting(OwnPuzzleTraining.OwnPuzzle::id).containsExactly(backRank);
+            // The wrong moves a Guided Game can start at leave a discarded one out.
+            assertThat(training.kept(OWNER)).extracting(OwnPuzzleTraining.OwnPuzzle::id).containsExactly(italian);
             assertThat(training.discard(OWNER, backRank)).isEqualTo(ChangeOutcome.DONE);
             assertThat(training.overview(OWNER).discarded()).isEqualTo(1);
 
             assertThat(training.restore(OWNER, backRank)).isEqualTo(ChangeOutcome.DONE);
             assertThat(training.restore(OWNER, backRank)).isEqualTo(ChangeOutcome.NOT_DISCARDED);
+            assertThat(training.kept(OWNER)).extracting(OwnPuzzleTraining.OwnPuzzle::id)
+                    .containsExactly(backRank, italian);
             assertThat(training.startNext(OWNER).orElseThrow().puzzle().id()).isEqualTo(backRank);
 
             solveFast(training, training.start(OWNER, italian).orElseThrow(), "f1b5", "b5a4");
@@ -323,6 +327,7 @@ class OwnPuzzleTrainingServiceTest {
             OwnPuzzleTraining.Attempt attempt = training.start(OWNER, italian).orElseThrow();
 
             assertThat(training.newPuzzles(OTHER, 0, 50).total()).isZero();
+            assertThat(training.kept(OTHER)).isEmpty();
             assertThat(training.start(OTHER, italian)).isEmpty();
             assertThat(training.discard(OTHER, italian)).isEqualTo(ChangeOutcome.NOT_FOUND);
             assertThat(training.restore(OTHER, italian)).isEqualTo(ChangeOutcome.NOT_FOUND);

@@ -1,8 +1,11 @@
 package com.chesstweek.composition.web;
 
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.servlet.http.Cookie;
@@ -20,6 +23,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.composition.guidedgame.GuidedGamePlay;
 import com.chesstweek.gamereview.EnginePlayer;
+import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.identity.LichessSessionAuthorization;
@@ -27,6 +31,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.OwnPuzzleTraining;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -145,38 +150,60 @@ class GuidedGameControllerTest {
     }
 
     @Test
-    void startsWhereTheoryEndedAndRefusesAnInvalidStart() throws Exception {
+    void listsTheOwnersWrongMovesAndStartsAGameAtOne() throws Exception {
         try (var application = start()) {
             MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
-            mvc.perform(write(post(BASE + "/games"),
-                            "{\"side\":\"black\",\"rating\":1500,\"moves\":[\"e2e4\",\"c7c5\",\"g1f3\"]}"))
+            mvc.perform(get(BASE + "/mistakes").cookie(SESSION))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].ownPuzzleId").value(7))
+                    .andExpect(jsonPath("$[0].label").value("blunder"))
+                    .andExpect(jsonPath("$[0].openingName").value("Italian Game"))
+                    .andExpect(jsonPath("$[0].ply").value(4))
+                    .andExpect(jsonPath("$[1].ownPuzzleId").value(8));
+
+            // Black's 2...Nc6 was the wrong move: the game starts before it, with the owner as Black.
+            mvc.perform(write(post(BASE + "/games"), "{\"rating\":1600,\"ownPuzzleId\":7}"))
                     .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.ownerSide").value("black"))
+                    .andExpect(jsonPath("$.rating").value(1600))
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
                     .andExpect(jsonPath("$.openingPlies").value(3))
-                    .andExpect(jsonPath("$.ply").value(3))
                     .andExpect(jsonPath("$.lastMoveSan").value("Nf3"))
                     .andExpect(jsonPath("$.moves[2].byOwner").value(false));
-            mvc.perform(write(post(BASE + "/games"),
-                            "{\"side\":\"white\",\"rating\":1500,"
-                                    + "\"startFen\":\"6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1\"}"))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.startFen").value("6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1"))
-                    .andExpect(jsonPath("$.openingPlies").value(0))
-                    .andExpect(jsonPath("$.phase").value("owner_to_move"));
+            assertThat(engine.calls).hasValue(0);
+        }
+    }
 
-            String tooMany = String.join(",", java.util.Collections.nCopies(51, "\"g1f3\",\"g8f6\",\"f3g1\",\"f6g8\""));
+    @Test
+    void refusesAWrongMoveThatIsNotTheOwnersOrCannotBeReplayed() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> connected("owner-id"));
+            // Its game is no longer stored, or there is no such Own Puzzle.
+            for (long id : new long[] {8, 99}) {
+                owner.perform(write(post(BASE + "/games"), "{\"rating\":1500,\"ownPuzzleId\":" + id + "}"))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.error").value("own_puzzle_not_found"));
+            }
             for (String body : List.of(
-                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"e2e5\"]}",
-                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"e2e4;\"]}",
-                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[null]}",
-                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"f2f3\",\"e7e5\",\"g2g4\",\"d8h4\"]}",
-                    "{\"side\":\"white\",\"rating\":1500,\"startFen\":\"8/8/8/8/8/8/8/8 w - - 0 1\"}",
-                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[" + tooMany + "]}")) {
-                mvc.perform(write(post(BASE + "/games"), body))
+                    "{\"rating\":1500,\"ownPuzzleId\":0}",
+                    "{\"rating\":1000,\"ownPuzzleId\":7}",
+                    "{\"side\":\"white\",\"rating\":1500,\"ownPuzzleId\":7}")) {
+                owner.perform(write(post(BASE + "/games"), body))
                         .andExpect(status().isBadRequest())
                         .andExpect(jsonPath("$.error").value("invalid_training_request"));
             }
-            assertThat(engine.calls).hasValue(0);
+
+            MockMvc other = mvc(application, sealed -> connected("other-id"));
+            other.perform(get(BASE + "/mistakes").cookie(SESSION)).andExpect(jsonPath("$").isEmpty());
+            other.perform(write(post(BASE + "/games"), "{\"rating\":1500,\"ownPuzzleId\":7}"))
+                    .andExpect(status().isNotFound());
+            other.perform(get(BASE + "/games").cookie(SESSION)).andExpect(jsonPath("$.games").isEmpty());
+
+            MockMvc disconnected = mvc(application, sealed -> LichessSessionAuthorization.disconnected(false));
+            disconnected.perform(get(BASE + "/mistakes")).andExpect(status().isUnauthorized());
+            owner.perform(post(BASE + "/games").cookie(SESSION).header("Origin", "https://evil.example")
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":1500,\"ownPuzzleId\":7}"))
+                    .andExpect(status().isForbidden());
         }
     }
 
@@ -313,8 +340,45 @@ class GuidedGameControllerTest {
 
     private MockMvc mvc(ConfigurableApplicationContext application, LichessSessionAuthorizer authorizer) {
         GuidedGames games = application.getBean(GuidedGames.class);
-        return MockMvcBuilders.standaloneSetup(new GuidedGameController(
-                authorizer, games, new GuidedGamePlay(games, engine, engine))).build();
+        OwnPuzzleTraining ownPuzzles = ownPuzzles();
+        return MockMvcBuilders.standaloneSetup(new GuidedGameController(authorizer, games,
+                new GuidedGamePlay(games, engine, engine, ownPuzzles, GuidedGameControllerTest::review),
+                ownPuzzles)).build();
+    }
+
+    /**
+     * The owner's two wrong moves: Black's 2...Nc6 in a stored game (Own Puzzle 7), and one whose
+     * game is no longer stored (8). Other accounts have none, and nothing else is used.
+     */
+    private static OwnPuzzleTraining ownPuzzles() {
+        Instant played = Instant.parse("2026-12-01T18:00:00Z");
+        List<OwnPuzzleTraining.OwnPuzzle> kept = List.of(
+                new OwnPuzzleTraining.OwnPuzzle(7, "blunder", "opening", "Italian Game", "Italian Game", List.of(),
+                        new OwnPuzzleTraining.SourceGame("lichess", "abcd1234", 4), played),
+                new OwnPuzzleTraining.OwnPuzzle(8, "mistake", "middlegame", "Sicilian Defense", "Sicilian Defense",
+                        List.of(), new OwnPuzzleTraining.SourceGame("lichess", "gone9999", 20), played));
+        return (OwnPuzzleTraining) Proxy.newProxyInstance(OwnPuzzleTraining.class.getClassLoader(),
+                new Class<?>[] {OwnPuzzleTraining.class}, (proxy, method, arguments) -> {
+                    if (method.getName().equals("kept")) {
+                        return "owner-id".equals(arguments[0]) ? kept : List.of();
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    /** The owner's stored game 1. e4 e5 2. Nf3 Nc6; every other game is not stored. */
+    private static Optional<GameReviews.GameReview> review(
+            String accountId, GameRef game, GameReviews.Side side) {
+        if (!"owner-id".equals(accountId) || !game.equals(GameRef.lichess("abcd1234"))) {
+            return Optional.empty();
+        }
+        List<GameReviews.Ply> plies = List.of(
+                new GameReviews.Ply(1, "white", "e4", "e2e4", ""),
+                new GameReviews.Ply(2, "black", "e5", "e7e5", ""),
+                new GameReviews.Ply(3, "white", "Nf3", "g1f3", ""),
+                new GameReviews.Ply(4, "black", "Nc6", "b8c6", ""));
+        return Optional.of(new GameReviews.GameReview(null,
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", plies, null, null, null, null));
     }
 
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder write(

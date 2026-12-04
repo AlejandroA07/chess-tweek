@@ -3,15 +3,18 @@ package com.chesstweek.composition.guidedgame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
 import com.chesstweek.gamereview.EnginePlayer;
+import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.OwnPuzzleTraining;
 import com.chesstweek.training.ThinkingPractice;
 
 /**
@@ -27,11 +30,45 @@ public class GuidedGamePlay {
     private final GuidedGames games;
     private final MoveJudge judge;
     private final EnginePlayer player;
+    private final OwnPuzzleTraining ownPuzzles;
+    private final GameReviews reviews;
 
-    public GuidedGamePlay(GuidedGames games, MoveJudge judge, EnginePlayer player) {
+    public GuidedGamePlay(
+            GuidedGames games, MoveJudge judge, EnginePlayer player, OwnPuzzleTraining ownPuzzles,
+            GameReviews reviews) {
         this.games = games;
         this.judge = judge;
         this.player = player;
+        this.ownPuzzles = ownPuzzles;
+        this.reviews = reviews;
+    }
+
+    /**
+     * Starts a game at one of the owner's wrong moves: the position of a kept (not discarded) Own
+     * Puzzle, reached by the source game's moves before it, with the owner playing the side that
+     * made the mistake. Empty when the Own Puzzle is not the account's, is discarded, or its game
+     * is no longer stored or cannot be replayed to it.
+     */
+    public Optional<GuidedGames.Game> startFromMistake(String accountId, long ownPuzzleId, int rating) {
+        OwnPuzzleTraining.SourceGame source = ownPuzzles.kept(accountId).stream()
+                .filter(puzzle -> puzzle.id() == ownPuzzleId)
+                .map(OwnPuzzleTraining.OwnPuzzle::sourceGame)
+                .findFirst().orElse(null);
+        GameRef ref = source == null ? null : GameRef.parse(source.source(), source.gameId()).orElse(null);
+        GameReviews.GameReview review = ref == null ? null : reviews.review(accountId, ref, null).orElse(null);
+        if (review == null || source.ply() < 1 || source.ply() > review.plies().size()
+                || source.ply() - 1 > GuidedGames.MAX_OPENING_PLIES) {
+            return Optional.empty();
+        }
+        GameReviews.Ply mistake = review.plies().get(source.ply() - 1);
+        GuidedGames.Side side = "white".equals(mistake.color()) ? GuidedGames.Side.WHITE : GuidedGames.Side.BLACK;
+        List<String> before = review.plies().subList(0, source.ply() - 1).stream()
+                .map(GameReviews.Ply::uci).toList();
+        try {
+            return Optional.of(games.start(accountId, side, rating, review.initialFen(), before));
+        } catch (IllegalArgumentException unreplayable) {
+            return Optional.empty();
+        }
     }
 
     /**

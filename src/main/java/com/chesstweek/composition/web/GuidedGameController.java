@@ -3,8 +3,6 @@ package com.chesstweek.composition.web;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -24,9 +22,8 @@ import com.chesstweek.composition.guidedgame.GuidedGamePlay;
 import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
-import com.chesstweek.shared.chess.ExplorerLine;
-import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.OwnPuzzleTraining;
 import com.chesstweek.training.ThinkingPractice;
 
 import static com.chesstweek.composition.web.ThinkingRequests.lower;
@@ -44,17 +41,21 @@ import static com.chesstweek.composition.web.TrainingRequests.ok;
 public final class GuidedGameController {
 
     private static final int MAX_PLY = GuidedGames.MAX_PLIES - 1;
-    private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
-    private static final String STANDARD_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    /** The most wrong moves listed to start from. */
+    private static final int MAX_MISTAKES = 500;
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GuidedGames games;
     private final GuidedGamePlay play;
+    private final OwnPuzzleTraining ownPuzzles;
 
-    GuidedGameController(LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play) {
+    GuidedGameController(
+            LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play,
+            OwnPuzzleTraining ownPuzzles) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.games = games;
         this.play = play;
+        this.ownPuzzles = ownPuzzles;
     }
 
     @GetMapping("/games")
@@ -70,14 +71,37 @@ public final class GuidedGameController {
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @RequestBody(required = false) StartRequest body) {
+        boolean rated = body != null && body.rating() != null
+                && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
+        if (body != null && body.ownPuzzleId() != null) {
+            // At one of the owner's wrong moves: the side is the one that made it, so none is sent.
+            long ownPuzzleId = body.ownPuzzleId();
+            return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
+                    rated && ownPuzzleId > 0 && body.side() == null,
+                    account -> play.startFromMistake(account, ownPuzzleId, body.rating())
+                            .<ResponseEntity<?>>map(game -> created(toResponse(game, null)))
+                            .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.OWN_PUZZLE_NOT_FOUND)));
+        }
         GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
-        List<String> opening = body == null || body.moves() == null ? List.of() : body.moves();
-        boolean valid = side != null && body.rating() != null
-                && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING
-                && validStart(body.startFen(), opening);
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
-                account -> created(toResponse(games.start(account, side, body.rating(), body.startFen(), opening),
-                        null)));
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, rated && side != null,
+                account -> created(toResponse(games.start(account, side, body.rating(), null, List.of()), null)));
+    }
+
+    /** The owner's wrong moves a game can start at: kept Own Puzzles, newest source game first. */
+    @GetMapping("/mistakes")
+    public ResponseEntity<?> mistakes(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> ok(ownPuzzles.kept(account).stream()
+                .limit(MAX_MISTAKES)
+                .map(puzzle -> new MistakeResponse(
+                        puzzle.id(),
+                        puzzle.label(),
+                        puzzle.phase(),
+                        puzzle.openingName(),
+                        puzzle.sourceGame().source(),
+                        puzzle.sourceGame().ply(),
+                        puzzle.gamePlayedAt().toEpochMilli()))
+                .toList()));
     }
 
     @GetMapping("/games/{gameId}")
@@ -106,21 +130,6 @@ public final class GuidedGameController {
                 account -> played(account, gameId, play.commit(account, gameId, ply, helpLevel, response)));
     }
 
-    /**
-     * An optional start position that parses as a legal standard position, and at most
-     * {@value GuidedGames#MAX_OPENING_PLIES} UCI moves that are legal from it and leave a move to play.
-     */
-    private static boolean validStart(String startFen, List<String> opening) {
-        if (opening.size() > GuidedGames.MAX_OPENING_PLIES
-                || opening.stream().anyMatch(move -> move == null || !UCI.matcher(move).matches())) {
-            return false;
-        }
-        Optional<ExplorerPosition> start = startFen == null
-                ? ExplorerPosition.parse(STANDARD_FEN) : ExplorerPosition.parse(startFen);
-        return start.flatMap(position -> ExplorerLine.play(position, opening))
-                .map(line -> line.end().hasLegalMove())
-                .orElse(false);
-    }
 
     @PostMapping("/games/{gameId}/moves/{ply}/keep")
     public ResponseEntity<?> keep(
@@ -298,8 +307,16 @@ public final class GuidedGameController {
                 summary.savedAt().toEpochMilli());
     }
 
-    /** {@code startFen} is null for the standard starting position; {@code moves} are UCI, played from it. */
-    public record StartRequest(String side, Integer rating, String startFen, List<String> moves) {}
+    /**
+     * A game from the standard starting position as {@code side}, or, with {@code ownPuzzleId} and
+     * no side, at that wrong move of the owner's.
+     */
+    public record StartRequest(String side, Integer rating, Long ownPuzzleId) {}
+
+    /** A wrong move to start at; {@code ply} counts from the start of its game. */
+    public record MistakeResponse(
+            long ownPuzzleId, String label, String phase, String openingName, String gameSource, int ply,
+            long gamePlayedAtMs) {}
 
     public record CommitRequest(
             String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move) {}

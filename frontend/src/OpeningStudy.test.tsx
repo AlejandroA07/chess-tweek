@@ -120,9 +120,6 @@ describe('OpeningStudy', () => {
     const panel = await screen.findByRole('region', { name: 'Main line' })
     fireEvent.click(within(panel).getByRole('button', { name: '3. e3' }))
     fireEvent.click(screen.getByRole('button', { name: 'Flip Board' }))
-    // The same position can be played on in a Guided Game instead, as the side at the bottom.
-    expect(screen.getByRole('link', { name: 'Play on in Guided Game' }))
-      .toHaveAttribute('href', '#/training/thinking/game/start/line/d2d4,d7d5,c1f4,g8f6,e2e3/as/black')
     fireEvent.click(screen.getByRole('button', { name: 'Play from here as Black' }))
 
     expect(screen.getByRole('heading', { name: 'Your playthrough' })).toBeInTheDocument()

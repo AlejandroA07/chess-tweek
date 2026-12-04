@@ -67,4 +67,4 @@ The interface now uses the canonical design tokens and shared shell at desktop a
 | `2026-12-01-saved-playthroughs.md` | Records Stage 10 Part 5d: saving a playthrough to Games (V26), its server-side checks, the Games panel, and reopening. | dated report |
 | `2026-12-01-playthrough-why.md` | Records Stage 10 Part 5c: the Game Review's finding and coach card for each playthrough move. | dated report |
 | `2026-12-01-playthrough-board.md` | Records Stage 10 Part 5b: the playthrough board, the shared evaluation bar, branches, and the study entry point. | dated report |
-| `2026-12-04-guided-game-rework.md` | Records Stage 10B Part 3c: Guided Game from where theory ended (V31), only errors reviewed with the coach card, and the checklist in place of written answers. | dated report |
+| `2026-12-04-guided-game-rework.md` | Records Stage 10B Part 3c: Guided Game from the owner's own wrong moves (V31), only errors reviewed with the coach card, the checklist in place of written answers, and the review board opening on Stockfish's reply. | dated report |

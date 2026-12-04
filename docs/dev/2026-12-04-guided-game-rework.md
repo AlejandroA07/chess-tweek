@@ -5,28 +5,38 @@ Builds on Part 3a (`2026-12-03-guided-game-core.md`) and Part 3b (`2026-12-03-gu
 ## Why
 
 The owner tried the merged page. They found three problems:
+- The game always began at move 1. The owner wants to practise the positions where they went wrong.
 - They had to write four answers before every move, including 1. e4 or 1. d4.
 - An arrow appeared on their move without explanation.
 - A long review followed a move Stockfish found no error in.
 
 The research already warned against a long mandatory form on every move (`11-thinking-process-practice-research.md`, finding 5).
 
-## Starting where theory ended (backend)
+## Starting at a wrong move (backend)
 
 - **Migration V31** adds two columns to `training_guided_game`:
   - `start_fen`, which defaults to the standard position;
   - `opening_plies`, from 0 to 200, which defaults to 0.
 
   Existing games are unchanged.
-- **Start request:** `POST /api/training/guided-game/games` also accepts `startFen` (optional) and `moves` (UCI, at most 200).
-  - The controller refuses the request with `invalid_training_request`, before any game is stored, when any of these hold:
-    - a move is not UCI;
-    - the FEN does not parse as a legal standard position;
-    - a move is illegal;
-    - the game has already ended after the moves.
-  - The service checks the same things again.
-- **Opening moves** are stored as the game's first moves, marked by `opening_plies`, so plies, replay, the stale-request checks, and the 600-ply limit work unchanged. They are neither the owner's attempts nor Stockfish's replies. The game begins with whichever side is to move: the owner, or Stockfish.
-- `Game` and the response carry `openingPlies`. The game's end on the board is computed from `start_fen`.
+- **Earlier moves:** `GuidedGames.start` takes a start FEN and the moves played from it before the game begins. The service checks that the moves are legal and that the game has not ended after them.
+  - These moves are stored as the game's first moves, marked by `opening_plies`, so plies, replay, the stale-request checks, and the 600-ply limit work unchanged.
+  - They are neither the owner's attempts nor Stockfish's replies.
+  - The game begins with whichever side is to move.
+- **The owner's wrong moves:** `OwnPuzzleTraining.kept` lists the account's Own Puzzles that are not discarded, newest source game first. `GET /api/training/guided-game/mistakes` returns at most 500 of them:
+  - id;
+  - label and phase;
+  - opening;
+  - site;
+  - ply;
+  - game date.
+- **Starting at one:** `POST /api/training/guided-game/games` with `{rating, ownPuzzleId}` and no side goes to `GuidedGamePlay.startFromMistake`. It:
+  1. finds the account's kept Own Puzzle;
+  2. reads its stored game through `GameReviews`;
+  3. starts from the game's initial FEN with every move before the wrong one, the owner playing the side that made it.
+
+  A missing, discarded, or foreign Own Puzzle gives `404 own_puzzle_not_found`, and so does a game that is no longer stored or a mistake after ply 201. The client never sends a position or moves.
+- **History:** the first version of this branch started where theory ended, from Game Review and "Study this variation" links. The owner replaced it the same day. Those links and the client-supplied start position were removed, and V31 was kept as applied, because the owner's database already has it.
 
 ## Only errors are reviewed (backend)
 
@@ -38,14 +48,11 @@ The research already warned against a long mandatory form on every move (`11-thi
 
 ## The page (interface)
 
-- **New route:** `#/training/thinking/game/start[/from/{fen}][/line/{uci,...}]/as/{white|black}`, built and parsed in `guidedGameRoute.ts` with the explorer's grammar.
-- **"Play on in Guided Game" links:**
-  - **Game Review, "Find where theory ended":**
-    - When the owner left theory, the game starts before that move, so they choose it again.
-    - When the opponent left, it starts after the opponent's move, so the owner answers it.
-    - The owner's side comes from who made that move.
-  - **"Study this variation":** the shown position (main line, Masters game, or study chapter), as the side at the bottom.
-- **The start screen:** given a position, the screen offers "This position, after N opening moves" with a small board, or the standard starting position. Without one, it says how to start from where theory ended.
+- **The start screen** offers "Start from": one of your mistakes, the default when there are any, or the standard starting position.
+  - A select lists "Any of them, chosen at random" and each mistake, for example "Blunder at move 14. (Italian Game), 1 Dec 2026". A random choice is made in the browser among the listed ones.
+  - The side is asked only for the standard position.
+  - With no mistakes yet, the screen says how they are created.
+  - If a mistake can no longer be played, a message says so.
 - **The owner's turn:**
   - The "Your move" panel shows the facts, including the owner's last move and its label.
   - Below it, a "Before you move" checklist shows the routine's titles and cues. The Read cue asks about the start before the first move of a standard game.
@@ -59,36 +66,42 @@ The research already warned against a long mandatory form on every move (`11-thi
   - which checklist items were ticked;
   - Retry and Keep;
   - the shared coach panel (Why?, What should I train?).
-- **The game record:** moves are numbered from the start position's move number and side to move, and opening moves are marked "opening".
+- **The game record:** moves are numbered from the start position's move number and side to move. The moves before the start are marked "from your game", and the last one is named "White/Black played in your game".
+- **The review board** opens on Stockfish's reply to the move (or on its better move), not at the end of its 8-move line, and the rest of the line can be stepped through.
+  - `InteractiveChessBoard` takes `shownMoves` for this.
+  - The owner had reported 8.c4, judged a blunder, with their bishop "appearing on c6". The verdict was right: 8.c4 allowed ...Bb4, pinning the queen on d2 to the king, and the knight on c6 covers b4. The board had simply opened after Stockfish's whole line, where the bishop had gone on to c6.
 
 ## Tests
 
 - `GuidedGamePersistenceTest`:
   - a clean move kept at once, with Keep refused;
   - a missed mate waiting for review;
-  - a game from opening moves, for each side, kept across a restart with its plies and summary;
+  - a game from earlier moves, for each side, kept across a restart with its plies and summary;
   - a game from a FEN ending in checkmate;
   - refused starts: an illegal move, a bad FEN, an ended position, and more than 200 moves.
+- `OwnPuzzleTrainingServiceTest`: `kept` leaves out discarded puzzles and other accounts'.
 - `GuidedGameControllerTest`:
   - the finding returned only with the move under review, and not on a later read;
   - a clean move kept with no finding;
-  - starting from moves and from a FEN;
-  - refused starts, with no engine call.
+  - the mistakes list;
+  - a game started at a mistake as the side that made it;
+  - refused starts: an Own Puzzle with no stored game, an unknown or foreign one, with a side, or with a bad rating;
+  - a disconnected list and a cross-origin start.
 - `DatabaseFoundationTest` now expects 31 migrations.
 - `GuidedGame.test.tsx`:
-  - the start route;
-  - the start screen with and without a position;
+  - the start screen: a chosen and a random mistake, a mistake that can no longer be played, the standard position, and no mistakes yet;
+  - the review board opening on Stockfish's reply;
   - the checklist and the exact commit body;
   - the review with the coach card;
   - Keep and Stockfish's reply;
   - a clean move going straight on;
   - a failed commit keeping the ticks.
-- `GameReview.test.tsx` and `OpeningStudy.test.tsx` cover the new links.
 
 ## Security checklist
 
-- **Input:** the start FEN, the moves, and their count are validated in the controller and again in the service. Nothing from them reaches Stockfish before it is replayed as legal moves.
-- **Authorization:** unchanged. Every endpoint needs the authorized account, and every write needs the same local origin.
+- **Input:** the client sends only an Own Puzzle id and a rating. The position and moves come from the account's own stored game, are replayed as legal moves, and are capped at 200.
+- **Authorization:** the Own Puzzle and its game are read for the authorized account only, so another account's id gives 404.
+- Every endpoint still needs the authorized account, and every write needs the same local origin.
 - **Output:** the finding holds only engine lines, labels, and numbers. The interface parses it with the Game Review's parser.
 - **Not applicable:** uploads, redirects, secrets, new dependencies, and CI changes.
 

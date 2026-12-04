@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { guidedGameStartHref, type GameStart } from './guidedGameRoute'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
 
 const PRACTICE = '/api/training/thinking-practice'
@@ -8,6 +7,7 @@ const GAMES = '/api/training/guided-game/games'
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
+const AFTER_NF3 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2'
 
 type Handler = (method: string, url: string, body: unknown) => Response | undefined
 
@@ -22,49 +22,60 @@ describe('GuidedGame', () => {
   })
 
   it('has its own routes', () => {
-    expect(thinkingRoute('#/training/thinking/game')).toEqual({ kind: 'game', gameId: null, start: null })
-    expect(thinkingRoute('#/training/thinking/game/12')).toEqual({ kind: 'game', gameId: 12, start: null })
+    expect(thinkingRoute('#/training/thinking/game')).toEqual({ kind: 'game', gameId: null })
+    expect(thinkingRoute('#/training/thinking/game/12')).toEqual({ kind: 'game', gameId: 12 })
     expect(thinkingRoute('#/training/thinking/game/0')).toBeNull()
     expect(thinkingRoute('#/training/thinking/game/x')).toBeNull()
-    // A start screen preset to where theory ended.
-    const href = guidedGameStartHref({ position: { from: null, moves: ['e2e4', 'c7c5'] }, side: 'white' })
-    expect(href).toBe('#/training/thinking/game/start/line/e2e4,c7c5/as/white')
-    expect(thinkingRoute(href)).toEqual({
-      kind: 'game', gameId: null, start: { position: { from: null, moves: ['e2e4', 'c7c5'] }, side: 'white' },
-    })
-    const fromFen = guidedGameStartHref({ position: { from: AFTER_E4, moves: [] }, side: 'black' })
-    expect(thinkingRoute(fromFen)).toEqual({
-      kind: 'game', gameId: null, start: { position: { from: AFTER_E4, moves: [] }, side: 'black' },
-    })
-    expect(thinkingRoute('#/training/thinking/game/start/line/e2e4')).toBeNull()
-    expect(thinkingRoute('#/training/thinking/game/start/line/e2e9/as/white')).toBeNull()
-    expect(thinkingRoute('#/training/thinking/game/start/from/not-a-fen/as/white')).toBeNull()
   })
 
-  it('starts from where theory ended, or from the standard position instead', async () => {
-    const requests = stub((method, url) => method === 'POST' && url === GAMES ? json(game(), 201) : undefined)
-    const first = renderGame(null, { position: { from: null, moves: ['e2e4', 'c7c5', 'g1f3'] }, side: 'black' })
+  it('starts at one of your mistakes, chosen or at random, as the side that made it', async () => {
+    const requests = stub((method, url) => method === 'POST' && url === GAMES
+      ? json(game({ ownerSide: 'black', openingPlies: 3, ply: 3, moves: [
+        move(0, 'e2e4', 'e4', false, []), move(1, 'e7e5', 'e5', false, []), move(2, 'g1f3', 'Nf3', false, [])],
+        fen: AFTER_NF3, previousFen: AFTER_E5, lastMove: 'g1f3', lastMoveSan: 'Nf3' }), 201)
+      : undefined, [], [mistake(7, 4, 'blunder'), mistake(9, 27, 'inaccuracy')])
+    const first = renderGame()
 
-    expect(await screen.findByLabelText('This position, after 3 opening moves; Black to move')).toBeChecked()
-    expect(screen.getByLabelText('Black')).toBeChecked()
-    expect(screen.getByRole('img', { name: /The start position, Black to move/ })).toBeInTheDocument()
+    const select = await screen.findByLabelText('Mistake')
+    expect(screen.getByLabelText('One of your mistakes')).toBeChecked()
+    expect(within(select).getByRole('option', { name: 'Blunder at move 2… (Italian Game), 1 Dec 2026' })).toBeInTheDocument()
+    expect(within(select).getByRole('option', { name: 'Inaccuracy at move 14. (Italian Game), 1 Dec 2026' })).toBeInTheDocument()
+    // The side is the one that made the mistake, so it is not asked.
+    expect(screen.queryByLabelText('White')).not.toBeInTheDocument()
+    fireEvent.change(select, { target: { value: '9' } })
     await clickStart()
-    await waitFor(() => expect(requests).toContain(
-      `POST ${GAMES} {"side":"black","rating":1500,"moves":["e2e4","c7c5","g1f3"]}`))
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"rating":1500,"ownPuzzleId":9}`))
+    // The moves before it are marked as from your game, and the last one is named as played there.
+    expect(await screen.findByText('White played in your game')).toBeInTheDocument()
+    expect(screen.getAllByText('from your game')).toHaveLength(3)
     first.unmount()
 
     requests.length = 0
-    renderGame(null, { position: { from: null, moves: ['e2e4'] }, side: 'black' })
-    fireEvent.click(await screen.findByLabelText('The standard starting position'))
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.1)
+    renderGame()
+    await screen.findByLabelText('Mistake')
     await clickStart()
-    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1500}`))
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"rating":1500,"ownPuzzleId":7}`))
+    random.mockRestore()
   })
 
-  it('says how to start where theory ended when no position is given', async () => {
+  it('starts from the standard position instead, and says when there are no mistakes yet', async () => {
+    stub((method, url) => method === 'POST' && url === GAMES
+      ? json({ error: 'own_puzzle_not_found' }, 404) : undefined, [], [mistake(7, 4, 'blunder')])
+    const first = renderGame()
+    await clickStart()
+    expect(await screen.findByRole('alert')).toHaveTextContent('That mistake can no longer be played')
+    fireEvent.click(screen.getByLabelText('The standard starting position'))
+    expect(screen.getByLabelText('White')).toBeChecked()
+    expect(screen.queryByLabelText('Mistake')).not.toBeInTheDocument()
+    first.unmount()
+
+    vi.unstubAllGlobals()
     stub(() => undefined)
     renderGame()
-    expect(await screen.findByText(/To start where theory ended, open one of your reviewed games/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('The standard starting position')).not.toBeInTheDocument()
+    expect(await screen.findByText(/No mistakes to start from yet/)).toBeInTheDocument()
+    expect(screen.getByLabelText('One of your mistakes')).toBeDisabled()
+    expect(screen.getByLabelText('The standard starting position')).toBeChecked()
   })
 
   it('starts a game with the chosen side and a checked rating, and lists saved games', async () => {
@@ -152,10 +163,13 @@ describe('GuidedGame', () => {
     expect(screen.getByText('1. d4 d5')).toBeInTheDocument()
     expect(screen.getByText('1... e5 2. Nf3')).toBeInTheDocument()
     expect(screen.getByText('Before this move, you ticked Read.')).toBeInTheDocument()
+    // The board opens on Stockfish's reply e5, not at the end of its line (Nf3 is not played yet).
+    expect(screen.getByRole('button', { name: 'e5, black pawn' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'g1, white knight' })).toBeInTheDocument()
     // The Game Review's coach card says why.
     const coach = screen.getByRole('region', { name: 'Coach' })
     expect(within(coach).getByText(/1\. e4 lowered your expected score/)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Your move on the board, with Stockfish's line after it/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Your move on the board, showing Stockfish's reply first/)).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Stockfish’s better move and its line'))
     expect(screen.getByLabelText(/Stockfish's preferred line on the board/)).toBeInTheDocument()
 
@@ -334,30 +348,33 @@ describe('GuidedGame', () => {
 
   it('asks for a connection and hands a lost session to the shell', async () => {
     stub(() => undefined)
-    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null, start: null }} onSessionFailure={vi.fn()} />)
+    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Guided Game')
     expect(screen.getByRole('status')).toHaveTextContent('Nothing is played online')
 
     vi.unstubAllGlobals()
     stub((method, url) => url === GAMES ? json({ error: 'not_connected' }, 401) : undefined)
     const onSessionFailure = vi.fn()
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId: null, start: null }} onSessionFailure={onSessionFailure} />)
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId: null }} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })
 
-/** Starts a game once the rating has loaded; until then Start game is disabled. */
+/**
+ * Starts a game once the rating and the mistakes have loaded; until then Start game is disabled.
+ * With no mistakes stubbed, the game starts from the standard position.
+ */
 async function clickStart() {
   const start = await screen.findByRole('button', { name: 'Start game' })
   await waitFor(() => expect(start).toBeEnabled())
   fireEvent.click(start)
 }
 
-function renderGame(gameId: number | null = null, start: GameStart | null = null) {
-  return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId, start }} onSessionFailure={vi.fn()} />)
+function renderGame(gameId: number | null = null) {
+  return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
 }
 
-function stub(handler: Handler, savedGames: unknown[] = []) {
+function stub(handler: Handler, savedGames: unknown[] = [], mistakes: unknown[] = []) {
   const requests: string[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input.toString()
@@ -367,6 +384,7 @@ function stub(handler: Handler, savedGames: unknown[] = []) {
     if (handled !== undefined) return handled
     if (url === PRACTICE) return json(catalog())
     if (url === `${PRACTICE}/progress`) return json({ contentVersion: 1, positions: {} })
+    if (method === 'GET' && url === '/api/training/guided-game/mistakes') return json(mistakes)
     if (method === 'GET' && url === GAMES) {
       return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: savedGames })
     }
@@ -433,6 +451,13 @@ function finding() {
     before: [{ move: 'd2d4', moveSan: 'd4', cp: 20, mate: null, win: 100, draw: 800, loss: 100,
       pv: ['d2d4', 'd7d5'], pvSan: ['d4', 'd5'] }],
     after: [], tactics: [], positional: null, onlyMove: null,
+  }
+}
+
+function mistake(ownPuzzleId: number, ply: number, label: string) {
+  return {
+    ownPuzzleId, label, phase: 'opening', openingName: 'Italian Game', gameSource: 'lichess', ply,
+    gamePlayedAtMs: Date.UTC(2026, 11, 1, 18),
   }
 }
 

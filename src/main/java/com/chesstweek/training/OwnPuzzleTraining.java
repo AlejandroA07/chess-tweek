@@ -39,6 +39,9 @@ public interface OwnPuzzleTraining {
     /** Discarded Own Puzzles, newest source game first. */
     Page discarded(String accountId, int offset, int limit);
 
+    /** Every Own Puzzle that is not discarded, newest source game first: the owner's wrong moves. */
+    List<OwnPuzzle> kept(String accountId);
+
     /** The Own Puzzles in one Training List, newest source game first. */
     Page inList(String accountId, TrainingList list, int offset, int limit);
 

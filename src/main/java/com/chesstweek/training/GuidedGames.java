@@ -12,13 +12,15 @@ import com.chesstweek.training.ThinkingPractice.Response;
 import com.chesstweek.training.ThinkingPractice.Step;
 
 /**
- * Thinking Practice, Guided Game: an untimed game from the standard starting position against
- * local Stockfish at a chosen rating, with the shared routine before every owner move. This module
+ * Thinking Practice, Guided Game: an untimed game against local Stockfish at a chosen rating, from
+ * the standard starting position or from where theory ended (a start position and the opening
+ * moves played from it), with the routine's checklist before every owner move. This module
  * keeps the game and decides what may happen next; the engine's judgements and moves are supplied
  * by the caller, which reaches the engine. Every action is scoped to an authorized account ID.
  *
- * <p>Each owner move is a committed attempt with its routine answers and Stockfish's review. The
- * owner then keeps it or retries from the position before it; a retried attempt stays recorded, so
+ * <p>Each owner move is a committed attempt with its routine answers and Stockfish's review. A move
+ * Stockfish finds no error in is kept at once. After an inaccuracy, mistake, blunder, or a missed
+ * or allowed mate, the owner keeps it or retries from the position before it; a retried attempt stays recorded, so
  * a game with retries is never presented as untouched. A game is discarded by default: starting a
  * new game deletes the account's unsaved ones. A saved game is kept to continue later. Guided
  * Games count in no game statistics and create no Own Puzzles.
@@ -38,9 +40,15 @@ public interface GuidedGames {
     int DEFAULT_RATING = 1500;
     /** The most moves of a review line. */
     int MAX_LINE_MOVES = 8;
+    /** The most opening moves a game may start with. */
+    int MAX_OPENING_PLIES = 200;
 
-    /** Starts a game, deleting the account's unsaved games. */
-    Game start(String accountId, Side ownerSide, int rating);
+    /**
+     * Starts a game, deleting the account's unsaved games. {@code startFen} is a legal standard
+     * position, null for the standard starting position; {@code openingMoves} are UCI moves
+     * played from it before the game begins. The game must not have ended after them.
+     */
+    Game start(String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves);
 
     Optional<Game> game(String accountId, long gameId);
 
@@ -49,7 +57,8 @@ public interface GuidedGames {
 
     /**
      * Commits the owner's move at {@code ply} with the routine answers and Stockfish's review of
-     * it. The game waits for Keep or Retry.
+     * it. A move without an error or mate event is kept at once; otherwise the game waits for
+     * Keep or Retry.
      */
     Outcome propose(
             String accountId, long gameId, int ply, HelpLevel helpLevel, Response response, Review review);
@@ -182,8 +191,9 @@ public interface GuidedGames {
     record Move(int ply, String move, String san, boolean byOwner, List<Attempt> attempts) {}
 
     /**
-     * A game. {@code ply} is the next ply, the number of moves played. {@code previousFen} and
-     * {@code lastMove} are null before the first move. {@code pending} is the attempt under
+     * A game. {@code ply} is the next ply, the number of moves played, counting the opening moves:
+     * the first {@code openingPlies} moves, played before the game began, by neither the owner nor
+     * Stockfish. {@code previousFen} and {@code lastMove} are null before the first move. {@code pending} is the attempt under
      * review, set only in {@link Phase#REVIEW}. {@code result} and {@code ending} are set only
      * when finished.
      */
@@ -197,6 +207,7 @@ public interface GuidedGames {
             Result result,
             Ending ending,
             String startFen,
+            int openingPlies,
             String fen,
             String previousFen,
             String lastMove,

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { InteractiveChessBoard } from './ChessBoard'
+import { boardPositionAfter } from './boardPosition'
+import { ChessBoard, InteractiveChessBoard } from './ChessBoard'
+import { CoachPanel } from './CoachPanel'
+import { coachCardAfter } from './coach'
 import {
   commitMove,
   deleteGame,
@@ -29,11 +32,11 @@ import {
   savedSummary,
   sideName,
 } from './guidedGameText'
-import { RoutinePanel, useRoutineForm } from './RoutineForm'
+import { GUIDED_GAME, savedGameHref, type GameStart } from './guidedGameRoute'
+import { START_FEN } from './openingExplorer'
 import styles from './ThinkingPractice.module.css'
-import type { RoutineStep } from './thinkingPracticeApi'
+import type { Answer, RoutineStep, Step } from './thinkingPracticeApi'
 import {
-  answerText,
   lineText,
   lineTextAt,
   moveText,
@@ -43,21 +46,14 @@ import {
   type SessionFailure,
 } from './thinkingPracticeParts'
 
-export const GUIDED_GAME = '#/training/thinking/game'
+export { GUIDED_GAME, parseGuidedGameStart, savedGameHref, type GameStart } from './guidedGameRoute'
 
-/** The link that reopens a saved game. */
-export function savedGameHref(id: number) {
-  return `${GUIDED_GAME}/${id}`
-}
+/** The Read cue before the first move of a game from the standard position, with no move to read. */
+const FIRST_MOVE_READ_CUE = 'This is the starting position: what does each side want first?'
 
-/** The Read step before White's first move, when no opponent move has been played yet. */
-const FIRST_MOVE_READ = {
-  cue: 'What does each side want first?',
-  questions: [
-    'This is the starting position: no move has been played yet.',
-    'Which pieces can move, and which central squares or files matter first?',
-  ],
-}
+/** A checked checklist item, as the server keeps a routine answer. */
+const CHECKED: Answer = { text: 'Checked', notSure: false }
+const NOT_CHECKED: Answer = { text: '', notSure: true }
 
 /**
  * Unsaved games waiting to be discarded after their page was left. A development double render
@@ -89,12 +85,15 @@ export function GuidedGame({
   connectionState,
   routine,
   gameId,
+  start = null,
   onSessionFailure,
 }: {
   connectionState: ConnectionState
   routine: RoutineStep[]
   /** A saved game to reopen, or null for the start screen. */
   gameId: number | null
+  /** A start position for the start screen, such as where theory ended. */
+  start?: GameStart | null
   onSessionFailure: SessionFailure
 }) {
   const connected = connectionState === 'connected'
@@ -179,7 +178,7 @@ export function GuidedGame({
     )
   }
   if (game === null) {
-    return <GameSetup onStarted={setGame} onSessionFailure={onSessionFailure} />
+    return <GameSetup initial={start} onStarted={setGame} onSessionFailure={onSessionFailure} />
   }
   return (
     <PlayView
@@ -200,9 +199,10 @@ function GameHero() {
         <p className={styles.eyebrow}>Thinking Practice</p>
         <h2>Guided Game</h2>
         <p>
-          An untimed game against Stockfish on this computer. Before each of your moves, work
-          through Read, Choose, Test, and Verify. After you commit a move, Stockfish reviews it;
-          you keep it or try again from the same position. Nothing here is timed.
+          An untimed game against Stockfish on this computer. Before each move, a short checklist
+          reminds you of Read, Choose, Test, and Verify. Play your move on the board: Stockfish
+          checks it, and the game goes on when it finds no error. After an inaccuracy, mistake, or
+          blunder, you see why, then keep the move or try again from the same position.
         </p>
       </section>
     </>
@@ -210,15 +210,18 @@ function GameHero() {
 }
 
 function GameSetup({
+  initial,
   onStarted,
   onSessionFailure,
 }: {
+  initial: GameStart | null
   onStarted: (game: Game) => void
   onSessionFailure: SessionFailure
 }) {
   const [saved, setSaved] = useState<SavedGames | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [side, setSide] = useState<Side>('white')
+  const [side, setSide] = useState<Side>(initial?.side ?? 'white')
+  const [fromPosition, setFromPosition] = useState(initial !== null)
   // The owner picks the rating for each game; it starts at the server's default every time.
   const [rating, setRating] = useState('')
   const [starting, setStarting] = useState(false)
@@ -256,7 +259,7 @@ function GameSetup({
     setStarting(true)
     setMessage(null)
     try {
-      onStarted(await startGame(side, value))
+      onStarted(await startGame(side, value, fromPosition && initial !== null ? initial.position : null))
     } catch (error) {
       setStarting(false)
       if (reportSessionFailure(error, onSessionFailure)) return
@@ -280,6 +283,14 @@ function GameSetup({
       <GameHero />
       <section className={styles.panel} aria-labelledby="game-setup-title">
         <h3 id="game-setup-title">New game</h3>
+        {initial !== null && <StartChoice start={initial} side={side} fromPosition={fromPosition} onChange={setFromPosition} />}
+        {initial === null && (
+          <p className={styles.reason}>
+            To start where theory ended, open one of your reviewed games and use
+            {' '}&ldquo;Find where theory ended&rdquo;, or open a variation under Openings with
+            {' '}&ldquo;Study this variation&rdquo;. Both offer &ldquo;Play on in Guided Game&rdquo;.
+          </p>
+        )}
         <fieldset className={styles.rangeFields}>
           <legend>You play</legend>
           {(['white', 'black'] as const).map((option) => (
@@ -364,6 +375,50 @@ function GameSetup({
   )
 }
 
+/** The start position offered by a link, with the choice to start from the beginning instead. */
+function StartChoice({
+  start,
+  side,
+  fromPosition,
+  onChange,
+}: {
+  start: GameStart
+  side: Side
+  fromPosition: boolean
+  onChange: (fromPosition: boolean) => void
+}) {
+  const fen = boardPositionAfter(start.position.from ?? START_FEN, start.position.moves)
+  const count = start.position.moves.length
+  const toMove = fen === null ? null : fen.split(' ')[1] === 'w' ? 'White' : 'Black'
+  return (
+    <fieldset className={styles.lineChoice}>
+      <legend>Start from</legend>
+      <label className={styles.check}>
+        <input type="radio" name="guided-game-start" checked={fromPosition} onChange={() => onChange(true)} />
+        {count === 0
+          ? 'This position'
+          : `This position, after ${count === 1 ? '1 opening move' : `${count} opening moves`}`}
+        {toMove !== null && `; ${toMove} to move`}
+      </label>
+      <label className={styles.check}>
+        <input type="radio" name="guided-game-start" checked={!fromPosition} onChange={() => onChange(false)} />
+        The standard starting position
+      </label>
+      {fromPosition && fen !== null && (
+        <div className={styles.startBoard}>
+          <ChessBoard
+            fen={fen}
+            orientation={side}
+            label={`The start position${toMove === null ? '' : `, ${toMove} to move`}.`}
+            highlight={count === 0 ? null : start.position.moves[count - 1]}
+            arrow={null}
+          />
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
 function PlayView({
   game,
   routine,
@@ -439,6 +494,9 @@ function PlayView({
 
 function GameFacts({ game }: { game: Game }) {
   const opponent = game.ownerSide === 'white' ? 'Black' : 'White'
+  const lastOwn = [...game.moves].reverse().find((move) => move.byOwner)
+  const lastKept = lastOwn?.attempts.find((attempt) => attempt.state === 'kept')
+  const opening = game.lastMoveSan !== null && game.ply === game.openingPlies
   return (
     <dl className={styles.facts}>
       <div>
@@ -450,42 +508,41 @@ function GameFacts({ game }: { game: Game }) {
         <dd className={styles.move}>{game.rating}</dd>
       </div>
       <div>
-        <dt>{game.lastMoveSan === null ? 'Position' : `${opponent} just played`}</dt>
+        <dt>{game.lastMoveSan === null ? 'Position' : opening ? 'Last opening move' : `${opponent} just played`}</dt>
         <dd className={styles.move}>
           {game.lastMoveSan === null || game.previousFen === null ? 'Starting position' : moveText(game.previousFen, game.lastMoveSan)}
         </dd>
       </div>
+      {lastOwn !== undefined && lastKept?.review != null && (
+        <div>
+          <dt>Your last move</dt>
+          <dd><span className={styles.move}>{lastOwn.san}</span>: {labelWord(lastKept.review)}</dd>
+        </div>
+      )}
     </dl>
   )
 }
 
 function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineStep[]; handlers: GameHandlers }) {
   const retried = game.retriedHere
-  // Before White's first move there is no opponent move to read, so Read asks about the start.
-  const questions = game.ply === 0
-    ? routine.map((step) => step.key === 'read' ? { ...step, ...FIRST_MOVE_READ } : step)
-    : routine
-  const form = useRoutineForm({
-    draftKey: `guided-game.${game.id}-${game.ply}-${retried.length}`,
-    routine: questions,
-    allowMoveNotSure: false,
-    opening: game.lastMoveSan === null ? 'Your move.' : `Stockfish played ${game.lastMoveSan}.`,
-    focusFirstStep: game.ply > 0 || retried.length > 0,
-  })
+  const [checked, setChecked] = useState<Partial<Record<Step, boolean>>>({})
   const [committing, setCommitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A failed move is taken back off the board by drawing the board afresh.
+  const [boardKey, setBoardKey] = useState(0)
 
-  const commit = async () => {
-    if (!form.ready || form.candidate === null || committing) return
+  const play = async (move: string) => {
+    if (committing) return
     setCommitting(true)
     setError(null)
+    const answers = Object.fromEntries(routine.map((step) => [
+      step.key, checked[step.key] === true ? CHECKED : NOT_CHECKED,
+    ])) as Record<Step, Answer>
     try {
-      const updated = await commitMove(game, form.mostHelp, form.finalAnswers(), form.candidate)
-      form.clearDraft()
-      handlers.onGame(updated)
+      handlers.onGame(await commitMove(game, 'cues', answers, move))
     } catch (failure) {
       setCommitting(false)
-      if (failure instanceof GameRequestError && failure.code === 'stale') form.clearDraft()
+      setBoardKey((key) => key + 1)
       handleFailure(failure, handlers, setError, 'Your move could not be saved.')
     }
   }
@@ -494,43 +551,57 @@ function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineSt
     <div className={styles.workspace}>
       <div className={styles.board} data-active-board>
         <InteractiveChessBoard
+          key={boardKey}
           fen={game.fen}
           orientation={game.ownerSide}
-          label={`Guided Game: you play ${game.ownerSide}. Choosing a move marks it as your tentative move.`}
+          label={`Guided Game: you play ${game.ownerSide}. Your move is played when you make it.`}
           disabled={committing}
           solution={null}
           initialLastMove={game.lastMove}
-          arrow={form.candidate}
           onMove={(move) => {
-            form.chooseMove(move)
-            return false
+            void play(move)
+            return true
           }}
         />
       </div>
       <div className={styles.side}>
         <p className={styles.visuallyHidden} aria-live="polite">
-          {committing ? 'Stockfish is reviewing your move.' : form.announcement}
+          {committing ? 'Stockfish is checking your move.' : game.lastMoveSan === null ? 'Your move.' : `${game.lastMoveSan} was played. Your move.`}
         </p>
-        <RoutinePanel
-          form={form}
-          idPrefix="game"
-          error={error}
-          committing={committing}
-          readyReason={committing ? 'Stockfish is reviewing your move…' : 'Stockfish reviews your move after you commit it.'}
-          onCommit={() => void commit()}
-          header={(
-            <>
-              <GameFacts game={game} />
-              {retried.length > 0 && (
-                <p className={styles.notice}>
-                  You are trying this move again. Before, you played{' '}
-                  <span className={styles.move}>{retried.map((attempt) => attempt.moveSan).join(', ')}</span>.
-                  Stockfish&rsquo;s review of {retried.length === 1 ? 'it' : 'them'} appears again after you commit this move.
-                </p>
-              )}
-            </>
+        <section className={styles.panel} aria-labelledby="game-turn-title">
+          <h3 id="game-turn-title">Your move</h3>
+          <GameFacts game={game} />
+          {retried.length > 0 && (
+            <p className={styles.notice}>
+              You are trying this move again. Before, you played{' '}
+              <span className={styles.move}>{retried.map((attempt) => attempt.moveSan).join(', ')}</span>.
+              Stockfish&rsquo;s review of {retried.length === 1 ? 'it' : 'them'} appears again after your next move here.
+            </p>
           )}
-        />
+          <fieldset className={styles.moveChoice}>
+            <legend>Before you move</legend>
+            {routine.map((step) => (
+              <label key={step.key} className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={checked[step.key] === true}
+                  disabled={committing}
+                  onChange={(event) => setChecked((current) => ({ ...current, [step.key]: event.target.checked }))}
+                />
+                <span>
+                  <strong>{step.title}:</strong>{' '}
+                  {step.key === 'read' && game.lastMoveSan === null && game.ply === 0 ? FIRST_MOVE_READ_CUE : step.cue}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <p className={styles.reason}>
+            {committing
+              ? 'Stockfish is checking your move…'
+              : 'Tick what you checked; nothing is required. Play your move on the board when you are ready.'}
+          </p>
+          {error !== null && <p className={styles.error} role="alert">{error}</p>}
+        </section>
       </div>
     </div>
   )
@@ -565,6 +636,7 @@ function ReviewTurn({
   }
 
   const review = pending.review
+  const afterFen = boardPositionAfter(game.fen, [pending.move])
   const line = review === null ? [pending.move]
     : shownLine === 'preferred' ? review.bestLine : [pending.move, ...review.answerLine]
   return (
@@ -597,19 +669,12 @@ function ReviewTurn({
                 </label>
                 <label className={styles.check}>
                   <input type="radio" name="review-line" checked={shownLine === 'preferred'} onChange={() => setShownLine('preferred')} />
-                  Stockfish&rsquo;s preferred line
+                  Stockfish&rsquo;s better move and its line
                 </label>
               </fieldset>
             </>
           )}
-          <ol className={styles.referenceSteps}>
-            {routine.filter((step) => pending.answers[step.key] !== undefined).map((step) => (
-              <li key={step.key}>
-                <h4>{step.title}</h4>
-                <p className={styles.yourAnswer}><strong>Your answer: </strong>{answerText(pending.answers[step.key])}</p>
-              </li>
-            ))}
-          </ol>
+          <p className={styles.yourAnswer}>{checklistText(routine, pending)}</p>
           {game.retriedHere.length > 0 && (
             <div className={styles.given}>
               <h4>Your earlier tries here</h4>
@@ -625,17 +690,18 @@ function ReviewTurn({
           )}
           {error !== null && <p className={styles.error} role="alert">{error}</p>}
           <div className={styles.actions}>
-            <button className={styles.primaryButton} type="button" disabled={busy} onClick={() => void act(keepMove)}>
-              Keep my move
-            </button>
             <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => void act(retryMove)}>
               Retry from before it
+            </button>
+            <button className={styles.primaryButton} type="button" disabled={busy} onClick={() => void act(keepMove)}>
+              Keep my move
             </button>
           </div>
           <p className={styles.reason}>
             A retried move stays in the game&rsquo;s record, so the game shows that it was retried.
           </p>
         </section>
+        {game.finding !== null && <CoachPanel card={coachCardAfter(game.finding, afterFen, true)} />}
       </div>
     </div>
   )
@@ -650,18 +716,35 @@ function ReviewDetails({ game, move, review }: { game: Game; move: string; revie
       </p>
       <dl className={styles.referenceMoves}>
         <div>
-          <dt>{better === move ? 'Stockfish’s line' : 'Stockfish preferred'}</dt>
-          <dd className={styles.move}>{lineText(game.fen, review.bestLineSan)}</dd>
+          <dt>{better === move ? 'Stockfish’s line' : 'Better was'}</dt>
+          <dd className={styles.move}>{better === move ? lineText(game.fen, review.bestLineSan) : moveText(game.fen, better)}</dd>
         </div>
+        {better !== move && review.bestLineSan.length > 1 && (
+          <div>
+            <dt>Its line</dt>
+            <dd className={styles.move}>{lineText(game.fen, review.bestLineSan)}</dd>
+          </div>
+        )}
         {review.answerLineSan.length > 0 && (
           <div>
-            <dt>After your move</dt>
+            <dt>Stockfish&rsquo;s answer to {move}</dt>
             <dd className={styles.move}>{lineTextAt(turnAfterMove(game.fen), review.answerLineSan)}</dd>
           </div>
         )}
       </dl>
     </>
   )
+}
+
+/** Which checklist items were ticked before the move, in words. */
+function checklistText(routine: RoutineStep[], attempt: Attempt) {
+  const ticked = routine.filter((step) => {
+    const answer = attempt.answers[step.key]
+    return answer !== undefined && !answer.notSure && answer.text !== ''
+  }).map((step) => step.title)
+  if (ticked.length === 0) return 'Before this move, you ticked nothing on the checklist.'
+  if (ticked.length === routine.length) return 'Before this move, you ticked the whole checklist.'
+  return `Before this move, you ticked ${ticked.join(', ')}.`
 }
 
 function EngineTurn({ game, handlers }: { game: Game; handlers: GameHandlers }) {
@@ -767,8 +850,9 @@ function GameRecord({
         <ol className={styles.gameMoves}>
           {game.moves.map((move) => (
             <li key={move.ply}>
-              <span className={styles.move}>{plyNumber(move.ply)}{move.san}</span>
+              <span className={styles.move}>{plyNumber(move.ply, game.startFen)}{move.san}</span>
               {move.byOwner && <span>{ownerMoveNote(move.attempts)}</span>}
+              {move.ply < game.openingPlies && <span>opening</span>}
             </li>
           ))}
         </ol>

@@ -7,6 +7,7 @@ import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 import com.chesstweek.gamereview.EnginePlayer;
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
@@ -49,8 +50,12 @@ public class GuidedGamePlay {
         }
     }
 
-    /** Exactly one of the game's outcome, or the engine's failure before the game was asked. */
-    public record Played(GuidedGames.Outcome outcome, EngineFailure failure) {
+    /**
+     * Exactly one of the game's outcome, or the engine's failure before the game was asked.
+     * {@code finding} is the Game Review's finding for a committed move, for its coach card; it
+     * is not stored, and is null for anything but a committed move.
+     */
+    public record Played(GuidedGames.Outcome outcome, EngineFailure failure, GameReviews.JudgedMove finding) {
 
         public Played {
             if ((outcome == null) == (failure == null)) {
@@ -59,11 +64,11 @@ public class GuidedGamePlay {
         }
 
         static Played failed(EngineFailure failure) {
-            return new Played(null, failure);
+            return new Played(null, failure, null);
         }
 
         static Played game(GuidedGames.Outcome outcome) {
-            return new Played(outcome, null);
+            return new Played(outcome, null, null);
         }
     }
 
@@ -97,7 +102,10 @@ public class GuidedGamePlay {
         if (review == null) {
             return Played.failed(EngineFailure.FAILED);
         }
-        return Played.game(games.propose(accountId, gameId, ply, helpLevel, response, review));
+        GuidedGames.Outcome outcome = games.propose(accountId, gameId, ply, helpLevel, response, review);
+        return outcome == GuidedGames.Outcome.DONE
+                ? new Played(outcome, null, result.judgement().review())
+                : Played.game(outcome);
     }
 
     /** Plays Stockfish's move at {@code ply} at the game's rating. */

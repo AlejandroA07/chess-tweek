@@ -145,3 +145,23 @@
   color: var(--color-surface) !important;
   font-weight: 700;
 }
+
+/* "Play on in Guided Game": a link beside the board controls, to a Guided Game from this position. */
+.guidedGameLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.guidedGameLink:hover {
+  background: var(--color-surface-subtle);
+}
+
+.guidedGameLink:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

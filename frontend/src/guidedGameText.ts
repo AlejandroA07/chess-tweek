@@ -82,10 +82,17 @@ export function savedSummary(entry: SavedGame) {
   return `${sideName(entry.ownerSide)} against ${entry.rating}; ${moves}, ${status}; ${marks}${retries}`
 }
 
-/** "1. " before White's ply, "1… " before Black's. */
-export function plyNumber(ply: number) {
-  const number = Math.floor(ply / 2) + 1
-  return ply % 2 === 0 ? `${number}. ` : `${number}… `
+/**
+ * "1. " before White's ply, "1… " before Black's, counting {@code ply} from {@code startFen}, whose
+ * side to move and move number say where the game began.
+ */
+export function plyNumber(ply: number, startFen?: string) {
+  const [, side, , , , full] = (startFen ?? '').split(' ')
+  const fullmove = Number(full)
+  const offset = (Number.isSafeInteger(fullmove) && fullmove >= 1 ? (fullmove - 1) * 2 : 0) + (side === 'b' ? 1 : 0)
+  const absolute = ply + offset
+  const number = Math.floor(absolute / 2) + 1
+  return absolute % 2 === 0 ? `${number}. ` : `${number}… `
 }
 
 export function sideName(side: Side) {

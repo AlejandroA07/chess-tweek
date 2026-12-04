@@ -5,6 +5,16 @@
  * passant, and promotion without validating legality. Castling rights, the en-passant square, and
  * the move counters are not tracked. Returns null when the move does not start on a piece.
  */
+/** The position after playing server-checked UCI moves from {@code fen}, as {@link playUci}; null when one fails. */
+export function boardPositionAfter(fen: string, moves: readonly string[]): string | null {
+  let position: string | null = fen
+  for (const move of moves) {
+    if (position === null) return null
+    position = playUci(position, move)
+  }
+  return position
+}
+
 export function playUci(fen: string, uci: string): string | null {
   const [placement, side] = fen.split(' ')
   const grid = expand(placement)

@@ -222,6 +222,12 @@ Deliver three independently reviewed slices, each on its own `feature/<topic>` b
    - **Part 3a, engine play and service** (`feature/guided-game-core`): the limited-strength engine reply through the shared single-engine access, the move judgement, saved games with their answers, and the account-scoped API, with denied-path tests.
    - **Part 3b, the page** (`feature/guided-game-page`): Guided Game under Thinking Practice, with colour and rating selection, the routine before every owner move, the review with Keep or Retry, game endings, engine waiting and failure states, and Save.
 
+   Owner decisions, 2026-12-04, after trying the merged page: writing the four routine answers before every move, from move 1, and reviewing moves that had no error, made the mode tiring and unclear. They replace the parts of the 2026-12-03 decisions above that conflict:
+   - **Start where theory ended:** a game can start from where theory ended in one of the owner's reviewed games ("Find where theory ended" in Game Review) or from a position in an Openings variation ("Study this variation"). The standard starting position stays available.
+   - **Review only errors:** a move Stockfish finds no error in is kept at once and Stockfish replies. Only an inaccuracy, mistake, blunder, or a missed or allowed mate stops the game for the review, which adds the Game Review's coach card (Why?) and keeps Keep or Retry.
+   - **A checklist instead of written answers:** the four routine steps are shown as a checklist of their cues to tick before moving. Nothing is required, and the move is played when it is made on the board.
+   - **Part 3c, the rework** (`feature/guided-game-rework`): those three changes (`docs/dev/2026-12-04-guided-game-rework.md`).
+
 All three modes are untimed. No speed target or mandatory delay is part of this feature. Explain that free-text answers are self-compared, and grade board answers only where validated evidence supports it. Each slice includes account isolation, same-origin write protection, answer withholding, illegal/stale/duplicate-action checks, keyboard and responsive use, manual exercise, and the complete verification gate. Do not promise habit formation or rating gains.
 
 ### Stage 11 — Repertoire builder
@@ -599,17 +605,17 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Guided Reasoning is delivered: Part 1a, the content and service, in PR #99 and Part 1b, the page and the Training sub-menu, in PR #100, both merged on 2026-12-02 (`docs/dev/2026-12-02-guided-reasoning-core.md`, `docs/dev/2026-12-02-guided-reasoning-page.md`). The owner's live check is still open. Puzzle Loop is delivered: Part 2a, the sources, sessions, and API, in PR #102 and Part 2b, the page with the review fixes, in PR #103, both merged on 2026-12-03 (`docs/dev/2026-12-03-puzzle-loop-core.md`, `docs/dev/2026-12-03-puzzle-loop-page.md`). Its live check is open too. Guided Game: Part 3a, the engine play, games, and API, merged in PR #105 on 2026-12-03 (`docs/dev/2026-12-03-guided-game-core.md`); Part 3b, the page, is in its own PR (`docs/dev/2026-12-03-guided-game-page.md`). When it merges, Stage 10B is complete.
+- Stage 10B, Thinking Practice, is planned after Stage 10 by owner decision on 2026-11-29. It adds Guided Reasoning first, then Puzzle Loop, then an untimed Guided Game under Training (`12-thinking-practice.md`). Guided Reasoning is delivered: Part 1a, the content and service, in PR #99 and Part 1b, the page and the Training sub-menu, in PR #100, both merged on 2026-12-02 (`docs/dev/2026-12-02-guided-reasoning-core.md`, `docs/dev/2026-12-02-guided-reasoning-page.md`). The owner's live check is still open. Puzzle Loop is delivered: Part 2a, the sources, sessions, and API, in PR #102 and Part 2b, the page with the review fixes, in PR #103, both merged on 2026-12-03 (`docs/dev/2026-12-03-puzzle-loop-core.md`, `docs/dev/2026-12-03-puzzle-loop-page.md`). Its live check is open too. Guided Game: Part 3a, the engine play, games, and API, merged in PR #105 on 2026-12-03 (`docs/dev/2026-12-03-guided-game-core.md`), and Part 3b, the page, merged in PR #106 the same day (`docs/dev/2026-12-03-guided-game-page.md`). The owner tried it on 2026-12-04 (the engine benchmark under Admin is in place) and asked for the Part 3c rework, which is on `feature/guided-game-rework` (`docs/dev/2026-12-04-guided-game-rework.md`). When it merges, Stage 10B is complete.
 - Stages 11 to 13 follow Stage 10B in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-12-03):**
+**Next immediate action (2026-12-04):**
 
 Where work stopped on 2026-12-02: Guided Reasoning, Stage 10B Part 1, is merged (PRs #99 and #100) but not yet checked live.
 
-1. Stage 10B Guided Game: the owner reviews and merges the Part 3b page PR, which completes Stage 10B. Then Stage 11.
-   - Owner check after it merges: start a game as White and one as Black at different ratings, answer the routine, Keep one move and Retry another, let Stockfish reply, Save a game with a title, reopen it from the saved list, Stop one, and leave an unsaved game to confirm it is gone. Also confirm that an engine benchmark under Admin is in place, because Guided Game needs it.
+1. Stage 10B Guided Game: the owner reviews and merges the Part 3c rework PR, which completes Stage 10B. Then Stage 11.
+   - Owner check after it merges: from a reviewed game, use "Find where theory ended", then "Play on in Guided Game"; and from "Study this variation", "Play on in Guided Game". Tick some of the checklist and play; confirm that a move without an error goes straight on to Stockfish's reply, and that an error shows the review with the coach card's Why?. Keep one error and Retry another, Save a game with a title, reopen it from the saved list, Stop one, and leave an unsaved game to confirm it is gone. Also start one game from the standard starting position as Black.
 2. After Stage 10B, Stages 11 to 13 in order.
 3. Owner checks still open from earlier stages:
    - Stage 10B Part 2, Puzzle Loop: the first start collects positions from the already analyzed games. Open Training → Thinking Practice → Puzzle Loop, check the pool sizes in the explanation panel, answer a few positions (including one with a second move), save an own comparison, open a source link, and use Try again and Next position.

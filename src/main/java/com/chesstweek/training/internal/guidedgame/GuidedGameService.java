@@ -54,13 +54,22 @@ public class GuidedGameService implements GuidedGames {
 
     @Override
     @Transactional
-    public Game start(String accountId, Side ownerSide, int rating) {
+    public Game start(String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves) {
         requireAccount(accountId);
         if (ownerSide == null || rating < MIN_RATING || rating > MAX_RATING) {
             throw new IllegalArgumentException("Side or rating is invalid");
         }
-        Phase phase = ownerSide == Side.WHITE ? Phase.OWNER_TO_MOVE : Phase.ENGINE_TO_MOVE;
-        long id = store.start(accountId, ownerSide, rating, phase, now());
+        List<String> opening = openingMoves == null ? List.of() : openingMoves;
+        ExplorerPosition start = ExplorerPosition.parse(startFen == null ? START_FEN : startFen)
+                .orElseThrow(() -> new IllegalArgumentException("Start position is invalid"));
+        ExplorerLine line = opening.size() > MAX_OPENING_PLIES ? null : ExplorerLine.play(start, opening).orElse(null);
+        if (line == null || !line.end().hasLegalMove()) {
+            throw new IllegalArgumentException("Opening moves are invalid");
+        }
+        boolean ownerToMove = line.end().whiteToMove() == (ownerSide == Side.WHITE);
+        Phase phase = ownerToMove ? Phase.OWNER_TO_MOVE : Phase.ENGINE_TO_MOVE;
+        long id = store.start(accountId, ownerSide, rating, phase, start.fen(),
+                line.steps().stream().map(ExplorerLine.Step::uci).toList(), now());
         return game(accountId, id).orElseThrow();
     }
 
@@ -92,7 +101,7 @@ public class GuidedGameService implements GuidedGames {
         if (helpLevel == null || !validResponse(response)) {
             return Outcome.INVALID;
         }
-        ExplorerPosition position = replay(moves).end();
+        ExplorerPosition position = replay(row, moves).end();
         ExplorerLine played = ExplorerLine.play(position, List.of(response.move())).orElse(null);
         if (played == null) {
             return Outcome.ILLEGAL_MOVE;
@@ -102,13 +111,21 @@ public class GuidedGameService implements GuidedGames {
         if (attempts >= MAX_ATTEMPTS || !validReview(review, position, played.end())) {
             return Outcome.INVALID;
         }
-        if (!store.movePhase(accountId, gameId, ply, Phase.OWNER_TO_MOVE, Phase.REVIEW)) {
+        // A move Stockfish finds no error in is kept at once; only an error waits for Keep or Retry.
+        boolean clean = review.label().equals("none") && review.mateEvent().equals("none");
+        if (!store.movePhase(accountId, gameId, ply, Phase.OWNER_TO_MOVE,
+                clean ? Phase.ENGINE_TO_MOVE : Phase.REVIEW)) {
             return Outcome.STALE;
         }
         Map<Step, Answer> answers = new EnumMap<>(Step.class);
         response.answers().forEach((step, answer) -> answers.put(step, new Answer(
                 answer.text() == null ? "" : answer.text().strip(), answer.notSure())));
-        store.insertAttempt(gameId, ply, (int) attempts, move, helpLevel, review, answers, now());
+        store.insertAttempt(gameId, ply, (int) attempts, move,
+                clean ? AttemptState.KEPT : AttemptState.PENDING, helpLevel, review, answers, now());
+        if (clean) {
+            store.insertMove(gameId, ply, move, true);
+            finishIfOver(row, store.moves(gameId));
+        }
         return Outcome.DONE;
     }
 
@@ -116,7 +133,8 @@ public class GuidedGameService implements GuidedGames {
     @Transactional
     public Outcome keep(String accountId, long gameId, int ply) {
         requireAccount(accountId);
-        if (store.game(accountId, gameId).isEmpty()) {
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
             return Outcome.NOT_FOUND;
         }
         if (!store.movePhase(accountId, gameId, ply, Phase.REVIEW, Phase.ENGINE_TO_MOVE)) {
@@ -125,7 +143,7 @@ public class GuidedGameService implements GuidedGames {
         String move = store.resolvePending(gameId, ply, AttemptState.KEPT)
                 .orElseThrow(() -> new IllegalStateException("A game under review has a pending move"));
         store.insertMove(gameId, ply, move, true);
-        finishIfOver(gameId);
+        finishIfOver(row, store.moves(gameId));
         return Outcome.DONE;
     }
 
@@ -157,7 +175,7 @@ public class GuidedGameService implements GuidedGames {
             return Outcome.STALE;
         }
         ExplorerLine played = move == null ? null
-                : ExplorerLine.play(replay(moves).end(), List.of(move)).orElse(null);
+                : ExplorerLine.play(replay(row, moves).end(), List.of(move)).orElse(null);
         if (played == null) {
             return Outcome.ILLEGAL_MOVE;
         }
@@ -165,7 +183,7 @@ public class GuidedGameService implements GuidedGames {
             return Outcome.STALE;
         }
         store.insertMove(gameId, ply, played.steps().getFirst().uci(), false);
-        finishIfOver(gameId);
+        finishIfOver(row, store.moves(gameId));
         return Outcome.DONE;
     }
 
@@ -211,17 +229,16 @@ public class GuidedGameService implements GuidedGames {
     }
 
     /** Ends the game when its last move ended it on the board, or when it reached the ply limit. */
-    private void finishIfOver(long gameId) {
-        List<MoveRow> moves = store.moves(gameId);
-        ChessGame game = new ChessGame();
+    private void finishIfOver(GameRow row, List<MoveRow> moves) {
+        ChessGame game = new ChessGame(row.startFen());
         for (MoveRow move : moves) {
             game.playMove(game.getMove(NotationType.UCI, move.move()));
         }
         ChessGameResult result = game.getGameResult();
         if (result != null) {
-            store.finish(gameId, result(result.chessGameResultType), ending(result));
+            store.finish(row.id(), result(result.chessGameResultType), ending(result));
         } else if (moves.size() >= MAX_PLIES) {
-            store.finish(gameId, Result.DRAW, Ending.MOVE_LIMIT);
+            store.finish(row.id(), Result.DRAW, Ending.MOVE_LIMIT);
         }
     }
 
@@ -246,7 +263,7 @@ public class GuidedGameService implements GuidedGames {
     }
 
     private static Game view(GameRow row, List<MoveRow> moves, List<AttemptRow> attempts) {
-        ExplorerLine line = replay(moves);
+        ExplorerLine line = replay(row, moves);
         List<Move> played = new ArrayList<>();
         for (int index = 0; index < moves.size(); index++) {
             MoveRow move = moves.get(index);
@@ -279,6 +296,7 @@ public class GuidedGameService implements GuidedGames {
                 row.result(),
                 row.ending(),
                 line.start().fen(),
+                row.openingPlies(),
                 line.end().fen(),
                 previous == null ? null : previous.fen(),
                 last == null ? null : last.uci(),
@@ -316,8 +334,9 @@ public class GuidedGameService implements GuidedGames {
                 .map(ExplorerLine.Step::san).toList();
     }
 
-    private static ExplorerLine replay(List<MoveRow> moves) {
-        ExplorerPosition start = ExplorerPosition.parse(START_FEN).orElseThrow();
+    private static ExplorerLine replay(GameRow row, List<MoveRow> moves) {
+        ExplorerPosition start = ExplorerPosition.parse(row.startFen())
+                .orElseThrow(() -> new IllegalStateException("Stored start position does not parse"));
         return ExplorerLine.play(start, moves.stream().map(MoveRow::move).toList())
                 .orElseThrow(() -> new IllegalStateException("Stored game does not replay"));
     }

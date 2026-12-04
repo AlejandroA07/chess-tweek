@@ -3,6 +3,8 @@ package com.chesstweek.composition.web;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -19,8 +21,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.composition.guidedgame.GuidedGamePlay;
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.shared.chess.ExplorerLine;
+import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
 import com.chesstweek.training.ThinkingPractice;
 
@@ -39,6 +44,8 @@ import static com.chesstweek.composition.web.TrainingRequests.ok;
 public final class GuidedGameController {
 
     private static final int MAX_PLY = GuidedGames.MAX_PLIES - 1;
+    private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
+    private static final String STANDARD_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GuidedGames games;
@@ -64,10 +71,13 @@ public final class GuidedGameController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @RequestBody(required = false) StartRequest body) {
         GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
+        List<String> opening = body == null || body.moves() == null ? List.of() : body.moves();
         boolean valid = side != null && body.rating() != null
-                && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
+                && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING
+                && validStart(body.startFen(), opening);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
-                account -> created(toResponse(games.start(account, side, body.rating()))));
+                account -> created(toResponse(games.start(account, side, body.rating(), body.startFen(), opening),
+                        null)));
     }
 
     @GetMapping("/games/{gameId}")
@@ -94,6 +104,22 @@ public final class GuidedGameController {
         boolean valid = gameId > 0 && validPly(ply) && helpLevel != null && response != null;
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
                 account -> played(account, gameId, play.commit(account, gameId, ply, helpLevel, response)));
+    }
+
+    /**
+     * An optional start position that parses as a legal standard position, and at most
+     * {@value GuidedGames#MAX_OPENING_PLIES} UCI moves that are legal from it and leave a move to play.
+     */
+    private static boolean validStart(String startFen, List<String> opening) {
+        if (opening.size() > GuidedGames.MAX_OPENING_PLIES
+                || opening.stream().anyMatch(move -> move == null || !UCI.matcher(move).matches())) {
+            return false;
+        }
+        Optional<ExplorerPosition> start = startFen == null
+                ? ExplorerPosition.parse(STANDARD_FEN) : ExplorerPosition.parse(startFen);
+        return start.flatMap(position -> ExplorerLine.play(position, opening))
+                .map(line -> line.end().hasLegalMove())
+                .orElse(false);
     }
 
     @PostMapping("/games/{gameId}/moves/{ply}/keep")
@@ -173,6 +199,13 @@ public final class GuidedGameController {
                 case FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
             };
         }
+        if (played.outcome() == GuidedGames.Outcome.DONE && played.finding() != null) {
+            // The finding goes back only with the move it judges, while that move is under review.
+            return games.game(account, gameId)
+                    .<ResponseEntity<?>>map(game -> ok(toResponse(game,
+                            game.phase() == GuidedGames.Phase.REVIEW ? played.finding() : null)))
+                    .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
+        }
         return outcome(account, gameId, played.outcome());
     }
 
@@ -188,7 +221,7 @@ public final class GuidedGameController {
 
     private ResponseEntity<?> current(String account, long gameId) {
         return games.game(account, gameId)
-                .<ResponseEntity<?>>map(game -> ok(toResponse(game)))
+                .<ResponseEntity<?>>map(game -> ok(toResponse(game, null)))
                 .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
     }
 
@@ -196,7 +229,7 @@ public final class GuidedGameController {
         return ply >= 0 && ply <= MAX_PLY;
     }
 
-    private static GameResponse toResponse(GuidedGames.Game game) {
+    private static GameResponse toResponse(GuidedGames.Game game, GameReviews.JudgedMove finding) {
         return new GameResponse(
                 game.id(),
                 lower(game.ownerSide()),
@@ -207,6 +240,7 @@ public final class GuidedGameController {
                 game.result() == null ? null : lower(game.result()),
                 game.ending() == null ? null : lower(game.ending()),
                 game.startFen(),
+                game.openingPlies(),
                 game.fen(),
                 game.previousFen(),
                 game.lastMove(),
@@ -216,7 +250,8 @@ public final class GuidedGameController {
                         move.ply(), move.move(), move.san(), move.byOwner(),
                         move.attempts().stream().map(GuidedGameController::attempt).toList())).toList(),
                 game.retriedHere().stream().map(GuidedGameController::attempt).toList(),
-                game.pending() == null ? null : attempt(game.pending()));
+                game.pending() == null ? null : attempt(game.pending()),
+                finding);
     }
 
     private static AttemptResponse attempt(GuidedGames.Attempt attempt) {
@@ -263,7 +298,8 @@ public final class GuidedGameController {
                 summary.savedAt().toEpochMilli());
     }
 
-    public record StartRequest(String side, Integer rating) {}
+    /** {@code startFen} is null for the standard starting position; {@code moves} are UCI, played from it. */
+    public record StartRequest(String side, Integer rating, String startFen, List<String> moves) {}
 
     public record CommitRequest(
             String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move) {}
@@ -298,6 +334,7 @@ public final class GuidedGameController {
             String result,
             String ending,
             String startFen,
+            int openingPlies,
             String fen,
             String previousFen,
             String lastMove,
@@ -305,7 +342,8 @@ public final class GuidedGameController {
             int ply,
             List<MoveResponse> moves,
             List<AttemptResponse> retriedHere,
-            AttemptResponse pending) {}
+            AttemptResponse pending,
+            GameReviews.JudgedMove finding) {}
 
     public record MoveResponse(int ply, String move, String san, boolean byOwner, List<AttemptResponse> attempts) {}
 

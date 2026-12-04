@@ -84,8 +84,15 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.pending.review.label").value("inaccuracy"))
                     .andExpect(jsonPath("$.pending.review.bestLineSan[0]").value("d4"))
                     .andExpect(jsonPath("$.pending.review.answerLineSan[0]").value("e5"))
-                    .andExpect(jsonPath("$.pending.answers.test.notSure").value(true));
+                    .andExpect(jsonPath("$.pending.answers.test.notSure").value(true))
+                    // The Game Review's finding comes back with the move under review, for its coach card.
+                    .andExpect(jsonPath("$.finding.label").value("inaccuracy"))
+                    .andExpect(jsonPath("$.finding.bestMoveSan").value("d2d4"));
             assertThat(engine.judged).containsExactly("e2e4");
+            // The finding is not stored: reading the game again does not repeat it.
+            mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
+                    .andExpect(jsonPath("$.phase").value("review"))
+                    .andExpect(jsonPath("$.finding").isEmpty());
 
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null))
                     .andExpect(status().isOk())
@@ -116,6 +123,60 @@ class GuidedGameControllerTest {
             mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error").value("guided_game_not_found"));
+        }
+    }
+
+    @Test
+    void aMoveWithoutAnErrorIsKeptAtOnceWithoutAFinding() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1500}")).andReturn());
+            engine.label = MoveJudge.Label.NONE;
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
+                    .andExpect(jsonPath("$.pending").isEmpty())
+                    .andExpect(jsonPath("$.finding").isEmpty())
+                    .andExpect(jsonPath("$.moves[0].attempts[0].state").value("kept"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.label").value("none"));
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null))
+                    .andExpect(status().isConflict());
+        }
+    }
+
+    @Test
+    void startsWhereTheoryEndedAndRefusesAnInvalidStart() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            mvc.perform(write(post(BASE + "/games"),
+                            "{\"side\":\"black\",\"rating\":1500,\"moves\":[\"e2e4\",\"c7c5\",\"g1f3\"]}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"))
+                    .andExpect(jsonPath("$.openingPlies").value(3))
+                    .andExpect(jsonPath("$.ply").value(3))
+                    .andExpect(jsonPath("$.lastMoveSan").value("Nf3"))
+                    .andExpect(jsonPath("$.moves[2].byOwner").value(false));
+            mvc.perform(write(post(BASE + "/games"),
+                            "{\"side\":\"white\",\"rating\":1500,"
+                                    + "\"startFen\":\"6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.startFen").value("6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1"))
+                    .andExpect(jsonPath("$.openingPlies").value(0))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"));
+
+            String tooMany = String.join(",", java.util.Collections.nCopies(51, "\"g1f3\",\"g8f6\",\"f3g1\",\"f6g8\""));
+            for (String body : List.of(
+                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"e2e5\"]}",
+                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"e2e4;\"]}",
+                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[null]}",
+                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"f2f3\",\"e7e5\",\"g2g4\",\"d8h4\"]}",
+                    "{\"side\":\"white\",\"rating\":1500,\"startFen\":\"8/8/8/8/8/8/8/8 w - - 0 1\"}",
+                    "{\"side\":\"white\",\"rating\":1500,\"moves\":[" + tooMany + "]}")) {
+                mvc.perform(write(post(BASE + "/games"), body))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            }
+            assertThat(engine.calls).hasValue(0);
         }
     }
 
@@ -279,7 +340,7 @@ class GuidedGameControllerTest {
     }
 
     /**
-     * Judges every move as an inaccuracy with 1. d4 as the better move, and replies with e2e4 as
+     * Judges every move as {@code label}, an inaccuracy unless set, with 1. d4 as the better move, and replies with e2e4 as
      * White or c7c5 as Black.
      */
     private static final class ScriptedEngine implements MoveJudge, EnginePlayer {
@@ -288,6 +349,7 @@ class GuidedGameControllerTest {
         final List<Integer> ratings = new ArrayList<>();
         final AtomicInteger calls = new AtomicInteger();
         MoveJudge.Status judgeStatus = MoveJudge.Status.READY;
+        MoveJudge.Label label = MoveJudge.Label.INACCURACY;
         EnginePlayer.Status playerStatus = EnginePlayer.Status.READY;
 
         @Override
@@ -300,10 +362,11 @@ class GuidedGameControllerTest {
             ExplorerPosition after = ExplorerLine.play(before, List.of(uci)).orElseThrow().end();
             String better = before.whiteToMove() ? "d2d4" : "e7e5";
             String answer = after.whiteToMove() ? "g1f3" : "e7e5";
-            var review = new GameReviews.JudgedMove(1, uci, uci, before.fen(), "opening", "quick", "inaccuracy",
+            String name = label.name().toLowerCase(java.util.Locale.ROOT);
+            var review = new GameReviews.JudgedMove(1, uci, uci, before.fen(), "opening", "quick", name,
                     "none", false, better, better, 1000, 840, 160, "none", List.of(), List.of(), List.of(), null, null);
             return new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
-                    false, MoveJudge.Label.INACCURACY, MoveJudge.MateEvent.NONE, 8.0, 1000, 840,
+                    false, label, MoveJudge.MateEvent.NONE, 8.0, 1000, 840,
                     new MoveJudge.Score(20, null), List.of(better, "a1a8"), new MoveJudge.Score(-10, null),
                     List.of(answer), MoveJudge.Ending.NONE, review));
         }

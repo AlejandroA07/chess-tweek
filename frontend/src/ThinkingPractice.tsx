@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InteractiveChessBoard } from './ChessBoard'
-import { GUIDED_GAME, GuidedGame } from './GuidedGame'
+import { GUIDED_GAME, GuidedGame, parseGuidedGameStart, type GameStart } from './GuidedGame'
 import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
 import {
@@ -45,7 +45,7 @@ export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
   | { kind: 'loop' }
-  | { kind: 'game'; gameId: number | null }
+  | { kind: 'game'; gameId: number | null; start: GameStart | null }
   | { kind: 'position'; key: string }
 
 export const THINKING_HOME = '#/training/thinking'
@@ -58,9 +58,11 @@ export function thinkingRoute(hash: string): ThinkingRoute | null {
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === PUZZLE_LOOP) return { kind: 'loop' }
-  if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
+  if (hash === GUIDED_GAME) return { kind: 'game', gameId: null, start: null }
   const saved = /^#\/training\/thinking\/game\/([1-9][0-9]{0,14})$/.exec(hash)
-  if (saved !== null) return { kind: 'game', gameId: Number(saved[1]) }
+  if (saved !== null) return { kind: 'game', gameId: Number(saved[1]), start: null }
+  const start = parseGuidedGameStart(hash)
+  if (start !== null) return { kind: 'game', gameId: null, start }
   const match = /^#\/training\/thinking\/guided\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(hash)
   return match === null || match[1].length > 64 ? null : { kind: 'position', key: match[1] }
 }
@@ -153,10 +155,11 @@ export function ThinkingPractice({
     return (
       <GuidedGame
         // A different saved game starts fresh.
-        key={route.gameId ?? 'new'}
+        key={route.gameId ?? (route.start === null ? 'new' : 'start')}
         connectionState={connectionState}
         routine={catalog.routine}
         gameId={route.gameId}
+        start={route.start}
         onSessionFailure={onSessionFailure}
       />
     )

@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { guidedGameStartHref, type GameStart } from './guidedGameRoute'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
 
 const PRACTICE = '/api/training/thinking-practice'
@@ -21,10 +22,49 @@ describe('GuidedGame', () => {
   })
 
   it('has its own routes', () => {
-    expect(thinkingRoute('#/training/thinking/game')).toEqual({ kind: 'game', gameId: null })
-    expect(thinkingRoute('#/training/thinking/game/12')).toEqual({ kind: 'game', gameId: 12 })
+    expect(thinkingRoute('#/training/thinking/game')).toEqual({ kind: 'game', gameId: null, start: null })
+    expect(thinkingRoute('#/training/thinking/game/12')).toEqual({ kind: 'game', gameId: 12, start: null })
     expect(thinkingRoute('#/training/thinking/game/0')).toBeNull()
     expect(thinkingRoute('#/training/thinking/game/x')).toBeNull()
+    // A start screen preset to where theory ended.
+    const href = guidedGameStartHref({ position: { from: null, moves: ['e2e4', 'c7c5'] }, side: 'white' })
+    expect(href).toBe('#/training/thinking/game/start/line/e2e4,c7c5/as/white')
+    expect(thinkingRoute(href)).toEqual({
+      kind: 'game', gameId: null, start: { position: { from: null, moves: ['e2e4', 'c7c5'] }, side: 'white' },
+    })
+    const fromFen = guidedGameStartHref({ position: { from: AFTER_E4, moves: [] }, side: 'black' })
+    expect(thinkingRoute(fromFen)).toEqual({
+      kind: 'game', gameId: null, start: { position: { from: AFTER_E4, moves: [] }, side: 'black' },
+    })
+    expect(thinkingRoute('#/training/thinking/game/start/line/e2e4')).toBeNull()
+    expect(thinkingRoute('#/training/thinking/game/start/line/e2e9/as/white')).toBeNull()
+    expect(thinkingRoute('#/training/thinking/game/start/from/not-a-fen/as/white')).toBeNull()
+  })
+
+  it('starts from where theory ended, or from the standard position instead', async () => {
+    const requests = stub((method, url) => method === 'POST' && url === GAMES ? json(game(), 201) : undefined)
+    const first = renderGame(null, { position: { from: null, moves: ['e2e4', 'c7c5', 'g1f3'] }, side: 'black' })
+
+    expect(await screen.findByLabelText('This position, after 3 opening moves; Black to move')).toBeChecked()
+    expect(screen.getByLabelText('Black')).toBeChecked()
+    expect(screen.getByRole('img', { name: /The start position, Black to move/ })).toBeInTheDocument()
+    await clickStart()
+    await waitFor(() => expect(requests).toContain(
+      `POST ${GAMES} {"side":"black","rating":1500,"moves":["e2e4","c7c5","g1f3"]}`))
+    first.unmount()
+
+    requests.length = 0
+    renderGame(null, { position: { from: null, moves: ['e2e4'] }, side: 'black' })
+    fireEvent.click(await screen.findByLabelText('The standard starting position'))
+    await clickStart()
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1500}`))
+  })
+
+  it('says how to start where theory ended when no position is given', async () => {
+    stub(() => undefined)
+    renderGame()
+    expect(await screen.findByText(/To start where theory ended, open one of your reviewed games/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('The standard starting position')).not.toBeInTheDocument()
   })
 
   it('starts a game with the chosen side and a checked rating, and lists saved games', async () => {
@@ -56,12 +96,12 @@ describe('GuidedGame', () => {
     expect(window.localStorage.length).toBe(0)
   })
 
-  it('plays a move through the routine, the review, Keep, and Stockfish’s reply', async () => {
+  it('plays a move with the checklist, explains an error, and goes on after Keep', async () => {
     let state = game()
     const requests = stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json(state, 201)
       if (url === `${GAMES}/1/moves/0`) {
-        state = game({ phase: 'review', pending: attempt('pending') })
+        state = game({ phase: 'review', pending: attempt('pending'), finding: finding() })
         return json(state)
       }
       if (url === `${GAMES}/1/moves/0/keep`) {
@@ -79,48 +119,103 @@ describe('GuidedGame', () => {
     renderGame()
 
     await clickStart()
-    expect(await screen.findByRole('heading', { name: 'Read' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your move' })).toBeInTheDocument()
     expect(screen.getByText('Starting position')).toBeInTheDocument()
-    // Before White's first move there is no opponent move, so Read asks about the start.
-    expect(screen.getByText('This is the starting position: no move has been played yet.')).toBeInTheDocument()
-    expect(screen.queryByText('What changed after the move?')).not.toBeInTheDocument()
+    // Before the first move there is no opponent move, so the Read item asks about the start.
+    expect(screen.getByText('This is the starting position: what does each side want first?')).toBeInTheDocument()
+    expect(screen.queryByText('What changed?')).not.toBeInTheDocument()
+    // Nothing is written: no reasoning field, no step-by-step questions.
+    expect(screen.queryByLabelText('Your reasoning')).not.toBeInTheDocument()
     expect(screen.getByText('Unless you save it, the game is discarded when you leave this page.')).toBeInTheDocument()
 
-    await answerRoutine(['e2, white pawn', 'e4, empty'])
-    // A game move is required: Not sure of a move is not offered.
-    expect(screen.queryByLabelText('Not sure of a move')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Commit answer' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Read:/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Verify:/ }))
+    // The move is played as soon as it is made on the board.
+    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
 
     expect(await screen.findByRole('heading', { name: 'Stockfish’s review' })).toBeInTheDocument()
-    expect(screen.getByText('e4 is an inaccuracy: your expected score fell by 8.0 percentage points.'))
-      .toBeInTheDocument()
-    expect(screen.getByText('1. d4 d5')).toBeInTheDocument()
-    expect(screen.getByText('1... e5 2. Nf3')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Your move on the board, with Stockfish's line after it/)).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('Stockfish’s preferred line'))
-    expect(screen.getByLabelText(/Stockfish's preferred line on the board/)).toBeInTheDocument()
     const commit = requests.find((request) => request.startsWith(`POST ${GAMES}/1/moves/0 `))!
     expect(JSON.parse(commit.slice(commit.indexOf('{')))).toEqual({
-      helpLevel: 'full',
+      helpLevel: 'cues',
       answers: {
-        read: { text: 'Nothing changed yet.' },
-        choose: { text: 'Take the centre.' },
+        read: { text: 'Checked' },
+        choose: { text: '', notSure: true },
         test: { text: '', notSure: true },
-        verify: { text: 'e4 is safe.' },
+        verify: { text: 'Checked' },
       },
       move: 'e2e4',
     })
+    expect(screen.getByText('e4 is an inaccuracy: your expected score fell by 8.0 percentage points.'))
+      .toBeInTheDocument()
+    expect(screen.getByText('1. d4')).toBeInTheDocument()
+    expect(screen.getByText('1. d4 d5')).toBeInTheDocument()
+    expect(screen.getByText('1... e5 2. Nf3')).toBeInTheDocument()
+    expect(screen.getByText('Before this move, you ticked Read.')).toBeInTheDocument()
+    // The Game Review's coach card says why.
+    const coach = screen.getByRole('region', { name: 'Coach' })
+    expect(within(coach).getByText(/1\. e4 lowered your expected score/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Your move on the board, with Stockfish's line after it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Stockfish’s better move and its line'))
+    expect(screen.getByLabelText(/Stockfish's preferred line on the board/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep my move' }))
-    // The step heading (level 3), not the review's list of answers, takes focus for the next move.
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Read', level: 3 })).toHaveFocus())
-    // From the second move on, Read asks about the opponent's move again.
-    expect(screen.getByText('What changed after the move?')).toBeInTheDocument()
-    expect(requests).toContain(`POST ${GAMES}/1/replies/1`)
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1`))
+    expect(await screen.findByRole('heading', { name: 'Your move' })).toBeInTheDocument()
+    // From the second move on, Read asks about the opponent's move, and the checklist starts empty.
+    expect(screen.getByText('What changed?')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /^Read:/ })).not.toBeChecked()
     expect(requests.filter((request) => request === `POST ${GAMES}/1/replies/1`)).toHaveLength(1)
     expect(screen.getByText('1... e5')).toBeInTheDocument()
-    expect(screen.getByText(/1\. e4/)).toBeInTheDocument()
-    expect(screen.getByText(/inaccuracy/, { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText(/1\. e4/, { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Your last move')).toBeInTheDocument()
+  })
+
+  it('goes straight on to Stockfish after a move without an error', async () => {
+    const clean = { ...attempt('kept'), review: { ...attempt('kept').review, label: 'none', lossPercentagePoints: 0 } }
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) {
+        return json(game({ phase: 'engine_to_move', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4',
+          lastMoveSan: 'e4', moves: [move(0, 'e2e4', 'e4', true, [clean])] }))
+      }
+      if (url === `${GAMES}/1/replies/1`) {
+        return json(game({ fen: AFTER_E5, ply: 2, previousFen: AFTER_E4, lastMove: 'e7e5', lastMoveSan: 'e5',
+          moves: [move(0, 'e2e4', 'e4', true, [clean]), move(1, 'e7e5', 'e5', false, [])] }))
+      }
+      return undefined
+    })
+    renderGame()
+
+    await clickStart()
+    await screen.findByRole('heading', { name: 'Your move' })
+    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
+
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1`))
+    expect(await screen.findByText('1... e5', { selector: 'dd' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Stockfish’s review' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Keep my move' })).not.toBeInTheDocument()
+    expect(screen.getByText('no error', { exact: false, selector: 'dd' })).toBeInTheDocument()
+  })
+
+  it('keeps the checklist and takes the move back when it cannot be checked', async () => {
+    stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json({ error: 'engine_busy' }, 503)
+      return undefined
+    })
+    renderGame()
+
+    await clickStart()
+    await screen.findByRole('heading', { name: 'Your move' })
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Test:/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
+    expect(screen.getByRole('checkbox', { name: /^Test:/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'e2, white pawn' })).toBeInTheDocument()
   })
 
   it('hides the review of a retried move until the next move is committed', async () => {
@@ -136,7 +231,7 @@ describe('GuidedGame', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry from before it' }))
 
     expect(await screen.findByText(/You are trying this move again\. Before, you played/)).toBeInTheDocument()
-    expect(screen.getByText(/review of it appears again after you commit this move/)).toBeInTheDocument()
+    expect(screen.getByText(/review of it appears again after your next move here/)).toBeInTheDocument()
     expect(screen.queryByText(/inaccuracy/)).not.toBeInTheDocument()
     expect(screen.queryByText('1. d4 d5')).not.toBeInTheDocument()
   })
@@ -159,7 +254,7 @@ describe('GuidedGame', () => {
     busy = false
     fireEvent.click(screen.getByRole('button', { name: 'Ask Stockfish again' }))
 
-    expect(await screen.findByRole('heading', { name: 'Read' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your move' })).toBeInTheDocument()
     expect(screen.getByText('1. e4', { selector: 'dd' })).toBeInTheDocument()
     expect(requests.filter((request) => request === `POST ${GAMES}/1/replies/0`)).toHaveLength(2)
   })
@@ -177,7 +272,7 @@ describe('GuidedGame', () => {
     })
     const first = renderGame()
     await clickStart()
-    await screen.findByRole('heading', { name: 'Read' })
+    await screen.findByRole('heading', { name: 'Your move' })
     // Leaving with an unsaved, unfinished game asks for confirmation first.
     const leaving = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(leaving)
@@ -239,14 +334,14 @@ describe('GuidedGame', () => {
 
   it('asks for a connection and hands a lost session to the shell', async () => {
     stub(() => undefined)
-    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
+    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null, start: null }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Guided Game')
     expect(screen.getByRole('status')).toHaveTextContent('Nothing is played online')
 
     vi.unstubAllGlobals()
     stub((method, url) => url === GAMES ? json({ error: 'not_connected' }, 401) : undefined)
     const onSessionFailure = vi.fn()
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId: null }} onSessionFailure={onSessionFailure} />)
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId: null, start: null }} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })
@@ -258,24 +353,8 @@ async function clickStart() {
   fireEvent.click(start)
 }
 
-function renderGame(gameId: number | null = null) {
-  return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
-}
-
-/** Answers Read, Choose, Test (Not sure), and Verify, playing the move on Choose. */
-async function answerRoutine(move: [string, string]) {
-  fireEvent.change(await screen.findByLabelText('Your reasoning'), { target: { value: 'Nothing changed yet.' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  await screen.findByRole('heading', { name: 'Choose' })
-  fireEvent.change(screen.getByLabelText('Your reasoning'), { target: { value: 'Take the centre.' } })
-  fireEvent.click(screen.getByRole('button', { name: move[0] }))
-  fireEvent.click(screen.getByRole('button', { name: move[1] }))
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  await screen.findByRole('heading', { name: 'Test' })
-  fireEvent.click(screen.getByLabelText('Not sure'))
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  await screen.findByRole('heading', { name: 'Verify' })
-  fireEvent.change(screen.getByLabelText('Your reasoning'), { target: { value: 'e4 is safe.' } })
+function renderGame(gameId: number | null = null, start: GameStart | null = null) {
+  return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId, start }} onSessionFailure={vi.fn()} />)
 }
 
 function stub(handler: Handler, savedGames: unknown[] = []) {
@@ -307,6 +386,7 @@ function game(overrides: object = {}) {
     result: null,
     ending: null,
     startFen: START,
+    openingPlies: 0,
     fen: START,
     previousFen: null,
     lastMove: null,
@@ -315,6 +395,7 @@ function game(overrides: object = {}) {
     moves: [],
     retriedHere: [],
     pending: null,
+    finding: null,
     ...overrides,
   }
 }
@@ -340,6 +421,18 @@ function attempt(state: 'pending' | 'kept' | 'retried') {
       answerLine: ['e7e5', 'g1f3'],
       answerLineSan: ['e5', 'Nf3'],
     },
+  }
+}
+
+/** The Game Review's finding for 1. e4, as the server sends it with the move under review. */
+function finding() {
+  return {
+    ply: 1, san: 'e4', uci: 'e2e4', fenBefore: START, phase: 'opening', pass: 'quick', label: 'inaccuracy',
+    mateEvent: 'none', playedBest: false, bestMove: 'd2d4', bestMoveSan: 'd4', expectedBefore: 1000, expectedAfter: 840,
+    loss: 160, afterTerminal: 'none',
+    before: [{ move: 'd2d4', moveSan: 'd4', cp: 20, mate: null, win: 100, draw: 800, loss: 100,
+      pv: ['d2d4', 'd7d5'], pvSan: ['d4', 'd5'] }],
+    after: [], tactics: [], positional: null, onlyMove: null,
   }
 }
 

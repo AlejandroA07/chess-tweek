@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { gameReviewHref } from './gameRef'
 import styles from './Openings.module.css'
-import { StudySourcesPanel } from './OpeningStudySources'
 import {
   explorerHref,
   ExplorerRequestError,
@@ -37,13 +36,11 @@ import {
 } from './openingExplorer'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
-type Props = { explore: ExplorerRoute | null; onSessionFailure: (failure: SessionFailure) => void }
+type Props = { explore: ExplorerRoute; onSessionFailure: (failure: SessionFailure) => void }
 
-/** The Openings destination: a home page with the noted positions, and the explorer board. */
+/** The opening explorer board at one position. */
 export function Openings({ explore, onSessionFailure }: Props) {
-  return explore === null
-    ? <OpeningsHome onSessionFailure={onSessionFailure} />
-    : <Explorer key={explorerHref(explore)} route={explore} onSessionFailure={onSessionFailure} />
+  return <Explorer key={explorerHref(explore)} route={explore} onSessionFailure={onSessionFailure} />
 }
 
 const DEFAULT_SPEEDS: Speed[] = ['rapid']
@@ -76,7 +73,8 @@ function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure
   return failure
 }
 
-function OpeningsHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
+/** My Openings: the positions with notes, starter notes grouped by opening, then the owner's other notes. */
+export function OpeningNotes({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -92,15 +90,9 @@ function OpeningsHome({ onSessionFailure }: { onSessionFailure: (failure: Sessio
   const others = entries?.filter((entry) => entry.opening === null) ?? []
 
   return <div className={styles.page}>
-    <section className={styles.intro} aria-labelledby="openings-title">
-      <p className={styles.eyebrow}>Opening explorer</p>
-      <h2 id="openings-title">Explore openings</h2>
-      <p>See what masters, Lichess players, and you have played from any position, and keep notes on the plans behind your openings.</p>
-      <a className={styles.primaryLink} href={explorerHref({ from: null, moves: [] })}>Open the explorer</a>
-    </section>
-    <section className={styles.panel} aria-labelledby="notes-title">
-      <h2 id="notes-title">Positions with notes</h2>
-      <p className={styles.muted}>Starter notes for the London System and the Caro-Kann Defense come with Chess Tweek. You can edit, hide, or restore them, and add your own notes to any position.</p>
+    <section className={styles.panel} aria-label="Positions with notes">
+      {entries !== null && entries.length === 0 &&
+        <p className={styles.muted}>No notes yet. Open a position in the <a href={explorerHref({ from: null, moves: [] })}>Explorer</a> and write one.</p>}
       {failed && <p role="alert">The notes could not be loaded. Reload the page to try again.</p>}
       {entries === null && !failed && <p role="status">Loading notes…</p>}
       {openings.map((opening) => <div key={opening} className={styles.noteGroup}>
@@ -115,7 +107,6 @@ function OpeningsHome({ onSessionFailure }: { onSessionFailure: (failure: Sessio
         <ul className={styles.noteList}>{others.map((entry) => <NoteLink key={entry.fen} entry={entry} />)}</ul>
       </div>}
     </section>
-    <StudySourcesPanel onSessionFailure={onSessionFailure} />
   </div>
 }
 

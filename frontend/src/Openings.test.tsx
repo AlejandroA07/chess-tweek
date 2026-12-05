@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Openings } from './Openings'
+import { OpeningNotes, Openings } from './Openings'
 import { explorerHref, parseExplorerRoute, START_FEN } from './openingExplorer'
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
@@ -69,7 +69,7 @@ describe('Openings', () => {
     expect(parseExplorerRoute('#/openings/explore/from/%E0%A4%A')).toBeNull()
   })
 
-  it('lists starter and owner notes on the home page and links to their positions', async () => {
+  it('lists starter and owner notes on My Openings and links to their positions', async () => {
     stub((url) => url === '/api/explorer/notes/index' ? response({ entries: [
       { source: 'starter', opening: 'London System', title: 'The London setup', moves: ['d4', 'd5', 'Bf4'],
         uciMoves: ['d2d4', 'd7d5', 'c1f4'], fen: START_FEN, excerpt: 'White builds the same structure.' },
@@ -77,15 +77,23 @@ describe('Openings', () => {
         uciMoves: ['e2e4', 'c7c6', 'd2d4', 'd7d5', 'e4e5'], fen: START_FEN, excerpt: 'My plan.' },
       { source: 'owner', opening: null, title: null, moves: [], uciMoves: [], fen: AFTER_E4, excerpt: 'Sicilian thoughts.' },
     ] }) : undefined)
-    render(<Openings explore={null} onSessionFailure={vi.fn()} />)
+    render(<OpeningNotes onSessionFailure={vi.fn()} />)
 
-    expect(screen.getByRole('link', { name: 'Open the explorer' })).toHaveAttribute('href', '#/openings/explore')
+    // The page title names it: no eyebrow, heading, or introduction above the notes.
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
     const london = await screen.findByRole('link', { name: 'The London setup' })
     expect(london).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
     expect(screen.getByText('1. d4 d5 2. Bf4')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your other notes' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Your note' })).toHaveAttribute('href', explorerHref({ from: AFTER_E4, moves: [] }))
     expect(screen.getAllByText('Your note')).toHaveLength(3)
+  })
+
+  it('says how to write a first note when My Openings is empty', async () => {
+    stub((url) => url === '/api/explorer/notes/index' ? response({ entries: [] }) : undefined)
+    render(<OpeningNotes onSessionFailure={vi.fn()} />)
+    expect(await screen.findByText(/No notes yet\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Explorer' })).toHaveAttribute('href', '#/openings/explore')
   })
 
   it('shows Masters statistics, the line, and the starter note, and plays a move from the table', async () => {

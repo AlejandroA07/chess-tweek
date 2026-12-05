@@ -1,4 +1,4 @@
-/* A dashboard: full rows of cards, two across (three across for six cards on wide windows; one
+/* A dashboard: full rows of cards, two across (three across for three or six cards on wide windows; one
    column on narrow windows), as tall as their content. Padding, spacing, and type grow with the window, so the cards fill a large display
    without stretching into empty space. Each card spans four shared rows (title, description,
    status, action), so the cards in a row are the same height and their parts line up. */

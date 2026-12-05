@@ -25,6 +25,8 @@ export type CatalogGame = {
     label: string
   }
   opening: { eco: string; name: string | null } | null
+  /** Full moves played; a final move without a reply counts as one. */
+  moves: number
   analysis: {
     eligible: boolean
     status: 'not_analyzed' | 'analyzed' | 'unsupported_variant'
@@ -207,6 +209,7 @@ export function parseGame(value: unknown): CatalogGame {
     !isNullableInteger(value.timeControl.daysPerTurn, 1, 30) ||
     !isBoundedText(value.timeControl.label, 32) ||
     !isOpening(value.opening) ||
+    !isSafeInteger(value.moves, 0, 10_000) ||
     !isRecord(value.analysis) ||
     typeof value.analysis.eligible !== 'boolean' ||
     !isOneOf(value.analysis.status, ['not_analyzed', 'analyzed', 'unsupported_variant']) ||

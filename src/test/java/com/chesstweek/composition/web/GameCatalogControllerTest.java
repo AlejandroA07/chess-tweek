@@ -31,6 +31,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class GameCatalogControllerTest {
 
+    @Test
+    void countsFullMovesWithAnUnansweredLastMoveAsAMove() {
+        assertThat(GameCatalogController.moveCount("")).isZero();
+        assertThat(GameCatalogController.moveCount("e4")).isEqualTo(1);
+        assertThat(GameCatalogController.moveCount("e4 e5 Nf3")).isEqualTo(2);
+        assertThat(GameCatalogController.moveCount(" e4  e5 Nf3 Nc6 ")).isEqualTo(2);
+    }
+
     private static final GameAnalysisSummaries NO_ANALYSES = (accountId, gameIds) -> java.util.Map.of();
 
     @Test
@@ -102,6 +110,7 @@ class GameCatalogControllerTest {
                 .andExpect(jsonPath("$.games[0].speed").value("blitz"))
                 .andExpect(jsonPath("$.games[0].timeControl.label").value("5+3"))
                 .andExpect(jsonPath("$.games[0].opening.eco").value("C20"))
+                .andExpect(jsonPath("$.games[0].moves").value(4))
                 .andExpect(jsonPath("$.games[0].analysis.status").value("not_analyzed"))
                 .andExpect(content().string(not(containsString("e4 e5"))))
                 .andExpect(content().string(not(containsString("private_token"))));

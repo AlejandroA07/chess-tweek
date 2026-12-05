@@ -430,6 +430,7 @@ function card(id: string, opponentName: string, analyzed: boolean) {
     variant: 'standard',
     timeControl: { initialSeconds: 300, incrementSeconds: 3, daysPerTurn: null, label: '5+3' },
     opening: { eco: 'C20', name: "King's Pawn Game" },
+    moves: 34,
     analysis: analyzed
       ? {
           eligible: true,

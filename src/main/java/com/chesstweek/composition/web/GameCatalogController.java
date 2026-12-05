@@ -233,7 +233,15 @@ public final class GameCatalogController {
                 game.variant().value(),
                 timeControl(game.timeControl()),
                 opening(game.opening()),
+                moveCount(game.movesSan()),
                 analysis(game, summary));
+    }
+
+    /** Full moves played: a game of 2n - 1 or 2n half-moves has n moves. */
+    static int moveCount(String movesSan) {
+        String trimmed = movesSan.strip();
+        int plies = trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
+        return (plies + 1) / 2;
     }
 
     private static AnalysisResponse analysis(
@@ -331,6 +339,7 @@ public final class GameCatalogController {
             String variant,
             TimeControlResponse timeControl,
             OpeningResponse opening,
+            int moves,
             AnalysisResponse analysis) {}
 
     public record OpponentResponse(

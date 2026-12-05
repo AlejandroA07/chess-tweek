@@ -714,13 +714,17 @@ function GameCard({
           {favorite !== null && <FavoriteStar favorite={favorite} opponent={game.opponent.name} busy={starring} onToggle={onFavorite} />}
         </span>
       </div>
-      <h3>{opponentName}</h3>
+      <h3>{opening}</h3>
+      <p className={styles.opponent}>vs {opponentName}</p>
       <p className={styles.rating}>
         {formatOpponent(game)} · You {formatRating(game.ownerRating)}
         {formatRatingChange(game.ownerRatingChange)}
       </p>
-      <p className={styles.opening}>{opening}</p>
       <dl className={styles.details}>
+        <div>
+          <dt>Moves</dt>
+          <dd>{game.moves}</dd>
+        </div>
         <div>
           <dt>Color</dt>
           <dd>{titleCase(game.ownerColor)}</dd>

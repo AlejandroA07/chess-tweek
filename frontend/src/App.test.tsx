@@ -185,6 +185,7 @@ describe('App', () => {
                   label: '5+3',
                 },
                 opening: { eco: 'C20', name: "King's Pawn Game" },
+                moves: 34,
                 analysis: { eligible: true, status: 'not_analyzed', myMoves: null, opponentMoves: null },
               },
               {
@@ -212,6 +213,7 @@ describe('App', () => {
                   label: '10+5',
                 },
                 opening: null,
+                moves: 34,
                 analysis: { eligible: false, status: 'unsupported_variant', myMoves: null, opponentMoves: null },
               },
             ],
@@ -229,9 +231,10 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Stored games' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Get Chess.com Games' })).toBeInTheDocument()
     const botCard = screen.getByRole('article', { name: 'Win against StudyBot' })
-    expect(within(botCard).getByText('BOT StudyBot')).toBeInTheDocument()
+    expect(within(botCard).getByRole('heading', { name: "C20 · King's Pawn Game" })).toBeInTheDocument()
+    expect(within(botCard).getByText('vs BOT StudyBot')).toBeInTheDocument()
     expect(within(botCard).getByText('1,750 · You 1,800 (+8)')).toBeInTheDocument()
-    expect(within(botCard).getByText("C20 · King's Pawn Game")).toBeInTheDocument()
+    expect(within(botCard).getByText('Moves').nextElementSibling).toHaveTextContent('34')
     expect(within(botCard).getByText('5+3 Blitz')).toBeInTheDocument()
     expect(within(botCard).getByText('My moves · Not analyzed')).toBeInTheDocument()
     expect(within(botCard).getByText('Opponent moves · Not analyzed')).toBeInTheDocument()
@@ -239,7 +242,8 @@ describe('App', () => {
     const variantCard = screen.getByRole('article', {
       name: 'Loss against VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow',
     })
-    expect(within(variantCard).getByText('VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow'))
+    expect(within(variantCard).getByRole('heading', { name: 'Opening unavailable' })).toBeInTheDocument()
+    expect(within(variantCard).getByText('vs VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow'))
       .toBeInTheDocument()
     expect(within(variantCard).getByText('1,810 · You 1,792')).toBeInTheDocument()
     expect(screen.getByText('Catalog only — analysis unavailable')).toBeInTheDocument()
@@ -1116,6 +1120,7 @@ function catalogCard(id: string, opponentName: string, playedAt: string) {
       label: '5+3',
     },
     opening: { eco: 'C20', name: "King's Pawn Game" },
+    moves: 34,
     analysis: { eligible: true, status: 'not_analyzed', myMoves: null, opponentMoves: null },
   }
 }

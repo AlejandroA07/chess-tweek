@@ -10,20 +10,6 @@
   outline-offset: 2px;
 }
 
-.heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: clamp(var(--space-4), 4vw, var(--space-5));
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-
-.eyebrow,
-.heading h2,
-.heading > p:last-child,
 .count,
 .gameCard h3,
 .gameCard p,
@@ -65,52 +51,6 @@
   color: var(--color-error);
   font-size: 0.8125rem;
   font-weight: 700;
-}
-
-.eyebrow {
-  color: var(--color-primary);
-  font-family: var(--font-technical);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.heading h2 {
-  margin-top: var(--space-2);
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
-  font-weight: 600;
-}
-
-.heading > div > p:last-child {
-  margin-top: var(--space-2);
-  color: var(--color-text-muted);
-}
-
-.headingActions {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.heading button {
-  flex: 0 0 auto;
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-control);
-  color: var(--color-surface);
-  background: var(--color-primary);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.heading button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .count {
@@ -192,32 +132,15 @@
   font-size: 0.8125rem;
 }
 
-/* In the filter footer: the buttons with their explanation under them, at the right. */
 .selectionActions {
   display: grid;
-  justify-items: end;
-  gap: var(--space-2);
-  margin-left: auto;
-  text-align: right;
+  gap: var(--space-3);
 }
 
 .selectionActions > div {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--space-3);
-}
-
-@media (max-width: 767px) {
-  .selectionActions {
-    justify-items: start;
-    margin-left: 0;
-    text-align: left;
-  }
-
-  .selectionActions > div {
-    justify-content: flex-start;
-  }
 }
 
 .selectionActions button {
@@ -451,15 +374,6 @@
 }
 
 @media (max-width: 639px) {
-  .heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .headingActions {
-    flex-direction: column;
-  }
-
   .gameGrid,
   .loadingGrid {
     grid-template-columns: 1fr;

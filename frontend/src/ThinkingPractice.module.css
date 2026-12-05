@@ -13,9 +13,7 @@
   letter-spacing: 0.05em;
 }
 
-.hero,
 .panel,
-.modeCard,
 .themeCard,
 .notice,
 .attribution,
@@ -25,12 +23,10 @@
   background: var(--color-surface);
 }
 
-.hero,
 .positionHeader {
   padding: var(--space-5);
 }
 
-.hero h2,
 .positionHeader h2,
 .panel > h2 {
   margin: 0;
@@ -40,7 +36,6 @@
   line-height: 1.25;
 }
 
-.hero p,
 .panel p {
   max-width: 46rem;
   color: var(--color-text-muted);
@@ -55,7 +50,6 @@
 }
 
 .panel h3,
-.modeCard h3,
 .themeCard h3 {
   margin: 0;
   font-family: var(--font-display);
@@ -188,7 +182,6 @@
   color: var(--color-text-muted);
 }
 
-.modeGrid,
 .themeGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
@@ -203,7 +196,6 @@
   grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
 }
 
-.modeCard,
 .themeCard {
   display: grid;
   align-content: start;
@@ -212,21 +204,9 @@
   border-top: 3px solid var(--color-primary);
 }
 
-.modeCard p,
 .themeCard p {
   margin: 0;
   color: var(--color-text-muted);
-}
-
-.modeCard a,
-.planned {
-  justify-self: start;
-}
-
-.planned {
-  color: var(--color-text-muted);
-  font: 600 0.75rem / 1rem var(--font-technical);
-  letter-spacing: 0.05em;
 }
 
 .positionList {
@@ -617,7 +597,6 @@
     grid-template-columns: 1fr;
   }
 
-  .hero,
   .positionHeader {
     padding: var(--space-4);
   }

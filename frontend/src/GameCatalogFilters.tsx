@@ -1,14 +1,16 @@
 import { useId, type ReactNode } from 'react'
 import styles from './GameCatalogFilters.module.css'
-import { activeFilterCount, type CatalogFilters } from './gameCatalog'
+import { activeFilterCount, EMPTY_CATALOG_FILTERS, type CatalogFilters } from './gameCatalog'
 
 /**
- * The Games filters, as one panel: a row of compact choices (site, result, color, speed), the
- * Analyzed only toggle, More filters, and the order; the other fields under More filters; and a
- * footer with the filter status and the selection tools the library passes in as children.
+ * The Games filters: a Filter button that shows the fields, an Analyzed only toggle beside it,
+ * and, under the fields, the selection tools the library passes in as children. A list's own
+ * condition (its site, or analyzed games) is its baseline: its field is hidden, and it is not
+ * counted as a filter that is on.
  */
 export function GameCatalogFilters({
   filters,
+  baseline = EMPTY_CATALOG_FILTERS,
   open,
   onOpenChange,
   onChange,
@@ -16,16 +18,20 @@ export function GameCatalogFilters({
   children,
 }: {
   filters: CatalogFilters
-  /** Whether More filters is open; the library keeps it so a reload does not close it. */
+  /** The list's own condition, which these filters cannot change. */
+  baseline?: CatalogFilters
+  /** Whether the fields are shown; the library keeps it so a reload does not close them. */
   open: boolean
   onOpenChange: (open: boolean) => void
   onChange: (filters: CatalogFilters) => void
   onClear: () => void
-  /** Selection tools, shown in the footer; the library passes them only when they apply. */
+  /** Selection tools, shown under the fields; the library passes them only when they apply. */
   children?: ReactNode
 }) {
-  const moreId = useId()
-  const count = activeFilterCount(filters)
+  const fieldsId = useId()
+  const count = activeFilterCount(filters) - activeFilterCount(baseline)
+  const siteFixed = baseline.source !== ''
+  const analysisFixed = baseline.analysis !== ''
   const clearable = count > 0 || filters.sort !== 'newest'
   const analyzedOnly = filters.analysis === 'analyzed'
   const update = <Key extends keyof CatalogFilters>(key: Key, value: CatalogFilters[Key]) => {
@@ -34,189 +40,177 @@ export function GameCatalogFilters({
 
   return (
     <section className={styles.filters} aria-label="Game filters">
-      <div className={styles.quick}>
-        <QuickSelect
-          label="Site"
-          value={filters.source}
-          options={[['', 'All sites'], ['lichess', 'Lichess'], ['chesscom', 'Chess.com']]}
-          onChange={(value) => update('source', value as CatalogFilters['source'])}
-        />
-        <QuickSelect
-          label="Result"
-          value={filters.result}
-          options={[['', 'All results'], ['win', 'Wins'], ['loss', 'Losses'], ['draw', 'Draws']]}
-          onChange={(value) => update('result', value as CatalogFilters['result'])}
-        />
-        <QuickSelect
-          label="Color"
-          value={filters.color}
-          options={[['', 'All colors'], ['white', 'White'], ['black', 'Black']]}
-          onChange={(value) => update('color', value as CatalogFilters['color'])}
-        />
-        <QuickSelect
-          label="Speed"
-          wide
-          value={filters.speed}
-          options={[
-            ['', 'All speeds'],
-            ['ultraBullet', 'UltraBullet'],
-            ['bullet', 'Bullet'],
-            ['blitz', 'Blitz'],
-            ['rapid', 'Rapid'],
-            ['classical', 'Classical'],
-            ['correspondence', 'Correspondence (Daily on Chess.com)'],
-          ]}
-          onChange={(value) => update('speed', value as CatalogFilters['speed'])}
-        />
-
+      <div className={styles.bar}>
         <button
           type="button"
-          className={styles.toggle}
-          aria-pressed={analyzedOnly}
-          onClick={() => update('analysis', analyzedOnly ? '' : 'analyzed')}
-        >
-          Analyzed only
-        </button>
-
-        <button
-          type="button"
-          className={styles.more}
+          className={styles.filterButton}
           aria-expanded={open}
-          aria-controls={moreId}
+          aria-controls={fieldsId}
           onClick={() => onOpenChange(!open)}
         >
-          <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />
-          </svg>
-          More filters
+          <span>Filter</span>
+          {count > 0 && <>{' '}<span className={styles.count}>{count} on</span></>}
         </button>
-
-        <label className={`${styles.pill} ${styles.sortPill}`}>
-          <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4" />
-          </svg>
-          <span>Sort games</span>
-          <select
-            value={filters.sort}
-            onChange={(event) => update('sort', event.target.value as CatalogFilters['sort'])}
+        {!analysisFixed && (
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-pressed={analyzedOnly}
+            onClick={() => update('analysis', analyzedOnly ? '' : 'analyzed')}
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </label>
+            Analyzed only
+          </button>
+        )}
+        {clearable && (
+          <button type="button" className={styles.clear} onClick={onClear}>Clear filters</button>
+        )}
+        {/* Says how many filters are on when that changes, for assistive technology. */}
+        <span className={styles.visuallyHidden} role="status">
+          {count === 0 ? 'No filters on' : `${count} ${count === 1 ? 'filter' : 'filters'} on`}
+        </span>
       </div>
 
-      {open && (
-        <div id={moreId} className={styles.moreFields}>
-          <label>
-            <span>Analysis</span>
-            <select
-              value={filters.analysis === 'eligible' ? '' : filters.analysis}
-              onChange={(event) => update(
-                'analysis', event.target.value as CatalogFilters['analysis'],
+      {(open || children) && (
+        <div className={styles.panel}>
+          {open && (
+            <div id={fieldsId} className={styles.fields}>
+              {!siteFixed && (
+                <label>
+                  <span>Site</span>
+                  <select
+                    value={filters.source}
+                    onChange={(event) => update('source', event.target.value as CatalogFilters['source'])}
+                  >
+                    <option value="">All sites</option>
+                    <option value="lichess">Lichess</option>
+                    <option value="chesscom">Chess.com</option>
+                  </select>
+                </label>
               )}
-            >
-              <option value="">All games</option>
-              <option value="analyzed">Analyzed</option>
-              <option value="not_analyzed">Not analyzed yet</option>
-            </select>
-          </label>
 
-          <label>
-            <span>Opponent type</span>
-            <select
-              value={filters.opponent}
-              onChange={(event) => update(
-                'opponent', event.target.value as CatalogFilters['opponent'],
+              <label>
+                <span>Result</span>
+                <select
+                  value={filters.result}
+                  onChange={(event) => update('result', event.target.value as CatalogFilters['result'])}
+                >
+                  <option value="">All results</option>
+                  <option value="win">Wins</option>
+                  <option value="loss">Losses</option>
+                  <option value="draw">Draws</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Color</span>
+                <select
+                  value={filters.color}
+                  onChange={(event) => update('color', event.target.value as CatalogFilters['color'])}
+                >
+                  <option value="">All colors</option>
+                  <option value="white">White</option>
+                  <option value="black">Black</option>
+                </select>
+              </label>
+
+              <label>
+                <span>Speed</span>
+                <select
+                  value={filters.speed}
+                  onChange={(event) => update('speed', event.target.value as CatalogFilters['speed'])}
+                >
+                  <option value="">All speeds</option>
+                  <option value="ultraBullet">UltraBullet</option>
+                  <option value="bullet">Bullet</option>
+                  <option value="blitz">Blitz</option>
+                  <option value="rapid">Rapid</option>
+                  <option value="classical">Classical</option>
+                  <option value="correspondence">Correspondence (Daily on Chess.com)</option>
+                </select>
+              </label>
+
+              {!analysisFixed && (
+                <label>
+                  <span>Analysis</span>
+                  <select
+                    value={filters.analysis === 'eligible' ? '' : filters.analysis}
+                    onChange={(event) => update(
+                      'analysis', event.target.value as CatalogFilters['analysis'],
+                    )}
+                  >
+                    <option value="">All games</option>
+                    <option value="analyzed">Analyzed</option>
+                    <option value="not_analyzed">Not analyzed yet</option>
+                  </select>
+                </label>
               )}
-            >
-              <option value="">All opponents</option>
-              <option value="human">Human</option>
-              <option value="lichess_ai">Lichess AI</option>
-              <option value="bot">Bot</option>
-              <option value="anonymous">Anonymous</option>
-            </select>
-          </label>
 
-          <label className={styles.search}>
-            <span>Opening</span>
-            <svg className={styles.searchIcon} viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="11" cy="11" r="6" />
-              <path d="m20 20-4.5-4.5" />
-            </svg>
-            <input
-              type="search"
-              list="opening-filter-options"
-              maxLength={80}
-              placeholder="Opening name or ECO…"
-              value={filters.opening}
-              onChange={(event) => update('opening', event.target.value)}
-            />
-            <datalist id="opening-filter-options" />
-          </label>
+              <label>
+                <span>Opponent type</span>
+                <select
+                  value={filters.opponent}
+                  onChange={(event) => update(
+                    'opponent', event.target.value as CatalogFilters['opponent'],
+                  )}
+                >
+                  <option value="">All opponents</option>
+                  <option value="human">Human</option>
+                  <option value="lichess_ai">Lichess AI</option>
+                  <option value="bot">Bot</option>
+                  <option value="anonymous">Anonymous</option>
+                </select>
+              </label>
 
-          <label>
-            <span>Games from</span>
-            <input
-              type="date"
-              min="2000-01-01"
-              max={filters.to || '2100-12-31'}
-              value={filters.from}
-              onChange={(event) => update('from', event.target.value)}
-            />
-          </label>
+              <label className={styles.wide}>
+                <span>Opening</span>
+                <input
+                  type="search"
+                  list="opening-filter-options"
+                  maxLength={80}
+                  placeholder="ECO or opening name"
+                  value={filters.opening}
+                  onChange={(event) => update('opening', event.target.value)}
+                />
+                <datalist id="opening-filter-options" />
+              </label>
 
-          <label>
-            <span>Games to</span>
-            <input
-              type="date"
-              min={filters.from || '2000-01-01'}
-              max="2100-12-31"
-              value={filters.to}
-              onChange={(event) => update('to', event.target.value)}
-            />
-          </label>
+              <label>
+                <span>Games from</span>
+                <input
+                  type="date"
+                  min="2000-01-01"
+                  max={filters.to || '2100-12-31'}
+                  value={filters.from}
+                  onChange={(event) => update('from', event.target.value)}
+                />
+              </label>
+
+              <label>
+                <span>Games to</span>
+                <input
+                  type="date"
+                  min={filters.from || '2000-01-01'}
+                  max="2100-12-31"
+                  value={filters.to}
+                  onChange={(event) => update('to', event.target.value)}
+                />
+              </label>
+
+              <label>
+                <span>Sort games</span>
+                <select
+                  value={filters.sort}
+                  onChange={(event) => update('sort', event.target.value as CatalogFilters['sort'])}
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
+              </label>
+            </div>
+          )}
+          {children && <div className={styles.selection}>{children}</div>}
         </div>
       )}
-
-      <div className={styles.footer}>
-        <div className={styles.status}>
-          {/* Only the words are announced; the button stays out of the live region. */}
-          <p aria-live="polite">
-            {count === 0
-              ? 'No active filters — showing all games'
-              : `${count} ${count === 1 ? 'filter' : 'filters'} on`}
-          </p>
-          {clearable && (
-            <button type="button" className={styles.clear} onClick={onClear}>Clear filters</button>
-          )}
-        </div>
-        {children}
-      </div>
     </section>
-  )
-}
-
-/** One compact choice in the top row: its label inside the bordered control, then the value. */
-function QuickSelect({
-  label,
-  value,
-  options,
-  wide = false,
-  onChange,
-}: {
-  label: string
-  value: string
-  options: [value: string, text: string][]
-  wide?: boolean
-  onChange: (value: string) => void
-}) {
-  return (
-    <label className={wide ? `${styles.pill} ${styles.widePill}` : styles.pill}>
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map(([optionValue, text]) => <option key={optionValue} value={optionValue}>{text}</option>)}
-      </select>
-    </label>
   )
 }

@@ -1,0 +1,67 @@
+import styles from './DashboardCards.module.css'
+
+/** One card's status line: still loading, a sentence, or a failure to load. */
+export type CardStatus = { kind: 'loading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
+
+type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
+
+/**
+ * A card's status for the Lichess connection: its own status while connected, loading while the
+ * connection is checked, a failure while the connection service is unavailable, and null (the
+ * dashboard's "Connect Lichess" line) only when Lichess is disconnected.
+ */
+export function connectedStatus(connectionState: ConnectionState, status: CardStatus): CardStatus | null {
+  if (connectionState === 'connected') return status
+  if (connectionState === 'checking') return { kind: 'loading' }
+  if (connectionState === 'unavailable') return { kind: 'failed' }
+  return null
+}
+
+export type DashboardCard = {
+  title: string
+  detail: string
+  href: string
+  /** Null while disconnected: the card then says what the status needs. */
+  status: CardStatus | null
+}
+
+/**
+ * The cards of a dashboard (Training, Games): each a title, a description, a status line, and the
+ * same full-width "Open" action, all the same size.
+ */
+export function DashboardCards({
+  label,
+  cards,
+  disconnectedText,
+}: {
+  label: string
+  cards: DashboardCard[]
+  /** The status line while the Lichess connection is missing. */
+  disconnectedText: string
+}) {
+  return (
+    // Rows stay full: three across for six or more cards that come in threes, otherwise two.
+    <ul
+      className={styles.grid}
+      aria-label={label}
+      data-columns={cards.length >= 6 && cards.length % 3 === 0 ? 3 : 2}
+    >
+      {cards.map((card) => (
+        <li key={card.href} className={styles.card}>
+          <h3>{card.title}</h3>
+          <p>{card.detail}</p>
+          <p className={styles.status}>
+            {card.status === null ? disconnectedText : statusText(card.status)}
+          </p>
+          <a href={card.href} aria-label={`Open ${card.title}`}>Open</a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function statusText(status: CardStatus) {
+  if (status.kind === 'loading') return 'Loading…'
+  if (status.kind === 'failed') return 'Could not be loaded'
+  return status.text
+}

@@ -3,6 +3,8 @@ import { InteractiveChessBoard } from './ChessBoard'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
+import { DashboardCards, connectedStatus } from './DashboardCards'
+import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import {
   HELP_LABELS,
   HELP_ORDER,
@@ -49,7 +51,7 @@ export type ThinkingRoute =
   | { kind: 'position'; key: string }
 
 export const THINKING_HOME = '#/training/thinking'
-const GUIDED = '#/training/thinking/guided'
+export const GUIDED = '#/training/thinking/guided'
 export const PUZZLE_LOOP = '#/training/thinking/loop'
 const DRAFT_STORAGE_PREFIX = 'chess-tweek.thinking-practice.draft.'
 
@@ -119,11 +121,21 @@ export function ThinkingPractice({
     return () => controller.abort()
   }, [load])
 
-  if (route.kind === 'home') return <PracticeHome />
+  if (route.kind === 'home') {
+    return (
+      <PracticeHome
+        connectionState={connectionState}
+        catalog={catalog}
+        progress={progress}
+        practiceState={state}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
   if (state === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Thinking Practice</p>
+        <p className={styles.eyebrow}>Training</p>
         <h2>Loading {modeName(route)}…</h2>
       </section>
     )
@@ -131,7 +143,7 @@ export function ThinkingPractice({
   if (state === 'failed' || catalog === null) {
     return (
       <section className={styles.panel}>
-        <p className={styles.eyebrow}>Thinking Practice</p>
+        <p className={styles.eyebrow}>Training</p>
         <h2>{modeName(route)} could not be loaded</h2>
         <p>The local backend did not return valid practice material. Your saved practice is unchanged.</p>
         <button className={styles.secondaryButton} type="button" onClick={() => void load()}>
@@ -192,44 +204,57 @@ function modeName(route: ThinkingRoute) {
   return route.kind === 'loop' ? 'Puzzle Loop' : route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
 }
 
-function PracticeHome() {
+/** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
+const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: keyof DashboardStatus }[] = [
+  {
+    title: 'Guided Game',
+    detail: 'An untimed game against Stockfish at a rating you choose, with the routine before each of your moves and a review you can keep or retry.',
+    href: GUIDED_GAME,
+    status: 'game',
+  },
+  {
+    title: 'Guided Reasoning',
+    detail: 'Worked examples, then predicting a move with your reasoning, then the whole routine on a new position, with less help each time.',
+    href: GUIDED,
+    status: 'reasoning',
+  },
+  {
+    title: 'Puzzle Loop',
+    detail: 'The same routine applied again and again to your own mistakes, ordinary moves from your games, and library puzzles, without knowing which kind comes next.',
+    href: PUZZLE_LOOP,
+    status: 'loop',
+  },
+  {
+    title: 'Grandmaster Thinking Method',
+    detail: 'The guided course: short lessons on the move routine, each with board exercises and hints, in your own order and at your own pace.',
+    href: '#/training',
+    status: 'course',
+  },
+]
+
+function PracticeHome({
+  connectionState,
+  catalog,
+  progress,
+  practiceState,
+  onSessionFailure,
+}: {
+  connectionState: ConnectionState
+  catalog: Catalog | null
+  progress: PracticeProgress | null
+  practiceState: 'loading' | 'ready' | 'failed'
+  onSessionFailure: SessionFailure
+}) {
+  const status = useDashboardStatus({ connectionState, catalog, progress, practiceState, onSessionFailure })
   return (
-    <div className={styles.page}>
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>Training</p>
-        <h2>Thinking Practice</h2>
-        <p>
-          Practise one thinking routine, Read, Choose, Test, and Verify, until the questions feel
-          familiar. Nothing here is timed, and there is no score.
-        </p>
-      </section>
-      <ul className={styles.modeGrid} aria-label="Practice modes">
-        <li className={styles.modeCard}>
-          <h3>Guided Reasoning</h3>
-          <p>
-            Worked examples, then predicting a move with your reasoning, then the whole routine on
-            a new position, with less help each time.
-          </p>
-          <a className={styles.primaryLink} href={GUIDED}>Open Guided Reasoning</a>
-        </li>
-        <li className={styles.modeCard}>
-          <h3>Puzzle Loop</h3>
-          <p>
-            The same routine applied again and again to your own mistakes, ordinary moves from
-            your games, and library puzzles, without knowing which kind comes next.
-          </p>
-          <a className={styles.primaryLink} href={PUZZLE_LOOP}>Open Puzzle Loop</a>
-        </li>
-        <li className={styles.modeCard}>
-          <h3>Guided Game</h3>
-          <p>
-            An untimed game against Stockfish at a rating you choose, with the routine before each
-            of your moves and a review you can keep or retry.
-          </p>
-          <a className={styles.primaryLink} href={GUIDED_GAME}>Open Guided Game</a>
-        </li>
-      </ul>
-    </div>
+    <DashboardCards
+      label="Training destinations"
+      disconnectedText="Connect Lichess to see your progress"
+      cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
+        ...card,
+        status: status === null ? connectedStatus(connectionState, { kind: 'loading' }) : status[key],
+      }))}
+    />
   )
 }
 
@@ -244,15 +269,7 @@ function GuidedOverview({
 }) {
   return (
     <div className={styles.page}>
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>Guided Reasoning</h2>
-        <p>
-          Each theme starts with a worked example. Then you predict a move and explain why, and
-          finally you work through the whole routine on another position before seeing the
-          reference.
-        </p>
-      </section>
+      <a className={styles.backLink} href={THINKING_HOME}>Back to Training dashboard</a>
       {connectionState !== 'connected' && (
         <p className={styles.notice} role="status">
           Positions and worked examples stay readable. Answering and saving practice require a

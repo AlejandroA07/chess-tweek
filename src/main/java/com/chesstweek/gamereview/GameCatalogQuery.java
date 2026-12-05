@@ -16,7 +16,9 @@ public record GameCatalogQuery(
         CatalogGame.Variant variant,
         AnalysisState analysisState,
         Sort sort,
-        GameRef.Source source) {
+        GameRef.Source source,
+        /** Only the owner's favorite (starred) games. */
+        boolean favoritesOnly) {
 
     public GameCatalogQuery {
         if (offset < 0 || offset > 100_000 || limit < 1 || limit > 50) {
@@ -40,6 +42,25 @@ public record GameCatalogQuery(
         Objects.requireNonNull(sort, "sort");
     }
 
+    /** Every filter except favorites only. */
+    public GameCatalogQuery(
+            int offset,
+            int limit,
+            CatalogGame.Result result,
+            CatalogGame.Color color,
+            String opening,
+            OpponentType opponentType,
+            CatalogGame.Speed speed,
+            LocalDate playedFrom,
+            LocalDate playedTo,
+            CatalogGame.Variant variant,
+            AnalysisState analysisState,
+            Sort sort,
+            GameRef.Source source) {
+        this(offset, limit, result, color, opening, opponentType, speed, playedFrom, playedTo,
+                variant, analysisState, sort, source, false);
+    }
+
     /** Every filter except the source: games from both sites. */
     public GameCatalogQuery(
             int offset,
@@ -55,7 +76,7 @@ public record GameCatalogQuery(
             AnalysisState analysisState,
             Sort sort) {
         this(offset, limit, result, color, opening, opponentType, speed, playedFrom, playedTo,
-                variant, analysisState, sort, null);
+                variant, analysisState, sort, null, false);
     }
 
     public GameCatalogQuery(

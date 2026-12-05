@@ -72,7 +72,7 @@ describe('Saved playthroughs', () => {
     expect(parseSavedPlaythroughRoute('#/openings/study')).toBeNull()
   })
 
-  it('lists saved playthroughs on Games and deletes one after confirming', async () => {
+  it('lists saved playthroughs on their Games page and deletes one after confirming', async () => {
     const requests = stub((url, method) => {
       if (url === '/api/playthroughs') return response({ playthroughs: [SUMMARY] })
       if (url === '/api/playthroughs/7' && method === 'DELETE') return response(null, 204)
@@ -89,7 +89,9 @@ describe('Saved playthroughs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText(/No saved playthroughs yet/)).toBeInTheDocument()
     expect(requests).toContain('DELETE /api/playthroughs/7')
-    expect(screen.getByRole('heading', { name: 'Saved playthroughs' })).toHaveFocus()
+    // The page title names the list, so the panel has no heading or introduction of its own.
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Saved playthroughs' })).toHaveFocus()
   })
 
   it('opens a saved playthrough where it ended, with its verdicts, without asking Stockfish again', async () => {
@@ -103,7 +105,7 @@ describe('Saved playthroughs', () => {
     expect(within(moves).getByText('Mistake')).toBeInTheDocument()
     expect(screen.getByText(/This line is saved in/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Games' })).toHaveAttribute('href', '#/games')
+    expect(screen.getByRole('link', { name: 'Back to Saved Playthroughs' })).toHaveAttribute('href', '#/games/playthroughs')
     await waitFor(() => expect(requests).toEqual(['GET /api/playthroughs/7']))
   })
 

@@ -112,7 +112,7 @@ export function PuzzleLoop({
   if (overviewState === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Thinking Practice</p>
+        <p className={styles.eyebrow}>Training</p>
         <h2>Loading Puzzle Loop…</h2>
       </section>
     )
@@ -122,15 +122,7 @@ export function PuzzleLoop({
 
   return (
     <div className={styles.page}>
-      <a className={styles.backLink} href="#/training/thinking">Back to Thinking Practice</a>
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>Puzzle Loop</h2>
-        <p>
-          Apply Read, Choose, Test, and Verify to one position after another. Nothing is timed,
-          and there is no score.
-        </p>
-      </section>
+      <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
       {!connected && (
         <p className={styles.notice} role="status">
           Puzzle Loop needs a Lichess connection, because it uses your analyzed games and saves

@@ -52,12 +52,18 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
 
     await waitFor(() => expect(window.location.hash).toBe('#/games'))
+    // Games has sections, so it is marked as the current section; its Dashboard is the page.
     await waitFor(() => expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute(
       'aria-current',
-      'page',
+      'true',
     ))
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('heading', { name: 'Games' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /^Open / }).map((link) => link.getAttribute('aria-label')))
+      .toEqual([
+        'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Analyzed Games',
+        'Open Favorite Games', 'Open Saved Playthroughs',
+      ])
   })
 
   it('opens the standalone course from the Dashboard shortcut', async () => {
@@ -226,11 +232,14 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Stored games' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Get Chess.com Games' })).toBeInTheDocument()
+    // The list is named by the page title alone; getting games lives on Admin.
+    expect(screen.getByRole('heading', { level: 1, name: 'All Games' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Stored games' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Get Chess.com Games' })).not.toBeInTheDocument()
     const botCard = screen.getByRole('article', { name: 'Win against StudyBot' })
     expect(within(botCard).getByRole('heading', { name: "C20 · King's Pawn Game" })).toBeInTheDocument()
     expect(within(botCard).getByText('vs BOT StudyBot')).toBeInTheDocument()
@@ -319,7 +328,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByText('2 of 75 stored games loaded')).toBeInTheDocument()
     // The selection tools wait until a game is selected or a filter narrows the games.
@@ -380,9 +390,11 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByText('1 stored game')).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Color' }), { target: { value: 'white' } })
     expect(await screen.findByText('1 matching game')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
@@ -444,17 +456,16 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
 
-    // Site, result, color, speed, and order are always shown; the other fields wait for More
-    // filters, and the variant is not offered.
-    expect(screen.getByText('No active filters — showing all games')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'Analysis' })).not.toBeInTheDocument()
-    const moreFilters = screen.getByRole('button', { name: 'More filters' })
-    expect(moreFilters).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(moreFilters)
-    expect(moreFilters).toHaveAttribute('aria-expanded', 'true')
+    // The fields stay hidden until Filter is pressed, and the variant is not offered.
+    expect(screen.queryByRole('combobox', { name: 'Result' })).not.toBeInTheDocument()
+    const filterButton = screen.getByRole('button', { name: 'Filter' })
+    expect(filterButton).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(filterButton)
+    expect(filterButton).toHaveAttribute('aria-expanded', 'true')
     expect(screen.queryByRole('combobox', { name: 'Variant' })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Result' }), {
@@ -492,7 +503,7 @@ describe('App', () => {
         + '&speed=blitz&from=2026-11-01&to=2026-11-10'
         + '&analysis=not_analyzed&sort=oldest',
     )
-    expect(screen.getByText('8 filters on')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter 8 on' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
     expect(await screen.findByText('1 game selected')).toBeInTheDocument()
@@ -519,7 +530,7 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: 'Analysis' })).toHaveValue('')
   })
 
-  it('gets an older Lichess batch manually and refreshes the stored catalog', async () => {
+  it('gets an older Lichess batch on Admin, and the game then appears under All Games', async () => {
     let catalogRequests = 0
     let retrievalRequest: RequestInit | undefined
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -535,14 +546,12 @@ describe('App', () => {
         catalogRequests += 1
         return {
           ok: true,
-          json: async () => catalogRequests === 1
-            ? { total: 0, offset: 0, limit: 50, games: [] }
-            : {
-                total: 1,
-                offset: 0,
-                limit: 50,
-                games: [catalogCard('game0001', 'OlderPlayer', '2026-11-01T00:00:00Z')],
-              },
+          json: async () => ({
+            total: 1,
+            offset: 0,
+            limit: 50,
+            games: [catalogCard('game0001', 'OlderPlayer', '2026-11-01T00:00:00Z')],
+          }),
         } as Response
       }
       if (url === '/api/lichess/games/retrievals') {
@@ -564,12 +573,10 @@ describe('App', () => {
       throw new Error(`Unexpected request: ${url}`)
     })
 
+    window.history.replaceState(null, '', '/#/admin')
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
 
-    expect(await screen.findByRole('heading', { name: 'No games stored on this Mac' }))
-      .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Get Lichess Games' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Get Lichess Games' }))
     const retrievalPanel = screen.getByRole('complementary', { name: 'Get Lichess Games' })
     expect(retrievalPanel).toHaveTextContent('Connected as ChessOwner')
 
@@ -584,6 +591,10 @@ describe('App', () => {
     expect(await screen.findByText(
       'Received 1 game from Lichess. 1 new, 0 updated, 0 unchanged.',
     )).toBeInTheDocument()
+    expect(catalogRequests).toBe(0)
+
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('article', { name: 'Win against OlderPlayer' })).toBeInTheDocument()
     expect(retrievalRequest).toMatchObject({
       method: 'POST',
@@ -591,7 +602,7 @@ describe('App', () => {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ count: 5, before: '2026-11-02' }),
     })
-    expect(catalogRequests).toBe(2)
+    expect(catalogRequests).toBe(1)
   })
 
   it('shows the safe retry time when Lichess rate-limits manual retrieval', async () => {
@@ -625,17 +636,173 @@ describe('App', () => {
       throw new Error(`Unexpected request: ${url}`)
     })
 
+    window.history.replaceState(null, '', '/#/admin')
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
-    expect(await screen.findByRole('heading', { name: 'No games stored on this Mac' }))
-      .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Get Lichess Games' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Get Lichess Games' }))
     fireEvent.click(screen.getByRole('button', { name: 'Get Games' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const retrievalPanel = screen.getByRole('complementary', { name: 'Get Lichess Games' })
+    expect(await within(retrievalPanel).findByRole('alert')).toHaveTextContent(
       'Lichess asked us to wait 73 seconds before trying again.',
     )
     expect(screen.getByRole('button', { name: 'Get Games' })).toBeEnabled()
+  })
+
+  it('lists one site\'s games, without a Site field, and sends an empty list to Admin', async () => {
+    const catalogUrls: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url.startsWith('/api/games?')) {
+        catalogUrls.push(url)
+        const lichess = url.includes('source=lichess')
+        return {
+          ok: true,
+          json: async () => lichess
+            ? { total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'SitePlayer', '2026-11-01T00:00:00Z')] }
+            : { total: 0, offset: 0, limit: 50, games: [] },
+        } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    window.history.replaceState(null, '', '/#/games/lichess')
+    render(<App />)
+    expect(await screen.findByText('1 Lichess game')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Lichess Games' })).toBeInTheDocument()
+    expect(catalogUrls).toContain('/api/games?offset=0&limit=50&source=lichess')
+
+    // The site is the list's own condition: no Site field, and it is not a filter that is on.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    expect(screen.queryByRole('combobox', { name: 'Site' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveTextContent('on')
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+    expect(screen.getByText('No filters on')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Color' }), { target: { value: 'white' } })
+    await waitFor(() => expect(catalogUrls).toContain('/api/games?offset=0&limit=50&source=lichess&color=white'))
+    expect(screen.getByText('1 filter on')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }))
+    await waitFor(() => expect(catalogUrls.at(-1)).toBe('/api/games?offset=0&limit=50&source=lichess'))
+    expect(await screen.findByText('1 Lichess game')).toBeInTheDocument()
+
+    window.history.replaceState(null, '', '/#/games/chesscom')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(await screen.findByRole('heading', { name: 'No Chess.com games yet' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Get games on Admin' })).toHaveAttribute('href', '#/admin')
+  })
+
+  it('lists only analyzed games, without the Analysis field or the Analyzed only toggle', async () => {
+    const catalogUrls: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url.startsWith('/api/games?')) {
+        catalogUrls.push(url)
+        return {
+          ok: true,
+          json: async () => ({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'Analyzed', '2026-11-01T00:00:00Z')] }),
+        } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    window.history.replaceState(null, '', '/#/games/analyzed')
+    render(<App />)
+    expect(await screen.findByText('1 analyzed game')).toBeInTheDocument()
+    expect(catalogUrls).toContain('/api/games?offset=0&limit=50&analysis=analyzed')
+    expect(screen.queryByRole('button', { name: 'Analyzed only' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    expect(screen.queryByRole('combobox', { name: 'Analysis' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Site' })).toBeInTheDocument()
+  })
+
+  it('lists only starred games under Favorite Games, and saved playthroughs on their own page', async () => {
+    const catalogUrls: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url === '/api/games/favorites') {
+        return { ok: true, json: async () => ({ games: [{ source: 'lichess', id: 'game0001' }] }) } as Response
+      }
+      if (url === '/api/games/lichess/game0001/favorite') return { ok: true, status: 204 } as Response
+      if (url === '/api/playthroughs') {
+        return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
+      }
+      if (url.startsWith('/api/games?')) {
+        catalogUrls.push(url)
+        return {
+          ok: true,
+          json: async () => ({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'StarredRival', '2026-11-01T00:00:00Z')] }),
+        } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    window.history.replaceState(null, '', '/#/games/favorites')
+    render(<App />)
+    expect(await screen.findByText('1 favorite game')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Favorite Games' })).toBeInTheDocument()
+    expect(catalogUrls).toContain('/api/games?offset=0&limit=50&favorite=true')
+    // Favorites only is the list's own condition, not a filter that is on.
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveTextContent('on')
+
+    // Unstarring a game here takes it off the list at once.
+    const star = await screen.findByRole('button', { name: 'Favorite: game against StarredRival' })
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(star)
+    expect(await screen.findByRole('heading', { name: 'No favorite games yet' })).toBeInTheDocument()
+    expect(screen.getByText('Star a game on its card to keep it here.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open All Games' })).toHaveAttribute('href', '#/games/all')
+
+    window.history.replaceState(null, '', '/#/games/playthroughs')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Saved Playthroughs' })).toBeInTheDocument()
+    expect(await screen.findByText(/No saved playthroughs yet/)).toBeInTheDocument()
+  })
+
+  it('shows each list\'s count on the Games Dashboard and its sections in the sub-menu', async () => {
+    const totals: Record<string, number> = {
+      '/api/games?offset=0&limit=1': 120,
+      '/api/games?offset=0&limit=1&source=lichess': 80,
+      '/api/games?offset=0&limit=1&source=chesscom': 40,
+      '/api/games?offset=0&limit=1&analysis=analyzed': 1,
+      '/api/games?offset=0&limit=1&favorite=true': 3,
+    }
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url === '/api/playthroughs') return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
+      if (url in totals) {
+        return { ok: true, json: async () => ({ total: totals[url], offset: 0, limit: 1, games: [] }) } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    window.history.replaceState(null, '', '/#/games')
+    render(<App />)
+    expect(await screen.findByText('120 stored games')).toBeInTheDocument()
+    expect(await screen.findByText('80 Lichess games')).toBeInTheDocument()
+    expect(await screen.findByText('40 Chess.com games')).toBeInTheDocument()
+    expect(await screen.findByText('1 analyzed game')).toBeInTheDocument()
+    expect(await screen.findByText('3 favorite games')).toBeInTheDocument()
+    expect(await screen.findByText('No saved playthroughs yet')).toBeInTheDocument()
+    // Six cards sit three across.
+    expect(screen.getByRole('list', { name: 'Games lists' })).toHaveAttribute('data-columns', '3')
+    expect(screen.getByRole('link', { name: 'Open Chess.com Games' })).toHaveAttribute('href', '#/games/chesscom')
+    expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' }).parentElement)
+      .toHaveAttribute('data-centered', 'true')
+
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Games' }).closest('li')!)
+    const sections = screen.getByRole('list', { name: 'Games' })
+    expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Analyzed Games',
+      'Favorite Games', 'Saved Playthroughs',
+    ])
+    expect(within(sections).getByRole('link', { name: 'Games Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('loads older catalog pages without discarding visible games', async () => {
@@ -675,7 +842,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByText('1 of 2 stored games loaded')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Load older games' }))
@@ -727,7 +895,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
 
     act(() => scrollIntoView())
@@ -771,7 +940,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
 
     const scrollIntoView = () => {
@@ -812,14 +982,15 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByRole('heading', { name: 'Stored games could not be loaded' }))
       .toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Games' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'All Games' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
-    const emptyHeading = await screen.findByRole('heading', { name: 'No games stored on this Mac' })
+    const emptyHeading = await screen.findByRole('heading', { name: 'No stored games yet' })
     expect(emptyHeading).toBeInTheDocument()
     await waitFor(() => expect(emptyHeading.closest('section')).toHaveFocus())
     expect(catalogRequests).toBe(2)
@@ -856,7 +1027,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     const lossCard = await screen.findByRole('article', { name: 'Loss against LossPlayer' })
     expect(within(lossCard).getByText('1,750 · You 1,800 (\u221212)')).toBeInTheDocument()
@@ -889,7 +1061,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByRole('heading', { name: 'Stored games could not be loaded' }))
       .toBeInTheDocument()
@@ -918,7 +1091,8 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByRole('heading', { name: 'Connect Lichess to view stored games' }))
       .toBeInTheDocument()
@@ -947,7 +1121,7 @@ describe('App', () => {
 
     const destinations = [
       ['Dashboard', 'No chess activity yet'],
-      ['Games', 'Connect Lichess to view stored games'],
+      ['Games', 'Games Dashboard'],
       ['Reports', 'No saved reports yet'],
       ['Puzzles', 'Connect Lichess to train puzzles'],
       ['Admin', 'No local controls available yet'],
@@ -1000,10 +1174,20 @@ describe('App', () => {
 
     fireEvent.focus(training)
     const sections = screen.getByRole('list', { name: 'Training' })
-    const practice = within(sections).getByRole('link', { name: 'Thinking Practice' })
+    const links = within(sections).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method',
+    ])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
+      '#/training/thinking/loop', '#/training',
+    ])
+    const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
       .toHaveAttribute('href', '#/training')
+    // The Training item itself opens the dashboard.
+    expect(training).toHaveAttribute('href', '#/training/thinking')
 
     // Moving focus into the menu keeps it open; Escape closes it and returns to the item.
     fireEvent.blur(training, { relatedTarget: practice })
@@ -1032,11 +1216,34 @@ describe('App', () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })
     expect(training).toHaveAttribute('aria-current', 'true')
+    // The Training dashboard's title names it in full.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Training Dashboard$/)
+    // A dashboard centres its title and cards.
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveAttribute('data-centered', 'true')
 
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })
-    expect(within(sections).getByRole('link', { name: 'Thinking Practice' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Training Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+  })
+
+  it.each([
+    ['#/training/thinking/game', 'Guided Game'],
+    ['#/training/thinking/game/4', 'Guided Game'],
+    ['#/training/thinking/guided', 'Guided Reasoning'],
+    ['#/training/thinking/guided/threat-full-routine', 'Guided Reasoning'],
+    ['#/training/thinking/loop', 'Puzzle Loop'],
+    ['#/training/lessons/read-the-last-move', 'Grandmaster Thinking Method'],
+  ])('marks %s as %s in the Training sub-menu', (hash, section) => {
+    window.location.hash = hash
+    render(<App />)
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
+    const current = within(screen.getByRole('list', { name: 'Training' })).getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.textContent)).toEqual([section])
+    // A mode's page is titled with its own name; the course keeps the Training title.
+    expect(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent(section === 'Grandmaster Thinking Method' ? 'Training' : section)
   })
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {
@@ -1056,7 +1263,7 @@ describe('App', () => {
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     expect(sections).not.toBeInTheDocument()
-    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Thinking Practice' })
+    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Training Dashboard' })
     fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
@@ -1064,11 +1271,13 @@ describe('App', () => {
     expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
 
     // A second tap on an item whose sections are open follows the item's own link.
+    window.location.hash = '#/games'
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Training' })).not.toHaveAttribute('aria-current'))
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
-    await waitFor(() => expect(window.location.hash).toBe('#/training'))
+    await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
   })
 
   it('lists sub-menus in place inside the compact navigation', async () => {
@@ -1092,7 +1301,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
 
-    expect(await screen.findByRole('heading', { name: 'Games' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Games Dashboard' })).toBeInTheDocument()
     expect(navigationToggle).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -1222,7 +1431,8 @@ describe('App', () => {
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    window.history.replaceState(null, '', '/#/games/all')
+    fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('heading', { name: 'Lichess connection is unavailable' }))
       .toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Open Dashboard' }))

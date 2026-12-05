@@ -17,7 +17,7 @@ describe('PuzzleLoop', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('has its own route and is offered on the Thinking Practice home', () => {
+  it('has its own route and is offered on the Training dashboard', () => {
     expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'loop' })
     expect(thinkingRoute('#/training/thinking/loop/1')).toBeNull()
     vi.stubGlobal('fetch', vi.fn(async () => json(catalog())))

@@ -1,135 +1,67 @@
 .filters {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
+  display: grid;
+  gap: var(--space-3);
 }
 
-/* Row of compact choices, on the canvas tone. */
-.quick {
+.bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-canvas);
+  gap: var(--space-3);
 }
 
-.pill,
-.quick button {
-  position: relative;
+.bar button {
   min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-  background: var(--color-surface);
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-.pill {
-  flex: 0 1 13rem;
-  min-width: 11rem;
-  padding-left: var(--space-4);
-}
-
-.widePill {
-  flex-basis: 24rem;
-}
-
-.sortPill {
-  flex-basis: 27rem;
-}
-
-.pill:hover,
-.quick button:hover {
-  border-color: var(--color-border-strong);
-}
-
-.pill > span {
-  flex: 0 0 auto;
-  color: var(--color-text-muted);
-  font-family: var(--font-technical);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* The select fills the rest of the pill; its own arrow is replaced by one chevron. */
-.pill select {
-  min-width: 0;
-  min-height: 2.625rem;
-  flex: 1;
-  padding: 0 2.5rem 0 0;
-  border: 0;
-  color: var(--color-text);
-  background: transparent;
-  font: inherit;
-  font-weight: 700;
-  appearance: none;
-  cursor: pointer;
-}
-
-.pill::after,
-.moreFields label:has(select)::after,
-.more::after {
-  width: 0.45rem;
-  height: 0.45rem;
-  content: '';
-  border-right: 2px solid var(--color-text-muted);
-  border-bottom: 2px solid var(--color-text-muted);
-  pointer-events: none;
-  transform: translateY(-0.15rem) rotate(45deg);
-  transition: transform 150ms ease;
-}
-
-.pill::after {
-  position: absolute;
-  right: var(--space-4);
-}
-
-.icon {
-  width: 1.125rem;
-  height: 1.125rem;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.75;
-}
-
-.sortPill .icon {
-  margin-right: calc(var(--space-1) * -1);
-  color: var(--color-text-muted);
-}
-
-.quick button {
+  gap: var(--space-2);
   padding: 0 var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  background: var(--color-surface);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.more::after {
-  margin-left: var(--space-1);
-  border-color: currentColor;
-}
-
-.more[aria-expanded='true'] {
-  border-color: var(--color-border-strong);
+.bar button:hover {
   background: var(--color-surface-warm);
 }
 
-.more[aria-expanded='true']::after {
-  transform: translateY(0.15rem) rotate(-135deg);
+.filterButton::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: var(--space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform 150ms ease;
+}
+
+.filterButton[aria-expanded='true'] {
+  background: var(--color-surface-warm);
+}
+
+.filterButton[aria-expanded='true']::after {
+  transform: translateY(0.1rem) rotate(-135deg);
+}
+
+.count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--color-surface);
+  background: var(--color-primary);
+  font-family: var(--font-technical);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5rem;
 }
 
 /* Pressed shows a check mark as well as the fill, so the state never rests on colour alone. */
 .toggle[aria-pressed='true'] {
-  border-color: var(--color-primary);
   color: var(--color-surface);
   background: var(--color-primary);
 }
@@ -143,152 +75,101 @@
   content: '\2713' / '';
 }
 
-/* More filters: labelled fields on the warm tone. */
-.moreFields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--space-4) var(--space-5);
-  padding: var(--space-5);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
+.bar .clear {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-.moreFields label {
-  position: relative;
+.panel {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-5);
+}
+
+.fields label {
+  flex: 1 1 10rem;
+  max-width: 15rem;
   min-width: 0;
   display: grid;
   gap: var(--space-2);
 }
 
-.moreFields label:has(select)::after {
-  position: absolute;
-  right: var(--space-4);
-  bottom: 1.1rem;
+.fields label.wide {
+  flex-basis: 18rem;
+  max-width: 26rem;
 }
 
-.moreFields span {
+.fields span {
   color: var(--color-text-muted);
-  font-family: var(--font-technical);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.moreFields select,
-.moreFields input {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-  background: var(--color-surface);
-  font: inherit;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
-.moreFields select {
-  padding-right: 2.5rem;
-  appearance: none;
-  cursor: pointer;
+.fields select,
+.fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+  font: inherit;
 }
 
-.moreFields select:hover,
-.moreFields input:hover {
+.fields select:hover,
+.fields input:hover {
   border-color: var(--color-border-strong);
 }
 
-/* The opening search carries a magnifier inside its field, in the muted text colour. */
-.searchIcon {
-  position: absolute;
-  bottom: 0.8125rem;
-  left: var(--space-4);
-  width: 1.125rem;
-  height: 1.125rem;
-  fill: none;
-  color: var(--color-text-muted);
-  pointer-events: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 2;
-}
-
-.search input {
-  padding-left: 2.75rem;
-  font-weight: 400;
-}
-
-/* Footer: the filter status, and the selection tools while they apply. */
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-5);
+.selection:not(:first-child) {
+  padding-top: var(--space-5);
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
 }
 
-.status {
-  min-height: 2.75rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  color: var(--color-text-muted);
-}
-
-.status p {
-  margin: 0;
-}
-
-.clear {
-  min-height: 2.75rem;
-  padding: 0 var(--space-2);
-  border: 0;
-  color: var(--color-primary);
-  background: transparent;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.pill:focus-within,
-.quick button:focus-visible,
-.clear:focus-visible,
-.moreFields select:focus-visible,
-.moreFields input:focus-visible {
+.bar button:focus-visible,
+.fields select:focus-visible,
+.fields input:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-.pill select:focus-visible {
-  outline: none;
-}
-
 @media (max-width: 519px) {
-  .quick,
-  .moreFields,
-  .footer {
-    padding-inline: var(--space-4);
+  .panel {
+    padding: var(--space-4);
   }
 
-  .pill,
-  .widePill,
-  .sortPill {
-    flex: 1 1 100%;
+  .fields label,
+  .fields label.wide {
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill,
-  .quick button,
-  .pill::after,
-  .more::after {
+  .bar button,
+  .filterButton::after {
     transition: none;
   }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

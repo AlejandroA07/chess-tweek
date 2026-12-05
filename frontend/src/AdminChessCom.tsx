@@ -63,7 +63,7 @@ export function AdminChessCom({
       const username = await saveChessComUsername(trimmed)
       setState({ kind: 'ready', username })
       setDraft(username)
-      setMessage({ kind: 'success', text: `Saved. Get Chess.com Games on Games now uses ${username}.` })
+      setMessage({ kind: 'success', text: `Saved. Get Chess.com Games now uses ${username}.` })
     } catch (error: unknown) {
       if (isSessionLoss(error)) {
         onSessionFailure('not_connected')

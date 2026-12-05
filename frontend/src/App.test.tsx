@@ -1036,6 +1036,8 @@ describe('App', () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })
     expect(training).toHaveAttribute('aria-current', 'true')
+    // The Training dashboard is titled only "Dashboard".
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Dashboard$/)
 
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })

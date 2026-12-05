@@ -366,7 +366,7 @@ export function App() {
 
       <div className={styles.mainFrame}>
         <div className={styles.pageTitle}>
-          <h1>{reviewGame !== null ? 'Game Review' : route.label}</h1>
+          <h1>{reviewGame !== null ? 'Game Review' : thinkingView?.kind === 'home' ? 'Dashboard' : route.label}</h1>
         </div>
 
         <main className={styles.workspace}>

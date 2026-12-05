@@ -203,7 +203,6 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string }[] = [
 function PracticeHome() {
   return (
     <div className={styles.page}>
-      <h2 className={styles.dashboardTitle}>Dashboard</h2>
       <ul className={styles.dashboardGrid} aria-label="Training destinations">
         {DASHBOARD_CARDS.map((card) => (
           <li key={card.href} className={styles.dashboardCard}>

@@ -22,11 +22,12 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training')).toBeNull()
   })
 
-  it('is the Training dashboard: a title and one card per destination, with no introduction', () => {
+  it('is the Training dashboard: one card per destination, with no heading or introduction', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(catalog())))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Dashboard' })).toBeInTheDocument()
+    // The page title, "Dashboard", is the only heading above the cards.
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')

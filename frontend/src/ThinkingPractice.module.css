@@ -186,18 +186,11 @@
   color: var(--color-text-muted);
 }
 
-/* Training dashboard: compact cards of one size, each a title, one line, and the same action. */
-.dashboardTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.33;
-}
-
+/* Training dashboard: compact cards of one size, in pairs that fill the width, each a title, one
+   line, and the same action. */
 .dashboardGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -648,7 +641,8 @@
 }
 
 @media (max-width: 560px) {
-  .routine {
+  .routine,
+  .dashboardGrid {
     grid-template-columns: 1fr;
   }
 

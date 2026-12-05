@@ -3,6 +3,7 @@ import { InteractiveChessBoard } from './ChessBoard'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
+import { useDashboardStatus, type CardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import {
   HELP_LABELS,
   HELP_ORDER,
@@ -119,7 +120,17 @@ export function ThinkingPractice({
     return () => controller.abort()
   }, [load])
 
-  if (route.kind === 'home') return <PracticeHome />
+  if (route.kind === 'home') {
+    return (
+      <PracticeHome
+        connectionState={connectionState}
+        catalog={catalog}
+        progress={progress}
+        practiceState={state}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
   if (state === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
@@ -193,30 +204,47 @@ function modeName(route: ThinkingRoute) {
 }
 
 /** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
-const DASHBOARD_CARDS: { title: string; detail: string; href: string }[] = [
+const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: keyof DashboardStatus }[] = [
   {
     title: 'Guided Game',
     detail: 'An untimed game against Stockfish at a rating you choose, with the routine before each of your moves and a review you can keep or retry.',
     href: GUIDED_GAME,
+    status: 'game',
   },
   {
     title: 'Guided Reasoning',
     detail: 'Worked examples, then predicting a move with your reasoning, then the whole routine on a new position, with less help each time.',
     href: GUIDED,
+    status: 'reasoning',
   },
   {
     title: 'Puzzle Loop',
     detail: 'The same routine applied again and again to your own mistakes, ordinary moves from your games, and library puzzles, without knowing which kind comes next.',
     href: PUZZLE_LOOP,
+    status: 'loop',
   },
   {
     title: 'Grandmaster Thinking Method',
     detail: 'The guided course: short lessons on the move routine, each with board exercises and hints, in your own order and at your own pace.',
     href: '#/training',
+    status: 'course',
   },
 ]
 
-function PracticeHome() {
+function PracticeHome({
+  connectionState,
+  catalog,
+  progress,
+  practiceState,
+  onSessionFailure,
+}: {
+  connectionState: ConnectionState
+  catalog: Catalog | null
+  progress: PracticeProgress | null
+  practiceState: 'loading' | 'ready' | 'failed'
+  onSessionFailure: SessionFailure
+}) {
+  const status = useDashboardStatus({ connectionState, catalog, progress, practiceState, onSessionFailure })
   return (
     <div className={styles.page}>
       <ul className={styles.dashboardGrid} aria-label="Training destinations">
@@ -224,12 +252,22 @@ function PracticeHome() {
           <li key={card.href} className={styles.dashboardCard}>
             <h3>{card.title}</h3>
             <p>{card.detail}</p>
+            <p className={styles.dashboardStatus} aria-live="polite">
+              {statusText(status?.[card.status] ?? null)}
+            </p>
             <a className={styles.primaryLink} href={card.href} aria-label={`Open ${card.title}`}>Open</a>
           </li>
         ))}
       </ul>
     </div>
   )
+}
+
+function statusText(status: CardStatus | null) {
+  if (status === null) return 'Connect Lichess to see your progress'
+  if (status.kind === 'loading') return 'Loading progress…'
+  if (status.kind === 'failed') return 'Progress could not be loaded'
+  return status.text
 }
 
 function GuidedOverview({

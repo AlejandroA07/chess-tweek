@@ -22,6 +22,81 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training')).toBeNull()
   })
 
+  it('shows saved progress on each dashboard card', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === BASE) return response(catalog())
+      if (url === `${BASE}/progress`) {
+        return response({
+          contentVersion: 1,
+          positions: {
+            'threat-prediction': {
+              exampleViews: 0, committed: 2, independentCheckedAnswers: 1,
+              lastMoveResult: 'checked_answer', lastKind: 'independent',
+            },
+          },
+        })
+      }
+      if (url === '/api/training/guided-game/games') {
+        return response({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: [] })
+      }
+      if (url === '/api/training/puzzle-loop') {
+        return response({
+          ownPuzzlePositions: 3, ordinaryPositions: 40, libraryAvailable: true,
+          defaultRange: { min: 1200, max: 1800 },
+          ratingLimits: { lowest: 400, highest: 3300, minSpan: 99 },
+          counts: { finishedExercises: 1, committedDecisions: 4, independentCheckedAnswers: 2, notSure: 0 },
+          openExerciseId: 9,
+        })
+      }
+      if (url === '/api/training/courses/grandmaster-thinking-method/progress') {
+        return response({
+          courseKey: 'grandmaster-thinking-method', contentVersion: 1, completedLessons: 3,
+          totalLessons: 12, recommendedLessonKey: 'read-the-last-move', lessons: {},
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
+    expect(await within(card('Guided Game')).findByText('No saved games yet')).toBeInTheDocument()
+    // A worked example is read, not answered, so it does not count.
+    expect(await within(card('Guided Reasoning')).findByText('1 of 2 positions answered')).toBeInTheDocument()
+    expect(await within(card('Puzzle Loop')).findByText('1 exercise finished; one in progress')).toBeInTheDocument()
+    expect(await within(card('Grandmaster Thinking Method')).findByText('3 of 12 lessons completed'))
+      .toBeInTheDocument()
+  })
+
+  it('asks for the Lichess connection instead of loading progress while disconnected', async () => {
+    const requests: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      requests.push(input.toString())
+      return response(catalog())
+    }))
+    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
+    await waitFor(() => expect(requests).toEqual([BASE]))
+  })
+
+  it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
+    const onSessionFailure = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === BASE) return response(catalog())
+      if (url === '/api/training/courses/grandmaster-thinking-method/progress') {
+        return response({ code: 'not_connected' }, 401)
+      }
+      return response({}, 500)
+    }))
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
+
+    const course = screen.getByRole('heading', { name: 'Grandmaster Thinking Method' }).closest('li')!
+    expect(await within(course).findByText('Progress could not be loaded')).toBeInTheDocument()
+    expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
+  })
+
   it('is the Training dashboard: one card per destination, with no heading or introduction', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(catalog())))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)

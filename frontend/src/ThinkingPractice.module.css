@@ -187,7 +187,7 @@
 }
 
 /* Training dashboard: cards as tall as their content, four across on wide windows, two on medium,
-   one on narrow. Each card spans three shared rows (title, description, action), so the cards in a
+   one on narrow. Each card spans four shared rows (title, description, status, action), so the cards in a
    row are the same height and their parts line up. */
 .dashboardGrid {
   display: grid;
@@ -200,7 +200,7 @@
 
 .dashboardCard {
   display: grid;
-  grid-row: span 3;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   gap: var(--space-2);
   padding: var(--space-3);
@@ -223,6 +223,15 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
   line-height: 1.4;
+}
+
+/* The saved-progress line, set apart from the description by a thin rule. */
+.dashboardCard .dashboardStatus {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboardCard a {

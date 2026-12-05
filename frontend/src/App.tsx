@@ -13,7 +13,9 @@ import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } f
 import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel } from './SavedPlaythroughs'
 import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { OpeningStudy } from './OpeningStudy'
-import { Openings } from './Openings'
+import { OpeningNotes, Openings } from './Openings'
+import { OPENINGS_SECTIONS, OpeningsDashboard, openingsPage } from './OpeningsDashboard'
+import { StudySourcesPanel } from './OpeningStudySources'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
 import { TrainingCourse } from './TrainingCourse'
 import { GUIDED_GAME } from './guidedGameRoute'
@@ -136,6 +138,9 @@ const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['ki
   { label: 'Puzzle Loop', href: PUZZLE_LOOP, kinds: ['loop'] },
   { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
 ]
+
+/** Each Openings page's title; explorer positions are titled "Explorer". */
+const OPENINGS_TITLES = { home: 'Openings Dashboard', mine: 'My Openings', studies: 'Studies' } as const
 
 /** The Games sub-menu: the Games Dashboard, each games list, then Saved Playthroughs. */
 const GAMES_SECTIONS: { label: string; href: string }[] = [
@@ -273,6 +278,11 @@ export function App() {
       ...section,
       current: puzzleView !== null && section.href === currentHash,
     })),
+    // Every explorer position is the Explorer page.
+    '#/openings': OPENINGS_SECTIONS.map((section) => ({
+      ...section,
+      current: section.href === currentHash || (explorerView !== null && section.href === '#/openings/explore'),
+    })),
   }
 
   const gameListView = gameListRoute(currentHash)
@@ -280,14 +290,17 @@ export function App() {
   const gamesHome = route.href === '#/games' && reviewGame === null && gameListView === null && !playthroughsPage
   // Dashboards centre their title and cards in the window.
   const puzzlesHome = puzzleView?.kind === 'dashboard'
-  const centeredPage = thinkingView?.kind === 'home' || gamesHome || puzzlesHome
+  const openingsView = openingsPage(currentHash)
+  const centeredPage = thinkingView?.kind === 'home' || gamesHome || puzzlesHome || openingsView === 'home'
   const pageTitle = reviewGame !== null ? 'Game Review'
     : thinkingView !== null ? THINKING_TITLES[thinkingView.kind]
       : gamesHome ? 'Games Dashboard'
         : puzzlesHome ? 'Puzzles Dashboard'
-          : gameListView !== null ? gameList(gameListView).title
-            : playthroughsPage ? 'Saved Playthroughs'
-              : route.label
+          : openingsView !== null ? OPENINGS_TITLES[openingsView]
+            : explorerView !== null ? 'Explorer'
+              : gameListView !== null ? gameList(gameListView).title
+                : playthroughsPage ? 'Saved Playthroughs'
+                  : route.label
 
   return (
     <div className={styles.shell}>
@@ -418,7 +431,7 @@ export function App() {
           <div
             className={styles.workspaceStack}
             data-centered={centeredPage}
-            data-wide={centeredPage || reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null}
+            data-wide={centeredPage || reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null || openingsView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
@@ -496,7 +509,17 @@ export function App() {
                 route={studyView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : route.href === '#/openings' && session.kind === 'connected' ? (
+            ) : openingsView === 'home' ? (
+              <OpeningsDashboard
+                key={session.kind === 'connected' ? session.account.id : session.kind}
+                connectionState={session.kind}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
+            ) : openingsView === 'mine' && session.kind === 'connected' ? (
+              <OpeningNotes key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
+            ) : openingsView === 'studies' && session.kind === 'connected' ? (
+              <StudySourcesPanel key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
+            ) : explorerView !== null && session.kind === 'connected' ? (
               <Openings
                 key={session.account.id}
                 explore={explorerView}
@@ -707,7 +730,7 @@ function currentRoute() {
   if (currentPuzzleRoute() !== null) {
     return navigation.find((item) => item.href === '#/puzzles') ?? navigation[0]
   }
-  if (hash === '#/openings' || currentExplorerRoute() !== null || currentStudyRoute() !== null ||
+  if (openingsPage(hash) !== null || currentExplorerRoute() !== null || currentStudyRoute() !== null ||
       currentSavedPlaythrough() !== null) {
     return navigation.find((item) => item.href === '#/openings') ?? navigation[0]
   }

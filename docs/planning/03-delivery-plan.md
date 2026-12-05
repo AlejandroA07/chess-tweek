@@ -614,19 +614,20 @@ Acceptance:
   - PR #110: navigation moved from the side bar into a header with drop-down sub-menus, a three-band Games filter style, and older games loading by scrolling (`docs/dev/2026-12-05-header-navigation-and-filter-style.md`).
   - PR #111: dashboards (`docs/dev/2026-12-05-dashboards.md`). The owner asked for a dashboard for each area, with no introduction text at the top of any page, only its name, and the same compact, centred, equal-size cards everywhere (the rules are in `docs/app-material/DESIGN.md`, "Thinking Practice" and "Games view"). The shared `DashboardCards` component renders them. Thinking Practice became the **Training Dashboard** (sub-menu: Training Dashboard, Guided Game, Guided Reasoning, Puzzle Loop, Grandmaster Thinking Method). Games became the **Games Dashboard** with six cards: All Games, Lichess Games, Chess.com Games, Analyzed Games, Favorite Games (`favorite=true` on `GET /api/games`), and Saved Playthroughs, each a page of its own. Getting games moved to Admin only. The owner disliked the PR #110 filter style, so the earlier Filter button, Analyzed only, and fields without Variant are back.
   - `feature/puzzles-dashboard`: the **Puzzles Dashboard** with the shared `DashboardCards`: six cards (Random, Themes, Openings, Pattern ladders, Repetition, Own Puzzles), each with a status line in words, a centred "Puzzles Dashboard" title, and "Puzzles Dashboard" in the sub-menu (`docs/dev/2026-12-05-puzzles-dashboard.md`). The Own Puzzles card lost its New Own Puzzles shortcut, because every dashboard card has one action.
+  - `feature/openings-dashboard` (stacked on `feature/puzzles-dashboard`): the **Openings Dashboard** with three cards, Explorer, My Openings, and Studies (owner decision, 2026-12-05: My Openings holds the positions with notes), each a page of its own with an Openings sub-menu (`docs/dev/2026-12-05-openings-dashboard.md`).
 
 ### Not yet delivered
 
-- The same dashboard for **Openings** (owner request, 2026-12-05). The owner said it needs clarification first: ask what its dashboard should hold before building it.
-- Stages 11 to 13 follow the Openings dashboard, in order.
+- Stages 11 to 13, in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
 **Next immediate action (2026-12-05):**
 
-1. Ask the owner what the Openings dashboard should hold, and build it on a new `feature/` branch. Then Stages 11 to 13 in order.
+1. Stage 11, then Stages 12 and 13 in order, once the owner has merged the Puzzles and Openings dashboards.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
+   - Openings Dashboard: confirm the My Openings and Studies status lines show your real counts, that Explorer, My Openings, and Studies open from the cards and the sub-menu, and that adding or removing a study still works on the Studies page.
    - Puzzles Dashboard: confirm that each card's status line shows real counts (puzzles completed, themes, opening families, patterns, puzzles to repeat and Mastered, new Own Puzzles) and that each card opens its area.
    - Dashboards (PR #111): on the Training Dashboard and the Games Dashboard, confirm that each card's status line shows real progress and counts. Unstar a game on Games → Favorite Games and confirm it leaves the list. Get a few games on Admin → Get games and confirm they appear under All Games and their site's list. Open a saved playthrough from Games → Saved Playthroughs.
    - Stage 10B Guided Game (PR #107): star a game under Games → All Games and confirm it appears under Favorites in Guided Game and under Games → Favorite Games; unstar one in Guided Game. Choose one of the last 10 analyzed games, confirm it opens just before your first mistake, step back and forward, and start from another move. Tick some of the checklist and play; confirm that a move without an error goes straight on to Stockfish's reply, and that an error shows the review with the coach card's Why?. Keep one error and Retry another, Save a game with a title, reopen it from the saved list, Stop one, and leave an unsaved game to confirm it is gone. Also start one game from the standard starting position as Black.

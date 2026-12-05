@@ -81,7 +81,7 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
   const [reload, setReload] = useState(0)
   const failed = useFailure(onSessionFailure)
   const linkId = useId()
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const mounted = useRef(true)
   const stopped = useRef(false)
@@ -160,7 +160,7 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
       setLink('')
     }
     setReload((value) => value + 1)
-    headingRef.current?.focus()
+    panelRef.current?.focus()
   }
 
   const remove = async (study: SavedStudy) => {
@@ -177,7 +177,7 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     setBusy(null)
     setConfirming(null)
     setReload((value) => value + 1)
-    headingRef.current?.focus()
+    panelRef.current?.focus()
   }
 
   const submit = (event: FormEvent) => {
@@ -188,9 +188,8 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
   const missing = sources?.starters.filter((starter) => !starter.added) ?? []
   const openings = [...new Set(sources?.starters.map((starter) => starter.opening) ?? [])]
 
-  return <section className={styles.panel} aria-labelledby="studies-title">
-    <h2 id="studies-title" ref={headingRef} tabIndex={-1}>Studies</h2>
-    <p className={styles.muted}>Public Lichess studies, attached to the positions they cover on the study page. A study is downloaded only when you add or refresh it, and is kept on this computer. Each study belongs to its author; the link to Lichess is always shown.</p>
+  // The page title names it; the panel takes focus after a batch or a removal.
+  return <section className={styles.panel} aria-label="Studies" ref={panelRef} tabIndex={-1}>
     {loadFailed && <p role="alert">The studies could not be loaded. Reload the page to try again.</p>}
     {sources === null && !loadFailed && <p role="status">Loading studies…</p>}
     {busy?.kind === 'adding' && <p role="status">Downloading {busy.label} from Lichess…</p>}
@@ -287,7 +286,7 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
     {fen !== null && state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
     {fen !== null && state.kind === 'failed' && <p role="alert">Your studies could not be searched.</p>}
     {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={styles.muted}>
-      None of your studies reaches this position. <a href="#/openings">Add studies on the Openings page</a>.
+      None of your studies reaches this position. <a href="#/openings/studies">Add studies on the Studies page</a>.
     </p>}
     {fen !== null && state.kind === 'ready' && state.data.length > 0 && <ul className={studyStyles.matches}>
       {state.data.map((match) => <li key={`${match.study.id}:${match.chapterIndex}`}>

@@ -32,7 +32,7 @@ Implementation should expose these as semantic CSS custom properties rather than
 | `--color-pattern-square` | `#F5D3BD` | Checkerboard square before the global 10% opacity treatment. |
 | `--color-surface` | `#FFFFFF` | Primary cards, dialogs, tables, and forms. |
 | `--color-surface-subtle` | `#FFF1E9` | Inputs, selected rows, quiet grouped areas. |
-| `--color-surface-warm` | `#FFEADD` | Sidebar and stronger grouped regions. |
+| `--color-surface-warm` | `#FFEADD` | App header and stronger grouped regions. |
 | `--color-text` | `#29180A` | Primary text and high-contrast icons. |
 | `--color-text-muted` | `#54433A` | Secondary copy and metadata. |
 | `--color-primary` | `#6C2F00` | Primary actions, active navigation, and focus emphasis. |
@@ -114,19 +114,18 @@ Rules:
 
 - Base unit: `8px`; `4px` is allowed only for fine internal alignment.
 - Standard scale: `4, 8, 16, 24, 32, 48, 64px`.
-- Desktop sidebar: `208px` wide.
-- Desktop top bar: approximately `72–80px` high.
-- Main workspace starts close to the top bar; horizontal padding stays fluid and reduces before content becomes cramped.
+- App header: approximately `72px` high, across the full width (owner request, 2026-12-05: the side bar became a header).
+- A slim page title follows the header; the main workspace starts close to it, up to `80rem` wide (`92rem` for wide views); horizontal padding stays fluid and reduces before content becomes cramped.
 - Standard grid gutter: `24px`.
 - Main content uses a fluid grid and should not exceed the readable width of its task.
-- When a board is displayed in a lesson, puzzle, or game review, hide the sidebar and use the available width for a square board with adjacent content; retain a clear return link.
+- When a board is displayed in a lesson, puzzle, or game review, use the full width under the header for a square board with adjacent content; retain a clear return link. On those views the header scrolls away with the page instead of staying pinned, so the board keeps the window's height.
 - Dense tables use alignment and whitespace before adding more borders.
 
 Responsive behavior:
 
-- At `1280px` and wider, use the full sidebar and multi-column workspace, except when a board is displayed.
+- At `1100px` and wider, the header shows every destination in one row; use the multi-column workspace, except when a board is displayed.
 - Between `768px` and `1279px`, reduce outer padding and collapse secondary panels before shrinking primary content excessively.
-- Below `768px`, use a navigation drawer and stack content in task order.
+- Below `1100px`, the header folds its destinations behind a labelled menu toggle, listing each sub-menu in place under its item; on a short screen the open menu scrolls inside the header. Below `768px`, stack content in task order.
 - At `320px`, controls remain usable without page-level horizontal scrolling; chessboards scale to the viewport.
 
 The supplied design review is desktop-first. Responsive layouts must preserve hierarchy rather than invent a separate mobile design language.
@@ -145,14 +144,17 @@ The supplied design review is desktop-first. Responsive layouts must preserve hi
 
 The persistent desktop shell contains:
 
-1. Chess Tweek wordmark and “Analysis Studio” subtitle.
-2. Navigation in this order: Dashboard, Training, Games, Reports, Puzzles, Openings, Admin.
-3. A compact connected-Lichess account region at the bottom.
-4. A top bar used only for page context and relevant actions.
+1. A header across the top with the Chess Tweek wordmark and “Analysis Studio” subtitle on the left.
+2. Navigation in the header, in this order: Dashboard, Training, Games, Reports, Puzzles, Openings, Admin.
+3. A slim page title under the header.
+
+The Lichess connection is shown only on Dashboard (a one-line "Lichess · Connected as {name}" status, or the connection panel) and Admin, not in the shell (owner decision, 2026-12-05).
 
 Do not add global search, Go Pro, notifications without a real feature, chat bubbles, Play Bot, Coach, Opening Lab (the real Openings destination is not a lab), Endgames, Settings, or Help merely because they appear in generated references.
 
-The selected navigation item uses a primary-brown left rule, solid or subtle warm background, icon, and bold text. Selection must not rely on color alone.
+The selected navigation item uses a primary-brown underline (a left rule in the folded menu), icon, and bold text. Selection must not rely on color alone. Hovering an item warms its background a little.
+
+Items with sections (Training, Puzzles) show a chevron. Their sub-menu drops down directly under the item as a solid popover while the pointer is over the item or the keyboard focus is inside it; the item carries `aria-expanded`. Escape closes it and returns focus to the item, and choosing a section, moving to another page, or a click or tap outside closes it. On a touch screen, where there is no hover, the first tap on the item opens its sub-menu and a second tap follows the item's own link. The current section is marked with a primary left rule and bold text (owner request, 2026-12-05).
 
 ## Guided-course view
 
@@ -204,7 +206,7 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 ## Openings view
 
 - The Openings destination opens a home page, not a board. It leads with one intro card (eyebrow "Opening explorer", a section title, the page purpose in one sentence, and "Open the explorer"), then "Positions with notes": starter notes grouped by opening in authored order, then "Your other notes". Each entry is a link with its title (or "Your note"), its moves in the technical typeface, its source ("Starter note" or "Your note") as a short label, and a one-line excerpt.
-- The explorer is a board view: the sidebar is hidden and "Back to Openings" leads. The board is on the left and the panels on the right on wide screens; they stack in task order on narrow screens. Under the board are Start, Back, Forward, End, and Flip Board, plus one muted line naming the side at the bottom and the side to move.
+- The explorer is a board view: the board uses the full width and "Back to Openings" leads. The board is on the left and the panels on the right on wide screens; they stack in task order on narrow screens. Under the board are Start, Back, Forward, End, and Flip Board, plus one muted line naming the side at the bottom and the side to move.
 - The Line panel lists the moves as buttons in the technical typeface, with move numbers. The current move is marked with a primary underline and `aria-current`, not by color alone. Choosing a move shows that position; playing a new move from an earlier position replaces the rest of the line.
 - The Note panel shows the note at the position: its source label, its title when it has one, and its text with line breaks kept. Actions: Add note or Edit note (Add note also when a starter note is hidden), Restore starter note when the owner's text replaces or hides a starter note, and a text-style Delete note for the owner's own note elsewhere. Delete confirms inline ("Keep note" has initial focus). Restore starter note over the owner's own text also confirms inline, names the starter note, and says that the owner's text will be deleted ("Keep my note" has initial focus); restoring a hidden starter note needs no confirmation. While the editor is open, the board, the line, and the move buttons are disabled and one muted line says to save or cancel the note first, so a draft is never lost. After a save, restore, or delete, focus moves to the panel heading. The editor has a visible label, the 4,000-character limit and count, and says when empty text hides the starter note. A failed save, restore, or delete says that nothing has changed; a failed save keeps the text. A status line clears when the position changes.
 - The "Games from this position" panel has a labeled radio group: Masters, Lichess, and My games. Lichess shows Speeds and Rating groups as labeled checkboxes; the default is Rapid with the strongest group, 2500 and above (owner decision, 2026-11-27: strong players only). My games shows labeled selects for Played as, Speed, and Site.
@@ -213,7 +215,7 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 
 ### Study this variation view
 
-- Opened from "Study this variation" in the explorer's Line panel (at the shown position) and in the Game Review opening answer (at the position before the move that left theory). It is a board view like the explorer: the sidebar is hidden and "Back to the explorer" leads, returning to the same position.
+- Opened from "Study this variation" in the explorer's Line panel (at the shown position) and in the Game Review opening answer (at the position before the move that left theory). It is a board view like the explorer: the board uses the full width and "Back to the explorer" leads, returning to the same position.
 - An intro card leads with the eyebrow "Study this variation", the opening name as the title ("This variation" when unnamed), the ECO code and the variation's moves in the technical typeface, and how many Masters games reached the position. While it loads, one status line says that the most played Masters moves are being followed.
 - The board is read-only and shows the last move's squares. Under it are Start, Back, Forward, End, and Flip Board, and one muted line naming what is shown (the main line or a game), the side at the bottom, and the side to move. The board's accessible name says the same and the move it shows.
 - The Main line panel has up to three labeled lists of move buttons in the technical typeface, using the explorer's move-list style: "The variation", "Most played Masters moves" with each move's game count in muted technical text, and "Stockfish continues" with Stockfish's score from White's side. The first move of each list always carries its move number. Where theory ends is stated in a line with a primary left rule, including when the main line repeats a position. A main line cut short by Lichess is an alert with "Try again"; Stockfish problems (benchmark missing or outdated, busy with an analysis, not startable) are named in an alert with "Try again".
@@ -315,7 +317,8 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - Highlight both squares of the selected or last move, with the destination stronger than the origin. Show at most one primary engine line by default. User-created annotation arrows may stack until the next normal left interaction or move clears them.
 - A favorite game is marked with a star button (filled when pressed, outlined otherwise, in the primary colour), on each Games card beside its date and in Guided Game's game lists; its accessible name says which game it stars (owner request, 2026-12-04).
 - A Games card leads with the opening and variation as its heading; the opponent follows as one small muted "vs {name}" line, and the details start with the game's number of moves and do not show the variant (owner request, 2026-12-05).
-- The Games filters sit behind a "Filter" disclosure button (`aria-expanded`, with the number of active filters as "{n} on"), with an "Analyzed only" toggle (`aria-pressed`, filled with a check mark when on) and, when anything narrows the games, a text-style "Clear filters" beside it. The fields (Site, Result, Color, Speed, Analysis, Opponent type, Opening, Games from, Games to, Sort games) wrap in one airy solid panel; there is no Variant field, since the owner plays only standard chess. Select All Filtered, Clear Selection, and their explanation sit under the fields in the same panel, shown only while a game is selected or a filter narrows the games (owner request, 2026-12-05).
+- The Games filters follow the owner's reference `filter-style.png` (owner request, 2026-12-05) as one panel in three bands. On the canvas tone, a row of compact choices, each a bordered control with its label in the technical typeface inside it and a chevron: Site, Result, Color, Speed, then an "Analyzed only" toggle (`aria-pressed`, filled with a check mark when on), a "More filters" button with a sliders icon (`aria-expanded`, warm when open), and Sort games with an arrows icon. Under More filters, on the warm subtle tone, labelled fields: Analysis, Opponent type, Opening (with a search icon), Games from, Games to. A white footer states "No active filters — showing all games" or "{n} filters on" with a text "Clear filters", and, while a game is selected or a filter narrows the games, Select All Filtered and Clear Selection on the right with their explanation. There is no Variant field, since the owner plays only standard chess.
+- The Games list loads the next 50 games by itself when its end scrolls near the view (owner request, 2026-12-05), without moving focus; "Load older games" stays as the keyboard and retry path, and loading pauses after a failure (including an empty page before the end) until it is used.
 - Every board can be stepped through its moves (owner request, 2026-12-04). Under the board, four step buttons in the technical typeface, named for assistive technology "First position", "Previous move", "Next move", and "Last position" and shown as `|<`, `<`, `>`, `>|`, as in the Game Review, are disabled at either end. Once the board is clicked or focused, the left and right arrow keys, Home, and End do the same. On a page that keeps its own moves (the explorer, the playthrough, "Study this variation", the Game Review), the steps move through those; elsewhere they move through the moves played on the board.
 - Move notation, clocks, and evaluations use the technical typeface and tabular numbers.
 - Board controls are keyboard operable and do not rely on drag-only interaction.

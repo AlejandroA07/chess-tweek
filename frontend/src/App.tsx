@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import styles from './App.module.css'
 import { AdminChessCom } from './AdminChessCom'
 import { AdminEngine } from './AdminEngine'
@@ -119,6 +119,7 @@ const TRAINING_SECTIONS: { label: string; href: string }[] = [
 
 export function App() {
   const [route, setRoute] = useState(currentRoute)
+  const [currentHash, setCurrentHash] = useState(() => window.location.hash)
   const [reviewGame, setReviewGame] = useState(currentReviewGame)
   const [trainingLesson, setTrainingLesson] = useState(currentTrainingLesson)
   const [thinkingView, setThinkingView] = useState(currentThinkingRoute)
@@ -127,6 +128,24 @@ export function App() {
   const [studyView, setStudyView] = useState(currentStudyRoute)
   const [savedPlaythrough, setSavedPlaythrough] = useState(currentSavedPlaythrough)
   const [navigationOpen, setNavigationOpen] = useState(false)
+  // The header item whose sub-menu is open: hovered, or holding keyboard focus.
+  // Keyed by the item's address.
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
+  // After Escape, focus returns to the item without reopening its menu until focus leaves it.
+  const escapedMenu = useRef<string | null>(null)
+  // A tap that found its item's sub-menu closed opens it instead of following the link.
+  const tapOpensMenu = useRef(false)
+  const primaryNavigation = useRef<HTMLElement | null>(null)
+
+  // A tap or click outside the header menu closes an open sub-menu (touch has no mouse leave).
+  useEffect(() => {
+    if (openMenu === null) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!primaryNavigation.current?.contains(event.target as Node)) setOpenMenu(null)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [openMenu])
   const [session, setSession] = useState<SessionState>({ kind: 'checking' })
   const [accountAction, setAccountAction] = useState<'idle' | 'connecting' | 'logging-out'>('idle')
   const [accountError, setAccountError] = useState<string | null>(null)
@@ -167,6 +186,7 @@ export function App() {
   useEffect(() => {
     const updateRoute = () => {
       setRoute(currentRoute())
+      setCurrentHash(window.location.hash)
       setReviewGame(currentReviewGame())
       setTrainingLesson(currentTrainingLesson())
       setThinkingView(currentThinkingRoute())
@@ -175,6 +195,7 @@ export function App() {
       setStudyView(currentStudyRoute())
       setSavedPlaythrough(currentSavedPlaythrough())
       setNavigationOpen(false)
+      setOpenMenu(null)
     }
     window.addEventListener('hashchange', updateRoute)
     return () => window.removeEventListener('hashchange', updateRoute)
@@ -210,126 +231,141 @@ export function App() {
     }
   }
 
+  const submenus: Record<string, { label: string; href: string | null; current: boolean }[]> = {
+    '#/training': TRAINING_SECTIONS.map((section) => ({
+      ...section,
+      current: route.href === '#/training' && (section.href === THINKING_HOME) === (thinkingView !== null),
+    })),
+    '#/puzzles': PUZZLE_SECTIONS.map((section) => ({
+      ...section,
+      current: puzzleView !== null && section.href === currentHash,
+    })),
+  }
+
   return (
     <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <div className={styles.sidebarHeader}>
-          <a
-            className={styles.brand}
-            href="#/dashboard"
-            aria-label="Chess Tweek Dashboard"
-            onClick={() => setNavigationOpen(false)}
-          >
-            <span className={styles.brandMark} aria-hidden="true">
-              CT
-            </span>
-            <span>
-              <strong>Chess Tweek</strong>
-              <small>Analysis Studio</small>
-            </span>
-          </a>
+      <header className={styles.appHeader}>
+        <a
+          className={styles.brand}
+          href="#/dashboard"
+          aria-label="Chess Tweek Dashboard"
+          onClick={() => setNavigationOpen(false)}
+        >
+          <span className={styles.brandMark} aria-hidden="true">
+            CT
+          </span>
+          <span>
+            <strong>Chess Tweek</strong>
+            <small>Analysis Studio</small>
+          </span>
+        </a>
 
-          <button
-            className={styles.navigationToggle}
-            type="button"
-            aria-label={navigationOpen ? 'Close navigation' : 'Open navigation'}
-            aria-controls="primary-navigation"
-            aria-expanded={navigationOpen}
-            onClick={() => setNavigationOpen((open) => !open)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={navigationOpen ? 'M5 5l14 14M19 5 5 19' : 'M4 7h16M4 12h16M4 17h16'} />
-            </svg>
-          </button>
-        </div>
+        <button
+          className={styles.navigationToggle}
+          type="button"
+          aria-label={navigationOpen ? 'Close navigation' : 'Open navigation'}
+          aria-controls="primary-navigation"
+          aria-expanded={navigationOpen}
+          onClick={() => setNavigationOpen((open) => !open)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={navigationOpen ? 'M5 5l14 14M19 5 5 19' : 'M4 7h16M4 12h16M4 17h16'} />
+          </svg>
+        </button>
 
         <nav
+          ref={primaryNavigation}
           id="primary-navigation"
           className={styles.navigation}
           aria-label="Primary"
           data-open={navigationOpen}
         >
-          <ul>
-            {navigation.map((item) => (
-              <li key={item.href}>
-                <a
-                  className={styles.navLink}
-                  href={item.href}
-                  aria-current={item.href === route.href
-                    ? (puzzleView !== null && item.href === '#/puzzles') || item.href === '#/training'
-                      ? 'true'
-                      : 'page'
-                    : undefined}
-                  aria-expanded={item.href === '#/puzzles'
-                    ? puzzleView !== null
-                    : item.href === '#/training' ? route.href === '#/training' : undefined}
-                  onClick={() => setNavigationOpen(false)}
+          <ul className={styles.navList}>
+            {navigation.map((item) => {
+              const sections = submenus[item.href] as (typeof submenus)[string] | undefined
+              const current = item.href === route.href
+              // A sub-menu shows while the item is hovered or holds focus, and in the compact menu.
+              const expanded = sections !== undefined && (openMenu === item.href || navigationOpen)
+              return (
+                <li
+                  key={item.href}
+                  className={styles.navItem}
+                  onMouseEnter={sections && (() => setOpenMenu(item.href))}
+                  onMouseLeave={sections && (() => setOpenMenu(null))}
+                  onFocus={sections && (() => {
+                    if (escapedMenu.current !== item.href) setOpenMenu(item.href)
+                  })}
+                  onBlur={sections && ((event) => {
+                    if (event.currentTarget.contains(event.relatedTarget)) return
+                    escapedMenu.current = null
+                    setOpenMenu(null)
+                  })}
+                  onKeyDown={sections && ((event) => {
+                    if (event.key !== 'Escape' || openMenu !== item.href) return
+                    escapedMenu.current = item.href
+                    setOpenMenu(null)
+                    event.currentTarget.querySelector('a')?.focus()
+                  })}
                 >
-                  <NavIcon name={item.icon} />
-                  <span>{item.label}</span>
-                </a>
-                {item.href === '#/training' && route.href === '#/training' && (
-                  <ul className={styles.subNavigation} aria-label="Training">
-                    {TRAINING_SECTIONS.map((section) => (
-                      <li key={section.label}>
-                        <a
-                          className={styles.subNavLink}
-                          href={section.href}
-                          aria-current={(section.href === THINKING_HOME) === (thinkingView !== null)
-                            ? 'page'
-                            : undefined}
-                          onClick={() => setNavigationOpen(false)}
-                        >
-                          {section.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {item.href === '#/puzzles' && puzzleView !== null && (
-                  <ul className={styles.subNavigation} aria-label="Puzzles">
-                    {PUZZLE_SECTIONS.map((section) => (
-                      <li key={section.label}>
-                        {section.href === null ? (
-                          <span className={styles.subNavPlanned}>
-                            {section.label} <small>Planned</small>
-                          </span>
-                        ) : (
-                          <a
-                            className={styles.subNavLink}
-                            href={section.href}
-                            aria-current={section.href === window.location.hash ? 'page' : undefined}
-                            onClick={() => setNavigationOpen(false)}
-                          >
-                            {section.label}
-                          </a>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
+                  <a
+                    className={styles.navLink}
+                    href={item.href}
+                    aria-current={current ? (sections !== undefined ? 'true' : 'page') : undefined}
+                    aria-expanded={sections === undefined ? undefined : expanded}
+                    onPointerDown={sections && ((event) => {
+                      tapOpensMenu.current = event.pointerType === 'touch' && openMenu !== item.href && !navigationOpen
+                    })}
+                    onClick={(event) => {
+                      if (sections && tapOpensMenu.current) {
+                        // On touch there is no hover: the first tap shows the sections.
+                        tapOpensMenu.current = false
+                        event.preventDefault()
+                        setOpenMenu(item.href)
+                        return
+                      }
+                      setNavigationOpen(false)
+                    }}
+                  >
+                    <NavIcon name={item.icon} />
+                    <span>{item.label}</span>
+                    {sections && <span className={styles.chevron} aria-hidden="true" />}
+                  </a>
+                  {sections && expanded && (
+                    <ul className={styles.subNavigation} aria-label={item.label}>
+                      {sections.map((section) => (
+                        <li key={section.label}>
+                          {section.href === null ? (
+                            <span className={styles.subNavPlanned}>
+                              {section.label} <small>Planned</small>
+                            </span>
+                          ) : (
+                            <a
+                              className={styles.subNavLink}
+                              href={section.href}
+                              aria-current={section.current ? 'page' : undefined}
+                              onClick={() => {
+                                setNavigationOpen(false)
+                                setOpenMenu(null)
+                              }}
+                            >
+                              {section.label}
+                            </a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </nav>
-
-        <section className={styles.account} aria-label="Lichess account" data-state={session.kind}>
-          <span className={styles.accountIndicator} aria-hidden="true" />
-          <span>
-            <strong>Lichess</strong>
-            <small>{accountStatus(session)}</small>
-          </span>
-        </section>
-      </aside>
+      </header>
 
       <div className={styles.mainFrame}>
-        <header className={styles.topBar}>
-          <div>
-            <p>Local workspace</p>
-            <h1>{reviewGame !== null ? 'Game Review' : route.label}</h1>
-          </div>
-
-        </header>
+        <div className={styles.pageTitle}>
+          <h1>{reviewGame !== null ? 'Game Review' : route.label}</h1>
+        </div>
 
         <main className={styles.workspace}>
           <div
@@ -348,6 +384,12 @@ export function App() {
                 onLogout={logout}
                 onRetry={() => void refreshSession()}
               />
+            )}
+            {route.href === '#/dashboard' && session.kind === 'connected' && (
+              <section className={styles.accountStatus} aria-label="Lichess account">
+                <span className={styles.accountIndicator} aria-hidden="true" />
+                <p>Lichess · Connected as <strong>{session.account.username}</strong></p>
+              </section>
             )}
             {route.href === '#/dashboard' && session.kind === 'connected' && (
               <div className={styles.dashboardRatings}>
@@ -543,13 +585,6 @@ function ConnectionPanel({
 }
 
 const ratingSpeeds: RatingSpeed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence']
-function accountStatus(session: SessionState) {
-  if (session.kind === 'checking') return 'Checking connection…'
-  if (session.kind === 'connected') return session.account.username
-  if (session.kind === 'unavailable') return 'Temporarily unavailable'
-  return 'Not connected'
-}
-
 function parseSession(value: unknown): SessionState {
   if (!isRecord(value) || typeof value.connected !== 'boolean') {
     throw new Error('Invalid session response')

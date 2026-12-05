@@ -360,7 +360,7 @@ Admin exposes every project operation that exists in v1:
 - The prompt source is `docs/app-material/view-prompts.md`.
 - Initial designs are desktop-only at approximately 1440 px.
 - Shared tone: calm analysis studio, mahogany/espresso brown, warm maple beige, and white/off-white.
-- Use the hero's subtle light chessboard-square pattern behind the main workspace on every view. Keep cards, forms, tables, sidebars, and chessboards on solid surfaces for readability.
+- Use the hero's subtle light chessboard-square pattern behind the main workspace on every view. Keep cards, forms, tables, the header, and chessboards on solid surfaces for readability.
 - Use Playfair Display for restrained headings, Manrope for interface and body copy, and JetBrains Mono for notation and technical data.
 - Every screen must specify loading, empty, error, disabled, selected, and destructive-confirmation states where applicable.
 - The approved system is recorded in `docs/app-material/DESIGN.md`; Stage 1 must encode it as design tokens before styling screens.

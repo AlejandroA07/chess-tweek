@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from './App'
 
 describe('App', () => {
@@ -111,6 +111,7 @@ describe('App', () => {
     // Training is the current section; the course is the current page inside it.
     await waitFor(() => expect(screen.getByRole('link', { name: 'Training' }))
       .toHaveAttribute('aria-current', 'true'))
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
     expect(within(screen.getByRole('list', { name: 'Training' }))
       .getByRole('link', { name: 'Grandmaster Thinking Method' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('heading', { name: 'Five questions before you commit' }))
@@ -382,7 +383,6 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
     expect(await screen.findByText('1 stored game')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Color' }), { target: { value: 'white' } })
     expect(await screen.findByText('1 matching game')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
@@ -447,12 +447,14 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
 
-    // The fields stay hidden until Filter is pressed, and the variant is not offered.
-    expect(screen.queryByRole('combobox', { name: 'Result' })).not.toBeInTheDocument()
-    const filterButton = screen.getByRole('button', { name: 'Filter' })
-    expect(filterButton).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(filterButton)
-    expect(filterButton).toHaveAttribute('aria-expanded', 'true')
+    // Site, result, color, speed, and order are always shown; the other fields wait for More
+    // filters, and the variant is not offered.
+    expect(screen.getByText('No active filters — showing all games')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Analysis' })).not.toBeInTheDocument()
+    const moreFilters = screen.getByRole('button', { name: 'More filters' })
+    expect(moreFilters).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(moreFilters)
+    expect(moreFilters).toHaveAttribute('aria-expanded', 'true')
     expect(screen.queryByRole('combobox', { name: 'Variant' })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Result' }), {
@@ -490,7 +492,7 @@ describe('App', () => {
         + '&speed=blitz&from=2026-11-01&to=2026-11-10'
         + '&analysis=not_analyzed&sort=oldest',
     )
-    expect(screen.getByRole('button', { name: 'Filter 8 on' })).toBeInTheDocument()
+    expect(screen.getByText('8 filters on')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
     expect(await screen.findByText('1 game selected')).toBeInTheDocument()
@@ -685,6 +687,107 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Load older games' })).not.toBeInTheDocument()
   })
 
+  it('loads the next page by itself when the end of the list scrolls into view', async () => {
+    // jsdom has no IntersectionObserver; this stand-in lets the test scroll the sentinel into view.
+    const observers: { callback: IntersectionObserverCallback; targets: Element[] }[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      private readonly entry: { callback: IntersectionObserverCallback; targets: Element[] }
+      constructor(callback: IntersectionObserverCallback) {
+        this.entry = { callback, targets: [] }
+        observers.push(this.entry)
+      }
+      observe(target: Element) { this.entry.targets.push(target) }
+      disconnect() { this.entry.targets = [] }
+    })
+    const scrollIntoView = () => {
+      for (const { callback, targets } of [...observers]) {
+        if (targets.length > 0) {
+          callback(targets.map((target) => ({ isIntersecting: true, target }) as IntersectionObserverEntry), {} as IntersectionObserver)
+        }
+      }
+    }
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      const page = url.match(/^\/api\/games\?offset=(\d+)&limit=50$/)
+      if (page !== null) {
+        const offset = Number(page[1])
+        return {
+          ok: true,
+          json: async () => ({
+            total: 3,
+            offset,
+            limit: 50,
+            games: [catalogCard(`game000${offset + 1}`, `Player${offset + 1}`, `2026-11-1${5 - offset}T00:00:00Z`)],
+          }),
+        } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
+
+    act(() => scrollIntoView())
+    expect(await screen.findByRole('article', { name: 'Win against Player2' })).toBeInTheDocument()
+    // Scrolling never moves focus, so the page does not jump back to the count.
+    expect(screen.getByText('2 of 3 stored games loaded')).not.toHaveFocus()
+
+    act(() => scrollIntoView())
+    expect(await screen.findByRole('article', { name: 'Win against Player3' })).toBeInTheDocument()
+    expect(screen.getByText('3 stored games')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load older games' })).not.toBeInTheDocument()
+  })
+
+  it('stops loading by scroll when a page before the end comes back empty', async () => {
+    const observers: { callback: IntersectionObserverCallback; targets: Element[] }[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      private readonly entry: { callback: IntersectionObserverCallback; targets: Element[] }
+      constructor(callback: IntersectionObserverCallback) {
+        this.entry = { callback, targets: [] }
+        observers.push(this.entry)
+      }
+      observe(target: Element) { this.entry.targets.push(target) }
+      disconnect() { this.entry.targets = [] }
+    })
+    const olderRequests: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url === '/api/games?offset=0&limit=50') {
+        return {
+          ok: true,
+          json: async () => ({ total: 3, offset: 0, limit: 50, games: [catalogCard('game0001', 'Player1', '2026-11-15T00:00:00Z')] }),
+        } as Response
+      }
+      if (url === '/api/games?offset=1&limit=50') {
+        olderRequests.push(url)
+        return { ok: true, json: async () => ({ total: 3, offset: 1, limit: 50, games: [] }) } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
+
+    const scrollIntoView = () => {
+      for (const { callback, targets } of [...observers]) {
+        if (targets.length > 0) {
+          callback(targets.map((target) => ({ isIntersecting: true, target }) as IntersectionObserverEntry), {} as IntersectionObserver)
+        }
+      }
+    }
+    act(() => scrollIntoView())
+    expect(await screen.findByText('Older games could not be loaded. Try again.')).toBeInTheDocument()
+    act(() => scrollIntoView())
+    act(() => scrollIntoView())
+    expect(olderRequests).toHaveLength(1)
+  })
+
   it('shows a safe catalog failure and retries without losing the app shell', async () => {
     let catalogRequests = 0
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
@@ -819,7 +922,8 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Connect Lichess to view stored games' }))
       .toBeInTheDocument()
-    expect(screen.getByText('Not connected')).toBeInTheDocument()
+    // The connection state lives on Dashboard and Admin, not in the header.
+    expect(screen.queryByLabelText('Lichess account')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Open Dashboard' }))
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' }))
       .toBeInTheDocument()
@@ -858,14 +962,16 @@ describe('App', () => {
     }
   })
 
-  it('expands Puzzles in the side bar with its sections, including Own Puzzles', async () => {
+  it('drops the Puzzles sections down under the header item on hover', async () => {
     render(<App />)
+    const puzzles = screen.getByRole('link', { name: 'Puzzles' })
+    const item = puzzles.closest('li')!
     expect(screen.queryByRole('list', { name: 'Puzzles' })).not.toBeInTheDocument()
+    expect(puzzles).toHaveAttribute('aria-expanded', 'false')
 
-    fireEvent.click(screen.getByRole('link', { name: 'Puzzles' }))
-    const sections = await screen.findByRole('list', { name: 'Puzzles' })
-    expect(screen.getByRole('link', { name: 'Puzzles' })).toHaveAttribute('aria-current', 'true')
-    expect(within(sections).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.mouseEnter(item)
+    const sections = screen.getByRole('list', { name: 'Puzzles' })
+    expect(puzzles).toHaveAttribute('aria-expanded', 'true')
     expect(within(sections).getByRole('link', { name: 'Themes' })).toHaveAttribute('href', '#/puzzles/themes')
     expect(within(sections).getByRole('link', { name: 'Openings' })).toHaveAttribute('href', '#/puzzles/openings')
     expect(within(sections).queryByText('Planned')).not.toBeInTheDocument()
@@ -874,36 +980,104 @@ describe('App', () => {
       .toHaveAttribute('href', '#/puzzles/repetition')
     expect(within(sections).getByRole('link', { name: 'Repetition: own puzzles' }))
       .toHaveAttribute('href', '#/puzzles/own/repetition')
+    fireEvent.mouseLeave(item)
+    expect(screen.queryByRole('list', { name: 'Puzzles' })).not.toBeInTheDocument()
 
-    fireEvent.click(within(sections).getByRole('link', { name: 'Themes' }))
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Puzzles' }))
-      .getByRole('link', { name: 'Themes' })).toHaveAttribute('aria-current', 'page'))
-
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
-    await waitFor(() => expect(screen.queryByRole('list', { name: 'Puzzles' })).not.toBeInTheDocument())
+    // Choosing a section closes the menu; the item then marks Puzzles and the section its page.
+    fireEvent.mouseEnter(item)
+    fireEvent.click(within(screen.getByRole('list', { name: 'Puzzles' })).getByRole('link', { name: 'Themes' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/puzzles/themes'))
+    expect(screen.queryByRole('list', { name: 'Puzzles' })).not.toBeInTheDocument()
+    await waitFor(() => expect(puzzles).toHaveAttribute('aria-current', 'true'))
+    fireEvent.mouseEnter(item)
+    expect(within(screen.getByRole('list', { name: 'Puzzles' })).getByRole('link', { name: 'Themes' }))
+      .toHaveAttribute('aria-current', 'page')
   })
 
-  it('expands Training into the guided course and Thinking Practice', async () => {
+  it('opens a header sub-menu from the keyboard and closes it with Escape', async () => {
     render(<App />)
-    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    const training = screen.getByRole('link', { name: 'Training' })
 
-    fireEvent.click(screen.getByRole('link', { name: 'Training' }))
-    const sections = await screen.findByRole('list', { name: 'Training' })
-    expect(screen.getByRole('link', { name: 'Training' })).toHaveAttribute('aria-current', 'true')
-    expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
-      .toHaveAttribute('aria-current', 'page')
+    fireEvent.focus(training)
+    const sections = screen.getByRole('list', { name: 'Training' })
     const practice = within(sections).getByRole('link', { name: 'Thinking Practice' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
+    expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
+      .toHaveAttribute('href', '#/training')
 
+    // Moving focus into the menu keeps it open; Escape closes it and returns to the item.
+    fireEvent.blur(training, { relatedTarget: practice })
+    fireEvent.focus(practice)
+    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    fireEvent.keyDown(practice, { key: 'Escape' })
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    expect(training).toHaveFocus()
+    fireEvent.focus(training)
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    // Hovering still opens it.
+    fireEvent.mouseEnter(training.closest('li')!)
+    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    fireEvent.mouseLeave(training.closest('li')!)
+
+    // After focus leaves and comes back, focus opens it again; leaving for elsewhere closes it.
+    fireEvent.blur(training, { relatedTarget: screen.getByRole('link', { name: 'Games' }) })
+    fireEvent.focus(training)
+    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    fireEvent.blur(training, { relatedTarget: screen.getByRole('link', { name: 'Games' }) })
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+  })
+
+  it('marks the current Training section in its sub-menu', async () => {
+    window.location.hash = '#/training/thinking'
+    render(<App />)
+    const training = screen.getByRole('link', { name: 'Training' })
+    expect(training).toHaveAttribute('aria-current', 'true')
+
+    fireEvent.mouseEnter(training.closest('li')!)
+    const sections = screen.getByRole('list', { name: 'Training' })
+    expect(within(sections).getByRole('link', { name: 'Thinking Practice' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {
+    render(<App />)
+    const training = screen.getByRole('link', { name: 'Training' })
+
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    expect(window.location.hash).toBe('')
+    const sections = screen.getByRole('list', { name: 'Training' })
+
+    // A tap elsewhere closes the sections.
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+
+    // With the sections open, a tap on a section follows it.
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    expect(sections).not.toBeInTheDocument()
+    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Thinking Practice' })
+    fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
+    await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
     expect(await screen.findByRole('link', { name: 'Open Guided Reasoning' })).toBeInTheDocument()
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Training' }))
-      .getByRole('link', { name: 'Thinking Practice' })).toHaveAttribute('aria-current', 'page'))
-    expect(within(screen.getByRole('list', { name: 'Training' }))
-      .getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
-    await waitFor(() => expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument())
+    // A second tap on an item whose sections are open follows the item's own link.
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    await waitFor(() => expect(window.location.hash).toBe('#/training'))
+  })
+
+  it('lists sub-menus in place inside the compact navigation', async () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+
+    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Puzzles' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Training' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('toggles compact navigation and closes it after choosing a destination', async () => {
@@ -926,7 +1100,7 @@ describe('App', () => {
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' })).toBeInTheDocument()
-    expect(screen.getByText('Not connected')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Lichess account')).not.toBeInTheDocument()
 
     const connectButton = screen.getByRole('button', { name: 'Connect Lichess' })
     const form = connectButton.closest('form')

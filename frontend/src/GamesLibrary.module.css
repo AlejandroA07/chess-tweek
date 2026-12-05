@@ -171,7 +171,8 @@
 
 .selectionBar {
   position: sticky;
-  top: var(--space-3);
+  /* Below the sticky app header. */
+  top: calc(var(--header-height) + var(--space-3));
   z-index: 2;
   display: flex;
   align-items: center;
@@ -182,7 +183,8 @@
   border-radius: var(--radius-panel);
   color: var(--color-primary);
   background: var(--color-surface);
-  box-shadow: var(--shadow-panel);
+  /* It floats over the cards while it sticks, so it takes the popover shadow. */
+  box-shadow: var(--shadow-popover);
 }
 
 .selectionBar span {
@@ -190,15 +192,32 @@
   font-size: 0.8125rem;
 }
 
+/* In the filter footer: the buttons with their explanation under them, at the right. */
 .selectionActions {
   display: grid;
-  gap: var(--space-3);
+  justify-items: end;
+  gap: var(--space-2);
+  margin-left: auto;
+  text-align: right;
 }
 
 .selectionActions > div {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-3);
+}
+
+@media (max-width: 767px) {
+  .selectionActions {
+    justify-items: start;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .selectionActions > div {
+    justify-content: flex-start;
+  }
 }
 
 .selectionActions button {

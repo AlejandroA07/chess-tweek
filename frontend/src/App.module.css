@@ -1,32 +1,31 @@
 .shell {
   min-height: 100vh;
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   background: var(--color-canvas);
 }
 
-.sidebar {
+/* One header across the top: the wordmark and the destinations, with sub-menus that drop down. */
+.appHeader {
   position: sticky;
   top: 0;
-  z-index: 2;
-  min-height: 100vh;
+  z-index: 10;
+  min-height: var(--header-height);
   display: flex;
-  flex-direction: column;
-  padding: var(--space-4) var(--space-3);
-  border-right: 1px solid var(--color-border);
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-2) clamp(var(--space-4), 4vw, var(--space-8));
+  border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-warm);
 }
 
-.sidebarHeader {
-  display: block;
-}
-
 .brand {
-  min-height: 4.5rem;
+  min-height: 3.5rem;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   color: var(--color-text);
   text-decoration: none;
 }
@@ -55,9 +54,7 @@
 }
 
 .brand strong,
-.brand small,
-.account strong,
-.account small {
+.brand small {
   display: block;
 }
 
@@ -65,6 +62,7 @@
   font-family: var(--font-display);
   font-size: 1.25rem;
   line-height: 1.35;
+  white-space: nowrap;
 }
 
 .brand small {
@@ -80,52 +78,83 @@
 }
 
 .navigation {
-  margin-top: var(--space-5);
+  min-width: 0;
 }
 
-.navigation ul {
-  display: grid;
-  gap: var(--space-1);
+.navList,
+.subNavigation {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.navList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.navItem {
+  position: relative;
+}
+
 .navLink {
-  min-height: 3rem;
+  min-height: 2.75rem;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-left: 4px solid transparent;
+  border-bottom: 3px solid transparent;
   border-radius: var(--radius-control);
   color: var(--color-text-muted);
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   transition:
     color 140ms ease,
     background-color 140ms ease;
 }
 
-.navLink:hover {
+/* Hovering, or opening an item's sub-menu, warms its background a little. */
+.navLink:hover,
+.navLink[aria-expanded='true'] {
   color: var(--color-text);
-  background: rgb(255 255 255 / 55%);
+  background: var(--color-surface-subtle);
 }
 
+/* The current destination carries a primary underline and bold text, not colour alone. */
 .navLink[aria-current='page'],
 .navLink[aria-current='true'] {
-  border-left-color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
   color: var(--color-primary);
-  background: var(--color-surface-subtle);
   font-weight: 700;
 }
 
+.chevron {
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: var(--space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+
+/* A sub-menu drops down directly under its item, with no gap, so the pointer can reach it. */
 .subNavigation {
-  margin: var(--space-1) 0 var(--space-2) var(--space-5);
-  padding: 0 0 0 var(--space-2);
-  border-left: 1px solid var(--color-border);
-  list-style: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 15rem;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
 }
 
 .subNavLink,
@@ -137,20 +166,26 @@
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
   font-size: 0.875rem;
+  white-space: nowrap;
 }
 
 .subNavLink {
+  border-left: 3px solid transparent;
   color: var(--color-text-muted);
   font-weight: 600;
   text-decoration: none;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
 }
 
 .subNavLink:hover {
   color: var(--color-text);
-  background: rgb(255 255 255 / 55%);
+  background: var(--color-surface-subtle);
 }
 
 .subNavLink[aria-current='page'] {
+  border-left-color: var(--color-primary);
   color: var(--color-primary);
   background: var(--color-surface-subtle);
   font-weight: 700;
@@ -166,6 +201,14 @@
   letter-spacing: 0.05em;
 }
 
+.navLink:focus-visible,
+.subNavLink:focus-visible,
+.brand:focus-visible,
+.navigationToggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .navIcon {
   width: 1.25rem;
   height: 1.25rem;
@@ -177,75 +220,54 @@
   stroke-width: 1.75;
 }
 
-.account {
-  min-height: 4.5rem;
+.navLink .navIcon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* The connected Lichess account, shown on Dashboard. */
+.accountStatus {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: auto;
-  padding: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.accountIndicator {
-  width: 0.75rem;
-  height: 0.75rem;
-  flex: 0 0 auto;
-  border: 2px solid var(--color-surface-warm);
-  border-radius: 999px;
-  outline: 1px solid var(--color-border-strong);
-  background: var(--color-text-muted);
-}
-
-.account[data-state='connected'] .accountIndicator {
-  background: var(--color-success);
-}
-
-.account[data-state='unavailable'] .accountIndicator {
-  background: var(--color-error);
-}
-
-.account strong {
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
   font-size: 0.875rem;
 }
 
-.account small {
-  margin-top: 0.125rem;
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
+.accountStatus p {
+  margin: 0;
+}
+
+.accountStatus strong {
+  color: var(--color-text);
+}
+
+.accountIndicator {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--color-success);
 }
 
 .mainFrame {
   min-width: 0;
-}
-
-.topBar {
-  min-height: 5rem;
+  flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-3) clamp(var(--space-4), 4vw, var(--space-8));
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  flex-direction: column;
 }
 
-.topBar p {
+/* A slim page title under the header. */
+.pageTitle {
+  padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-8)) var(--space-2);
+  background: var(--color-canvas);
+}
+
+.pageTitle h1 {
   margin: 0;
-}
-
-.topBar > div > p {
-  color: var(--color-text-muted);
-  font-family: var(--font-technical);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.topBar h1 {
-  margin: 0.125rem 0 0;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 3vw, 2rem);
+  font-size: clamp(1.5rem, 2.5vw, 1.75rem);
   font-weight: 600;
   line-height: 1.25;
 }
@@ -253,7 +275,7 @@
 .workspace {
   position: relative;
   isolation: isolate;
-  min-height: calc(100vh - 5rem);
+  flex: 1;
   padding: var(--space-2) clamp(var(--space-4), 4vw, var(--space-8)) var(--space-6);
   overflow: hidden;
   background: var(--color-canvas);
@@ -275,7 +297,8 @@
 }
 
 .workspaceStack {
-  width: min(100%, 64rem);
+  /* Wider since the side bar became the header. */
+  width: min(100%, 80rem);
   display: grid;
   gap: var(--space-5);
 }
@@ -450,29 +473,16 @@
   color: var(--color-text-muted);
 }
 
-@media (max-width: 767px) {
-  .shell {
-    display: block;
-  }
-
-  .sidebar {
-    position: relative;
-    min-height: 0;
-    padding-bottom: 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .sidebarHeader {
-    display: flex;
-    align-items: center;
+/* Below the full header width, the menu folds behind a toggle and lists sub-menus in place. */
+@media (max-width: 1099px) {
+  .appHeader {
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
   .brand {
     min-width: 0;
     flex: 1;
-    min-height: 4rem;
   }
 
   .navigationToggle {
@@ -500,20 +510,25 @@
 
   .navigation {
     display: none;
-    margin-top: var(--space-2);
+    flex: 1 0 100%;
+    padding-bottom: var(--space-2);
   }
 
+  /* On a short screen the open menu scrolls inside the header instead of running off it. */
   .navigation[data-open='true'] {
     display: block;
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  .navigation ul {
+  .navList {
     display: grid;
-    width: auto;
   }
 
   .navLink {
-    border-left: 4px solid transparent;
+    border-bottom: 0;
+    border-left: 3px solid transparent;
   }
 
   .navLink[aria-current='page'],
@@ -521,25 +536,29 @@
     border-left-color: var(--color-primary);
   }
 
-  .account {
+  .chevron {
     display: none;
   }
 
-  .navigation[data-open='true'] + .account {
-    display: flex;
-    margin-top: var(--space-3);
+  /* Every sub-menu is listed in place here, so an open one is not a highlight. */
+  .navLink[aria-expanded='true']:not(:hover) {
+    background: transparent;
   }
 
-  .topBar {
-    min-height: 4.5rem;
-    gap: var(--space-2);
-    padding-inline: var(--space-4);
+  .subNavigation {
+    position: static;
+    min-width: 0;
+    margin: var(--space-1) 0 var(--space-2) var(--space-6);
+    padding: 0 0 0 var(--space-2);
+    border: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
+}
 
-  .workspace {
-    min-height: calc(100vh - 12rem);
-  }
-
+@media (max-width: 767px) {
   .accountHeading {
     display: grid;
   }
@@ -550,18 +569,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navLink {
+  .navLink,
+  .subNavLink {
     transition: none;
   }
 }
 
-/* Board views keep their own return links and use the full window width. */
-.shell:has([data-active-board]) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.shell:has([data-active-board]) .sidebar {
-  display: none;
+/* Board views keep their own return links and use the full window: the header scrolls away
+   rather than staying pinned over the board. */
+.shell:has([data-active-board]) .appHeader {
+  position: static;
 }
 
 .shell:has([data-active-board]) .workspaceStack {

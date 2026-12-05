@@ -390,7 +390,8 @@ export function GamesLibrary({
     }
   }, [catalog, loadingOlder])
 
-  const loadOlder = async () => {
+  /** Loads the next page; the button moves focus to the count, scrolling does not. */
+  const loadOlder = async (moveFocus: boolean) => {
     if (catalog.kind !== 'ready' || loadingOlder || catalog.nextOffset >= catalog.total) return
 
     const expectedOffset = catalog.nextOffset
@@ -403,7 +404,7 @@ export function GamesLibrary({
     try {
       const page = await requestCatalog(expectedOffset, controller.signal, filters)
       if (page.offset !== expectedOffset) throw new Error('Unexpected catalog page')
-      focusTarget.current = 'count'
+      if (moveFocus) focusTarget.current = 'count'
       setCatalog((current) => {
         if (current.kind !== 'ready') return current
         const knownIds = new Set(current.games.map((game) => gameKey(game)))
@@ -430,6 +431,22 @@ export function GamesLibrary({
       setLoadingOlder(false)
     }
   }
+
+  // Scrolling near the end of the list loads the next page by itself. It waits after a failure,
+  // so a broken connection is not retried in a loop; the button then tries again.
+  const olderSentinel = useRef<HTMLDivElement | null>(null)
+  const loadOlderOnScroll = useRef(loadOlder)
+  loadOlderOnScroll.current = loadOlder
+  const moreToLoad = catalog.kind === 'ready' && catalog.nextOffset < catalog.total
+  useEffect(() => {
+    const sentinel = olderSentinel.current
+    if (!moreToLoad || olderError || sentinel === null || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadOlderOnScroll.current(false)
+    }, { rootMargin: '0px 0px 600px 0px' })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [moreToLoad, olderError, loadingOlder])
 
   if (connectionState === 'checking') {
     return <ConnectionMessage libraryRef={libraryRef} title="Checking Lichess connection…" />
@@ -576,8 +593,8 @@ export function GamesLibrary({
         ))}
       </div>
       {catalog.nextOffset < catalog.total && (
-        <div className={styles.loadOlder}>
-          <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>
+        <div ref={olderSentinel} className={styles.loadOlder}>
+          <button type="button" disabled={loadingOlder} onClick={() => void loadOlder(true)}>
             {loadingOlder ? 'Loading older games…' : 'Load older games'}
           </button>
           {olderError && <p role="alert">Older games could not be loaded. Try again.</p>}

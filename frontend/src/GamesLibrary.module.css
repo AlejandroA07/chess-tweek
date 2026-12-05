@@ -171,7 +171,8 @@
 
 .selectionBar {
   position: sticky;
-  top: var(--space-3);
+  /* Below the sticky app header (4.5rem). */
+  top: calc(4.5rem + var(--space-3));
   z-index: 2;
   display: flex;
   align-items: center;
@@ -190,15 +191,32 @@
   font-size: 0.8125rem;
 }
 
+/* In the filter footer: the buttons with their explanation under them, at the right. */
 .selectionActions {
   display: grid;
-  gap: var(--space-3);
+  justify-items: end;
+  gap: var(--space-2);
+  margin-left: auto;
+  text-align: right;
 }
 
 .selectionActions > div {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-3);
+}
+
+@media (max-width: 767px) {
+  .selectionActions {
+    justify-items: start;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .selectionActions > div {
+    justify-content: flex-start;
+  }
 }
 
 .selectionActions button {

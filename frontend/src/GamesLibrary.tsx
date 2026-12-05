@@ -7,6 +7,7 @@ import type { RetrievalSite } from './gameRetrieval'
 import {
   CatalogRequestError,
   EMPTY_CATALOG_FILTERS,
+  activeFilterCount,
   CATALOG_PAGE_SIZE,
   requestCatalog,
   requestEligibleSelectionTotal,
@@ -55,6 +56,7 @@ export function GamesLibrary({
   const [olderError, setOlderError] = useState(false)
   const [retrievalSite, setRetrievalSite] = useState<RetrievalSite | null>(null)
   const [filters, setFilters] = useState<CatalogFilters>(EMPTY_CATALOG_FILTERS)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [selection, setSelection] = useState<GameSelection>(emptySelection)
   const [selectionLoading, setSelectionLoading] = useState(false)
   const [selectionError, setSelectionError] = useState(false)
@@ -249,6 +251,23 @@ export function GamesLibrary({
     setFilters(next)
   }
 
+  // The selection tools appear once a game is selected or a filter narrows the games, and stay
+  // while a selection request runs or reports its outcome.
+  const selectionToolsShown = selectedCount > 0 || hasNarrowingFilters(filters)
+    || selectionLoading || selectionError || selectionEmpty
+
+  const filterControls = (selectionTools?: ReactNode) => (
+    <GameCatalogFilters
+      filters={filters}
+      open={filtersOpen}
+      onOpenChange={setFiltersOpen}
+      onChange={changeFilters}
+      onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
+    >
+      {selectionTools || null}
+    </GameCatalogFilters>
+  )
+
   const selectAllFiltered = async () => {
     const controller = new AbortController()
     selectionRequest.current?.abort()
@@ -420,11 +439,7 @@ export function GamesLibrary({
     return connectedView(
       <section ref={libraryRef} className={styles.library} aria-live="polite" tabIndex={-1}>
         <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
-        <GameCatalogFilters
-          filters={filters}
-          onChange={changeFilters}
-          onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
-        />
+        {filterControls()}
         <div className={styles.loadingGrid} aria-label="Loading stored games">
           {[0, 1, 2].map((card) => (
             <article className={styles.loadingCard} key={card} aria-hidden="true">
@@ -445,11 +460,7 @@ export function GamesLibrary({
     return connectedView(
       <section ref={libraryRef} className={styles.library} aria-live="polite" tabIndex={-1}>
         <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
-        <GameCatalogFilters
-          filters={filters}
-          onChange={changeFilters}
-          onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
-        />
+        {filterControls()}
         <div className={styles.message} role="alert">
           <h3>Stored games could not be loaded</h3>
           <p>Your local data was not changed.</p>
@@ -472,11 +483,7 @@ export function GamesLibrary({
       return connectedView(
         <section ref={libraryRef} className={styles.library} tabIndex={-1}>
           <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
-          <GameCatalogFilters
-            filters={filters}
-            onChange={changeFilters}
-            onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
-          />
+          {filterControls()}
           <div className={styles.message}>
             <h3>No games match these filters</h3>
             <p>Clear filters to return to your complete stored library.</p>
@@ -499,11 +506,29 @@ export function GamesLibrary({
   return connectedView(
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
       <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
-      <GameCatalogFilters
-        filters={filters}
-        onChange={changeFilters}
-        onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
-      />
+      {filterControls(selectionToolsShown && (
+        <section className={styles.selectionActions} aria-label="Game selection">
+          <div>
+            <button
+              type="button"
+              disabled={selectionLoading}
+              onClick={() => void selectAllFiltered()}
+            >
+              {selectionLoading ? 'Selecting filtered games…' : 'Select All Filtered'}
+            </button>
+            <button type="button" disabled={selectedCount === 0} onClick={clearSelection}>
+              Clear Selection
+            </button>
+          </div>
+          <p>Only analysis-eligible games can be selected. Changing filters clears selection.</p>
+          {selectionError && (
+            <p role="alert">Filtered games could not be selected. Try again.</p>
+          )}
+          {selectionEmpty && (
+            <p role="status">No analysis-eligible games match the current filters.</p>
+          )}
+        </section>
+      ))}
       <GameAnalysisPanel
         job={analysis.job}
         opponentName={analyzedOpponentName(analysis.job)}
@@ -518,30 +543,6 @@ export function GamesLibrary({
       <p ref={countRef} className={styles.count} tabIndex={-1}>
         {catalogCount(catalog.games.length, catalog.total, filters)}
       </p>
-      <section className={styles.selectionActions} aria-label="Game selection">
-        <div>
-          <button
-            type="button"
-            disabled={selectionLoading || filters.analysis === 'catalog_only'}
-            onClick={() => void selectAllFiltered()}
-          >
-            {selectionLoading ? 'Selecting filtered games…' : 'Select All Filtered'}
-          </button>
-          <button type="button" disabled={selectedCount === 0} onClick={clearSelection}>
-            Clear Selection
-          </button>
-        </div>
-        <p>Only analysis-eligible games can be selected. Changing filters clears selection.</p>
-        {filters.analysis === 'catalog_only' && (
-          <p>Catalog-only games are unavailable for selection.</p>
-        )}
-        {selectionError && (
-          <p role="alert">Filtered games could not be selected. Try again.</p>
-        )}
-        {selectionEmpty && (
-          <p role="status">No analysis-eligible games match the current filters.</p>
-        )}
-      </section>
       {selectedCount > 0 && (
         <aside className={styles.selectionBar} aria-live="polite">
           <strong>
@@ -957,16 +958,7 @@ function titleCase(value: string) {
 }
 
 function hasNarrowingFilters(filters: CatalogFilters) {
-  return filters.source !== ''
-    || filters.result !== ''
-    || filters.color !== ''
-    || filters.opening !== ''
-    || filters.opponent !== ''
-    || filters.speed !== ''
-    || filters.from !== ''
-    || filters.to !== ''
-    || filters.variant !== ''
-    || filters.analysis !== ''
+  return activeFilterCount(filters) > 0
 }
 
 function catalogCount(loaded: number, total: number, filters: CatalogFilters) {

@@ -61,9 +61,8 @@ export type CatalogFilters = {
   speed: '' | 'ultraBullet' | 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence'
   from: string
   to: string
-  variant: '' | 'standard' | 'chess960' | 'crazyhouse' | 'antichess' | 'atomic'
-    | 'horde' | 'kingOfTheHill' | 'racingKings' | 'threeCheck' | 'fromPosition'
-  analysis: '' | 'eligible' | 'catalog_only'
+  /** Eligible is not offered as a field; it narrows Select All Filtered to games that can be analyzed. */
+  analysis: '' | 'analyzed' | 'not_analyzed' | 'eligible'
   sort: 'newest' | 'oldest'
 }
 
@@ -76,9 +75,15 @@ export const EMPTY_CATALOG_FILTERS: CatalogFilters = {
   speed: '',
   from: '',
   to: '',
-  variant: '',
   analysis: '',
   sort: 'newest',
+}
+
+/** How many fields narrow the catalog; the sort order does not narrow it. */
+export function activeFilterCount(filters: CatalogFilters): number {
+  return (Object.keys(filters) as (keyof CatalogFilters)[])
+    .filter((key) => key !== 'sort' && filters[key] !== '')
+    .length
 }
 
 export type CatalogFailure = 'not_connected' | 'session_unavailable' | 'catalog_unavailable'
@@ -114,8 +119,8 @@ export async function requestEligibleSelectionTotal(
   signal: AbortSignal,
   filters: CatalogFilters,
 ): Promise<number> {
-  if (filters.analysis === 'catalog_only') return 0
-  const page = await requestCatalogPage(0, 1, signal, { ...filters, analysis: 'eligible' })
+  // Analyzed and not-yet-analyzed games are always analysis-eligible.
+  const page = await requestCatalogPage(0, 1, signal, { ...filters, analysis: filters.analysis || 'eligible' })
   return page.total
 }
 
@@ -134,7 +139,6 @@ async function requestCatalogPage(
   if (filters.speed) parameters.set('speed', filters.speed)
   if (filters.from) parameters.set('from', filters.from)
   if (filters.to) parameters.set('to', filters.to)
-  if (filters.variant) parameters.set('variant', filters.variant)
   if (filters.analysis) parameters.set('analysis', filters.analysis)
   if (filters.sort === 'oldest') parameters.set('sort', filters.sort)
   const response = await fetch(`/api/games?${parameters}`, {

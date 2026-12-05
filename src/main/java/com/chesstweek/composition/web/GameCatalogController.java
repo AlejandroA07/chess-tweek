@@ -89,7 +89,7 @@ public final class GameCatalogController {
                         "racingKings",
                         "threeCheck",
                         "fromPosition")
-                || !allowed(analysis, "", "eligible", "catalog_only")
+                || !allowed(analysis, "", "eligible", "catalog_only", "analyzed", "not_analyzed")
                 || !allowed(sort, "newest", "oldest")
                 || !allowed(source, "", "lichess", "chesscom")) {
             return ResponseEntity.badRequest()
@@ -176,6 +176,8 @@ public final class GameCatalogController {
         return switch (value) {
             case "eligible" -> GameCatalogQuery.AnalysisState.ELIGIBLE;
             case "catalog_only" -> GameCatalogQuery.AnalysisState.CATALOG_ONLY;
+            case "analyzed" -> GameCatalogQuery.AnalysisState.ANALYZED;
+            case "not_analyzed" -> GameCatalogQuery.AnalysisState.NOT_ANALYZED;
             default -> null;
         };
     }

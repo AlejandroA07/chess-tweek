@@ -226,6 +226,13 @@ class GameCatalogControllerTest {
                 GameCatalogQuery.AnalysisState.ELIGIBLE,
                 GameCatalogQuery.Sort.OLDEST,
                 GameRef.Source.CHESSCOM));
+
+        mockMvc.perform(get("/api/games").queryParam("analysis", "analyzed"))
+                .andExpect(status().isOk());
+        assertThat(querySeen.get().analysisState()).isEqualTo(GameCatalogQuery.AnalysisState.ANALYZED);
+        mockMvc.perform(get("/api/games").queryParam("analysis", "not_analyzed"))
+                .andExpect(status().isOk());
+        assertThat(querySeen.get().analysisState()).isEqualTo(GameCatalogQuery.AnalysisState.NOT_ANALYZED);
     }
 
     @Test

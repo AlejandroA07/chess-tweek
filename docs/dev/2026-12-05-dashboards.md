@@ -4,7 +4,7 @@ Owner requests, 2026-12-05: a dashboard for each area with no introduction text,
 
 ## Shared dashboard cards
 
-`DashboardCards` (with `DashboardCards.module.css`) renders a dashboard: two cards across (one below 560px), each spanning four subgrid rows (title, description, status, action) so a row's cards are the same height and line up. Padding, gaps, and type grow with the window through `clamp()`. The status line is a `CardStatus` (`loading`, `ready` with a sentence, `failed`), or null while disconnected, when the dashboard's `disconnectedText` shows. `App` sets `data-centered` on the page title and the workspace stack for a dashboard (centred title and cards) and gives dashboards the wide workspace.
+`DashboardCards` (with `DashboardCards.module.css`) renders a dashboard: two cards across, or three across when the number of cards is a multiple of three (`data-columns`; two again below 1100px, one below 560px), each spanning four subgrid rows (title, description, status, action) so a row's cards are the same height and line up. Padding, gaps, and type grow with the window through `clamp()`. The status line is a `CardStatus` (`loading`, `ready` with a sentence, `failed`), or null while disconnected, when the dashboard's `disconnectedText` shows. `App` sets `data-centered` on the page title and the workspace stack for a dashboard (centred title and cards) and gives dashboards the wide workspace.
 
 ## Training Dashboard
 

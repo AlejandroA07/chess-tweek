@@ -779,6 +779,8 @@ describe('App', () => {
     expect(await screen.findByText('1 analyzed game')).toBeInTheDocument()
     expect(await screen.findByText('3 favorite games')).toBeInTheDocument()
     expect(await screen.findByText('No saved playthroughs yet')).toBeInTheDocument()
+    // Six cards sit three across.
+    expect(screen.getByRole('list', { name: 'Games lists' })).toHaveAttribute('data-columns', '3')
     expect(screen.getByRole('link', { name: 'Open Chess.com Games' })).toHaveAttribute('href', '#/games/chesscom')
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' }).parentElement)
       .toHaveAttribute('data-centered', 'true')

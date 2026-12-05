@@ -26,7 +26,8 @@ export function DashboardCards({
   disconnectedText: string
 }) {
   return (
-    <ul className={styles.grid} aria-label={label}>
+    // Rows stay full: three across when the cards come in threes (six), otherwise two.
+    <ul className={styles.grid} aria-label={label} data-columns={cards.length % 3 === 0 ? 3 : 2}>
       {cards.map((card) => (
         <li key={card.href} className={styles.card}>
           <h3>{card.title}</h3>

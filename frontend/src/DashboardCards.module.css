@@ -1,5 +1,5 @@
-/* A dashboard: two cards across and two below (one column on narrow windows), as tall as their
-   content. Padding, spacing, and type grow with the window, so the cards fill a large display
+/* A dashboard: full rows of cards, two across (three across for six cards on wide windows; one
+   column on narrow windows), as tall as their content. Padding, spacing, and type grow with the window, so the cards fill a large display
    without stretching into empty space. Each card spans four shared rows (title, description,
    status, action), so the cards in a row are the same height and their parts line up. */
 .grid {
@@ -9,6 +9,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.grid[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .card {
@@ -73,8 +77,15 @@
   outline-offset: 2px;
 }
 
+@media (max-width: 1100px) {
+  .grid[data-columns='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 560px) {
-  .grid {
+  .grid,
+  .grid[data-columns='3'] {
     grid-template-columns: 1fr;
   }
 }

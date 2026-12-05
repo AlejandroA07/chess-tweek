@@ -183,7 +183,8 @@
   border-radius: var(--radius-panel);
   color: var(--color-primary);
   background: var(--color-surface);
-  box-shadow: var(--shadow-panel);
+  /* It floats over the cards while it sticks, so it takes the popover shadow. */
+  box-shadow: var(--shadow-popover);
 }
 
 .selectionBar span {

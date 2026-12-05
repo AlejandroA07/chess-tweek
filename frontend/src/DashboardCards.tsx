@@ -34,6 +34,7 @@ export function DashboardCards({
   cards,
   disconnectedText,
   columns,
+  compact = false,
 }: {
   label: string
   cards: DashboardCard[]
@@ -41,6 +42,8 @@ export function DashboardCards({
   disconnectedText: string
   /** Two across whatever the number of cards, when the cards share the row with something else. */
   columns?: 2
+  /** Smaller cards that share out the height they are given, so a set of them fits the window. */
+  compact?: boolean
 }) {
   return (
     // Three across when the cards come in threes, or leave two for a centred last row; otherwise two.
@@ -48,6 +51,7 @@ export function DashboardCards({
       className={styles.grid}
       aria-label={label}
       data-columns={columns ?? (cards.length % 3 === 0 || (cards.length > 2 && cards.length % 3 === 2) ? 3 : 2)}
+      data-compact={compact || undefined}
     >
       {cards.map((card) => (
         <li key={card.href} className={styles.card}>

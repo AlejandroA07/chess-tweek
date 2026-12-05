@@ -3,6 +3,7 @@
 Owner requests, 2026-12-05:
 1. On Dashboard, a card for every navigation item except Admin, with very simple ratings: the Lichess and Chess.com Rapid ratings, each in a small box.
 2. After seeing that, a tall card on the left, almost the window's height, holding the information, with the other cards beside it. The card leads with one smaller "Ratings" box holding both Rapid ratings side by side, and under it numbers such as the puzzles in the library.
+3. Smaller cards, so all five fit in the window and together have the tall card's height.
 
 ## Layout
 
@@ -11,7 +12,7 @@ Owner requests, 2026-12-05:
 - **Connected:** the "Lichess · Connected as {name}" line comes first, centred.
 - **Disconnected:** the connection panel comes first.
 
-Then `.dashboardLayout` places `DashboardSummary` on the left (17–24rem wide, at least `100dvh − 13rem` tall) and `MainDashboard` on the right. Below 1100px they stack, the summary first, with no minimum height. The old empty state ("No chess activity yet") no longer shows on Dashboard.
+Then `.dashboardLayout` places `DashboardSummary` on the left (17–24rem wide, at least `100dvh − 14rem` tall) and `MainDashboard` on the right, stretched to the same height. Below 1100px they stack, the summary first, with no minimum height. The old empty state ("No chess activity yet") no longer shows on Dashboard.
 
 ## Summary card
 
@@ -42,7 +43,9 @@ Removed:
 
 ## Destination cards
 
-`MainDashboard` shows Training, Games, Reports, Puzzles, and Openings in navigation order. It uses the shared `DashboardCards` with `columns={2}`, so the cards sit two across beside the summary, with the fifth centred.
+`MainDashboard` shows Training, Games, Reports, Puzzles, and Openings in navigation order. It uses the shared `DashboardCards` with `columns={2}` and `compact`, so the cards sit two across beside the summary, with the fifth centred.
+
+`compact` (`data-compact`) gives the grid the full height it is given, shared out in equal rows (`grid-auto-rows: 1fr`), with a smaller gap. Each card has smaller padding, type, and action, and lays out as a column with the status line and action pushed to the bottom; it no longer uses the four shared subgrid rows. Measured with stubbed data, the summary and the cards end together inside the window: at 875 of 900px (1440 wide), 1055 of 1080px (1920), and 797 of 800px (1280).
 
 | Card | Opens | Source | Status line |
 |---|---|---|---|

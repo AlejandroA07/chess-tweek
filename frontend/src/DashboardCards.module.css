@@ -96,6 +96,39 @@
   }
 }
 
+/* Compact cards (Dashboard): the rows share out the height the grid is given, and each card
+   keeps its status line and action at the bottom instead of lining parts up across a row. */
+.grid[data-compact] {
+  height: 100%;
+  grid-auto-rows: 1fr;
+  gap: var(--space-3);
+}
+
+.grid[data-compact] .card {
+  display: flex;
+  flex-direction: column;
+  grid-row: auto;
+  gap: var(--space-2);
+  padding: var(--space-3) clamp(var(--space-3), 1.5vw, var(--space-4));
+}
+
+.grid[data-compact] .card h3 {
+  font-size: clamp(1rem, 1.1vw, 1.25rem);
+}
+
+.grid[data-compact] .card p {
+  font-size: clamp(0.8125rem, 0.8vw, 0.9375rem);
+}
+
+.grid[data-compact] .card .status {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+.grid[data-compact] .card a {
+  min-height: 2.5rem;
+}
+
 /* A short last row sits centred: two cards of three, or a lone card of two. */
 @media (min-width: 1101px) {
   .grid[data-columns='3'] .card:nth-child(3n + 1):nth-last-child(2) {

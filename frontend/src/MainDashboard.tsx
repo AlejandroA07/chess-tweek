@@ -59,6 +59,7 @@ export function MainDashboard({
       label="Destinations"
       disconnectedText="Connect Lichess to see your progress"
       columns={2}
+      compact
       cards={[
         {
           title: 'Training',

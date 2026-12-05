@@ -108,8 +108,19 @@ class GameRetrievalServiceTest {
     }
 
     private static GameRetrievalService service(LichessGameClient client) {
-        GameCatalogStore catalog = (accountId, games, retrievedAt) ->
-                new GameCatalogWriteResult(games.size(), 0, 0);
+        GameCatalogStore catalog = new GameCatalogStore() {
+            @Override
+            public GameCatalogWriteResult save(
+                    String accountId, List<CatalogGame> games, java.time.Instant retrievedAt) {
+                return new GameCatalogWriteResult(games.size(), 0, 0);
+            }
+
+            @Override
+            public java.util.Optional<java.time.Instant> latestEndedAt(
+                    String accountId, GameRef.Source source) {
+                throw new AssertionError("Lichess retrieval does not read the newest stored game");
+            }
+        };
         return new GameRetrievalService(
                 client, new GamePayloadParser(), catalog, Clock.systemUTC());
     }

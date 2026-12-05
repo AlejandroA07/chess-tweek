@@ -25,7 +25,7 @@ Training follows its standalone prompt and `docs/app-material/DESIGN.md`; future
 **Branch:** `feature/chesscom-games` · **Needs:** Stage 3.
 
 - Owner-entered chess.com username stored under the active account.
-- Manual Get Chess.com Games through the public Published-Data API: 1 to 50 finished games, optional before-date, idempotent by source and game ID.
+- Manual Get Chess.com Games through the public Published-Data API: 1 to 50 finished games, optional before-date, idempotent by source and game ID. Since 2026-12-05 (owner request) it also gets every game since the newest stored chess.com game, oldest first, at most 200 games and two years of months per run, so a run that stops at a limit leaves no gap.
 - One catalog with a source filter and badge; ratings and history per site; standard games analysis-eligible.
 - Acceptance: re-fetching creates no duplicate; 404 username, 429, malformed data, and network failure are visible and recoverable; no personal data is sent in request headers.
 

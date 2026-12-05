@@ -130,11 +130,38 @@ class ChessComControllerTest {
     }
 
     @Test
+    void retrievesEveryGameSinceTheNewestStoredOne() throws Exception {
+        retrieval.result = new ChessComRetrievalResult(
+                ChessComRetrievalResult.Status.SUCCESS, 120, 2, 119, 0, 1, null, true);
+
+        mockMvc(connected())
+                .perform(write(post("/api/chesscom/games/retrievals"), "{\"mode\":\"new\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("new"))
+                .andExpect(jsonPath("$.requested").value(ChessComRetrieval.MAX_NEW_GAMES))
+                .andExpect(jsonPath("$.received").value(120))
+                .andExpect(jsonPath("$.created").value(119))
+                .andExpect(jsonPath("$.before").doesNotExist())
+                .andExpect(jsonPath("$.moreAvailable").value(true));
+
+        assertThat(retrieval.requests).containsExactly("owner-id new");
+
+        retrieval.result = new ChessComRetrievalResult(
+                ChessComRetrievalResult.Status.NO_STORED_GAMES, 0, 0, 0, 0, 0, null);
+        mockMvc(connected())
+                .perform(write(post("/api/chesscom/games/retrievals"), "{\"mode\":\"new\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("chesscom_no_stored_games"));
+    }
+
+    @Test
     void rejectsInvalidRetrievalRequestsBeforeCheckingTheSession() throws Exception {
         MockMvc mockMvc = mockMvc(connected());
         for (String body : List.of(
                 "{}", "{\"count\":0}", "{\"count\":51}",
-                "{\"count\":5,\"before\":\"2026-13-01\"}", "{\"count\":5,\"before\":\"2026-11-1\"}")) {
+                "{\"count\":5,\"before\":\"2026-13-01\"}", "{\"count\":5,\"before\":\"2026-11-1\"}",
+                "{\"mode\":\"all\"}", "{\"mode\":\"new\",\"count\":5}",
+                "{\"mode\":\"new\",\"before\":\"2026-11-01\"}")) {
             mockMvc.perform(write(post("/api/chesscom/games/retrievals"), body))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error").value("invalid_retrieval_request"));
@@ -232,6 +259,12 @@ class ChessComControllerTest {
         @Override
         public ChessComRetrievalResult retrieve(String accountId, int count, Instant before) {
             requests.add(accountId + " " + count + " " + before);
+            return result;
+        }
+
+        @Override
+        public ChessComRetrievalResult retrieveNew(String accountId) {
+            requests.add(accountId + " new");
             return result;
         }
     }

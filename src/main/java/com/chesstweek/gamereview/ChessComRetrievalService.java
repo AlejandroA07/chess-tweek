@@ -21,6 +21,10 @@ import com.chesstweek.gamereview.internal.persistence.GameCatalogStore;
  * Reads archive months newest first, one request at a time, and keeps the newest games until it
  * has the requested count. At most {@link #MAX_MONTH_REQUESTS} months are read per retrieval; an
  * older batch is reached with the before date.
+ *
+ * <p>New games are read the other way round: from the month of the newest stored chess.com game
+ * forward, oldest game first, so a retrieval that stops at its limit leaves no gap and the next one
+ * continues from the newest game it stored.
  */
 @Service
 public final class ChessComRetrievalService implements ChessComRetrieval {
@@ -54,6 +58,69 @@ public final class ChessComRetrievalService implements ChessComRetrieval {
         this.parser = parser;
         this.catalog = catalog;
         this.clock = clock;
+    }
+
+    @Override
+    public ChessComRetrievalResult retrieveNew(String accountId) {
+        if (!running.compareAndSet(false, true)) {
+            return ChessComRetrievalResult.failed(ChessComRetrievalResult.Status.BUSY, null);
+        }
+        try {
+            String username = players.username(accountId).orElse(null);
+            if (username == null) {
+                return ChessComRetrievalResult.failed(
+                        ChessComRetrievalResult.Status.USERNAME_MISSING, null);
+            }
+            Instant since = catalog.latestEndedAt(accountId, GameRef.Source.CHESSCOM).orElse(null);
+            if (since == null) {
+                return ChessComRetrievalResult.failed(
+                        ChessComRetrievalResult.Status.NO_STORED_GAMES, null);
+            }
+            // The stored game's own second is read again, so a game that ended in the same second
+            // is not missed; the stored game itself is then reported unchanged.
+            long sinceSecond = since.getEpochSecond();
+            YearMonth firstMonth = YearMonth.from(since.atOffset(ZoneOffset.UTC));
+            List<YearMonth> months = client.archiveMonths(username).stream()
+                    .filter(month -> !month.isBefore(firstMonth))
+                    .sorted()
+                    .toList();
+            var accepted = new ArrayList<CatalogGame>();
+            int rejected = 0;
+            int read = 0;
+            boolean more = false;
+            for (YearMonth month : months) {
+                if (read >= MAX_MONTH_REQUESTS || accepted.size() >= MAX_NEW_GAMES) {
+                    more = true;
+                    break;
+                }
+                List<JsonNode> games = new ArrayList<>(client.monthGames(username, month));
+                read += 1;
+                games.sort(Comparator.comparingLong(ChessComRetrievalService::endTime));
+                for (JsonNode game : games) {
+                    if (endTime(game) < sinceSecond) {
+                        continue;
+                    }
+                    if (accepted.size() >= MAX_NEW_GAMES) {
+                        more = true;
+                        break;
+                    }
+                    try {
+                        accepted.add(parser.parse(username, game));
+                    } catch (ChessComGameParser.InvalidGameException exception) {
+                        rejected += 1;
+                    }
+                }
+            }
+            GameCatalogWriteResult written = catalog.save(accountId, accepted, clock.instant());
+            return ChessComRetrievalResult.success(written, rejected, more);
+        } catch (ChessComClientException exception) {
+            return clientFailure(exception);
+        } catch (DataAccessException exception) {
+            return ChessComRetrievalResult.failed(
+                    ChessComRetrievalResult.Status.STORAGE_UNAVAILABLE, null);
+        } finally {
+            running.set(false);
+        }
     }
 
     @Override
@@ -105,23 +172,27 @@ public final class ChessComRetrievalService implements ChessComRetrieval {
             GameCatalogWriteResult written = catalog.save(accountId, accepted, clock.instant());
             return ChessComRetrievalResult.success(written, rejected);
         } catch (ChessComClientException exception) {
-            return switch (exception.reason()) {
-                case PLAYER_NOT_FOUND -> ChessComRetrievalResult.failed(
-                        ChessComRetrievalResult.Status.PLAYER_NOT_FOUND, null);
-                case RATE_LIMITED -> ChessComRetrievalResult.failed(
-                        ChessComRetrievalResult.Status.RATE_LIMITED,
-                        exception.retryAfterSeconds() == null ? 60L : exception.retryAfterSeconds());
-                case INVALID_RESPONSE -> ChessComRetrievalResult.failed(
-                        ChessComRetrievalResult.Status.INVALID_RESPONSE, null);
-                case UNAVAILABLE -> ChessComRetrievalResult.failed(
-                        ChessComRetrievalResult.Status.UPSTREAM_UNAVAILABLE, null);
-            };
+            return clientFailure(exception);
         } catch (DataAccessException exception) {
             return ChessComRetrievalResult.failed(
                     ChessComRetrievalResult.Status.STORAGE_UNAVAILABLE, null);
         } finally {
             running.set(false);
         }
+    }
+
+    private static ChessComRetrievalResult clientFailure(ChessComClientException exception) {
+        return switch (exception.reason()) {
+            case PLAYER_NOT_FOUND -> ChessComRetrievalResult.failed(
+                    ChessComRetrievalResult.Status.PLAYER_NOT_FOUND, null);
+            case RATE_LIMITED -> ChessComRetrievalResult.failed(
+                    ChessComRetrievalResult.Status.RATE_LIMITED,
+                    exception.retryAfterSeconds() == null ? 60L : exception.retryAfterSeconds());
+            case INVALID_RESPONSE -> ChessComRetrievalResult.failed(
+                    ChessComRetrievalResult.Status.INVALID_RESPONSE, null);
+            case UNAVAILABLE -> ChessComRetrievalResult.failed(
+                    ChessComRetrievalResult.Status.UPSTREAM_UNAVAILABLE, null);
+        };
     }
 
     /** A game without a readable end time sorts last and is rejected by the parser. */

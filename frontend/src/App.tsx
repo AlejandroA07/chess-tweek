@@ -18,7 +18,8 @@ import { TrainingShortcut } from './TrainingShortcut'
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
 type EmptyState = { eyebrow: string; title: string; description: string }
-type Route = { href: string; icon: IconName; label: string; emptyState: EmptyState }
+/** `href` identifies the section; `link`, when set, is where its header link leads. */
+type Route = { href: string; link?: string; icon: IconName; label: string; emptyState: EmptyState }
 type RatingSpeed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence'
 type LichessAccount = {
   id: string
@@ -46,6 +47,7 @@ const navigation: Route[] = [
   },
   {
     href: '#/training',
+    link: THINKING_HOME,
     icon: 'training',
     label: 'Training',
     emptyState: {
@@ -111,10 +113,10 @@ const navigation: Route[] = [
   },
 ]
 
-/** The Training sub-menu: the guided course and Thinking Practice. */
+/** The Training sub-menu: the Training dashboard (Thinking Practice), then the guided course. */
 const TRAINING_SECTIONS: { label: string; href: string }[] = [
+  { label: 'Dashboard', href: THINKING_HOME },
   { label: 'Grandmaster Thinking Method', href: '#/training' },
-  { label: 'Thinking Practice', href: THINKING_HOME },
 ]
 
 export function App() {
@@ -309,7 +311,7 @@ export function App() {
                 >
                   <a
                     className={styles.navLink}
-                    href={item.href}
+                    href={item.link ?? item.href}
                     aria-current={current ? (sections !== undefined ? 'true' : 'page') : undefined}
                     aria-expanded={sections === undefined ? undefined : expanded}
                     onPointerDown={sections && ((event) => {

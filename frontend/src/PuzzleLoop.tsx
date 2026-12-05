@@ -122,7 +122,7 @@ export function PuzzleLoop({
 
   return (
     <div className={styles.page}>
-      <a className={styles.backLink} href="#/training/thinking">Back to Thinking Practice</a>
+      <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
       <section className={styles.hero}>
         <p className={styles.eyebrow}>Thinking Practice</p>
         <h2>Puzzle Loop</h2>

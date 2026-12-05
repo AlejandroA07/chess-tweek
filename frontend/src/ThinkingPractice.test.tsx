@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
 
@@ -22,11 +22,20 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training')).toBeNull()
   })
 
-  it('offers all three practice modes', () => {
+  it('is the Training dashboard: a title and one card per destination, with no introduction', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(catalog())))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { name: 'Thinking Practice' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
+    const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
+    expect(cards.map((card) => within(card).getByRole('heading').textContent))
+      .toEqual(['Guided Reasoning', 'Puzzle Loop', 'Guided Game', 'Grandmaster Thinking Method'])
+    // Every card ends in the same action.
+    for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
+    expect(screen.getByRole('link', { name: 'Open Grandmaster Thinking Method' }))
+      .toHaveAttribute('href', '#/training')
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
       .toHaveAttribute('href', '#/training/thinking/guided')
     expect(screen.getByRole('link', { name: 'Open Puzzle Loop' }))

@@ -192,42 +192,26 @@ function modeName(route: ThinkingRoute) {
   return route.kind === 'loop' ? 'Puzzle Loop' : route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
 }
 
+/** The Training dashboard: one compact card per Training destination, all the same size. */
+const DASHBOARD_CARDS: { title: string; detail: string; href: string }[] = [
+  { title: 'Guided Reasoning', detail: 'Worked examples, then the routine with less help.', href: GUIDED },
+  { title: 'Puzzle Loop', detail: 'The routine on your mistakes, games, and puzzles.', href: PUZZLE_LOOP },
+  { title: 'Guided Game', detail: 'An untimed game against Stockfish, move by move.', href: GUIDED_GAME },
+  { title: 'Grandmaster Thinking Method', detail: 'The guided course, lesson by lesson.', href: '#/training' },
+]
+
 function PracticeHome() {
   return (
     <div className={styles.page}>
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>Training</p>
-        <h2>Thinking Practice</h2>
-        <p>
-          Practise one thinking routine, Read, Choose, Test, and Verify, until the questions feel
-          familiar. Nothing here is timed, and there is no score.
-        </p>
-      </section>
-      <ul className={styles.modeGrid} aria-label="Practice modes">
-        <li className={styles.modeCard}>
-          <h3>Guided Reasoning</h3>
-          <p>
-            Worked examples, then predicting a move with your reasoning, then the whole routine on
-            a new position, with less help each time.
-          </p>
-          <a className={styles.primaryLink} href={GUIDED}>Open Guided Reasoning</a>
-        </li>
-        <li className={styles.modeCard}>
-          <h3>Puzzle Loop</h3>
-          <p>
-            The same routine applied again and again to your own mistakes, ordinary moves from
-            your games, and library puzzles, without knowing which kind comes next.
-          </p>
-          <a className={styles.primaryLink} href={PUZZLE_LOOP}>Open Puzzle Loop</a>
-        </li>
-        <li className={styles.modeCard}>
-          <h3>Guided Game</h3>
-          <p>
-            An untimed game against Stockfish at a rating you choose, with the routine before each
-            of your moves and a review you can keep or retry.
-          </p>
-          <a className={styles.primaryLink} href={GUIDED_GAME}>Open Guided Game</a>
-        </li>
+      <h2 className={styles.dashboardTitle}>Dashboard</h2>
+      <ul className={styles.dashboardGrid} aria-label="Training destinations">
+        {DASHBOARD_CARDS.map((card) => (
+          <li key={card.href} className={styles.dashboardCard}>
+            <h3>{card.title}</h3>
+            <p>{card.detail}</p>
+            <a className={styles.primaryLink} href={card.href} aria-label={`Open ${card.title}`}>Open</a>
+          </li>
+        ))}
       </ul>
     </div>
   )

@@ -1000,10 +1000,14 @@ describe('App', () => {
 
     fireEvent.focus(training)
     const sections = screen.getByRole('list', { name: 'Training' })
-    const practice = within(sections).getByRole('link', { name: 'Thinking Practice' })
+    const links = within(sections).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Grandmaster Thinking Method'])
+    const practice = within(sections).getByRole('link', { name: 'Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
       .toHaveAttribute('href', '#/training')
+    // The Training item itself opens the dashboard.
+    expect(training).toHaveAttribute('href', '#/training/thinking')
 
     // Moving focus into the menu keeps it open; Escape closes it and returns to the item.
     fireEvent.blur(training, { relatedTarget: practice })
@@ -1035,7 +1039,7 @@ describe('App', () => {
 
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })
-    expect(within(sections).getByRole('link', { name: 'Thinking Practice' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
   })
 
@@ -1056,7 +1060,7 @@ describe('App', () => {
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     expect(sections).not.toBeInTheDocument()
-    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Thinking Practice' })
+    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Dashboard' })
     fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
@@ -1064,11 +1068,13 @@ describe('App', () => {
     expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
 
     // A second tap on an item whose sections are open follows the item's own link.
+    window.location.hash = '#/games'
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Training' })).not.toHaveAttribute('aria-current'))
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
-    await waitFor(() => expect(window.location.hash).toBe('#/training'))
+    await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
   })
 
   it('lists sub-menus in place inside the compact navigation', async () => {

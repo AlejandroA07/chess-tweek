@@ -201,7 +201,7 @@ export function GuidedGame({
 function GameHero() {
   return (
     <>
-      <a className={styles.backLink} href="#/training/thinking">Back to Thinking Practice</a>
+      <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
       <section className={styles.hero}>
         <p className={styles.eyebrow}>Thinking Practice</p>
         <h2>Guided Game</h2>
@@ -720,7 +720,7 @@ function PlayView({
 
   return (
     <div className={styles.page}>
-      <a className={styles.backLink} href="#/training/thinking">Back to Thinking Practice</a>
+      <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
       <header className={styles.positionHeader}>
         <p className={styles.eyebrow}>Guided Game</p>
         <h2>{game.title ?? `You play ${sideName(game.ownerSide)} against Stockfish ${game.rating}`}</h2>

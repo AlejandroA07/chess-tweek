@@ -18,6 +18,8 @@ import { OpeningNotes, Openings } from './Openings'
 import { OPENINGS_SECTIONS, OpeningsDashboard, openingsPage } from './OpeningsDashboard'
 import { StudySourcesPanel } from './OpeningStudySources'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
+import { Repertoires } from './Repertoires'
+import { parseRepertoireRoute, REPERTOIRES } from './repertoireApi'
 import { TrainingCourse } from './TrainingCourse'
 import { GUIDED_GAME } from './guidedGameRoute'
 import { GUIDED, PUZZLE_LOOP, THINKING_HOME, ThinkingPractice, thinkingRoute, type ThinkingRoute } from './ThinkingPractice'
@@ -159,6 +161,7 @@ export function App() {
   const [explorerView, setExplorerView] = useState(currentExplorerRoute)
   const [studyView, setStudyView] = useState(currentStudyRoute)
   const [savedPlaythrough, setSavedPlaythrough] = useState(currentSavedPlaythrough)
+  const [repertoireView, setRepertoireView] = useState(currentRepertoireRoute)
   const [navigationOpen, setNavigationOpen] = useState(false)
   // The header item whose sub-menu is open: hovered, or holding keyboard focus.
   // Keyed by the item's address.
@@ -226,6 +229,7 @@ export function App() {
       setExplorerView(currentExplorerRoute())
       setStudyView(currentStudyRoute())
       setSavedPlaythrough(currentSavedPlaythrough())
+      setRepertoireView(currentRepertoireRoute())
       setNavigationOpen(false)
       setOpenMenu(null)
     }
@@ -281,7 +285,8 @@ export function App() {
     // Every explorer position is the Explorer page.
     '#/openings': OPENINGS_SECTIONS.map((section) => ({
       ...section,
-      current: section.href === currentHash || (explorerView !== null && section.href === '#/openings/explore'),
+      current: section.href === currentHash || (explorerView !== null && section.href === '#/openings/explore') ||
+        (repertoireView !== null && section.href === REPERTOIRES),
     })),
   }
 
@@ -298,6 +303,7 @@ export function App() {
       : gamesHome ? 'Games Dashboard'
         : puzzlesHome ? 'Puzzles Dashboard'
           : openingsView !== null ? OPENINGS_TITLES[openingsView]
+            : repertoireView !== null ? (repertoireView.kind === 'list' ? 'Repertoires' : 'Repertoire')
             : explorerView !== null ? 'Explorer'
               : gameListView !== null ? gameList(gameListView).title
                 : playthroughsPage ? 'Saved Playthroughs'
@@ -432,7 +438,7 @@ export function App() {
           <div
             className={styles.workspaceStack}
             data-centered={centeredPage}
-            data-wide={centeredPage || reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null || openingsView !== null}
+            data-wide={centeredPage || reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null || openingsView !== null || repertoireView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
@@ -502,6 +508,12 @@ export function App() {
               <OpeningNotes key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
             ) : openingsView === 'studies' && session.kind === 'connected' ? (
               <StudySourcesPanel key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
+            ) : repertoireView !== null && session.kind === 'connected' ? (
+              <Repertoires
+                key={session.account.id}
+                route={repertoireView}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
             ) : explorerView !== null && session.kind === 'connected' ? (
               <Openings
                 key={session.account.id}
@@ -729,7 +741,7 @@ function currentRoute() {
     return navigation.find((item) => item.href === '#/puzzles') ?? navigation[0]
   }
   if (openingsPage(hash) !== null || currentExplorerRoute() !== null || currentStudyRoute() !== null ||
-      currentSavedPlaythrough() !== null) {
+      currentSavedPlaythrough() !== null || currentRepertoireRoute() !== null) {
     return navigation.find((item) => item.href === '#/openings') ?? navigation[0]
   }
   return navigation.find((item) => item.href === hash) ?? navigation[0]
@@ -756,6 +768,11 @@ function currentExplorerRoute() {
 /** The id of a saved playthrough's route, or null for any other route. */
 function currentSavedPlaythrough() {
   return parseSavedPlaythroughRoute(window.location.hash)
+}
+
+/** The Repertoires list or one repertoire's Build view, or null for any other route. */
+function currentRepertoireRoute() {
+  return parseRepertoireRoute(window.location.hash)
 }
 
 /** The "Study this variation" position, or null for any other route. */

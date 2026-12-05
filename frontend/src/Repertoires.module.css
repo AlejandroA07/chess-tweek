@@ -1,0 +1,194 @@
+/* Repertoires: the list, the new-repertoire form, and the Build view's own parts. The panels,
+   board column, move lists, and tables are the explorer's (Openings.module.css). */
+
+.repertoireList,
+.prepared,
+.gapList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repertoireList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.repertoireList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.form label {
+  font-weight: 700;
+}
+
+.form input[type='text'],
+.form input:not([type]),
+.form input[type='number'],
+.form textarea {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.form textarea {
+  font-family: var(--font-technical);
+  font-size: 0.8125rem;
+  resize: vertical;
+}
+
+.form input[type='file'] {
+  min-height: 2.75rem;
+  font: inherit;
+}
+
+.form p {
+  margin: 0;
+}
+
+.form a {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.form input[type='radio'] {
+  accent-color: var(--color-primary);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  font-weight: 700;
+}
+
+.toggle input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-primary);
+}
+
+.status,
+.positionStatus {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  line-height: 1.5;
+}
+
+.positionStatus[data-kind='ready'] {
+  border-left-color: var(--color-success);
+}
+
+.positionStatus[data-kind='gap'] {
+  border-left-color: var(--color-warning);
+}
+
+.prepared li,
+.gapList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.prepared button,
+.gapList button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.gapList button[aria-current='step'] {
+  box-shadow: inset 0 -3px 0 var(--color-primary);
+}
+
+.prepared button:disabled,
+.gapList button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.danger {
+  border-color: var(--color-error) !important;
+  color: var(--color-error) !important;
+}
+
+/* Status chips carry their meaning in words; the colour only repeats it. */
+.chip {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  font-family: var(--font-technical);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.chip[data-kind='ready'] {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.chip[data-kind='gap'] {
+  border-color: var(--color-warning);
+  color: var(--color-text);
+  background: var(--color-surface-warm);
+}
+
+.coverageLine {
+  margin: var(--space-3) 0 0;
+  font-size: 1rem;
+}
+
+.coverageLine strong {
+  font-size: 1.5rem;
+}
+
+.tree {
+  margin: 0;
+  padding-left: var(--space-4);
+  list-style: none;
+  border-left: 1px solid var(--color-border);
+}
+
+.tree a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  color: var(--color-primary);
+}
+
+.tree a[aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}

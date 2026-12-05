@@ -238,6 +238,13 @@ All three modes are untimed. No speed target or mandatory delay is part of this 
 - White and Black repertoires starting with the London System and the Caro-Kann Defense; move tree, coverage target, next and biggest gap, transpositions, notes, PGN import and export.
 - Acceptance: imported PGN comments become notes; export round-trips; gaps match the coverage rule.
 
+Decisions (owner, 2026-12-05, taking the recommendations):
+
+- **Repertoires:** any number of named repertoires (at most 50), each with a colour and start moves from the standard start. Two are created once per account: "London System" (White, from the first move, with 1.d4 d5 2.Bf4 and 1.d4 Nf6 2.Bf4) and "Caro-Kann Defense" (Black, after 1.e4, with 1...c6 2.d4 d5 and 2.Nc3 d5). The owner prepares one move where the repertoire's colour is to move and any number of replies for the other side. Moves are stored per position, so transpositions meet the same prepared moves.
+- **Coverage:** counted from Lichess Rapid games rated 1600–1999, with a default target of 1,000 games, changeable per repertoire. A line is covered once it reaches a position played fewer times than the target. A gap is a position at or above the target where the owner has no prepared move, or an opponent reply at or above the target with no prepared answer; a reply into a position the repertoire already holds counts as covered. The check uses the explorer's cache and stops, saying why, on a Lichess rate limit, an unreachable Lichess, or after 25 seconds or 600 positions; checking again continues from the saved answers.
+- **Notes:** shared with the explorer: a repertoire position shows and edits the same per-position note. PGN import turns comments into notes only on positions with no visible note (never replacing the owner's or a starter note); export writes the visible note as the comment.
+- **Parts:** 11a, the backend (migration V33, the move graph, PGN import with side lines and export, coverage, the account-scoped API); 11b, the Repertoires page under Openings. Both are on `feature/repertoire-builder` (`docs/dev/2026-12-05-repertoire-builder.md`).
+
 ### Stage 12 — Repertoire trainer
 
 **Branch:** `feature/repertoire-trainer` · **Needs:** Stage 11.
@@ -616,19 +623,21 @@ Acceptance:
   - PR #113: the **Puzzles Dashboard** with the shared `DashboardCards`: six cards (Random, Themes, Openings, Pattern ladders, Repetition, Own Puzzles), each with a status line in words, a centred "Puzzles Dashboard" title, and "Puzzles Dashboard" in the sub-menu (`docs/dev/2026-12-05-puzzles-dashboard.md`). The Own Puzzles card lost its New Own Puzzles shortcut, because every dashboard card has one action.
   - PR #115: the **Openings Dashboard** with three cards, Explorer, My Openings, and Studies (owner decision, 2026-12-05: My Openings holds the positions with notes), each a page of its own with an Openings sub-menu (`docs/dev/2026-12-05-openings-dashboard.md`). It was first opened as #114, stacked on the Puzzles branch; #114 merged into that branch after #113 had merged, so #115 brought the same commit to `main`.
   - PR #116: the main **Dashboard** with one card per destination except Admin (Training, Games, Reports, Puzzles, Openings) beside a tall summary card: one Ratings box with only the Rapid rating of each site, then stored numbers (puzzles in the library, games stored and analyzed, Own Puzzles) (owner requests, 2026-12-05; `docs/dev/2026-12-05-main-dashboard.md`). The four Lichess rating cards, the Chess.com rating panel, and the course shortcut are gone; the course stays in the Training sub-menu.
-  - `feature/dashboard-three-two`: the Dashboard's five cards as a row of three and a centred row of two beside the summary card (owner request, 2026-12-05).
+  - PR #117: the Dashboard's five cards as a row of three and a centred row of two beside the summary card (owner request, 2026-12-05).
+- Stage 11, the repertoire builder, is built on `feature/repertoire-builder` and awaits the owner's live check and review (`docs/dev/2026-12-05-repertoire-builder.md`).
 
 ### Not yet delivered
 
-- Stages 11 to 13, in order.
+- Stage 11's review and merge, then Stages 12 and 13, in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
 **Next immediate action (2026-12-05):**
 
-1. Stage 11, then Stages 12 and 13 in order, once the owner has merged the Puzzles and Openings dashboards.
+1. The owner tries Stage 11 (Openings → Repertoires) and reviews `feature/repertoire-builder`; then Stage 12, whose selection and progression rules are decided first, and Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
+   - Stage 11 Repertoires: open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, play moves on the board and confirm they are added; play a second move for your own side and confirm it is refused with the message; remove a move. Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them. Write a note and confirm the Explorer shows it at the same position. Export the PGN, create a new repertoire, import that file, and confirm the same lines and notes. From the Explorer after 1.e4, use "New repertoire from here".
    - Main Dashboard: confirm the Lichess and Chess.com Rapid ratings in the Ratings box match the sites, that the summary's numbers match Admin and Games, and that the five cards' status lines show your real progress and open their destinations.
    - Openings Dashboard: confirm the My Openings and Studies status lines show your real counts, that Explorer, My Openings, and Studies open from the cards and the sub-menu, and that adding or removing a study still works on the Studies page.
    - Puzzles Dashboard: confirm that each card's status line shows real counts (puzzles completed, themes, opening families, patterns, puzzles to repeat and Mastered, new Own Puzzles) and that each card opens its area.

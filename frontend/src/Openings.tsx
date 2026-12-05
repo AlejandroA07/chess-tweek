@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { gameReviewHref } from './gameRef'
+import { newRepertoireHref } from './repertoireApi'
 import styles from './Openings.module.css'
 import {
   explorerHref,
@@ -232,6 +233,10 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
             ? <span className={styles.studyLink} aria-disabled="true">Study this variation</span>
             : <a className={styles.studyLink} href={studyHref({ from: route.from, moves: line?.moves.slice(0, cursor).map((move) => move.uci) ?? route.moves })}>
               Study this variation
+            </a>}
+          {route.from === null && !noteEditing && line !== null &&
+            <a className={styles.studyLink} href={newRepertoireHref(line.moves.slice(0, cursor).map((move) => move.uci))}>
+              New repertoire from here
             </a>}
           {sans.length === 0
             ? <p className={styles.muted}>{route.from === null ? 'Starting position. Play a move on the board or choose one below.' : 'Saved position. Play a move on the board or choose one below.'}</p>

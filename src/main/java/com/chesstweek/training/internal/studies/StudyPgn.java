@@ -34,7 +34,6 @@ final class StudyPgn {
     private static final Pattern NUMBERED = Pattern.compile("\\d{1,4}\\.+(.*)");
     private static final Pattern RESULT = Pattern.compile("1-0|0-1|1/2-1/2|\\*");
     private static final Pattern NAG = Pattern.compile("\\$\\d{1,3}");
-    private static final Pattern COMMAND = Pattern.compile("\\[%[^\\]]{0,4000}\\]");
     private static final Pattern ANNOTATOR = Pattern.compile("https://lichess\\.org/@/([A-Za-z0-9_-]{2,30})");
     private static final Pattern CHAPTER_URL = Pattern.compile("https://lichess\\.org/study/[A-Za-z0-9]{8}/[A-Za-z0-9]{8}");
 
@@ -242,33 +241,12 @@ final class StudyPgn {
 
     /** Drops drawing commands and control characters, keeps line breaks, and bounds the length. */
     static String clean(String comment) {
-        if (comment == null) {
-            return null;
-        }
-        String text = COMMAND.matcher(comment).replaceAll(" ");
-        var kept = new StringBuilder(text.length());
-        text.codePoints().forEach(point -> {
-            if (point == '\n') {
-                kept.append('\n');
-            } else if (point == '\t' || !Character.isISOControl(point)) {
-                kept.appendCodePoint(point == '\t' ? ' ' : point);
-            }
-        });
-        String result = kept.toString()
-                .replaceAll("[ ]{2,}", " ")
-                .replaceAll(" *\n *", "\n")
-                .replaceAll("\n{3,}", "\n\n")
-                .strip();
-        if (result.isEmpty()) {
-            return null;
-        }
-        return result.length() <= MAX_COMMENT ? result : cut(result, MAX_COMMENT - 1) + "…";
+        return PgnComments.clean(comment, MAX_COMMENT);
     }
 
     /** The first {@code length} characters, never splitting a surrogate pair. */
     static String cut(String text, int length) {
-        int end = Character.isHighSurrogate(text.charAt(length - 1)) ? length - 1 : length;
-        return text.substring(0, end).strip();
+        return PgnComments.cut(text, length);
     }
 
     private static boolean isUser(String author) {

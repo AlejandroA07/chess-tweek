@@ -44,6 +44,13 @@ final class TrainingErrorCodes {
     static final String ENGINE_BUSY = "engine_busy";
     static final String ENGINE_UNAVAILABLE = "engine_unavailable";
     static final String ENGINE_FAILED = "engine_failed";
+    static final String REPERTOIRE_NOT_FOUND = "repertoire_not_found";
+    static final String REPERTOIRE_NAME_TAKEN = "repertoire_name_taken";
+    static final String TOO_MANY_REPERTOIRES = "too_many_repertoires";
+    static final String TOO_MANY_REPERTOIRE_MOVES = "too_many_repertoire_moves";
+    static final String NOT_IN_REPERTOIRE = "not_in_repertoire";
+    static final String MOVE_ALREADY_PREPARED = "move_already_prepared";
+    static final String UNREADABLE_PGN = "unreadable_pgn";
 
     private TrainingErrorCodes() {}
 }

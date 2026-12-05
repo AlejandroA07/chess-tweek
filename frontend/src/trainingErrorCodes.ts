@@ -29,4 +29,11 @@ export const SERVER_ERROR = {
   engineBusy: 'engine_busy',
   engineUnavailable: 'engine_unavailable',
   engineFailed: 'engine_failed',
+  repertoireNotFound: 'repertoire_not_found',
+  repertoireNameTaken: 'repertoire_name_taken',
+  tooManyRepertoires: 'too_many_repertoires',
+  tooManyRepertoireMoves: 'too_many_repertoire_moves',
+  notInRepertoire: 'not_in_repertoire',
+  moveAlreadyPrepared: 'move_already_prepared',
+  unreadablePgn: 'unreadable_pgn',
 } as const

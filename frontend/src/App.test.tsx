@@ -1001,7 +1001,13 @@ describe('App', () => {
     fireEvent.focus(training)
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Grandmaster Thinking Method'])
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Dashboard', 'Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method',
+    ])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
+      '#/training/thinking/loop', '#/training',
+    ])
     const practice = within(sections).getByRole('link', { name: 'Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
@@ -1043,6 +1049,22 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     expect(within(sections).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+  })
+
+  it.each([
+    ['#/training/thinking/game', 'Guided Game'],
+    ['#/training/thinking/game/4', 'Guided Game'],
+    ['#/training/thinking/guided', 'Guided Reasoning'],
+    ['#/training/thinking/guided/threat-full-routine', 'Guided Reasoning'],
+    ['#/training/thinking/loop', 'Puzzle Loop'],
+    ['#/training/lessons/read-the-last-move', 'Grandmaster Thinking Method'],
+  ])('marks %s as %s in the Training sub-menu', (hash, section) => {
+    window.location.hash = hash
+    render(<App />)
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
+    const current = within(screen.getByRole('list', { name: 'Training' })).getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.textContent)).toEqual([section])
   })
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {

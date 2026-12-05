@@ -49,7 +49,7 @@ export type ThinkingRoute =
   | { kind: 'position'; key: string }
 
 export const THINKING_HOME = '#/training/thinking'
-const GUIDED = '#/training/thinking/guided'
+export const GUIDED = '#/training/thinking/guided'
 export const PUZZLE_LOOP = '#/training/thinking/loop'
 const DRAFT_STORAGE_PREFIX = 'chess-tweek.thinking-practice.draft.'
 
@@ -192,11 +192,11 @@ function modeName(route: ThinkingRoute) {
   return route.kind === 'loop' ? 'Puzzle Loop' : route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
 }
 
-/** The Training dashboard: one compact card per Training destination, all the same size. */
+/** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
 const DASHBOARD_CARDS: { title: string; detail: string; href: string }[] = [
+  { title: 'Guided Game', detail: 'An untimed game against Stockfish, move by move.', href: GUIDED_GAME },
   { title: 'Guided Reasoning', detail: 'Worked examples, then the routine with less help.', href: GUIDED },
   { title: 'Puzzle Loop', detail: 'The routine on your mistakes, games, and puzzles.', href: PUZZLE_LOOP },
-  { title: 'Guided Game', detail: 'An untimed game against Stockfish, move by move.', href: GUIDED_GAME },
   { title: 'Grandmaster Thinking Method', detail: 'The guided course, lesson by lesson.', href: '#/training' },
 ]
 

@@ -32,7 +32,7 @@ describe('ThinkingPractice', () => {
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Guided Reasoning', 'Puzzle Loop', 'Guided Game', 'Grandmaster Thinking Method'])
+      .toEqual(['Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Grandmaster Thinking Method' }))

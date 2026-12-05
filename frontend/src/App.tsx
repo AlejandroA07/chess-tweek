@@ -13,7 +13,8 @@ import { OpeningStudy } from './OpeningStudy'
 import { Openings } from './Openings'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
 import { TrainingCourse } from './TrainingCourse'
-import { THINKING_HOME, ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+import { GUIDED_GAME } from './guidedGameRoute'
+import { GUIDED, PUZZLE_LOOP, THINKING_HOME, ThinkingPractice, thinkingRoute, type ThinkingRoute } from './ThinkingPractice'
 import { TrainingShortcut } from './TrainingShortcut'
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
@@ -113,10 +114,16 @@ const navigation: Route[] = [
   },
 ]
 
-/** The Training sub-menu: the Training dashboard (Thinking Practice), then the guided course. */
-const TRAINING_SECTIONS: { label: string; href: string }[] = [
-  { label: 'Dashboard', href: THINKING_HOME },
-  { label: 'Grandmaster Thinking Method', href: '#/training' },
+/**
+ * The Training sub-menu, in the Training dashboard's card order. `kinds` are the Thinking Practice
+ * screens a section covers; the course covers every other Training screen.
+ */
+const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
+  { label: 'Dashboard', href: THINKING_HOME, kinds: ['home'] },
+  { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
+  { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided', 'position'] },
+  { label: 'Puzzle Loop', href: PUZZLE_LOOP, kinds: ['loop'] },
+  { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
 ]
 
 export function App() {
@@ -234,9 +241,11 @@ export function App() {
   }
 
   const submenus: Record<string, { label: string; href: string | null; current: boolean }[]> = {
-    '#/training': TRAINING_SECTIONS.map((section) => ({
-      ...section,
-      current: route.href === '#/training' && (section.href === THINKING_HOME) === (thinkingView !== null),
+    '#/training': TRAINING_SECTIONS.map(({ label, href, kinds }) => ({
+      label,
+      href,
+      current: route.href === '#/training' &&
+        (thinkingView === null ? kinds.length === 0 : kinds.includes(thinkingView.kind)),
     })),
     '#/puzzles': PUZZLE_SECTIONS.map((section) => ({
       ...section,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DashboardCards, type CardStatus } from './DashboardCards'
+import { DashboardCards, connectedStatus, type CardStatus } from './DashboardCards'
 import { CatalogRequestError, requestCatalogTotal } from './gameCatalog'
 import { GAME_LISTS, SAVED_PLAYTHROUGHS, gameCountText, type GameListKey } from './gameLists'
 import { StudyRequestError, listPlaythroughs } from './openingExplorer'
@@ -18,39 +18,32 @@ export function GamesDashboard({
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
   const connected = connectionState === 'connected'
-  const [counts, setCounts] = useState<Record<GameListKey, CardStatus>>(() => allLoading())
+  const [counts, setCounts] = useState<Partial<Record<GameListKey, CardStatus>>>({})
   const [playthroughs, setPlaythroughs] = useState<CardStatus>({ kind: 'loading' })
 
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
-    setCounts(allLoading())
-    for (const list of GAME_LISTS) {
-      requestCatalogTotal(controller.signal, list.baseline)
-        .then((total) => setCounts((current) => ({
-          ...current,
-          [list.key]: { kind: 'ready', text: gameCountText(total, list.noun) },
-        })))
+    /** Shows one card's request as loading, then its sentence, or a failure. */
+    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) => {
+      set({ kind: 'loading' })
+      request
+        .then((value) => set({ kind: 'ready', text: text(value) }))
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === 'AbortError') return
-          if (error instanceof CatalogRequestError &&
-              (error.failure === 'not_connected' || error.failure === 'session_unavailable')) {
-            onSessionFailure(error.failure)
-          }
-          setCounts((current) => ({ ...current, [list.key]: { kind: 'failed' } }))
+          const failure = sessionFailure(error)
+          if (failure !== null) onSessionFailure(failure)
+          set({ kind: 'failed' })
         })
     }
-    setPlaythroughs({ kind: 'loading' })
-    listPlaythroughs(controller.signal)
-      .then((saved) => setPlaythroughs({ kind: 'ready', text: playthroughCountText(saved.length) }))
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        if (error instanceof StudyRequestError &&
-            (error.failure.kind === 'not_connected' || error.failure.kind === 'session_unavailable')) {
-          onSessionFailure(error.failure.kind)
-        }
-        setPlaythroughs({ kind: 'failed' })
-      })
+    for (const list of GAME_LISTS) {
+      settle(
+        requestCatalogTotal(controller.signal, list.baseline),
+        (status) => setCounts((current) => ({ ...current, [list.key]: status })),
+        (total) => gameCountText(total, list.noun),
+      )
+    }
+    settle(listPlaythroughs(controller.signal), setPlaythroughs, (saved) => playthroughCountText(saved.length))
     return () => controller.abort()
   }, [connected, onSessionFailure])
 
@@ -63,27 +56,26 @@ export function GamesDashboard({
           title: list.title,
           detail: list.detail,
           href: list.href,
-          status: connected ? counts[list.key] : null,
+          status: connectedStatus(connectionState, counts[list.key] ?? { kind: 'loading' }),
         })),
         {
           title: 'Saved Playthroughs',
           detail: 'Lines you played against Stockfish from a study position and saved. They keep Stockfish\'s verdicts, are not analyzed again, and do not count in your game statistics.',
           href: SAVED_PLAYTHROUGHS,
-          status: connected ? playthroughs : null,
+          status: connectedStatus(connectionState, playthroughs),
         },
       ]}
     />
   )
 }
 
-function allLoading(): Record<GameListKey, CardStatus> {
-  return {
-    all: { kind: 'loading' },
-    lichess: { kind: 'loading' },
-    chesscom: { kind: 'loading' },
-    analyzed: { kind: 'loading' },
-    favorites: { kind: 'loading' },
-  }
+/** A lost or unavailable session from either kind of request, or null for any other failure. */
+function sessionFailure(error: unknown): 'not_connected' | 'session_unavailable' | null {
+  if (error instanceof CatalogRequestError &&
+      (error.failure === 'not_connected' || error.failure === 'session_unavailable')) return error.failure
+  if (error instanceof StudyRequestError &&
+      (error.failure.kind === 'not_connected' || error.failure.kind === 'session_unavailable')) return error.failure.kind
+  return null
 }
 
 function playthroughCountText(count: number) {

@@ -678,8 +678,10 @@ describe('App', () => {
     expect(screen.queryByRole('combobox', { name: 'Site' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveTextContent('on')
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+    expect(screen.getByText('No filters on')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: 'Color' }), { target: { value: 'white' } })
     await waitFor(() => expect(catalogUrls).toContain('/api/games?offset=0&limit=50&source=lichess&color=white'))
+    expect(screen.getByText('1 filter on')).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }))
     await waitFor(() => expect(catalogUrls.at(-1)).toBe('/api/games?offset=0&limit=50&source=lichess'))
     expect(await screen.findByText('1 Lichess game')).toBeInTheDocument()
@@ -725,6 +727,7 @@ describe('App', () => {
       if (url === '/api/games/favorites') {
         return { ok: true, json: async () => ({ games: [{ source: 'lichess', id: 'game0001' }] }) } as Response
       }
+      if (url === '/api/games/lichess/game0001/favorite') return { ok: true, status: 204 } as Response
       if (url === '/api/playthroughs') {
         return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
       }
@@ -745,6 +748,14 @@ describe('App', () => {
     expect(catalogUrls).toContain('/api/games?offset=0&limit=50&favorite=true')
     // Favorites only is the list's own condition, not a filter that is on.
     expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveTextContent('on')
+
+    // Unstarring a game here takes it off the list at once.
+    const star = await screen.findByRole('button', { name: 'Favorite: game against StarredRival' })
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(star)
+    expect(await screen.findByRole('heading', { name: 'No favorite games yet' })).toBeInTheDocument()
+    expect(screen.getByText('Star a game on its card to keep it here.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open All Games' })).toHaveAttribute('href', '#/games/all')
 
     window.history.replaceState(null, '', '/#/games/playthroughs')
     fireEvent(window, new HashChangeEvent('hashchange'))
@@ -788,10 +799,10 @@ describe('App', () => {
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'Games' }).closest('li')!)
     const sections = screen.getByRole('list', { name: 'Games' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Analyzed Games',
+      'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Analyzed Games',
       'Favorite Games', 'Saved Playthroughs',
     ])
-    expect(within(sections).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Games Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('loads older catalog pages without discarding visible games', async () => {
@@ -1165,13 +1176,13 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Dashboard', 'Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method',
+      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
       '#/training/thinking/loop', '#/training',
     ])
-    const practice = within(sections).getByRole('link', { name: 'Dashboard' })
+    const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
       .toHaveAttribute('href', '#/training')
@@ -1212,7 +1223,7 @@ describe('App', () => {
 
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })
-    expect(within(sections).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(within(sections).getByRole('link', { name: 'Training Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
   })
 
@@ -1230,6 +1241,9 @@ describe('App', () => {
     const current = within(screen.getByRole('list', { name: 'Training' })).getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page')
     expect(current.map((link) => link.textContent)).toEqual([section])
+    // A mode's page is titled with its own name; the course keeps the Training title.
+    expect(screen.getByRole('heading', { level: 1 }))
+      .toHaveTextContent(section === 'Grandmaster Thinking Method' ? 'Training' : section)
   })
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {
@@ -1249,7 +1263,7 @@ describe('App', () => {
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     expect(sections).not.toBeInTheDocument()
-    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Dashboard' })
+    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Training Dashboard' })
     fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))

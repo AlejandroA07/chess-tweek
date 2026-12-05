@@ -3,7 +3,7 @@ import { InteractiveChessBoard } from './ChessBoard'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
-import { DashboardCards } from './DashboardCards'
+import { DashboardCards, connectedStatus } from './DashboardCards'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import {
   HELP_LABELS,
@@ -135,7 +135,7 @@ export function ThinkingPractice({
   if (state === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Thinking Practice</p>
+        <p className={styles.eyebrow}>Training</p>
         <h2>Loading {modeName(route)}…</h2>
       </section>
     )
@@ -143,7 +143,7 @@ export function ThinkingPractice({
   if (state === 'failed' || catalog === null) {
     return (
       <section className={styles.panel}>
-        <p className={styles.eyebrow}>Thinking Practice</p>
+        <p className={styles.eyebrow}>Training</p>
         <h2>{modeName(route)} could not be loaded</h2>
         <p>The local backend did not return valid practice material. Your saved practice is unchanged.</p>
         <button className={styles.secondaryButton} type="button" onClick={() => void load()}>
@@ -252,7 +252,7 @@ function PracticeHome({
       disconnectedText="Connect Lichess to see your progress"
       cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
         ...card,
-        status: status === null ? null : status[key],
+        status: status === null ? connectedStatus(connectionState, { kind: 'loading' }) : status[key],
       }))}
     />
   )
@@ -269,15 +269,7 @@ function GuidedOverview({
 }) {
   return (
     <div className={styles.page}>
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>Guided Reasoning</h2>
-        <p>
-          Each theme starts with a worked example. Then you predict a move and explain why, and
-          finally you work through the whole routine on another position before seeing the
-          reference.
-        </p>
-      </section>
+      <a className={styles.backLink} href={THINKING_HOME}>Back to Training dashboard</a>
       {connectionState !== 'connected' && (
         <p className={styles.notice} role="status">
           Positions and worked examples stay readable. Answering and saving practice require a

@@ -198,23 +198,9 @@ export function GuidedGame({
   )
 }
 
+/** The way back to the Training Dashboard; the page title names the mode, with no introduction. */
 function GameHero() {
-  return (
-    <>
-      <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>Thinking Practice</p>
-        <h2>Guided Game</h2>
-        <p>
-          An untimed game against Stockfish on this computer, from a position in one of your own
-          games or from the start. Before each move, a short checklist
-          reminds you of Read, Choose, Test, and Verify. Play your move on the board: Stockfish
-          checks it, and the game goes on when it finds no error. After an inaccuracy, mistake, or
-          blunder, you see why, then keep the move or try again from the same position.
-        </p>
-      </section>
-    </>
-  )
+  return <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
 }
 
 function GameSetup({

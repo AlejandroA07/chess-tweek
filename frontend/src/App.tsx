@@ -67,8 +67,7 @@ const navigation: Route[] = [
     emptyState: {
       eyebrow: 'Local game library',
       title: 'No games stored on this Mac',
-      description:
-        'Completed Lichess games will appear here after you connect an account and choose Get Lichess Games.',
+      description: 'Completed games appear here after you connect Lichess and get them on Admin.',
     },
   },
   {
@@ -117,12 +116,21 @@ const navigation: Route[] = [
   },
 ]
 
+/** Each Training screen's page title: the dashboard or the mode's own name. */
+const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
+  home: 'Training Dashboard',
+  game: 'Guided Game',
+  guided: 'Guided Reasoning',
+  position: 'Guided Reasoning',
+  loop: 'Puzzle Loop',
+}
+
 /**
  * The Training sub-menu, in the Training dashboard's card order. `kinds` are the Thinking Practice
  * screens a section covers; the course covers every other Training screen.
  */
 const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
-  { label: 'Dashboard', href: THINKING_HOME, kinds: ['home'] },
+  { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided', 'position'] },
   { label: 'Puzzle Loop', href: PUZZLE_LOOP, kinds: ['loop'] },
@@ -131,7 +139,7 @@ const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['ki
 
 /** The Games sub-menu: the Games Dashboard, each games list, then Saved Playthroughs. */
 const GAMES_SECTIONS: { label: string; href: string }[] = [
-  { label: 'Dashboard', href: GAMES_HOME },
+  { label: 'Games Dashboard', href: GAMES_HOME },
   ...GAME_LISTS.map((list) => ({ label: list.title, href: list.href })),
   { label: 'Saved Playthroughs', href: SAVED_PLAYTHROUGHS },
 ]
@@ -273,7 +281,7 @@ export function App() {
   // Dashboards centre their title and cards in the window.
   const centeredPage = thinkingView?.kind === 'home' || gamesHome
   const pageTitle = reviewGame !== null ? 'Game Review'
-    : thinkingView?.kind === 'home' ? 'Training Dashboard'
+    : thinkingView !== null ? THINKING_TITLES[thinkingView.kind]
       : gamesHome ? 'Games Dashboard'
         : gameListView !== null ? gameList(gameListView).title
           : playthroughsPage ? 'Saved Playthroughs'

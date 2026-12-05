@@ -64,6 +64,10 @@ export function GameCatalogFilters({
         {clearable && (
           <button type="button" className={styles.clear} onClick={onClear}>Clear filters</button>
         )}
+        {/* Says how many filters are on when that changes, for assistive technology. */}
+        <span className={styles.visuallyHidden} role="status">
+          {count === 0 ? 'No filters on' : `${count} ${count === 1 ? 'filter' : 'filters'} on`}
+        </span>
       </div>
 
       {(open || children) && (

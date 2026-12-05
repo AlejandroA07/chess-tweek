@@ -130,7 +130,9 @@ describe('GuidedGame', () => {
     const requests = stub((method, url) => method === 'POST' && url === GAMES ? json(game(), 201) : undefined, [saved()])
     renderGame()
 
-    expect(await screen.findByRole('heading', { name: 'Guided Game' })).toBeInTheDocument()
+    // The page title names the mode; the page itself has no introduction.
+    expect(await screen.findByRole('link', { name: 'Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
+    expect(screen.queryByText('Thinking Practice')).not.toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
     expect(screen.getByText('White against 1700; 12 moves, in progress; 1 inaccuracies, 0 mistakes, 0 blunders; 1 retry'))
       .toBeInTheDocument()

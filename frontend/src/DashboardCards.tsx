@@ -3,6 +3,20 @@ import styles from './DashboardCards.module.css'
 /** One card's status line: still loading, a sentence, or a failure to load. */
 export type CardStatus = { kind: 'loading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
 
+type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
+
+/**
+ * A card's status for the Lichess connection: its own status while connected, loading while the
+ * connection is checked, a failure while the connection service is unavailable, and null (the
+ * dashboard's "Connect Lichess" line) only when Lichess is disconnected.
+ */
+export function connectedStatus(connectionState: ConnectionState, status: CardStatus): CardStatus | null {
+  if (connectionState === 'connected') return status
+  if (connectionState === 'checking') return { kind: 'loading' }
+  if (connectionState === 'unavailable') return { kind: 'failed' }
+  return null
+}
+
 export type DashboardCard = {
   title: string
   detail: string
@@ -26,13 +40,17 @@ export function DashboardCards({
   disconnectedText: string
 }) {
   return (
-    // Rows stay full: three across when the cards come in threes (six), otherwise two.
-    <ul className={styles.grid} aria-label={label} data-columns={cards.length % 3 === 0 ? 3 : 2}>
+    // Rows stay full: three across for six or more cards that come in threes, otherwise two.
+    <ul
+      className={styles.grid}
+      aria-label={label}
+      data-columns={cards.length >= 6 && cards.length % 3 === 0 ? 3 : 2}
+    >
       {cards.map((card) => (
         <li key={card.href} className={styles.card}>
           <h3>{card.title}</h3>
           <p>{card.detail}</p>
-          <p className={styles.status} aria-live="polite">
+          <p className={styles.status}>
             {card.status === null ? disconnectedText : statusText(card.status)}
           </p>
           <a href={card.href} aria-label={`Open ${card.title}`}>Open</a>

@@ -13,7 +13,6 @@
   letter-spacing: 0.05em;
 }
 
-.hero,
 .panel,
 .themeCard,
 .notice,
@@ -24,12 +23,10 @@
   background: var(--color-surface);
 }
 
-.hero,
 .positionHeader {
   padding: var(--space-5);
 }
 
-.hero h2,
 .positionHeader h2,
 .panel > h2 {
   margin: 0;
@@ -39,7 +36,6 @@
   line-height: 1.25;
 }
 
-.hero p,
 .panel p {
   max-width: 46rem;
   color: var(--color-text-muted);
@@ -601,7 +597,6 @@
     grid-template-columns: 1fr;
   }
 
-  .hero,
   .positionHeader {
     padding: var(--space-4);
   }

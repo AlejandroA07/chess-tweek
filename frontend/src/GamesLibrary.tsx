@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import styles from './GamesLibrary.module.css'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { GameCatalogFilters } from './GameCatalogFilters'
-import { gameCountText, gameList, type GameListKey } from './gameLists'
+import { gameCountText, gameList, type GameList, type GameListKey } from './gameLists'
 import {
   CatalogRequestError,
   activeFilterCount,
@@ -37,7 +37,7 @@ type GameSelection =
 
 const emptySelection = (): GameSelection => ({ kind: 'explicit', ids: new Set() })
 
-/** One Games list: all stored games, one site's, or the analyzed ones. */
+/** One Games list: all stored games, one site's, the analyzed ones, or the favorites. */
 export function GamesLibrary({
   list: listKey,
   accountId,
@@ -109,6 +109,18 @@ export function GamesLibrary({
     flip(favorite)
     try {
       await setFavorite(game, favorite)
+      // On Favorite Games, an unstarred game leaves the list at once. The next page then starts
+      // one game earlier, because the stored list shrank by one.
+      if (!favorite && baseline.favorite) {
+        setCatalog((current) => current.kind === 'ready'
+          ? {
+              ...current,
+              total: current.total - 1,
+              games: current.games.filter((shown) => gameKey(shown) !== key),
+              nextOffset: current.nextOffset - 1,
+            }
+          : current)
+      }
     } catch (error) {
       flip(!favorite)
       if (error instanceof FavoriteRequestError && error.code === 'not_connected') {
@@ -497,7 +509,7 @@ export function GamesLibrary({
     if (narrowed) {
       return (
         <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-            {filterControls()}
+          {filterControls()}
           <div className={styles.message}>
             <h3>No games match these filters</h3>
             <p>Clear filters to see all your {list.noun} again.</p>
@@ -508,7 +520,7 @@ export function GamesLibrary({
         </section>
       )
     }
-    return <EmptyCatalog libraryRef={libraryRef} noun={list.noun} />
+    return <EmptyCatalog libraryRef={libraryRef} noun={list.noun} empty={list.empty} />
   }
 
   return (
@@ -573,16 +585,18 @@ export function GamesLibrary({
 function EmptyCatalog({
   libraryRef,
   noun,
+  empty,
 }: {
   libraryRef: RefObject<HTMLElement | null>
   noun: string
+  empty: GameList['empty']
 }) {
   return (
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
       <div className={styles.message}>
         <h3>{gameCountText(0, noun)}</h3>
-        <p>Games are stored on this Mac when you get them from Lichess or Chess.com on Admin.</p>
-        <a href="#/admin">Get games on Admin</a>
+        <p>{empty.text}</p>
+        <a href={empty.href}>{empty.action}</a>
       </div>
     </section>
   )

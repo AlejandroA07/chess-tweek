@@ -12,6 +12,15 @@ export type GameList = {
   baseline: CatalogFilters
   /** The games' name in counts, for example "Lichess games". */
   noun: string
+  /** What an empty list says, and where it sends the owner. */
+  empty: { text: string; href: string; action: string }
+}
+
+/** Games come from Admin: what an empty list of stored games says. */
+const GET_GAMES = {
+  text: 'Games are stored on this Mac when you get them from Lichess or Chess.com on Admin.',
+  href: '#/admin',
+  action: 'Get games on Admin',
 }
 
 export const GAMES_HOME = '#/games'
@@ -27,6 +36,7 @@ export const GAME_LISTS: GameList[] = [
     detail: 'Every stored game from Lichess and Chess.com, newest first, with filters, favorites, and analysis.',
     baseline: EMPTY_CATALOG_FILTERS,
     noun: 'stored games',
+    empty: GET_GAMES,
   },
   {
     key: 'lichess',
@@ -35,6 +45,7 @@ export const GAME_LISTS: GameList[] = [
     detail: 'Only your Lichess games, with the same filters, favorites, and analysis.',
     baseline: { ...EMPTY_CATALOG_FILTERS, source: 'lichess' },
     noun: 'Lichess games',
+    empty: GET_GAMES,
   },
   {
     key: 'chesscom',
@@ -43,6 +54,7 @@ export const GAME_LISTS: GameList[] = [
     detail: 'Only your Chess.com games, with the same filters, favorites, and analysis.',
     baseline: { ...EMPTY_CATALOG_FILTERS, source: 'chesscom' },
     noun: 'Chess.com games',
+    empty: GET_GAMES,
   },
   {
     key: 'analyzed',
@@ -51,6 +63,11 @@ export const GAME_LISTS: GameList[] = [
     detail: 'The games Stockfish has analyzed, with their inaccuracies, mistakes, and blunders.',
     baseline: { ...EMPTY_CATALOG_FILTERS, analysis: 'analyzed' },
     noun: 'analyzed games',
+    empty: {
+      text: 'A game appears here once Stockfish has analyzed it: choose Analyze my moves on its card.',
+      href: '#/games/all',
+      action: 'Open All Games',
+    },
   },
   {
     key: 'favorites',
@@ -59,6 +76,11 @@ export const GAME_LISTS: GameList[] = [
     detail: 'The games you starred, from both sites, with the same filters and analysis.',
     baseline: { ...EMPTY_CATALOG_FILTERS, favorite: true },
     noun: 'favorite games',
+    empty: {
+      text: 'Star a game on its card to keep it here.',
+      href: '#/games/all',
+      action: 'Open All Games',
+    },
   },
 ]
 

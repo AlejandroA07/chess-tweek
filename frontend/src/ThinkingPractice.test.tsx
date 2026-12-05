@@ -80,6 +80,14 @@ describe('ThinkingPractice', () => {
     await waitFor(() => expect(requests).toEqual([BASE]))
   })
 
+  it('waits instead of asking for a connection while the connection is being checked', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(catalog())))
+    render(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Loading…')).toHaveLength(4)
+  })
+
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -130,7 +138,8 @@ describe('ThinkingPractice', () => {
     }))
     render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByRole('heading', { name: 'Guided Reasoning' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
+    expect(screen.queryByText(/Each theme starts with a worked example/)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Answering and saving practice require a Lichess connection.')
     expect(screen.getByRole('link', { name: 'Worked example' }))
       .toHaveAttribute('href', '#/training/thinking/guided/threat-worked-example')

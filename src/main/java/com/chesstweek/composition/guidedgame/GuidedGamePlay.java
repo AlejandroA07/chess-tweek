@@ -3,10 +3,14 @@ package com.chesstweek.composition.guidedgame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.chesstweek.gamereview.CatalogGame;
 import com.chesstweek.gamereview.EnginePlayer;
+import com.chesstweek.gamereview.GameRef;
+import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
@@ -26,11 +30,35 @@ public class GuidedGamePlay {
     private final GuidedGames games;
     private final MoveJudge judge;
     private final EnginePlayer player;
+    private final GameReviews reviews;
 
-    public GuidedGamePlay(GuidedGames games, MoveJudge judge, EnginePlayer player) {
+    public GuidedGamePlay(GuidedGames games, MoveJudge judge, EnginePlayer player, GameReviews reviews) {
         this.games = games;
         this.judge = judge;
         this.player = player;
+        this.reviews = reviews;
+    }
+
+    /**
+     * Starts a game in one of the owner's stored games after its first {@code ply} moves, with the
+     * owner playing their own colour in it. Empty when the game is not the account's, {@code ply}
+     * is past its end or more than {@link GuidedGames#MAX_OPENING_PLIES}, or the game has ended
+     * there.
+     */
+    public Optional<GuidedGames.Game> startFromGame(String accountId, GameRef game, int ply, int rating) {
+        GameReviews.GameReview review = reviews.review(accountId, game, null).orElse(null);
+        if (review == null || review.game() == null || ply < 0 || ply > review.plies().size()
+                || ply > GuidedGames.MAX_OPENING_PLIES) {
+            return Optional.empty();
+        }
+        GuidedGames.Side side = review.game().ownerColor() == CatalogGame.Color.WHITE
+                ? GuidedGames.Side.WHITE : GuidedGames.Side.BLACK;
+        List<String> before = review.plies().subList(0, ply).stream().map(GameReviews.Ply::uci).toList();
+        try {
+            return Optional.of(games.start(accountId, side, rating, review.initialFen(), before));
+        } catch (IllegalArgumentException ended) {
+            return Optional.empty();
+        }
     }
 
     /**
@@ -49,8 +77,12 @@ public class GuidedGamePlay {
         }
     }
 
-    /** Exactly one of the game's outcome, or the engine's failure before the game was asked. */
-    public record Played(GuidedGames.Outcome outcome, EngineFailure failure) {
+    /**
+     * Exactly one of the game's outcome, or the engine's failure before the game was asked.
+     * {@code finding} is the Game Review's finding for a committed move, for its coach card; it
+     * is not stored, and is null for anything but a committed move.
+     */
+    public record Played(GuidedGames.Outcome outcome, EngineFailure failure, GameReviews.JudgedMove finding) {
 
         public Played {
             if ((outcome == null) == (failure == null)) {
@@ -59,11 +91,11 @@ public class GuidedGamePlay {
         }
 
         static Played failed(EngineFailure failure) {
-            return new Played(null, failure);
+            return new Played(null, failure, null);
         }
 
         static Played game(GuidedGames.Outcome outcome) {
-            return new Played(outcome, null);
+            return new Played(outcome, null, null);
         }
     }
 
@@ -97,7 +129,10 @@ public class GuidedGamePlay {
         if (review == null) {
             return Played.failed(EngineFailure.FAILED);
         }
-        return Played.game(games.propose(accountId, gameId, ply, helpLevel, response, review));
+        GuidedGames.Outcome outcome = games.propose(accountId, gameId, ply, helpLevel, response, review);
+        return outcome == GuidedGames.Outcome.DONE
+                ? new Played(outcome, null, result.judgement().review())
+                : Played.game(outcome);
     }
 
     /** Plays Stockfish's move at {@code ply} at the game's rating. */

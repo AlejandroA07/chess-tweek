@@ -1,3 +1,13 @@
+/** The position after playing server-checked UCI moves from {@code fen}, as {@link playUci}; null when one fails. */
+export function boardPositionAfter(fen: string, moves: readonly string[]): string | null {
+  let position: string | null = fen
+  for (const move of moves) {
+    if (position === null) return null
+    position = playUci(position, move)
+  }
+  return position
+}
+
 /**
  * Plays one UCI move on a FEN and returns a FEN whose piece placement and side to move are
  * updated. It is only for drawing engine lines whose moves the server already checked as legal

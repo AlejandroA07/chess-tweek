@@ -1,8 +1,13 @@
 package com.chesstweek.composition.web;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -19,6 +24,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.composition.guidedgame.GuidedGamePlay;
+import com.chesstweek.gamereview.CatalogGame;
+import com.chesstweek.gamereview.GameAnalysisSummaries;
+import com.chesstweek.gamereview.GameRef;
+import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.GuidedGames;
@@ -43,11 +53,17 @@ public final class GuidedGameController {
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GuidedGames games;
     private final GuidedGamePlay play;
+    private final GameShortlists shortlists;
+    private final GameAnalysisSummaries analysisSummaries;
 
-    GuidedGameController(LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play) {
+    GuidedGameController(
+            LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play,
+            GameShortlists shortlists, GameAnalysisSummaries analysisSummaries) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.games = games;
         this.play = play;
+        this.shortlists = shortlists;
+        this.analysisSummaries = analysisSummaries;
     }
 
     @GetMapping("/games")
@@ -63,11 +79,50 @@ public final class GuidedGameController {
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @RequestBody(required = false) StartRequest body) {
-        GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
-        boolean valid = side != null && body.rating() != null
+        boolean rated = body != null && body.rating() != null
                 && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
-                account -> created(toResponse(games.start(account, side, body.rating()))));
+        if (body != null && body.game() != null) {
+            // In one of the owner's games: they play their own colour in it, so no side is sent.
+            Optional<GameRef> game = GameRef.parse(body.game().source(), body.game().id());
+            int ply = body.ply() == null ? -1 : body.ply();
+            return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
+                    rated && game.isPresent() && ply >= 0 && ply <= GuidedGames.MAX_OPENING_PLIES && body.side() == null,
+                    account -> play.startFromGame(account, game.get(), ply, body.rating())
+                            .<ResponseEntity<?>>map(started -> created(toResponse(started, null)))
+                            .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GAME_NOT_FOUND)));
+        }
+        GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, rated && side != null,
+                account -> created(toResponse(games.start(account, side, body.rating(), null, List.of()), null)));
+    }
+
+    /**
+     * The owner's games to start a game in: the {@value GameShortlists#RECENTLY_ANALYZED} most
+     * recently analyzed and the favorites, as Games cards, each saying whether it is a favorite.
+     */
+    @GetMapping("/start-games")
+    public ResponseEntity<?> startGames(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> {
+            List<CatalogGame> recent = shortlists.recentlyAnalyzed(account);
+            List<CatalogGame> favorites = shortlists.favorites(account);
+            Set<GameRef> starred = favorites.stream().map(CatalogGame::ref).collect(Collectors.toSet());
+            Map<GameRef, GameAnalysisSummaries.Summary> analyses = new HashMap<>();
+            List<GameRef> refs = Stream.concat(recent.stream(), favorites.stream()).map(CatalogGame::ref).distinct().toList();
+            for (int from = 0; from < refs.size(); from += GameAnalysisSummaries.MAX_GAMES) {
+                analyses.putAll(analysisSummaries.latest(
+                        account, refs.subList(from, Math.min(refs.size(), from + GameAnalysisSummaries.MAX_GAMES))));
+            }
+            return ok(new StartGamesResponse(
+                    recent.stream().map(game -> startGame(game, analyses, starred)).toList(),
+                    favorites.stream().map(game -> startGame(game, analyses, starred)).toList()));
+        });
+    }
+
+    private static StartGameResponse startGame(
+            CatalogGame game, Map<GameRef, GameAnalysisSummaries.Summary> analyses, Set<GameRef> starred) {
+        return new StartGameResponse(
+                GameCatalogController.toCard(game, analyses.get(game.ref())), starred.contains(game.ref()));
     }
 
     @GetMapping("/games/{gameId}")
@@ -95,6 +150,7 @@ public final class GuidedGameController {
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
                 account -> played(account, gameId, play.commit(account, gameId, ply, helpLevel, response)));
     }
+
 
     @PostMapping("/games/{gameId}/moves/{ply}/keep")
     public ResponseEntity<?> keep(
@@ -173,6 +229,13 @@ public final class GuidedGameController {
                 case FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
             };
         }
+        if (played.outcome() == GuidedGames.Outcome.DONE && played.finding() != null) {
+            // The finding goes back only with the move it judges, while that move is under review.
+            return games.game(account, gameId)
+                    .<ResponseEntity<?>>map(game -> ok(toResponse(game,
+                            game.phase() == GuidedGames.Phase.REVIEW ? played.finding() : null)))
+                    .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
+        }
         return outcome(account, gameId, played.outcome());
     }
 
@@ -188,7 +251,7 @@ public final class GuidedGameController {
 
     private ResponseEntity<?> current(String account, long gameId) {
         return games.game(account, gameId)
-                .<ResponseEntity<?>>map(game -> ok(toResponse(game)))
+                .<ResponseEntity<?>>map(game -> ok(toResponse(game, null)))
                 .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
     }
 
@@ -196,7 +259,7 @@ public final class GuidedGameController {
         return ply >= 0 && ply <= MAX_PLY;
     }
 
-    private static GameResponse toResponse(GuidedGames.Game game) {
+    private static GameResponse toResponse(GuidedGames.Game game, GameReviews.JudgedMove finding) {
         return new GameResponse(
                 game.id(),
                 lower(game.ownerSide()),
@@ -207,6 +270,7 @@ public final class GuidedGameController {
                 game.result() == null ? null : lower(game.result()),
                 game.ending() == null ? null : lower(game.ending()),
                 game.startFen(),
+                game.openingPlies(),
                 game.fen(),
                 game.previousFen(),
                 game.lastMove(),
@@ -216,7 +280,8 @@ public final class GuidedGameController {
                         move.ply(), move.move(), move.san(), move.byOwner(),
                         move.attempts().stream().map(GuidedGameController::attempt).toList())).toList(),
                 game.retriedHere().stream().map(GuidedGameController::attempt).toList(),
-                game.pending() == null ? null : attempt(game.pending()));
+                game.pending() == null ? null : attempt(game.pending()),
+                finding);
     }
 
     private static AttemptResponse attempt(GuidedGames.Attempt attempt) {
@@ -263,7 +328,17 @@ public final class GuidedGameController {
                 summary.savedAt().toEpochMilli());
     }
 
-    public record StartRequest(String side, Integer rating) {}
+    /**
+     * A game from the standard starting position as {@code side}, or, with {@code game} and no
+     * side, in one of the owner's games after its first {@code ply} moves.
+     */
+    public record StartRequest(String side, Integer rating, GameRequest game, Integer ply) {}
+
+    public record GameRequest(String source, String id) {}
+
+    public record StartGameResponse(GameCatalogController.GameCardResponse game, boolean favorite) {}
+
+    public record StartGamesResponse(List<StartGameResponse> recent, List<StartGameResponse> favorites) {}
 
     public record CommitRequest(
             String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move) {}
@@ -298,6 +373,7 @@ public final class GuidedGameController {
             String result,
             String ending,
             String startFen,
+            int openingPlies,
             String fen,
             String previousFen,
             String lastMove,
@@ -305,7 +381,8 @@ public final class GuidedGameController {
             int ply,
             List<MoveResponse> moves,
             List<AttemptResponse> retriedHere,
-            AttemptResponse pending) {}
+            AttemptResponse pending,
+            GameReviews.JudgedMove finding) {}
 
     public record MoveResponse(int ply, String move, String san, boolean byOwner, List<AttemptResponse> attempts) {}
 

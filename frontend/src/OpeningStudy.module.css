@@ -145,3 +145,13 @@
   color: var(--color-surface) !important;
   font-weight: 700;
 }
+
+/* The study board takes focus so the arrow keys, Home, and End step through the moves. */
+.boardFocus {
+  border-radius: var(--radius-control);
+}
+
+.boardFocus:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

@@ -17,6 +17,8 @@ import {
   type CatalogGame,
 } from './gameCatalog'
 import { jobGame, type AnalysisJob, type AnalysisPerspective } from './analysis'
+import { FavoriteStar } from './FavoriteStar'
+import { FavoriteRequestError, favoriteFailureText, loadFavoriteKeys, setFavorite } from './favoriteGames'
 import { gameKey } from './gameRef'
 import { useGameAnalysis } from './useGameAnalysis'
 
@@ -70,6 +72,55 @@ export function GamesLibrary({
     perspective: AnalysisPerspective
     opponentName: string
   } | null>(null)
+
+  // The favorite games' keys; null while unknown, and then no star is shown.
+  const [favorites, setFavorites] = useState<Set<string> | null>(null)
+  const [favoritesFailed, setFavoritesFailed] = useState(false)
+  const [favoriteMessage, setFavoriteMessage] = useState<string | null>(null)
+  // The game whose star is being saved; every star waits until then.
+  const [starring, setStarring] = useState<string | null>(null)
+  useEffect(() => {
+    if (connectionState !== 'connected') return
+    const controller = new AbortController()
+    loadFavoriteKeys(controller.signal)
+      .then((keys) => {
+        setFavorites(keys)
+        setFavoritesFailed(false)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFavoritesFailed(true)
+      })
+    return () => controller.abort()
+  }, [connectionState])
+
+  /** Stars or unstars a game at once, and puts the star back if the change fails. */
+  const toggleFavorite = async (game: CatalogGame) => {
+    if (favorites === null || starring !== null) return
+    const key = gameKey(game)
+    setStarring(key)
+    setFavoriteMessage(null)
+    const favorite = !favorites.has(key)
+    const flip = (on: boolean) => setFavorites((current) => {
+      if (current === null) return current
+      const next = new Set(current)
+      if (on) next.add(key)
+      else next.delete(key)
+      return next
+    })
+    flip(favorite)
+    try {
+      await setFavorite(game, favorite)
+    } catch (error) {
+      flip(!favorite)
+      if (error instanceof FavoriteRequestError && error.code === 'not_connected') {
+        onSessionFailure('not_connected')
+        return
+      }
+      setFavoriteMessage(favoriteFailureText(error))
+    } finally {
+      setStarring(null)
+    }
+  }
 
   const refreshRequest = useRef<AbortController | null>(null)
   const loadedGameCount = useRef(0)
@@ -503,6 +554,8 @@ export function GamesLibrary({
           </span>
         </aside>
       )}
+      {favoritesFailed && <p role="status">Favorites could not be loaded, so the stars are hidden. Reopen Games to try again.</p>}
+      {favoriteMessage !== null && <p role="alert">{favoriteMessage}</p>}
       <div className={styles.gameGrid}>
         {catalog.games.map((game) => (
           <GameCard
@@ -513,6 +566,9 @@ export function GamesLibrary({
             currentJob={analysis.job !== null && gameKey(jobGame(analysis.job)) === gameKey(game) ? analysis.job : null}
             analysisLocked={analysisLocked}
             onAnalyze={(perspective) => startGameAnalysis(game, perspective)}
+            favorite={favorites === null ? null : favorites.has(gameKey(game))}
+            starring={starring !== null}
+            onFavorite={() => void toggleFavorite(game)}
           />
         ))}
       </div>
@@ -608,6 +664,9 @@ function GameCard({
   currentJob,
   analysisLocked,
   onAnalyze,
+  favorite,
+  starring,
+  onFavorite,
 }: {
   game: CatalogGame
   selected: boolean
@@ -615,6 +674,11 @@ function GameCard({
   currentJob: AnalysisJob | null
   analysisLocked: boolean
   onAnalyze: (perspective: AnalysisPerspective) => void
+  /** Whether the game is a favorite; null while the favorites are unknown. */
+  favorite: boolean | null
+  /** Whether a star change is being saved; every star waits until then. */
+  starring: boolean
+  onFavorite: () => void
 }) {
   const result = titleCase(game.result)
   const opponentName = game.opponent.title
@@ -647,6 +711,7 @@ function GameCard({
         <span className={styles.cardMeta}>
           <span className={styles.source} data-source={game.source}>{sourceLabel(game.source)}</span>
           <span>{formatDate(game.playedAt)}</span>
+          {favorite !== null && <FavoriteStar favorite={favorite} opponent={game.opponent.name} busy={starring} onToggle={onFavorite} />}
         </span>
       </div>
       <h3>{opponentName}</h3>

@@ -116,7 +116,7 @@ describe('Openings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play d4' }))
     expect(window.location.hash).toBe('#/openings/explore/line/e2e4,c7c6,d2d4')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     await waitFor(() => expect(requests).toContain(`GET /api/explorer/masters?fen=${AFTER_E4}`))
     expect(screen.getByRole('button', { name: '1. e4' })).toHaveAttribute('aria-current', 'step')
     expect(screen.getByRole('link', { name: 'Study this variation' })).toHaveAttribute('href', '#/openings/study/line/e2e4')
@@ -226,14 +226,14 @@ describe('Openings', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add note' }))
     await screen.findByRole('button', { name: 'Play d4' })
-    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Previous move' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '1. e4' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Play d4' })).toBeDisabled()
     expect(screen.getByText('Save or cancel the note to move to another position.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Study this variation' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Previous move' })).toBeEnabled()
     expect(screen.getByRole('link', { name: 'Study this variation' })).toBeInTheDocument()
   })
 

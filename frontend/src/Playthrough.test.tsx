@@ -94,7 +94,7 @@ describe('Playthrough', () => {
     expect(screen.getByRole('img', { name: 'Evaluation bar: +0.5 for White, White\'s expected score 60 percent.' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '2… Nf6' }))
     expect(screen.getByRole('img', { name: 'Evaluation bar: +0.2 for White, White\'s expected score 50 percent.' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'End' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
     const moves = screen.getByRole('heading', { name: 'Moves' }).nextElementSibling as HTMLElement
     expect(within(moves).getAllByRole('button').map((button) => button.textContent)).toEqual(['2… Nf6', '3. e3'])
     expect(screen.getByText('This line is still in Masters theory.')).toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('Playthrough', () => {
     expect(requests.map((request) => request.move)).toEqual(['c7c5', 'g8f6'])
 
     // Both branches are kept.
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
     const others = screen.getByRole('heading', { name: 'Other moves from here' }).nextElementSibling as HTMLElement
     expect(within(others).getByRole('button', { name: '2… c5' })).toBeInTheDocument()
   })

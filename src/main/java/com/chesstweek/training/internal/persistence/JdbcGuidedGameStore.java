@@ -23,7 +23,8 @@ import com.chesstweek.training.ThinkingPractice;
 public class JdbcGuidedGameStore {
 
     private static final String GAME_COLUMNS = """
-            SELECT id, owner_side, rating, saved, title, phase, result, ending, started_at_ms, saved_at_ms
+            SELECT id, owner_side, rating, saved, title, phase, result, ending, started_at_ms, saved_at_ms,
+                   start_fen, opening_plies
             FROM training_guided_game
             """;
     /** Changes the phase only when the game is in {@code :from} with exactly {@code :ply} moves. */
@@ -54,22 +55,32 @@ public class JdbcGuidedGameStore {
         this.jdbc = jdbc;
     }
 
-    /** Deletes the account's unsaved games, then stores a new one; returns its ID. */
-    public long start(String accountId, GuidedGames.Side side, int rating, GuidedGames.Phase phase, long timestamp) {
+    /**
+     * Deletes the account's unsaved games, then stores a new one from {@code startFen} with its
+     * opening moves as the first moves; returns its ID.
+     */
+    public long start(String accountId, GuidedGames.Side side, int rating, GuidedGames.Phase phase,
+            String startFen, List<String> openingMoves, long timestamp) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
                 .addValue("accountId", accountId)
                 .addValue("side", lower(side))
                 .addValue("rating", rating)
                 .addValue("phase", lower(phase))
+                .addValue("startFen", startFen)
+                .addValue("openingPlies", openingMoves.size())
                 .addValue("timestamp", timestamp);
         jdbc.update("DELETE FROM training_guided_game WHERE account_id = :accountId AND saved = 0", parameters);
         jdbc.update("""
-                INSERT INTO training_guided_game (account_id, owner_side, rating, saved, phase, started_at_ms)
-                VALUES (:accountId, :side, :rating, 0, :phase, :timestamp)
+                INSERT INTO training_guided_game (
+                    account_id, owner_side, rating, saved, phase, started_at_ms, start_fen, opening_plies)
+                VALUES (:accountId, :side, :rating, 0, :phase, :timestamp, :startFen, :openingPlies)
                 """, parameters);
         Long id = jdbc.getJdbcTemplate().queryForObject("SELECT last_insert_rowid()", Long.class);
         if (id == null) {
             throw new IllegalStateException("Game was not stored");
+        }
+        for (int ply = 0; ply < openingMoves.size(); ply++) {
+            insertMove(id, ply, openingMoves.get(ply), false);
         }
         return id;
     }
@@ -87,7 +98,9 @@ public class JdbcGuidedGameStore {
                         gameResult(result.getString("result")),
                         result.getString("ending") == null ? null
                                 : GuidedGames.Ending.valueOf(upper(result.getString("ending"))),
-                        Instant.ofEpochMilli(result.getLong("started_at_ms"))))
+                        Instant.ofEpochMilli(result.getLong("started_at_ms")),
+                        result.getString("start_fen"),
+                        result.getInt("opening_plies")))
                 .stream().findFirst();
     }
 
@@ -149,14 +162,14 @@ public class JdbcGuidedGameStore {
     }
 
     public void insertAttempt(long gameId, int ply, int attemptNumber, String move,
-            ThinkingPractice.HelpLevel helpLevel, GuidedGames.Review review,
+            GuidedGames.AttemptState state, ThinkingPractice.HelpLevel helpLevel, GuidedGames.Review review,
             Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers, long timestamp) {
         jdbc.update("""
                 INSERT INTO training_guided_game_attempt (
                     game_id, ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
                     white_expected_before, white_expected_after, best_line, answer_line, committed_at_ms
                 ) VALUES (
-                    :gameId, :ply, :attempt, :move, :helpLevel, 'pending', :label, :mateEvent, :loss,
+                    :gameId, :ply, :attempt, :move, :helpLevel, :state, :label, :mateEvent, :loss,
                     :before, :after, :bestLine, :answerLine, :timestamp
                 )
                 """, new MapSqlParameterSource()
@@ -164,6 +177,7 @@ public class JdbcGuidedGameStore {
                 .addValue("ply", ply)
                 .addValue("attempt", attemptNumber)
                 .addValue("move", move)
+                .addValue("state", lower(state))
                 .addValue("helpLevel", lower(helpLevel))
                 .addValue("label", review.label())
                 .addValue("mateEvent", review.mateEvent())
@@ -310,7 +324,9 @@ public class JdbcGuidedGameStore {
             GuidedGames.Phase phase,
             GuidedGames.Result result,
             GuidedGames.Ending ending,
-            Instant startedAt) {}
+            Instant startedAt,
+            String startFen,
+            int openingPlies) {}
 
     public record MoveRow(int ply, String move, boolean byOwner) {}
 

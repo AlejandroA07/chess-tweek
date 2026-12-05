@@ -136,11 +136,54 @@
 
 .annotationControls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-top: 1px solid var(--color-border-strong);
   background: var(--color-surface);
+}
+
+/* First, previous, next, and last: the same steps as the arrow keys, Home, and End. */
+.steps {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.steps button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: 700 0.875rem / 1.25rem var(--font-technical);
+  cursor: pointer;
+}
+
+.steps button:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.steps button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.steps button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* The board takes focus, by Tab or a click, so the arrow keys step through its moves. */
+.frame:focus {
+  outline: none;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .annotationToggle {

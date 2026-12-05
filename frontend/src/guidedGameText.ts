@@ -6,6 +6,7 @@ import {
   type SavedGame,
   type Side,
 } from './guidedGameApi'
+import type { CatalogGame } from './gameCatalog'
 
 /** How each review label reads: on its own, and in a sentence about a move. */
 const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
@@ -82,10 +83,32 @@ export function savedSummary(entry: SavedGame) {
   return `${sideName(entry.ownerSide)} against ${entry.rating}; ${moves}, ${status}; ${marks}${retries}`
 }
 
-/** "1. " before White's ply, "1… " before Black's. */
-export function plyNumber(ply: number) {
-  const number = Math.floor(ply / 2) + 1
-  return ply % 2 === 0 ? `${number}. ` : `${number}… `
+/**
+ * "1. " before White's ply, "1… " before Black's, counting {@code ply} from {@code startFen}, whose
+ * side to move and move number say where the game began.
+ */
+export function plyNumber(ply: number, startFen?: string) {
+  const [, side, , , , full] = (startFen ?? '').split(' ')
+  const fullmove = Number(full)
+  const offset = (Number.isSafeInteger(fullmove) && fullmove >= 1 ? (fullmove - 1) * 2 : 0) + (side === 'b' ? 1 : 0)
+  const absolute = ply + offset
+  const number = Math.floor(absolute / 2) + 1
+  return absolute % 2 === 0 ? `${number}. ` : `${number}… `
+}
+
+/** "Win against Rival (1480)": one of the owner's games, as a list entry names it. */
+export function gameTitle(game: CatalogGame) {
+  const result = game.result === 'win' ? 'Win' : game.result === 'loss' ? 'Loss' : 'Draw'
+  const name = game.opponent.title === null ? game.opponent.name : `${game.opponent.title} ${game.opponent.name}`
+  return `${result} against ${name}${game.opponent.rating === null ? '' : ` (${game.opponent.rating})`}`
+}
+
+/** "White · 3 Dec 2026 · C50 · Italian Game · Blitz": the rest of a game's list entry. */
+export function gameSummary(game: CatalogGame) {
+  const date = new Date(game.playedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const speed = game.speed.charAt(0).toUpperCase() + game.speed.slice(1)
+  const opening = game.opening === null ? [] : [game.opening.name === null ? game.opening.eco : `${game.opening.eco} · ${game.opening.name}`]
+  return [sideName(game.ownerColor), date, ...opening, speed].join(' · ')
 }
 
 export function sideName(side: Side) {

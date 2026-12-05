@@ -119,8 +119,16 @@ describe('App', () => {
   })
 
   it('renders stored games as safe catalog cards for the connected account', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+    const favoriteRequests: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input.toString()
+      if (url === '/api/games/favorites') {
+        return { ok: true, json: async () => ({ games: [{ source: 'lichess', id: 'game0002' }] }) } as Response
+      }
+      if (url.endsWith('/favorite')) {
+        favoriteRequests.push(`${init?.method} ${url}`)
+        return { ok: true, status: 204 } as Response
+      }
 
       if (url === '/api/health') {
         return { ok: true, json: async () => ({ status: 'ok' }) } as Response
@@ -251,6 +259,25 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
     expect(screen.queryByText('1 game selected')).not.toBeInTheDocument()
     expect(eligibleSelection).not.toBeChecked()
+
+    // A star marks a favorite; it is pressed for the stored favorite and toggles the others.
+    const variantStar = await within(variantCard).findByRole('button', {
+      name: 'Favorite: game against VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow',
+    })
+    expect(variantStar).toHaveAttribute('aria-pressed', 'true')
+    const botStar = within(botCard).getByRole('button', { name: 'Favorite: game against StudyBot' })
+    expect(botStar).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(botStar)
+    expect(botStar).toHaveAttribute('aria-pressed', 'true')
+    // Every star waits while a change is saved, so a quick second click cannot cross it.
+    expect(variantStar).toBeDisabled()
+    await waitFor(() => expect(variantStar).toBeEnabled())
+    fireEvent.click(variantStar)
+    await waitFor(() => expect(favoriteRequests).toEqual([
+      'PUT /api/games/lichess/game0001/favorite',
+      'DELETE /api/games/lichess/game0002/favorite',
+    ]))
+    expect(variantStar).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('selects every eligible game in the filtered catalog, including unloaded pages', async () => {

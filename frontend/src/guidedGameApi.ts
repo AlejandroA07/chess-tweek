@@ -1,3 +1,6 @@
+import { parseGame as parseCatalogGame, type CatalogGame } from './gameCatalog'
+import type { GameRef } from './gameRef'
+import { parseJudgedMove, type JudgedMove } from './reviewData'
 import { STEPS, type Answer, type HelpLevel, type Step } from './thinkingPracticeApi'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
@@ -47,6 +50,8 @@ export type GuidedGame = {
   result: GameResult | null
   ending: Ending | null
   startFen: string
+  /** The first moves, played before the game began: neither the owner's nor Stockfish's. */
+  openingPlies: number
   fen: string
   previousFen: string | null
   lastMove: string | null
@@ -55,7 +60,18 @@ export type GuidedGame = {
   moves: GameMove[]
   retriedHere: Attempt[]
   pending: Attempt | null
+  /** The Game Review's finding for the move under review, for its coach card; only right after the commit. */
+  finding: JudgedMove | null
 }
+
+/** One of the owner's games to start a Guided Game in, and whether it is a favorite. */
+export type StartGame = { game: CatalogGame; favorite: boolean }
+
+/** The most recently analyzed games (at most 10) and the favorites. */
+export type StartGames = { recent: StartGame[]; favorites: StartGame[] }
+
+/** The most moves played before a game starts, as the server checks it. */
+const MAX_OPENING_PLIES = 200
 
 export type SavedGame = {
   id: number
@@ -87,6 +103,7 @@ export class GameRequestError extends TrainingRequestError<
   | 'engine_failed'
   | 'engine_profile_missing'
   | 'engine_profile_outdated'
+  | 'game_not_found'
 > {}
 
 /** The longest title a saved game may have, as the server checks it. */
@@ -109,8 +126,26 @@ export async function loadSavedGames(signal?: AbortSignal): Promise<SavedGames> 
   }
 }
 
+/** Starts a game from the standard position as {@code side}. */
 export async function startGame(side: Side, rating: number): Promise<GuidedGame> {
   return parseGame(await (await send('POST', `${base}/games`, { side, rating })).json())
+}
+
+/** Starts a game in one of the owner's games after its first {@code ply} moves, as their own colour. */
+export async function startFromGame(game: GameRef, ply: number, rating: number): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games`, {
+    rating, game: { source: game.source, id: game.id }, ply,
+  })).json())
+}
+
+/** The owner's games to start from: the most recently analyzed and the favorites. */
+export async function loadStartGames(signal?: AbortSignal): Promise<StartGames> {
+  const response = await fetch(`${base}/start-games`, { credentials: 'same-origin', signal })
+  await requireResponse(response)
+  const value: unknown = await response.json()
+  if (!isRecord(value) || !Array.isArray(value.recent) || value.recent.length > 10 ||
+      !Array.isArray(value.favorites) || value.favorites.length > 200) throw new GameRequestError('unavailable')
+  return { recent: value.recent.map(parseStartGame), favorites: value.favorites.map(parseStartGame) }
 }
 
 export async function loadGame(id: number): Promise<GuidedGame> {
@@ -119,7 +154,10 @@ export async function loadGame(id: number): Promise<GuidedGame> {
   return parseGame(await response.json())
 }
 
-/** Commits the routine and the move; the server judges it before recording it for Keep or Retry. */
+/**
+ * Commits the checklist and the move. The server judges it: a move without an error is kept at
+ * once, and an error waits for Keep or Retry.
+ */
 export async function commitMove(
   game: GuidedGame,
   helpLevel: HelpLevel,
@@ -187,6 +225,7 @@ const ERRORS: Record<string, GameRequestError['code']> = {
   [SERVER_ERROR.engineFailed]: 'engine_failed',
   [SERVER_ERROR.engineProfileMissing]: 'engine_profile_missing',
   [SERVER_ERROR.engineProfileOutdated]: 'engine_profile_outdated',
+  [SERVER_ERROR.gameNotFound]: 'game_not_found',
 }
 
 async function requireResponse(response: Response) {
@@ -222,13 +261,18 @@ function parseGame(value: unknown): GuidedGame {
     typeof value.saved !== 'boolean' || !(value.title === null || isText(value.title, TITLE_MAX_LENGTH)) ||
     !isOneOf(value.phase, PHASES) || !(value.result === null || isOneOf(value.result, RESULTS)) ||
     !(value.ending === null || isOneOf(value.ending, ENDINGS)) ||
-    !isText(value.startFen, 120) || !isText(value.fen, 120) ||
+    !isText(value.startFen, 120) || !isCount(value.openingPlies) || value.openingPlies > MAX_OPENING_PLIES ||
+    !isText(value.fen, 120) ||
     !(value.previousFen === null || isText(value.previousFen, 120)) ||
     !(value.lastMove === null || isUci(value.lastMove)) ||
     !(value.lastMoveSan === null || isText(value.lastMoveSan, 12)) ||
-    !isCount(value.ply) || !Array.isArray(value.moves) || value.moves.length !== value.ply ||
+    !isCount(value.ply) || value.openingPlies > value.ply || !Array.isArray(value.moves) || value.moves.length !== value.ply ||
     !Array.isArray(value.retriedHere) || value.retriedHere.length > 50
   ) throw new GameRequestError('unavailable')
+  const pending = value.pending === null || value.pending === undefined ? null : parseAttempt(value.pending)
+  const finding = value.finding === null || value.finding === undefined ? null : parseFinding(value.finding)
+  // A finding only ever comes with the move under review that it judges.
+  if (finding !== null && (pending === null || finding.uci !== pending.move)) throw new GameRequestError('unavailable')
   return {
     id: value.id,
     ownerSide: value.ownerSide,
@@ -239,6 +283,7 @@ function parseGame(value: unknown): GuidedGame {
     result: value.result,
     ending: value.ending,
     startFen: value.startFen,
+    openingPlies: value.openingPlies,
     fen: value.fen,
     previousFen: value.previousFen,
     lastMove: value.lastMove,
@@ -246,7 +291,19 @@ function parseGame(value: unknown): GuidedGame {
     ply: value.ply,
     moves: value.moves.map(parseMove),
     retriedHere: value.retriedHere.map(parseAttempt),
-    pending: value.pending === null || value.pending === undefined ? null : parseAttempt(value.pending),
+    pending,
+    finding,
+  }
+}
+
+/** The longest game whose plies a finding can be numbered with (move 9999 of a FEN). */
+const MAX_FINDING_PLY = 20_000
+
+function parseFinding(value: unknown): JudgedMove {
+  try {
+    return parseJudgedMove(value, MAX_FINDING_PLY)
+  } catch {
+    throw new GameRequestError('unavailable')
   }
 }
 
@@ -301,6 +358,15 @@ function parseReview(value: unknown): Review {
     bestLineSan: value.bestLineSan,
     answerLine: value.answerLine,
     answerLineSan: value.answerLineSan,
+  }
+}
+
+function parseStartGame(value: unknown): StartGame {
+  if (!isRecord(value) || typeof value.favorite !== 'boolean') throw new GameRequestError('unavailable')
+  try {
+    return { game: parseCatalogGame(value.game), favorite: value.favorite }
+  } catch {
+    throw new GameRequestError('unavailable')
   }
 }
 

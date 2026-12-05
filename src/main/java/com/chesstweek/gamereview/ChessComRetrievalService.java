@@ -79,7 +79,9 @@ public final class ChessComRetrievalService implements ChessComRetrieval {
             // The stored game's own second is read again, so a game that ended in the same second
             // is not missed; the stored game itself is then reported unchanged.
             long sinceSecond = since.getEpochSecond();
-            YearMonth firstMonth = YearMonth.from(since.atOffset(ZoneOffset.UTC));
+            // The month before is read too, so a game filed under a neighbouring month near a
+            // boundary is not missed; its earlier games are skipped by the end time.
+            YearMonth firstMonth = YearMonth.from(since.atOffset(ZoneOffset.UTC)).minusMonths(1);
             List<YearMonth> months = client.archiveMonths(username).stream()
                     .filter(month -> !month.isBefore(firstMonth))
                     .sorted()

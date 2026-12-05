@@ -19,7 +19,8 @@ public interface ChessComRetrieval {
 
     /**
      * Stores the account's chess.com games that ended since its newest stored chess.com game,
-     * oldest first, up to {@link #MAX_NEW_GAMES} games and two years of months per call. Reports
+     * oldest first, from the month before its month, up to {@link #MAX_NEW_GAMES} games and two
+     * years of months per call. Reports
      * {@code NO_STORED_GAMES} when no chess.com game is stored yet, and {@code moreAvailable} when
      * it stopped at a limit.
      */

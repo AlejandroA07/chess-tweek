@@ -218,6 +218,18 @@ describe('Get Chess.com Games', () => {
     expect(onComplete).toHaveBeenCalledTimes(2)
   })
 
+  it('points to a batch by number when a run stopped at its limit without a new game', async () => {
+    server((call) => call.method === 'GET'
+      ? json(200, { username: 'OwnerName' })
+      : json(200, { requested: 200, received: 1, rejected: 40, created: 0, updated: 0, unchanged: 1, before: null, mode: 'new', moreAvailable: true }))
+    panel()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Get Games' }))
+
+    expect(await screen.findByText(/would read the same months\. Choose A number of games/)).toBeInTheDocument()
+    expect(screen.queryByText(/choose Get Games again/)).not.toBeInTheDocument()
+  })
+
   it('asks for a first batch by number when no Chess.com game is stored yet', async () => {
     server((call) => call.method === 'GET'
       ? json(200, { username: 'OwnerName' })

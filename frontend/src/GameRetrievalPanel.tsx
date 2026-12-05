@@ -255,6 +255,11 @@ export function GameRetrievalPanel({
 }
 
 function newGamesMessage(result: GameRetrievalResult) {
+  // A run that stopped at its month limit without storing anything would only repeat itself.
+  if (result.moreAvailable && result.created === 0) {
+    return 'The two years of Chess.com games after your newest stored game hold no standard games,'
+      + ' so getting new games again would read the same months. Choose A number of games to get your newest games instead.'
+  }
   const stored = result.created === 0
     ? 'No new Chess.com games were found since your newest stored game.'
     : `Stored ${result.created} new Chess.com ${result.created === 1 ? 'game' : 'games'}.`

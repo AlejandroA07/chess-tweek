@@ -147,18 +147,21 @@ class ChessComRetrievalServiceTest {
         catalog.store(newestStored);
         client.months.put(NOVEMBER, List.of(game(102, "2026-11-05T10:00:00Z"), game(101, "2026-11-02T10:00:00Z")));
         client.months.put(OCTOBER, List.of(game(92, "2026-10-28T10:00:00Z"), newestStored, game(90, "2026-10-02T10:00:00Z")));
+        client.months.put(YearMonth.of(2026, 9), List.of(game(81, "2026-09-30T23:00:00Z")));
         client.months.put(MARCH, List.of(game(31, "2026-03-01T10:00:00Z")));
 
         ChessComRetrievalResult result = service.retrieveNew("owner-id");
 
         assertThat(result.status()).isEqualTo(ChessComRetrievalResult.Status.SUCCESS);
-        // The stored game is read again and reported unchanged; older games and months are not read.
+        // The stored game is read again and reported unchanged. The month before is read in case
+        // of a boundary, but its older games are skipped; earlier months are not read.
         assertThat(catalog.saved).extracting(game -> game.ref().id())
                 .containsExactly("91", "92", "101", "102");
         assertThat(result.created()).isEqualTo(3);
         assertThat(result.moreAvailable()).isFalse();
         assertThat(client.requests).containsExactly(
-                "archives OwnerName", "month OwnerName 2026-10", "month OwnerName 2026-11");
+                "archives OwnerName", "month OwnerName 2026-09", "month OwnerName 2026-10",
+                "month OwnerName 2026-11");
     }
 
     @Test
@@ -200,6 +203,9 @@ class ChessComRetrievalServiceTest {
         assertThat(result.moreAvailable()).isTrue();
         assertThat(client.requests).hasSize(1 + ChessComRetrievalService.MAX_MONTH_REQUESTS);
         assertThat(client.requests.get(1)).isEqualTo("month OwnerName 2024-01");
+        // Without a stored new game the next run would read the same months again, so the panel
+        // points to a batch by number instead (see GameRetrievalPanel).
+        assertThat(result.created()).isZero();
     }
 
     @Test

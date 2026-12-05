@@ -123,6 +123,7 @@
   display: flex;
   align-items: start;
   gap: var(--space-3);
+  min-height: 2.75rem;
   margin-top: 0;
   padding: var(--space-3);
   border: 1px solid var(--color-border);

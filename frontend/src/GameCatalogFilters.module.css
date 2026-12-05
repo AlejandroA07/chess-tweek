@@ -199,13 +199,23 @@
   border-color: var(--color-border-strong);
 }
 
-/* The opening search carries a magnifier inside its field. */
+/* The opening search carries a magnifier inside its field, in the muted text colour. */
+.searchIcon {
+  position: absolute;
+  bottom: 0.8125rem;
+  left: var(--space-4);
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  color: var(--color-text-muted);
+  pointer-events: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
 .search input {
   padding-left: 2.75rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2354433a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m20 20-4.5-4.5'/%3E%3C/svg%3E");
-  background-position: var(--space-4) center;
-  background-repeat: no-repeat;
-  background-size: 1.125rem;
   font-weight: 400;
 }
 
@@ -227,8 +237,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-  margin: 0;
   color: var(--color-text-muted);
+}
+
+.status p {
+  margin: 0;
 }
 
 .clear {

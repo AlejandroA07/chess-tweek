@@ -35,4 +35,8 @@
   --space-8: 5rem;
   --radius-control: 0.25rem;
   --radius-panel: 0.5rem;
+  /* DESIGN.md "Shape and elevation": dialogs and popovers only. */
+  --shadow-popover: 0 8px 32px rgb(44 30 26 / 8%);
+  /* The app header's height; sticky content below it starts here. */
+  --header-height: 4.5rem;
 }

@@ -741,6 +741,53 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Load older games' })).not.toBeInTheDocument()
   })
 
+  it('stops loading by scroll when a page before the end comes back empty', async () => {
+    const observers: { callback: IntersectionObserverCallback; targets: Element[] }[] = []
+    vi.stubGlobal('IntersectionObserver', class {
+      private readonly entry: { callback: IntersectionObserverCallback; targets: Element[] }
+      constructor(callback: IntersectionObserverCallback) {
+        this.entry = { callback, targets: [] }
+        observers.push(this.entry)
+      }
+      observe(target: Element) { this.entry.targets.push(target) }
+      disconnect() { this.entry.targets = [] }
+    })
+    const olderRequests: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url === '/api/games?offset=0&limit=50') {
+        return {
+          ok: true,
+          json: async () => ({ total: 3, offset: 0, limit: 50, games: [catalogCard('game0001', 'Player1', '2026-11-15T00:00:00Z')] }),
+        } as Response
+      }
+      if (url === '/api/games?offset=1&limit=50') {
+        olderRequests.push(url)
+        return { ok: true, json: async () => ({ total: 3, offset: 1, limit: 50, games: [] }) } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.click(screen.getByRole('link', { name: 'Games' }))
+    expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
+
+    const scrollIntoView = () => {
+      for (const { callback, targets } of [...observers]) {
+        if (targets.length > 0) {
+          callback(targets.map((target) => ({ isIntersecting: true, target }) as IntersectionObserverEntry), {} as IntersectionObserver)
+        }
+      }
+    }
+    act(() => scrollIntoView())
+    expect(await screen.findByText('Older games could not be loaded. Try again.')).toBeInTheDocument()
+    act(() => scrollIntoView())
+    act(() => scrollIntoView())
+    expect(olderRequests).toHaveLength(1)
+  })
+
   it('shows a safe catalog failure and retries without losing the app shell', async () => {
     let catalogRequests = 0
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
@@ -990,6 +1037,38 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     expect(within(sections).getByRole('link', { name: 'Thinking Practice' })).toHaveAttribute('aria-current', 'page')
     expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {
+    render(<App />)
+    const training = screen.getByRole('link', { name: 'Training' })
+
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    expect(window.location.hash).toBe('')
+    const sections = screen.getByRole('list', { name: 'Training' })
+
+    // A tap elsewhere closes the sections.
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+
+    // With the sections open, a tap on a section follows it.
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    expect(sections).not.toBeInTheDocument()
+    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Thinking Practice' })
+    fireEvent.pointerDown(practice, { pointerType: 'touch' })
+    fireEvent.click(practice)
+    await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
+    expect(await screen.findByRole('link', { name: 'Open Guided Reasoning' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+
+    // A second tap on an item whose sections are open follows the item's own link.
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    fireEvent.pointerDown(training, { pointerType: 'touch' })
+    fireEvent.click(training)
+    await waitFor(() => expect(window.location.hash).toBe('#/training'))
   })
 
   it('lists sub-menus in place inside the compact navigation', async () => {

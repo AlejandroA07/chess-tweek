@@ -119,6 +119,7 @@ const TRAINING_SECTIONS: { label: string; href: string }[] = [
 
 export function App() {
   const [route, setRoute] = useState(currentRoute)
+  const [currentHash, setCurrentHash] = useState(() => window.location.hash)
   const [reviewGame, setReviewGame] = useState(currentReviewGame)
   const [trainingLesson, setTrainingLesson] = useState(currentTrainingLesson)
   const [thinkingView, setThinkingView] = useState(currentThinkingRoute)
@@ -128,9 +129,23 @@ export function App() {
   const [savedPlaythrough, setSavedPlaythrough] = useState(currentSavedPlaythrough)
   const [navigationOpen, setNavigationOpen] = useState(false)
   // The header item whose sub-menu is open: hovered, or holding keyboard focus.
-  const [openMenu, setOpenMenu] = useState<IconName | null>(null)
+  // Keyed by the item's address.
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
   // After Escape, focus returns to the item without reopening its menu until focus leaves it.
-  const escapedMenu = useRef<IconName | null>(null)
+  const escapedMenu = useRef<string | null>(null)
+  // A tap that found its item's sub-menu closed opens it instead of following the link.
+  const tapOpensMenu = useRef(false)
+  const primaryNavigation = useRef<HTMLElement | null>(null)
+
+  // A tap or click outside the header menu closes an open sub-menu (touch has no mouse leave).
+  useEffect(() => {
+    if (openMenu === null) return
+    const closeOutside = (event: PointerEvent) => {
+      if (!primaryNavigation.current?.contains(event.target as Node)) setOpenMenu(null)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [openMenu])
   const [session, setSession] = useState<SessionState>({ kind: 'checking' })
   const [accountAction, setAccountAction] = useState<'idle' | 'connecting' | 'logging-out'>('idle')
   const [accountError, setAccountError] = useState<string | null>(null)
@@ -171,6 +186,7 @@ export function App() {
   useEffect(() => {
     const updateRoute = () => {
       setRoute(currentRoute())
+      setCurrentHash(window.location.hash)
       setReviewGame(currentReviewGame())
       setTrainingLesson(currentTrainingLesson())
       setThinkingView(currentThinkingRoute())
@@ -215,14 +231,14 @@ export function App() {
     }
   }
 
-  const submenus: Partial<Record<IconName, { label: string; href: string | null; current: boolean }[]>> = {
-    training: TRAINING_SECTIONS.map((section) => ({
+  const submenus: Record<string, { label: string; href: string | null; current: boolean }[]> = {
+    '#/training': TRAINING_SECTIONS.map((section) => ({
       ...section,
       current: route.href === '#/training' && (section.href === THINKING_HOME) === (thinkingView !== null),
     })),
-    puzzles: PUZZLE_SECTIONS.map((section) => ({
+    '#/puzzles': PUZZLE_SECTIONS.map((section) => ({
       ...section,
-      current: section.href !== null && section.href === window.location.hash,
+      current: puzzleView !== null && section.href === currentHash,
     })),
   }
 
@@ -258,6 +274,7 @@ export function App() {
         </button>
 
         <nav
+          ref={primaryNavigation}
           id="primary-navigation"
           className={styles.navigation}
           aria-label="Primary"
@@ -265,18 +282,18 @@ export function App() {
         >
           <ul className={styles.navList}>
             {navigation.map((item) => {
-              const sections = submenus[item.icon]
+              const sections = submenus[item.href] as (typeof submenus)[string] | undefined
               const current = item.href === route.href
               // A sub-menu shows while the item is hovered or holds focus, and in the compact menu.
-              const expanded = sections !== undefined && (openMenu === item.icon || navigationOpen)
+              const expanded = sections !== undefined && (openMenu === item.href || navigationOpen)
               return (
                 <li
                   key={item.href}
                   className={styles.navItem}
-                  onMouseEnter={sections && (() => setOpenMenu(item.icon))}
+                  onMouseEnter={sections && (() => setOpenMenu(item.href))}
                   onMouseLeave={sections && (() => setOpenMenu(null))}
                   onFocus={sections && (() => {
-                    if (escapedMenu.current !== item.icon) setOpenMenu(item.icon)
+                    if (escapedMenu.current !== item.href) setOpenMenu(item.href)
                   })}
                   onBlur={sections && ((event) => {
                     if (event.currentTarget.contains(event.relatedTarget)) return
@@ -284,8 +301,8 @@ export function App() {
                     setOpenMenu(null)
                   })}
                   onKeyDown={sections && ((event) => {
-                    if (event.key !== 'Escape' || openMenu !== item.icon) return
-                    escapedMenu.current = item.icon
+                    if (event.key !== 'Escape' || openMenu !== item.href) return
+                    escapedMenu.current = item.href
                     setOpenMenu(null)
                     event.currentTarget.querySelector('a')?.focus()
                   })}
@@ -295,7 +312,19 @@ export function App() {
                     href={item.href}
                     aria-current={current ? (sections !== undefined ? 'true' : 'page') : undefined}
                     aria-expanded={sections === undefined ? undefined : expanded}
-                    onClick={() => setNavigationOpen(false)}
+                    onPointerDown={sections && ((event) => {
+                      tapOpensMenu.current = event.pointerType === 'touch' && openMenu !== item.href && !navigationOpen
+                    })}
+                    onClick={(event) => {
+                      if (sections && tapOpensMenu.current) {
+                        // On touch there is no hover: the first tap shows the sections.
+                        tapOpensMenu.current = false
+                        event.preventDefault()
+                        setOpenMenu(item.href)
+                        return
+                      }
+                      setNavigationOpen(false)
+                    }}
                   >
                     <NavIcon name={item.icon} />
                     <span>{item.label}</span>
@@ -357,10 +386,10 @@ export function App() {
               />
             )}
             {route.href === '#/dashboard' && session.kind === 'connected' && (
-              <p className={styles.accountStatus} aria-label="Lichess account">
+              <section className={styles.accountStatus} aria-label="Lichess account">
                 <span className={styles.accountIndicator} aria-hidden="true" />
-                Lichess · Connected as <strong>{session.account.username}</strong>
-              </p>
+                <p>Lichess · Connected as <strong>{session.account.username}</strong></p>
+              </section>
             )}
             {route.href === '#/dashboard' && session.kind === 'connected' && (
               <div className={styles.dashboardRatings}>

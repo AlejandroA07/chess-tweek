@@ -35,58 +35,39 @@ export function GameCatalogFilters({
   return (
     <section className={styles.filters} aria-label="Game filters">
       <div className={styles.quick}>
-        <label className={styles.pill}>
-          <span>Site</span>
-          <select
-            value={filters.source}
-            onChange={(event) => update('source', event.target.value as CatalogFilters['source'])}
-          >
-            <option value="">All sites</option>
-            <option value="lichess">Lichess</option>
-            <option value="chesscom">Chess.com</option>
-          </select>
-        </label>
-
-        <label className={styles.pill}>
-          <span>Result</span>
-          <select
-            value={filters.result}
-            onChange={(event) => update('result', event.target.value as CatalogFilters['result'])}
-          >
-            <option value="">All results</option>
-            <option value="win">Wins</option>
-            <option value="loss">Losses</option>
-            <option value="draw">Draws</option>
-          </select>
-        </label>
-
-        <label className={styles.pill}>
-          <span>Color</span>
-          <select
-            value={filters.color}
-            onChange={(event) => update('color', event.target.value as CatalogFilters['color'])}
-          >
-            <option value="">All colors</option>
-            <option value="white">White</option>
-            <option value="black">Black</option>
-          </select>
-        </label>
-
-        <label className={`${styles.pill} ${styles.widePill}`}>
-          <span>Speed</span>
-          <select
-            value={filters.speed}
-            onChange={(event) => update('speed', event.target.value as CatalogFilters['speed'])}
-          >
-            <option value="">All speeds</option>
-            <option value="ultraBullet">UltraBullet</option>
-            <option value="bullet">Bullet</option>
-            <option value="blitz">Blitz</option>
-            <option value="rapid">Rapid</option>
-            <option value="classical">Classical</option>
-            <option value="correspondence">Correspondence (Daily on Chess.com)</option>
-          </select>
-        </label>
+        <QuickSelect
+          label="Site"
+          value={filters.source}
+          options={[['', 'All sites'], ['lichess', 'Lichess'], ['chesscom', 'Chess.com']]}
+          onChange={(value) => update('source', value as CatalogFilters['source'])}
+        />
+        <QuickSelect
+          label="Result"
+          value={filters.result}
+          options={[['', 'All results'], ['win', 'Wins'], ['loss', 'Losses'], ['draw', 'Draws']]}
+          onChange={(value) => update('result', value as CatalogFilters['result'])}
+        />
+        <QuickSelect
+          label="Color"
+          value={filters.color}
+          options={[['', 'All colors'], ['white', 'White'], ['black', 'Black']]}
+          onChange={(value) => update('color', value as CatalogFilters['color'])}
+        />
+        <QuickSelect
+          label="Speed"
+          wide
+          value={filters.speed}
+          options={[
+            ['', 'All speeds'],
+            ['ultraBullet', 'UltraBullet'],
+            ['bullet', 'Bullet'],
+            ['blitz', 'Blitz'],
+            ['rapid', 'Rapid'],
+            ['classical', 'Classical'],
+            ['correspondence', 'Correspondence (Daily on Chess.com)'],
+          ]}
+          onChange={(value) => update('speed', value as CatalogFilters['speed'])}
+        />
 
         <button
           type="button"
@@ -159,6 +140,10 @@ export function GameCatalogFilters({
 
           <label className={styles.search}>
             <span>Opening</span>
+            <svg className={styles.searchIcon} viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-4.5-4.5" />
+            </svg>
             <input
               type="search"
               list="opening-filter-options"
@@ -195,16 +180,43 @@ export function GameCatalogFilters({
       )}
 
       <div className={styles.footer}>
-        <p className={styles.status} aria-live="polite">
-          {count === 0
-            ? 'No active filters — showing all games'
-            : `${count} ${count === 1 ? 'filter' : 'filters'} on`}
+        <div className={styles.status}>
+          {/* Only the words are announced; the button stays out of the live region. */}
+          <p aria-live="polite">
+            {count === 0
+              ? 'No active filters — showing all games'
+              : `${count} ${count === 1 ? 'filter' : 'filters'} on`}
+          </p>
           {clearable && (
             <button type="button" className={styles.clear} onClick={onClear}>Clear filters</button>
           )}
-        </p>
+        </div>
         {children}
       </div>
     </section>
+  )
+}
+
+/** One compact choice in the top row: its label inside the bordered control, then the value. */
+function QuickSelect({
+  label,
+  value,
+  options,
+  wide = false,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: [value: string, text: string][]
+  wide?: boolean
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className={wide ? `${styles.pill} ${styles.widePill}` : styles.pill}>
+      <span>{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map(([optionValue, text]) => <option key={optionValue} value={optionValue}>{text}</option>)}
+      </select>
+    </label>
   )
 }

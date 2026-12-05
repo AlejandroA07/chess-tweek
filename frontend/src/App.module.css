@@ -10,7 +10,7 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  min-height: 4.5rem;
+  min-height: var(--header-height);
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -154,7 +154,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
-  box-shadow: 0 8px 32px rgb(44 30 26 / 8%);
+  box-shadow: var(--shadow-popover);
 }
 
 .subNavLink,
@@ -233,6 +233,10 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;
+}
+
+.accountStatus p {
+  margin: 0;
 }
 
 .accountStatus strong {
@@ -510,8 +514,12 @@
     padding-bottom: var(--space-2);
   }
 
+  /* On a short screen the open menu scrolls inside the header instead of running off it. */
   .navigation[data-open='true'] {
     display: block;
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .navList {
@@ -567,7 +575,12 @@
   }
 }
 
-/* Board views keep their own return links and use the full window width. */
+/* Board views keep their own return links and use the full window: the header scrolls away
+   rather than staying pinned over the board. */
+.shell:has([data-active-board]) .appHeader {
+  position: static;
+}
+
 .shell:has([data-active-board]) .workspaceStack {
   width: 100%;
 }

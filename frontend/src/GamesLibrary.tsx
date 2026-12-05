@@ -404,6 +404,9 @@ export function GamesLibrary({
     try {
       const page = await requestCatalog(expectedOffset, controller.signal, filters)
       if (page.offset !== expectedOffset) throw new Error('Unexpected catalog page')
+      // An empty page before the end would never move the list on; treat it as a failure so
+      // scrolling does not ask for the same page again and again.
+      if (page.games.length === 0 && page.offset < page.total) throw new Error('Empty catalog page')
       if (moveFocus) focusTarget.current = 'count'
       setCatalog((current) => {
         if (current.kind !== 'ready') return current
@@ -436,7 +439,9 @@ export function GamesLibrary({
   // so a broken connection is not retried in a loop; the button then tries again.
   const olderSentinel = useRef<HTMLDivElement | null>(null)
   const loadOlderOnScroll = useRef(loadOlder)
-  loadOlderOnScroll.current = loadOlder
+  useLayoutEffect(() => {
+    loadOlderOnScroll.current = loadOlder
+  })
   const moreToLoad = catalog.kind === 'ready' && catalog.nextOffset < catalog.total
   useEffect(() => {
     const sentinel = olderSentinel.current

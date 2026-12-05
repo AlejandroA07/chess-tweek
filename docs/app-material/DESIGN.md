@@ -118,14 +118,14 @@ Rules:
 - A slim page title follows the header; the main workspace starts close to it, up to `80rem` wide (`92rem` for wide views); horizontal padding stays fluid and reduces before content becomes cramped.
 - Standard grid gutter: `24px`.
 - Main content uses a fluid grid and should not exceed the readable width of its task.
-- When a board is displayed in a lesson, puzzle, or game review, use the full width under the header for a square board with adjacent content; retain a clear return link.
+- When a board is displayed in a lesson, puzzle, or game review, use the full width under the header for a square board with adjacent content; retain a clear return link. On those views the header scrolls away with the page instead of staying pinned, so the board keeps the window's height.
 - Dense tables use alignment and whitespace before adding more borders.
 
 Responsive behavior:
 
 - At `1100px` and wider, the header shows every destination in one row; use the multi-column workspace, except when a board is displayed.
 - Between `768px` and `1279px`, reduce outer padding and collapse secondary panels before shrinking primary content excessively.
-- Below `1100px`, the header folds its destinations behind a labelled menu toggle, listing each sub-menu in place under its item. Below `768px`, stack content in task order.
+- Below `1100px`, the header folds its destinations behind a labelled menu toggle, listing each sub-menu in place under its item; on a short screen the open menu scrolls inside the header. Below `768px`, stack content in task order.
 - At `320px`, controls remain usable without page-level horizontal scrolling; chessboards scale to the viewport.
 
 The supplied design review is desktop-first. Responsive layouts must preserve hierarchy rather than invent a separate mobile design language.
@@ -154,7 +154,7 @@ Do not add global search, Go Pro, notifications without a real feature, chat bub
 
 The selected navigation item uses a primary-brown underline (a left rule in the folded menu), icon, and bold text. Selection must not rely on color alone. Hovering an item warms its background a little.
 
-Items with sections (Training, Puzzles) show a chevron. Their sub-menu drops down directly under the item as a solid popover while the pointer is over the item or the keyboard focus is inside it; the item carries `aria-expanded`. Escape closes it and returns focus to the item, and choosing a section or moving to another page closes it. The current section is marked with a primary left rule and bold text (owner request, 2026-12-05).
+Items with sections (Training, Puzzles) show a chevron. Their sub-menu drops down directly under the item as a solid popover while the pointer is over the item or the keyboard focus is inside it; the item carries `aria-expanded`. Escape closes it and returns focus to the item, and choosing a section, moving to another page, or a click or tap outside closes it. On a touch screen, where there is no hover, the first tap on the item opens its sub-menu and a second tap follows the item's own link. The current section is marked with a primary left rule and bold text (owner request, 2026-12-05).
 
 ## Guided-course view
 
@@ -318,7 +318,7 @@ Items with sections (Training, Puzzles) show a chevron. Their sub-menu drops dow
 - A favorite game is marked with a star button (filled when pressed, outlined otherwise, in the primary colour), on each Games card beside its date and in Guided Game's game lists; its accessible name says which game it stars (owner request, 2026-12-04).
 - A Games card leads with the opening and variation as its heading; the opponent follows as one small muted "vs {name}" line, and the details start with the game's number of moves and do not show the variant (owner request, 2026-12-05).
 - The Games filters follow the owner's reference `filter-style.png` (owner request, 2026-12-05) as one panel in three bands. On the canvas tone, a row of compact choices, each a bordered control with its label in the technical typeface inside it and a chevron: Site, Result, Color, Speed, then an "Analyzed only" toggle (`aria-pressed`, filled with a check mark when on), a "More filters" button with a sliders icon (`aria-expanded`, warm when open), and Sort games with an arrows icon. Under More filters, on the warm subtle tone, labelled fields: Analysis, Opponent type, Opening (with a search icon), Games from, Games to. A white footer states "No active filters — showing all games" or "{n} filters on" with a text "Clear filters", and, while a game is selected or a filter narrows the games, Select All Filtered and Clear Selection on the right with their explanation. There is no Variant field, since the owner plays only standard chess.
-- The Games list loads the next 50 games by itself when its end scrolls near the view (owner request, 2026-12-05), without moving focus; "Load older games" stays as the keyboard and retry path, and loading pauses after a failure until it is used.
+- The Games list loads the next 50 games by itself when its end scrolls near the view (owner request, 2026-12-05), without moving focus; "Load older games" stays as the keyboard and retry path, and loading pauses after a failure (including an empty page before the end) until it is used.
 - Every board can be stepped through its moves (owner request, 2026-12-04). Under the board, four step buttons in the technical typeface, named for assistive technology "First position", "Previous move", "Next move", and "Last position" and shown as `|<`, `<`, `>`, `>|`, as in the Game Review, are disabled at either end. Once the board is clicked or focused, the left and right arrow keys, Home, and End do the same. On a page that keeps its own moves (the explorer, the playthrough, "Study this variation", the Game Review), the steps move through those; elsewhere they move through the moves played on the board.
 - Move notation, clocks, and evaluations use the technical typeface and tabular numbers.
 - Board controls are keyboard operable and do not rely on drag-only interaction.

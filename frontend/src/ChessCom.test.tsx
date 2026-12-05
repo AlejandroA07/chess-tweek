@@ -272,6 +272,7 @@ describe('Chess.com games in the catalog', () => {
       variant: 'standard',
       timeControl: { initialSeconds: 600, incrementSeconds: 5, daysPerTurn: null, label: '10+5' },
       opening: { eco: 'B12', name: null },
+      moves: 34,
       analysis: { eligible: true, status: 'not_analyzed', myMoves: null, opponentMoves: null },
     })
 

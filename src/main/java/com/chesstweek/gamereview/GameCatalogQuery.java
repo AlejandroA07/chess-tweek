@@ -97,6 +97,10 @@ public record GameCatalogQuery(
 
     public enum AnalysisState {
         ELIGIBLE,
-        CATALOG_ONLY
+        CATALOG_ONLY,
+        /** Eligible, with at least one stored analysis of either side's moves. */
+        ANALYZED,
+        /** Eligible, with no stored analysis yet. */
+        NOT_ANALYZED
     }
 }

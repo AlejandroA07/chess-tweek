@@ -511,6 +511,7 @@ function card(id: string, opponent: string) {
     speed: 'blitz', rated: true, variant: 'standard',
     timeControl: { initialSeconds: 300, incrementSeconds: 0, daysPerTurn: null, label: '5+0' },
     opening: { eco: 'C50', name: 'Italian Game' },
+    moves: 34,
     analysis: {
       eligible: true, status: 'analyzed', opponentMoves: null,
       myMoves: { id: 3, completedAt: '2026-12-02T10:00:00Z', currentProfile: true, moves: 3, inaccuracies: 0, mistakes: 1, blunders: 0 },

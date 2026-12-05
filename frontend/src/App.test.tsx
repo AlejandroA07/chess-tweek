@@ -185,6 +185,7 @@ describe('App', () => {
                   label: '5+3',
                 },
                 opening: { eco: 'C20', name: "King's Pawn Game" },
+                moves: 34,
                 analysis: { eligible: true, status: 'not_analyzed', myMoves: null, opponentMoves: null },
               },
               {
@@ -212,6 +213,7 @@ describe('App', () => {
                   label: '10+5',
                 },
                 opening: null,
+                moves: 34,
                 analysis: { eligible: false, status: 'unsupported_variant', myMoves: null, opponentMoves: null },
               },
             ],
@@ -229,9 +231,11 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Stored games' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Get Chess.com Games' })).toBeInTheDocument()
     const botCard = screen.getByRole('article', { name: 'Win against StudyBot' })
-    expect(within(botCard).getByText('BOT StudyBot')).toBeInTheDocument()
+    expect(within(botCard).getByRole('heading', { name: "C20 · King's Pawn Game" })).toBeInTheDocument()
+    expect(within(botCard).getByText('vs BOT StudyBot')).toBeInTheDocument()
     expect(within(botCard).getByText('1,750 · You 1,800 (+8)')).toBeInTheDocument()
-    expect(within(botCard).getByText("C20 · King's Pawn Game")).toBeInTheDocument()
+    expect(within(botCard).getByText('Moves').nextElementSibling).toHaveTextContent('34')
+    expect(within(botCard).queryByText('Variant')).not.toBeInTheDocument()
     expect(within(botCard).getByText('5+3 Blitz')).toBeInTheDocument()
     expect(within(botCard).getByText('My moves · Not analyzed')).toBeInTheDocument()
     expect(within(botCard).getByText('Opponent moves · Not analyzed')).toBeInTheDocument()
@@ -239,7 +243,8 @@ describe('App', () => {
     const variantCard = screen.getByRole('article', {
       name: 'Loss against VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow',
     })
-    expect(within(variantCard).getByText('VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow'))
+    expect(within(variantCard).getByRole('heading', { name: 'Opening unavailable' })).toBeInTheDocument()
+    expect(within(variantCard).getByText('vs VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow'))
       .toBeInTheDocument()
     expect(within(variantCard).getByText('1,810 · You 1,792')).toBeInTheDocument()
     expect(screen.getByText('Catalog only — analysis unavailable')).toBeInTheDocument()
@@ -316,6 +321,10 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
 
     expect(await screen.findByText('2 of 75 stored games loaded')).toBeInTheDocument()
+    // The selection tools wait until a game is selected or a filter narrows the games.
+    expect(screen.queryByRole('button', { name: 'Select All Filtered' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select game against EligiblePlayer' }))
+    expect(screen.getByText('1 game selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
 
     expect(await screen.findByText('61 games selected')).toBeInTheDocument()
@@ -353,13 +362,13 @@ describe('App', () => {
       if (url === '/api/lichess/session') {
         return { ok: true, json: async () => connectedSession() } as Response
       }
-      if (url === '/api/games?offset=0&limit=50') {
+      if (url === '/api/games?offset=0&limit=50' || url === '/api/games?offset=0&limit=50&color=white') {
         return {
           ok: true,
           json: async () => ({ total: 1, offset: 0, limit: 50, games: [unsupported] }),
         } as Response
       }
-      if (url === '/api/games?offset=0&limit=1&analysis=eligible') {
+      if (url === '/api/games?offset=0&limit=1&color=white&analysis=eligible') {
         return {
           ok: true,
           json: async () => ({ total: 0, offset: 0, limit: 1, games: [] }),
@@ -373,6 +382,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
     expect(await screen.findByText('1 stored game')).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Color' }), { target: { value: 'white' } })
+    expect(await screen.findByText('1 matching game')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
 
     expect(await screen.findByText('No analysis-eligible games match the current filters.'))
@@ -400,8 +412,7 @@ describe('App', () => {
           && url.includes('speed=blitz')
           && url.includes('from=2026-11-01')
           && url.includes('to=2026-11-10')
-          && url.includes('variant=standard')
-          && url.includes('analysis=eligible')
+          && url.includes('analysis=not_analyzed')
           && url.includes('sort=oldest')
         const loss = {
           ...catalogCard('game0002', 'FilteredPlayer', '2026-11-10T00:00:00Z'),
@@ -436,6 +447,14 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Games' }))
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
 
+    // The fields stay hidden until Filter is pressed, and the variant is not offered.
+    expect(screen.queryByRole('combobox', { name: 'Result' })).not.toBeInTheDocument()
+    const filterButton = screen.getByRole('button', { name: 'Filter' })
+    expect(filterButton).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(filterButton)
+    expect(filterButton).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('combobox', { name: 'Variant' })).not.toBeInTheDocument()
+
     fireEvent.change(screen.getByRole('combobox', { name: 'Result' }), {
       target: { value: 'loss' },
     })
@@ -457,11 +476,8 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Games to'), {
       target: { value: '2026-11-10' },
     })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Variant' }), {
-      target: { value: 'standard' },
-    })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Analysis status' }), {
-      target: { value: 'eligible' },
+    fireEvent.change(screen.getByRole('combobox', { name: 'Analysis' }), {
+      target: { value: 'not_analyzed' },
     })
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort games' }), {
       target: { value: 'oldest' },
@@ -471,21 +487,34 @@ describe('App', () => {
     expect(screen.getByRole('article', { name: 'Loss against FilteredPlayer' })).toBeInTheDocument()
     expect(catalogUrls).toContain(
       '/api/games?offset=0&limit=50&result=loss&color=black&opening=C20&opponent=human'
-        + '&speed=blitz&from=2026-11-01&to=2026-11-10&variant=standard'
-        + '&analysis=eligible&sort=oldest',
+        + '&speed=blitz&from=2026-11-01&to=2026-11-10'
+        + '&analysis=not_analyzed&sort=oldest',
     )
+    expect(screen.getByRole('button', { name: 'Filter 8 on' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
     expect(await screen.findByText('1 game selected')).toBeInTheDocument()
     expect(catalogUrls).toContain(
       '/api/games?offset=0&limit=1&result=loss&color=black&opening=C20&opponent=human'
-        + '&speed=blitz&from=2026-11-01&to=2026-11-10&variant=standard'
-        + '&analysis=eligible&sort=oldest',
+        + '&speed=blitz&from=2026-11-01&to=2026-11-10'
+        + '&analysis=not_analyzed&sort=oldest',
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
     expect(screen.queryByText('1 game selected')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select All Filtered' })).not.toBeInTheDocument()
+
+    // Analyzed only is the Analysis field's shortcut, and pressing it again turns it off.
+    const analyzedOnly = screen.getByRole('button', { name: 'Analyzed only' })
+    expect(analyzedOnly).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(analyzedOnly)
+    expect(analyzedOnly).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('combobox', { name: 'Analysis' })).toHaveValue('analyzed')
+    await waitFor(() => expect(catalogUrls).toContain('/api/games?offset=0&limit=50&analysis=analyzed'))
+    fireEvent.click(analyzedOnly)
+    expect(analyzedOnly).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('combobox', { name: 'Analysis' })).toHaveValue('')
   })
 
   it('gets an older Lichess batch manually and refreshes the stored catalog', async () => {
@@ -1116,6 +1145,7 @@ function catalogCard(id: string, opponentName: string, playedAt: string) {
       label: '5+3',
     },
     opening: { eco: 'C20', name: "King's Pawn Game" },
+    moves: 34,
     analysis: { eligible: true, status: 'not_analyzed', myMoves: null, opponentMoves: null },
   }
 }

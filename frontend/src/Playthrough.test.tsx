@@ -267,7 +267,7 @@ describe('Playthrough', () => {
     await screen.findByText(/2… Nf6 was Stockfish's choice/)
     fireEvent.click(screen.getByRole('button', { name: 'Save to Games' }))
     expect(await screen.findByText(/This line is saved in/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('href', '#/games')
+    expect(screen.getByRole('link', { name: 'Saved Playthroughs' })).toHaveAttribute('href', '#/games/playthroughs')
     const saved = requests.find((request) => request.url === '/api/playthroughs') as Record<string, unknown>
     expect(saved).toMatchObject({ title: 'London System', startFen: BF4, ownerSide: 'black' })
     const moves = saved.moves as Record<string, unknown>[]

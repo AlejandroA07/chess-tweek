@@ -1,6 +1,6 @@
 import { EMPTY_CATALOG_FILTERS, type CatalogFilters } from './gameCatalog'
 
-export type GameListKey = 'all' | 'lichess' | 'chesscom' | 'analyzed'
+export type GameListKey = 'all' | 'lichess' | 'chesscom' | 'analyzed' | 'favorites'
 
 export type GameList = {
   key: GameListKey
@@ -15,6 +15,8 @@ export type GameList = {
 }
 
 export const GAMES_HOME = '#/games'
+/** Saved playthroughs have their own Games page, after the lists. */
+export const SAVED_PLAYTHROUGHS = '#/games/playthroughs'
 
 /** The Games lists, in the dashboard's and the sub-menu's order. */
 export const GAME_LISTS: GameList[] = [
@@ -49,6 +51,14 @@ export const GAME_LISTS: GameList[] = [
     detail: 'The games Stockfish has analyzed, with their inaccuracies, mistakes, and blunders.',
     baseline: { ...EMPTY_CATALOG_FILTERS, analysis: 'analyzed' },
     noun: 'analyzed games',
+  },
+  {
+    key: 'favorites',
+    title: 'Favorite Games',
+    href: '#/games/favorites',
+    detail: 'The games you starred, from both sites, with the same filters and analysis.',
+    baseline: { ...EMPTY_CATALOG_FILTERS, favorite: true },
+    noun: 'favorite games',
   },
 ]
 

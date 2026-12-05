@@ -30,6 +30,7 @@ import {
   type PlaythroughTree,
 } from './playthroughTree'
 import { engineFailureText, failureText, numberedLabel } from './studyText'
+import { SAVED_PLAYTHROUGHS } from './gameLists'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 type Side = 'white' | 'black'
@@ -337,7 +338,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
         <div aria-live="polite">
           {saving === 'saving' && <p role="status">Saving the line on the board…</p>}
           {saving === 'idle' && savedId !== null && savedKey === lineKey &&
-            <p className={styles.muted}>This line is saved in <a href="#/games">Games</a>.</p>}
+            <p className={styles.muted}>This line is saved in <a href={SAVED_PLAYTHROUGHS}>Saved Playthroughs</a>.</p>}
           {saving === 'idle' && savedId !== null && savedKey !== lineKey &&
             <p className={styles.muted}>The line on the board differs from the saved one. Save changes to keep it.</p>}
         </div>

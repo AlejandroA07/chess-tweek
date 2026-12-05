@@ -55,7 +55,8 @@ public final class GameCatalogController {
             @RequestParam(name = "variant", defaultValue = "") String variant,
             @RequestParam(name = "analysis", defaultValue = "") String analysis,
             @RequestParam(name = "sort", defaultValue = "newest") String sort,
-            @RequestParam(name = "source", defaultValue = "") String source) {
+            @RequestParam(name = "source", defaultValue = "") String source,
+            @RequestParam(name = "favorite", defaultValue = "") String favorite) {
         Integer offset = boundedInteger(offsetText, 0, 100_000);
         Integer limit = boundedInteger(limitText, 1, 50);
         if (offset == null || limit == null) {
@@ -91,7 +92,8 @@ public final class GameCatalogController {
                         "fromPosition")
                 || !allowed(analysis, "", "eligible", "catalog_only", "analyzed", "not_analyzed")
                 || !allowed(sort, "newest", "oldest")
-                || !allowed(source, "", "lichess", "chesscom")) {
+                || !allowed(source, "", "lichess", "chesscom")
+                || !allowed(favorite, "", "true")) {
             return ResponseEntity.badRequest()
                     .cacheControl(CacheControl.noStore())
                     .body(new CatalogError("invalid_catalog_filter"));
@@ -122,7 +124,8 @@ public final class GameCatalogController {
                 "oldest".equals(sort)
                         ? GameCatalogQuery.Sort.OLDEST
                         : GameCatalogQuery.Sort.NEWEST,
-                GameRef.Source.fromValue(source).orElse(null));
+                GameRef.Source.fromValue(source).orElse(null),
+                "true".equals(favorite));
         var authorization = sessionAuthorizer.authorize(sealedSession);
         return switch (authorization.type()) {
             case CONNECTED -> connected(authorization.accountId(), query);

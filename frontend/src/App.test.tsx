@@ -60,7 +60,10 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /^Open / }).map((link) => link.getAttribute('aria-label')))
-      .toEqual(['Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Analyzed Games'])
+      .toEqual([
+        'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Analyzed Games',
+        'Open Favorite Games', 'Open Saved Playthroughs',
+      ])
   })
 
   it('opens the standalone course from the Dashboard shortcut', async () => {
@@ -713,18 +716,55 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: 'Site' })).toBeInTheDocument()
   })
 
+  it('lists only starred games under Favorite Games, and saved playthroughs on their own page', async () => {
+    const catalogUrls: string[] = []
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+      if (url === '/api/games/favorites') {
+        return { ok: true, json: async () => ({ games: [{ source: 'lichess', id: 'game0001' }] }) } as Response
+      }
+      if (url === '/api/playthroughs') {
+        return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
+      }
+      if (url.startsWith('/api/games?')) {
+        catalogUrls.push(url)
+        return {
+          ok: true,
+          json: async () => ({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'StarredRival', '2026-11-01T00:00:00Z')] }),
+        } as Response
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    window.history.replaceState(null, '', '/#/games/favorites')
+    render(<App />)
+    expect(await screen.findByText('1 favorite game')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Favorite Games' })).toBeInTheDocument()
+    expect(catalogUrls).toContain('/api/games?offset=0&limit=50&favorite=true')
+    // Favorites only is the list's own condition, not a filter that is on.
+    expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveTextContent('on')
+
+    window.history.replaceState(null, '', '/#/games/playthroughs')
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Saved Playthroughs' })).toBeInTheDocument()
+    expect(await screen.findByText(/No saved playthroughs yet/)).toBeInTheDocument()
+  })
+
   it('shows each list\'s count on the Games Dashboard and its sections in the sub-menu', async () => {
     const totals: Record<string, number> = {
       '/api/games?offset=0&limit=1': 120,
       '/api/games?offset=0&limit=1&source=lichess': 80,
       '/api/games?offset=0&limit=1&source=chesscom': 40,
       '/api/games?offset=0&limit=1&analysis=analyzed': 1,
+      '/api/games?offset=0&limit=1&favorite=true': 3,
     }
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = input.toString()
       if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
       if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
-      if (url === '/api/playthroughs') return { ok: true, json: async () => ({ playthroughs: [] }) } as Response
+      if (url === '/api/playthroughs') return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
       if (url in totals) {
         return { ok: true, json: async () => ({ total: totals[url], offset: 0, limit: 1, games: [] }) } as Response
       }
@@ -737,6 +777,8 @@ describe('App', () => {
     expect(await screen.findByText('80 Lichess games')).toBeInTheDocument()
     expect(await screen.findByText('40 Chess.com games')).toBeInTheDocument()
     expect(await screen.findByText('1 analyzed game')).toBeInTheDocument()
+    expect(await screen.findByText('3 favorite games')).toBeInTheDocument()
+    expect(await screen.findByText('No saved playthroughs yet')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Chess.com Games' })).toHaveAttribute('href', '#/games/chesscom')
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' }).parentElement)
       .toHaveAttribute('data-centered', 'true')
@@ -745,6 +787,7 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Games' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Analyzed Games',
+      'Favorite Games', 'Saved Playthroughs',
     ])
     expect(within(sections).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
   })

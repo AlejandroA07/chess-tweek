@@ -131,6 +131,38 @@ class GameShortlistsPersistenceTest {
         }
     }
 
+    @Test
+    void theCatalogListsOnlyTheAccountsOwnFavoritesWhenAsked() {
+        try (var application = start(directory.resolve("runtime/chess-tweek.db"))) {
+            GameCatalog catalog = application.getBean(GameCatalog.class);
+            GameShortlists shortlists = application.getBean(GameShortlists.class);
+            store(application, OWNER, "game0001", "game0002", "game0003");
+            store(application, OTHER, "game0002");
+            shortlists.star(OWNER, GameRef.lichess("game0001"));
+            shortlists.star(OWNER, GameRef.lichess("game0003"));
+            // The other account starred its own copy of game 2, which is not the owner's favorite.
+            shortlists.star(OTHER, GameRef.lichess("game0002"));
+
+            GameCatalogPage favorites = catalog.games(OWNER, favoritesQuery(null));
+            assertThat(refs(favorites.games())).containsExactlyInAnyOrder("game0001", "game0003");
+            assertThat(favorites.total()).isEqualTo(2);
+            assertThat(refs(catalog.games(OTHER, favoritesQuery(null)).games())).containsExactly("game0002");
+            // Favorites only combines with the other filters.
+            assertThat(catalog.games(OWNER, favoritesQuery(GameRef.Source.CHESSCOM)).total()).isZero();
+            // Without it, every stored game is listed.
+            assertThat(catalog.games(OWNER, GameCatalogQuery.unfiltered(0, 50)).total()).isEqualTo(3);
+
+            shortlists.unstar(OWNER, GameRef.lichess("game0001"));
+            assertThat(refs(catalog.games(OWNER, favoritesQuery(null)).games())).containsExactly("game0003");
+        }
+    }
+
+    private static GameCatalogQuery favoritesQuery(GameRef.Source source) {
+        return new GameCatalogQuery(
+                0, 50, null, null, null, null, null, null, null, null, null, GameCatalogQuery.Sort.NEWEST,
+                source, true);
+    }
+
     private static GameCatalogQuery analysisQuery(GameCatalogQuery.AnalysisState state) {
         return new GameCatalogQuery(
                 0, 50, null, null, null, null, null, null, null, null, state, GameCatalogQuery.Sort.NEWEST);

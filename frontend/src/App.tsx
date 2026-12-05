@@ -9,7 +9,7 @@ import { GameReview } from './GameReview'
 import { gameKey, parseGameKey } from './gameRef'
 import { GamesDashboard } from './GamesDashboard'
 import { GamesLibrary } from './GamesLibrary'
-import { GAME_LISTS, GAMES_HOME, gameList, gameListRoute } from './gameLists'
+import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from './gameLists'
 import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel } from './SavedPlaythroughs'
 import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { OpeningStudy } from './OpeningStudy'
@@ -129,10 +129,11 @@ const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['ki
   { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
 ]
 
-/** The Games sub-menu: the Games Dashboard, then each games list. */
+/** The Games sub-menu: the Games Dashboard, each games list, then Saved Playthroughs. */
 const GAMES_SECTIONS: { label: string; href: string }[] = [
   { label: 'Dashboard', href: GAMES_HOME },
   ...GAME_LISTS.map((list) => ({ label: list.title, href: list.href })),
+  { label: 'Saved Playthroughs', href: SAVED_PLAYTHROUGHS },
 ]
 
 export function App() {
@@ -267,14 +268,16 @@ export function App() {
   }
 
   const gameListView = gameListRoute(currentHash)
-  const gamesHome = route.href === '#/games' && reviewGame === null && gameListView === null
+  const playthroughsPage = currentHash === SAVED_PLAYTHROUGHS
+  const gamesHome = route.href === '#/games' && reviewGame === null && gameListView === null && !playthroughsPage
   // Dashboards centre their title and cards in the window.
   const centeredPage = thinkingView?.kind === 'home' || gamesHome
   const pageTitle = reviewGame !== null ? 'Game Review'
     : thinkingView?.kind === 'home' ? 'Training Dashboard'
       : gamesHome ? 'Games Dashboard'
         : gameListView !== null ? gameList(gameListView).title
-          : route.label
+          : playthroughsPage ? 'Saved Playthroughs'
+            : route.label
 
   return (
     <div className={styles.shell}>
@@ -489,8 +492,10 @@ export function App() {
                 explore={explorerView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : gameListView !== null || reviewGame !== null ? (
-              // A Game Review whose session ended shows the library's connection prompt.
+            ) : playthroughsPage && session.kind === 'connected' ? (
+              <SavedPlaythroughsPanel key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
+            ) : gameListView !== null || reviewGame !== null || playthroughsPage ? (
+              // Without a connection these show the library's connection prompt.
               <GamesLibrary
                 key={gameListView ?? 'all'}
                 list={gameListView ?? 'all'}
@@ -499,17 +504,11 @@ export function App() {
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : route.href === '#/games' ? (
-              <>
-                <GamesDashboard
-                  key={session.kind === 'connected' ? session.account.id : session.kind}
-                  connectionState={session.kind}
-                  onSessionFailure={handleCatalogSessionFailure}
-                />
-                {session.kind === 'connected' && <SavedPlaythroughsPanel
-                  key={session.account.id}
-                  onSessionFailure={handleCatalogSessionFailure}
-                />}
-              </>
+              <GamesDashboard
+                key={session.kind === 'connected' ? session.account.id : session.kind}
+                connectionState={session.kind}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
             ) : route.href === '#/admin' && session.kind === 'connected' ? (
               <>
                 <AdminGames
@@ -689,7 +688,7 @@ function readCallbackNotice(): CallbackNotice | null {
 
 function currentRoute() {
   const hash = window.location.hash || '#/dashboard'
-  if (currentReviewGame() !== null || gameListRoute(hash) !== null) {
+  if (currentReviewGame() !== null || gameListRoute(hash) !== null || hash === SAVED_PLAYTHROUGHS) {
     return navigation.find((item) => item.href === '#/games') ?? navigation[0]
   }
   if (currentTrainingLesson() !== null || currentThinkingRoute() !== null || hash === '#/training') {

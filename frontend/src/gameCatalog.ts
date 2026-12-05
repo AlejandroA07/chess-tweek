@@ -63,6 +63,8 @@ export type CatalogFilters = {
   to: string
   /** Eligible is not offered as a field; it narrows Select All Filtered to games that can be analyzed. */
   analysis: '' | 'analyzed' | 'not_analyzed' | 'eligible'
+  /** Only starred games; not a field, it is the Favorite Games list's own condition. */
+  favorite: boolean
   sort: 'newest' | 'oldest'
 }
 
@@ -76,13 +78,14 @@ export const EMPTY_CATALOG_FILTERS: CatalogFilters = {
   from: '',
   to: '',
   analysis: '',
+  favorite: false,
   sort: 'newest',
 }
 
 /** How many fields narrow the catalog; the sort order does not narrow it. */
 export function activeFilterCount(filters: CatalogFilters): number {
   return (Object.keys(filters) as (keyof CatalogFilters)[])
-    .filter((key) => key !== 'sort' && filters[key] !== '')
+    .filter((key) => key !== 'sort' && filters[key] !== '' && filters[key] !== false)
     .length
 }
 
@@ -146,6 +149,7 @@ async function requestCatalogPage(
   if (filters.from) parameters.set('from', filters.from)
   if (filters.to) parameters.set('to', filters.to)
   if (filters.analysis) parameters.set('analysis', filters.analysis)
+  if (filters.favorite) parameters.set('favorite', 'true')
   if (filters.sort === 'oldest') parameters.set('sort', filters.sort)
   const response = await fetch(`/api/games?${parameters}`, {
     credentials: 'same-origin',

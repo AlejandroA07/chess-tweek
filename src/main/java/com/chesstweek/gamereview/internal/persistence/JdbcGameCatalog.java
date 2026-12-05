@@ -95,6 +95,12 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
             WHERE v.account_id = game_review_game.account_id
               AND v.source = game_review_game.source
               AND v.game_id = game_review_game.game_id""";
+    /** A catalog row's game among its own account's favorites. */
+    private static final String FAVORITE_OF_GAME = """
+            SELECT 1 FROM game_review_favorite f
+            WHERE f.account_id = game_review_game.account_id
+              AND f.source = game_review_game.source
+              AND f.game_id = game_review_game.game_id""";
     private static final String COUNT_BY_ACCOUNT = """
             SELECT COUNT(*)
             FROM game_review_game
@@ -275,6 +281,9 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
                 case NOT_ANALYZED -> filters.append(" AND NOT EXISTS (" + ANALYSIS_OF_GAME + ")");
                 case ELIGIBLE, CATALOG_ONLY -> { }
             }
+        }
+        if (query.favoritesOnly()) {
+            filters.append(" AND EXISTS (" + FAVORITE_OF_GAME + ")");
         }
         String order = query.sort() == GameCatalogQuery.Sort.OLDEST
                 ? OLDEST_FIRST

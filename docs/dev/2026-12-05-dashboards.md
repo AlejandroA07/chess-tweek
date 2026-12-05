@@ -12,7 +12,13 @@ The Thinking Practice home (`#/training/thinking`) is the Training Dashboard, ti
 
 ## Games Dashboard and lists
 
-`gameLists.ts` defines the four lists (key, title, route, card text, baseline filters, count noun). `#/games` is the Games Dashboard (`GamesDashboard`), whose status lines are each list's total from `requestCatalogTotal` (a one-game page). `#/games/{all,lichess,chesscom,analyzed}` render `GamesLibrary` with the list's key; its filters start at the list's baseline, Clear filters returns there, and the baseline is never counted as an active filter. `GamesLibrary` no longer has a heading or the Get Games buttons. A Game Review whose session has ended still shows the library's connection prompt.
+`gameLists.ts` defines the five lists (key, title, route, card text, baseline filters, count noun). `#/games` is the Games Dashboard (`GamesDashboard`), whose status lines are each list's total from `requestCatalogTotal` (a one-game page) and the number of saved playthroughs. `#/games/{all,lichess,chesscom,analyzed,favorites}` render `GamesLibrary` with the list's key; its filters start at the list's baseline, Clear filters returns there, and the baseline is never counted as an active filter. `GamesLibrary` no longer has a heading or the Get Games buttons. A Game Review whose session has ended still shows the library's connection prompt.
+
+## Favorite Games and Saved Playthroughs
+
+`GET /api/games` accepts `favorite=true` (any other value is `invalid_catalog_filter`, checked before the session is opened). It sets `GameCatalogQuery.favoritesOnly`, which `JdbcGameCatalog` turns into an `EXISTS` on `game_review_favorite` for the row's own account, source, and game, so it combines with every other filter, the count, and paging. The Favorite Games list's baseline is `favorite: true`; `activeFilterCount` counts it, so the baseline subtraction keeps it from showing as "on".
+
+Saved playthroughs moved from the Games page to `#/games/playthroughs` (`SavedPlaythroughsPanel`, now without its heading and introduction; after a delete, focus moves to the panel). A saved playthrough's "Back to Saved Playthroughs", "End playthrough", and the playthrough's "This line is saved in Saved Playthroughs" link go there.
 
 ## Admin Get games
 
@@ -26,5 +32,6 @@ The Thinking Practice home (`#/training/thinking`) is the Training Dashboard, ti
 
 | Check | Result |
 |---|---|
+| Backend tests | Pass: `favorite=true` reaches the query and other values are refused before the session; the catalog lists only the account's own favorites, combined with other filters, and drops an unstarred game. |
 | Tests | Pass: dashboard cards and status lines (connected, disconnected, failed), sub-menu order and current section, list baselines and their hidden fields, empty lists linking to Admin, getting games on Admin, and the restored filter tests. |
 | Browser | Checked at 480, 1024, 1440, and 1920px: dashboards centred two by two, cards growing with the window, and the Games sub-menu. |

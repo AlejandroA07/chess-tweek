@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
+import { SAVED_PLAYTHROUGHS } from './gameLists'
 import {
   deletePlaythrough,
   listPlaythroughs,
@@ -59,7 +60,7 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
   }, [id, retry, failed])
 
   return <div className={styles.explorer}>
-    <a className={styles.backLink} href="#/games">Back to Games</a>
+    <a className={styles.backLink} href={SAVED_PLAYTHROUGHS}>Back to Saved Playthroughs</a>
     {state.kind === 'loading' && <p role="status">Opening the saved playthrough…</p>}
     {state.kind === 'failed' && <div className={styles.notice} role="alert">
       <p>{state.failure.kind === 'playthrough_not_found'
@@ -79,21 +80,21 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
         ownerSide={state.data.playthrough.ownerSide}
         title={state.data.playthrough.title}
         saved={{ id: state.data.playthrough.id, moves: state.data.moves }}
-        onExit={() => { window.location.hash = '#/games' }}
+        onExit={() => { window.location.hash = SAVED_PLAYTHROUGHS }}
         onSessionFailure={onSessionFailure}
       />
     </>}
   </div>
 }
 
-/** The Games page's list of saved playthroughs, each to open again or delete. */
+/** The Saved Playthroughs page's list, each to open again or delete. The page title names it. */
 export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const [state, setState] = useState<Load<SavedPlaythroughSummary[]>>({ kind: 'loading' })
   const [retry, setRetry] = useState(0)
   const [confirming, setConfirming] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const panel = useRef<HTMLElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const failed = useFailure(onSessionFailure)
 
@@ -119,7 +120,7 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
         ? { kind: 'ready', data: current.data.filter((item) => item.id !== id) }
         : current)
       setConfirming(null)
-      heading.current?.focus()
+      panel.current?.focus()
     } catch (failure: unknown) {
       if (failed(failure) !== null) setError('The playthrough could not be deleted. Try again.')
       setConfirming(null)
@@ -128,12 +129,7 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
     }
   }
 
-  return <section className={styles.panel} aria-labelledby="saved-playthroughs-title">
-    <h2 id="saved-playthroughs-title" ref={heading} tabIndex={-1}>Saved playthroughs</h2>
-    <p className={styles.muted}>
-      Lines you played against Stockfish from a study position and saved. They keep Stockfish's verdicts, are not
-      analyzed again, and do not count in your game statistics.
-    </p>
+  return <section ref={panel} className={styles.panel} aria-label="Saved playthroughs" tabIndex={-1}>
     {state.kind === 'loading' && <p role="status">Loading saved playthroughs…</p>}
     {state.kind === 'failed' && <div className={styles.notice} role="alert">
       <p>The saved playthroughs could not be loaded.</p>

@@ -233,6 +233,10 @@ class GameCatalogControllerTest {
         mockMvc.perform(get("/api/games").queryParam("analysis", "not_analyzed"))
                 .andExpect(status().isOk());
         assertThat(querySeen.get().analysisState()).isEqualTo(GameCatalogQuery.AnalysisState.NOT_ANALYZED);
+        assertThat(querySeen.get().favoritesOnly()).isFalse();
+        mockMvc.perform(get("/api/games").queryParam("favorite", "true"))
+                .andExpect(status().isOk());
+        assertThat(querySeen.get().favoritesOnly()).isTrue();
     }
 
     @Test
@@ -307,6 +311,12 @@ class GameCatalogControllerTest {
                         .queryParam("analysis", "complete"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_catalog_filter"));
+        // Favorites only is "true" or absent; nothing else is accepted.
+        for (String favorite : new String[] {"false", "1", "TRUE", "yes"}) {
+            mockMvc.perform(get("/api/games").queryParam("favorite", favorite))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_catalog_filter"));
+        }
 
         assertThat(authorizationCalls).hasValue(0);
     }

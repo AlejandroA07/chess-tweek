@@ -66,7 +66,28 @@ describe('App', () => {
       ])
   })
 
-  it('opens the standalone course from the Dashboard shortcut', async () => {
+  it('shows a centred Dashboard with a card for every destination but Dashboard and Admin', async () => {
+    render(<App />)
+    const title = screen.getByRole('heading', { level: 1, name: 'Dashboard' })
+    expect(title.parentElement).toHaveAttribute('data-centered', 'true')
+    // The cards are drawn again once the connection check settles.
+    await screen.findByRole('heading', { name: 'Connect your Lichess account' })
+    const cards = screen.getByRole('list', { name: 'Destinations' })
+    expect(within(cards).getAllByRole('link').map((link) => [link.getAttribute('aria-label'), link.getAttribute('href')]))
+      .toEqual([
+        ['Open Training', '#/training/thinking'],
+        ['Open Games', '#/games'],
+        ['Open Reports', '#/reports'],
+        ['Open Puzzles', '#/puzzles'],
+        ['Open Openings', '#/openings'],
+      ])
+    // Five cards: a row of three, then a centred row of two.
+    expect(cards).toHaveAttribute('data-columns', '3')
+    expect(within(cards).getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
+    expect(screen.queryByRole('region', { name: 'Ratings' })).not.toBeInTheDocument()
+  })
+
+  it('opens the standalone course from the Training sub-menu', async () => {
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = input.toString()
       if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
@@ -111,7 +132,9 @@ describe('App', () => {
     })
 
     render(<App />)
-    fireEvent.click(await screen.findByRole('link', { name: 'Explore course' }))
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
+    fireEvent.click(within(screen.getByRole('list', { name: 'Training' }))
+      .getByRole('link', { name: 'Grandmaster Thinking Method' }))
 
     await waitFor(() => expect(window.location.hash).toBe('#/training'))
     // Training is the current section; the course is the current page inside it.
@@ -1120,7 +1143,7 @@ describe('App', () => {
     render(<App />)
 
     const destinations = [
-      ['Dashboard', 'No chess activity yet'],
+      ['Dashboard', 'Connect your Lichess account'],
       ['Games', 'Games Dashboard'],
       ['Reports', 'No saved reports yet'],
       ['Puzzles', 'Puzzles Dashboard'],
@@ -1368,6 +1391,7 @@ describe('App', () => {
   })
 
   it('shows the connected Lichess account and ratings without exposing a token', async () => {
+    const consoleError = vi.spyOn(console, 'error')
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = input.toString()
 
@@ -1405,12 +1429,15 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Admin' }))
     expect(await screen.findByRole('heading', { name: 'ChessOwner' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
-    expect(await screen.findByRole('heading', { name: 'Lichess ratings' })).toBeInTheDocument()
-    expect(screen.getByText('1,801')).toBeInTheDocument()
-    expect(screen.getByText('1,765')).toBeInTheDocument()
-    expect(screen.getByText('1,902')).toBeInTheDocument()
-    expect(screen.getByText('Not rated')).toBeInTheDocument()
+    // Only the Rapid rating of each site, each in its own box.
+    const lichess = await screen.findByRole('article', { name: 'Lichess Rapid rating' })
+    expect(lichess).toHaveTextContent('LichessRapid1,902')
+    expect(screen.queryByText('1,801')).not.toBeInTheDocument()
+    expect(screen.queryByText('1,765')).not.toBeInTheDocument()
     expect(screen.queryByText('Correspondence')).not.toBeInTheDocument()
+    // The ratings and the cards are siblings with distinct keys.
+    expect(consoleError.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(false)
+    consoleError.mockRestore()
     expect(screen.queryByText(/token/i)).not.toBeInTheDocument()
   })
 

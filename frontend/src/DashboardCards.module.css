@@ -1,10 +1,11 @@
-/* A dashboard: full rows of cards, two across (three across for three or six cards on wide windows; one
-   column on narrow windows), as tall as their content. Padding, spacing, and type grow with the window, so the cards fill a large display
-   without stretching into empty space. Each card spans four shared rows (title, description,
+/* A dashboard: rows of cards, two across (three across for three, five, or six cards on wide
+   windows; one column on narrow windows), as tall as their content. Columns are made of two tracks
+   each, so a short last row (one card of two, or two cards of three) sits centred. Padding,
+   spacing, and type grow with the window, so the cards fill a large display without stretching into empty space. Each card spans four shared rows (title, description,
    status, action), so the cards in a row are the same height and their parts line up. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(var(--space-3), 1.5vw, var(--space-5));
   margin: 0;
   padding: 0;
@@ -12,11 +13,12 @@
 }
 
 .grid[data-columns='3'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .card {
   display: grid;
+  grid-column: span 2;
   grid-row: span 4;
   grid-template-rows: subgrid;
   gap: clamp(var(--space-2), 1vw, var(--space-3));
@@ -79,7 +81,7 @@
 
 @media (max-width: 1100px) {
   .grid[data-columns='3'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -87,5 +89,28 @@
   .grid,
   .grid[data-columns='3'] {
     grid-template-columns: 1fr;
+  }
+
+  .grid .card {
+    grid-column: auto;
+  }
+}
+
+/* A short last row sits centred: two cards of three, or a lone card of two. */
+@media (min-width: 1101px) {
+  .grid[data-columns='3'] .card:nth-child(3n + 1):nth-last-child(2) {
+    grid-column: 2 / span 2;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 1100px) {
+  .grid .card:nth-child(2n + 1):last-child {
+    grid-column: 2 / span 2;
+  }
+}
+
+@media (min-width: 1101px) {
+  .grid:not([data-columns='3']) .card:nth-child(2n + 1):last-child {
+    grid-column: 2 / span 2;
   }
 }

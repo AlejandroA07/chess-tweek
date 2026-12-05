@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AdminChessCom } from './AdminChessCom'
-import { DashboardChessComRatings } from './DashboardRatingContext'
+import { DashboardRatings } from './DashboardRatings'
 import { GameRetrievalPanel } from './GameRetrievalPanel'
 import { openingLabel, parseGame } from './gameCatalog'
 
@@ -268,58 +268,55 @@ describe('Get Chess.com Games', () => {
   })
 })
 
-describe('Chess.com ratings on Dashboard', () => {
-  const context = (blitz: Array<{ playedAt: string; rating: number }>) => ({
+describe('Ratings on Dashboard', () => {
+  const context = (rapid: Array<{ playedAt: string; rating: number }>) => ({
     ratings: ['rapid', 'blitz', 'bullet', 'classical'].map((speed) => ({
       speed,
-      gamesCounted: speed === 'blitz' ? blitz.length : 0,
+      gamesCounted: speed === 'rapid' ? rapid.length : speed === 'blitz' ? 1 : 0,
       latestChange: null,
-      points: speed === 'blitz' ? blitz : [],
+      points: speed === 'rapid' ? rapid : speed === 'blitz' ? [{ playedAt: '2026-11-01T00:00:00Z', rating: 1500 }] : [],
     })),
     botRecord: {
       wins: 0, draws: 0, losses: 0, games: 0, lowestRating: null, highestRating: null, groups: [],
     },
   })
 
-  it('shows four compact ratings from stored games', async () => {
+  it('shows the Lichess Rapid rating and beside it the latest stored Chess.com Rapid rating', async () => {
     const calls = server(() => json(200, context([
       { playedAt: '2026-11-01T00:00:00Z', rating: 1290 },
       { playedAt: '2026-11-02T00:00:00Z', rating: 1312 },
     ])))
-    render(<DashboardChessComRatings onSessionFailure={vi.fn()} />)
+    render(<DashboardRatings lichessRapid={1902} onSessionFailure={vi.fn()} />)
 
-    const blitz = await screen.findByRole('article', { name: 'Blitz' })
-    expect(blitz).toHaveTextContent('Blitz1,312')
-    expect(screen.getAllByRole('article').map((card) => card.textContent)).toEqual([
-      'RapidNot rated', 'Blitz1,312', 'BulletNot rated', 'ClassicalNot available',
-    ])
-    expect(screen.getByRole('link', { name: 'Open Games' })).toHaveAttribute('href', '#/games')
+    expect(screen.getByRole('article', { name: 'Lichess Rapid rating' })).toHaveTextContent('LichessRapid1,902')
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Chess.com Rapid rating' }))
+      .toHaveTextContent('Chess.comRapid1,312'))
+    // Only Rapid: no other speed is shown.
+    expect(screen.queryByText('1,500')).not.toBeInTheDocument()
     expect(calls[0].url).toBe('/api/dashboard/rating-context?source=chesscom')
   })
 
-  it('shows four cards when no games are stored', async () => {
+  it('says Not rated when a site has no Rapid rating', async () => {
     server(() => json(200, context([])))
-    render(<DashboardChessComRatings onSessionFailure={vi.fn()} />)
-
-    expect(await screen.findByRole('article', { name: 'Classical' })).toHaveTextContent('Not available')
-    expect(screen.getAllByText('Not rated')).toHaveLength(3)
+    render(<DashboardRatings lichessRapid={null} onSessionFailure={vi.fn()} />)
+    expect(screen.getByRole('article', { name: 'Lichess Rapid rating' })).toHaveTextContent('Not rated')
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Chess.com Rapid rating' }))
+      .toHaveTextContent('Not rated'))
   })
 
-  it('retries a failed ratings request', async () => {
-    let requests = 0
-    server(() => ++requests === 1 ? json(503, {}) : json(200, context([])))
-    render(<DashboardChessComRatings onSessionFailure={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('article', { name: 'Rapid' })).toHaveTextContent('Not rated')
+  it('says when the Chess.com rating could not be loaded', async () => {
+    server(() => json(503, {}))
+    render(<DashboardRatings lichessRapid={1902} onSessionFailure={vi.fn()} />)
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Chess.com Rapid rating' }))
+      .toHaveTextContent('Could not be loaded'))
   })
 
   it('reports an expired session', async () => {
     server(() => json(401, { error: 'not_connected' }))
     const onSessionFailure = vi.fn()
-    render(<DashboardChessComRatings onSessionFailure={onSessionFailure} />)
+    render(<DashboardRatings lichessRapid={1902} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
-
 })
 
 describe('Chess.com games in the catalog', () => {

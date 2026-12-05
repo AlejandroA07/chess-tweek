@@ -156,6 +156,13 @@ The selected navigation item uses a primary-brown underline (a left rule in the 
 
 Items with sections (Training, Puzzles) show a chevron. Their sub-menu drops down directly under the item as a solid popover while the pointer is over the item or the keyboard focus is inside it; the item carries `aria-expanded`. Escape closes it and returns focus to the item, and choosing a section, moving to another page, or a click or tap outside closes it. On a touch screen, where there is no hover, the first tap on the item opens its sub-menu and a second tap follows the item's own link. The current section is marked with a primary left rule and bold text (owner request, 2026-12-05).
 
+## Dashboard view (owner request, 2026-12-05)
+
+- Dashboard is titled "Dashboard" and centred like the other dashboards. While connected it shows, in order: the one-line "Lichess · Connected as {name}" status, the ratings, and the cards. While disconnected it shows the connection panel and the cards.
+- The ratings are two small boxes side by side, centred: "Lichess" with its Rapid rating, and "Chess.com" with the latest Rapid rating from the stored Chess.com games. Each box has a thin top rule, the site name, "RAPID" in the technical typeface, and the rating in the display face with tabular numbers ("Not rated" without one; "Loading…" or "Could not be loaded" for Chess.com). No other speed, history, or link is shown.
+- The cards are the Training Dashboard's cards, one per navigation destination except Dashboard and Admin, in navigation order: Training (opens the Training Dashboard), Games, Reports, Puzzles, Openings. Five cards sit in a row of three and a centred row of two (two across with the last card centred below 1100px; one column on narrow windows). Status lines: Training "3 of 12 lessons completed", Games "120 stored games", Reports "No reports yet", Puzzles "1,213 puzzles completed", Openings "12 positions with notes in 2 openings"; "Connect Lichess to see your progress" while disconnected.
+- On any dashboard, a short last row sits centred: two cards of three, or a lone card of two.
+
 ## Guided-course view
 
 - The Training destination opens a calm course dashboard, not a competitive puzzle lobby. Lead with the course title, one-sentence purpose, progress, and a clear recommended next lesson.

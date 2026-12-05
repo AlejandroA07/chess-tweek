@@ -4,10 +4,11 @@ import { AdminChessCom } from './AdminChessCom'
 import { AdminEngine } from './AdminEngine'
 import { AdminGames } from './AdminGames'
 import { AdminPuzzleCorpus } from './AdminPuzzleCorpus'
-import { DashboardChessComRatings, DashboardRatingContext } from './DashboardRatingContext'
+import { DashboardRatings } from './DashboardRatings'
 import { GameReview } from './GameReview'
 import { gameKey, parseGameKey } from './gameRef'
 import { GamesDashboard } from './GamesDashboard'
+import { MainDashboard } from './MainDashboard'
 import { GamesLibrary } from './GamesLibrary'
 import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from './gameLists'
 import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel } from './SavedPlaythroughs'
@@ -20,7 +21,6 @@ import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplore
 import { TrainingCourse } from './TrainingCourse'
 import { GUIDED_GAME } from './guidedGameRoute'
 import { GUIDED, PUZZLE_LOOP, THINKING_HOME, ThinkingPractice, thinkingRoute, type ThinkingRoute } from './ThinkingPractice'
-import { TrainingShortcut } from './TrainingShortcut'
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -291,7 +291,8 @@ export function App() {
   // Dashboards centre their title and cards in the window.
   const puzzlesHome = puzzleView?.kind === 'dashboard'
   const openingsView = openingsPage(currentHash)
-  const centeredPage = thinkingView?.kind === 'home' || gamesHome || puzzlesHome || openingsView === 'home'
+  const centeredPage = route.href === '#/dashboard' || thinkingView?.kind === 'home' || gamesHome || puzzlesHome ||
+    openingsView === 'home'
   const pageTitle = reviewGame !== null ? 'Game Review'
     : thinkingView !== null ? THINKING_TITLES[thinkingView.kind]
       : gamesHome ? 'Games Dashboard'
@@ -453,20 +454,9 @@ export function App() {
               </section>
             )}
             {route.href === '#/dashboard' && session.kind === 'connected' && (
-              <div className={styles.dashboardRatings}>
-                <DashboardChessComRatings
-                  key={`${session.account.id}:chesscom`}
-                  onSessionFailure={handleCatalogSessionFailure}
-                />
-                <DashboardRatingContext
-                  key={session.account.id}
-                  currentRatings={session.account.ratings}
-                />
-              </div>
-            )}
-            {route.href === '#/dashboard' && session.kind !== 'checking' && (
-              <TrainingShortcut
-                connected={session.kind === 'connected'}
+              <DashboardRatings
+                key={`${session.account.id}:ratings`}
+                lichessRapid={session.account.ratings.rapid}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             )}
@@ -552,7 +542,13 @@ export function App() {
                 <AdminEngine onSessionFailure={handleCatalogSessionFailure} />
                 <AdminPuzzleCorpus onSessionFailure={handleCatalogSessionFailure} />
               </>
-            ) : route.href === '#/dashboard' && session.kind === 'connected' ? null : (
+            ) : route.href === '#/dashboard' ? (
+              <MainDashboard
+                key={session.kind === 'connected' ? session.account.id : session.kind}
+                connectionState={session.kind}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
+            ) : (
               <section className={styles.emptyState} aria-labelledby="workspace-title">
                 <span className={styles.emptyStateIcon}>
                   <NavIcon name={route.icon} />

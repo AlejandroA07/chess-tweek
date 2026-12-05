@@ -81,8 +81,8 @@ describe('App', () => {
         ['Open Puzzles', '#/puzzles'],
         ['Open Openings', '#/openings'],
       ])
-    // Beside the summary card, two across with the fifth card centred, compact so all five fit beside it.
-    expect(cards).toHaveAttribute('data-columns', '2')
+    // Beside the summary card: three, then two centred, compact so all five fit beside it.
+    expect(cards).toHaveAttribute('data-columns', '3')
     expect(cards).toHaveAttribute('data-compact', 'true')
     expect(within(cards).getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
     const summary = screen.getByRole('region', { name: 'Summary' })

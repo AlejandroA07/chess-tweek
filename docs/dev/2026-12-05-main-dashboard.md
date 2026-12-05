@@ -4,6 +4,7 @@ Owner requests, 2026-12-05:
 1. On Dashboard, a card for every navigation item except Admin, with very simple ratings: the Lichess and Chess.com Rapid ratings, each in a small box.
 2. After seeing that, a tall card on the left, almost the window's height, holding the information, with the other cards beside it. The card leads with one smaller "Ratings" box holding both Rapid ratings side by side, and under it numbers such as the puzzles in the library.
 3. Smaller cards, so all five fit in the window and together have the tall card's height.
+4. After #116 merged: the cards as three, then two under.
 
 ## Layout
 
@@ -43,9 +44,9 @@ Removed:
 
 ## Destination cards
 
-`MainDashboard` shows Training, Games, Reports, Puzzles, and Openings in navigation order. It uses the shared `DashboardCards` with `columns={2}` and `compact`, so the cards sit two across beside the summary, with the fifth centred.
+`MainDashboard` shows Training, Games, Reports, Puzzles, and Openings in navigation order. It uses the shared `DashboardCards` with `columns={3}` and `compact`, so the cards sit beside the summary as a row of three and a centred row of two (request 4; two across with the fifth centred until then). Below 1100px they are two across with the fifth centred.
 
-`compact` (`data-compact`) gives the grid the full height it is given, shared out in equal rows (`grid-auto-rows: 1fr`), with a smaller gap. Each card has smaller padding, type, and action, and lays out as a column with the status line and action pushed to the bottom; it no longer uses the four shared subgrid rows. The action keeps the 44px minimum target. Measured with stubbed data, the summary and the cards end together inside the window: at 875 of 900px (1440 wide), 1055 of 1080px (1920), and 785 of 800px (1280). Longer real status lines, or a window shorter than 800px, can push the page into a short scroll.
+`compact` (`data-compact`) gives the grid the full height it is given, shared out in equal rows (`grid-auto-rows: 1fr`), with a smaller gap. Each card has smaller padding, type, and action, and lays out as a column with the status line and action pushed to the bottom; it no longer uses the four shared subgrid rows. The action keeps the 44px minimum target. Measured with stubbed data in two rows (three, then two), the summary and the cards end together inside the window: at 775 of 800px (1280 wide), 875 of 900px (1440), and 1055 of 1080px (1920). Longer real status lines, or a window shorter than 800px, can push the page into a short scroll.
 
 | Card | Opens | Source | Status line |
 |---|---|---|---|
@@ -77,7 +78,7 @@ In the first version, the ratings and the cards were siblings keyed by the same 
 - **Puzzle count label:** "Puzzles in the library" is now "Lichess puzzles imported", because the number is the latest snapshot's record count, not every puzzle stored.
 - **Shared card loading:** `settleCardStatus` in `DashboardCards` is the one place a card's request becomes loading, a sentence, or a failure. The Main, Games, and Openings dashboards use it.
 - **Latest rating:** `latestRating(context, speed)` in `ratingContext.ts` reads the newest stored rating.
-- **Removed:** the unused five-cards-three-across rule. A short last row is centred only for a lone card of two.
+- **Removed, then restored:** the five-cards-three-across rule had no user after the review, so it was removed; request 4 brought it back for the Dashboard (`columns={3}`).
 
 ## Checks
 

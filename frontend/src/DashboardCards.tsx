@@ -64,13 +64,13 @@ export function DashboardCards({
   cards: DashboardCard[]
   /** The status line while the Lichess connection is missing. */
   disconnectedText: string
-  /** Two across whatever the number of cards, when the cards share the row with something else. */
-  columns?: 2
+  /** A fixed number across, whatever the number of cards (Dashboard: three, then two centred). */
+  columns?: 2 | 3
   /** Smaller cards that share out the height they are given, so a set of them fits the window. */
   compact?: boolean
 }) {
   return (
-    // Three across when the cards come in threes, otherwise two (a lone last card sits centred).
+    // Three across when the cards come in threes, otherwise two; a short last row sits centred.
     <ul
       className={styles.grid}
       aria-label={label}

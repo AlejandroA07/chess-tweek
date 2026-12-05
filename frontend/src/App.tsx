@@ -279,13 +279,15 @@ export function App() {
   const playthroughsPage = currentHash === SAVED_PLAYTHROUGHS
   const gamesHome = route.href === '#/games' && reviewGame === null && gameListView === null && !playthroughsPage
   // Dashboards centre their title and cards in the window.
-  const centeredPage = thinkingView?.kind === 'home' || gamesHome
+  const puzzlesHome = puzzleView?.kind === 'dashboard'
+  const centeredPage = thinkingView?.kind === 'home' || gamesHome || puzzlesHome
   const pageTitle = reviewGame !== null ? 'Game Review'
     : thinkingView !== null ? THINKING_TITLES[thinkingView.kind]
       : gamesHome ? 'Games Dashboard'
-        : gameListView !== null ? gameList(gameListView).title
-          : playthroughsPage ? 'Saved Playthroughs'
-            : route.label
+        : puzzlesHome ? 'Puzzles Dashboard'
+          : gameListView !== null ? gameList(gameListView).title
+            : playthroughsPage ? 'Saved Playthroughs'
+              : route.label
 
   return (
     <div className={styles.shell}>

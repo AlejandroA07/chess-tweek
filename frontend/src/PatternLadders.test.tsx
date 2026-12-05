@@ -23,8 +23,8 @@ describe('Pattern ladders', () => {
     expect(puzzleRoute('#/puzzles/ladders/operaMate/1000-1400/extra')).toBeNull()
   })
 
-  it('is offered from the Puzzle dashboard', () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({ categories: [] })))
+  it('is offered from the Puzzles Dashboard', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Promise<Response>(() => {})))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('link', { name: 'Open Pattern ladders' })).toHaveAttribute('href', '#/puzzles/ladders')
   })

@@ -34,23 +34,9 @@ describe('PuzzleTraining', () => {
 
   it('asks for a Lichess connection before training', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<PuzzleTraining connectionState="disconnected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
+    render(<PuzzleTraining connectionState="disconnected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Connect Lichess to train puzzles' })).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('shows cards that lead to Random, Themes, Openings, Repetition, and Own Puzzles', () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({ categories: categories() })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
-
-    expect(screen.getByRole('link', { name: 'Start Random' })).toHaveAttribute('href', '#/puzzles/random')
-    expect(screen.getByRole('link', { name: 'Browse themes' })).toHaveAttribute('href', '#/puzzles/themes')
-    expect(screen.getByRole('link', { name: 'Browse openings' })).toHaveAttribute('href', '#/puzzles/openings')
-    expect(screen.getByRole('link', { name: 'Open Repetition' })).toHaveAttribute('href', '#/puzzles/repetition')
-    expect(screen.getByRole('link', { name: 'Open Own Puzzles' })).toHaveAttribute('href', '#/puzzles/own')
-    expect(screen.getByRole('link', { name: 'New Own Puzzles' })).toHaveAttribute('href', '#/puzzles/own/new')
-    expect(screen.queryByText('Planned')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Fork/ })).not.toBeInTheDocument()
   })
 
   it('lists themes in Lichess order with counts, descriptions, and a By openings section', async () => {

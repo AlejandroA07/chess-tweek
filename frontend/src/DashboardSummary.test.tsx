@@ -1,0 +1,130 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DashboardSummary } from './DashboardSummary'
+
+const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered']
+
+describe('DashboardSummary', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows both Rapid ratings in one Ratings box, then the stored numbers', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      urls.push(input.toString())
+      return respond(input.toString(), {})
+    }))
+    render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={vi.fn()} />)
+
+    const ratings = screen.getByRole('group', { name: 'Ratings' })
+    expect(within(ratings).getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent('LichessRapid1,902')
+    await waitFor(() => expect(within(ratings).getByRole('group', { name: 'Chess.com Rapid rating' }))
+      .toHaveTextContent('Chess.comRapid1,312'))
+    // Only Rapid: the stored Blitz rating is not shown.
+    expect(screen.queryByText('1,500')).not.toBeInTheDocument()
+
+    expect(await fact('Lichess puzzles imported')).toHaveTextContent('6,193,530')
+    expect(await fact('Games stored')).toHaveTextContent('120 (80 Lichess, 40 Chess.com)')
+    expect(await fact('Games analyzed')).toHaveTextContent('12')
+    expect(await fact('Own Puzzles')).toHaveTextContent('6')
+    expect(urls).toContain('/api/dashboard/rating-context?source=chesscom')
+  })
+
+  it('says Not rated and None yet when there is nothing stored', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {
+      '/api/dashboard/rating-context?source=chesscom': json(ratingContext([])),
+      '/api/admin/puzzle-corpus': json(corpus(null)),
+    })))
+    render(<DashboardSummary connectionState="connected" lichessRapid={null} onSessionFailure={vi.fn()} />)
+
+    expect(screen.getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent('Not rated')
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Chess.com Rapid rating' }))
+      .toHaveTextContent('Not rated'))
+    expect(await fact('Lichess puzzles imported')).toHaveTextContent('None yet')
+  })
+
+  it('marks only the failed number and reports a lost session', async () => {
+    const onSessionFailure = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {
+      '/api/admin/puzzle-corpus': json({}, 401),
+    })))
+    render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={onSessionFailure} />)
+
+    await waitFor(() => expect(screen.getByText('Lichess puzzles imported').parentElement)
+      .toHaveTextContent('Could not be loaded'))
+    expect(await fact('Games analyzed')).toHaveTextContent('12')
+    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
+  it('asks for the connection and requests nothing while disconnected', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<DashboardSummary connectionState="disconnected" lichessRapid={null} onSessionFailure={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
+    expect(screen.getByText('Connect Lichess to see your ratings')).toBeInTheDocument()
+    expect(screen.queryByText('Games stored')).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+/** The row of a number, once it has loaded. */
+async function fact(label: string) {
+  const row = screen.getByText(label).parentElement!
+  await waitFor(() => expect(row).not.toHaveTextContent('Loading…'))
+  return row
+}
+
+function respond(url: string, overrides: Record<string, Response>) {
+  if (url in overrides) return overrides[url]
+  if (url === '/api/dashboard/rating-context?source=chesscom') {
+    return json(ratingContext([{ playedAt: '2026-11-02T00:00:00Z', rating: 1312 }]))
+  }
+  if (url === '/api/admin/puzzle-corpus') return json(corpus(6_193_530))
+  if (url.startsWith('/api/games?')) {
+    const total = url.includes('source=lichess') ? 80 : url.includes('source=chesscom') ? 40
+      : url.includes('analysis=analyzed') ? 12 : 120
+    return json({ total, offset: 0, limit: 1, games: [] })
+  }
+  if (url === '/api/training/own-puzzles') {
+    return json({
+      newPuzzles: 4,
+      newBySource: { lichess: 3, chesscom: 1 },
+      discarded: 0,
+      lists: LISTS.map((list) => ({ list, puzzles: 0 })),
+      groups: { total: 6, openings: [], phases: [], tactics: [] },
+    })
+  }
+  throw new Error(`Unexpected request: ${url}`)
+}
+
+function ratingContext(rapid: Array<{ playedAt: string; rating: number }>) {
+  return {
+    ratings: ['rapid', 'blitz', 'bullet', 'classical'].map((speed) => ({
+      speed,
+      gamesCounted: speed === 'rapid' ? rapid.length : speed === 'blitz' ? 1 : 0,
+      latestChange: null,
+      points: speed === 'rapid' ? rapid : speed === 'blitz' ? [{ playedAt: '2026-11-01T00:00:00Z', rating: 1500 }] : [],
+    })),
+    botRecord: { wins: 0, draws: 0, losses: 0, games: 0, lowestRating: null, highestRating: null, groups: [] },
+  }
+}
+
+function corpus(recordCount: number | null) {
+  return {
+    zstdAvailable: true,
+    storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
+    stored: recordCount === null ? null : {
+      snapshotDate: '2026-11-01',
+      sourceUrl: 'https://database.lichess.org/lichess_db_puzzle.csv.zst',
+      downloadChecksum: 'a'.repeat(64),
+      importerVersion: 'puzzle-corpus-v1',
+      recordCount,
+      importedAt: '2026-11-19T10:10:00Z',
+    },
+    lastCheck: null,
+    latestImport: null,
+    issues: [],
+  }
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}

@@ -317,15 +317,30 @@
   text-align: center;
 }
 
-.dashboardRatings {
+.workspaceStack[data-centered='true'] .accountStatus {
+  justify-content: center;
+}
+
+/* Dashboard: a tall summary card on the left, almost the window's height, and the cards beside it. */
+.dashboardLayout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(17rem, 24rem) minmax(0, 1fr);
+  gap: clamp(var(--space-3), 1.5vw, var(--space-5));
+  /* The cards stretch to the summary's height and share it out. */
+  align-items: stretch;
+}
+
+.dashboardLayout > :first-child {
+  min-height: calc(100dvh - 14rem);
 }
 
 @media (max-width: 1100px) {
-  .dashboardRatings {
+  .dashboardLayout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboardLayout > :first-child {
+    min-height: 0;
   }
 }
 

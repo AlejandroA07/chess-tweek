@@ -1,0 +1,15 @@
+/* The destination cards beside the summary card; the section stretches to the summary's height. */
+.destinations {
+  position: relative;
+  min-width: 0;
+}
+
+/* The section's heading is for assistive technology only: the cards carry their own titles. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

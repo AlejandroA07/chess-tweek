@@ -17,6 +17,30 @@ export function connectedStatus(connectionState: ConnectionState, status: CardSt
   return null
 }
 
+type SessionFailure = 'not_connected' | 'session_unavailable'
+
+/**
+ * Shows one card's request as loading, then its sentence, or a failure. A cancelled request
+ * changes nothing; a lost or unavailable session, as `sessionFailureOf` reads it, is reported.
+ */
+export function settleCardStatus<T>(
+  request: Promise<T>,
+  set: (status: CardStatus) => void,
+  text: (value: T) => string,
+  sessionFailureOf: (error: unknown) => SessionFailure | null,
+  onSessionFailure: (failure: SessionFailure) => void,
+) {
+  set({ kind: 'loading' })
+  request
+    .then((value) => set({ kind: 'ready', text: text(value) }))
+    .catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      const failure = sessionFailureOf(error)
+      if (failure !== null) onSessionFailure(failure)
+      set({ kind: 'failed' })
+    })
+}
+
 export type DashboardCard = {
   title: string
   detail: string
@@ -33,18 +57,25 @@ export function DashboardCards({
   label,
   cards,
   disconnectedText,
+  columns,
+  compact = false,
 }: {
   label: string
   cards: DashboardCard[]
   /** The status line while the Lichess connection is missing. */
   disconnectedText: string
+  /** Two across whatever the number of cards, when the cards share the row with something else. */
+  columns?: 2
+  /** Smaller cards that share out the height they are given, so a set of them fits the window. */
+  compact?: boolean
 }) {
   return (
-    // Rows stay full: three across for cards that come in threes, otherwise two.
+    // Three across when the cards come in threes, otherwise two (a lone last card sits centred).
     <ul
       className={styles.grid}
       aria-label={label}
-      data-columns={cards.length % 3 === 0 ? 3 : 2}
+      data-columns={columns ?? (cards.length % 3 === 0 ? 3 : 2)}
+      data-compact={compact || undefined}
     >
       {cards.map((card) => (
         <li key={card.href} className={styles.card}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DashboardCards, connectedStatus, type CardStatus } from './DashboardCards'
+import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from './DashboardCards'
 import { CatalogRequestError, requestCatalogTotal } from './gameCatalog'
 import { GAME_LISTS, SAVED_PLAYTHROUGHS, gameCountText, type GameListKey } from './gameLists'
 import { StudyRequestError, listPlaythroughs } from './openingExplorer'
@@ -24,18 +24,8 @@ export function GamesDashboard({
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
-    /** Shows one card's request as loading, then its sentence, or a failure. */
-    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) => {
-      set({ kind: 'loading' })
-      request
-        .then((value) => set({ kind: 'ready', text: text(value) }))
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return
-          const failure = sessionFailure(error)
-          if (failure !== null) onSessionFailure(failure)
-          set({ kind: 'failed' })
-        })
-    }
+    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
+      settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
     for (const list of GAME_LISTS) {
       settle(
         requestCatalogTotal(controller.signal, list.baseline),

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AdminChessCom } from './AdminChessCom'
-import { DashboardChessComRatings } from './DashboardRatingContext'
 import { GameRetrievalPanel } from './GameRetrievalPanel'
 import { openingLabel, parseGame } from './gameCatalog'
 
@@ -266,60 +265,6 @@ describe('Get Chess.com Games', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
-})
-
-describe('Chess.com ratings on Dashboard', () => {
-  const context = (blitz: Array<{ playedAt: string; rating: number }>) => ({
-    ratings: ['rapid', 'blitz', 'bullet', 'classical'].map((speed) => ({
-      speed,
-      gamesCounted: speed === 'blitz' ? blitz.length : 0,
-      latestChange: null,
-      points: speed === 'blitz' ? blitz : [],
-    })),
-    botRecord: {
-      wins: 0, draws: 0, losses: 0, games: 0, lowestRating: null, highestRating: null, groups: [],
-    },
-  })
-
-  it('shows four compact ratings from stored games', async () => {
-    const calls = server(() => json(200, context([
-      { playedAt: '2026-11-01T00:00:00Z', rating: 1290 },
-      { playedAt: '2026-11-02T00:00:00Z', rating: 1312 },
-    ])))
-    render(<DashboardChessComRatings onSessionFailure={vi.fn()} />)
-
-    const blitz = await screen.findByRole('article', { name: 'Blitz' })
-    expect(blitz).toHaveTextContent('Blitz1,312')
-    expect(screen.getAllByRole('article').map((card) => card.textContent)).toEqual([
-      'RapidNot rated', 'Blitz1,312', 'BulletNot rated', 'ClassicalNot available',
-    ])
-    expect(screen.getByRole('link', { name: 'Open Games' })).toHaveAttribute('href', '#/games')
-    expect(calls[0].url).toBe('/api/dashboard/rating-context?source=chesscom')
-  })
-
-  it('shows four cards when no games are stored', async () => {
-    server(() => json(200, context([])))
-    render(<DashboardChessComRatings onSessionFailure={vi.fn()} />)
-
-    expect(await screen.findByRole('article', { name: 'Classical' })).toHaveTextContent('Not available')
-    expect(screen.getAllByText('Not rated')).toHaveLength(3)
-  })
-
-  it('retries a failed ratings request', async () => {
-    let requests = 0
-    server(() => ++requests === 1 ? json(503, {}) : json(200, context([])))
-    render(<DashboardChessComRatings onSessionFailure={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
-    expect(await screen.findByRole('article', { name: 'Rapid' })).toHaveTextContent('Not rated')
-  })
-
-  it('reports an expired session', async () => {
-    server(() => json(401, { error: 'not_connected' }))
-    const onSessionFailure = vi.fn()
-    render(<DashboardChessComRatings onSessionFailure={onSessionFailure} />)
-    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
-  })
-
 })
 
 describe('Chess.com games in the catalog', () => {

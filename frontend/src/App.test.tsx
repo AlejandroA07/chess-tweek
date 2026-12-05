@@ -235,6 +235,7 @@ describe('App', () => {
     expect(within(botCard).getByText('vs BOT StudyBot')).toBeInTheDocument()
     expect(within(botCard).getByText('1,750 · You 1,800 (+8)')).toBeInTheDocument()
     expect(within(botCard).getByText('Moves').nextElementSibling).toHaveTextContent('34')
+    expect(within(botCard).queryByText('Variant')).not.toBeInTheDocument()
     expect(within(botCard).getByText('5+3 Blitz')).toBeInTheDocument()
     expect(within(botCard).getByText('My moves · Not analyzed')).toBeInTheDocument()
     expect(within(botCard).getByText('Opponent moves · Not analyzed')).toBeInTheDocument()

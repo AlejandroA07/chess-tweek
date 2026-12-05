@@ -739,10 +739,6 @@ function GameCard({
           <dd>{game.rated ? 'Rated' : 'Casual'}</dd>
         </div>
         <div>
-          <dt>Variant</dt>
-          <dd>{formatVariant(game.variant)}</dd>
-        </div>
-        <div>
           <dt>Opponent</dt>
           <dd>{opponentType(game)}</dd>
         </div>
@@ -936,12 +932,6 @@ function formatDate(value: string) {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(value))
-}
-
-function formatVariant(value: string) {
-  if (value === 'standard') return 'Standard'
-  if (value === 'chess960') return 'Chess960'
-  return value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase())
 }
 
 function opponentType(game: CatalogGame) {

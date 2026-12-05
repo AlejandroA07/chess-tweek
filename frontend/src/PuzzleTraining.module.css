@@ -91,10 +91,6 @@
   width: 9rem;
 }
 
-.module[data-status='planned'] {
-  border-top-color: var(--color-border-strong);
-}
-
 .module h3,
 .sectionHeading h3,
 .startPanel h3,

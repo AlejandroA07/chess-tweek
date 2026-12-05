@@ -3,49 +3,48 @@ import { DashboardCards, connectedStatus, type CardStatus } from './DashboardCar
 import { loadOverview } from './ownPuzzleApi'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import { HIDDEN_THEMES } from './puzzleThemes'
-import type { LoadState } from './puzzleViews'
+import { formatCount, type LoadState } from './puzzleViews'
 import { ACTIVE_LISTS, loadLadderPatterns, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
-
-type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
+import type { ConnectionState } from './thinkingPracticeParts'
 
 type StatusKey = 'random' | 'themes' | 'openings' | 'ladders' | 'repetition' | 'own'
 
-const CARDS: { title: string; detail: string; href: string; status: StatusKey }[] = [
+const CARDS: { title: string; detail: string; href: string; statusKey: StatusKey }[] = [
   {
     title: 'Random',
     detail: 'One new puzzle at a time, only ones you have not completed. Your first completed attempt places each one in a Training List.',
     href: '#/puzzles/random',
-    status: 'random',
+    statusKey: 'random',
   },
   {
     title: 'Themes',
     detail: 'Forks, pins, mating patterns, endgames, and more, ordered as on Lichess.',
     href: '#/puzzles/themes',
-    status: 'themes',
+    statusKey: 'themes',
   },
   {
     title: 'Openings',
     detail: 'Every opening family with all of its variations, by popularity or alphabetically.',
     href: '#/puzzles/openings',
-    status: 'openings',
+    statusKey: 'openings',
   },
   {
     title: 'Pattern ladders',
     detail: 'One mate or tactic in a rating package, climbed from its lowest rating to its highest. Your place is saved.',
     href: '#/puzzles/ladders',
-    status: 'ladders',
+    statusKey: 'ladders',
   },
   {
     title: 'Repetition',
     detail: 'Repeat Hard to Solve, Wrong Moves, Worth Repeating, and Retiring puzzles until they are Mastered.',
     href: '#/puzzles/repetition',
-    status: 'repetition',
+    statusKey: 'repetition',
   },
   {
     title: 'Own Puzzles',
     detail: 'Your own inaccuracies, mistakes, and blunders from My Moves analysis, kept apart from the Lichess library.',
     href: '#/puzzles/own',
-    status: 'own',
+    statusKey: 'own',
   },
 ]
 
@@ -76,7 +75,8 @@ export function PuzzlesDashboard({
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
-    const fail = (error: unknown) => {
+    /** False for a cancelled request; otherwise reports a lost session and returns true. */
+    const shouldMarkFailed = (error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') return false
       reportSessionFailure(error, onSessionFailure)
       return true
@@ -85,15 +85,15 @@ export function PuzzlesDashboard({
     setLadders(LOADING)
     setOwn(LOADING)
     loadListCounts(controller.signal).then(setLists, (error: unknown) => {
-      if (fail(error)) setLists('failed')
+      if (shouldMarkFailed(error)) setLists('failed')
     })
     loadLadderPatterns(controller.signal).then(
       (patterns) => setLadders({ kind: 'ready', text: countText(patterns.length, 'pattern', 'patterns') }),
-      (error: unknown) => { if (fail(error)) setLadders(FAILED) },
+      (error: unknown) => { if (shouldMarkFailed(error)) setLadders(FAILED) },
     )
     loadOverview(controller.signal).then(
       (overview) => setOwn({ kind: 'ready', text: newOwnText(overview.newPuzzles) }),
-      (error: unknown) => { if (fail(error)) setOwn(FAILED) },
+      (error: unknown) => { if (shouldMarkFailed(error)) setOwn(FAILED) },
     )
     return () => controller.abort()
   }, [connected, onSessionFailure])
@@ -118,7 +118,7 @@ export function PuzzlesDashboard({
     <DashboardCards
       label="Puzzles areas"
       disconnectedText="Connect Lichess to train puzzles"
-      cards={CARDS.map(({ status, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[status]) }))}
+      cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}
     />
   )
 }
@@ -143,12 +143,8 @@ function total(counts: ListCount[]) {
   return counts.reduce((sum, count) => sum + count.puzzles, 0)
 }
 
-function formatted(value: number) {
-  return value.toLocaleString('en-US')
-}
-
-export function countText(count: number, one: string, many: string) {
-  return count === 1 ? `1 ${one}` : `${formatted(count)} ${many}`
+function countText(count: number, one: string, many: string) {
+  return count === 1 ? `1 ${one}` : `${formatCount(count)} ${many}`
 }
 
 /** Every completed puzzle sits in exactly one Training List, Mastered included. */
@@ -158,7 +154,7 @@ export function completedText(completed: number) {
 
 export function repetitionText(active: number, mastered: number) {
   const repeat = active === 0 ? 'No puzzles to repeat' : `${countText(active, 'puzzle', 'puzzles')} to repeat`
-  return mastered === 0 ? repeat : `${repeat}; ${formatted(mastered)} Mastered`
+  return mastered === 0 ? repeat : `${repeat}; ${formatCount(mastered)} Mastered`
 }
 
 export function newOwnText(count: number) {

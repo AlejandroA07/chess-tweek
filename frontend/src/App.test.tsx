@@ -1044,6 +1044,8 @@ describe('App', () => {
     expect(training).toHaveAttribute('aria-current', 'true')
     // The Training dashboard is titled only "Dashboard".
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Dashboard$/)
+    // A dashboard centres its title and cards.
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveAttribute('data-centered', 'true')
 
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })

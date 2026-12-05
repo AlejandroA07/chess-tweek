@@ -253,6 +253,9 @@ export function App() {
     })),
   }
 
+  // Dashboards centre their title and cards in the window.
+  const centeredPage = thinkingView?.kind === 'home'
+
   return (
     <div className={styles.shell}>
       <header className={styles.appHeader}>
@@ -374,13 +377,14 @@ export function App() {
       </header>
 
       <div className={styles.mainFrame}>
-        <div className={styles.pageTitle}>
+        <div className={styles.pageTitle} data-centered={centeredPage}>
           <h1>{reviewGame !== null ? 'Game Review' : thinkingView?.kind === 'home' ? 'Dashboard' : route.label}</h1>
         </div>
 
         <main className={styles.workspace}>
           <div
             className={styles.workspaceStack}
+            data-centered={centeredPage}
             data-wide={reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (

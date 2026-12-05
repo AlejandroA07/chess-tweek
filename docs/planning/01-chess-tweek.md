@@ -80,7 +80,7 @@ Failure behavior:
 
 Catalog behavior:
 
-- Show responsive game cards with win/loss/draw, color, opening, opponent type, speed, date, variant, and analysis status.
+- Show responsive game cards led by the opening, with win/loss/draw, the number of moves, color, opponent type, speed, date, and analysis status. The opponent's name is a small secondary line and the variant is not shown (owner request, 2026-12-05).
 - Filter by result, color, opening, opponent type, speed, date, and analysis state (analyzed or not yet analyzed). The variant filter was removed at the owner's request on 2026-12-05, since only standard chess is played.
 - Support selecting one game or a filtered group for eligible actions.
 - Display Lichess's own speed label. A five-minute game may therefore appear as Blitz.

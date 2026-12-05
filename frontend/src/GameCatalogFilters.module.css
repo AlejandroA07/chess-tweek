@@ -71,7 +71,8 @@
 }
 
 .toggle[aria-pressed='true']::before {
-  content: '\2713';
+  /* Decorative: the alternative text keeps the check mark out of the button's name. */
+  content: '\2713' / '';
 }
 
 .bar .clear {

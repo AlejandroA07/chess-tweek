@@ -256,7 +256,9 @@ export function GamesLibrary({
   const selectionToolsShown = selectedCount > 0 || hasNarrowingFilters(filters)
     || selectionLoading || selectionError || selectionEmpty
 
-  const filterControls = (selectionTools?: ReactNode) => (
+  // Every view of the library renders the same filters and selection tools, so neither flickers
+  // away while the catalog reloads.
+  const filterControls = () => (
     <GameCatalogFilters
       filters={filters}
       open={filtersOpen}
@@ -264,7 +266,29 @@ export function GamesLibrary({
       onChange={changeFilters}
       onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
     >
-      {selectionTools || null}
+      {selectionToolsShown ? (
+        <section className={styles.selectionActions} aria-label="Game selection">
+          <div>
+            <button
+              type="button"
+              disabled={selectionLoading}
+              onClick={() => void selectAllFiltered()}
+            >
+              {selectionLoading ? 'Selecting filtered games…' : 'Select All Filtered'}
+            </button>
+            <button type="button" disabled={selectedCount === 0} onClick={clearSelection}>
+              Clear Selection
+            </button>
+          </div>
+          <p>Only analysis-eligible games can be selected. Changing filters clears selection.</p>
+          {selectionError && (
+            <p role="alert">Filtered games could not be selected. Try again.</p>
+          )}
+          {selectionEmpty && (
+            <p role="status">No analysis-eligible games match the current filters.</p>
+          )}
+        </section>
+      ) : null}
     </GameCatalogFilters>
   )
 
@@ -506,29 +530,7 @@ export function GamesLibrary({
   return connectedView(
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
       <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
-      {filterControls(selectionToolsShown && (
-        <section className={styles.selectionActions} aria-label="Game selection">
-          <div>
-            <button
-              type="button"
-              disabled={selectionLoading}
-              onClick={() => void selectAllFiltered()}
-            >
-              {selectionLoading ? 'Selecting filtered games…' : 'Select All Filtered'}
-            </button>
-            <button type="button" disabled={selectedCount === 0} onClick={clearSelection}>
-              Clear Selection
-            </button>
-          </div>
-          <p>Only analysis-eligible games can be selected. Changing filters clears selection.</p>
-          {selectionError && (
-            <p role="alert">Filtered games could not be selected. Try again.</p>
-          )}
-          {selectionEmpty && (
-            <p role="status">No analysis-eligible games match the current filters.</p>
-          )}
-        </section>
-      ))}
+      {filterControls()}
       <GameAnalysisPanel
         job={analysis.job}
         opponentName={analyzedOpponentName(analysis.job)}

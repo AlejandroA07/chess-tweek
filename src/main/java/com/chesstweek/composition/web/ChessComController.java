@@ -129,8 +129,10 @@ public final class ChessComController {
         if (denied != null) {
             return denied;
         }
-        ChessComRetrievalResult result = retrieval.retrieve(
-                authorization.accountId(), validated.count(), validated.beforeInstant());
+        ChessComRetrievalResult result = validated.newGames()
+                ? retrieval.retrieveNew(authorization.accountId())
+                : retrieval.retrieve(
+                        authorization.accountId(), validated.count(), validated.beforeInstant());
         return switch (result.status()) {
             case SUCCESS -> ok(new RetrievalResponse(
                     validated.count(),
@@ -139,7 +141,9 @@ public final class ChessComController {
                     result.created(),
                     result.updated(),
                     result.unchanged(),
-                    validated.beforeText()));
+                    validated.beforeText(),
+                    validated.newGames() ? RetrievalRequest.NEW_GAMES : null,
+                    result.moreAvailable()));
             case USERNAME_MISSING -> error(HttpStatus.CONFLICT, "chesscom_username_missing");
             case PLAYER_NOT_FOUND -> error(HttpStatus.NOT_FOUND, "chesscom_player_not_found");
             case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -150,16 +154,24 @@ public final class ChessComController {
             case UPSTREAM_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "chesscom_unavailable");
             case STORAGE_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "catalog_unavailable");
             case BUSY -> error(HttpStatus.CONFLICT, "retrieval_already_running");
+            case NO_STORED_GAMES -> error(HttpStatus.CONFLICT, "chesscom_no_stored_games");
         };
     }
 
     private static ValidatedRetrieval validate(RetrievalRequest body) {
+        if (body != null && body.mode() != null) {
+            // New games take neither a count nor a date: they run from the newest stored game.
+            return RetrievalRequest.NEW_GAMES.equals(body.mode())
+                    && body.count() == null && body.before() == null
+                    ? new ValidatedRetrieval(ChessComRetrieval.MAX_NEW_GAMES, null, null, true)
+                    : null;
+        }
         if (body == null || body.count() == null
                 || body.count() < 1 || body.count() > ChessComRetrieval.MAX_GAMES) {
             return null;
         }
         if (body.before() == null) {
-            return new ValidatedRetrieval(body.count(), null, null);
+            return new ValidatedRetrieval(body.count(), null, null, false);
         }
         if (body.before().length() != 10) {
             return null;
@@ -167,7 +179,8 @@ public final class ChessComController {
         try {
             LocalDate before = LocalDate.parse(body.before());
             return new ValidatedRetrieval(
-                    body.count(), before.toString(), before.atStartOfDay().toInstant(ZoneOffset.UTC));
+                    body.count(), before.toString(), before.atStartOfDay().toInstant(ZoneOffset.UTC),
+                    false);
         } catch (DateTimeException exception) {
             return null;
         }
@@ -204,7 +217,10 @@ public final class ChessComController {
 
     public record PlayerResponse(String username) {}
 
-    public record RetrievalRequest(Integer count, String before) {}
+    /** A batch by count and optional date, or, with mode {@code "new"}, every game since the newest stored one. */
+    public record RetrievalRequest(Integer count, String before, String mode) {
+        static final String NEW_GAMES = "new";
+    }
 
     public record RetrievalResponse(
             int requested,
@@ -213,9 +229,12 @@ public final class ChessComController {
             int created,
             int updated,
             int unchanged,
-            String before) {}
+            String before,
+            String mode,
+            boolean moreAvailable) {}
 
     public record ErrorResponse(String error) {}
 
-    private record ValidatedRetrieval(int count, String beforeText, Instant beforeInstant) {}
+    private record ValidatedRetrieval(
+            int count, String beforeText, Instant beforeInstant, boolean newGames) {}
 }

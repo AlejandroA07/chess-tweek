@@ -8,7 +8,17 @@ export type GameRetrievalResult = {
   updated: number
   unchanged: number
   before: string | null
+  /** 'new' for Chess.com new games: every game since the newest stored one. */
+  mode: 'new' | null
+  /** A new-games retrieval stopped at its limit; getting new games again continues. */
+  moreAvailable: boolean
 }
+
+/** A batch by number and optional date, or Chess.com's new games since the newest stored one. */
+export type RetrievalRequest = { kind: 'batch'; count: number; before: string | null } | { kind: 'new' }
+
+/** The most games one Chess.com new-games retrieval stores. */
+export const MAX_NEW_GAMES = 200
 
 export type GameRetrievalFailure =
   | 'not_connected'
@@ -16,6 +26,7 @@ export type GameRetrievalFailure =
   | 'busy'
   | 'username_missing'
   | 'player_not_found'
+  | 'no_stored_games'
   | 'unavailable'
 
 export type RetrievalSite = GameSource
@@ -36,15 +47,17 @@ export class GameRetrievalError extends Error {
 
 export async function retrieveGames(
   site: RetrievalSite,
-  count: number,
-  before: string | null,
+  request: RetrievalRequest,
   signal: AbortSignal,
 ): Promise<GameRetrievalResult> {
+  if (request.kind === 'new' && site !== 'chesscom') throw new Error('New games are a Chess.com retrieval')
   const response = await fetch(ENDPOINTS[site], {
     method: 'POST',
     credentials: 'same-origin',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ count, before }),
+    body: JSON.stringify(request.kind === 'new'
+      ? { mode: 'new' }
+      : { count: request.count, before: request.before }),
     signal,
   })
   if (!response.ok) {
@@ -57,6 +70,7 @@ export async function retrieveGames(
     }
     if (code === 'chesscom_username_missing') throw new GameRetrievalError('username_missing')
     if (code === 'chesscom_player_not_found') throw new GameRetrievalError('player_not_found')
+    if (code === 'chesscom_no_stored_games') throw new GameRetrievalError('no_stored_games')
     if (response.status === 409 || code === 'retrieval_already_running') {
       throw new GameRetrievalError('busy')
     }
@@ -64,9 +78,10 @@ export async function retrieveGames(
   }
 
   const body: unknown = await response.json()
+  const newGames = request.kind === 'new'
   if (
     !isRecord(body) ||
-    !isInteger(body.requested, 1, 50) ||
+    !isInteger(body.requested, newGames ? MAX_NEW_GAMES : 1, newGames ? MAX_NEW_GAMES : 50) ||
     !isInteger(body.received, 0, body.requested) ||
     !isInteger(body.rejected, 0, site === 'lichess' ? body.requested : 10_000) ||
     !isInteger(body.created, 0, body.received) ||
@@ -74,12 +89,27 @@ export async function retrieveGames(
     !isInteger(body.unchanged, 0, body.received) ||
     (site === 'lichess' && body.received + body.rejected > body.requested) ||
     body.created + body.updated + body.unchanged !== body.received ||
-    !isBeforeDate(body.before)
+    !isBeforeDate(body.before) ||
+    (newGames && body.before !== null) ||
+    // The Lichess endpoint predates these fields; it never answers new games.
+    (newGames ? body.mode !== 'new' : body.mode !== undefined && body.mode !== null) ||
+    (body.moreAvailable !== undefined && typeof body.moreAvailable !== 'boolean') ||
+    (!newGames && body.moreAvailable === true)
   ) {
     throw new Error('Invalid retrieval response')
   }
 
-  return body as GameRetrievalResult
+  return {
+    requested: body.requested,
+    received: body.received,
+    rejected: body.rejected,
+    created: body.created,
+    updated: body.updated,
+    unchanged: body.unchanged,
+    before: body.before,
+    mode: newGames ? 'new' : null,
+    moreAvailable: body.moreAvailable === true,
+  }
 }
 
 async function safeErrorCode(response: Response) {

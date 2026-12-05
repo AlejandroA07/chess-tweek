@@ -141,6 +141,98 @@ class ChessComRetrievalServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void getsEveryGameSinceTheNewestStoredOneOldestFirstFromItsMonthOn() {
+        JsonNode newestStored = game(91, "2026-10-20T10:00:00Z");
+        catalog.store(newestStored);
+        client.months.put(NOVEMBER, List.of(game(102, "2026-11-05T10:00:00Z"), game(101, "2026-11-02T10:00:00Z")));
+        client.months.put(OCTOBER, List.of(game(92, "2026-10-28T10:00:00Z"), newestStored, game(90, "2026-10-02T10:00:00Z")));
+        client.months.put(YearMonth.of(2026, 9), List.of(game(81, "2026-09-30T23:00:00Z")));
+        client.months.put(MARCH, List.of(game(31, "2026-03-01T10:00:00Z")));
+
+        ChessComRetrievalResult result = service.retrieveNew("owner-id");
+
+        assertThat(result.status()).isEqualTo(ChessComRetrievalResult.Status.SUCCESS);
+        // The stored game is read again and reported unchanged. The month before is read in case
+        // of a boundary, but its older games are skipped; earlier months are not read.
+        assertThat(catalog.saved).extracting(game -> game.ref().id())
+                .containsExactly("91", "92", "101", "102");
+        assertThat(result.created()).isEqualTo(3);
+        assertThat(result.moreAvailable()).isFalse();
+        assertThat(client.requests).containsExactly(
+                "archives OwnerName", "month OwnerName 2026-09", "month OwnerName 2026-10",
+                "month OwnerName 2026-11");
+    }
+
+    @Test
+    void stopsNewGamesAtTheLimitAndTheNextRetrievalContinuesWithoutAGap() {
+        catalog.store(game(1, "2026-11-01T00:00:00Z"));
+        List<JsonNode> november = new ArrayList<>();
+        int newGames = ChessComRetrieval.MAX_NEW_GAMES + 5;
+        for (int index = 1; index <= newGames; index++) {
+            november.add(game(1000 + index, Instant.parse("2026-11-01T00:00:00Z").plusSeconds(60L * index).toString()));
+        }
+        client.months.put(NOVEMBER, november);
+
+        ChessComRetrievalResult first = service.retrieveNew("owner-id");
+
+        assertThat(first.received()).isEqualTo(ChessComRetrieval.MAX_NEW_GAMES);
+        assertThat(first.moreAvailable()).isTrue();
+        // The 200 oldest new games, in order.
+        assertThat(catalog.saved.getFirst().ref().id()).isEqualTo("1001");
+        assertThat(catalog.saved.getLast().ref().id()).isEqualTo("1200");
+
+        ChessComRetrievalResult second = service.retrieveNew("owner-id");
+
+        // It starts at the newest stored game (1200, unchanged) and stores the last 5.
+        assertThat(second.moreAvailable()).isFalse();
+        assertThat(second.received()).isEqualTo(6);
+        assertThat(second.created()).isEqualTo(5);
+        assertThat(catalog.stored).hasSize(1 + newGames);
+    }
+
+    @Test
+    void readsAtMostTwoYearsOfMonthsOfNewGamesAndSaysMoreRemain() {
+        catalog.store(game(1, "2024-01-15T10:00:00Z"));
+        for (int month = 0; month < 30; month++) {
+            client.months.put(YearMonth.of(2024, 1).plusMonths(month), List.of());
+        }
+
+        ChessComRetrievalResult result = service.retrieveNew("owner-id");
+
+        assertThat(result.moreAvailable()).isTrue();
+        assertThat(client.requests).hasSize(1 + ChessComRetrievalService.MAX_MONTH_REQUESTS);
+        assertThat(client.requests.get(1)).isEqualTo("month OwnerName 2024-01");
+        // Without a stored new game the next run would read the same months again, so the panel
+        // points to a batch by number instead (see GameRetrievalPanel).
+        assertThat(result.created()).isZero();
+    }
+
+    @Test
+    void newGamesNeedAStoredChessComGameAndAUsernameBeforeContactingChessCom() {
+        assertThat(service.retrieveNew("owner-id").status())
+                .isEqualTo(ChessComRetrievalResult.Status.NO_STORED_GAMES);
+        players.username = null;
+        assertThat(service.retrieveNew("owner-id").status())
+                .isEqualTo(ChessComRetrievalResult.Status.USERNAME_MISSING);
+        assertThat(client.requests).isEmpty();
+    }
+
+    @Test
+    void newGamesReportChessComAndStorageFailures() {
+        catalog.store(game(91, "2026-10-20T10:00:00Z"));
+        client.failure = new ChessComClientException(ChessComClientException.Reason.RATE_LIMITED, 30L, null);
+        ChessComRetrievalResult limited = service.retrieveNew("owner-id");
+        assertThat(limited.status()).isEqualTo(ChessComRetrievalResult.Status.RATE_LIMITED);
+        assertThat(limited.retryAfterSeconds()).isEqualTo(30L);
+
+        client.failure = null;
+        client.months.put(OCTOBER, List.of(game(92, "2026-10-28T10:00:00Z")));
+        catalog.fail = true;
+        assertThat(service.retrieveNew("owner-id").status())
+                .isEqualTo(ChessComRetrievalResult.Status.STORAGE_UNAVAILABLE);
+    }
+
     private void assertFailure(
             ChessComClientException.Reason reason,
             Long retryAfter,
@@ -226,6 +318,19 @@ class ChessComRetrievalServiceTest {
             }
             saved.addAll(games);
             return new GameCatalogWriteResult(created, games.size() - created, 0);
+        }
+
+        @Override
+        public Optional<Instant> latestEndedAt(String accountId, GameRef.Source source) {
+            return stored.values().stream()
+                    .filter(game -> game.ref().source() == source)
+                    .map(CatalogGame::lastMoveAt)
+                    .max(Instant::compareTo);
+        }
+
+        void store(JsonNode game) {
+            CatalogGame parsed = new ChessComGameParser().parse("OwnerName", game);
+            stored.put(parsed.ref(), parsed);
         }
     }
 }

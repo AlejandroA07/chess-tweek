@@ -126,6 +126,18 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
     }
 
     @Override
+    public Optional<Instant> latestEndedAt(String accountId, GameRef.Source source) {
+        requireAccountId(accountId);
+        Long latest = namedJdbc.queryForObject("""
+                SELECT MAX(last_move_at_ms)
+                FROM game_review_game
+                WHERE account_id = :accountId AND source = :source
+                """, new MapSqlParameterSource("accountId", accountId)
+                        .addValue("source", source.value()), Long.class);
+        return Optional.ofNullable(latest).map(Instant::ofEpochMilli);
+    }
+
+    @Override
     @Transactional
     public GameCatalogWriteResult save(
             String accountId, List<CatalogGame> games, Instant retrievedAt) {

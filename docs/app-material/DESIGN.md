@@ -285,6 +285,7 @@ The selected navigation item uses a primary-brown left rule, solid or subtle war
 - Focus uses a `2px` primary outline with a `2px` canvas/surface offset.
 - Required, optional, and valid ranges are stated in text.
 - Side panels are preferred for multi-field task setup; confirmation dialogs are reserved for short decisions.
+- The Get Chess.com Games panel opens on a labelled "What to get" choice (owner request, 2026-12-05): "New games since your newest stored game" (the default) or "A number of games", which shows the count and "Games before" fields. New games are stored oldest first, at most 200 at a time; the outcome says how many are new and, when more remain, to choose Get Games again (or, when a run reached its limit without a new standard game, to choose A number of games). With no Chess.com game stored yet, an alert asks for a first download by number.
 
 ### Cards and panels
 

@@ -174,6 +174,7 @@ describe('Get Chess.com Games', () => {
 
     expect(await screen.findByText('OwnerName')).toBeInTheDocument()
     expect(screen.getByText(/may not appear yet/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: /A number of games/ }))
     fireEvent.change(screen.getByLabelText('Number of games'), { target: { value: '5' } })
     fireEvent.change(screen.getByLabelText('Games before'), { target: { value: '2026-11-01' } })
     fireEvent.click(screen.getByRole('button', { name: 'Get Games' }))
@@ -186,6 +187,71 @@ describe('Get Chess.com Games', () => {
       body: { count: 5, before: '2026-11-01' },
     })
     expect(onComplete).toHaveBeenCalledOnce()
+  })
+
+  it('gets every new game since the newest stored one by default and says when more remain', async () => {
+    let posts = 0
+    const calls = server((call) => {
+      if (call.method === 'GET') return json(200, { username: 'OwnerName' })
+      posts += 1
+      return json(200, posts === 1
+        ? { requested: 200, received: 200, rejected: 3, created: 199, updated: 0, unchanged: 1, before: null, mode: 'new', moreAvailable: true }
+        : { requested: 200, received: 1, rejected: 0, created: 0, updated: 0, unchanged: 1, before: null, mode: 'new', moreAvailable: false })
+    })
+    const onComplete = vi.fn()
+    panel(onComplete)
+
+    const newGames = await screen.findByRole('radio', { name: /New games since your newest stored game/ })
+    expect(newGames).toBeChecked()
+    expect(screen.queryByLabelText('Number of games')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Get Games' }))
+
+    expect(await screen.findByText(
+      'Stored 199 new Chess.com games. 3 games that are not standard chess or could not be read were skipped.'
+        + ' There are more new games: choose Get Games again to continue from here.',
+    )).toBeInTheDocument()
+    expect(calls[1]).toEqual({ url: '/api/chesscom/games/retrievals', method: 'POST', body: { mode: 'new' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Get Games' }))
+    expect(await screen.findByText('No new Chess.com games were found since your newest stored game.'))
+      .toBeInTheDocument()
+    expect(onComplete).toHaveBeenCalledTimes(2)
+  })
+
+  it('points to a batch by number when a run stopped at its limit without a new game', async () => {
+    server((call) => call.method === 'GET'
+      ? json(200, { username: 'OwnerName' })
+      : json(200, { requested: 200, received: 1, rejected: 40, created: 0, updated: 0, unchanged: 1, before: null, mode: 'new', moreAvailable: true }))
+    panel()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Get Games' }))
+
+    expect(await screen.findByText(/would read the same months\. Choose A number of games/)).toBeInTheDocument()
+    expect(screen.queryByText(/choose Get Games again/)).not.toBeInTheDocument()
+  })
+
+  it('asks for a first batch by number when no Chess.com game is stored yet', async () => {
+    server((call) => call.method === 'GET'
+      ? json(200, { username: 'OwnerName' })
+      : json(409, { error: 'chesscom_no_stored_games' }))
+    panel()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Get Games' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No Chess.com games are stored yet, so there is no newest game to start from. Choose A number of games for your first download.',
+    )
+  })
+
+  it('rejects a new-games answer that does not match the request', async () => {
+    server((call) => call.method === 'GET'
+      ? json(200, { username: 'OwnerName' })
+      : json(200, { requested: 5, received: 5, rejected: 0, created: 5, updated: 0, unchanged: 0, before: null }))
+    panel()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Get Games' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your stored library was not changed.')
   })
 
   it.each([

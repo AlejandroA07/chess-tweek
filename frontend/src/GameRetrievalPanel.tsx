@@ -4,6 +4,7 @@ import { ChessComPlayerError, requestChessComUsername } from './chessComPlayer'
 import { sourceLabel } from './gameCatalog'
 import {
   GameRetrievalError,
+  MAX_NEW_GAMES,
   retrieveGames,
   type GameRetrievalFailure,
   type GameRetrievalResult,
@@ -41,6 +42,9 @@ export function GameRetrievalPanel({
 }) {
   const siteName = sourceLabel(site)
   const title = `Get ${siteName} Games`
+  // Chess.com offers every game since the newest stored one, which is the usual catch-up.
+  const [mode, setMode] = useState<'new' | 'batch'>(site === 'chesscom' ? 'new' : 'batch')
+  const newGames = site === 'chesscom' && mode === 'new'
   const [count, setCount] = useState('20')
   const [before, setBefore] = useState('')
   const [submission, setSubmission] = useState<SubmissionState>({ kind: 'idle' })
@@ -82,7 +86,7 @@ export function GameRetrievalPanel({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const parsedCount = Number(count)
-    if (!Number.isSafeInteger(parsedCount) || parsedCount < 1 || parsedCount > 50) return
+    if (!newGames && (!Number.isSafeInteger(parsedCount) || parsedCount < 1 || parsedCount > 50)) return
 
     const controller = new AbortController()
     request.current?.abort()
@@ -90,7 +94,11 @@ export function GameRetrievalPanel({
     setSubmission({ kind: 'submitting' })
 
     try {
-      const result = await retrieveGames(site, parsedCount, before || null, controller.signal)
+      const result = await retrieveGames(
+        site,
+        newGames ? { kind: 'new' } : { kind: 'batch', count: parsedCount, before: before || null },
+        controller.signal,
+      )
       setSubmission({ kind: 'success', result })
       onComplete()
     } catch (error: unknown) {
@@ -152,32 +160,73 @@ export function GameRetrievalPanel({
           </p>
 
           <form className={styles.form} onSubmit={(event) => void submit(event)}>
-            <label htmlFor="retrieval-count">Number of games</label>
-            <input
-              id="retrieval-count"
-              type="number"
-              min="1"
-              max="50"
-              step="1"
-              required
-              autoFocus
-              value={count}
-              onChange={(event) => setCount(event.target.value)}
-            />
-            <small>1–50</small>
+            {site === 'chesscom' && (
+              <fieldset className={styles.modes}>
+                <legend>What to get</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="retrieval-mode"
+                    value="new"
+                    checked={mode === 'new'}
+                    autoFocus
+                    onChange={() => setMode('new')}
+                  />
+                  <span>
+                    New games since your newest stored game
+                    <small>
+                      Every Chess.com game that ended since then, oldest first, up to {MAX_NEW_GAMES} at a time.
+                    </small>
+                  </span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="retrieval-mode"
+                    value="batch"
+                    checked={mode === 'batch'}
+                    onChange={() => setMode('batch')}
+                  />
+                  <span>
+                    A number of games
+                    <small>The newest games, or an older batch before a date.</small>
+                  </span>
+                </label>
+              </fieldset>
+            )}
 
-            <label htmlFor="retrieval-before">Games before</label>
-            <input
-              id="retrieval-before"
-              type="date"
-              value={before}
-              onChange={(event) => setBefore(event.target.value)}
-            />
-            <small>Optional. Use this to retrieve an older batch.</small>
+            {!newGames && (
+              <>
+                <label htmlFor="retrieval-count">Number of games</label>
+                <input
+                  id="retrieval-count"
+                  type="number"
+                  min="1"
+                  max="50"
+                  step="1"
+                  required
+                  autoFocus={site === 'lichess'}
+                  value={count}
+                  onChange={(event) => setCount(event.target.value)}
+                />
+                <small>1–50</small>
+
+                <label htmlFor="retrieval-before">Games before</label>
+                <input
+                  id="retrieval-before"
+                  type="date"
+                  value={before}
+                  onChange={(event) => setBefore(event.target.value)}
+                />
+                <small>Optional. Use this to retrieve an older batch.</small>
+              </>
+            )}
 
             <div className={styles.actions}>
               <button type="submit" disabled={submission.kind === 'submitting'}>
-                {submission.kind === 'submitting' ? `Receiving up to ${count} games…` : 'Get Games'}
+                {submission.kind !== 'submitting'
+                  ? 'Get Games'
+                  : newGames ? 'Receiving new games…' : `Receiving up to ${count} games…`}
               </button>
               <button type="button" onClick={onClose}>Cancel</button>
             </div>
@@ -186,7 +235,10 @@ export function GameRetrievalPanel({
       )}
 
       <div className={styles.outcome} aria-live="polite">
-        {submission.kind === 'success' && (
+        {submission.kind === 'success' && submission.result.mode === 'new' && (
+          <p>{newGamesMessage(submission.result)}</p>
+        )}
+        {submission.kind === 'success' && submission.result.mode !== 'new' && (
           <p>
             Received {submission.result.received} {submission.result.received === 1 ? 'game' : 'games'} from {siteName}.
             {' '}{submission.result.created} new, {submission.result.updated} updated,{' '}
@@ -202,6 +254,25 @@ export function GameRetrievalPanel({
   )
 }
 
+function newGamesMessage(result: GameRetrievalResult) {
+  // A run that stopped at its month limit without storing anything would only repeat itself.
+  if (result.moreAvailable && result.created === 0) {
+    return 'The two years of Chess.com games after your newest stored game hold no standard games,'
+      + ' so getting new games again would read the same months. Choose A number of games to get your newest games instead.'
+  }
+  const stored = result.created === 0
+    ? 'No new Chess.com games were found since your newest stored game.'
+    : `Stored ${result.created} new Chess.com ${result.created === 1 ? 'game' : 'games'}.`
+  const updated = result.updated > 0 ? ` ${result.updated} already stored ${result.updated === 1 ? 'game was' : 'games were'} updated.` : ''
+  const skipped = result.rejected > 0
+    ? ` ${result.rejected} ${result.rejected === 1 ? 'game that is' : 'games that are'} not standard chess or could not be read ${result.rejected === 1 ? 'was' : 'were'} skipped.`
+    : ''
+  const next = result.moreAvailable
+    ? ' There are more new games: choose Get Games again to continue from here.'
+    : result.created > 0 ? ' Your library is up to date.' : ''
+  return stored + updated + skipped + next
+}
+
 function retrievalErrorMessage(
   siteName: string,
   submission: Extract<SubmissionState, { kind: 'error' }>,
@@ -214,6 +285,9 @@ function retrievalErrorMessage(
   }
   if (submission.failure === 'not_connected') {
     return 'Your Lichess connection ended. Reconnect from Dashboard before trying again.'
+  }
+  if (submission.failure === 'no_stored_games') {
+    return 'No Chess.com games are stored yet, so there is no newest game to start from. Choose A number of games for your first download.'
   }
   if (submission.failure === 'player_not_found') {
     return 'Chess.com has no player with this username. Check the username on Admin, then try again.'

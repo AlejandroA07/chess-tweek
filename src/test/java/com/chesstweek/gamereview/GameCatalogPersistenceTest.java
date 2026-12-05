@@ -191,11 +191,24 @@ class GameCatalogPersistenceTest {
                             null, GameCatalogQuery.Sort.NEWEST, GameRef.Source.CHESSCOM));
             assertThat(onlyChessCom.total()).isEqualTo(1);
             assertThat(onlyChessCom.games()).extracting(CatalogGame::ref).containsExactly(chessCom);
+
+            // The newest stored game per site and account: a later Lichess game does not count.
+            store.save("ownerid", List.of(storedGame(GameRef.lichess("abcdefgh"), 1500,
+                    java.time.Instant.parse("2026-11-20T10:00:00Z"))), now);
+            assertThat(store.latestEndedAt("ownerid", GameRef.Source.CHESSCOM))
+                    .contains(java.time.Instant.parse("2026-11-15T10:10:00Z"));
+            assertThat(store.latestEndedAt("ownerid", GameRef.Source.LICHESS))
+                    .contains(java.time.Instant.parse("2026-11-20T10:10:00Z"));
+            assertThat(store.latestEndedAt("another", GameRef.Source.CHESSCOM)).isEmpty();
         }
     }
 
     private static CatalogGame storedGame(GameRef ref, int ownerRating) {
-        var playedAt = java.time.Instant.parse("2026-11-15T10:00:00Z");
+        return storedGame(ref, ownerRating, java.time.Instant.parse("2026-11-15T10:00:00Z"));
+    }
+
+    private static CatalogGame storedGame(
+            GameRef ref, int ownerRating, java.time.Instant playedAt) {
         return new CatalogGame(
                 ref, playedAt, playedAt.plusSeconds(600), CatalogGame.Status.RESIGN,
                 CatalogGame.Result.WIN, CatalogGame.Color.WHITE, ownerRating, null,

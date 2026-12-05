@@ -1184,6 +1184,39 @@ describe('App', () => {
     expect(within(sections).getByRole('link', { name: 'Puzzles Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('titles and centres the Openings Dashboard and lists its pages in the sub-menu', () => {
+    window.location.hash = '#/openings'
+    render(<App />)
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title).toHaveTextContent(/^Openings Dashboard$/)
+    expect(title.parentElement).toHaveAttribute('data-centered', 'true')
+    expect(screen.getByRole('link', { name: 'Open My Openings' })).toHaveAttribute('href', '#/openings/mine')
+
+    const openings = screen.getByRole('link', { name: 'Openings' })
+    expect(openings).toHaveAttribute('aria-current', 'true')
+    fireEvent.mouseEnter(openings.closest('li')!)
+    const sections = screen.getByRole('list', { name: 'Openings' })
+    expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Openings Dashboard', 'Explorer', 'My Openings', 'Studies',
+    ])
+    expect(within(sections).getByRole('link', { name: 'Openings Dashboard' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each([
+    ['#/openings/mine', 'My Openings', 'My Openings'],
+    ['#/openings/studies', 'Studies', 'Studies'],
+    ['#/openings/explore/line/e2e4', 'Explorer', 'Explorer'],
+  ])('titles %s and marks its sub-menu entry', (hash, title, entry) => {
+    window.location.hash = hash
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(new RegExp(`^${title}$`))
+    const openings = screen.getByRole('link', { name: 'Openings' })
+    expect(openings).toHaveAttribute('aria-current', 'true')
+    fireEvent.mouseEnter(openings.closest('li')!)
+    expect(within(screen.getByRole('list', { name: 'Openings' })).getByRole('link', { name: entry }))
+      .toHaveAttribute('aria-current', 'page')
+  })
+
   it('opens a header sub-menu from the keyboard and closes it with Escape', async () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })

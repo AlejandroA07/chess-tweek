@@ -22,14 +22,14 @@ describe('DashboardSummary', () => {
     // Only Rapid: the stored Blitz rating is not shown.
     expect(screen.queryByText('1,500')).not.toBeInTheDocument()
 
-    expect(await fact('Puzzles in the library')).toHaveTextContent('6,193,530')
+    expect(await fact('Lichess puzzles imported')).toHaveTextContent('6,193,530')
     expect(await fact('Games stored')).toHaveTextContent('120 (80 Lichess, 40 Chess.com)')
     expect(await fact('Games analyzed')).toHaveTextContent('12')
     expect(await fact('Own Puzzles')).toHaveTextContent('6')
     expect(urls).toContain('/api/dashboard/rating-context?source=chesscom')
   })
 
-  it('says Not rated and Not imported yet when there is nothing stored', async () => {
+  it('says Not rated and None yet when there is nothing stored', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {
       '/api/dashboard/rating-context?source=chesscom': json(ratingContext([])),
       '/api/admin/puzzle-corpus': json(corpus(null)),
@@ -39,7 +39,7 @@ describe('DashboardSummary', () => {
     expect(screen.getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent('Not rated')
     await waitFor(() => expect(screen.getByRole('group', { name: 'Chess.com Rapid rating' }))
       .toHaveTextContent('Not rated'))
-    expect(await fact('Puzzles in the library')).toHaveTextContent('Not imported yet')
+    expect(await fact('Lichess puzzles imported')).toHaveTextContent('None yet')
   })
 
   it('marks only the failed number and reports a lost session', async () => {
@@ -49,7 +49,7 @@ describe('DashboardSummary', () => {
     })))
     render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={onSessionFailure} />)
 
-    await waitFor(() => expect(screen.getByText('Puzzles in the library').parentElement)
+    await waitFor(() => expect(screen.getByText('Lichess puzzles imported').parentElement)
       .toHaveTextContent('Could not be loaded'))
     expect(await fact('Games analyzed')).toHaveTextContent('12')
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))

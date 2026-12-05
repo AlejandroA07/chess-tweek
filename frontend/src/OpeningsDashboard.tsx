@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DashboardCards, connectedStatus, type CardStatus } from './DashboardCards'
+import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from './DashboardCards'
 import { ExplorerRequestError, StudyRequestError, fetchNoteIndex, fetchSources, type NoteEntry } from './openingExplorer'
 import type { ConnectionState } from './thinkingPracticeParts'
 
@@ -27,7 +27,6 @@ export function openingsPage(hash: string): 'home' | 'mine' | 'studies' | null {
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
 const LOADING: CardStatus = { kind: 'loading' }
-const FAILED: CardStatus = { kind: 'failed' }
 
 /**
  * The Openings Dashboard: the explorer, the owner's noted positions, and the saved Lichess studies.
@@ -47,17 +46,8 @@ export function OpeningsDashboard({
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
-    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) => {
-      set(LOADING)
-      request
-        .then((value) => set({ kind: 'ready', text: text(value) }))
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return
-          const failure = sessionFailure(error)
-          if (failure !== null) onSessionFailure(failure)
-          set(FAILED)
-        })
-    }
+    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
+      settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
     settle(fetchNoteIndex(controller.signal), setNotes, notesText)
     settle(fetchSources(controller.signal), setStudies, (sources) => studiesText(sources.studies.length, sources.limit))
     return () => controller.abort()

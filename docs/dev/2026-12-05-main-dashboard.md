@@ -27,7 +27,7 @@ Under the box, the stored numbers, one row each:
 
 | Row | Source |
 |---|---|
-| Puzzles in the library | `requestCorpusStatus` → `stored.recordCount` ("Not imported yet" without a snapshot) |
+| Lichess puzzles imported | `requestCorpusStatus` → `stored.recordCount` ("None yet" without a snapshot): the latest verified snapshot's records. Puzzles kept from an older snapshot after an update import are not counted; an exact library total would need a new count endpoint. |
 | Games stored | two `requestCatalogTotal` calls, by source: "120 (80 Lichess, 40 Chess.com)" |
 | Games analyzed | `requestCatalogTotal` with `analysis: 'analyzed'` |
 | Own Puzzles | `loadOverview` → `groups.total` (every kept Own Puzzle) |
@@ -45,7 +45,7 @@ Removed:
 
 `MainDashboard` shows Training, Games, Reports, Puzzles, and Openings in navigation order. It uses the shared `DashboardCards` with `columns={2}` and `compact`, so the cards sit two across beside the summary, with the fifth centred.
 
-`compact` (`data-compact`) gives the grid the full height it is given, shared out in equal rows (`grid-auto-rows: 1fr`), with a smaller gap. Each card has smaller padding, type, and action, and lays out as a column with the status line and action pushed to the bottom; it no longer uses the four shared subgrid rows. Measured with stubbed data, the summary and the cards end together inside the window: at 875 of 900px (1440 wide), 1055 of 1080px (1920), and 797 of 800px (1280).
+`compact` (`data-compact`) gives the grid the full height it is given, shared out in equal rows (`grid-auto-rows: 1fr`), with a smaller gap. Each card has smaller padding, type, and action, and lays out as a column with the status line and action pushed to the bottom; it no longer uses the four shared subgrid rows. The action keeps the 44px minimum target. Measured with stubbed data, the summary and the cards end together inside the window: at 875 of 900px (1440 wide), 1055 of 1080px (1920), and 785 of 800px (1280). Longer real status lines, or a window shorter than 800px, can push the page into a short scroll.
 
 | Card | Opens | Source | Status line |
 |---|---|---|---|
@@ -69,6 +69,15 @@ The centring rules are scoped by window width, so the narrow one-column layout n
 ## Fix found in the browser
 
 In the first version, the ratings and the cards were siblings keyed by the same account id. React warned about the duplicate key and left the ratings on screen after the session was lost. Sibling keys are now distinct (`{id}:summary`). The connected App test fails on a duplicate-key warning; it was confirmed to fail without the fix and pass with it.
+
+## Review fixes
+
+- **Touch targets:** the compact "Open" action keeps the 44px minimum target. A tighter gap inside compact cards makes up the height.
+- **Heading order:** the cards have their own visually hidden "Destinations" heading, so they no longer sit under "Ratings" in the heading outline.
+- **Puzzle count label:** "Puzzles in the library" is now "Lichess puzzles imported", because the number is the latest snapshot's record count, not every puzzle stored.
+- **Shared card loading:** `settleCardStatus` in `DashboardCards` is the one place a card's request becomes loading, a sentence, or a failure. The Main, Games, and Openings dashboards use it.
+- **Latest rating:** `latestRating(context, speed)` in `ratingContext.ts` reads the newest stored rating.
+- **Removed:** the unused five-cards-three-across rule. A short last row is centred only for a lone card of two.
 
 ## Checks
 

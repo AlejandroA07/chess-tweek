@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { DashboardCards, connectedStatus, type CardStatus } from './DashboardCards'
+import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from './DashboardCards'
+import styles from './MainDashboard.module.css'
 import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from './gameCatalog'
 import { gameCountText } from './gameLists'
 import { ExplorerRequestError, fetchNoteIndex } from './openingExplorer'
@@ -33,17 +34,8 @@ export function MainDashboard({
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
-    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) => {
-      set(LOADING)
-      request
-        .then((value) => set({ kind: 'ready', text: text(value) }))
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return
-          const failure = sessionFailure(error)
-          if (failure !== null) onSessionFailure(failure)
-          set({ kind: 'failed' })
-        })
-    }
+    const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
+      settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
     settle(loadProgress(controller.signal), setTraining, (progress) =>
       `${progress.completedLessons} of ${progress.totalLessons} lessons completed`)
     settle(requestCatalogTotal(controller.signal, EMPTY_CATALOG_FILTERS), setGames,
@@ -55,44 +47,48 @@ export function MainDashboard({
   }, [connected, onSessionFailure])
 
   return (
-    <DashboardCards
-      label="Destinations"
-      disconnectedText="Connect Lichess to see your progress"
-      columns={2}
-      compact
-      cards={[
-        {
-          title: 'Training',
-          detail: 'Guided Game, Guided Reasoning, Puzzle Loop, and the Grandmaster Thinking Method course.',
-          href: '#/training/thinking',
-          status: connectedStatus(connectionState, training),
-        },
-        {
-          title: 'Games',
-          detail: 'Your Lichess and Chess.com games, analyzed games, favorites, and saved playthroughs.',
-          href: '#/games',
-          status: connectedStatus(connectionState, games),
-        },
-        {
-          title: 'Reports',
-          detail: 'Reports on your play, once there is enough analyzed material for them.',
-          href: '#/reports',
-          status: connectedStatus(connectionState, { kind: 'ready', text: 'No reports yet' }),
-        },
-        {
-          title: 'Puzzles',
-          detail: 'Lichess puzzles by theme, opening, and pattern, repetition of your Training Lists, and your Own Puzzles.',
-          href: '#/puzzles',
-          status: connectedStatus(connectionState, puzzles),
-        },
-        {
-          title: 'Openings',
-          detail: 'The opening explorer, the positions you keep notes on, and your Lichess studies.',
-          href: '#/openings',
-          status: connectedStatus(connectionState, openings),
-        },
-      ]}
-    />
+    // Its own heading keeps the cards out from under "Ratings" in the page's heading outline.
+    <section className={styles.destinations} aria-labelledby="destinations-title">
+      <h2 id="destinations-title" className={styles.visuallyHidden}>Destinations</h2>
+      <DashboardCards
+        label="Destinations"
+        disconnectedText="Connect Lichess to see your progress"
+        columns={2}
+        compact
+        cards={[
+          {
+            title: 'Training',
+            detail: 'Guided Game, Guided Reasoning, Puzzle Loop, and the Grandmaster Thinking Method course.',
+            href: '#/training/thinking',
+            status: connectedStatus(connectionState, training),
+          },
+          {
+            title: 'Games',
+            detail: 'Your Lichess and Chess.com games, analyzed games, favorites, and saved playthroughs.',
+            href: '#/games',
+            status: connectedStatus(connectionState, games),
+          },
+          {
+            title: 'Reports',
+            detail: 'Reports on your play, once there is enough analyzed material for them.',
+            href: '#/reports',
+            status: connectedStatus(connectionState, { kind: 'ready', text: 'No reports yet' }),
+          },
+          {
+            title: 'Puzzles',
+            detail: 'Lichess puzzles by theme, opening, and pattern, repetition of your Training Lists, and your Own Puzzles.',
+            href: '#/puzzles',
+            status: connectedStatus(connectionState, puzzles),
+          },
+          {
+            title: 'Openings',
+            detail: 'The opening explorer, the positions you keep notes on, and your Lichess studies.',
+            href: '#/openings',
+            status: connectedStatus(connectionState, openings),
+          },
+        ]}
+      />
+    </section>
   )
 }
 

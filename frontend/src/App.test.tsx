@@ -1432,7 +1432,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Admin' }))
     expect(await screen.findByRole('heading', { name: 'ChessOwner' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
-    // Only the Rapid rating of each site, each in its own box.
+    // Only the Rapid rating of each site, both in the one Ratings box.
     const lichess = await screen.findByRole('group', { name: 'Lichess Rapid rating' })
     expect(lichess).toHaveTextContent('LichessRapid1,902')
     expect(screen.queryByText('1,801')).not.toBeInTheDocument()

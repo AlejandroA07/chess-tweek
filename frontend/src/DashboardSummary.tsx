@@ -4,7 +4,7 @@ import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from 
 import { loadOverview } from './ownPuzzleApi'
 import { CorpusRequestError, requestCorpusStatus } from './puzzleCorpus'
 import { PuzzleRequestError } from './puzzles'
-import { RatingContextRequestError, requestRatingContext } from './ratingContext'
+import { latestRating, RatingContextRequestError, requestRatingContext } from './ratingContext'
 import type { ConnectionState } from './thinkingPracticeParts'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -57,10 +57,7 @@ export function DashboardSummary({
           setFacts((current) => ({ ...current, [key]: { kind: 'failed' } }))
         })
     }
-    settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), (context) => {
-      const points = context.ratings.find((rating) => rating.speed === 'rapid')?.points ?? []
-      return points.length > 0 ? points[points.length - 1].rating : null
-    })
+    settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), (context) => latestRating(context, 'rapid'))
     settle('library', requestCorpusStatus(controller.signal), (status) => status.stored?.recordCount ?? null)
     settle('games', Promise.all([
       requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, source: 'lichess' }),
@@ -88,8 +85,9 @@ export function DashboardSummary({
 
       {connected && (
         <dl className={styles.facts}>
-          <Fact label="Puzzles in the library" value={shown(facts.library, (count) =>
-            count === null ? 'Not imported yet' : count.toLocaleString('en-US'))} />
+          {/* The latest verified Lichess snapshot's records: puzzles kept from an older snapshot are not counted. */}
+          <Fact label="Lichess puzzles imported" value={shown(facts.library, (count) =>
+            count === null ? 'None yet' : count.toLocaleString('en-US'))} />
           <Fact label="Games stored" value={shown(facts.games, ({ lichess, chesscom }) =>
             `${(lichess + chesscom).toLocaleString('en-US')} (${lichess.toLocaleString('en-US')} Lichess, ${chesscom.toLocaleString('en-US')} Chess.com)`)} />
           <Fact label="Games analyzed" value={shown(facts.analyzed, (count) => count.toLocaleString('en-US'))} />

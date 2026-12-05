@@ -241,7 +241,7 @@ describe('Game review', () => {
   })
 
   it('opens from Games with Open Game and shows the game, statistics, and findings', async () => {
-    window.history.replaceState(null, '', '/#/games')
+    window.history.replaceState(null, '', '/#/games/all')
     render(<App />)
     const link = await screen.findByRole('link', {
       name: 'Open game against LondonSystemEnthusiastWithAVeryLongName',
@@ -251,7 +251,7 @@ describe('Game review', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Game Review' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('link', { name: 'Back to Games' })).toHaveAttribute('href', '#/games')
     expect(screen.getByText('C23 · Bishop\'s Opening')).toBeInTheDocument()
     expect(screen.getByText('Loss', { selector: 'p' })).toBeInTheDocument()
@@ -288,7 +288,7 @@ describe('Game review', () => {
     expect(screen.getByRole('button', { name: 'View mistake 3… Nf6' })).toHaveAttribute('aria-pressed', 'true')
     expect(requests.some((request) => request.url === `/api/games/lichess/${GAME_ID}/review?side=my_moves`))
       .toBe(true)
-    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'true')
   })
 
   it('opens a ply link without a finding at that position, and refuses a ply past the limit', async () => {

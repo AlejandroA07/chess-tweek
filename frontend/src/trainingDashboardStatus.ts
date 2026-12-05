@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
+import type { CardStatus } from './DashboardCards'
 import { loadSavedGames } from './guidedGameApi'
 import { loadLoopOverview } from './puzzleLoopApi'
 import { TrainingRequestError as CourseRequestError, loadProgress } from './training'
 import type { Catalog, PracticeProgress } from './thinkingPracticeApi'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
-
-/** One card's status line: still loading, a sentence, or a failure to load. */
-export type CardStatus = { kind: 'loading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
 
 export type DashboardStatus = {
   game: CardStatus

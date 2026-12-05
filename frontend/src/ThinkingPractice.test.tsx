@@ -93,7 +93,7 @@ describe('ThinkingPractice', () => {
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
 
     const course = screen.getByRole('heading', { name: 'Grandmaster Thinking Method' }).closest('li')!
-    expect(await within(course).findByText('Progress could not be loaded')).toBeInTheDocument()
+    expect(await within(course).findByText('Could not be loaded')).toBeInTheDocument()
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
 

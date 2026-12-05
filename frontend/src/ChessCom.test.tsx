@@ -51,7 +51,7 @@ describe('Chess.com account on Admin', () => {
     fireEvent.change(input, { target: { value: '  Owner_Name-1  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save Username' }))
 
-    expect(await screen.findByText('Saved. Get Chess.com Games on Games now uses Owner_Name-1.'))
+    expect(await screen.findByText('Saved. Get Chess.com Games now uses Owner_Name-1.'))
       .toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ username: 'Owner_Name-1' })
 

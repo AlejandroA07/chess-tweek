@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import styles from './GamesLibrary.module.css'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { GameCatalogFilters } from './GameCatalogFilters'
-import { GameRetrievalPanel } from './GameRetrievalPanel'
-import type { RetrievalSite } from './gameRetrieval'
+import { gameCountText, gameList, type GameListKey } from './gameLists'
 import {
   CatalogRequestError,
-  EMPTY_CATALOG_FILTERS,
   activeFilterCount,
   CATALOG_PAGE_SIZE,
   requestCatalog,
@@ -39,14 +37,15 @@ type GameSelection =
 
 const emptySelection = (): GameSelection => ({ kind: 'explicit', ids: new Set() })
 
+/** One Games list: all stored games, one site's, or the analyzed ones. */
 export function GamesLibrary({
+  list: listKey,
   accountId,
-  accountUsername,
   connectionState,
   onSessionFailure,
 }: {
+  list: GameListKey
   accountId: string | null
-  accountUsername: string | null
   connectionState: ConnectionState
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
@@ -54,8 +53,9 @@ export function GamesLibrary({
   const [refreshKey, setRefreshKey] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [olderError, setOlderError] = useState(false)
-  const [retrievalSite, setRetrievalSite] = useState<RetrievalSite | null>(null)
-  const [filters, setFilters] = useState<CatalogFilters>(EMPTY_CATALOG_FILTERS)
+  const list = gameList(listKey)
+  const baseline = list.baseline
+  const [filters, setFilters] = useState<CatalogFilters>(baseline)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selection, setSelection] = useState<GameSelection>(emptySelection)
   const [selectionLoading, setSelectionLoading] = useState(false)
@@ -66,9 +66,6 @@ export function GamesLibrary({
   const libraryRef = useRef<HTMLElement | null>(null)
   const countRef = useRef<HTMLParagraphElement | null>(null)
   const focusTarget = useRef<'library' | 'count' | null>(null)
-  const lichessTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const chessComTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const retrievalTriggers: RetrievalTriggers = { lichess: lichessTriggerRef, chesscom: chessComTriggerRef }
   const lastAnalysisRequest = useRef<{
     gameKey: string
     perspective: AnalysisPerspective
@@ -186,34 +183,6 @@ export function GamesLibrary({
     return last !== null && last.gameKey === gameKey(jobGame(job)) ? last.opponentName : null
   }
 
-  const closeRetrieval = () => {
-    const site = retrievalSite
-    setRetrievalSite(null)
-    if (site !== null) retrievalTriggers[site].current?.focus()
-  }
-
-  const retrievalPanel = retrievalSite !== null && accountUsername !== null
-    ? (
-        <GameRetrievalPanel
-          key={retrievalSite}
-          site={retrievalSite}
-          lichessUsername={accountUsername}
-          onClose={closeRetrieval}
-          onComplete={() => {
-            selectionRequest.current?.abort()
-            setSelection(emptySelection())
-            setSelectionLoading(false)
-            setSelectionError(false)
-            setSelectionEmpty(false)
-            setRefreshKey((key) => key + 1)
-          }}
-          onSessionFailure={onSessionFailure}
-        />
-      )
-    : null
-
-  const connectedView = (content: ReactNode) => <>{content}{retrievalPanel}</>
-
   const selectedCount = selection.kind === 'explicit'
     ? selection.ids.size
     : selection.total - selection.excludedIds.size
@@ -253,7 +222,8 @@ export function GamesLibrary({
 
   // The selection tools appear once a game is selected or a filter narrows the games, and stay
   // while a selection request runs or reports its outcome.
-  const selectionToolsShown = selectedCount > 0 || hasNarrowingFilters(filters)
+  const narrowed = hasNarrowingFilters(filters, baseline)
+  const selectionToolsShown = selectedCount > 0 || narrowed
     || selectionLoading || selectionError || selectionEmpty
 
   // Every view of the library renders the same filters and selection tools, so neither flickers
@@ -261,10 +231,11 @@ export function GamesLibrary({
   const filterControls = () => (
     <GameCatalogFilters
       filters={filters}
+      baseline={baseline}
       open={filtersOpen}
       onOpenChange={setFiltersOpen}
       onChange={changeFilters}
-      onClear={() => changeFilters(EMPTY_CATALOG_FILTERS)}
+      onClear={() => changeFilters(baseline)}
     >
       {selectionToolsShown ? (
         <section className={styles.selectionActions} aria-label="Game selection">
@@ -482,9 +453,8 @@ export function GamesLibrary({
   }
 
   if (catalog.kind === 'loading') {
-    return connectedView(
+    return (
       <section ref={libraryRef} className={styles.library} aria-live="polite" tabIndex={-1}>
-        <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
         {filterControls()}
         <div className={styles.loadingGrid} aria-label="Loading stored games">
           {[0, 1, 2].map((card) => (
@@ -503,9 +473,8 @@ export function GamesLibrary({
   }
 
   if (catalog.kind === 'error') {
-    return connectedView(
+    return (
       <section ref={libraryRef} className={styles.library} aria-live="polite" tabIndex={-1}>
-        <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
         {filterControls()}
         <div className={styles.message} role="alert">
           <h3>Stored games could not be loaded</h3>
@@ -525,33 +494,25 @@ export function GamesLibrary({
   }
 
   if (catalog.games.length === 0) {
-    if (hasNarrowingFilters(filters)) {
-      return connectedView(
+    if (narrowed) {
+      return (
         <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-          <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
-          {filterControls()}
+            {filterControls()}
           <div className={styles.message}>
             <h3>No games match these filters</h3>
-            <p>Clear filters to return to your complete stored library.</p>
-            <button type="button" onClick={() => changeFilters(EMPTY_CATALOG_FILTERS)}>
+            <p>Clear filters to see all your {list.noun} again.</p>
+            <button type="button" onClick={() => changeFilters(baseline)}>
               Clear filters
             </button>
           </div>
-        </section>,
+        </section>
       )
     }
-    return connectedView(
-      <EmptyCatalog
-        libraryRef={libraryRef}
-        onGetGames={setRetrievalSite}
-        triggers={retrievalTriggers}
-      />,
-    )
+    return <EmptyCatalog libraryRef={libraryRef} noun={list.noun} />
   }
 
-  return connectedView(
+  return (
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-      <LibraryHeading onGetGames={setRetrievalSite} triggers={retrievalTriggers} />
       {filterControls()}
       <GameAnalysisPanel
         job={analysis.job}
@@ -565,7 +526,7 @@ export function GamesLibrary({
         onDismiss={analysis.dismiss}
       />
       <p ref={countRef} className={styles.count} tabIndex={-1}>
-        {catalogCount(catalog.games.length, catalog.total, filters)}
+        {catalogCount(catalog.games.length, catalog.total, narrowed, list.noun)}
       </p>
       {selectedCount > 0 && (
         <aside className={styles.selectionBar} aria-live="polite">
@@ -609,51 +570,19 @@ export function GamesLibrary({
   )
 }
 
-type RetrievalTriggers = Record<RetrievalSite, RefObject<HTMLButtonElement | null>>
-
-function LibraryHeading({
-  onGetGames,
-  triggers,
-}: {
-  onGetGames?: (site: RetrievalSite) => void
-  triggers?: RetrievalTriggers
-}) {
-  return (
-    <header className={styles.heading}>
-      <div>
-        <p className={styles.eyebrow}>Local game library</p>
-        <h2>Stored games</h2>
-        <p>Completed Lichess and Chess.com games are stored locally on this Mac.</p>
-      </div>
-      {onGetGames && (
-        <div className={styles.headingActions}>
-          <button ref={triggers?.lichess} type="button" onClick={() => onGetGames('lichess')}>
-            Get Lichess Games
-          </button>
-          <button ref={triggers?.chesscom} type="button" onClick={() => onGetGames('chesscom')}>
-            Get Chess.com Games
-          </button>
-        </div>
-      )}
-    </header>
-  )
-}
-
 function EmptyCatalog({
   libraryRef,
-  onGetGames,
-  triggers,
+  noun,
 }: {
   libraryRef: RefObject<HTMLElement | null>
-  onGetGames: (site: RetrievalSite) => void
-  triggers: RetrievalTriggers
+  noun: string
 }) {
   return (
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-      <LibraryHeading onGetGames={onGetGames} triggers={triggers} />
       <div className={styles.message}>
-        <h3>No games stored on this Mac</h3>
-        <p>Choose Get Lichess Games or Get Chess.com Games to build your local library.</p>
+        <h3>{gameCountText(0, noun)}</h3>
+        <p>Games are stored on this Mac when you get them from Lichess or Chess.com on Admin.</p>
+        <a href="#/admin">Get games on Admin</a>
       </div>
     </section>
   )
@@ -670,7 +599,6 @@ function ConnectionMessage({
 }) {
   return (
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-      <LibraryHeading />
       <div className={styles.message}>
         <h3>{title}</h3>
         {description && <p>{description}</p>}
@@ -971,16 +899,15 @@ function titleCase(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-function hasNarrowingFilters(filters: CatalogFilters) {
-  return activeFilterCount(filters) > 0
+/** Whether filters narrow the games beyond the list's own condition. */
+function hasNarrowingFilters(filters: CatalogFilters, baseline: CatalogFilters) {
+  return activeFilterCount(filters) > activeFilterCount(baseline)
 }
 
-function catalogCount(loaded: number, total: number, filters: CatalogFilters) {
-  if (hasNarrowingFilters(filters)) {
+function catalogCount(loaded: number, total: number, narrowed: boolean, noun: string) {
+  if (narrowed) {
     if (loaded !== total) return `${loaded} of ${total} matching games loaded`
     return `${total} matching ${total === 1 ? 'game' : 'games'}`
   }
-  return loaded === total
-    ? `${total} stored ${total === 1 ? 'game' : 'games'}`
-    : `${loaded} of ${total} stored games loaded`
+  return loaded === total ? gameCountText(total, noun) : `${loaded} of ${total} ${noun} loaded`
 }

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import styles from './App.module.css'
 import { AdminChessCom } from './AdminChessCom'
 import { AdminEngine } from './AdminEngine'
+import { AdminGames } from './AdminGames'
 import { AdminPuzzleCorpus } from './AdminPuzzleCorpus'
 import { DashboardChessComRatings, DashboardRatingContext } from './DashboardRatingContext'
 import { GameReview } from './GameReview'
 import { gameKey, parseGameKey } from './gameRef'
+import { GamesDashboard } from './GamesDashboard'
 import { GamesLibrary } from './GamesLibrary'
+import { GAME_LISTS, GAMES_HOME, gameList, gameListRoute } from './gameLists'
 import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel } from './SavedPlaythroughs'
 import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { OpeningStudy } from './OpeningStudy'
@@ -124,6 +127,12 @@ const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['ki
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided', 'position'] },
   { label: 'Puzzle Loop', href: PUZZLE_LOOP, kinds: ['loop'] },
   { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
+]
+
+/** The Games sub-menu: the Games Dashboard, then each games list. */
+const GAMES_SECTIONS: { label: string; href: string }[] = [
+  { label: 'Dashboard', href: GAMES_HOME },
+  ...GAME_LISTS.map((list) => ({ label: list.title, href: list.href })),
 ]
 
 export function App() {
@@ -247,14 +256,25 @@ export function App() {
       current: route.href === '#/training' &&
         (thinkingView === null ? kinds.length === 0 : kinds.includes(thinkingView.kind)),
     })),
+    '#/games': GAMES_SECTIONS.map((section) => ({
+      ...section,
+      current: reviewGame === null && section.href === (currentHash || GAMES_HOME),
+    })),
     '#/puzzles': PUZZLE_SECTIONS.map((section) => ({
       ...section,
       current: puzzleView !== null && section.href === currentHash,
     })),
   }
 
+  const gameListView = gameListRoute(currentHash)
+  const gamesHome = route.href === '#/games' && reviewGame === null && gameListView === null
   // Dashboards centre their title and cards in the window.
-  const centeredPage = thinkingView?.kind === 'home'
+  const centeredPage = thinkingView?.kind === 'home' || gamesHome
+  const pageTitle = reviewGame !== null ? 'Game Review'
+    : thinkingView?.kind === 'home' ? 'Training Dashboard'
+      : gamesHome ? 'Games Dashboard'
+        : gameListView !== null ? gameList(gameListView).title
+          : route.label
 
   return (
     <div className={styles.shell}>
@@ -378,14 +398,14 @@ export function App() {
 
       <div className={styles.mainFrame}>
         <div className={styles.pageTitle} data-centered={centeredPage}>
-          <h1>{reviewGame !== null ? 'Game Review' : thinkingView?.kind === 'home' ? 'Training Dashboard' : route.label}</h1>
+          <h1>{pageTitle}</h1>
         </div>
 
         <main className={styles.workspace}>
           <div
             className={styles.workspaceStack}
             data-centered={centeredPage}
-            data-wide={reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null}
+            data-wide={centeredPage || reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
@@ -469,11 +489,19 @@ export function App() {
                 explore={explorerView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
+            ) : gameListView !== null || reviewGame !== null ? (
+              // A Game Review whose session ended shows the library's connection prompt.
+              <GamesLibrary
+                key={gameListView ?? 'all'}
+                list={gameListView ?? 'all'}
+                accountId={session.kind === 'connected' ? session.account.id : null}
+                connectionState={session.kind}
+                onSessionFailure={handleCatalogSessionFailure}
+              />
             ) : route.href === '#/games' ? (
               <>
-                <GamesLibrary
-                  accountId={session.kind === 'connected' ? session.account.id : null}
-                  accountUsername={session.kind === 'connected' ? session.account.username : null}
+                <GamesDashboard
+                  key={session.kind === 'connected' ? session.account.id : session.kind}
                   connectionState={session.kind}
                   onSessionFailure={handleCatalogSessionFailure}
                 />
@@ -484,6 +512,10 @@ export function App() {
               </>
             ) : route.href === '#/admin' && session.kind === 'connected' ? (
               <>
+                <AdminGames
+                  lichessUsername={session.account.username}
+                  onSessionFailure={handleCatalogSessionFailure}
+                />
                 <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
                 <AdminEngine onSessionFailure={handleCatalogSessionFailure} />
                 <AdminPuzzleCorpus onSessionFailure={handleCatalogSessionFailure} />
@@ -657,7 +689,9 @@ function readCallbackNotice(): CallbackNotice | null {
 
 function currentRoute() {
   const hash = window.location.hash || '#/dashboard'
-  if (currentReviewGame() !== null) return navigation.find((item) => item.href === '#/games') ?? navigation[0]
+  if (currentReviewGame() !== null || gameListRoute(hash) !== null) {
+    return navigation.find((item) => item.href === '#/games') ?? navigation[0]
+  }
   if (currentTrainingLesson() !== null || currentThinkingRoute() !== null || hash === '#/training') {
     return navigation.find((item) => item.href === '#/training') ?? navigation[0]
   }

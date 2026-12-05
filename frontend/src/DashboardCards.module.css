@@ -1,0 +1,80 @@
+/* A dashboard: two cards across and two below (one column on narrow windows), as tall as their
+   content. Padding, spacing, and type grow with the window, so the cards fill a large display
+   without stretching into empty space. Each card spans four shared rows (title, description,
+   status, action), so the cards in a row are the same height and their parts line up. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(var(--space-3), 1.5vw, var(--space-5));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  gap: clamp(var(--space-2), 1vw, var(--space-3));
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.125rem, 1.4vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.33;
+}
+
+.card p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: clamp(0.875rem, 0.9vw, 1rem);
+  line-height: 1.5;
+}
+
+/* The status line, set apart from the description by a thin rule. */
+.card .status {
+  padding-top: clamp(var(--space-2), 1vw, var(--space-3));
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card a {
+  width: 100%;
+  min-height: clamp(2.75rem, 3vw, 3.25rem);
+  display: inline-flex;
+  align-self: end;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  color: var(--color-surface);
+  background: var(--color-primary);
+  font-size: clamp(0.875rem, 0.9vw, 1rem);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.card a:hover {
+  background: var(--color-primary-hover);
+}
+
+.card a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

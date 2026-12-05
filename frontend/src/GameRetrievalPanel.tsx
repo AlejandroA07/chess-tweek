@@ -136,7 +136,7 @@ export function GameRetrievalPanel({
         <div className={styles.account} role="status">
           <p>No chess.com username is saved for this account yet.</p>
           <p>
-            <a ref={adminLink} href="#/admin">Add your chess.com username on Admin</a>, then come back
+            <a ref={adminLink} href="#/admin" onClick={onClose}>Add your chess.com username on Admin</a>, then come back
             to get games.
           </p>
         </div>

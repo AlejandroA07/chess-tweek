@@ -124,6 +124,12 @@ export async function requestEligibleSelectionTotal(
   return page.total
 }
 
+/** How many stored games match the filters, without loading a page of them. */
+export async function requestCatalogTotal(signal: AbortSignal, filters: CatalogFilters): Promise<number> {
+  const page = await requestCatalogPage(0, 1, signal, filters)
+  return page.total
+}
+
 async function requestCatalogPage(
   offset: number,
   limit: number,

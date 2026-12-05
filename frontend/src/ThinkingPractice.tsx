@@ -3,7 +3,8 @@ import { InteractiveChessBoard } from './ChessBoard'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
-import { useDashboardStatus, type CardStatus, type DashboardStatus } from './trainingDashboardStatus'
+import { DashboardCards } from './DashboardCards'
+import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import {
   HELP_LABELS,
   HELP_ORDER,
@@ -246,28 +247,15 @@ function PracticeHome({
 }) {
   const status = useDashboardStatus({ connectionState, catalog, progress, practiceState, onSessionFailure })
   return (
-    <div className={styles.page}>
-      <ul className={styles.dashboardGrid} aria-label="Training destinations">
-        {DASHBOARD_CARDS.map((card) => (
-          <li key={card.href} className={styles.dashboardCard}>
-            <h3>{card.title}</h3>
-            <p>{card.detail}</p>
-            <p className={styles.dashboardStatus} aria-live="polite">
-              {statusText(status?.[card.status] ?? null)}
-            </p>
-            <a className={styles.primaryLink} href={card.href} aria-label={`Open ${card.title}`}>Open</a>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <DashboardCards
+      label="Training destinations"
+      disconnectedText="Connect Lichess to see your progress"
+      cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
+        ...card,
+        status: status === null ? null : status[key],
+      }))}
+    />
   )
-}
-
-function statusText(status: CardStatus | null) {
-  if (status === null) return 'Connect Lichess to see your progress'
-  if (status.kind === 'loading') return 'Loading progress…'
-  if (status.kind === 'failed') return 'Progress could not be loaded'
-  return status.text
 }
 
 function GuidedOverview({

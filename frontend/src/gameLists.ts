@@ -1,0 +1,68 @@
+import { EMPTY_CATALOG_FILTERS, type CatalogFilters } from './gameCatalog'
+
+export type GameListKey = 'all' | 'lichess' | 'chesscom' | 'analyzed'
+
+export type GameList = {
+  key: GameListKey
+  title: string
+  href: string
+  /** One sentence for the Games Dashboard card. */
+  detail: string
+  /** The list's own condition: its filters start here and cannot leave it. */
+  baseline: CatalogFilters
+  /** The games' name in counts, for example "Lichess games". */
+  noun: string
+}
+
+export const GAMES_HOME = '#/games'
+
+/** The Games lists, in the dashboard's and the sub-menu's order. */
+export const GAME_LISTS: GameList[] = [
+  {
+    key: 'all',
+    title: 'All Games',
+    href: '#/games/all',
+    detail: 'Every stored game from Lichess and Chess.com, newest first, with filters, favorites, and analysis.',
+    baseline: EMPTY_CATALOG_FILTERS,
+    noun: 'stored games',
+  },
+  {
+    key: 'lichess',
+    title: 'Lichess Games',
+    href: '#/games/lichess',
+    detail: 'Only your Lichess games, with the same filters, favorites, and analysis.',
+    baseline: { ...EMPTY_CATALOG_FILTERS, source: 'lichess' },
+    noun: 'Lichess games',
+  },
+  {
+    key: 'chesscom',
+    title: 'Chess.com Games',
+    href: '#/games/chesscom',
+    detail: 'Only your Chess.com games, with the same filters, favorites, and analysis.',
+    baseline: { ...EMPTY_CATALOG_FILTERS, source: 'chesscom' },
+    noun: 'Chess.com games',
+  },
+  {
+    key: 'analyzed',
+    title: 'Analyzed Games',
+    href: '#/games/analyzed',
+    detail: 'The games Stockfish has analyzed, with their inaccuracies, mistakes, and blunders.',
+    baseline: { ...EMPTY_CATALOG_FILTERS, analysis: 'analyzed' },
+    noun: 'analyzed games',
+  },
+]
+
+/** The Games list a hash opens, or null for any other route. */
+export function gameListRoute(hash: string): GameListKey | null {
+  return GAME_LISTS.find((list) => list.href === hash)?.key ?? null
+}
+
+export function gameList(key: GameListKey): GameList {
+  return GAME_LISTS.find((list) => list.key === key)!
+}
+
+/** "1 Lichess game", "12 Lichess games", or "No Lichess games yet". */
+export function gameCountText(count: number, noun: string) {
+  if (count === 0) return `No ${noun} yet`
+  return count === 1 ? `1 ${noun.replace(/games$/, 'game')}` : `${count} ${noun}`
+}

@@ -101,7 +101,7 @@ describe('ThinkingPractice', () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(catalog())))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    // The page title, "Dashboard", is the only heading above the cards.
+    // The page title, "Training Dashboard", is the only heading above the cards.
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()

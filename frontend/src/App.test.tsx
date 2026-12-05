@@ -1042,8 +1042,8 @@ describe('App', () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })
     expect(training).toHaveAttribute('aria-current', 'true')
-    // The Training dashboard is titled only "Dashboard".
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Dashboard$/)
+    // The Training dashboard's title names it in full.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Training Dashboard$/)
     // A dashboard centres its title and cards.
     expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveAttribute('data-centered', 'true')
 

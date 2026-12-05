@@ -1123,7 +1123,7 @@ describe('App', () => {
       ['Dashboard', 'No chess activity yet'],
       ['Games', 'Games Dashboard'],
       ['Reports', 'No saved reports yet'],
-      ['Puzzles', 'Connect Lichess to train puzzles'],
+      ['Puzzles', 'Puzzles Dashboard'],
       ['Admin', 'No local controls available yet'],
     ] as const
 
@@ -1166,6 +1166,22 @@ describe('App', () => {
     fireEvent.mouseEnter(item)
     expect(within(screen.getByRole('list', { name: 'Puzzles' })).getByRole('link', { name: 'Themes' }))
       .toHaveAttribute('aria-current', 'page')
+  })
+
+  it('titles and centres the Puzzles Dashboard and names it in full in the sub-menu', () => {
+    window.location.hash = '#/puzzles'
+    render(<App />)
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title).toHaveTextContent(/^Puzzles Dashboard$/)
+    expect(title.parentElement).toHaveAttribute('data-centered', 'true')
+
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Puzzles' }).closest('li')!)
+    const sections = screen.getByRole('list', { name: 'Puzzles' })
+    expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Puzzles Dashboard', 'Themes', 'Openings', 'Pattern ladders', 'Own Puzzles',
+      'Repetition: normal puzzles', 'Repetition: own puzzles',
+    ])
+    expect(within(sections).getByRole('link', { name: 'Puzzles Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('opens a header sub-menu from the keyboard and closes it with Escape', async () => {

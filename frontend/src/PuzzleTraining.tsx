@@ -10,6 +10,7 @@ import {
   type SessionFailure,
 } from './PuzzlePlayer'
 import { PuzzleThemeIcon } from './PuzzleThemeIcon'
+import { PuzzlesDashboard } from './PuzzlesDashboard'
 import { formatCount, LIST_RULES, LIST_SLUGS, ListCard, useLoaded, type LoadState } from './puzzleViews'
 import styles from './PuzzleTraining.module.css'
 import {
@@ -69,7 +70,7 @@ const KIND_LABELS: Record<CategoryKind, string> = {
 
 /** The Puzzles sub-navigation; Planned entries are listed but not linked until they exist. */
 export const PUZZLE_SECTIONS: { label: string; href: string | null }[] = [
-  { label: 'Dashboard', href: '#/puzzles' },
+  { label: 'Puzzles Dashboard', href: '#/puzzles' },
   { label: 'Themes', href: '#/puzzles/themes' },
   { label: 'Openings', href: '#/puzzles/openings' },
   { label: 'Pattern ladders', href: '#/puzzles/ladders' },
@@ -136,6 +137,17 @@ export function PuzzleTraining({
     return () => controller.abort()
   }, [load])
 
+  if (route.kind === 'dashboard') {
+    return (
+      <PuzzlesDashboard
+        connectionState={connectionState}
+        categories={categories}
+        categoriesState={categoriesState}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
+
   if (connectionState !== 'connected') {
     return (
       <section className={styles.statePanel} aria-labelledby="puzzles-connect-title">
@@ -159,7 +171,6 @@ export function PuzzleTraining({
   if (route.kind === 'ladders' || route.kind === 'ladder' || route.kind === 'ladder-play' || route.kind === 'ladder-fast') {
     return <PatternLadders route={route} categories={categories} onSessionFailure={onSessionFailure} />
   }
-  if (route.kind === 'dashboard') return <PuzzleDashboard />
   if (route.kind === 'repetition') return <RepetitionDashboard onSessionFailure={onSessionFailure} />
   if (route.kind === 'mastered') return <MasteredView onSessionFailure={onSessionFailure} />
   if (route.kind === 'themes' || route.kind === 'openings' || route.kind === 'my-openings') {
@@ -180,107 +191,6 @@ export function PuzzleTraining({
       categories={categories}
       onSessionFailure={onSessionFailure}
     />
-  )
-}
-
-function PuzzleDashboard() {
-  return (
-    <div className={styles.page}>
-      <section className={styles.intro} aria-labelledby="puzzles-title">
-        <p className={styles.eyebrow}>Lichess Puzzle database</p>
-        <h2 id="puzzles-title">Puzzle training</h2>
-        <p>
-          Your first completed attempt places a puzzle in a Training List by how you solved it:
-          Wrong Moves, hints, and Solve Time. Lists are saved on this Mac and nothing is sent to Lichess.
-        </p>
-      </section>
-
-      <div className={styles.modules}>
-        <DashboardCard
-          id="random"
-          eyebrow="Random"
-          title="One new puzzle at a time"
-          text="Only puzzles you have not completed before. Your first completed attempt places each one in a Training List."
-          href="#/puzzles/random"
-          action="Start Random"
-        />
-        <DashboardCard
-          id="themes"
-          eyebrow="By Category"
-          title="Themes"
-          text="Forks, pins, mating patterns, endgames, and more, ordered as on Lichess."
-          href="#/puzzles/themes"
-          action="Browse themes"
-        />
-        <DashboardCard
-          id="openings"
-          eyebrow="By Category"
-          title="Openings"
-          text="Every opening family with all of its variations, by popularity or alphabetically."
-          href="#/puzzles/openings"
-          action="Browse openings"
-        />
-        <DashboardCard
-          id="ladders"
-          eyebrow="Pattern ladders"
-          title="One pattern, easiest first"
-          text="Choose a mate or tactic and a rating package, then climb from its lowest rating to its highest. Your place is saved."
-          href="#/puzzles/ladders"
-          action="Open Pattern ladders"
-        />
-        <DashboardCard
-          id="repetition"
-          eyebrow="Repetition"
-          title="Practice your Training Lists"
-          text="Repeat Hard to Solve, Wrong Moves, Worth Repeating, and Retiring puzzles until they are Mastered."
-          href="#/puzzles/repetition"
-          action="Open Repetition"
-        />
-        <DashboardCard
-          id="own"
-          eyebrow="Own Puzzles"
-          title="Puzzles from your games"
-          text="Your own inaccuracies, mistakes, and blunders from My Moves analysis, kept apart from the Lichess library."
-          href="#/puzzles/own"
-          action="Open Own Puzzles"
-          secondary={{ href: '#/puzzles/own/new', label: 'New Own Puzzles' }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function DashboardCard({
-  id,
-  eyebrow,
-  title,
-  text,
-  href,
-  action,
-  secondary,
-}: {
-  id: string
-  eyebrow: string
-  title: string
-  text: string
-  href?: string
-  action?: string
-  /** A shortcut beside the main action, such as New Own Puzzles. */
-  secondary?: { href: string; label: string }
-}) {
-  const planned = href === undefined
-  return (
-    <section className={styles.module} aria-labelledby={`${id}-title`} data-status={planned ? 'planned' : 'available'}>
-      <p className={styles.eyebrow}>{eyebrow}</p>
-      <h3 id={`${id}-title`}>{title}</h3>
-      <p>{text}</p>
-      {planned ? <strong>Planned</strong> : (
-        <div className={styles.actions}>
-          <a className={styles.primaryLink} href={href}>{action}</a>
-          {secondary && <a className={styles.secondaryButton} href={secondary.href}>{secondary.label}</a>}
-        </div>
-      )}
-    </section>
   )
 }
 

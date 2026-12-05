@@ -186,18 +186,18 @@
   color: var(--color-text-muted);
 }
 
-/* Training dashboard: compact cards of one size, in pairs that fill the width, each a title, one
-   line, and the same action. */
+/* Training dashboard: cards as tall as their content, four across on wide windows, two on medium,
+   one on narrow. Each card spans three shared rows (title, description, action), so the cards in a
+   row are the same height and their parts line up. */
 .dashboardGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Each card spans three shared rows, so titles, lines, and actions align across a row. */
 .dashboardCard {
   display: grid;
   grid-row: span 3;
@@ -629,7 +629,8 @@
 }
 
 @media (max-width: 1100px) {
-  .routine {
+  .routine,
+  .dashboardGrid {
     grid-template-columns: 1fr 1fr;
   }
 }

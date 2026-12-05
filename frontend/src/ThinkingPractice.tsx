@@ -194,10 +194,26 @@ function modeName(route: ThinkingRoute) {
 
 /** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
 const DASHBOARD_CARDS: { title: string; detail: string; href: string }[] = [
-  { title: 'Guided Game', detail: 'An untimed game against Stockfish, move by move.', href: GUIDED_GAME },
-  { title: 'Guided Reasoning', detail: 'Worked examples, then the routine with less help.', href: GUIDED },
-  { title: 'Puzzle Loop', detail: 'The routine on your mistakes, games, and puzzles.', href: PUZZLE_LOOP },
-  { title: 'Grandmaster Thinking Method', detail: 'The guided course, lesson by lesson.', href: '#/training' },
+  {
+    title: 'Guided Game',
+    detail: 'An untimed game against Stockfish at a rating you choose, with the routine before each of your moves and a review you can keep or retry.',
+    href: GUIDED_GAME,
+  },
+  {
+    title: 'Guided Reasoning',
+    detail: 'Worked examples, then predicting a move with your reasoning, then the whole routine on a new position, with less help each time.',
+    href: GUIDED,
+  },
+  {
+    title: 'Puzzle Loop',
+    detail: 'The same routine applied again and again to your own mistakes, ordinary moves from your games, and library puzzles, without knowing which kind comes next.',
+    href: PUZZLE_LOOP,
+  },
+  {
+    title: 'Grandmaster Thinking Method',
+    detail: 'The guided course: short lessons on the move routine, each with board exercises and hints, in your own order and at your own pace.',
+    href: '#/training',
+  },
 ]
 
 function PracticeHome() {

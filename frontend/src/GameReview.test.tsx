@@ -52,6 +52,7 @@ function card(analyzed: { my: boolean; opponent: boolean }, overrides: Record<st
     variant: 'standard',
     timeControl: { initialSeconds: 600, incrementSeconds: 0, daysPerTurn: null, label: '10+0' },
     opening: { eco: 'C23', name: "Bishop's Opening" },
+    moves: 34,
     analysis: {
       eligible: true,
       status: analyzed.my || analyzed.opponent ? 'analyzed' : 'not_analyzed',

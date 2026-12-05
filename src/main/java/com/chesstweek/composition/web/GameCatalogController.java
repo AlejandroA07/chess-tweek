@@ -89,7 +89,7 @@ public final class GameCatalogController {
                         "racingKings",
                         "threeCheck",
                         "fromPosition")
-                || !allowed(analysis, "", "eligible", "catalog_only")
+                || !allowed(analysis, "", "eligible", "catalog_only", "analyzed", "not_analyzed")
                 || !allowed(sort, "newest", "oldest")
                 || !allowed(source, "", "lichess", "chesscom")) {
             return ResponseEntity.badRequest()
@@ -176,6 +176,8 @@ public final class GameCatalogController {
         return switch (value) {
             case "eligible" -> GameCatalogQuery.AnalysisState.ELIGIBLE;
             case "catalog_only" -> GameCatalogQuery.AnalysisState.CATALOG_ONLY;
+            case "analyzed" -> GameCatalogQuery.AnalysisState.ANALYZED;
+            case "not_analyzed" -> GameCatalogQuery.AnalysisState.NOT_ANALYZED;
             default -> null;
         };
     }
@@ -233,7 +235,15 @@ public final class GameCatalogController {
                 game.variant().value(),
                 timeControl(game.timeControl()),
                 opening(game.opening()),
+                moveCount(game.movesSan()),
                 analysis(game, summary));
+    }
+
+    /** Full moves played: a game of 2n - 1 or 2n half-moves has n moves. */
+    static int moveCount(String movesSan) {
+        String trimmed = movesSan.strip();
+        int plies = trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
+        return (plies + 1) / 2;
     }
 
     private static AnalysisResponse analysis(
@@ -331,6 +341,7 @@ public final class GameCatalogController {
             String variant,
             TimeControlResponse timeControl,
             OpeningResponse opening,
+            int moves,
             AnalysisResponse analysis) {}
 
     public record OpponentResponse(

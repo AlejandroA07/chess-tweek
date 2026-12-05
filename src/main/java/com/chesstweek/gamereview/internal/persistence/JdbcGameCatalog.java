@@ -89,6 +89,12 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
             FROM game_review_game
             WHERE account_id = :accountId
             """;
+    /** Any stored analysis of a catalog row's game, for its own account. */
+    private static final String ANALYSIS_OF_GAME = """
+            SELECT 1 FROM game_review_analysis_version v
+            WHERE v.account_id = game_review_game.account_id
+              AND v.source = game_review_game.source
+              AND v.game_id = game_review_game.game_id""";
     private static final String COUNT_BY_ACCOUNT = """
             SELECT COUNT(*)
             FROM game_review_game
@@ -263,7 +269,12 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
             filters.append(" AND analysis_eligible = :analysisEligible");
             parameters.addValue(
                     "analysisEligible",
-                    query.analysisState() == GameCatalogQuery.AnalysisState.ELIGIBLE ? 1 : 0);
+                    query.analysisState() == GameCatalogQuery.AnalysisState.CATALOG_ONLY ? 0 : 1);
+            switch (query.analysisState()) {
+                case ANALYZED -> filters.append(" AND EXISTS (" + ANALYSIS_OF_GAME + ")");
+                case NOT_ANALYZED -> filters.append(" AND NOT EXISTS (" + ANALYSIS_OF_GAME + ")");
+                case ELIGIBLE, CATALOG_ONLY -> { }
+            }
         }
         String order = query.sort() == GameCatalogQuery.Sort.OLDEST
                 ? OLDEST_FIRST

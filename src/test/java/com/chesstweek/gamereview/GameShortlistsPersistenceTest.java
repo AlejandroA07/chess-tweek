@@ -104,6 +104,38 @@ class GameShortlistsPersistenceTest {
         }
     }
 
+    @Test
+    void theCatalogFiltersTheAccountsAnalyzedAndNotYetAnalyzedGames() {
+        try (var application = start(directory.resolve("runtime/chess-tweek.db"))) {
+            GameCatalog catalog = application.getBean(GameCatalog.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            store(application, OWNER, "game0001", "game0002", "game0003");
+            store(application, OTHER, "game0003");
+            long profile = application.getBean(EngineProfileStore.class).save(new EngineProfile(
+                    0, "Stockfish 19", 2, 256, 3, 6, 1_000_000, 1_180_000, 750, 3_000,
+                    880_000, 3_540_000, RETRIEVED)).id();
+            // Game 1 has the owner's moves analyzed and game 2 only the opponent's; game 3 is
+            // analyzed for the other account only, so it is not analyzed for the owner.
+            analysis(jdbc, OWNER, "game0001", "owner", profile, 1_000);
+            analysis(jdbc, OWNER, "game0002", "opponent", profile, 2_000);
+            analysis(jdbc, OTHER, "game0003", "owner", profile, 3_000);
+
+            assertThat(refs(catalog.games(OWNER, analysisQuery(GameCatalogQuery.AnalysisState.ANALYZED)).games()))
+                    .containsExactlyInAnyOrder("game0001", "game0002");
+            assertThat(refs(catalog.games(OWNER, analysisQuery(GameCatalogQuery.AnalysisState.NOT_ANALYZED)).games()))
+                    .containsExactly("game0003");
+            assertThat(catalog.games(OWNER, analysisQuery(GameCatalogQuery.AnalysisState.NOT_ANALYZED)).total())
+                    .isEqualTo(1);
+            assertThat(refs(catalog.games(OTHER, analysisQuery(GameCatalogQuery.AnalysisState.ANALYZED)).games()))
+                    .containsExactly("game0003");
+        }
+    }
+
+    private static GameCatalogQuery analysisQuery(GameCatalogQuery.AnalysisState state) {
+        return new GameCatalogQuery(
+                0, 50, null, null, null, null, null, null, null, null, state, GameCatalogQuery.Sort.NEWEST);
+    }
+
     private static void analysis(JdbcTemplate jdbc, String account, String gameId, String side, long profile, long at) {
         jdbc.update("""
                 INSERT INTO game_review_analysis_version (

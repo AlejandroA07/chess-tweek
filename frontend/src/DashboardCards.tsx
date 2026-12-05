@@ -33,18 +33,21 @@ export function DashboardCards({
   label,
   cards,
   disconnectedText,
+  columns,
 }: {
   label: string
   cards: DashboardCard[]
   /** The status line while the Lichess connection is missing. */
   disconnectedText: string
+  /** Two across whatever the number of cards, when the cards share the row with something else. */
+  columns?: 2
 }) {
   return (
     // Three across when the cards come in threes, or leave two for a centred last row; otherwise two.
     <ul
       className={styles.grid}
       aria-label={label}
-      data-columns={cards.length % 3 === 0 || (cards.length > 2 && cards.length % 3 === 2) ? 3 : 2}
+      data-columns={columns ?? (cards.length % 3 === 0 || (cards.length > 2 && cards.length % 3 === 2) ? 3 : 2)}
     >
       {cards.map((card) => (
         <li key={card.href} className={styles.card}>

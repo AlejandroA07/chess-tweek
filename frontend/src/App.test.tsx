@@ -66,7 +66,7 @@ describe('App', () => {
       ])
   })
 
-  it('shows a centred Dashboard with a card for every destination but Dashboard and Admin', async () => {
+  it('shows the summary card and a card for every destination but Dashboard and Admin', async () => {
     render(<App />)
     const title = screen.getByRole('heading', { level: 1, name: 'Dashboard' })
     expect(title.parentElement).toHaveAttribute('data-centered', 'true')
@@ -81,10 +81,12 @@ describe('App', () => {
         ['Open Puzzles', '#/puzzles'],
         ['Open Openings', '#/openings'],
       ])
-    // Five cards: a row of three, then a centred row of two.
-    expect(cards).toHaveAttribute('data-columns', '3')
+    // Beside the summary card, two across with the fifth card centred.
+    expect(cards).toHaveAttribute('data-columns', '2')
     expect(within(cards).getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
-    expect(screen.queryByRole('region', { name: 'Ratings' })).not.toBeInTheDocument()
+    const summary = screen.getByRole('region', { name: 'Summary' })
+    expect(within(summary).getByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
+    expect(within(summary).getByText('Connect Lichess to see your ratings')).toBeInTheDocument()
   })
 
   it('opens the standalone course from the Training sub-menu', async () => {
@@ -1430,7 +1432,7 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'ChessOwner' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     // Only the Rapid rating of each site, each in its own box.
-    const lichess = await screen.findByRole('article', { name: 'Lichess Rapid rating' })
+    const lichess = await screen.findByRole('group', { name: 'Lichess Rapid rating' })
     expect(lichess).toHaveTextContent('LichessRapid1,902')
     expect(screen.queryByText('1,801')).not.toBeInTheDocument()
     expect(screen.queryByText('1,765')).not.toBeInTheDocument()

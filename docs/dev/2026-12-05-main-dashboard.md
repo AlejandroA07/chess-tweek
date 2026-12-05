@@ -1,56 +1,75 @@
 # Main Dashboard
 
-Owner request, 2026-12-05: on Dashboard, a card for every navigation item except Admin, and very simple ratings: Lichess with its Rapid rating, and beside it Chess.com with only its Rapid rating, each in a small box.
+Owner requests, 2026-12-05:
+1. On Dashboard, a card for every navigation item except Admin, with very simple ratings: the Lichess and Chess.com Rapid ratings, each in a small box.
+2. After seeing that, a tall card on the left, almost the window's height, holding the information, with the other cards beside it. The card leads with one smaller "Ratings" box holding both Rapid ratings side by side, and under it numbers such as the puzzles in the library.
 
 ## Layout
 
-`#/dashboard` is titled "Dashboard" and centred like the other dashboards.
+`#/dashboard` is titled "Dashboard" and centred:
 
-- **Connected:** the "Lichess · Connected as {name}" line (now centred), then `DashboardRatings`, then `MainDashboard`.
-- **Disconnected:** the connection panel, then `MainDashboard` with "Connect Lichess to see your progress" on each card.
+- **Connected:** the "Lichess · Connected as {name}" line comes first, centred.
+- **Disconnected:** the connection panel comes first.
 
-The old empty state ("No chess activity yet") no longer shows on Dashboard.
+Then `.dashboardLayout` places `DashboardSummary` on the left (17–24rem wide, at least `100dvh − 13rem` tall) and `MainDashboard` on the right. Below 1100px they stack, the summary first, with no minimum height. The old empty state ("No chess activity yet") no longer shows on Dashboard.
 
-## Ratings
+## Summary card
 
-`DashboardRatings` shows two small boxes side by side:
+`DashboardSummary` starts with one "Ratings" box holding both Rapid ratings:
 
-- **Lichess:** the Rapid rating from the session account.
-- **Chess.com:** the latest Rapid point from `GET /api/dashboard/rating-context?source=chesscom`, which is built from the stored Chess.com games. It shows "Loading…" while loading, "Could not be loaded" on failure, and "Not rated" without a rating.
+- **Lichess:** from the session account.
+- **Chess.com:** the latest Rapid point from `GET /api/dashboard/rating-context?source=chesscom`, which is built from the stored Chess.com games.
 
-A lost session is reported. The four Lichess speed cards, the four Chess.com speed cards, the "Open Games" links, and `DashboardRatingContext` are removed.
+Each rating is "Not rated" without a value. While disconnected, the box says "Connect Lichess to see your ratings" and nothing is requested.
 
-## Cards
+Under the box, the stored numbers, one row each:
 
-`MainDashboard` shows Training, Games, Reports, Puzzles, and Openings, in navigation order. It reuses the shared `DashboardCards` and the existing wording helpers.
+| Row | Source |
+|---|---|
+| Puzzles in the library | `requestCorpusStatus` → `stored.recordCount` ("Not imported yet" without a snapshot) |
+| Games stored | two `requestCatalogTotal` calls, by source: "120 (80 Lichess, 40 Chess.com)" |
+| Games analyzed | `requestCatalogTotal` with `analysis: 'analyzed'` |
+| Own Puzzles | `loadOverview` → `groups.total` (every kept Own Puzzle) |
+
+Each row loads on its own: "Loading…", then the value or "Could not be loaded". A lost session from any request is reported.
+
+Removed:
+- the four Lichess speed cards;
+- the four Chess.com speed cards;
+- the "Open Games" links;
+- `DashboardRatingContext`;
+- the separate rating boxes of the first version.
+
+## Destination cards
+
+`MainDashboard` shows Training, Games, Reports, Puzzles, and Openings in navigation order. It uses the shared `DashboardCards` with `columns={2}`, so the cards sit two across beside the summary, with the fifth centred.
 
 | Card | Opens | Source | Status line |
 |---|---|---|---|
 | Training | `#/training/thinking` (Training Dashboard) | `loadProgress` | "3 of 12 lessons completed" |
-| Games | `#/games` | `requestCatalogTotal` with no filter | "120 stored games" (`gameCountText`) |
+| Games | `#/games` | `requestCatalogTotal` with no filter | "120 stored games" |
 | Reports | `#/reports` | none (no reports exist yet) | "No reports yet" |
-| Puzzles | `#/puzzles` | `loadListCounts`, all lists | "1,213 puzzles completed" (`completedText`) |
-| Openings | `#/openings` | `fetchNoteIndex` | "12 positions with notes in 2 openings" (`notesText`) |
+| Puzzles | `#/puzzles` | `loadListCounts`, all lists | "1,213 puzzles completed" |
+| Openings | `#/openings` | `fetchNoteIndex` | "12 positions with notes in 2 openings" |
 
-The Grandmaster Thinking Method shortcut is gone from Dashboard. The course stays in the Training sub-menu and on the Training Dashboard. `TrainingShortcut` keeps only `TrainingShortcutCard`, which the course page uses.
+The Grandmaster Thinking Method shortcut is gone from Dashboard; the course stays in the Training sub-menu and on the Training Dashboard. `TrainingShortcut` keeps only `TrainingShortcutCard`, which the course page uses.
 
 ## Shared cards
 
-`DashboardCards` now builds each column from two grid tracks, so a short last row sits centred:
+`DashboardCards` builds each column from two grid tracks, so a short last row sits centred:
 
-- **Five cards** (`data-columns` 3, for any count leaving two in the last row of three): a row of three, then two centred.
-- **Below 1100px:** two across, with a lone last card centred, which also applies to the Openings Dashboard's third card.
-- **Narrow windows:** one column.
+- **Three across:** five cards fill a row of three, then two centred.
+- **Two across:** a lone last card is centred. This also applies below 1100px, for example to the Openings Dashboard's third card.
 
-The centring rules are scoped by window width, so the narrow one-column layout never inherits them.
+The centring rules are scoped by window width, so the narrow one-column layout never inherits them. The new optional `columns={2}` keeps two across whatever the number of cards.
 
-## Review fix found in the browser
+## Fix found in the browser
 
-The ratings and the cards were siblings keyed by the same account id. React warned about the duplicate key and left the rating boxes on screen after the session was lost. The ratings now use `{id}:ratings`. The connected App test fails on a duplicate-key warning; it was confirmed to fail without the fix and pass with it.
+In the first version, the ratings and the cards were siblings keyed by the same account id. React warned about the duplicate key and left the ratings on screen after the session was lost. Sibling keys are now distinct (`{id}:summary`). The connected App test fails on a duplicate-key warning; it was confirmed to fail without the fix and pass with it.
 
 ## Checks
 
 | Check | Result |
 |---|---|
-| Tests | Pass: Rapid only for both sites, Not rated, Chess.com failure, and a lost session; each card's status line, no requests while disconnected, and one failed card; the App's centred Dashboard with five cards three across, card links, and the course reached through the Training sub-menu. |
-| Browser | Checked at 1440px. Disconnected: three cards, then two centred. Connected, with a stubbed session in the test browser only: the two rating boxes centred above the cards. |
+| Tests | Pass: Rapid only in one Ratings box; Not rated and Not imported yet; one failed number; a lost session; nothing requested while disconnected; each card's status line; the App's summary and five cards two across, card links, and the course reached through the Training sub-menu. |
+| Browser | With a stubbed connected session in the test browser only, at 1440 and 1920px: the summary card on the left at almost the window's height, the Ratings box with both ratings, the four numbers, and the cards two across with Openings centred. |

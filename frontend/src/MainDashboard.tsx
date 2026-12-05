@@ -15,7 +15,7 @@ const LOADING: CardStatus = { kind: 'loading' }
 
 /**
  * The Dashboard's cards: one per navigation destination except Dashboard and Admin, in the
- * navigation's order. Saved progress needs the Lichess connection, so nothing is requested without it.
+ * navigation's order, two across beside the summary card. Saved progress needs the Lichess connection, so nothing is requested without it.
  */
 export function MainDashboard({
   connectionState,
@@ -58,6 +58,7 @@ export function MainDashboard({
     <DashboardCards
       label="Destinations"
       disconnectedText="Connect Lichess to see your progress"
+      columns={2}
       cards={[
         {
           title: 'Training',

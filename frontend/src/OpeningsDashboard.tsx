@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from './DashboardCards'
 import { ExplorerRequestError, StudyRequestError, fetchNoteIndex, fetchSources, type NoteEntry } from './openingExplorer'
+import { loadRepertoires, REPERTOIRES, RepertoireRequestError, type RepertoireList } from './repertoireApi'
 import type { ConnectionState } from './thinkingPracticeParts'
 
 export const OPENINGS_HOME = '#/openings'
@@ -14,6 +15,7 @@ export const OPENINGS_SECTIONS: { label: string; href: string }[] = [
   { label: 'Explorer', href: EXPLORER },
   { label: 'My Openings', href: MY_OPENINGS },
   { label: 'Studies', href: STUDIES },
+  { label: 'Repertoires', href: REPERTOIRES },
 ]
 
 /** The Openings page of a hash that is not an explorer, study, or playthrough route, or null. */
@@ -42,6 +44,7 @@ export function OpeningsDashboard({
   const connected = connectionState === 'connected'
   const [notes, setNotes] = useState<CardStatus>(LOADING)
   const [studies, setStudies] = useState<CardStatus>(LOADING)
+  const [repertoires, setRepertoires] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
     if (!connected) return
@@ -50,6 +53,7 @@ export function OpeningsDashboard({
       settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
     settle(fetchNoteIndex(controller.signal), setNotes, notesText)
     settle(fetchSources(controller.signal), setStudies, (sources) => studiesText(sources.studies.length, sources.limit))
+    settle(loadRepertoires(controller.signal), setRepertoires, repertoiresText)
     return () => controller.abort()
   }, [connected, onSessionFailure])
 
@@ -76,6 +80,12 @@ export function OpeningsDashboard({
           href: STUDIES,
           status: connectedStatus(connectionState, studies),
         },
+        {
+          title: 'Repertoires',
+          detail: 'Your prepared moves for each opening you play, starting with the London System and the Caro-Kann Defense. See the gaps that club players at your level will test, import and export PGN.',
+          href: REPERTOIRES,
+          status: connectedStatus(connectionState, repertoires),
+        },
       ]}
     />
   )
@@ -83,6 +93,9 @@ export function OpeningsDashboard({
 
 /** A lost or unavailable session from either kind of request, or null for any other failure. */
 function sessionFailure(error: unknown): SessionFailure | null {
+  if (error instanceof RepertoireRequestError) {
+    return error.code === 'not_connected' || error.code === 'session_unavailable' ? error.code : null
+  }
   const failure = error instanceof ExplorerRequestError || error instanceof StudyRequestError ? error.failure : null
   return failure !== null && (failure.kind === 'not_connected' || failure.kind === 'session_unavailable')
     ? failure.kind
@@ -99,4 +112,11 @@ export function notesText(entries: readonly NoteEntry[]) {
 
 export function studiesText(saved: number, limit: number) {
   return saved === 0 ? 'No studies saved yet' : `${saved} of ${limit} studies saved`
+}
+
+export function repertoiresText(list: RepertoireList) {
+  const count = list.repertoires.length
+  if (count === 0) return 'No repertoires yet'
+  const moves = list.repertoires.reduce((sum, repertoire) => sum + repertoire.moveCount, 0)
+  return `${count === 1 ? '1 repertoire' : `${count} repertoires`} with ${moves === 1 ? '1 prepared move' : `${moves.toLocaleString()} prepared moves`}`
 }

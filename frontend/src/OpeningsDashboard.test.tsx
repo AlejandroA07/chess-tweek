@@ -1,32 +1,34 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OpeningsDashboard, notesText, openingsPage, studiesText } from './OpeningsDashboard'
+import { OpeningsDashboard, notesText, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
 import { START_FEN } from './openingExplorer'
 
 describe('OpeningsDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows Explorer, My Openings, and Studies cards with their status lines', async () => {
+  it('shows Explorer, My Openings, Studies, and Repertoires cards with their status lines', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {})))
     render(<OpeningsDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
-      .toEqual(['Explorer', 'My Openings', 'Studies'])
+      .toEqual(['Explorer', 'My Openings', 'Studies', 'Repertoires'])
     expect(screen.getByRole('link', { name: 'Open Explorer' })).toHaveAttribute('href', '#/openings/explore')
     expect(screen.getByRole('link', { name: 'Open My Openings' })).toHaveAttribute('href', '#/openings/mine')
     expect(screen.getByRole('link', { name: 'Open Studies' })).toHaveAttribute('href', '#/openings/studies')
-    // Three cards fill one row of three.
-    expect(screen.getByRole('list', { name: 'Openings areas' })).toHaveAttribute('data-columns', '3')
+    expect(screen.getByRole('link', { name: 'Open Repertoires' })).toHaveAttribute('href', '#/openings/repertoires')
+    // Four cards fill two rows of two.
+    expect(screen.getByRole('list', { name: 'Openings areas' })).toHaveAttribute('data-columns', '2')
 
     expect(screen.getByText('Masters, Lichess, and your own games')).toBeInTheDocument()
     expect(await screen.findByText('3 positions with notes in 2 openings')).toBeInTheDocument()
     expect(await screen.findByText('1 of 20 studies saved')).toBeInTheDocument()
+    expect(await screen.findByText('2 repertoires with 9 prepared moves')).toBeInTheDocument()
   })
 
   it('shows the connection line and requests nothing while disconnected', () => {
     vi.stubGlobal('fetch', vi.fn())
     render(<OpeningsDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Connect Lichess to explore openings')).toHaveLength(3)
+    expect(screen.getAllByText('Connect Lichess to explore openings')).toHaveLength(4)
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -55,6 +57,8 @@ describe('OpeningsDashboard', () => {
     expect(notesText([note('London System')])).toBe('1 position with notes in 1 opening')
     expect(studiesText(0, 20)).toBe('No studies saved yet')
     expect(studiesText(2, 20)).toBe('2 of 20 studies saved')
+    expect(repertoiresText({ repertoires: [], limit: 50 })).toBe('No repertoires yet')
+    expect(repertoiresText({ repertoires: [repertoire(1, 1)], limit: 50 })).toBe('1 repertoire with 1 prepared move')
   })
 })
 
@@ -62,8 +66,16 @@ function note(opening: string | null) {
   return { source: 'owner' as const, opening, title: null, moves: [], uciMoves: [], fen: START_FEN, excerpt: 'A plan.' }
 }
 
+function repertoire(id: number, moveCount: number) {
+  return {
+    id, name: `Repertoire ${id}`, color: 'white' as const, startMoves: [], moveCount, coverageTarget: 1000,
+    updatedAt: '2026-12-05T10:00:00Z',
+  }
+}
+
 function respond(url: string, overrides: Record<string, Response>) {
   if (url in overrides) return overrides[url]
+  if (url === '/api/repertoires') return json({ repertoires: [repertoire(1, 5), repertoire(2, 4)], limit: 50 })
   if (url === '/api/explorer/notes/index') {
     return json({ entries: [note('London System'), note('Caro-Kann Defense'), note(null)] })
   }

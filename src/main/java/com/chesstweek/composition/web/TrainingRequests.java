@@ -35,6 +35,23 @@ final class TrainingRequests {
         return run(authorization.accountId(), action);
     }
 
+    /** A read that needs the connected session itself, such as its Lichess token. */
+    static ResponseEntity<?> readConnected(
+            LichessSessionAuthorizer authorizer,
+            String sealedSession,
+            Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
+        LichessSessionAuthorization authorization = authorizer.authorize(sealedSession);
+        ResponseEntity<TrainingError> denied = deny(authorization);
+        if (denied != null) {
+            return denied;
+        }
+        try {
+            return action.apply(authorization);
+        } catch (DataAccessException | IllegalArgumentException | IllegalStateException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.TRAINING_UNAVAILABLE);
+        }
+    }
+
     static ResponseEntity<?> write(
             HttpServletRequest request,
             LichessSessionAuthorizer authorizer,

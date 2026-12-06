@@ -1223,7 +1223,7 @@ describe('App', () => {
     fireEvent.mouseEnter(openings.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Openings' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Openings Dashboard', 'Explorer', 'My Openings', 'Studies',
+      'Openings Dashboard', 'Explorer', 'My Openings', 'Studies', 'Repertoires',
     ])
     expect(within(sections).getByRole('link', { name: 'Openings Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
@@ -1232,6 +1232,9 @@ describe('App', () => {
     ['#/openings/mine', 'My Openings', 'My Openings'],
     ['#/openings/studies', 'Studies', 'Studies'],
     ['#/openings/explore/line/e2e4', 'Explorer', 'Explorer'],
+    ['#/openings/repertoires', 'Repertoires', 'Repertoires'],
+    ['#/openings/repertoires/new/line/e2e4', 'Repertoires', 'Repertoires'],
+    ['#/openings/repertoires/3/line/d2d4', 'Repertoire', 'Repertoires'],
   ])('titles %s and marks its sub-menu entry', (hash, title, entry) => {
     window.location.hash = hash
     render(<App />)

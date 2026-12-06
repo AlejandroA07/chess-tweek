@@ -632,12 +632,12 @@ Acceptance:
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-12-05):**
+**Next immediate action (2026-12-06):**
 
-1. The owner tries Stage 11 (Openings → Repertoires) and reviews `feature/repertoire-builder`; then Stage 12, whose selection and progression rules are decided first, and Stage 13.
+1. The owner tries Stage 11 (Openings → Repertoires) and merges PR #118 (`feature/repertoire-builder`, reviewed with its fixes on 2026-12-06); then Stage 12, whose selection and progression rules are decided first, and Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
-   - Stage 11 Repertoires: open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, play moves on the board and confirm they are added; play a second move for your own side and confirm it is refused with the message; remove a move. Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them. Write a note and confirm the Explorer shows it at the same position. Export the PGN, create a new repertoire, import that file, and confirm the same lines and notes. From the Explorer after 1.e4, use "New repertoire from here".
+   - Stage 11 Repertoires: open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, play moves on the board and confirm they are added; play a second move for your own side and confirm it is refused with the message; remove a move. Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them. Write a note and confirm the Explorer shows it at the same position. Export the PGN, create a new repertoire, import that file, and confirm the same lines and notes. From the Explorer after 1.e4, use "New repertoire from here". If a coverage check stops early, confirm it reads "At most n% covered so far".
    - Main Dashboard: confirm the Lichess and Chess.com Rapid ratings in the Ratings box match the sites, that the summary's numbers match Admin and Games, and that the five cards' status lines show your real progress and open their destinations.
    - Openings Dashboard: confirm the My Openings and Studies status lines show your real counts, that Explorer, My Openings, and Studies open from the cards and the sub-menu, and that adding or removing a study still works on the Studies page.
    - Puzzles Dashboard: confirm that each card's status line shows real counts (puzzles completed, themes, opening families, patterns, puzzles to repeat and Mastered, new Own Puzzles) and that each card opens its area.

@@ -47,6 +47,10 @@ final class TrainingErrorCodes {
     static final String REPERTOIRE_NOT_FOUND = "repertoire_not_found";
     static final String REPERTOIRE_NAME_TAKEN = "repertoire_name_taken";
     static final String TOO_MANY_REPERTOIRES = "too_many_repertoires";
+    static final String REPERTOIRE_SESSION_NOT_FOUND = "repertoire_session_not_found";
+    static final String REPERTOIRE_SESSION_FINISHED = "repertoire_session_finished";
+    static final String REPERTOIRE_SESSION_STALE = "repertoire_session_stale";
+    static final String NO_BETTER_MOVE = "no_better_move";
 
     private TrainingErrorCodes() {}
 }

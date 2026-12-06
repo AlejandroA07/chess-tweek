@@ -1,6 +1,7 @@
 package com.chesstweek.training.internal.repertoire;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,7 +10,9 @@ import java.util.Set;
 
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.training.internal.pgn.PgnGames;
 import com.chesstweek.training.internal.persistence.RepertoireStore.StoredMove;
+import com.chesstweek.training.internal.persistence.RepertoireStore.StoredRepertoire;
 
 /**
  * A repertoire's moves by position, the positions its start reaches, and its start line. Moves
@@ -21,12 +24,23 @@ record RepertoireGraph(
         List<StoredMove> all,
         Set<String> reachable) {
 
+    static final ExplorerPosition START = ExplorerPosition.parse(PgnGames.START_FEN).orElseThrow();
+
     static RepertoireGraph of(ExplorerLine startLine, List<StoredMove> all) {
         var byFrom = new LinkedHashMap<String, List<StoredMove>>();
         for (StoredMove move : all) {
             byFrom.computeIfAbsent(move.positionKey(), key -> new ArrayList<>()).add(move);
         }
         return new RepertoireGraph(startLine, byFrom, all, reachable(startLine.end().key(), byFrom, null));
+    }
+
+    /** The line from the standard start to the repertoire's start. */
+    static ExplorerLine startLine(StoredRepertoire repertoire) {
+        List<String> moves = repertoire.startMoves().isEmpty()
+                ? List.of()
+                : Arrays.asList(repertoire.startMoves().split(","));
+        return ExplorerLine.play(START, moves)
+                .orElseThrow(() -> new IllegalStateException("Stored start moves are not legal"));
     }
 
     ExplorerPosition start() {

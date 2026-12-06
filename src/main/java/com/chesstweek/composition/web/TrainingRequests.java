@@ -67,6 +67,22 @@ final class TrainingRequests {
         return read(authorizer, sealedSession, action);
     }
 
+    /** A write that needs the connected session itself, such as its Lichess token. */
+    static ResponseEntity<?> writeConnected(
+            HttpServletRequest request,
+            LichessSessionAuthorizer authorizer,
+            String sealedSession,
+            boolean valid,
+            Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
+        if (!LoopbackRequestPolicy.isSameOrigin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (!valid) {
+            return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
+        }
+        return readConnected(authorizer, sealedSession, action);
+    }
+
     static <T> ResponseEntity<T> ok(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

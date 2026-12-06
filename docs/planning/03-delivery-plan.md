@@ -267,6 +267,10 @@ Decisions (owner, 2026-12-06). The repertoire is not built by hand: the trainer 
 10. **Hand-made moves:** none. The trainer uses Stockfish's best; the Repertoires page is a viewer of what was learned (Stage 11 was cut down to a viewer before merging).
 11. **A better move found later:** the trainer asks the owner ("Stockfish now prefers …, by n pawns") and replaces the saved move only if the owner agrees; the position's progress then starts again.
 12. **Session end:** accuracy (right first time out of all), learned count and new positions met, the weakest positions with a link to each, and the coverage the learned positions reach.
+
+Follow-up decisions (owner, 2026-12-06): Stockfish uses the benchmarked deep node budget (about three seconds, as the Game Review does) rather than a fixed depth 22; a session starts with the positions due, then new lines from the start, and ends after 20 answers or when stopped; the London System's fixed moves are 1.d4 and 2.Bf4, the Caro-Kann Defense's 1...c6 and 2...d5, and a repertoire made from the explorer has none.
+
+- **Parts:** 12a, the backend (migration V34, the trainer service, the Stockfish adapter in `composition.repertoire`, the API; `docs/dev/2026-12-06-repertoire-trainer-core.md`); 12b, the page.
 - Acceptance: a wrong move shows the prepared move; the chosen progression state and session statistics are correct across restarts.
 
 ### Stage 13 — Backup and hardening

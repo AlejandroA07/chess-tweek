@@ -14,6 +14,7 @@ public interface RepertoireStore {
             String name,
             Color color,
             String startMoves,
+            String fixedMoves,
             long coverageTarget,
             Instant updatedAt) {}
 
@@ -27,10 +28,12 @@ public interface RepertoireStore {
 
     boolean nameTaken(String accountId, String name, Long exceptId);
 
-    long create(String accountId, String name, Color color, String startMoves, long coverageTarget, Instant now);
+    /** {@code fixedMoves} are the owner's fixed moves in SAN, comma-separated; empty for none. */
+    long create(String accountId, String name, Color color, String startMoves, String fixedMoves, long coverageTarget, Instant now);
 
     void update(String accountId, long id, String name, long coverageTarget, Instant now);
 
+    /** Deletes a repertoire with its moves and its trainer sessions and progress. */
     void delete(String accountId, long id);
 
     /** Moves of a repertoire the account owns; empty for any other. */

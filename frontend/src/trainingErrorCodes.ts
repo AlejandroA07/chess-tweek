@@ -32,4 +32,8 @@ export const SERVER_ERROR = {
   repertoireNotFound: 'repertoire_not_found',
   repertoireNameTaken: 'repertoire_name_taken',
   tooManyRepertoires: 'too_many_repertoires',
+  repertoireSessionNotFound: 'repertoire_session_not_found',
+  repertoireSessionFinished: 'repertoire_session_finished',
+  repertoireSessionStale: 'repertoire_session_stale',
+  noBetterMove: 'no_better_move',
 } as const

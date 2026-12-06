@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,14 +35,17 @@ public class RepertoireService implements Repertoires {
 
     private static final ExplorerPosition START = ExplorerPosition.parse(RepertoirePgn.START_FEN).orElseThrow();
 
-    /** The starting repertoires: a name, a colour, start moves, and lines of prepared moves. */
-    private record Seed(String name, Color color, List<String> start, List<List<String>> lines) {}
+    /**
+     * The starting repertoires: a name, a colour, start moves, the owner's fixed moves in SAN (the
+     * trainer plays them whenever legal), and lines of prepared moves.
+     */
+    private record Seed(String name, Color color, List<String> start, List<String> fixed, List<List<String>> lines) {}
 
     private static final List<Seed> SEEDS = List.of(
-            new Seed("London System", Color.WHITE, List.of(), List.of(
+            new Seed("London System", Color.WHITE, List.of(), List.of("d4", "Bf4"), List.of(
                     List.of("d2d4", "d7d5", "c1f4"),
                     List.of("d2d4", "g8f6", "c1f4"))),
-            new Seed("Caro-Kann Defense", Color.BLACK, List.of("e2e4"), List.of(
+            new Seed("Caro-Kann Defense", Color.BLACK, List.of("e2e4"), List.of("c6", "d5"), List.of(
                     List.of("c7c6", "d2d4", "d7d5"),
                     List.of("c7c6", "b1c3", "d7d5"))));
 
@@ -94,7 +96,7 @@ public class RepertoireService implements Repertoires {
             throw new RepertoireException(Reason.NAME_TAKEN);
         }
         String start = String.join(",", line.steps().stream().map(ExplorerLine.Step::uci).toList());
-        long id = store.create(accountId, cleanName, color, start, DEFAULT_TARGET, clock.instant());
+        long id = store.create(accountId, cleanName, color, start, "", DEFAULT_TARGET, clock.instant());
         return detail(accountId, id).orElseThrow();
     }
 
@@ -257,7 +259,7 @@ public class RepertoireService implements Repertoires {
     }
 
     private RepertoireGraph graph(String accountId, StoredRepertoire repertoire) {
-        return RepertoireGraph.of(startLine(repertoire), store.moves(accountId, repertoire.id()));
+        return RepertoireGraph.of(RepertoireGraph.startLine(repertoire), store.moves(accountId, repertoire.id()));
     }
 
     /** The note that shows at a position; a starter note the owner hid shows nothing. */
@@ -267,13 +269,6 @@ public class RepertoireService implements Repertoires {
                 .filter(text -> !text.isBlank());
     }
 
-    private static ExplorerLine startLine(StoredRepertoire repertoire) {
-        List<String> moves = repertoire.startMoves().isEmpty()
-                ? List.of()
-                : Arrays.asList(repertoire.startMoves().split(","));
-        return ExplorerLine.play(START, moves)
-                .orElseThrow(() -> new IllegalStateException("Stored start moves are not legal"));
-    }
 
     private Detail detail(String accountId, StoredRepertoire repertoire) {
         RepertoireGraph graph = graph(accountId, repertoire);
@@ -303,7 +298,7 @@ public class RepertoireService implements Repertoires {
     }
 
     private Summary summary(String accountId, StoredRepertoire repertoire) {
-        return summary(repertoire, startLine(repertoire), store.moveCount(accountId, repertoire.id()));
+        return summary(repertoire, RepertoireGraph.startLine(repertoire), store.moveCount(accountId, repertoire.id()));
     }
 
     private static Summary summary(StoredRepertoire repertoire, ExplorerLine startLine, int moveCount) {
@@ -336,7 +331,8 @@ public class RepertoireService implements Repertoires {
                 continue;
             }
             ExplorerLine start = ExplorerLine.play(START, seed.start()).orElseThrow();
-            long id = store.create(accountId, seed.name(), seed.color(), String.join(",", seed.start()), DEFAULT_TARGET, now);
+            long id = store.create(accountId, seed.name(), seed.color(), String.join(",", seed.start()),
+                    String.join(",", seed.fixed()), DEFAULT_TARGET, now);
             var moves = new ArrayList<StoredMove>();
             var known = new HashSet<String>();
             int ordinal = 0;

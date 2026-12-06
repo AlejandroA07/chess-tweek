@@ -30,7 +30,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     public List<StoredRepertoire> all(String accountId) {
         checkAccount(accountId);
         return jdbc.query("""
-                        SELECT id, name, color, start_moves, coverage_target, updated_at_ms
+                        SELECT id, name, color, start_moves, fixed_moves, coverage_target, updated_at_ms
                         FROM training_repertoire WHERE account_id = ? ORDER BY id
                         """,
                 JdbcRepertoireStore::repertoire,
@@ -42,7 +42,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     public Optional<StoredRepertoire> find(String accountId, long id) {
         checkAccount(accountId);
         return jdbc.query("""
-                        SELECT id, name, color, start_moves, coverage_target, updated_at_ms
+                        SELECT id, name, color, start_moves, fixed_moves, coverage_target, updated_at_ms
                         FROM training_repertoire WHERE account_id = ? AND id = ?
                         """,
                         JdbcRepertoireStore::repertoire,
@@ -79,22 +79,24 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Override
     @Transactional
     public long create(
-            String accountId, String name, Color color, String startMoves, long coverageTarget, Instant now) {
+            String accountId, String name, Color color, String startMoves, String fixedMoves, long coverageTarget,
+            Instant now) {
         checkAccount(accountId);
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement("""
                     INSERT INTO training_repertoire
-                        (account_id, name, color, start_moves, coverage_target, created_at_ms, updated_at_ms)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                        (account_id, name, color, start_moves, fixed_moves, coverage_target, created_at_ms, updated_at_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """, new String[] {"id"});
             statement.setString(1, accountId);
             statement.setString(2, name);
             statement.setString(3, color.value());
             statement.setString(4, startMoves);
-            statement.setLong(5, coverageTarget);
-            statement.setLong(6, now.toEpochMilli());
+            statement.setString(5, fixedMoves);
+            statement.setLong(6, coverageTarget);
             statement.setLong(7, now.toEpochMilli());
+            statement.setLong(8, now.toEpochMilli());
             return statement;
         }, keys);
         Number key = keys.getKey();
@@ -119,11 +121,32 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Transactional
     public void delete(String accountId, long id) {
         checkAccount(accountId);
-        jdbc.update("""
-                DELETE FROM training_repertoire_move WHERE repertoire_id IN
+        // Foreign keys are not enforced, so the rows that belong to the repertoire go first.
+        for (String statement : List.of(
+                """
+                DELETE FROM training_repertoire_session_retry WHERE session_id IN
+                    (SELECT s.id FROM training_repertoire_session s JOIN training_repertoire r ON r.id = s.repertoire_id
+                     WHERE r.account_id = ? AND r.id = ?)
+                """,
+                """
+                DELETE FROM training_repertoire_answer WHERE session_id IN
+                    (SELECT s.id FROM training_repertoire_session s JOIN training_repertoire r ON r.id = s.repertoire_id
+                     WHERE r.account_id = ? AND r.id = ?)
+                """,
+                """
+                DELETE FROM training_repertoire_session WHERE repertoire_id IN
                     (SELECT id FROM training_repertoire WHERE account_id = ? AND id = ?)
                 """,
-                accountId, id);
+                """
+                DELETE FROM training_repertoire_progress WHERE repertoire_id IN
+                    (SELECT id FROM training_repertoire WHERE account_id = ? AND id = ?)
+                """,
+                """
+                DELETE FROM training_repertoire_move WHERE repertoire_id IN
+                    (SELECT id FROM training_repertoire WHERE account_id = ? AND id = ?)
+                """)) {
+            jdbc.update(statement, accountId, id);
+        }
         jdbc.update("DELETE FROM training_repertoire WHERE account_id = ? AND id = ?", accountId, id);
     }
 
@@ -245,6 +268,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
                 Color.fromValue(row.getString("color"))
                         .orElseThrow(() -> new IllegalStateException("Unknown repertoire colour")),
                 row.getString("start_moves"),
+                row.getString("fixed_moves"),
                 row.getLong("coverage_target"),
                 Instant.ofEpochMilli(row.getLong("updated_at_ms")));
     }

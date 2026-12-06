@@ -18,9 +18,6 @@ export type RepertoireSummary = {
 /** A prepared move; `ownerMove` when the repertoire's colour plays it. */
 export type RepertoireMove = { from: string; uci: string; san: string; to: string; ownerMove: boolean }
 
-/** A move (UCI) from a position (FEN), as the owner adds or removes it. */
-export type MoveAt = { fen: string; uci: string }
-
 export type Repertoire = {
   repertoire: RepertoireSummary
   startFen: string
@@ -29,18 +26,6 @@ export type Repertoire = {
 }
 
 export type RepertoireList = { repertoires: RepertoireSummary[]; limit: number }
-
-export type ImportResult = {
-  detail: Repertoire
-  games: number
-  added: number
-  alreadyThere: number
-  skippedAlternatives: number
-  notesAdded: number
-  notesKept: number
-  illegalLines: number
-  truncated: boolean
-}
 
 /**
  * `own_move`: no prepared move where the owner is to move. `reply`: a common reply with no answer;
@@ -76,20 +61,14 @@ export type RepertoireFailure =
   | 'not_found'
   | 'name_taken'
   | 'too_many'
-  | 'too_many_moves'
-  | 'not_in_repertoire'
-  | 'already_prepared'
   | 'illegal_move'
-  | 'unreadable_pgn'
 
 export class RepertoireRequestError extends TrainingRequestError<RepertoireFailure> {}
 
 /** The server's limits (`Repertoires` in the backend). */
 export const MAX_REPERTOIRES = 50
-export const MAX_MOVES = 5_000
 export const NAME_MAX_LENGTH = 80
 export const MAX_TARGET = 100_000_000
-export const PGN_MAX_LENGTH = 1_000_000
 /** The Lichess games coverage counts, as the server asks for them. */
 export const COVERAGE_SPEEDS = ['rapid'] as const
 export const COVERAGE_RATINGS = [1600, 1800] as const
@@ -118,36 +97,6 @@ export async function updateRepertoire(id: number, name: string, coverageTarget:
 
 export async function deleteRepertoire(id: number): Promise<void> {
   await send('DELETE', `${base}/${id}`)
-}
-
-export async function addMove(id: number, move: MoveAt): Promise<Repertoire> {
-  return parseRepertoire(await send('POST', `${base}/${id}/moves`, { fen: move.fen, uci: move.uci }))
-}
-
-export async function removeMove(id: number, move: MoveAt): Promise<Repertoire> {
-  return parseRepertoire(await send('DELETE', `${base}/${id}/moves?${new URLSearchParams({ fen: move.fen, uci: move.uci })}`))
-}
-
-export async function importPgn(id: number, pgn: string): Promise<ImportResult> {
-  const body = await send('POST', `${base}/${id}/import`, { pgn })
-  if (
-    !isRecord(body) || !isCount(body.games) || !isCount(body.added) || !isCount(body.alreadyThere) ||
-    !isCount(body.skippedAlternatives) || !isCount(body.notesAdded) || !isCount(body.notesKept) ||
-    !isCount(body.illegalLines) || typeof body.truncated !== 'boolean'
-  ) {
-    throw malformedResponse()
-  }
-  return {
-    detail: parseRepertoire(body.detail),
-    games: body.games,
-    added: body.added,
-    alreadyThere: body.alreadyThere,
-    skippedAlternatives: body.skippedAlternatives,
-    notesAdded: body.notesAdded,
-    notesKept: body.notesKept,
-    illegalLines: body.illegalLines,
-    truncated: body.truncated,
-  }
 }
 
 export function exportHref(id: number) {
@@ -238,11 +187,7 @@ const ERRORS: Record<string, RepertoireRequestError['code']> = {
   [SERVER_ERROR.repertoireNotFound]: 'not_found',
   [SERVER_ERROR.repertoireNameTaken]: 'name_taken',
   [SERVER_ERROR.tooManyRepertoires]: 'too_many',
-  [SERVER_ERROR.tooManyRepertoireMoves]: 'too_many_moves',
-  [SERVER_ERROR.notInRepertoire]: 'not_in_repertoire',
-  [SERVER_ERROR.moveAlreadyPrepared]: 'already_prepared',
   [SERVER_ERROR.illegalMove]: 'illegal_move',
-  [SERVER_ERROR.unreadablePgn]: 'unreadable_pgn',
 }
 
 async function requireResponse(response: Response) {

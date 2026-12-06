@@ -22,18 +22,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
-import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.Repertoires;
 import com.chesstweek.training.Repertoires.RepertoireException;
 
 /**
- * Opening repertoires (Stage 11): the list, one repertoire with its moves, adding and removing
- * moves, PGN import and export, and coverage. Writes are same-origin only and validate their input
+ * Opening repertoires (Stage 11), as a viewer: the list, creating, renaming, and deleting a
+ * repertoire, one repertoire with its moves, PGN export, and coverage. The moves come from the
+ * starting repertoires now and from the repertoire trainer (Stage 12) later; they are not edited
+ * by hand (owner decision, 2026-12-06). Writes are same-origin only and validate their input
  * before the session check; every repertoire is scoped to the connected account. The coverage
  * check asks the Lichess explorer with the owner's token on the server; the token never reaches
  * the page.
@@ -120,53 +120,6 @@ public final class RepertoireController {
                 }));
     }
 
-    @PostMapping("/api/repertoires/{id}/moves")
-    public ResponseEntity<?> addMove(
-            HttpServletRequest request,
-            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
-            @PathVariable("id") String id,
-            @RequestBody(required = false) MoveRequest body) {
-        boolean valid = ID.matcher(id).matches()
-                && body != null
-                && ExplorerPosition.parse(body.fen()).isPresent()
-                && body.uci() != null
-                && UCI.matcher(body.uci()).matches();
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, accountId -> refused(() ->
-                TrainingRequests.ok(DetailBody.from(
-                        repertoires.addMove(accountId, Long.parseLong(id), new Repertoires.MoveAt(body.fen(), body.uci()))))));
-    }
-
-    @DeleteMapping("/api/repertoires/{id}/moves")
-    public ResponseEntity<?> removeMove(
-            HttpServletRequest request,
-            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
-            @PathVariable("id") String id,
-            @RequestParam(name = "fen", defaultValue = "") String fen,
-            @RequestParam(name = "uci", defaultValue = "") String uci) {
-        boolean valid = ID.matcher(id).matches()
-                && ExplorerPosition.parse(fen).isPresent()
-                && UCI.matcher(uci).matches();
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, accountId -> refused(() ->
-                TrainingRequests.ok(DetailBody.from(
-                        repertoires.removeMove(accountId, Long.parseLong(id), new Repertoires.MoveAt(fen, uci))))));
-    }
-
-    @PostMapping("/api/repertoires/{id}/import")
-    public ResponseEntity<?> importPgn(
-            HttpServletRequest request,
-            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
-            @PathVariable("id") String id,
-            @RequestBody(required = false) ImportRequest body) {
-        boolean valid = ID.matcher(id).matches()
-                && body != null
-                && body.pgn() != null
-                && !body.pgn().isBlank()
-                && body.pgn().length() <= Repertoires.MAX_PGN_LENGTH;
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, accountId -> refused(() ->
-                TrainingRequests.ok(ImportBody.from(
-                        repertoires.importPgn(accountId, Long.parseLong(id), body.pgn())))));
-    }
-
     @GetMapping("/api/repertoires/{id}/export")
     public ResponseEntity<?> exportPgn(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
@@ -208,11 +161,7 @@ public final class RepertoireController {
                 case NOT_FOUND -> notFound();
                 case NAME_TAKEN -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.REPERTOIRE_NAME_TAKEN);
                 case TOO_MANY_REPERTOIRES -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.TOO_MANY_REPERTOIRES);
-                case TOO_MANY_MOVES -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.TOO_MANY_REPERTOIRE_MOVES);
-                case NOT_IN_REPERTOIRE -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.NOT_IN_REPERTOIRE);
-                case ALREADY_PREPARED -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.MOVE_ALREADY_PREPARED);
                 case ILLEGAL_MOVE -> TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.ILLEGAL_MOVE);
-                case UNREADABLE_PGN -> TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.UNREADABLE_PGN);
             };
         }
     }
@@ -228,10 +177,6 @@ public final class RepertoireController {
     public record CreateRequest(String name, String color, List<String> startMoves) {}
 
     public record UpdateRequest(String name, Long coverageTarget) {}
-
-    public record MoveRequest(String fen, String uci) {}
-
-    public record ImportRequest(String pgn) {}
 
     public record ListResponse(List<SummaryBody> repertoires, int limit) {}
 
@@ -268,31 +213,6 @@ public final class RepertoireController {
                     detail.moves().stream()
                             .map(move -> new MoveBody(move.fromFen(), move.uci(), move.san(), move.toFen(), move.ownerMove()))
                             .toList());
-        }
-    }
-
-    public record ImportBody(
-            DetailBody detail,
-            int games,
-            int added,
-            int alreadyThere,
-            int skippedAlternatives,
-            int notesAdded,
-            int notesKept,
-            int illegalLines,
-            boolean truncated) {
-
-        static ImportBody from(Repertoires.ImportResult result) {
-            return new ImportBody(
-                    DetailBody.from(result.detail()),
-                    result.games(),
-                    result.added(),
-                    result.alreadyThere(),
-                    result.skippedAlternatives(),
-                    result.notesAdded(),
-                    result.notesKept(),
-                    result.illegalLines(),
-                    result.truncated());
         }
     }
 

@@ -76,21 +76,6 @@
   accent-color: var(--color-primary);
 }
 
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
-  font-weight: 700;
-}
-
-.toggle input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--color-primary);
-}
-
-.status,
 .positionStatus {
   margin: 0;
   padding: var(--space-2) var(--space-3);

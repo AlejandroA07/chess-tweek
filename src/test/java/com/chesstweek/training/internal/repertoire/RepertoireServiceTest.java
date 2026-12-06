@@ -83,100 +83,21 @@ class RepertoireServiceTest {
         assertThat(repertoires.list("owner")).isEmpty();
 
         assertThat(repertoires.detail("someone-else", list.get(1).id())).isEmpty();
-        assertThatThrownBy(() -> repertoires.addMove("someone-else", list.get(1).id(), new Repertoires.MoveAt(START, "e2e4")))
+        assertThat(repertoires.exportPgn("someone-else", list.get(1).id())).isEmpty();
+        assertThatThrownBy(() -> repertoires.coverage("someone-else", list.get(1).id(), "token"))
                 .isInstanceOf(RepertoireException.class);
         assertThat(repertoires.list("someone-else")).hasSize(2);
     }
 
     @Test
-    void addsMovesOnlyFromPreparedPositionsWithOnePreparedMovePerOwnTurn() {
-        long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
-
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
-        assertThat(refusal(() -> repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "e2e4"))))
-                .isEqualTo(RepertoireException.Reason.ALREADY_PREPARED);
-        assertThat(refusal(() -> repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("e4"), "e7e5"))))
-                .isEqualTo(RepertoireException.Reason.NOT_IN_REPERTOIRE);
-        assertThat(refusal(() -> repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d4d5"))))
-                .isEqualTo(RepertoireException.Reason.ILLEGAL_MOVE);
-
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
-        var detail = repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
-        assertThat(detail.moves()).extracting(Repertoires.Move::san).containsExactly("d4", "d5", "Nf6");
-        // Adding a move that is already there changes nothing.
-        assertThat(repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6")).moves()).hasSize(3);
-    }
-
-    @Test
-    void meetsTranspositionsAndRemovesEverythingAMoveAloneLeadsTo() {
-        long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5"), "g1f3"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5 Nf3"), "g8f6"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6"), "g1f3"));
-        // 1.d4 Nf6 2.Nf3 d5 reaches the position after 1.d4 d5 2.Nf3 Nf6, which is prepared.
-        var detail = repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6 Nf3"), "d7d5"));
-        assertThat(detail.moves()).hasSize(7);
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5 Nf3 Nf6"), "c1f4"));
-
-        detail = repertoires.removeMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
-        // The Bf4 position is still reached through 1...Nf6 2.Nf3 d5, so it stays.
-        assertThat(detail.moves()).extracting(Repertoires.Move::san).containsExactly("d4", "Nf6", "Nf3", "d5", "Bf4");
-
-        detail = repertoires.removeMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
-        assertThat(detail.moves()).isEmpty();
-        assertThat(application.getBean(RepertoireStore.class).moveCount("owner", id)).isZero();
-    }
-
-    @Test
-    void importsSideLinesAndCommentsWithoutReplacingNotesAndRoundTripsItsExport() {
-        long id = repertoires.create("owner", "Caro", Repertoires.Color.BLACK, List.of("e2e4")).summary().id();
-        notes.save("owner", position("e4 c6 d4 d5"), "My own words");
-
-        var result = repertoires.importPgn("owner", id, """
-                [Event "Caro"]
-
-                1. e4 c6 {The Caro-Kann} 2. d4 (2. Nc3 d5 {Same idea} 3. Nf3 Bg4) (2. c4 e5) 2... d5 {Imported}
-                3. e5 (3. Nc3 dxe4) 3... Bf5 (3... c5) 4. Nf3 e6 *
-                """);
-
-        assertThat(result.games()).isEqualTo(1);
-        assertThat(result.skippedAlternatives()).isEqualTo(1);
-        // 1.e4 c6 already shows the starter note "The Caro-Kann idea", and 2...d5 the owner's note.
-        assertThat(result.notesAdded()).isEqualTo(1);
-        assertThat(result.notesKept()).isEqualTo(2);
-        assertThat(notes.note("owner", position("e4 c6")).orElseThrow().source()).isEqualTo(OpeningNotes.Source.STARTER);
-        assertThat(notes.note("owner", position("e4 c6 d4 d5")).orElseThrow().text()).isEqualTo("My own words");
-        assertThat(notes.note("owner", position("e4 c6 Nc3 d5")).orElseThrow().text()).isEqualTo("Same idea");
-        var detail = result.detail();
-        assertThat(detail.moves()).extracting(Repertoires.Move::san)
-                .containsExactly("c6", "d4", "d5", "e5", "Bf5", "Nf3", "e6", "Nc3", "dxe4", "Nc3", "d5", "Nf3", "Bg4", "c4", "e5");
-
-        String pgn = repertoires.exportPgn("owner", id).orElseThrow();
-        assertThat(pgn).startsWith("[Event \"Caro\"]").contains(
-                "2. d4 (2. Nc3 d5 {Same idea} 3. Nf3", "(2. c4 e5)", "2... d5 {My own words} 3. e5", "(3. Nc3 dxe4)");
-
-        long copy = repertoires.create("owner", "Caro copy", Repertoires.Color.BLACK, List.of("e2e4")).summary().id();
-        var imported = repertoires.importPgn("owner", copy, pgn);
-        assertThat(imported.added()).isEqualTo(detail.moves().size());
-        assertThat(imported.detail().moves()).isEqualTo(detail.moves());
-        assertThat(repertoires.exportPgn("owner", copy).orElseThrow()).isEqualTo(pgn.replace("[Event \"Caro\"]", "[Event \"Caro copy\"]"));
-
-        assertThat(refusal(() -> repertoires.importPgn("owner", id, "not a game at all")))
-                .isEqualTo(RepertoireException.Reason.UNREADABLE_PGN);
-    }
-
-    @Test
     void reportsGapsAtTheTargetCountsTranspositionsAndStopsWhenLichessSlowsDown() {
         long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5"), "g1f3"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5 Nf3"), "g8f6"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6"), "g1f3"));
+        prepare(id, "", "d2d4");
+        prepare(id, "d4", "d7d5");
+        prepare(id, "d4 d5", "g1f3");
+        prepare(id, "d4 d5 Nf3", "g8f6");
+        prepare(id, "d4", "g8f6");
+        prepare(id, "d4 Nf6", "g1f3");
         repertoires.update("owner", id, "Test", 1_000);
 
         explorer.answer("", 100_000, Map.of("d2d4", 60_000L, "e2e4", 40_000L));
@@ -211,35 +132,13 @@ class RepertoireServiceTest {
     }
 
     @Test
-    void importsEveryMoveOrderIntoAPositionAndCommentsWhereAStarterNoteIsHidden() {
-        long id = repertoires.create("owner", "Transpose", Repertoires.Color.WHITE, List.of()).summary().id();
-        // The owner hid the starter note after 1.d4 d5 2.Bf4 (London System), so nothing shows there.
-        notes.save("owner", position("d4 d5 Bf4"), "");
-        assertThat(notes.note("owner", position("d4 d5 Bf4")).orElseThrow().text()).isEmpty();
-
-        // The side line 1...Nf6 2.Bf4 d5 reaches the main line's position after 2...Nf6, then goes on with
-        // 3.Nf3 e6 4.e3, which the main line does not have.
-        var result = repertoires.importPgn("owner", id, """
-                1. d4 d5 {D5 note} (1... Nf6 2. Bf4 {Starter stays} d5 3. Nf3 e6 {Second order} 4. e3)
-                2. Bf4 {Shown now} Nf6 3. Nf3 c5 4. c3 *
-                """);
-
-        assertThat(result.detail().moves()).extracting(Repertoires.Move::san).contains("c5", "c3", "e6", "e3");
-        assertThat(notes.note("owner", position("d4 d5 Bf4 Nf6 Nf3 e6")).orElseThrow().text()).isEqualTo("Second order");
-        assertThat(notes.note("owner", position("d4 d5 Bf4")).orElseThrow().text()).isEqualTo("Shown now");
-        assertThat(notes.note("owner", position("d4 Nf6 Bf4")).orElseThrow().source()).isEqualTo(OpeningNotes.Source.STARTER);
-        assertThat(result.notesAdded()).isEqualTo(3);
-        assertThat(result.notesKept()).isEqualTo(1);
-    }
-
-    @Test
     void countsRepliesIntoOnePositionAsOneGapAndReportsRepliesLichessLeavesOut() {
         long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5"), "g1f3"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
-        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6"), "g1f3"));
+        prepare(id, "", "d2d4");
+        prepare(id, "d4", "d7d5");
+        prepare(id, "d4 d5", "g1f3");
+        prepare(id, "d4", "g8f6");
+        prepare(id, "d4 Nf6", "g1f3");
 
         explorer.answer("", 100_000, Map.of("d2d4", 100_000L));
         explorer.answer("d4", 100_000, Map.of("d7d5", 50_000L, "g8f6", 50_000L));
@@ -283,13 +182,32 @@ class RepertoireServiceTest {
         assertThat(RepertoireGraph.after(parent, stored).key()).isEqualTo(position("d4 d5").key());
     }
 
-    private static RepertoireException.Reason refusal(Runnable action) {
-        try {
-            action.run();
-        } catch (RepertoireException exception) {
-            return exception.reason();
-        }
-        throw new AssertionError("Expected a refusal");
+    @Test
+    void exportsTheTreeWithVisibleNotesAndPathMoveNumbers() {
+        long id = repertoires.list("owner").getFirst().id();
+        // The owner hid the starter note after 1.d4 d5 2.Bf4 and wrote one after 1.d4 Nf6.
+        notes.save("owner", position("d4 d5 Bf4"), "");
+        notes.save("owner", position("d4 Nf6"), "Bf4 again");
+
+        String pgn = repertoires.exportPgn("owner", id).orElseThrow();
+
+        assertThat(pgn).startsWith("[Event \"London System\"]")
+                .contains("[White \"Repertoire\"]")
+                .contains("1. d4 d5 (1... Nf6 {Bf4 again} 2. Bf4")
+                // The hidden starter note is not written.
+                .endsWith(") 2. Bf4 *\n");
+    }
+
+    /** Stores a move as the trainer will, from the position after {@code moves} (SAN from the start). */
+    private void prepare(long id, String moves, String uci) {
+        ExplorerPosition from = position(moves);
+        var line = com.chesstweek.shared.chess.ExplorerLine.play(from, List.of(uci)).orElseThrow();
+        var step = line.steps().getFirst();
+        var store = application.getBean(RepertoireStore.class);
+        int ordinal = store.moveCount("owner", id);
+        store.addMoves("owner", id, List.of(new RepertoireStore.StoredMove(
+                from.key(), step.uci(), step.san(), step.position().key(), step.position().fen(), ordinal)),
+                Instant.parse("2026-12-05T12:00:00Z"));
     }
 
     private static ExplorerPosition position(String moves) {

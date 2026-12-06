@@ -68,36 +68,21 @@ class RepertoireControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Scandi\",\"color\":\"black\",\"startMoves\":[\"e2e4\"]}"))
                 .andExpect(status().isCreated());
-        mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fen\":\"" + START + "\",\"uci\":\"d2d4\"}"))
-                .andExpect(status().isOk());
-        mvc.perform(delete("/api/repertoires/7/moves").param("fen", START).param("uci", "d2d4")
-                        .cookie(SESSION).header("Origin", ORIGIN))
-                .andExpect(status().isOk());
         mvc.perform(put("/api/repertoires/7").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"London\",\"coverageTarget\":500}"))
                 .andExpect(status().isOk());
-        mvc.perform(post("/api/repertoires/7/import").cookie(SESSION).header("Origin", ORIGIN)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"pgn\":\"1. d4 *\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.added").value(1));
         mvc.perform(delete("/api/repertoires/7").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNoContent());
         assertThat(repertoires.calls).containsExactly(
                 "create owner-id Scandi BLACK [e2e4]",
-                "add owner-id 7 d2d4",
-                "remove owner-id 7 d2d4",
                 "update owner-id 7 London 500",
-                "import owner-id 7",
                 "delete owner-id 7");
 
         repertoires.calls.clear();
-        mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", "https://evil.example")
+        mvc.perform(put("/api/repertoires/7").cookie(SESSION).header("Origin", "https://evil.example")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fen\":\"" + START + "\",\"uci\":\"d2d4\"}"))
+                        .content("{\"name\":\"London\",\"coverageTarget\":500}"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/repertoires/7").cookie(SESSION)).andExpect(status().isForbidden());
         for (String body : List.of(
@@ -111,29 +96,23 @@ class RepertoireControllerTest {
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
-        for (String body : List.of(
-                "{\"fen\":\"bad\",\"uci\":\"d2d4\"}",
-                "{\"fen\":\"" + START + "\",\"uci\":\"castle\"}")) {
-            mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
-                            .contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isBadRequest());
-        }
         mvc.perform(put("/api/repertoires/7").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"London\",\"coverageTarget\":0}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/repertoires/7/import").cookie(SESSION).header("Origin", ORIGIN)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"pgn\":\"" + "x".repeat(1_000_001) + "\"}"))
-                .andExpect(status().isBadRequest());
         assertThat(repertoires.calls).isEmpty();
 
-        repertoires.refusal = RepertoireException.Reason.ALREADY_PREPARED;
+        // Moves are not edited by hand, and PGN import is gone (owner decision, 2026-12-06).
         mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fen\":\"" + START + "\",\"uci\":\"e2e4\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("move_already_prepared"));
+                        .content("{\"fen\":\"" + START + "\",\"uci\":\"d2d4\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/repertoires/7/import").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pgn\":\"1. d4 *\"}"))
+                .andExpect(status().isNotFound());
+        assertThat(repertoires.calls).isEmpty();
+
         repertoires.refusal = RepertoireException.Reason.NAME_TAKEN;
         mvc.perform(post("/api/repertoires").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -176,9 +155,9 @@ class RepertoireControllerTest {
         mvc.perform(get("/api/repertoires/7")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/repertoires/7/export")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/repertoires/7/coverage")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/repertoires/7/moves").header("Origin", ORIGIN)
+        mvc.perform(post("/api/repertoires").header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fen\":\"" + START + "\",\"uci\":\"d2d4\"}"))
+                        .content("{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[]}"))
                 .andExpect(status().isUnauthorized());
         assertThat(repertoires.calls).isEmpty();
 
@@ -242,27 +221,6 @@ class RepertoireControllerTest {
         public void delete(String accountId, long id) {
             refuse();
             calls.add("delete " + accountId + " " + id);
-        }
-
-        @Override
-        public Detail addMove(String accountId, long id, MoveAt move) {
-            refuse();
-            calls.add("add " + accountId + " " + id + " " + move.uci());
-            return detail(id);
-        }
-
-        @Override
-        public Detail removeMove(String accountId, long id, MoveAt move) {
-            refuse();
-            calls.add("remove " + accountId + " " + id + " " + move.uci());
-            return detail(id);
-        }
-
-        @Override
-        public ImportResult importPgn(String accountId, long id, String pgn) {
-            refuse();
-            calls.add("import " + accountId + " " + id);
-            return new ImportResult(detail(id), 1, 1, 0, 0, 0, 0, 0, false);
         }
 
         @Override

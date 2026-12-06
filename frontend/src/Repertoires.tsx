@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { positionKey } from './boardPosition'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
@@ -16,30 +16,24 @@ import {
   type Line,
 } from './openingExplorer'
 import {
-  addMove,
   COVERAGE_RATINGS,
   COVERAGE_SPEEDS,
   createRepertoire,
   deleteRepertoire,
   exportHref,
-  importPgn,
   loadCoverage,
   loadRepertoire,
   loadRepertoires,
-  MAX_MOVES,
   MAX_REPERTOIRES,
   MAX_TARGET,
   moveText,
   NAME_MAX_LENGTH,
-  PGN_MAX_LENGTH,
-  removeMove,
   REPERTOIRES,
   repertoireHref,
   RepertoireRequestError,
   updateRepertoire,
   type Coverage,
   type Gap,
-  type ImportResult,
   type Repertoire,
   type RepertoireColor,
   type RepertoireFailure,
@@ -85,11 +79,7 @@ function failureText(code: Failure): string {
     case 'not_found': return 'This repertoire no longer exists.'
     case 'name_taken': return 'You already have a repertoire with this name. Choose another name.'
     case 'too_many': return `You have the most repertoires Chess Tweek keeps (${MAX_REPERTOIRES}). Delete one to make another.`
-    case 'too_many_moves': return `This repertoire holds the most moves Chess Tweek keeps (${MAX_MOVES.toLocaleString()}).`
-    case 'already_prepared': return 'You already prepared a move in this position. Remove it first to prepare a different one.'
-    case 'not_in_repertoire': return 'This position is not in the repertoire.'
     case 'illegal_move': return 'That move is not legal here.'
-    case 'unreadable_pgn': return 'No moves could be read from this PGN. Nothing was added.'
     case 'invalid': return 'Chess Tweek could not accept this. Check what you entered.'
     default: return 'Chess Tweek could not reach its local service. Nothing has changed; try again.'
   }
@@ -297,10 +287,6 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
   const { repertoire, setRepertoire, loadFailure, line, lineFailed, cursor, setCursor, fen, stats, retryStats } =
     useBuilderData(id, moves, onSessionFailure)
   const [orientation, setOrientation] = useState<BoardOrientation | null>(null)
-  const [addMoves, setAddMoves] = useState(true)
-  // A status line belongs to the line it was written for: it shows only while that line is shown.
-  const [status, setStatusState] = useState<{ text: string; line: string } | null>(null)
-  const [busy, setBusy] = useState(false)
   const [noteEditing, setNoteEditing] = useState(false)
   const [coverage, setCoverage] = useState<CoverageState>({ kind: 'idle' })
   const [gapIndex, setGapIndex] = useState(-1)
@@ -324,67 +310,16 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
   const preparedHere = key === null ? [] : graph.byFrom.get(key) ?? []
   const ownerToMove = fen !== null && (fen.split(' ')[1] === 'w') === (color === 'white')
   const toMove = fen === null ? null : fen.split(' ')[1] === 'w' ? 'White' : 'Black'
-  const moving = line !== null && !noteEditing && !busy
+  const moving = line !== null && !noteEditing
   const target = repertoire.repertoire.coverageTarget
 
-  const shownLine = lineUcis(cursor).join(',')
-  const setStatus = (text: string | null, forLine = shownLine) =>
-    setStatusState(text === null ? null : { text, line: forLine })
   const markChanged = () => setCoverage((state) => state.kind === 'ready' ? { ...state, changed: true } : state)
 
-  /** Plays a move from the shown position; with "Add the moves I play" on, the line's new moves join the repertoire. */
-  const play = async (uci: string) => {
-    if (line === null || fen === null) return
+  /** Plays a move from the shown position to explore; the repertoire does not change. */
+  const play = (uci: string) => {
     const playedMoves = [...lineUcis(cursor), uci]
     if (playedMoves.length > 200) return
-    if (addMoves) {
-      setBusy(true)
-      setStatus(null)
-      let current = repertoire
-      let currentGraph = graph
-      const added: string[] = []
-      try {
-        // Each move of the line from a position in the repertoire is added, in order.
-        for (let index = 0; index < playedMoves.length; index++) {
-          const from = index === 0 ? line.start : index <= cursor ? line.moves[index - 1].fen : null
-          if (from === null) break
-          const fromKey = positionKey(from)
-          const move = playedMoves[index]
-          if (!currentGraph.nodes.has(fromKey) || (currentGraph.byFrom.get(fromKey) ?? []).some((prepared) => prepared.uci === move)) continue
-          current = await addMove(id, { fen: from, uci: move })
-          currentGraph = buildGraph(current)
-          const addedMove = (currentGraph.byFrom.get(fromKey) ?? []).find((prepared) => prepared.uci === move)
-          if (addedMove !== undefined) added.push(moveText(from, addedMove.san))
-        }
-        if (added.length > 0) {
-          setRepertoire(current)
-          markChanged()
-          setStatus(`Added ${added.join(' ')} to the repertoire.`, playedMoves.join(','))
-        }
-      } catch (error: unknown) {
-        setRepertoire(current)
-        const code = otherFailure(error, onSessionFailure)
-        if (code !== null) setStatus(failureText(code), playedMoves.join(','))
-      } finally {
-        setBusy(false)
-      }
-    }
     window.location.hash = repertoireHref(id, playedMoves)
-  }
-
-  const remove = async (move: RepertoireMove) => {
-    setBusy(true)
-    setStatus(null)
-    try {
-      setRepertoire(await removeMove(id, { fen: move.from, uci: move.uci }))
-      markChanged()
-      setStatus(`Removed ${moveText(move.from, move.san)} and the moves only it led to.`)
-    } catch (error: unknown) {
-      const code = otherFailure(error, onSessionFailure)
-      if (code !== null) setStatus(failureText(code))
-    } finally {
-      setBusy(false)
-    }
   }
 
   const checkCoverage = async () => {
@@ -420,7 +355,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           disabled={!moving}
           solution={null}
           initialLastMove={cursor > 0 ? line!.moves[cursor - 1].uci : null}
-          onMove={(move) => { void play(move) }}
+          onMove={play}
           navigation={{
             atStart: !moving || cursor === 0,
             atEnd: !moving || cursor >= (line?.moves.length ?? 0),
@@ -432,15 +367,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           <button type="button" onClick={() => setOrientation(shownOrientation === 'white' ? 'black' : 'white')}>Flip Board</button>
         </div>
         <p className={styles.muted}>{shownOrientation === 'white' ? 'White' : 'Black'} at the bottom. {toMove !== null && `${toMove} to move.`}</p>
-        <label className={own.toggle}>
-          <input type="checkbox" checked={addMoves} onChange={(event) => setAddMoves(event.target.checked)} />
-          Add the moves I play to the repertoire
-        </label>
         {noteEditing && <p className={styles.muted} role="status">Save or cancel the note to move to another position.</p>}
-        {busy && <p className={styles.muted} role="status">Saving…</p>}
-        <p className={own.status} role="status" hidden={status === null || status.line !== shownLine}>
-          {status !== null && status.line === shownLine ? status.text : ''}
-        </p>
       </div>
       <div className={styles.sideColumn}>
         <section className={styles.panel} aria-labelledby="repertoire-title">
@@ -458,8 +385,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
             </li>)}
           </ol>}
           {preparedHere.length > 0 && <PreparedMoves moves={preparedHere} disabled={!moving}
-            onOpen={(move) => { window.location.hash = repertoireHref(id, [...lineUcis(cursor), move.uci]) }}
-            onRemove={(move) => void remove(move)} />}
+            onOpen={(move) => { window.location.hash = repertoireHref(id, [...lineUcis(cursor), move.uci]) }} />}
         </section>
         <CoveragePanel state={coverage} target={target} gapIndex={gapIndex} disabled={!moving}
           onCheck={() => void checkCoverage()} onGoToGap={goToGap} />
@@ -468,11 +394,11 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           <h2 id="replies-title">Moves played here</h2>
           <p className={styles.muted}>From {COVERAGE_GAMES}, the games coverage counts.</p>
           <ExplorerMoves state={stats} target={target} inRepertoire={inRepertoire} ownerToMove={ownerToMove}
-            prepared={preparedHere} nodes={graph.nodes} canPlay={moving} onPlay={(uci) => void play(uci)} onRetry={retryStats} />
+            prepared={preparedHere} nodes={graph.nodes} canPlay={moving} onPlay={play} onRetry={retryStats} />
         </section>
         <LinesPanel repertoire={repertoire} graph={graph} currentKey={key} />
         <SettingsPanel repertoire={repertoire} onSaved={(value) => { setRepertoire(value); markChanged() }} onSessionFailure={onSessionFailure} />
-        <ImportExportPanel repertoire={repertoire} onImported={(value) => { setRepertoire(value); markChanged() }} onSessionFailure={onSessionFailure} />
+        <ExportPanel repertoire={repertoire} />
       </div>
     </div>
   </div>
@@ -500,41 +426,32 @@ function PositionStatus({ fen, inRepertoire, ownerToMove, prepared }: {
 }) {
   if (fen === null) return null
   if (!inRepertoire) {
-    return <p className={own.positionStatus}>Not in this repertoire. With “Add the moves I play” on, moves played from a position in the repertoire are added.</p>
+    return <p className={own.positionStatus}>Not in this repertoire. Moves played here only explore.</p>
   }
   if (ownerToMove) {
     return <p className={own.positionStatus} data-kind={prepared.length === 0 ? 'gap' : 'ready'}>
       {prepared.length === 0
-        ? 'Your move: nothing prepared yet. Play the move you want to prepare.'
+        ? 'Your move: nothing prepared yet.'
         : `Your move: you play ${moveText(fen, prepared[0].san)}.`}
     </p>
   }
   return <p className={own.positionStatus} data-kind="ready">
     {prepared.length === 0
-      ? 'Opponent to move: no replies prepared yet. Play the replies you want to be ready for.'
+      ? 'Opponent to move: no replies prepared yet.'
       : `Opponent to move: ${prepared.length === 1 ? '1 reply' : `${prepared.length} replies`} prepared.`}
   </p>
 }
 
-function PreparedMoves({ moves, disabled, onOpen, onRemove }: {
+function PreparedMoves({ moves, disabled, onOpen }: {
   moves: RepertoireMove[]
   disabled: boolean
   onOpen: (move: RepertoireMove) => void
-  onRemove: (move: RepertoireMove) => void
 }) {
-  const [confirming, setConfirming] = useState<string | null>(null)
   return <div>
     <h3>Prepared here</h3>
     <ul className={own.prepared}>
       {moves.map((move) => <li key={move.uci}>
         <button type="button" className={styles.technical} disabled={disabled} onClick={() => onOpen(move)}>{moveText(move.from, move.san)}</button>
-        {confirming === move.uci
-          ? <span className={styles.confirm} role="group" aria-label={`Remove ${move.san}`}>
-            <span>Remove {moveText(move.from, move.san)} and the moves only it leads to?</span>
-            <button type="button" autoFocus onClick={() => setConfirming(null)}>Keep move</button>
-            <button type="button" className={own.danger} disabled={disabled} onClick={() => { setConfirming(null); onRemove(move) }}>Remove</button>
-          </span>
-          : <button type="button" className={styles.textButton} disabled={disabled} onClick={() => setConfirming(move.uci)}>Remove</button>}
       </li>)}
     </ul>
   </div>
@@ -770,75 +687,10 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
   </section>
 }
 
-function ImportExportPanel({ repertoire, onImported, onSessionFailure }: {
-  repertoire: Repertoire
-  onImported: (value: Repertoire) => void
-  onSessionFailure: Props['onSessionFailure']
-}) {
-  const textId = useId()
-  const fileId = useId()
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const [result, setResult] = useState<ImportResult | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-
+function ExportPanel({ repertoire }: { repertoire: Repertoire }) {
   return <section className={styles.panel} aria-labelledby="pgn-title">
     <h2 id="pgn-title">PGN</h2>
     <p><a className={styles.studyLink} href={exportHref(repertoire.repertoire.id)} download>Export as PGN</a></p>
     <p className={styles.muted}>The export holds every line, with your notes as comments.</p>
-    <form className={own.form} onSubmit={(event) => {
-      event.preventDefault()
-      if (text.trim() === '') return
-      setBusy(true)
-      setMessage(null)
-      setResult(null)
-      importPgn(repertoire.repertoire.id, text).then((value) => {
-        onImported(value.detail)
-        setResult(value)
-        setText('')
-        if (fileRef.current !== null) fileRef.current.value = ''
-      }, (error: unknown) => {
-        const code = otherFailure(error, onSessionFailure)
-        if (code !== null) setMessage(failureText(code))
-      }).finally(() => setBusy(false))
-    }}>
-      <label htmlFor={fileId}>Import a PGN file</label>
-      <input id={fileId} ref={fileRef} type="file" accept=".pgn,text/plain,application/x-chess-pgn" onChange={(event) => {
-        const file = event.target.files?.[0]
-        if (file === undefined) return
-        if (file.size > PGN_MAX_LENGTH) {
-          setMessage('This file is larger than 1 MB. Nothing was added.')
-          return
-        }
-        void file.text().then(setText)
-      }} />
-      <label htmlFor={textId}>Or paste PGN</label>
-      <textarea id={textId} rows={6} value={text} maxLength={PGN_MAX_LENGTH} onChange={(event) => setText(event.target.value)} />
-      <p className={styles.muted}>
-        Moves from positions in this repertoire are added with their side lines; earlier moves just lead there. Where you
-        already prepared a different move for {colorName(repertoire.repertoire.color)}, yours stays. Comments become notes only
-        on positions without one.
-      </p>
-      {message !== null && <p role="alert">{message}</p>}
-      {result !== null && <p role="status">{importText(result)}</p>}
-      <div className={styles.noteActions}>
-        <button type="submit" className={styles.primaryButton} disabled={busy || text.trim() === ''}>{busy ? 'Importing…' : 'Import'}</button>
-      </div>
-    </form>
   </section>
-}
-
-export function importText(result: ImportResult) {
-  const parts = [
-    `Read ${result.games === 1 ? '1 game' : `${result.games} games`}.`,
-    `Added ${result.added === 1 ? '1 move' : `${result.added.toLocaleString()} moves`}${result.alreadyThere > 0 ? ` (${result.alreadyThere.toLocaleString()} already there)` : ''}.`,
-  ]
-  if (result.skippedAlternatives > 0) {
-    parts.push(`Kept your prepared move in ${result.skippedAlternatives === 1 ? '1 position' : `${result.skippedAlternatives} positions`} where the PGN had another.`)
-  }
-  parts.push(`${result.notesAdded === 1 ? '1 comment' : `${result.notesAdded} comments`} became notes${result.notesKept > 0 ? `; ${result.notesKept} positions kept their note` : ''}.`)
-  if (result.illegalLines > 0) parts.push(`${result.illegalLines === 1 ? '1 line stopped' : `${result.illegalLines} lines stopped`} at a move that could not be read.`)
-  if (result.truncated) parts.push(`The repertoire reached ${MAX_MOVES.toLocaleString()} moves, so the rest was left out.`)
-  return parts.join(' ')
 }

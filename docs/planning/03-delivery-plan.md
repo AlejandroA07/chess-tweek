@@ -235,15 +235,16 @@ All three modes are untimed. No speed target or mandatory delay is part of this 
 
 **Branch:** `feature/repertoire-builder` · **Needs:** Stage 10B.
 
-- White and Black repertoires starting with the London System and the Caro-Kann Defense; move tree, coverage target, next and biggest gap, transpositions, notes, PGN import and export.
-- Acceptance: imported PGN comments become notes; export round-trips; gaps match the coverage rule.
+- White and Black repertoires starting with the London System and the Caro-Kann Defense; move tree, coverage target, next and biggest gap, transpositions, notes, PGN export.
+- Acceptance: export writes the tree with the visible notes; gaps match the coverage rule.
+- **Viewer only (owner decision, 2026-12-06):** after the Stage 12 decisions below, moves are not edited by hand. The page shows the tree, coverage, gaps, notes, and the Lichess moves, and exports PGN; adding and removing moves, the "Add the moves I play" switch, and PGN import were removed before merging. The two starting repertoires keep their first moves, which are the fixed moves of decision 2 under Stage 12.
 
 Decisions (owner, 2026-12-05, taking the recommendations):
 
 - **Repertoires:** any number of named repertoires (at most 50), each with a colour and start moves from the standard start. Two are created once per account: "London System" (White, from the first move, with 1.d4 d5 2.Bf4 and 1.d4 Nf6 2.Bf4) and "Caro-Kann Defense" (Black, after 1.e4, with 1...c6 2.d4 d5 and 2.Nc3 d5). The owner prepares one move where the repertoire's colour is to move and any number of replies for the other side. Moves are stored per position, so transpositions meet the same prepared moves.
 - **Coverage:** counted from Lichess Rapid games rated 1600–1999, with a default target of 1,000 games, changeable per repertoire. A line is covered once it reaches a position played fewer times than the target. A gap is a position at or above the target where the owner has no prepared move, or an opponent reply at or above the target with no prepared answer; a reply into a position the repertoire already holds counts as covered. The check uses the explorer's cache and stops, saying why, on a Lichess rate limit, an unreachable Lichess, or after 25 seconds or 600 positions; checking again continues from the saved answers.
-- **Notes:** shared with the explorer: a repertoire position shows and edits the same per-position note. PGN import turns comments into notes only on positions with no visible note (never replacing the owner's or a starter note); export writes the visible note as the comment.
-- **Parts:** 11a, the backend (migration V33, the move graph, PGN import with side lines and export, coverage, the account-scoped API); 11b, the Repertoires page under Openings. Both are on `feature/repertoire-builder` (`docs/dev/2026-12-05-repertoire-builder.md`).
+- **Notes:** shared with the explorer: a repertoire position shows and edits the same per-position note. Export writes the visible note as the comment.
+- **Parts:** 11a, the backend (migration V33, the move graph, PGN export, coverage, the account-scoped API); 11b, the Repertoires page under Openings. Both are on `feature/repertoire-builder` (`docs/dev/2026-12-05-repertoire-builder.md`).
 
 ### Stage 12 — Repertoire trainer
 
@@ -251,6 +252,21 @@ Decisions (owner, 2026-12-05, taking the recommendations):
 
 - Repertoire positions drilled with popularity-weighted opponent replies, notes after each move, and session statistics.
 - Before implementation, decide repertoire-specific selection and progression rules. The Puzzle performance lists are not automatically reused for repertoire moves.
+
+Decisions (owner, 2026-12-06). The repertoire is not built by hand: the trainer finds the best move, saves it the first time a position comes up so the drill expects one consistent answer, and drills the owner on it.
+
+1. **The owner's move in a new position:** Stockfish's best move.
+2. **Fixed moves:** only the opening's first moves are fixed (for the London System, 1.d4 and 2.Bf4); from there, Stockfish decides.
+3. **Opponent replies:** one of the 5 most played replies, picked at random with weights by how often each is played.
+4. **The opponent's level:** Lichess Rapid games rated 1600–1999.
+5. **Depth:** a drill line ends once its position is played in fewer games than the repertoire's coverage target.
+6. **A wrong move:** shows the right move, Stockfish's evaluation of both, and the note; the owner then plays the right move before going on, and the position comes back soon.
+7. **Repetition:** spaced. A wrong position comes back in the same session, then the next day, then after longer gaps each time it is answered right.
+8. **Learned:** right 5 times in a row, on different days; a later mistake makes it unlearned again.
+9. **Stockfish:** depth 22, run once per new position and saved.
+10. **Hand-made moves:** none. The trainer uses Stockfish's best; the Repertoires page is a viewer of what was learned (Stage 11 was cut down to a viewer before merging).
+11. **A better move found later:** the trainer asks the owner ("Stockfish now prefers …, by n pawns") and replaces the saved move only if the owner agrees; the position's progress then starts again.
+12. **Session end:** accuracy (right first time out of all), learned count and new positions met, the weakest positions with a link to each, and the coverage the learned positions reach.
 - Acceptance: a wrong move shows the prepared move; the chosen progression state and session statistics are correct across restarts.
 
 ### Stage 13 — Backup and hardening
@@ -624,7 +640,7 @@ Acceptance:
   - PR #115: the **Openings Dashboard** with three cards, Explorer, My Openings, and Studies (owner decision, 2026-12-05: My Openings holds the positions with notes), each a page of its own with an Openings sub-menu (`docs/dev/2026-12-05-openings-dashboard.md`). It was first opened as #114, stacked on the Puzzles branch; #114 merged into that branch after #113 had merged, so #115 brought the same commit to `main`.
   - PR #116: the main **Dashboard** with one card per destination except Admin (Training, Games, Reports, Puzzles, Openings) beside a tall summary card: one Ratings box with only the Rapid rating of each site, then stored numbers (puzzles in the library, games stored and analyzed, Own Puzzles) (owner requests, 2026-12-05; `docs/dev/2026-12-05-main-dashboard.md`). The four Lichess rating cards, the Chess.com rating panel, and the course shortcut are gone; the course stays in the Training sub-menu.
   - PR #117: the Dashboard's five cards as a row of three and a centred row of two beside the summary card (owner request, 2026-12-05).
-- Stage 11, the repertoire builder, is built on `feature/repertoire-builder` and awaits the owner's live check and merge (`docs/dev/2026-12-05-repertoire-builder.md`). The 2026-12-06 review fixes are on the same branch: import keeps every move order into a position, comments land where a starter note is hidden, replies into one position are one gap, replies the explorer leaves out are reported, a stopped check reads "At most n%", move numbers follow the path, and the PGN reading is shared with the study reader.
+- Stage 11, the repertoire builder, is built on `feature/repertoire-builder` and awaits the owner's live check and merge (`docs/dev/2026-12-05-repertoire-builder.md`). By owner decision on 2026-12-06 it was cut down to a viewer before merging: no hand-made moves and no PGN import, because the Stage 12 trainer fills the repertoire with Stockfish's best moves. The 2026-12-06 review fixes are on the same branch: import keeps every move order into a position, comments land where a starter note is hidden, replies into one position are one gap, replies the explorer leaves out are reported, a stopped check reads "At most n%", move numbers follow the path, and the PGN reading is shared with the study reader.
 
 ### Not yet delivered
 
@@ -637,7 +653,7 @@ This section is the only record of delivery status. Update it here when a stage 
 1. The owner tries Stage 11 (Openings → Repertoires) and merges PR #118 (`feature/repertoire-builder`, reviewed with its fixes on 2026-12-06); then Stage 12, whose selection and progression rules are decided first, and Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
-   - Stage 11 Repertoires: open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, play moves on the board and confirm they are added; play a second move for your own side and confirm it is refused with the message; remove a move. Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them. Write a note and confirm the Explorer shows it at the same position. Export the PGN, create a new repertoire, import that file, and confirm the same lines and notes. From the Explorer after 1.e4, use "New repertoire from here". If a coverage check stops early, confirm it reads "At most n% covered so far".
+   - Stage 11 Repertoires (viewer): open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, step through its moves and confirm a move played on the board only explores (nothing is added). Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them; if a check stops early, confirm it reads "At most n% covered so far". Write a note and confirm the Explorer shows it at the same position. Export the PGN and open it in another chess tool. From the Explorer after 1.e4, use "New repertoire from here"
    - Main Dashboard: confirm the Lichess and Chess.com Rapid ratings in the Ratings box match the sites, that the summary's numbers match Admin and Games, and that the five cards' status lines show your real progress and open their destinations.
    - Openings Dashboard: confirm the My Openings and Studies status lines show your real counts, that Explorer, My Openings, and Studies open from the cards and the sub-menu, and that adding or removing a study still works on the Studies page.
    - Puzzles Dashboard: confirm that each card's status line shows real counts (puzzles completed, themes, opening families, patterns, puzzles to repeat and Mastered, new Own Puzzles) and that each card opens its area.

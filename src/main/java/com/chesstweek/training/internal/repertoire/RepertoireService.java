@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -117,105 +116,6 @@ public class RepertoireService implements Repertoires {
     public void delete(String accountId, long id) {
         found(accountId, id);
         store.delete(accountId, id);
-    }
-
-    @Override
-    public Detail addMove(String accountId, long id, MoveAt move) {
-        StoredRepertoire repertoire = found(accountId, id);
-        ExplorerPosition from = ExplorerPosition.parse(move.fen())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid position"));
-        RepertoireGraph graph = graph(accountId, repertoire);
-        if (!graph.reachable().contains(from.key())) {
-            throw new RepertoireException(Reason.NOT_IN_REPERTOIRE);
-        }
-        ExplorerLine.Step step = ExplorerLine.play(from, List.of(move.uci()))
-                .map(line -> line.steps().getFirst())
-                .orElseThrow(() -> new RepertoireException(Reason.ILLEGAL_MOVE));
-        List<StoredMove> here = graph.from(from.key());
-        if (here.stream().anyMatch(prepared -> prepared.uci().equals(step.uci()))) {
-            return detail(accountId, repertoire);
-        }
-        if (ownerToMove(repertoire, from) && !here.isEmpty()) {
-            throw new RepertoireException(Reason.ALREADY_PREPARED);
-        }
-        if (graph.size() >= MAX_MOVES) {
-            throw new RepertoireException(Reason.TOO_MANY_MOVES);
-        }
-        store.addMoves(accountId, id, List.of(new StoredMove(
-                from.key(), step.uci(), step.san(), step.position().key(), step.position().fen(),
-                graph.nextOrdinal())), clock.instant());
-        return detail(accountId, id).orElseThrow();
-    }
-
-    @Override
-    public Detail removeMove(String accountId, long id, MoveAt move) {
-        StoredRepertoire repertoire = found(accountId, id);
-        ExplorerPosition from = ExplorerPosition.parse(move.fen())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid position"));
-        RepertoireGraph graph = graph(accountId, repertoire);
-        Optional<StoredMove> removed = graph.from(from.key()).stream()
-                .filter(prepared -> prepared.uci().equals(move.uci()))
-                .findFirst();
-        if (removed.isEmpty()) {
-            throw new RepertoireException(Reason.NOT_IN_REPERTOIRE);
-        }
-        // Everything that the start no longer reaches without this move goes with it.
-        Set<String> kept = RepertoireGraph.reachable(graph.start().key(), graph.byFrom(), removed.get());
-        var gone = new ArrayList<StoredMove>();
-        for (StoredMove stored : graph.all()) {
-            if (stored == removed.get() || !kept.contains(stored.positionKey())) {
-                gone.add(stored);
-            }
-        }
-        store.removeMoves(accountId, id, gone, clock.instant());
-        return detail(accountId, id).orElseThrow();
-    }
-
-    @Override
-    @Transactional
-    public ImportResult importPgn(String accountId, long id, String pgn) {
-        if (pgn == null || pgn.isBlank() || pgn.length() > MAX_PGN_LENGTH) {
-            throw new IllegalArgumentException("Invalid PGN");
-        }
-        StoredRepertoire repertoire = found(accountId, id);
-        RepertoirePgn.Parsed parsed = RepertoirePgn.parse(pgn);
-        if (parsed.games().stream().allMatch(game -> game.children.isEmpty())) {
-            throw new RepertoireException(Reason.UNREADABLE_PGN);
-        }
-        RepertoireGraph graph = graph(accountId, repertoire);
-        var importer = new Importer(repertoire, graph);
-        for (RepertoirePgn.Node game : parsed.games()) {
-            importer.walk(game);
-        }
-        if (!importer.added.isEmpty()) {
-            store.addMoves(accountId, id, importer.added, clock.instant());
-        }
-        // Comments become notes only where no note shows yet, so the owner's text is never replaced. A
-        // starter note the owner hid shows nothing, so a comment there becomes a note.
-        int notesAdded = 0;
-        int notesKept = 0;
-        for (Map.Entry<String, Commented> entry : importer.comments.entrySet()) {
-            ExplorerPosition position = entry.getValue().position();
-            if (visibleNote(accountId, position).isPresent()) {
-                notesKept++;
-                continue;
-            }
-            String text = RepertoirePgn.noteText(entry.getValue().text());
-            if (text != null && OpeningNotes.validText(text)) {
-                notes.save(accountId, position, text);
-                notesAdded++;
-            }
-        }
-        return new ImportResult(
-                detail(accountId, id).orElseThrow(),
-                parsed.games().size(),
-                importer.added.size(),
-                importer.alreadyThere,
-                importer.skipped,
-                notesAdded,
-                notesKept,
-                parsed.illegalLines(),
-                importer.truncated);
     }
 
     @Override
@@ -354,75 +254,6 @@ public class RepertoireService implements Repertoires {
 
     private static long games(OpeningExplorer.Results results) {
         return results.white() + results.draws() + results.black();
-    }
-
-    private record Commented(ExplorerPosition position, String text) {}
-
-    private final class Importer {
-
-        private final StoredRepertoire repertoire;
-        private final Map<String, List<StoredMove>> byFrom;
-        private final Set<String> nodes;
-        private final List<StoredMove> added = new ArrayList<>();
-        private final Map<String, Commented> comments = new LinkedHashMap<>();
-        private int ordinal;
-        private int total;
-        private int alreadyThere;
-        private int skipped;
-        private boolean truncated;
-
-        Importer(StoredRepertoire repertoire, RepertoireGraph graph) {
-            this.repertoire = repertoire;
-            this.byFrom = new HashMap<>();
-            graph.byFrom().forEach((key, moves) -> byFrom.put(key, new ArrayList<>(moves)));
-            this.nodes = new HashSet<>(graph.reachable());
-            this.ordinal = graph.nextOrdinal();
-            this.total = graph.size();
-        }
-
-        /**
-         * Adds a game's moves. The game is a tree, so every path is walked, and a position reached
-         * by two move orders gets the moves and comments of both.
-         */
-        void walk(RepertoirePgn.Node node) {
-            ExplorerPosition position = node.position;
-            boolean inRepertoire = nodes.contains(position.key());
-            if (inRepertoire && node.comment != null) {
-                comments.merge(position.key(), new Commented(position, node.comment),
-                        (first, second) -> first.text().equals(second.text()) ? first
-                                : new Commented(first.position(), first.text() + "\n\n" + second.text()));
-            }
-            boolean owner = ownerToMove(repertoire, position);
-            for (RepertoirePgn.Edge edge : node.children) {
-                if (!inRepertoire) {
-                    // Moves before the repertoire's start are played through, not added.
-                    walk(edge.child());
-                    continue;
-                }
-                List<StoredMove> here = byFrom.computeIfAbsent(position.key(), key -> new ArrayList<>());
-                if (here.stream().anyMatch(move -> move.uci().equals(edge.uci()))) {
-                    alreadyThere++;
-                    walk(edge.child());
-                    continue;
-                }
-                if (owner && !here.isEmpty()) {
-                    // One prepared move per position for the repertoire's colour.
-                    skipped++;
-                    continue;
-                }
-                if (total >= MAX_MOVES) {
-                    truncated = true;
-                    return;
-                }
-                ExplorerPosition child = edge.child().position;
-                var move = new StoredMove(position.key(), edge.uci(), edge.san(), child.key(), child.fen(), ordinal++);
-                here.add(move);
-                added.add(move);
-                nodes.add(child.key());
-                total++;
-                walk(edge.child());
-            }
-        }
     }
 
     private RepertoireGraph graph(String accountId, StoredRepertoire repertoire) {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { importText, Repertoires } from './Repertoires'
+import { Repertoires } from './Repertoires'
 import { positionKey } from './boardPosition'
 import { newRepertoireHref, parseRepertoireRoute, repertoireHref } from './repertoireApi'
 import { START_FEN } from './openingExplorer'
@@ -137,21 +137,12 @@ describe('Repertoires', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('London System')
   })
 
-  it('marks prepared replies, gaps, and rare replies, and adds a played reply to the repertoire', async () => {
+  it('marks prepared replies, gaps, and rare replies, and a played move only explores', async () => {
     const state = { detail: repertoire() as unknown }
-    const requests = stub(builderHandler(state, (url, init) => {
-      if (url === '/api/repertoires/3/moves' && init?.method === 'POST') {
-        state.detail = repertoire([
-          { from: START_FEN, uci: 'd2d4', san: 'd4', to: AFTER_D4, ownerMove: true },
-          { from: AFTER_D4, uci: 'd7d5', san: 'd5', to: AFTER_D4_D5, ownerMove: false },
-        ])
-        return response(state.detail)
-      }
-      return undefined
-    }))
+    const requests = stub(builderHandler(state))
     render(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByText('Opponent to move: no replies prepared yet. Play the replies you want to be ready for.')).toBeInTheDocument()
+    expect(await screen.findByText('Opponent to move: no replies prepared yet.')).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Moves played in Lichess Rapid games rated 1600–1999' })
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows.map((row) => within(row).getAllByRole('cell').at(-1)!.textContent)).toEqual(['Gap', 'Gap', 'Below target'])
@@ -159,24 +150,22 @@ describe('Repertoires', () => {
 
     fireEvent.click(within(table).getByRole('button', { name: 'Play d5' }))
     await waitFor(() => expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4,d7d5'))
-    expect(requests).toContain(`POST /api/repertoires/3/moves {"fen":"${AFTER_D4}","uci":"d7d5"}`)
+    // The viewer never changes the repertoire: no move is added (owner decision, 2026-12-06).
+    expect(requests.some((request) => request.startsWith('POST ') || request.startsWith('DELETE '))).toBe(false)
+    expect(screen.queryByRole('checkbox', { name: 'Add the moves I play to the repertoire' })).not.toBeInTheDocument()
   })
 
-  it('says when the owner already prepared another move and still shows the played line', async () => {
+  it('shows the prepared move and opens it', async () => {
     const state = { detail: repertoire() as unknown }
-    stub(builderHandler(state, (url, init) => {
-      if (url === '/api/repertoires/3/moves' && init?.method === 'POST') return response({ error: 'move_already_prepared' }, 409)
-      return undefined
-    }))
+    stub(builderHandler(state))
     render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText('Your move: you play 1. d4.')).toBeInTheDocument()
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Your move')
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
 
-    // Without adding moves, a different first move only explores.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Add the moves I play to the repertoire' }))
-    fireEvent.click(within(table).getByRole('button', { name: 'Play e4' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/openings/repertoires/3/line/e2e4'))
+    fireEvent.click(screen.getByRole('button', { name: '1. d4' }))
+    expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4')
   })
 
   it('checks coverage and goes to the next and the biggest gap', async () => {
@@ -227,51 +216,17 @@ describe('Repertoires', () => {
     expect(screen.getByText('Gaps in the positions not checked yet are not counted, so the real share may be lower.')).toBeInTheDocument()
   })
 
-  it('removes a prepared move after confirming, and passes a lost session to the app', async () => {
+  it('exports the repertoire, offers no import, and passes a lost session to the app', async () => {
     const state = { detail: repertoire() as unknown }
     const onSessionFailure = vi.fn()
-    const requests = stub(builderHandler(state, (url, init) => {
-      if (url.startsWith('/api/repertoires/3/moves?') && init?.method === 'DELETE') return response(repertoire([]))
-      if (url === '/api/repertoires/3/coverage') return response({ error: 'not_connected' }, 401)
-      return undefined
-    }))
+    stub(builderHandler(state, (url) => url === '/api/repertoires/3/coverage' ? response({ error: 'not_connected' }, 401) : undefined))
     render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={onSessionFailure} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
-    expect(screen.getByRole('button', { name: 'Keep move' })).toHaveFocus()
-    fireEvent.click(within(screen.getByRole('group', { name: 'Remove d4' })).getByRole('button', { name: 'Remove' }))
-    expect(await screen.findByText('Your move: nothing prepared yet. Play the move you want to prepare.')).toBeInTheDocument()
-    expect(requests.some((request) => request.startsWith('DELETE /api/repertoires/3/moves?') && request.includes('uci=d2d4'))).toBe(true)
+    expect(await screen.findByRole('link', { name: 'Export as PGN' })).toHaveAttribute('href', '/api/repertoires/3/export')
+    expect(screen.queryByLabelText('Or paste PGN')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Check coverage' }))
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
-  })
-
-  it('imports a PGN and reports what happened in words', async () => {
-    const state = { detail: repertoire() as unknown }
-    const requests = stub(builderHandler(state, (url, init) => {
-      if (url === '/api/repertoires/3/import' && init?.method === 'POST') {
-        return response({
-          detail: repertoire(), games: 1, added: 4, alreadyThere: 1, skippedAlternatives: 1, notesAdded: 2, notesKept: 1,
-          illegalLines: 0, truncated: false,
-        })
-      }
-      return undefined
-    }))
-    render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('link', { name: 'Export as PGN' })).toHaveAttribute('href', '/api/repertoires/3/export')
-
-    fireEvent.change(screen.getByLabelText('Or paste PGN'), { target: { value: '1. d4 d5 2. Bf4 *' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
-    expect(await screen.findByText(/^Read 1 game\. Added 4 moves \(1 already there\)\./)).toBeInTheDocument()
-    expect(requests).toContain('POST /api/repertoires/3/import {"pgn":"1. d4 d5 2. Bf4 *"}')
-    expect(screen.getByLabelText('Or paste PGN')).toHaveValue('')
-  })
-
-  it('words an import plainly', () => {
-    expect(importText({
-      detail: repertoire() as never, games: 2, added: 1, alreadyThere: 0, skippedAlternatives: 0, notesAdded: 0,
-      notesKept: 0, illegalLines: 2, truncated: true,
-    })).toBe('Read 2 games. Added 1 move. 0 comments became notes. 2 lines stopped at a move that could not be read. The repertoire reached 5,000 moves, so the rest was left out.')
   })
 })

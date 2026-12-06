@@ -95,3 +95,11 @@ export function pieceAt(fen: string, name: string): { color: 'white' | 'black'; 
   const names: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
   return { color: letter === letter.toUpperCase() ? 'white' : 'black', piece: names[letter.toLowerCase()] }
 }
+
+/**
+ * The part of a FEN that identifies a position: the board, side to move, castling, and en passant.
+ * Move counters differ between move orders into one position, so they are left out.
+ */
+export function positionKey(fen: string) {
+  return fen.split(' ').slice(0, 4).join(' ')
+}

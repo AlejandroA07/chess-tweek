@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { positionKey } from './boardPosition'
+import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import styles from './Openings.module.css'
@@ -48,11 +49,13 @@ type Props = { route: RepertoireRoute; onSessionFailure: (failure: SessionFailur
 /** The coverage games, as the page names them (owner decision, 2026-12-05). */
 const COVERAGE_GAMES = 'Lichess Rapid games rated 1600–1999'
 
-/** The Repertoires list (with the form for a new one) or one repertoire's Build view. */
+/** The Repertoires list (with the form for a new one), one repertoire's view, or a training session. */
 export function Repertoires({ route, onSessionFailure }: Props) {
-  return route.kind === 'list'
-    ? <RepertoireListPage start={route.start} onSessionFailure={onSessionFailure} />
-    : <Builder key={route.id} id={route.id} moves={route.moves} onSessionFailure={onSessionFailure} />
+  switch (route.kind) {
+    case 'list': return <RepertoireListPage start={route.start} onSessionFailure={onSessionFailure} />
+    case 'builder': return <Builder key={route.id} id={route.id} moves={route.moves} onSessionFailure={onSessionFailure} />
+    case 'trainer': return <RepertoireTrainer key={route.sessionId} sessionId={route.sessionId} onSessionFailure={onSessionFailure} />
+  }
 }
 
 /** Why a request failed: a repertoire request or a Lichess explorer request. */
@@ -376,6 +379,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
             {colorName(color)} · <span className={styles.technical}>{startText(repertoire.repertoire.startMoves)}</span>
             {' · '}{repertoire.moves.length === 1 ? '1 prepared move' : `${repertoire.moves.length.toLocaleString()} prepared moves`}
           </p>
+          <TrainButton repertoireId={id} onSessionFailure={onSessionFailure} />
           <PositionStatus fen={fen} inRepertoire={inRepertoire} ownerToMove={ownerToMove} prepared={preparedHere} />
           {sans.length > 0 && <ol className={styles.moveList} aria-label="Line from the repertoire's start">
             {sans.map((san, index) => <li key={index}>

@@ -139,6 +139,7 @@ export function moveText(fen: string, san: string) {
 export type RepertoireRoute =
   | { kind: 'list'; start: string[] }
   | { kind: 'builder'; id: number; moves: string[] }
+  | { kind: 'trainer'; sessionId: number }
 
 export const REPERTOIRES = '#/openings/repertoires'
 
@@ -151,7 +152,7 @@ export function newRepertoireHref(start: readonly string[]) {
   return start.length === 0 ? REPERTOIRES : `${REPERTOIRES}/new/line/${start.join(',')}`
 }
 
-/** Parses `#/openings/repertoires[/new/line/…|/{id}[/line/…]]`; null for any other hash. */
+/** Parses `#/openings/repertoires[/new/line/…|/training/{session}|/{id}[/line/…]]`; null for any other hash. */
 export function parseRepertoireRoute(hash: string): RepertoireRoute | null {
   if (hash === REPERTOIRES) return { kind: 'list', start: [] }
   const created = /^#\/openings\/repertoires\/new\/line\/([a-h1-8qrbn,]+)$/.exec(hash)
@@ -159,6 +160,8 @@ export function parseRepertoireRoute(hash: string): RepertoireRoute | null {
     const start = created[1].split(',')
     return start.length <= 40 && start.every(isUci) ? { kind: 'list', start } : null
   }
+  const training = /^#\/openings\/repertoires\/training\/([1-9][0-9]{0,15})$/.exec(hash)
+  if (training !== null) return { kind: 'trainer', sessionId: Number(training[1]) }
   const match = /^#\/openings\/repertoires\/([1-9][0-9]{0,15})(?:\/line\/([a-h1-8qrbn,]+))?$/.exec(hash)
   if (match === null) return null
   const moves = match[2] === undefined ? [] : match[2].split(',')

@@ -640,17 +640,17 @@ Acceptance:
   - PR #115: the **Openings Dashboard** with three cards, Explorer, My Openings, and Studies (owner decision, 2026-12-05: My Openings holds the positions with notes), each a page of its own with an Openings sub-menu (`docs/dev/2026-12-05-openings-dashboard.md`). It was first opened as #114, stacked on the Puzzles branch; #114 merged into that branch after #113 had merged, so #115 brought the same commit to `main`.
   - PR #116: the main **Dashboard** with one card per destination except Admin (Training, Games, Reports, Puzzles, Openings) beside a tall summary card: one Ratings box with only the Rapid rating of each site, then stored numbers (puzzles in the library, games stored and analyzed, Own Puzzles) (owner requests, 2026-12-05; `docs/dev/2026-12-05-main-dashboard.md`). The four Lichess rating cards, the Chess.com rating panel, and the course shortcut are gone; the course stays in the Training sub-menu.
   - PR #117: the Dashboard's five cards as a row of three and a centred row of two beside the summary card (owner request, 2026-12-05).
-- Stage 11, the repertoire builder, is built on `feature/repertoire-builder` and awaits the owner's live check and merge (`docs/dev/2026-12-05-repertoire-builder.md`). By owner decision on 2026-12-06 it was cut down to a viewer before merging: no hand-made moves and no PGN import, because the Stage 12 trainer fills the repertoire with Stockfish's best moves. The 2026-12-06 review fixes are on the same branch: import keeps every move order into a position, comments land where a starter note is hidden, replies into one position are one gap, replies the explorer leaves out are reported, a stopped check reads "At most n%", move numbers follow the path, and the PGN reading is shared with the study reader.
+- Stage 11, the repertoire builder, is complete in PR #118, merged on 2026-12-06 (`docs/dev/2026-12-05-repertoire-builder.md`). By owner decision on 2026-12-06 it was cut down to a viewer before merging: no hand-made moves and no PGN import, because the Stage 12 trainer fills each repertoire with Stockfish's best moves. The same PR carries the 2026-12-06 review fixes (replies into one position are one gap, replies the explorer leaves out are reported, a stopped check reads "At most n%", move numbers follow the path) and the PGN reading shared with the study reader. The owner's live check of the viewer is still open.
 
 ### Not yet delivered
 
-- Stage 11's review and merge, then Stages 12 and 13, in order.
+- Stages 12 and 13, in order.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-12-06):**
+**Next immediate action (2026-12-06, after PR #118 merged):**
 
-1. The owner tries Stage 11 (Openings → Repertoires) and merges PR #118 (`feature/repertoire-builder`, reviewed with its fixes on 2026-12-06); then Stage 12, whose selection and progression rules are decided first, and Stage 13.
+1. Stage 12, the repertoire trainer, on `feature/repertoire-trainer`, following the twelve owner decisions recorded under Stage 12 (2026-12-06); then Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
    - Stage 11 Repertoires (viewer): open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, step through its moves and confirm a move played on the board only explores (nothing is added). Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them; if a check stops early, confirm it reads "At most n% covered so far". Write a note and confirm the Explorer shows it at the same position. Export the PGN and open it in another chess tool. From the Explorer after 1.e4, use "New repertoire from here"

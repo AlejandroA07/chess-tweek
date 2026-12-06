@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.studies;
+package com.chesstweek.training.internal.pgn;
 
 import java.util.regex.Pattern;
 

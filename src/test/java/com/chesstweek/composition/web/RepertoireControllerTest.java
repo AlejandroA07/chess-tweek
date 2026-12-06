@@ -245,16 +245,16 @@ class RepertoireControllerTest {
         }
 
         @Override
-        public Detail addMove(String accountId, long id, String fromFen, String uci) {
+        public Detail addMove(String accountId, long id, MoveAt move) {
             refuse();
-            calls.add("add " + accountId + " " + id + " " + uci);
+            calls.add("add " + accountId + " " + id + " " + move.uci());
             return detail(id);
         }
 
         @Override
-        public Detail removeMove(String accountId, long id, String fromFen, String uci) {
+        public Detail removeMove(String accountId, long id, MoveAt move) {
             refuse();
-            calls.add("remove " + accountId + " " + id + " " + uci);
+            calls.add("remove " + accountId + " " + id + " " + move.uci());
             return detail(id);
         }
 

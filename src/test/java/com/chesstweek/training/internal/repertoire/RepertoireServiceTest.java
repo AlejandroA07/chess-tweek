@@ -83,7 +83,7 @@ class RepertoireServiceTest {
         assertThat(repertoires.list("owner")).isEmpty();
 
         assertThat(repertoires.detail("someone-else", list.get(1).id())).isEmpty();
-        assertThatThrownBy(() -> repertoires.addMove("someone-else", list.get(1).id(), START, "e2e4"))
+        assertThatThrownBy(() -> repertoires.addMove("someone-else", list.get(1).id(), new Repertoires.MoveAt(START, "e2e4")))
                 .isInstanceOf(RepertoireException.class);
         assertThat(repertoires.list("someone-else")).hasSize(2);
     }
@@ -92,40 +92,40 @@ class RepertoireServiceTest {
     void addsMovesOnlyFromPreparedPositionsWithOnePreparedMovePerOwnTurn() {
         long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
 
-        repertoires.addMove("owner", id, START, "d2d4");
-        assertThat(refusal(() -> repertoires.addMove("owner", id, START, "e2e4")))
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
+        assertThat(refusal(() -> repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "e2e4"))))
                 .isEqualTo(RepertoireException.Reason.ALREADY_PREPARED);
-        assertThat(refusal(() -> repertoires.addMove("owner", id, fen("e4"), "e7e5")))
+        assertThat(refusal(() -> repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("e4"), "e7e5"))))
                 .isEqualTo(RepertoireException.Reason.NOT_IN_REPERTOIRE);
-        assertThat(refusal(() -> repertoires.addMove("owner", id, fen("d4"), "d4d5")))
+        assertThat(refusal(() -> repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d4d5"))))
                 .isEqualTo(RepertoireException.Reason.ILLEGAL_MOVE);
 
-        repertoires.addMove("owner", id, fen("d4"), "d7d5");
-        var detail = repertoires.addMove("owner", id, fen("d4"), "g8f6");
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
+        var detail = repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
         assertThat(detail.moves()).extracting(Repertoires.Move::san).containsExactly("d4", "d5", "Nf6");
         // Adding a move that is already there changes nothing.
-        assertThat(repertoires.addMove("owner", id, fen("d4"), "g8f6").moves()).hasSize(3);
+        assertThat(repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6")).moves()).hasSize(3);
     }
 
     @Test
     void meetsTranspositionsAndRemovesEverythingAMoveAloneLeadsTo() {
         long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
-        repertoires.addMove("owner", id, START, "d2d4");
-        repertoires.addMove("owner", id, fen("d4"), "d7d5");
-        repertoires.addMove("owner", id, fen("d4 d5"), "g1f3");
-        repertoires.addMove("owner", id, fen("d4 d5 Nf3"), "g8f6");
-        repertoires.addMove("owner", id, fen("d4"), "g8f6");
-        repertoires.addMove("owner", id, fen("d4 Nf6"), "g1f3");
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5"), "g1f3"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5 Nf3"), "g8f6"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6"), "g1f3"));
         // 1.d4 Nf6 2.Nf3 d5 reaches the position after 1.d4 d5 2.Nf3 Nf6, which is prepared.
-        var detail = repertoires.addMove("owner", id, fen("d4 Nf6 Nf3"), "d7d5");
+        var detail = repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6 Nf3"), "d7d5"));
         assertThat(detail.moves()).hasSize(7);
-        repertoires.addMove("owner", id, fen("d4 d5 Nf3 Nf6"), "c1f4");
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5 Nf3 Nf6"), "c1f4"));
 
-        detail = repertoires.removeMove("owner", id, fen("d4"), "d7d5");
+        detail = repertoires.removeMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
         // The Bf4 position is still reached through 1...Nf6 2.Nf3 d5, so it stays.
         assertThat(detail.moves()).extracting(Repertoires.Move::san).containsExactly("d4", "Nf6", "Nf3", "d5", "Bf4");
 
-        detail = repertoires.removeMove("owner", id, START, "d2d4");
+        detail = repertoires.removeMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
         assertThat(detail.moves()).isEmpty();
         assertThat(application.getBean(RepertoireStore.class).moveCount("owner", id)).isZero();
     }
@@ -171,12 +171,12 @@ class RepertoireServiceTest {
     @Test
     void reportsGapsAtTheTargetCountsTranspositionsAndStopsWhenLichessSlowsDown() {
         long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
-        repertoires.addMove("owner", id, START, "d2d4");
-        repertoires.addMove("owner", id, fen("d4"), "d7d5");
-        repertoires.addMove("owner", id, fen("d4 d5"), "g1f3");
-        repertoires.addMove("owner", id, fen("d4 d5 Nf3"), "g8f6");
-        repertoires.addMove("owner", id, fen("d4"), "g8f6");
-        repertoires.addMove("owner", id, fen("d4 Nf6"), "g1f3");
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5"), "g1f3"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5 Nf3"), "g8f6"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6"), "g1f3"));
         repertoires.update("owner", id, "Test", 1_000);
 
         explorer.answer("", 100_000, Map.of("d2d4", 60_000L, "e2e4", 40_000L));
@@ -208,6 +208,79 @@ class RepertoireServiceTest {
         assertThat(limited.stop()).isEqualTo(Repertoires.CoverageStop.RATE_LIMITED);
         assertThat(limited.retryAfterSeconds()).isEqualTo(60);
         assertThat(limited.checkedPositions()).isEqualTo(3);
+    }
+
+    @Test
+    void importsEveryMoveOrderIntoAPositionAndCommentsWhereAStarterNoteIsHidden() {
+        long id = repertoires.create("owner", "Transpose", Repertoires.Color.WHITE, List.of()).summary().id();
+        // The owner hid the starter note after 1.d4 d5 2.Bf4 (London System), so nothing shows there.
+        notes.save("owner", position("d4 d5 Bf4"), "");
+        assertThat(notes.note("owner", position("d4 d5 Bf4")).orElseThrow().text()).isEmpty();
+
+        // The side line 1...Nf6 2.Bf4 d5 reaches the main line's position after 2...Nf6, then goes on with
+        // 3.Nf3 e6 4.e3, which the main line does not have.
+        var result = repertoires.importPgn("owner", id, """
+                1. d4 d5 {D5 note} (1... Nf6 2. Bf4 {Starter stays} d5 3. Nf3 e6 {Second order} 4. e3)
+                2. Bf4 {Shown now} Nf6 3. Nf3 c5 4. c3 *
+                """);
+
+        assertThat(result.detail().moves()).extracting(Repertoires.Move::san).contains("c5", "c3", "e6", "e3");
+        assertThat(notes.note("owner", position("d4 d5 Bf4 Nf6 Nf3 e6")).orElseThrow().text()).isEqualTo("Second order");
+        assertThat(notes.note("owner", position("d4 d5 Bf4")).orElseThrow().text()).isEqualTo("Shown now");
+        assertThat(notes.note("owner", position("d4 Nf6 Bf4")).orElseThrow().source()).isEqualTo(OpeningNotes.Source.STARTER);
+        assertThat(result.notesAdded()).isEqualTo(3);
+        assertThat(result.notesKept()).isEqualTo(1);
+    }
+
+    @Test
+    void countsRepliesIntoOnePositionAsOneGapAndReportsRepliesLichessLeavesOut() {
+        long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(START, "d2d4"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "d7d5"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 d5"), "g1f3"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4"), "g8f6"));
+        repertoires.addMove("owner", id, new Repertoires.MoveAt(fen("d4 Nf6"), "g1f3"));
+
+        explorer.answer("", 100_000, Map.of("d2d4", 100_000L));
+        explorer.answer("d4", 100_000, Map.of("d7d5", 50_000L, "g8f6", 50_000L));
+        explorer.answer("d4 d5", 50_000, Map.of("g1f3", 50_000L));
+        explorer.answer("d4 Nf6", 50_000, Map.of("g1f3", 50_000L));
+        // Neither 2...Nf6 nor 2...d5 is prepared, and both reach the same position.
+        explorer.answer("d4 d5 Nf3", 50_000, Map.of("g8f6", 20_000L));
+        var replies = new HashMap<String, Long>();
+        for (String uci : List.of("d7d5", "e7e6", "g7g6", "c7c5", "b7b6", "d7d6", "c7c6", "e7e5", "b7b5", "a7a6", "h7h6", "g7g5")) {
+            replies.put(uci, uci.equals("d7d5") ? 10_000L : 2_000L);
+        }
+        // Lichess lists 12 replies, the least played still above the target, and 8,000 games it leaves out.
+        explorer.answer("d4 Nf6 Nf3", 40_000, replies);
+
+        var coverage = repertoires.coverage("owner", id, "token");
+
+        var intoOnePosition = coverage.gaps().stream()
+                .filter(gap -> gap.kind() == Repertoires.GapKind.REPLY && gap.games() == 30_000L)
+                .toList();
+        assertThat(intoOnePosition).hasSize(1);
+        assertThat(coverage.gaps()).filteredOn(gap -> gap.kind() == Repertoires.GapKind.UNLISTED)
+                .singleElement()
+                .satisfies(gap -> {
+                    assertThat(gap.games()).isEqualTo(8_000L);
+                    assertThat(gap.path()).containsExactly("d2d4", "g8f6", "g1f3");
+                });
+        assertThat(coverage.gaps()).filteredOn(gap -> gap.kind() == Repertoires.GapKind.REPLY)
+                .extracting(Repertoires.Gap::games)
+                .containsExactlyInAnyOrder(30_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L, 2_000L);
+    }
+
+    @Test
+    void numbersAPositionFromThePathThatReachesIt() {
+        var parent = ExplorerPosition.parse("rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1").orElseThrow();
+        // Stored from a longer move order, with move number 9.
+        var stored = new RepertoireStore.StoredMove(parent.key(), "d7d5", "d5",
+                position("d4 d5").key(), "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 9", 0);
+
+        assertThat(RepertoireGraph.after(parent, stored).fen())
+                .isEqualTo("rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2");
+        assertThat(RepertoireGraph.after(parent, stored).key()).isEqualTo(position("d4 d5").key());
     }
 
     private static RepertoireException.Reason refusal(Runnable action) {

@@ -133,7 +133,7 @@ public final class RepertoireController {
                 && UCI.matcher(body.uci()).matches();
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, accountId -> refused(() ->
                 TrainingRequests.ok(DetailBody.from(
-                        repertoires.addMove(accountId, Long.parseLong(id), body.fen(), body.uci())))));
+                        repertoires.addMove(accountId, Long.parseLong(id), new Repertoires.MoveAt(body.fen(), body.uci()))))));
     }
 
     @DeleteMapping("/api/repertoires/{id}/moves")
@@ -148,7 +148,7 @@ public final class RepertoireController {
                 && UCI.matcher(uci).matches();
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, accountId -> refused(() ->
                 TrainingRequests.ok(DetailBody.from(
-                        repertoires.removeMove(accountId, Long.parseLong(id), fen, uci)))));
+                        repertoires.removeMove(accountId, Long.parseLong(id), new Repertoires.MoveAt(fen, uci))))));
     }
 
     @PostMapping("/api/repertoires/{id}/import")
@@ -317,7 +317,7 @@ public final class RepertoireController {
                     coverage.checkedPositions(),
                     coverage.gaps().stream()
                             .map(gap -> new GapBody(
-                                    gap.kind() == Repertoires.GapKind.OWN_MOVE ? "own_move" : "reply",
+                                    gap.kind().name().toLowerCase(java.util.Locale.ROOT),
                                     gap.path(),
                                     gap.fen(),
                                     gap.uci(),

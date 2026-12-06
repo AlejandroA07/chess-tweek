@@ -1,3 +1,4 @@
+import { isCount, isFen, isOneOf, isRecord, isText, isUci } from './jsonChecks'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
 
@@ -16,6 +17,9 @@ export type RepertoireSummary = {
 
 /** A prepared move; `ownerMove` when the repertoire's colour plays it. */
 export type RepertoireMove = { from: string; uci: string; san: string; to: string; ownerMove: boolean }
+
+/** A move (UCI) from a position (FEN), as the owner adds or removes it. */
+export type MoveAt = { fen: string; uci: string }
 
 export type Repertoire = {
   repertoire: RepertoireSummary
@@ -38,8 +42,13 @@ export type ImportResult = {
   truncated: boolean
 }
 
+/**
+ * `own_move`: no prepared move where the owner is to move. `reply`: a common reply with no answer;
+ * replies from different positions into one position are one gap. `unlisted`: the replies the
+ * Lichess explorer leaves out, which reach the target together.
+ */
 export type Gap = {
-  kind: 'own_move' | 'reply'
+  kind: 'own_move' | 'reply' | 'unlisted'
   /** The moves (UCI) from the repertoire's start to the gap's position. */
   path: string[]
   fen: string
@@ -51,6 +60,7 @@ export type Gap = {
 export type Coverage = {
   target: number
   startGames: number
+  /** When the check stopped early, at most this: gaps not reached yet are not subtracted. */
   coveredPercent: number
   stop: 'complete' | 'rate_limited' | 'unavailable' | 'unfinished'
   retryAfterSeconds: number | null
@@ -58,7 +68,7 @@ export type Coverage = {
   gaps: Gap[]
 }
 
-export class RepertoireRequestError extends TrainingRequestError<
+export type RepertoireFailure =
   | 'not_connected'
   | 'session_unavailable'
   | 'unavailable'
@@ -71,8 +81,12 @@ export class RepertoireRequestError extends TrainingRequestError<
   | 'already_prepared'
   | 'illegal_move'
   | 'unreadable_pgn'
-> {}
 
+export class RepertoireRequestError extends TrainingRequestError<RepertoireFailure> {}
+
+/** The server's limits (`Repertoires` in the backend). */
+export const MAX_REPERTOIRES = 50
+export const MAX_MOVES = 5_000
 export const NAME_MAX_LENGTH = 80
 export const MAX_TARGET = 100_000_000
 export const PGN_MAX_LENGTH = 1_000_000
@@ -85,7 +99,7 @@ const base = '/api/repertoires'
 export async function loadRepertoires(signal?: AbortSignal): Promise<RepertoireList> {
   const body = await read(base, signal)
   if (!isRecord(body) || !Array.isArray(body.repertoires) || body.repertoires.length > 500 || !isCount(body.limit)) {
-    throw invalid()
+    throw malformedResponse()
   }
   return { repertoires: body.repertoires.map(parseSummary), limit: body.limit }
 }
@@ -106,12 +120,12 @@ export async function deleteRepertoire(id: number): Promise<void> {
   await send('DELETE', `${base}/${id}`)
 }
 
-export async function addMove(id: number, fen: string, uci: string): Promise<Repertoire> {
-  return parseRepertoire(await send('POST', `${base}/${id}/moves`, { fen, uci }))
+export async function addMove(id: number, move: MoveAt): Promise<Repertoire> {
+  return parseRepertoire(await send('POST', `${base}/${id}/moves`, { fen: move.fen, uci: move.uci }))
 }
 
-export async function removeMove(id: number, fen: string, uci: string): Promise<Repertoire> {
-  return parseRepertoire(await send('DELETE', `${base}/${id}/moves?${new URLSearchParams({ fen, uci })}`))
+export async function removeMove(id: number, move: MoveAt): Promise<Repertoire> {
+  return parseRepertoire(await send('DELETE', `${base}/${id}/moves?${new URLSearchParams({ fen: move.fen, uci: move.uci })}`))
 }
 
 export async function importPgn(id: number, pgn: string): Promise<ImportResult> {
@@ -121,7 +135,7 @@ export async function importPgn(id: number, pgn: string): Promise<ImportResult> 
     !isCount(body.skippedAlternatives) || !isCount(body.notesAdded) || !isCount(body.notesKept) ||
     !isCount(body.illegalLines) || typeof body.truncated !== 'boolean'
   ) {
-    throw invalid()
+    throw malformedResponse()
   }
   return {
     detail: parseRepertoire(body.detail),
@@ -148,7 +162,7 @@ export async function loadCoverage(id: number, signal?: AbortSignal): Promise<Co
     !(body.retryAfterSeconds === null || isCount(body.retryAfterSeconds)) || !isCount(body.checkedPositions) ||
     !Array.isArray(body.gaps) || body.gaps.length > 5000
   ) {
-    throw invalid()
+    throw malformedResponse()
   }
   return {
     target: body.target,
@@ -159,11 +173,6 @@ export async function loadCoverage(id: number, signal?: AbortSignal): Promise<Co
     checkedPositions: body.checkedPositions,
     gaps: body.gaps.map(parseGap),
   }
-}
-
-/** The position part of a FEN that identifies a position: pieces, side to move, castling, en passant. */
-export function positionKey(fen: string) {
-  return fen.split(' ').slice(0, 4).join(' ')
 }
 
 /** The move number and side of a FEN, for move labels. */
@@ -199,12 +208,12 @@ export function parseRepertoireRoute(hash: string): RepertoireRoute | null {
   const created = /^#\/openings\/repertoires\/new\/line\/([a-h1-8qrbn,]+)$/.exec(hash)
   if (created !== null) {
     const start = created[1].split(',')
-    return start.length <= 40 && start.every((move) => UCI.test(move)) ? { kind: 'list', start } : null
+    return start.length <= 40 && start.every(isUci) ? { kind: 'list', start } : null
   }
   const match = /^#\/openings\/repertoires\/([1-9][0-9]{0,15})(?:\/line\/([a-h1-8qrbn,]+))?$/.exec(hash)
   if (match === null) return null
   const moves = match[2] === undefined ? [] : match[2].split(',')
-  if (moves.length > 200 || moves.some((move) => !UCI.test(move))) return null
+  if (moves.length > 200 || !moves.every(isUci)) return null
   return { kind: 'builder', id: Number(match[1]), moves }
 }
 
@@ -253,13 +262,12 @@ async function requireResponse(response: Response) {
   throw new RepertoireRequestError('unavailable')
 }
 
-function invalid() {
+/** A response that is not the shape the server sends: shown as the local service being unavailable. */
+function malformedResponse() {
   return new RepertoireRequestError('unavailable')
 }
 
-const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
 const SAN = /^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?)[+#]?$/
-const FEN = /^[1-8pnbrqkPNBRQK/]{15,71} [wb] (-|K?Q?k?q?) (-|[a-h][36]) \d{1,3} \d{1,4}$/
 
 function parseSummary(value: unknown): RepertoireSummary {
   if (
@@ -268,7 +276,7 @@ function parseSummary(value: unknown): RepertoireSummary {
     value.startMoves.length > 40 || !value.startMoves.every((move) => typeof move === 'string' && SAN.test(move)) ||
     !isCount(value.moveCount) || !isCount(value.coverageTarget) || typeof value.updatedAt !== 'string'
   ) {
-    throw invalid()
+    throw malformedResponse()
   }
   return {
     id: value.id,
@@ -286,7 +294,7 @@ function parseMove(value: unknown): RepertoireMove {
     !isRecord(value) || !isFen(value.from) || !isUci(value.uci) || typeof value.san !== 'string' ||
     !SAN.test(value.san) || !isFen(value.to) || typeof value.ownerMove !== 'boolean'
   ) {
-    throw invalid()
+    throw malformedResponse()
   }
   return { from: value.from, uci: value.uci, san: value.san, to: value.to, ownerMove: value.ownerMove }
 }
@@ -296,7 +304,7 @@ export function parseRepertoire(value: unknown): Repertoire {
     !isRecord(value) || !isFen(value.startFen) || !Array.isArray(value.startUci) || value.startUci.length > 40 ||
     !value.startUci.every(isUci) || !Array.isArray(value.moves) || value.moves.length > 5000
   ) {
-    throw invalid()
+    throw malformedResponse()
   }
   return {
     repertoire: parseSummary(value.repertoire),
@@ -308,12 +316,12 @@ export function parseRepertoire(value: unknown): Repertoire {
 
 function parseGap(value: unknown): Gap {
   if (
-    !isRecord(value) || !isOneOf(value.kind, ['own_move', 'reply'] as const) || !Array.isArray(value.path) ||
+    !isRecord(value) || !isOneOf(value.kind, ['own_move', 'reply', 'unlisted'] as const) || !Array.isArray(value.path) ||
     value.path.length > 400 || !value.path.every(isUci) || !isFen(value.fen) || !isCount(value.games) ||
     !(value.uci === null || isUci(value.uci)) ||
     !(value.san === null || (typeof value.san === 'string' && SAN.test(value.san)))
   ) {
-    throw invalid()
+    throw malformedResponse()
   }
   return {
     kind: value.kind,
@@ -323,28 +331,4 @@ function parseGap(value: unknown): Gap {
     san: value.san,
     games: value.games,
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isText(value: unknown, maximum: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= maximum
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
-function isUci(value: unknown): value is string {
-  return typeof value === 'string' && UCI.test(value)
-}
-
-function isFen(value: unknown): value is string {
-  return typeof value === 'string' && FEN.test(value)
-}
-
-function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
-  return typeof value === 'string' && (options as readonly string[]).includes(value)
 }

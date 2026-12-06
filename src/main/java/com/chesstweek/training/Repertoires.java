@@ -45,10 +45,10 @@ public interface Repertoires {
     void delete(String accountId, long id);
 
     /** Adds a move from a position already in the repertoire. */
-    Detail addMove(String accountId, long id, String fromFen, String uci);
+    Detail addMove(String accountId, long id, MoveAt move);
 
     /** Removes a move and every move that can no longer be reached from the start. */
-    Detail removeMove(String accountId, long id, String fromFen, String uci);
+    Detail removeMove(String accountId, long id, MoveAt move);
 
     /** Adds the moves of a PGN (with its side lines) and its comments as notes on empty positions. */
     ImportResult importPgn(String accountId, long id, String pgn);
@@ -102,6 +102,15 @@ public interface Repertoires {
         }
     }
 
+    /** A move (UCI) from a position (FEN), as the owner adds or removes it. */
+    record MoveAt(String fen, String uci) {
+
+        public MoveAt {
+            Objects.requireNonNull(fen);
+            Objects.requireNonNull(uci);
+        }
+    }
+
     /** A prepared move; {@code ownerMove} when the repertoire's colour plays it. */
     record Move(String fromFen, String uci, String san, String toFen, boolean ownerMove) {
 
@@ -144,12 +153,19 @@ public interface Repertoires {
         /** The owner is to move and has no prepared move. */
         OWN_MOVE,
         /** A common opponent reply has no prepared answer. */
-        REPLY
+        REPLY,
+        /**
+         * The explorer lists only its most played replies, and the replies it leaves out were played
+         * in at least the target's games together; {@link Gap#games()} is their total.
+         */
+        UNLISTED
     }
 
     /**
      * A gap. {@code path} is the moves (UCI) from the repertoire's start to {@code fen}; a reply gap
-     * also names the reply, which is not yet in the repertoire.
+     * also names the reply, which is not yet in the repertoire. Replies from different positions
+     * that reach the same position are one gap, with their games added up: preparing one answers
+     * all of them.
      */
     record Gap(GapKind kind, List<String> path, String fen, String uci, String san, long games) {
 
@@ -173,7 +189,9 @@ public interface Repertoires {
 
     /**
      * Coverage of a repertoire. {@code coveredPercent} is the share of the start position's games
-     * that end in covered lines, counting only the positions checked so far.
+     * that end in covered lines. When the check stopped early ({@code stop} is not
+     * {@link CoverageStop#COMPLETE}), only the gaps found so far are subtracted, so it is an upper
+     * bound: the real share is at most this.
      */
     record Coverage(
             long target,

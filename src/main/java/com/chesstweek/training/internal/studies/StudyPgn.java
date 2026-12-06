@@ -1,7 +1,6 @@
 package com.chesstweek.training.internal.studies;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +13,9 @@ import io.github.wolfraam.chessgame.notation.NotationType;
 
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningStudies;
+import com.chesstweek.training.internal.pgn.PgnComments;
+import com.chesstweek.training.internal.pgn.PgnGames;
+import com.chesstweek.training.internal.pgn.PgnTokens;
 
 /**
  * Reads a Lichess study export: one PGN game per chapter. The text is untrusted and written by
@@ -27,13 +29,6 @@ final class StudyPgn {
     static final int MAX_CHAPTERS = OpeningStudies.MAX_CHAPTERS;
     static final int MAX_PLIES = 400;
     static final int MAX_COMMENT = 2000;
-    private static final String START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    private static final Pattern HEADER = Pattern.compile("^\\[([A-Za-z0-9_]{1,40}) \"((?:[^\"\\\\]|\\\\.){0,2000})\"\\]\\s*$");
-    private static final Pattern SAN = Pattern.compile(
-            "(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?)[+#]?[!?]{0,2}");
-    private static final Pattern NUMBERED = Pattern.compile("\\d{1,4}\\.+(.*)");
-    private static final Pattern RESULT = Pattern.compile("1-0|0-1|1/2-1/2|\\*");
-    private static final Pattern NAG = Pattern.compile("\\$\\d{1,3}");
     private static final Pattern ANNOTATOR = Pattern.compile("https://lichess\\.org/@/([A-Za-z0-9_-]{2,30})");
     private static final Pattern CHAPTER_URL = Pattern.compile("https://lichess\\.org/study/[A-Za-z0-9]{8}/[A-Za-z0-9]{8}");
 
@@ -54,7 +49,7 @@ final class StudyPgn {
         var chapters = new ArrayList<ParsedChapter>();
         String studyName = null;
         String author = null;
-        for (RawGame game : games(pgn)) {
+        for (PgnGames.Game game : PgnGames.split(pgn)) {
             if (chapters.size() == MAX_CHAPTERS) {
                 break;
             }
@@ -67,59 +62,14 @@ final class StudyPgn {
             if (annotator != null && (author == null || (!isUser(author) && isUser(annotator)))) {
                 author = annotator;
             }
-            chapter(studyId, chapters.size(), headers, game.movetext()).ifPresent(chapters::add);
+            chapter(studyId, chapters.size(), game).ifPresent(chapters::add);
         }
         return new Parsed(studyName == null ? "Study " + studyId : studyName, author, chapters);
     }
 
-    private record RawGame(Map<String, String> headers, String movetext) {}
-
-    /** Splits the export into games. A header line starts a new game only outside a comment. */
-    private static List<RawGame> games(String pgn) {
-        var games = new ArrayList<RawGame>();
-        Map<String, String> headers = new HashMap<>();
-        var movetext = new StringBuilder();
-        int depth = 0;
-        for (String raw : pgn.replace("\r", "").split("\n", -1)) {
-            String line = raw.strip();
-            Matcher header = depth == 0 ? HEADER.matcher(line) : null;
-            if (header != null && header.matches()) {
-                if (!movetext.toString().isBlank()) {
-                    games.add(new RawGame(headers, movetext.toString()));
-                    headers = new HashMap<>();
-                    movetext.setLength(0);
-                }
-                headers.putIfAbsent(header.group(1), header.group(2).replace("\\\"", "\"").replace("\\\\", "\\"));
-                continue;
-            }
-            movetext.append(raw).append('\n');
-            for (int i = 0; i < raw.length(); i++) {
-                char c = raw.charAt(i);
-                if (depth == 0 && c == ';') {
-                    // A line comment runs to the end of the line; its braces open nothing.
-                    break;
-                }
-                if (c == '{') {
-                    depth = 1;
-                } else if (c == '}') {
-                    depth = 0;
-                }
-            }
-        }
-        if (!movetext.toString().isBlank() || !headers.isEmpty()) {
-            games.add(new RawGame(headers, movetext.toString()));
-        }
-        return games;
-    }
-
-    private static Optional<ParsedChapter> chapter(
-            String studyId, int index, Map<String, String> headers, String movetext) {
-        String variant = headers.get("Variant");
-        if (variant != null && !variant.equalsIgnoreCase("standard") && !variant.equalsIgnoreCase("from position")) {
-            return Optional.empty();
-        }
-        String fen = headers.get("FEN");
-        Optional<ExplorerPosition> start = ExplorerPosition.parse(fen == null ? START_FEN : fen);
+    private static Optional<ParsedChapter> chapter(String studyId, int index, PgnGames.Game chapter) {
+        Map<String, String> headers = chapter.headers();
+        Optional<ExplorerPosition> start = chapter.start();
         if (start.isEmpty()) {
             return Optional.empty();
         }
@@ -134,86 +84,57 @@ final class StudyPgn {
         keys.add(start.get().key());
         String intro = null;
         String pendingComment = null;
-        boolean stopped = false;
         int depth = 0;
-        int i = 0;
-        while (i < movetext.length() && !stopped) {
-            char c = movetext.charAt(i);
-            if (c == '{') {
-                int end = movetext.indexOf('}', i + 1);
-                String comment = movetext.substring(i + 1, end < 0 ? movetext.length() : end);
-                i = end < 0 ? movetext.length() : end + 1;
-                if (depth == 0) {
-                    if (moves.isEmpty()) {
-                        intro = join(intro, comment);
-                    } else {
-                        pendingComment = join(pendingComment, comment);
+        var tokens = new PgnTokens(chapter.movetext());
+        PgnTokens.Token token;
+        reading:
+        while ((token = tokens.next()) != null) {
+            switch (token.kind()) {
+                case COMMENT -> {
+                    if (depth == 0) {
+                        if (moves.isEmpty()) {
+                            intro = PgnGames.join(intro, token.text());
+                        } else {
+                            pendingComment = PgnGames.join(pendingComment, token.text());
+                        }
                     }
                 }
-                continue;
-            }
-            if (c == '(') {
-                depth++;
-                i++;
-                continue;
-            }
-            if (c == ')') {
-                depth = Math.max(0, depth - 1);
-                i++;
-                continue;
-            }
-            if (c == ';') {
-                int end = movetext.indexOf('\n', i);
-                i = end < 0 ? movetext.length() : end + 1;
-                continue;
-            }
-            if (Character.isWhitespace(c)) {
-                i++;
-                continue;
-            }
-            int end = i;
-            while (end < movetext.length() && "{}();".indexOf(movetext.charAt(end)) < 0
-                    && !Character.isWhitespace(movetext.charAt(end))) {
-                end++;
-            }
-            String token = movetext.substring(i, end);
-            i = end;
-            if (depth > 0 || NAG.matcher(token).matches()) {
-                continue;
-            }
-            Matcher numbered = NUMBERED.matcher(token);
-            if (numbered.matches()) {
-                token = numbered.group(1);
-                if (token.isEmpty()) {
-                    continue;
+                // Side lines are skipped: a chapter keeps its main line only.
+                case OPEN -> depth++;
+                case CLOSE -> depth = Math.max(0, depth - 1);
+                case RESULT -> {
+                    if (depth == 0) {
+                        break reading;
+                    }
+                }
+                case MOVE -> {
+                    if (depth > 0) {
+                        continue;
+                    }
+                    Optional<String> san = PgnTokens.san(token.text());
+                    if (san.isEmpty() || moves.size() == MAX_PLIES) {
+                        break reading;
+                    }
+                    Move move;
+                    try {
+                        move = game.getMove(NotationType.SAN, san.get());
+                    } catch (RuntimeException exception) {
+                        move = null;
+                    }
+                    if (move == null || !game.isLegalMove(move)) {
+                        break reading;
+                    }
+                    if (!moves.isEmpty() && pendingComment != null) {
+                        replaceLastComment(moves, pendingComment);
+                    }
+                    pendingComment = null;
+                    String uci = game.getNotation(NotationType.UCI, move);
+                    String standardSan = game.getNotation(NotationType.SAN, move);
+                    game.playMove(move);
+                    moves.add(new OpeningStudies.ChapterMove(uci, standardSan, null));
+                    keys.add(ExplorerPosition.of(game).key());
                 }
             }
-            if (RESULT.matcher(token).matches()) {
-                break;
-            }
-            if (!SAN.matcher(token).matches() || moves.size() == MAX_PLIES) {
-                stopped = true;
-                continue;
-            }
-            Move move;
-            try {
-                move = game.getMove(NotationType.SAN, token.replaceAll("[!?]+$", ""));
-            } catch (RuntimeException exception) {
-                move = null;
-            }
-            if (move == null || !game.isLegalMove(move)) {
-                stopped = true;
-                continue;
-            }
-            if (!moves.isEmpty() && pendingComment != null) {
-                replaceLastComment(moves, pendingComment);
-            }
-            pendingComment = null;
-            String uci = game.getNotation(NotationType.UCI, move);
-            String san = game.getNotation(NotationType.SAN, move);
-            game.playMove(move);
-            moves.add(new OpeningStudies.ChapterMove(uci, san, null));
-            keys.add(ExplorerPosition.of(game).key());
         }
         if (!moves.isEmpty() && pendingComment != null) {
             replaceLastComment(moves, pendingComment);
@@ -233,10 +154,6 @@ final class StudyPgn {
     private static void replaceLastComment(List<OpeningStudies.ChapterMove> moves, String comment) {
         OpeningStudies.ChapterMove last = moves.getLast();
         moves.set(moves.size() - 1, new OpeningStudies.ChapterMove(last.uci(), last.san(), clean(comment)));
-    }
-
-    private static String join(String first, String second) {
-        return first == null ? second : first + "\n\n" + second;
     }
 
     /** Drops drawing commands and control characters, keeps line breaks, and bounds the length. */

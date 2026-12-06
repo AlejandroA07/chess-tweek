@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { positionKey } from './boardPosition'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import styles from './Openings.module.css'
@@ -6,6 +7,7 @@ import own from './Repertoires.module.css'
 import {
   explorerHref,
   ExplorerRequestError,
+  type ExplorerFailure,
   fetchLichess,
   fetchLine,
   games,
@@ -24,11 +26,12 @@ import {
   loadCoverage,
   loadRepertoire,
   loadRepertoires,
+  MAX_MOVES,
+  MAX_REPERTOIRES,
   MAX_TARGET,
   moveText,
   NAME_MAX_LENGTH,
   PGN_MAX_LENGTH,
-  positionKey,
   removeMove,
   REPERTOIRES,
   repertoireHref,
@@ -39,6 +42,7 @@ import {
   type ImportResult,
   type Repertoire,
   type RepertoireColor,
+  type RepertoireFailure,
   type RepertoireList,
   type RepertoireMove,
   type RepertoireRoute,
@@ -57,13 +61,16 @@ export function Repertoires({ route, onSessionFailure }: Props) {
     : <Builder key={route.id} id={route.id} moves={route.moves} onSessionFailure={onSessionFailure} />
 }
 
+/** Why a request failed: a repertoire request or a Lichess explorer request. */
+type Failure = RepertoireFailure | ExplorerFailure['kind']
+
 /**
  * Hands a lost session to the app and returns null; returns any other failure's code, or null for
  * a cancelled request.
  */
-function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): string | null {
+function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): Failure | null {
   if (error instanceof DOMException && error.name === 'AbortError') return null
-  const code = error instanceof RepertoireRequestError ? error.code
+  const code: Failure = error instanceof RepertoireRequestError ? error.code
     : error instanceof ExplorerRequestError ? error.failure.kind
       : 'unavailable'
   if (code === 'not_connected' || code === 'session_unavailable') {
@@ -73,12 +80,12 @@ function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure
   return code
 }
 
-function failureText(code: string): string {
+function failureText(code: Failure): string {
   switch (code) {
     case 'not_found': return 'This repertoire no longer exists.'
     case 'name_taken': return 'You already have a repertoire with this name. Choose another name.'
-    case 'too_many': return 'You have the most repertoires Chess Tweek keeps (50). Delete one to make another.'
-    case 'too_many_moves': return 'This repertoire holds the most moves Chess Tweek keeps (5,000).'
+    case 'too_many': return `You have the most repertoires Chess Tweek keeps (${MAX_REPERTOIRES}). Delete one to make another.`
+    case 'too_many_moves': return `This repertoire holds the most moves Chess Tweek keeps (${MAX_MOVES.toLocaleString()}).`
     case 'already_prepared': return 'You already prepared a move in this position. Remove it first to prepare a different one.'
     case 'not_in_repertoire': return 'This position is not in the repertoire.'
     case 'illegal_move': return 'That move is not legal here.'
@@ -204,28 +211,25 @@ function NewRepertoire({ start, full, onSessionFailure }: {
 type StatsState =
   | { kind: 'loading' }
   | { kind: 'ready'; data: LichessStatistics }
-  | { kind: 'failed'; code: string; retryAfterSeconds: number | null }
+  | { kind: 'failed'; code: Failure; retryAfterSeconds: number | null }
 
 type CoverageState =
   | { kind: 'idle' }
   | { kind: 'checking' }
   | { kind: 'ready'; coverage: Coverage; changed: boolean }
-  | { kind: 'failed'; code: string }
+  | { kind: 'failed'; code: Failure }
 
-function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[]; onSessionFailure: Props['onSessionFailure'] }) {
+/**
+ * What the Builder shows: the repertoire, the line opened from its start with the cursor on it, the
+ * position at the cursor, and the Lichess games there. Each is loaded again when what it depends on
+ * changes, and a lost session goes to the app.
+ */
+function useBuilderData(id: number, moves: string[], onSessionFailure: Props['onSessionFailure']) {
   const [repertoire, setRepertoire] = useState<Repertoire | null>(null)
-  const [loadFailure, setLoadFailure] = useState<string | null>(null)
+  const [loadFailure, setLoadFailure] = useState<Failure | null>(null)
   const [line, setLine] = useState<Line | null>(null)
   const [lineFailed, setLineFailed] = useState(false)
   const [cursor, setCursor] = useState(moves.length)
-  const [orientation, setOrientation] = useState<BoardOrientation | null>(null)
-  const [addMoves, setAddMoves] = useState(true)
-  // A status line belongs to the line it was written for: it shows only while that line is shown.
-  const [status, setStatusState] = useState<{ text: string; line: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [noteEditing, setNoteEditing] = useState(false)
-  const [coverage, setCoverage] = useState<CoverageState>({ kind: 'idle' })
-  const [gapIndex, setGapIndex] = useState(-1)
   const [stats, setStats] = useState<StatsState>({ kind: 'loading' })
   const [retry, setRetry] = useState(0)
 
@@ -275,6 +279,32 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
     return () => controller.abort()
   }, [fen, retry, onSessionFailure])
 
+  return {
+    repertoire,
+    setRepertoire,
+    loadFailure,
+    line,
+    lineFailed,
+    cursor,
+    setCursor,
+    fen,
+    stats,
+    retryStats: () => setRetry((value) => value + 1),
+  }
+}
+
+function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[]; onSessionFailure: Props['onSessionFailure'] }) {
+  const { repertoire, setRepertoire, loadFailure, line, lineFailed, cursor, setCursor, fen, stats, retryStats } =
+    useBuilderData(id, moves, onSessionFailure)
+  const [orientation, setOrientation] = useState<BoardOrientation | null>(null)
+  const [addMoves, setAddMoves] = useState(true)
+  // A status line belongs to the line it was written for: it shows only while that line is shown.
+  const [status, setStatusState] = useState<{ text: string; line: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [noteEditing, setNoteEditing] = useState(false)
+  const [coverage, setCoverage] = useState<CoverageState>({ kind: 'idle' })
+  const [gapIndex, setGapIndex] = useState(-1)
+
   const graph = useMemo(() => repertoire === null ? null : buildGraph(repertoire), [repertoire])
 
   const lineUcis = useCallback((upTo: number) => line?.moves.slice(0, upTo).map((move) => move.uci) ?? [], [line])
@@ -321,7 +351,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           const fromKey = positionKey(from)
           const move = playedMoves[index]
           if (!currentGraph.nodes.has(fromKey) || (currentGraph.byFrom.get(fromKey) ?? []).some((prepared) => prepared.uci === move)) continue
-          current = await addMove(id, from, move)
+          current = await addMove(id, { fen: from, uci: move })
           currentGraph = buildGraph(current)
           const addedMove = (currentGraph.byFrom.get(fromKey) ?? []).find((prepared) => prepared.uci === move)
           if (addedMove !== undefined) added.push(moveText(from, addedMove.san))
@@ -346,7 +376,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
     setBusy(true)
     setStatus(null)
     try {
-      setRepertoire(await removeMove(id, move.from, move.uci))
+      setRepertoire(await removeMove(id, { fen: move.from, uci: move.uci }))
       markChanged()
       setStatus(`Removed ${moveText(move.from, move.san)} and the moves only it led to.`)
     } catch (error: unknown) {
@@ -370,6 +400,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
 
   const goToGap = (index: number, gap: Gap) => {
     setGapIndex(index)
+    // A reply gap opens after the reply, where the answer is needed; the others open at their position.
     window.location.hash = repertoireHref(id, gap.kind === 'reply' && gap.uci !== null ? [...gap.path, gap.uci] : gap.path)
   }
 
@@ -437,7 +468,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           <h2 id="replies-title">Moves played here</h2>
           <p className={styles.muted}>From {COVERAGE_GAMES}, the games coverage counts.</p>
           <ExplorerMoves state={stats} target={target} inRepertoire={inRepertoire} ownerToMove={ownerToMove}
-            prepared={preparedHere} nodes={graph.nodes} canPlay={moving} onPlay={(uci) => void play(uci)} onRetry={() => setRetry(retry + 1)} />
+            prepared={preparedHere} nodes={graph.nodes} canPlay={moving} onPlay={(uci) => void play(uci)} onRetry={retryStats} />
         </section>
         <LinesPanel repertoire={repertoire} graph={graph} currentKey={key} />
         <SettingsPanel repertoire={repertoire} onSaved={(value) => { setRepertoire(value); markChanged() }} onSessionFailure={onSessionFailure} />
@@ -609,27 +640,36 @@ function CoveragePanel({ state, target, gapIndex, disabled, onCheck, onGoToGap }
     {state.kind === 'failed' && <p role="alert">{failureText(state.code)}</p>}
     {coverage !== null && <div role="status">
       <p className={own.coverageLine}>
-        <strong className={styles.technical}>{coverage.coveredPercent}%</strong> covered ·{' '}
+        {coverage.stop === 'complete'
+          ? <><strong className={styles.technical}>{coverage.coveredPercent}%</strong> covered ·{' '}</>
+          : <>At most <strong className={styles.technical}>{coverage.coveredPercent}%</strong> covered so far ·{' '}</>}
         {gaps.length === 0 ? 'no gaps' : gaps.length === 1 ? '1 gap' : `${gaps.length} gaps`} ·{' '}
         {coverage.checkedPositions === 1 ? '1 position checked' : `${coverage.checkedPositions} positions checked`}
       </p>
       {coverage.stop === 'rate_limited' && <p className={styles.notice}>Lichess asked Chess Tweek to slow down, so the check stopped. Check again in {coverage.retryAfterSeconds ?? 60} seconds to continue.</p>}
       {coverage.stop === 'unavailable' && <p className={styles.notice}>Lichess could not be reached, so the check stopped. Positions already checked are saved; check again to continue.</p>}
       {coverage.stop === 'unfinished' && <p className={styles.notice}>The check stopped after {coverage.checkedPositions} positions. Check again to continue; positions already checked come back at once.</p>}
+      {coverage.stop !== 'complete' && <p className={styles.muted}>Gaps in the positions not checked yet are not counted, so the real share may be lower.</p>}
       {state.kind === 'ready' && state.changed && <p className={styles.muted}>The repertoire changed since this check.</p>}
     </div>}
     {gaps.length > 0 && <ol className={own.gapList} aria-label="Gaps, in repertoire order">
       {gaps.slice(0, 30).map((gap, index) => <li key={index}>
         <button type="button" disabled={disabled} aria-current={index === gapIndex ? 'step' : undefined} onClick={() => onGoToGap(index, gap)}>
-          {gap.kind === 'reply' && gap.san !== null
-            ? <>No answer to <span className={styles.technical}>{moveText(gap.fen, gap.san)}</span></>
-            : <>No move prepared after <span className={styles.technical}>{gap.path.length === 0 ? 'the start' : `${gap.path.length} moves`}</span></>}
+          <GapText gap={gap} />
         </button>
         <span className={styles.technical}>{gap.games.toLocaleString()} games</span>
       </li>)}
     </ol>}
     {gaps.length > 30 && <p className={styles.muted}>And {gaps.length - 30} more gaps; “Go to next gap” reaches them all.</p>}
   </section>
+}
+
+function GapText({ gap }: { gap: Gap }) {
+  const moves = gap.path.length
+  const after = <span className={styles.technical}>{moves === 0 ? 'the start' : moves === 1 ? '1 move' : `${moves} moves`}</span>
+  if (gap.kind === 'reply' && gap.san !== null) return <>No answer to <span className={styles.technical}>{moveText(gap.fen, gap.san)}</span></>
+  if (gap.kind === 'unlisted') return <>Rarer replies Lichess does not list, after {after}</>
+  return <>No move prepared after {after}</>
 }
 
 /** The repertoire as nested lines; a position reached again by another move order is marked, not repeated. */
@@ -799,6 +839,6 @@ export function importText(result: ImportResult) {
   }
   parts.push(`${result.notesAdded === 1 ? '1 comment' : `${result.notesAdded} comments`} became notes${result.notesKept > 0 ? `; ${result.notesKept} positions kept their note` : ''}.`)
   if (result.illegalLines > 0) parts.push(`${result.illegalLines === 1 ? '1 line stopped' : `${result.illegalLines} lines stopped`} at a move that could not be read.`)
-  if (result.truncated) parts.push('The repertoire reached 5,000 moves, so the rest was left out.')
+  if (result.truncated) parts.push(`The repertoire reached ${MAX_MOVES.toLocaleString()} moves, so the rest was left out.`)
   return parts.join(' ')
 }

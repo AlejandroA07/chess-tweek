@@ -12,6 +12,8 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.training.Repertoires.Color;
+
 @Repository
 public class JdbcRepertoireStore implements RepertoireStore {
 
@@ -77,7 +79,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Override
     @Transactional
     public long create(
-            String accountId, String name, String color, String startMoves, long coverageTarget, Instant now) {
+            String accountId, String name, Color color, String startMoves, long coverageTarget, Instant now) {
         checkAccount(accountId);
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
@@ -88,7 +90,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
                     """, new String[] {"id"});
             statement.setString(1, accountId);
             statement.setString(2, name);
-            statement.setString(3, color);
+            statement.setString(3, color.value());
             statement.setString(4, startMoves);
             statement.setLong(5, coverageTarget);
             statement.setLong(6, now.toEpochMilli());
@@ -240,7 +242,8 @@ public class JdbcRepertoireStore implements RepertoireStore {
         return new StoredRepertoire(
                 row.getLong("id"),
                 row.getString("name"),
-                row.getString("color"),
+                Color.fromValue(row.getString("color"))
+                        .orElseThrow(() -> new IllegalStateException("Unknown repertoire colour")),
                 row.getString("start_moves"),
                 row.getLong("coverage_target"),
                 Instant.ofEpochMilli(row.getLong("updated_at_ms")));

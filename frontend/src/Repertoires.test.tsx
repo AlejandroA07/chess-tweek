@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { importText, Repertoires } from './Repertoires'
-import { newRepertoireHref, parseRepertoireRoute, positionKey, repertoireHref } from './repertoireApi'
+import { positionKey } from './boardPosition'
+import { newRepertoireHref, parseRepertoireRoute, repertoireHref } from './repertoireApi'
 import { START_FEN } from './openingExplorer'
 
 const AFTER_D4 = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1'
@@ -187,6 +188,7 @@ describe('Repertoires', () => {
           gaps: [
             { kind: 'reply', path: ['d2d4'], fen: AFTER_D4, uci: 'e7e6', san: 'e6', games: 9000 },
             { kind: 'own_move', path: ['d2d4', 'd7d5'], fen: AFTER_D4_D5, uci: null, san: null, games: 15000 },
+            { kind: 'unlisted', path: ['d2d4'], fen: AFTER_D4, uci: null, san: null, games: 4000 },
           ],
         })
       }
@@ -196,14 +198,18 @@ describe('Repertoires', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Check coverage' }))
 
     expect(await screen.findByText('71%')).toBeInTheDocument()
-    expect(screen.getByText(/2 gaps · 6 positions checked/)).toBeInTheDocument()
+    expect(screen.getByText(/3 gaps · 6 positions checked/)).toBeInTheDocument()
     const gaps = screen.getByRole('list', { name: 'Gaps, in repertoire order' })
     expect(within(gaps).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'No answer to 1… e69,000 games', 'No move prepared after 2 moves15,000 games',
+      'Rarer replies Lichess does not list, after 1 move4,000 games',
     ])
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to biggest gap' }))
     expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4,d7d5')
+    // The replies Lichess leaves out open at the position they are played from.
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next gap' }))
+    expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4')
     fireEvent.click(screen.getByRole('button', { name: 'Go to next gap' }))
     expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4,e7e6')
   })
@@ -216,6 +222,9 @@ describe('Repertoires', () => {
     render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Check coverage' }))
     expect(await screen.findByText('Lichess asked Chess Tweek to slow down, so the check stopped. Check again in 60 seconds to continue.')).toBeInTheDocument()
+    // A stopped check has not found every gap, so its share is only an upper bound.
+    expect(screen.getByText(/At most/)).toHaveTextContent('At most 40% covered so far · no gaps · 3 positions checked')
+    expect(screen.getByText('Gaps in the positions not checked yet are not counted, so the real share may be lower.')).toBeInTheDocument()
   })
 
   it('removes a prepared move after confirming, and passes a lost session to the app', async () => {

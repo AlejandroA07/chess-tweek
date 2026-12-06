@@ -5,6 +5,7 @@ import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
 import { engineFailureText, failureText, numberedLabel } from './studyText'
 import { VariationPuzzlePlayer, VariationPuzzlesPanel } from './VariationPuzzles'
 import { Playthrough } from './Playthrough'
+import { positionKey } from './boardPosition'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
@@ -469,11 +470,6 @@ function reachIndex(moves: readonly StudyMove[], fen: string | null) {
   const key = positionKey(fen)
   const index = moves.findIndex((move) => positionKey(move.fen) === key)
   return index < 0 ? 0 : index + 1
-}
-
-/** The board, side to move, castling, and en passant: move counters differ by transposition. */
-function positionKey(fen: string) {
-  return fen.split(' ').slice(0, 4).join(' ')
 }
 
 function movesText(moves: readonly StudyMove[], whiteFirst: boolean, firstMove: number) {

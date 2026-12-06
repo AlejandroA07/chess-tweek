@@ -4,13 +4,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import com.chesstweek.training.Repertoires.Color;
+
 /** Stored repertoires and their prepared moves, always scoped to one account. */
 public interface RepertoireStore {
 
     record StoredRepertoire(
             long id,
             String name,
-            String color,
+            Color color,
             String startMoves,
             long coverageTarget,
             Instant updatedAt) {}
@@ -25,7 +27,7 @@ public interface RepertoireStore {
 
     boolean nameTaken(String accountId, String name, Long exceptId);
 
-    long create(String accountId, String name, String color, String startMoves, long coverageTarget, Instant now);
+    long create(String accountId, String name, Color color, String startMoves, long coverageTarget, Instant now);
 
     void update(String accountId, long id, String name, long coverageTarget, Instant now);
 

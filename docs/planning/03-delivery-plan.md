@@ -270,7 +270,7 @@ Decisions (owner, 2026-12-06). The repertoire is not built by hand: the trainer 
 
 Follow-up decisions (owner, 2026-12-06): Stockfish uses the benchmarked deep node budget (about three seconds, as the Game Review does) rather than a fixed depth 22; a session starts with the positions due, then new lines from the start, and ends after 20 answers or when stopped; the London System's fixed moves are 1.d4 and 2.Bf4, the Caro-Kann Defense's 1...c6 and 2...d5, and a repertoire made from the explorer has none.
 
-- **Parts:** 12a, the backend (migration V34, the trainer service, the Stockfish adapter in `composition.repertoire`, the API; `docs/dev/2026-12-06-repertoire-trainer-core.md`); 12b, the page.
+- **Parts:** 12a, the backend (migration V34, the trainer service, the Stockfish adapter in `composition.repertoire`, the API; `docs/dev/2026-12-06-repertoire-trainer-core.md`), merged in PR #120 on 2026-12-06; 12b, the page (`docs/dev/2026-12-06-repertoire-trainer-page.md`) on `feature/repertoire-trainer-page`.
 - Acceptance: a wrong move shows the prepared move; the chosen progression state and session statistics are correct across restarts.
 
 ### Stage 13 — Backup and hardening
@@ -648,15 +648,16 @@ Acceptance:
 
 ### Not yet delivered
 
-- Stages 12 and 13, in order.
+- Stage 12's page (Part 12b) and the owner's live check, then Stage 13.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
 **Next immediate action (2026-12-06, after PR #118 merged):**
 
-1. Stage 12, the repertoire trainer, on `feature/repertoire-trainer`, following the twelve owner decisions recorded under Stage 12 (2026-12-06); then Stage 13.
+1. The owner reviews and merges Part 12b (`feature/repertoire-trainer-page`), then tries the trainer live; then Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
+   - Stage 12 Repertoire trainer: open Openings → Repertoires → London System and press "Train this repertoire". Play 1.d4 and 2.Bf4 and confirm each is called right with the opponent's reply named; confirm the third move waits a few seconds the first time (Stockfish) and the move is then saved in the repertoire's "All lines". Play a wrong move and confirm the scores, the note, "Play … to go on", the arrow, and that the position comes back a few moves later. End the session and confirm the summary, and the next day that due positions come first.
    - Stage 11 Repertoires (viewer): open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, step through its moves and confirm a move played on the board only explores (nothing is added). Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them; if a check stops early, confirm it reads "At most n% covered so far". Write a note and confirm the Explorer shows it at the same position. Export the PGN and open it in another chess tool. From the Explorer after 1.e4, use "New repertoire from here"
    - Main Dashboard: confirm the Lichess and Chess.com Rapid ratings in the Ratings box match the sites, that the summary's numbers match Admin and Games, and that the five cards' status lines show your real progress and open their destinations.
    - Openings Dashboard: confirm the My Openings and Studies status lines show your real counts, that Explorer, My Openings, and Studies open from the cards and the sub-menu, and that adding or removing a study still works on the Studies page.

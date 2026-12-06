@@ -303,7 +303,7 @@ export function App() {
       : gamesHome ? 'Games Dashboard'
         : puzzlesHome ? 'Puzzles Dashboard'
           : openingsView !== null ? OPENINGS_TITLES[openingsView]
-            : repertoireView !== null ? (repertoireView.kind === 'list' ? 'Repertoires' : 'Repertoire')
+            : repertoireView !== null ? (repertoireView.kind === 'list' ? 'Repertoires' : repertoireView.kind === 'trainer' ? 'Repertoire Trainer' : 'Repertoire')
             : explorerView !== null ? 'Explorer'
               : gameListView !== null ? gameList(gameListView).title
                 : playthroughsPage ? 'Saved Playthroughs'

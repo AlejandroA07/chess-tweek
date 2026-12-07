@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APP_ORIGIN, DEV_ORIGIN, proxiedOrigin } from './devProxy'
+import { APP_ORIGIN, DEV_ORIGIN, proxiedOrigin } from './devProxy.ts'
 
 describe('proxiedOrigin', () => {
   it('presents a request from the development page as coming from the local app', () => {

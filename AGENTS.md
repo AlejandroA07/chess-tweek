@@ -24,7 +24,7 @@ The approved foundation stack is Java 25, Spring Boot 4.1, Maven, SQLite/JDBC/Fl
 
 - Start the packaged macOS application: `./scripts/start.sh`
 - Full verification gate: `node scripts/verify.mjs`
-- Frontend development server: `pnpm frontend:dev`
+- Frontend development server with live refresh: `pnpm frontend:dev`, alongside `./scripts/start.sh`; open `http://127.0.0.1:5173`
 - Frontend tests: `pnpm frontend:test`
 - Frontend production build: `pnpm frontend:build`
 - Backend tests and package: `./mvnw clean verify`

@@ -1,0 +1,56 @@
+# Guided Game: a quieter panel and Stockfish's two best moves (Stage 10B Part 3e)
+
+Builds on Part 3d (`2026-12-09-guided-game-common-replies.md`). Scope: the owner requests of 2026-12-09 after trying Part 3d, under Stage 10B in `docs/planning/03-delivery-plan.md`. Visual rules: the Thinking Practice section of `docs/app-material/DESIGN.md`. No dependency was added.
+
+## Why
+
+While playing from the starting position, the owner saw more than they wanted beside the board: a "Your last move" title, "Stockfish found no error in h3", the most played moves before every move, and the reply settings and the Lichess list on every turn. They want only the wrong moves named, and the rest folded until they ask for it. They also asked to see Stockfish's two best moves beside the most played moves.
+
+## The verdict (interface)
+
+- `verdictHeading` and `verdictDetail` in `guidedGameText.ts` replace `reviewSentence`:
+  - an inaccuracy, mistake, or blunder is the panel's heading ("5. h3 is a mistake"), with what it cost; a missed or allowed mate with no label is named the same way;
+  - a move with no error that was not Stockfish's first choice reads "5. h3 is OK", with "Better was" only;
+  - Stockfish's own first choice (its best line starts with the move played) has no verdict; the panel keeps a visually hidden heading with the move.
+- An error keeps "Its line" and "Stockfish's answer". "Take back" is unchanged.
+- The game record no longer writes "no error" beside a move (`ownerMoveNote`).
+- Error messages no longer say "Your answer is kept", left from the removed checklist; they say nothing has changed.
+
+## Folded until asked for (interface)
+
+- **"Most played and Stockfish's best"** under the verdict unfolds, side by side, the most played moves before the owner's move and Stockfish's two best moves with their lines, the move played marked.
+- **Your opponent's replies**, in Auto: one summary line, and "Reply settings" and "Most played moves" unfold the settings and the list. Settings with an error are never folded. In Manual the list is there on the opponent's turn, to choose from.
+- Each fold is `aria-expanded` with `aria-controls`. The state lives in `GuidedBoard`, so it stays as the owner left it from move to move.
+- A folded list is not read from Lichess: the explorer is asked only when a list is shown.
+
+## Stockfish's second choice (backend)
+
+- The move judge already searches the position before the move with the benchmarked profile's MultiPV, so the Game Review finding it returns (`Judgement.review().before()`) holds Stockfish's lines in engine order. `GuidedGamePlay.review` takes the first of them, after its legal prefix, that starts with a move other than the best line's. Nothing is searched again.
+- `GuidedGames.Review` gains `secondLine` (UCI, empty when the search gave one line); a seven-argument constructor keeps the old shape. `ReviewView` gains `secondLineSan`.
+- **Migration V37:** `training_guided_game_attempt.second_line`, `TEXT NOT NULL DEFAULT ''`. Moves kept before it have no second line, and the page then says Stockfish gave no second move.
+- `GuidedGameService` refuses a review whose second line does not replay, is longer than the line limit, or starts with the best move.
+- The game response carries `review.secondLine` and `review.secondLineSan`; the interface refuses a response whose second line starts with the best move.
+
+## Review of Part 3d (PR #124)
+
+The owner asked for a check of the merged Part 3d for invented claims. Checked against the code:
+
+- The explorer's cache and paced single upstream request, the Rapid speed and the 1400, 1600, and 1800 rating groups, Stockfish's 1320–3190 rating range, castling written as the king taking its rook (`ExplorerLine` accepts it), the 12-rank limit, and the stale guards on take-backs, side switches, and replies all hold as the dev note describes them.
+- Found and fixed here:
+  - the error messages that still spoke of a kept answer;
+  - the PR #107 live check in the delivery plan, which still asked to tick the checklist and look for the coach card;
+  - the Part 3d decision that said Stockfish stays available as an opponent, which its own "One screen" follow-up had removed;
+  - the delivery status still listing `feature/guided-game-common-replies` as waiting for merge.
+
+## Tests
+
+- **Backend:**
+  - `GuidedGamePlayTest`: the second line skips a repeat of the best move and an illegal line, and is empty with one line.
+  - `GuidedGamePersistenceTest`: a second line kept and read back with its SAN, none for a review without it, and a repeated or illegal one refused.
+  - `GuidedGameControllerTest`: `secondLine` and `secondLineSan` in the response.
+  - `DatabaseFoundationTest`: 37 migrations.
+- **Frontend:** `GuidedGame.test.tsx`:
+  - the error as the heading, with no "Your last move";
+  - no verdict for Stockfish's own choice, and "is OK" with only the better move otherwise;
+  - the folded settings and list in Auto, with no Lichess request until one is shown;
+  - Stockfish's two best moves beside the most played moves.

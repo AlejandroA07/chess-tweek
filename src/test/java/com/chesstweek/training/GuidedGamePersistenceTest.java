@@ -69,6 +69,7 @@ class GuidedGamePersistenceTest {
             assertThat(kept.review().review().label()).isEqualTo("inaccuracy");
             assertThat(kept.review().bestLineSan()).containsExactly("e4", "e5");
             assertThat(kept.review().answerLineSan()).containsExactly("e5", "Nf3");
+            assertThat(kept.review().secondLineSan()).isEmpty();
             assertThat(kept.answers().get(Step.READ).text()).isEqualTo("My reasoning.");
 
             // A repeated commit is refused and changes nothing.
@@ -166,6 +167,13 @@ class GuidedGamePersistenceTest {
                     review("none", List.of("e2e5"), List.of("e7e5")))).isEqualTo(Outcome.INVALID);
             assertThat(games.propose(OWNER, id, 0, HelpLevel.FULL, answer("e2e4"),
                     review("none", List.of("e2e4"), List.of()))).isEqualTo(Outcome.INVALID);
+            // Stockfish's second choice must replay and start with another move than its first.
+            assertThat(games.propose(OWNER, id, 0, HelpLevel.FULL, answer("e2e4"),
+                    new Review("none", "none", 0, 1000, 1000, List.of("e2e4"), List.of("e7e5"), List.of("e2e4", "e7e5"))))
+                    .isEqualTo(Outcome.INVALID);
+            assertThat(games.propose(OWNER, id, 0, HelpLevel.FULL, answer("e2e4"),
+                    new Review("none", "none", 0, 1000, 1000, List.of("e2e4"), List.of("e7e5"), List.of("d2d5"))))
+                    .isEqualTo(Outcome.INVALID);
             assertThat(games.propose(OWNER, id, 1, HelpLevel.FULL, answer("e2e4"), good)).isEqualTo(Outcome.STALE);
             assertThat(games.game(OWNER, id).orElseThrow().phase()).isEqualTo(Phase.OWNER_TO_MOVE);
             assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1000, null, List.of(), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
@@ -306,11 +314,15 @@ class GuidedGamePersistenceTest {
             GuidedGames games = games(application);
             long id = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             assertThat(games.propose(OWNER, id, 0, HelpLevel.CUES, answer("e2e4"),
-                    new Review("none", "missed_mate", 0, 1000, 1000, List.of("e2e4"), List.of("e7e5"))))
-                    .isEqualTo(Outcome.DONE);
+                    new Review("none", "missed_mate", 0, 1000, 1000, List.of("e2e4"), List.of("e7e5"),
+                            List.of("d2d4", "d7d5")))).isEqualTo(Outcome.DONE);
             Game game = games.game(OWNER, id).orElseThrow();
             assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
-            assertThat(game.moves().getFirst().attempts().getLast().review().review().mateEvent()).isEqualTo("missed_mate");
+            GuidedGames.ReviewView kept = game.moves().getFirst().attempts().getLast().review();
+            assertThat(kept.review().mateEvent()).isEqualTo("missed_mate");
+            // Stockfish's second choice is kept with the review, in UCI and standard notation.
+            assertThat(kept.review().secondLine()).containsExactly("d2d4", "d7d5");
+            assertThat(kept.secondLineSan()).containsExactly("d4", "d5");
         }
     }
 

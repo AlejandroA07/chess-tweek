@@ -22,20 +22,32 @@ function labelWord(review: Review) {
   return LABELS[review.label].word
 }
 
-export function reviewSentence(move: string, review: Review) {
+/**
+ * The verdict on an owner move, as the heading of its panel, or null when it was Stockfish's own
+ * first choice: only errors, and an OK move that was not the best, are named (owner request,
+ * 2026-12-09). {@code move} is the numbered move, "5. h3".
+ */
+export function verdictHeading(move: string, review: Review, playedBest: boolean) {
+  if (review.label !== 'none') return `${move} is ${LABELS[review.label].phrase}`
+  if (review.mateEvent === 'missed_mate') return `${move} missed a forced mate`
+  if (review.mateEvent === 'allowed_mate') return `${move} allows a forced mate`
+  return playedBest ? null : `${move} is OK`
+}
+
+/** What an error cost, under its heading; empty for a move with no label. */
+export function verdictDetail(review: Review) {
+  if (review.label === 'none') return ''
   const mate = review.mateEvent === 'missed_mate'
     ? ' It missed a forced mate.'
     : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
-  if (review.label === 'none') return `Stockfish found no error in ${move}.${mate}`
-  const loss = `${review.lossPercentagePoints.toFixed(1)} percentage points`
-  return `${move} is ${LABELS[review.label].phrase}: your expected score fell by ${loss}.${mate}`
+  return `Your expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
 }
 
-/** A kept owner move's label and retries, for the game record. */
+/** A kept owner move's error, if any, and retries, for the game record: a move with no error is not labelled. */
 export function ownerMoveNote(attempts: Attempt[]) {
   const kept = attempts.find((attempt) => attempt.state === 'kept')
   const retries = attempts.filter((attempt) => attempt.state === 'retried').length
-  const label = kept === undefined || kept.review === null ? '' : ` ${labelWord(kept.review)}`
+  const label = kept === undefined || kept.review === null || kept.review.label === 'none' ? '' : ` ${labelWord(kept.review)}`
   return `${label}${retries === 0 ? '' : retries === 1 ? ' (retried once)' : ` (retried ${retries} times)`}`
 }
 
@@ -146,22 +158,22 @@ export function sideName(side: Side) {
   return side === 'white' ? 'White' : 'Black'
 }
 
-/** What went wrong, and that the answer is kept where it is. */
+/** What went wrong; the game is left as it was. */
 export function failureText(failure: unknown, fallback: string) {
   if (!(failure instanceof GameRequestError)) return `${fallback} Try again.`
   switch (failure.code) {
     case 'illegal_move':
       return 'That move is not legal in this position. Choose another move.'
     case 'engine_busy':
-      return 'Stockfish is busy with another task, such as a game analysis. Your answer is kept; try again in a moment.'
+      return 'Stockfish is busy with another task, such as a game analysis. Nothing has changed; try again in a moment.'
     case 'engine_unavailable':
-      return 'Stockfish could not be started. Check it under Admin; your answer is kept.'
+      return 'Stockfish could not be started. Check it under Admin; nothing has changed.'
     case 'engine_profile_missing':
       return 'Stockfish has not been benchmarked yet. Run the benchmark under Admin first.'
     case 'engine_profile_outdated':
       return 'The installed Stockfish changed since its benchmark. Run the benchmark again under Admin.'
     case 'engine_failed':
-      return 'Stockfish did not give a usable result. Your answer is kept; try again.'
+      return 'Stockfish did not give a usable result. Nothing has changed; try again.'
     case 'too_many':
       return 'You already keep the most saved games allowed. Delete one to save this game.'
     case 'lichess_rate_limited':
@@ -169,6 +181,6 @@ export function failureText(failure: unknown, fallback: string) {
     case 'lichess_unavailable':
       return 'The most played replies could not be read from Lichess. Check your connection, then ask again.'
     default:
-      return `${fallback} Your answer is kept; try again.`
+      return `${fallback} Nothing has changed; try again.`
   }
 }

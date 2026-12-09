@@ -228,7 +228,9 @@ public interface GuidedGames {
      * {@code none}, {@code missed_mate}, or {@code allowed_mate}. {@code lossPercentagePoints} is
      * the drop in the owner's expected score, 0 to 100. {@code bestLine} starts with Stockfish's
      * better move; {@code answerLine} is its line after the owner's move, empty when the move
-     * ended the game. Lines are UCI. Expected scores are White's, 0 to 2000.
+     * ended the game. {@code secondLine} starts with Stockfish's second choice from the same
+     * search, a move other than the first of {@code bestLine}; it is empty when the search gave
+     * one line only. Lines are UCI. Expected scores are White's, 0 to 2000.
      */
     record Review(
             String label,
@@ -237,18 +239,27 @@ public interface GuidedGames {
             int whiteExpectedBefore,
             int whiteExpectedAfter,
             List<String> bestLine,
-            List<String> answerLine) {
+            List<String> answerLine,
+            List<String> secondLine) {
 
         public Review {
             Objects.requireNonNull(label);
             Objects.requireNonNull(mateEvent);
             bestLine = List.copyOf(bestLine);
             answerLine = List.copyOf(answerLine);
+            secondLine = List.copyOf(secondLine);
+        }
+
+        /** A review without Stockfish's second choice. */
+        public Review(String label, String mateEvent, double lossPercentagePoints, int whiteExpectedBefore,
+                int whiteExpectedAfter, List<String> bestLine, List<String> answerLine) {
+            this(label, mateEvent, lossPercentagePoints, whiteExpectedBefore, whiteExpectedAfter, bestLine,
+                    answerLine, List.of());
         }
     }
 
     /** A review as shown, with each line also in standard notation. */
-    record ReviewView(Review review, List<String> bestLineSan, List<String> answerLineSan) {}
+    record ReviewView(Review review, List<String> bestLineSan, List<String> answerLineSan, List<String> secondLineSan) {}
 
     /**
      * One committed owner move with its answers and review. {@code review} is null for a retried

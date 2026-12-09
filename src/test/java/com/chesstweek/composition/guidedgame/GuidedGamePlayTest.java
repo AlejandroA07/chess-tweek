@@ -7,6 +7,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.gamereview.MoveJudge;
+import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
 import com.chesstweek.training.OpeningExplorer;
@@ -39,6 +42,37 @@ class GuidedGamePlayTest {
         List<OpeningExplorer.NextMove> replies = GuidedGamePlay.commonReplies(start, List.of(
                 move("e2e4", 5000), move("e2e5", 9000), move("g1f3", 0), move("d2d4", 3000), move("c2c4", 7000)));
         assertThat(replies).extracting(OpeningExplorer.NextMove::uci).containsExactly("c2c4", "e2e4", "d2d4");
+    }
+
+    @Test
+    void theSecondLineIsTheSearchsNextLegalLineWithAnotherFirstMove() {
+        ExplorerPosition start = ExplorerPosition.parse("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").orElseThrow();
+        ExplorerPosition after = ExplorerLine.play(start, List.of("e2e4")).orElseThrow().end();
+        // Engine output is untrusted: a repeat of the best move and an illegal line are passed over.
+        GuidedGames.Review review = GuidedGamePlay.review(judgement(
+                List.of(line("d2d4", "d7d5"), line("d2d4", "g8f6"), line("e2e5"), line("c2c4", "e7e5", "a1a8"))),
+                start, after);
+        assertThat(review.bestLine()).containsExactly("d2d4", "d7d5");
+        assertThat(review.secondLine()).containsExactly("c2c4", "e7e5");
+    }
+
+    @Test
+    void aSearchWithOneLineGivesNoSecondLine() {
+        ExplorerPosition start = ExplorerPosition.parse("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").orElseThrow();
+        ExplorerPosition after = ExplorerLine.play(start, List.of("e2e4")).orElseThrow().end();
+        assertThat(GuidedGamePlay.review(judgement(List.of(line("d2d4", "d7d5"))), start, after).secondLine()).isEmpty();
+    }
+
+    private static MoveJudge.Judgement judgement(List<GameReviews.Line> before) {
+        var review = new GameReviews.JudgedMove(1, "e4", "e2e4", "start", "opening", "quick", "inaccuracy", "none",
+                false, "d2d4", "d4", 1000, 900, 100, "none", before, List.of(), List.of(), null, null);
+        return new MoveJudge.Judgement(false, MoveJudge.Label.INACCURACY, MoveJudge.MateEvent.NONE, 5.0, 1000, 900,
+                new MoveJudge.Score(20, null), List.of("d2d4", "d7d5"), new MoveJudge.Score(-10, null),
+                List.of("e7e5"), MoveJudge.Ending.NONE, review);
+    }
+
+    private static GameReviews.Line line(String... pv) {
+        return new GameReviews.Line(pv[0], pv[0], 10, null, 300, 400, 300, List.of(pv), List.of(pv));
     }
 
     private Set<Integer> draws(GuidedGames.Opponent opponent, int listed) {

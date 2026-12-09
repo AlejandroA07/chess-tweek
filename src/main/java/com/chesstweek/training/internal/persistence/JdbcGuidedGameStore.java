@@ -141,7 +141,7 @@ public class JdbcGuidedGameStore {
                 });
         return jdbc.query("""
                 SELECT ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
-                       white_expected_before, white_expected_after, best_line, answer_line
+                       white_expected_before, white_expected_after, best_line, answer_line, second_line
                 FROM training_guided_game_attempt
                 WHERE game_id = :gameId ORDER BY ply, attempt_no
                 """, new MapSqlParameterSource("gameId", gameId), (result, row) -> new AttemptRow(
@@ -157,7 +157,8 @@ public class JdbcGuidedGameStore {
                                 result.getInt("white_expected_before"),
                                 result.getInt("white_expected_after"),
                                 split(result.getString("best_line")),
-                                split(result.getString("answer_line"))),
+                                split(result.getString("answer_line")),
+                                split(result.getString("second_line"))),
                         Map.copyOf(answers.getOrDefault(
                                 new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")), Map.of()))));
     }
@@ -182,10 +183,11 @@ public class JdbcGuidedGameStore {
         jdbc.update("""
                 INSERT INTO training_guided_game_attempt (
                     game_id, ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
-                    white_expected_before, white_expected_after, best_line, answer_line, committed_at_ms
+                    white_expected_before, white_expected_after, best_line, answer_line, second_line,
+                    committed_at_ms
                 ) VALUES (
                     :gameId, :ply, :attempt, :move, :helpLevel, :state, :label, :mateEvent, :loss,
-                    :before, :after, :bestLine, :answerLine, :timestamp
+                    :before, :after, :bestLine, :answerLine, :secondLine, :timestamp
                 )
                 """, new MapSqlParameterSource()
                 .addValue("gameId", gameId)
@@ -201,6 +203,7 @@ public class JdbcGuidedGameStore {
                 .addValue("after", review.whiteExpectedAfter())
                 .addValue("bestLine", String.join(" ", review.bestLine()))
                 .addValue("answerLine", String.join(" ", review.answerLine()))
+                .addValue("secondLine", String.join(" ", review.secondLine()))
                 .addValue("timestamp", timestamp));
         answers.forEach((step, answer) -> jdbc.update("""
                 INSERT INTO training_guided_game_answer (game_id, ply, attempt_no, step, answer_text, not_sure)

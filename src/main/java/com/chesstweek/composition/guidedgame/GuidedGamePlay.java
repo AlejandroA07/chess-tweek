@@ -231,6 +231,8 @@ public class GuidedGamePlay {
     /**
      * The judgement as a review; engine output is untrusted, so each line keeps only its legal
      * prefix, at most {@link GuidedGames#MAX_LINE_MOVES} moves. Null when no usable line remains.
+     * The second line is the search's next line, in engine order, that starts with another move
+     * than the best line; empty when there is none.
      */
     static GuidedGames.Review review(MoveJudge.Judgement judgement, ExplorerPosition before, ExplorerPosition after) {
         List<String> bestLine = legalPrefix(before, judgement.bestLine());
@@ -238,6 +240,11 @@ public class GuidedGamePlay {
         if (bestLine.isEmpty() || answerLine.isEmpty() == after.hasLegalMove()) {
             return null;
         }
+        List<String> secondLine = judgement.review().before().stream()
+                .map(line -> legalPrefix(before, line.pv()))
+                .filter(line -> !line.isEmpty() && !line.getFirst().equals(bestLine.getFirst()))
+                .findFirst()
+                .orElse(List.of());
         return new GuidedGames.Review(
                 judgement.label().name().toLowerCase(Locale.ROOT),
                 judgement.mateEvent().name().toLowerCase(Locale.ROOT),
@@ -245,7 +252,8 @@ public class GuidedGamePlay {
                 judgement.whiteExpectedBefore(),
                 judgement.whiteExpectedAfter(),
                 bestLine,
-                answerLine);
+                answerLine,
+                secondLine);
     }
 
     private static List<String> legalPrefix(ExplorerPosition start, List<String> line) {

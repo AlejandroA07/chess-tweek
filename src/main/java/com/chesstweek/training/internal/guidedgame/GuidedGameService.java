@@ -345,7 +345,8 @@ public class GuidedGameService implements GuidedGames {
                     attempt.answers(),
                     new ReviewView(attempt.review(),
                             san(before, attempt.review().bestLine()),
-                            san(played.end(), attempt.review().answerLine())),
+                            san(played.end(), attempt.review().answerLine()),
+                            san(before, attempt.review().secondLine())),
                     attempt.state());
         }).toList();
     }
@@ -380,7 +381,10 @@ public class GuidedGameService implements GuidedGames {
         return true;
     }
 
-    /** A review whose lines replay and whose answer line is empty exactly when the move ended the game. */
+    /**
+     * A review whose lines replay, whose answer line is empty exactly when the move ended the game,
+     * and whose second line, if any, starts with a move other than the best line's.
+     */
     private static boolean validReview(Review review, ExplorerPosition before, ExplorerPosition after) {
         if (review == null || !LABELS.contains(review.label()) || !MATE_EVENTS.contains(review.mateEvent())
                 || !(review.lossPercentagePoints() >= 0 && review.lossPercentagePoints() <= 100)
@@ -388,11 +392,14 @@ public class GuidedGameService implements GuidedGames {
                 || review.whiteExpectedAfter() < 0 || review.whiteExpectedAfter() > 2000
                 || review.bestLine().isEmpty() || review.bestLine().size() > MAX_LINE_MOVES
                 || review.answerLine().size() > MAX_LINE_MOVES
-                || review.answerLine().isEmpty() == after.hasLegalMove()) {
+                || review.answerLine().isEmpty() == after.hasLegalMove()
+                || review.secondLine().size() > MAX_LINE_MOVES
+                || (!review.secondLine().isEmpty() && review.secondLine().getFirst().equals(review.bestLine().getFirst()))) {
             return false;
         }
         return ExplorerLine.play(before, review.bestLine()).isPresent()
-                && ExplorerLine.play(after, review.answerLine()).isPresent();
+                && ExplorerLine.play(after, review.answerLine()).isPresent()
+                && ExplorerLine.play(before, review.secondLine()).isPresent();
     }
 
     private static void requireAccount(String accountId) {

@@ -24,6 +24,9 @@ export type Review = {
   bestLineSan: string[]
   answerLine: string[]
   answerLineSan: string[]
+  /** Stockfish's second choice from the same search, starting with another move; empty when it gave one line only. */
+  secondLine: string[]
+  secondLineSan: string[]
 }
 
 /** {@code review} is null for a retried attempt while the owner reasons again at its position. */
@@ -397,7 +400,9 @@ function parseReview(value: unknown): Review {
     (value.mateEvent !== 'none' && value.mateEvent !== 'missed_mate' && value.mateEvent !== 'allowed_mate') ||
     typeof value.lossPercentagePoints !== 'number' || value.lossPercentagePoints < 0 || value.lossPercentagePoints > 100 ||
     !isMoves(value.bestLine, 1) || !isSans(value.bestLineSan, value.bestLine.length) ||
-    !isMoves(value.answerLine, 0) || !isSans(value.answerLineSan, value.answerLine.length)
+    !isMoves(value.answerLine, 0) || !isSans(value.answerLineSan, value.answerLine.length) ||
+    !isMoves(value.secondLine, 0) || !isSans(value.secondLineSan, value.secondLine.length) ||
+    (value.secondLine.length > 0 && value.secondLine[0] === value.bestLine[0])
   ) throw new GameRequestError('unavailable')
   return {
     label: value.label,
@@ -407,6 +412,8 @@ function parseReview(value: unknown): Review {
     bestLineSan: value.bestLineSan,
     answerLine: value.answerLine,
     answerLineSan: value.answerLineSan,
+    secondLine: value.secondLine,
+    secondLineSan: value.secondLineSan,
   }
 }
 

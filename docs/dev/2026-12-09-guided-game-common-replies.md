@@ -52,6 +52,15 @@ The owner is rated 1500 on Lichess, and their first milestone is 1900. They want
 - **"What players at 1400–1999 played":** it reads `/api/explorer/lichess` with the same speeds and ratings, for the position before the owner's last move and before the opponent's last reply, and marks the move played. The position the owner is about to move in is never shown.
 - **The record:** it names how each common reply was chosen, or that Stockfish played because no games were left, and offers "Take back" on every owner move.
 
+## Straight to the board (interface)
+
+Owner request after the first version: no screen in between. Guided Game now opens on a board in the standard starting position, ready to play, with the choices on the right in the "New game" panel, and the owner's game lists under it when "One of your games" is chosen. The saved games are listed below.
+
+- **The first move:** a move made on the board starts the game with the choices shown (`POST /games`). It is then committed as the first move with nothing ticked on the checklist (`POST /games/{id}/moves/{ply}`), so it is judged like every other. If the commit fails, the game is open and says the move could not be saved, to play it again.
+- **The opponent moves first** (Black, or a game position where the opponent is to move): the board waits and Start begins the game.
+- **A chosen game** appears on the same board just before the owner's first mistake. The board's own step buttons, through its `navigation`, and the arrow keys move it to any position. The separate chosen-game board is gone.
+- **The default:** "Start from" defaults to the standard position, so the board is always playable at once.
+
 ## Tests
 
 - **Backend:**

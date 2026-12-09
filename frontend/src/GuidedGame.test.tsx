@@ -47,9 +47,13 @@ describe('GuidedGame', () => {
       favorites: [start(card('game0001', 'Rival'), true)] })
     renderGame()
 
+    // The board opens ready to play from the standard position; the owner's games are a choice.
+    expect(await screen.findByLabelText('The standard starting position')).toBeChecked()
+    await waitFor(() => expect(screen.getByLabelText('One of your games')).toBeEnabled())
+    fireEvent.click(screen.getByLabelText('One of your games'))
+    expect(screen.getByText('Choose one of your games on the right. It opens just before your first mistake.')).toBeInTheDocument()
     const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
     const favorites = screen.getByRole('region', { name: 'Favorites' })
-    expect(screen.getByLabelText('One of your games')).toBeChecked()
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
     expect(within(favorites).getAllByRole('button', { name: 'Win against Rival (1480)' })).toHaveLength(1)
     // The side is the owner's own colour in the game, so it is not asked.
@@ -91,6 +95,8 @@ describe('GuidedGame', () => {
       [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
     renderGame()
 
+    await waitFor(() => expect(screen.getByLabelText('One of your games')).toBeEnabled())
+    fireEvent.click(screen.getByLabelText('One of your games'))
     const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
     const star = within(recent).getByRole('button', { name: 'Favorite: game against Rival' })
     fireEvent.click(star)
@@ -107,6 +113,8 @@ describe('GuidedGame', () => {
     stub((method, url) => method === 'POST' && url === GAMES ? json({ error: 'game_not_found' }, 404) : undefined,
       [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
     const first = renderGame()
+    await waitFor(() => expect(screen.getByLabelText('One of your games')).toBeEnabled())
+    fireEvent.click(screen.getByLabelText('One of your games'))
     expect(await screen.findByText('No favorites yet. Star a game here or under Games to keep it here.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Win against Rival (1480)' }))
     const startHere = await screen.findByRole('button', { name: 'Start from this position' })
@@ -124,6 +132,45 @@ describe('GuidedGame', () => {
     expect(await screen.findByText(/No games to start from yet/)).toBeInTheDocument()
     expect(screen.getByLabelText('One of your games')).toBeDisabled()
     expect(screen.getByLabelText('The standard starting position')).toBeChecked()
+  })
+
+  it('opens on a board ready to play: the first move starts the game and is judged', async () => {
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) {
+        return json(game({ phase: 'engine_to_move', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4',
+          lastMoveSan: 'e4', moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')])], finding: finding() }))
+      }
+      if (url === `${GAMES}/1/replies/1`) return json({ error: 'engine_busy' }, 503)
+      return undefined
+    })
+    renderGame()
+
+    expect(await screen.findByText('Play your first move on the board to start the game.')).toBeInTheDocument()
+    // The choices sit beside the board; the board waits until the rating range has loaded.
+    expect(screen.getByRole('heading', { name: 'New game' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
+
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1`))
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
+      `POST ${GAMES} {"side":"white","rating":1500,"opponent":{"kind":"common_replies","from":1,"to":1}}`,
+      `POST ${GAMES}/1/moves/0 {"helpLevel":"cues","answers":{"read":{"text":"","notSure":true},"choose":{"text":"","notSure":true},"test":{"text":"","notSure":true},"verify":{"text":"","notSure":true}},"move":"e2e4"}`,
+      `POST ${GAMES}/1/replies/1`,
+    ])
+    expect(await screen.findByRole('heading', { name: 'Your last move: 1. e4' })).toBeInTheDocument()
+    expect(screen.getByText('e4 is an inaccuracy: your expected score fell by 8.0 percentage points.')).toBeInTheDocument()
+  })
+
+  it('waits for Start when the opponent moves first', async () => {
+    stub(() => undefined)
+    renderGame()
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled())
+    fireEvent.click(screen.getByLabelText('Black'))
+    expect(screen.getByText('Your opponent moves first here. Press Start to begin.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'e7, black pawn' })).toBeDisabled()
   })
 
   it('starts a game with the chosen side and a checked rating, and lists saved games', async () => {
@@ -391,10 +438,12 @@ describe('GuidedGame', () => {
     const first = renderGame()
     await clickStart()
     await screen.findByRole('heading', { name: 'Your move' })
-    // Leaving with an unsaved, unfinished game asks for confirmation first.
-    const leaving = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(leaving)
-    expect(leaving.defaultPrevented).toBe(true)
+    // Leaving with an unsaved, unfinished game asks for confirmation first, once the page is listening.
+    await waitFor(() => {
+      const leaving = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(leaving)
+      expect(leaving.defaultPrevented).toBe(true)
+    })
     first.unmount()
     await waitFor(() => expect(requests).toContain(`DELETE ${GAMES}/1`))
 

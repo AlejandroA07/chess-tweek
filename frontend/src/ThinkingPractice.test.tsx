@@ -167,19 +167,17 @@ describe('ThinkingPractice', () => {
     expect(screen.getByText('Hard to Solve', { selector: 'dt' }).nextSibling).toHaveTextContent('1 of 2')
 
     const questions = screen.getByRole('region', { name: 'Questions before you move' })
-    expect(within(questions).getAllByRole('checkbox')).toHaveLength(QUESTION_COUNT)
+    // A plain list to read: nothing to tick.
+    expect(within(questions).getAllByRole('listitem')).toHaveLength(QUESTION_COUNT)
+    expect(within(questions).queryByRole('checkbox')).not.toBeInTheDocument()
     for (const group of ['What changed?', 'Safety', 'Checks, captures, threats', 'Candidates', 'Calculate', 'Before I move']) {
-      expect(within(questions).getByRole('group', { name: group })).toBeInTheDocument()
+      expect(within(questions).getByRole('region', { name: group })).toBeInTheDocument()
     }
-    expect(within(questions).getByText(`0 of ${QUESTION_COUNT} asked`)).toBeInTheDocument()
-    fireEvent.click(within(questions).getByRole('checkbox', { name: 'Which checks do I have, even the ones that look silly?' }))
-    fireEvent.click(within(questions).getByRole('checkbox', { name: 'Which captures do I have, and what does each win or lose?' }))
-    expect(within(questions).getByText(`2 of ${QUESTION_COUNT} asked`)).toBeInTheDocument()
+    expect(within(questions).getByText('Which checks do I have, even the ones that look silly?')).toBeInTheDocument()
 
     play('white', 'f1', 'c4')
     expect(await screen.findByText(/go back through the questions before your next try/)).toBeInTheDocument()
-    // Ticks stay while the same puzzle is open.
-    expect(within(questions).getByText(`2 of ${QUESTION_COUNT} asked`)).toBeInTheDocument()
+    expect(within(questions).getAllByRole('listitem')).toHaveLength(QUESTION_COUNT)
 
     play('white', 'f1', 'b5')
     expect(await screen.findByText(/Your opponent replied/)).toBeInTheDocument()
@@ -199,9 +197,7 @@ describe('ThinkingPractice', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }))
     await waitFor(() => expect(calls.filter((call) => call.url === `${OWN}/sessions/3/attempts`)).toHaveLength(2))
-    // A new puzzle starts with no question ticked.
-    expect(await within(screen.getByRole('region', { name: 'Questions before you move' }))
-      .findByText(`0 of ${QUESTION_COUNT} asked`)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
   })
 
   it('explains an empty Hard to Solve list', async () => {

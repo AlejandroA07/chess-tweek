@@ -10,7 +10,7 @@ Owner request, 2026-12-09: replace Guided Reasoning's curated worked examples, p
 
 ## What changed
 
-- `frontend/src/GuidedReasoning.tsx` builds a `PlayerSource` for the shared `PuzzlePlayer`, using the Own Puzzles API, and renders `ReasoningQuestions` beside the board. The questions are grouped into What changed?, Safety, Checks, captures, threats, Candidates, Calculate, and Before I move (`frontend/src/guidedReasoningQuestions.ts`). They extend the Read, Choose, Test, Verify routine. Each question is a checkbox, with a count of the ones asked and Clear ticks. Ticks are local to the open puzzle and are not saved; a new puzzle starts with none ticked.
+- `frontend/src/GuidedReasoning.tsx` builds a `PlayerSource` for the shared `PuzzlePlayer`, using the Own Puzzles API, and renders `ReasoningQuestions` beside the board. The questions are grouped into What changed?, Safety, Checks, captures, threats, Candidates, Calculate, and Before I move (`frontend/src/guidedReasoningQuestions.ts`). They extend the Read, Choose, Test, Verify routine. The questions are a plain list to read. A first version had checkboxes with a count of the questions asked; the owner chose a plain list instead (2026-12-09).
 - `PuzzlePlayer` gains optional `aside`, `wrongText`, `solvedText`, and `noHeader` fields. Every other puzzle page leaves them unset and behaves as before. With `aside`, the puzzle panel moves under the board and the side section fills the right-hand column from the top of the board (owner request after the first version); narrow windows stack the board, panel, and side section.
 - The Training Dashboard's Guided Reasoning card shows the number of Own Puzzles in Hard to Solve, from `GET /api/training/own-puzzles/repetition`, instead of positions answered.
 - Disconnected, Guided Reasoning asks for the Lichess connection and sends no request.
@@ -28,10 +28,9 @@ The backend is unchanged. The old Guided Reasoning endpoints, the service, the c
 - the disconnected page;
 - one session start, even under StrictMode;
 - the questions and their count;
-- ticks kept after a wrong move;
 - the solved wording and the list outcome;
 - moving both sides after the solution, with no further request;
-- clearing ticks on the next puzzle;
+- the questions again on the next puzzle;
 - the empty-list explanation.
 
 `node scripts/verify.mjs` passes.

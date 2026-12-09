@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { gameReviewHref } from './gameRef'
 import styles from './GuidedReasoning.module.css'
-import { QUESTION_COUNT, REASONING_QUESTIONS } from './guidedReasoningQuestions'
+import { REASONING_QUESTIONS } from './guidedReasoningQuestions'
 import { nextOwnSessionPuzzle, requestOwnHint, revealOwnPuzzle, startOwnListSession, submitOwnMove, type OwnCompletion } from './ownPuzzleApi'
 import { moveText, ownAttempt } from './OwnPuzzles'
 import { PuzzlePlayer, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
@@ -58,53 +57,26 @@ export function GuidedReasoning({
         </a>
       </>
     ),
-    // A new puzzle starts with no question ticked.
-    aside: (attempt) => <ReasoningQuestions key={attempt.attemptId} />,
+    aside: () => <ReasoningQuestions />,
   }
   return <PuzzlePlayer source={source} onSessionFailure={onSessionFailure} />
 }
 
-/** Every question to ask before a move, ticked as they are asked. Ticks are not saved. */
+/** Every question to ask before a move, in groups, to read through while thinking. */
 export function ReasoningQuestions() {
-  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set())
-  const toggle = (question: string) => setAsked((current) => {
-    const next = new Set(current)
-    if (next.has(question)) next.delete(question)
-    else next.add(question)
-    return next
-  })
   return (
     <section className={styles.questions} aria-labelledby="reasoning-questions-title">
-      <div className={styles.questionsHeader}>
-        <h4 id="reasoning-questions-title">Questions before you move</h4>
-        <p className={styles.count} aria-live="polite">{asked.size} of {QUESTION_COUNT} asked</p>
-      </div>
+      <h4 id="reasoning-questions-title">Questions before you move</h4>
       <div className={styles.groups}>
         {REASONING_QUESTIONS.map((group) => (
-          <fieldset key={group.key} className={styles.group}>
-            <legend>{group.title}</legend>
+          <section key={group.key} className={styles.group} aria-labelledby={`questions-${group.key}`}>
+            <h5 id={`questions-${group.key}`}>{group.title}</h5>
             <ul>
-              {group.questions.map((question) => (
-                <li key={question}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={asked.has(question)}
-                      onChange={() => toggle(question)}
-                    />
-                    <span>{question}</span>
-                  </label>
-                </li>
-              ))}
+              {group.questions.map((question) => <li key={question}>{question}</li>)}
             </ul>
-          </fieldset>
+          </section>
         ))}
       </div>
-      {asked.size > 0 && (
-        <button className={shared.textButton} type="button" onClick={() => setAsked(new Set())}>
-          Clear ticks
-        </button>
-      )}
     </section>
   )
 }

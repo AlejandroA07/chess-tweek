@@ -1,0 +1,56 @@
+.questions {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.questions h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Two balanced columns when there is room, so the questions stay about as tall as the board. */
+.groups {
+  width: 100%;
+  columns: 2 14rem;
+  column-gap: var(--space-3);
+}
+
+.group {
+  min-width: 0;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  break-inside: avoid;
+  border: 1px solid var(--color-border);
+  border-top: 2px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+}
+
+.group h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-primary);
+  font-family: var(--font-technical);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.group ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-3);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* Below 1400px the column is narrower and the board shorter, so the questions tighten a little. */
+@media (max-width: 1399px) {
+  .group ul {
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+}

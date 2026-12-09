@@ -270,7 +270,7 @@ Decisions (owner, 2026-12-06). The repertoire is not built by hand: the trainer 
 
 Follow-up decisions (owner, 2026-12-06): Stockfish uses the benchmarked deep node budget (about three seconds, as the Game Review does) rather than a fixed depth 22; a session starts with the positions due, then new lines from the start, and ends after 20 answers or when stopped; the London System's fixed moves are 1.d4 and 2.Bf4, the Caro-Kann Defense's 1...c6 and 2...d5, and a repertoire made from the explorer has none.
 
-- **Parts:** 12a, the backend (migration V34, the trainer service, the Stockfish adapter in `composition.repertoire`, the API; `docs/dev/2026-12-06-repertoire-trainer-core.md`), merged in PR #120 on 2026-12-06; 12b, the page (`docs/dev/2026-12-06-repertoire-trainer-page.md`) on `feature/repertoire-trainer-page`.
+- **Parts:** 12a, the backend (migration V34, the trainer service, the Stockfish adapter in `composition.repertoire`, the API; `docs/dev/2026-12-06-repertoire-trainer-core.md`), merged in PR #120 on 2026-12-06; 12b, the page (`docs/dev/2026-12-06-repertoire-trainer-page.md`), merged in PR #121 on 2026-12-06.
 - Acceptance: a wrong move shows the prepared move; the chosen progression state and session statistics are correct across restarts.
 
 ### Stage 13 — Backup and hardening
@@ -645,16 +645,19 @@ Acceptance:
   - PR #116: the main **Dashboard** with one card per destination except Admin (Training, Games, Reports, Puzzles, Openings) beside a tall summary card: one Ratings box with only the Rapid rating of each site, then stored numbers (puzzles in the library, games stored and analyzed, Own Puzzles) (owner requests, 2026-12-05; `docs/dev/2026-12-05-main-dashboard.md`). The four Lichess rating cards, the Chess.com rating panel, and the course shortcut are gone; the course stays in the Training sub-menu.
   - PR #117: the Dashboard's five cards as a row of three and a centred row of two beside the summary card (owner request, 2026-12-05).
 - Stage 11, the repertoire builder, is complete in PR #118, merged on 2026-12-06 (`docs/dev/2026-12-05-repertoire-builder.md`). By owner decision on 2026-12-06 it was cut down to a viewer before merging: no hand-made moves and no PGN import, because the Stage 12 trainer fills each repertoire with Stockfish's best moves. The same PR carries the 2026-12-06 review fixes (replies into one position are one gap, replies the explorer leaves out are reported, a stopped check reads "At most n%", move numbers follow the path) and the PGN reading shared with the study reader. The owner's live check of the viewer is still open.
+- Stage 12, the repertoire trainer, is complete: Part 12a, the backend, PR #120, and Part 12b, the page, PR #121, both merged on 2026-12-06. The owner's live check is still open.
+- PR #122, merged on 2026-12-07: writes work through the frontend development server (`docs/dev/2026-12-07-dev-server-writes.md`).
+- Owner request, 2026-12-09, outside the stage plan: Guided Reasoning replaced by the owner's Hard to Solve Own Puzzles, with every question to ask before a move beside the board and the board open after the solution (`docs/dev/2026-12-09-guided-reasoning-hard-puzzles.md`, `feature/guided-reasoning-hard-puzzles`).
 
 ### Not yet delivered
 
-- Stage 12's page (Part 12b) and the owner's live check, then Stage 13.
+- The owner's review and merge of `feature/guided-reasoning-hard-puzzles`, the live checks below, then Stage 13.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-12-06, after PR #118 merged):**
+**Next immediate action (2026-12-09):**
 
-1. The owner reviews and merges Part 12b (`feature/repertoire-trainer-page`), then tries the trainer live; then Stage 13.
+1. The owner reviews and merges `feature/guided-reasoning-hard-puzzles`, tries the new Guided Reasoning and the repertoire trainer live; then Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
 2. Owner checks still open:
    - Stage 12 Repertoire trainer: open Openings → Repertoires → London System and press "Train this repertoire". Play 1.d4 and 2.Bf4 and confirm each is called right with the opponent's reply named; confirm the third move waits a few seconds the first time (Stockfish) and the move is then saved in the repertoire's "All lines". Play a wrong move and confirm the scores, the note, "Play … to go on", the arrow, and that the position comes back a few moves later. End the session and confirm the summary, and the next day that due positions come first.
@@ -665,11 +668,13 @@ This section is the only record of delivery status. Update it here when a stage 
    - Dashboards (PR #111): on the Training Dashboard and the Games Dashboard, confirm that each card's status line shows real progress and counts. Unstar a game on Games → Favorite Games and confirm it leaves the list. Get a few games on Admin → Get games and confirm they appear under All Games and their site's list. Open a saved playthrough from Games → Saved Playthroughs.
    - Stage 10B Guided Game (PR #107): star a game under Games → All Games and confirm it appears under Favorites in Guided Game and under Games → Favorite Games; unstar one in Guided Game. Choose one of the last 10 analyzed games, confirm it opens just before your first mistake, step back and forward, and start from another move. Tick some of the checklist and play; confirm that a move without an error goes straight on to Stockfish's reply, and that an error shows the review with the coach card's Why?. Keep one error and Retry another, Save a game with a title, reopen it from the saved list, Stop one, and leave an unsaved game to confirm it is gone. Also start one game from the standard starting position as Black.
    - Stage 10B Puzzle Loop: the first start collects positions from the already analyzed games. Open Training → Puzzle Loop, check the pool sizes in the "What you are practising" panel, answer a few positions (including one with a second move), save an own comparison, open a source link, and use Try again and Next position.
-   - Stage 10B Guided Reasoning: open Training → Guided Reasoning and try a worked example, a prediction, a full routine, the help levels, Review example, and Try another position. Confirm that a draft survives a reconnect and that changing the move after Verify asks for a recheck.
+   - Guided Reasoning (2026-12-09): confirm the Training Dashboard card counts your Own Puzzles in Hard to Solve. Open Training → Guided Reasoning: confirm a Hard to Solve Own Puzzle opens with the questions beside the board, about as tall as the board, make a wrong move and confirm the message sends you back to the questions, solve it and confirm "Solved", then move both sides to play the position on. Press Next puzzle and confirm the next Hard to Solve puzzle opens. Confirm Puzzles → Own Puzzles → Own Repetition shows the same Hard to Solve list.
    - Stage 9 Part 2: on a pattern page, use "Go to puzzle", "Last 20", and "Last 10" on a large package and confirm the player opens at that position; start a fast ladder on a large pattern (for example Fork) and on a rare one (for example Balestra mate), and check the rating steps and the "With …" combination steps.
    - Stage 8B Part 1: restart the app and open a reviewed game. Confirm that the existing labels and coach cards are unchanged, and that the Own Puzzles tactic summary still lists the same groups. New labels will appear on newly analyzed games with these motifs.
    - Part 3c: the automatic next round in the merged app, and the Mastered view once a puzzle reaches Mastered.
    - Part 3d: solve one guided exercise in the merged app and confirm that the completion message names the Training List move and that the puzzle appears on the Repetition dashboard.
+
+**For later consideration (2026-12-09):** the old Guided Reasoning's curated positions, attempts, progress, reference, and self-assessment endpoints (`ThinkingPracticeController`, `ThinkingPracticeService`, the positions in `thinking-practice.json`, and the migration V27 tables) are no longer used by the interface. The catalog's routine is still used by Puzzle Loop and Guided Game. Removing the rest is a backend cleanup for its own branch.
 
 **For later consideration (2026-12-03):** Puzzle Loop answers on an Own Puzzle or library Puzzle whose solution was already shown in Puzzles or Own Puzzles still count as independent. Making them assisted means the loop reading the Puzzle and Own Puzzle attempt history, which crosses the separation between the loop's records and both Training Lists.
 

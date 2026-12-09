@@ -352,6 +352,30 @@
   min-width: 0;
 }
 
+/* With a side section: the board, the puzzle panel under it, and the side section on the right
+   from the top of the board. */
+.puzzleCard[data-aside] {
+  grid-template-areas:
+    "board aside"
+    "panel aside";
+  /* A tall side section lengthens the panel's row, never the board's. */
+  grid-template-rows: auto 1fr;
+  align-items: start;
+}
+
+.puzzleCard[data-aside] .board {
+  grid-area: board;
+}
+
+.puzzleCard[data-aside] .panel {
+  grid-area: panel;
+}
+
+.aside {
+  grid-area: aside;
+  min-width: 0;
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -532,6 +556,13 @@
   .puzzleCard {
     grid-template-columns: 1fr;
   }
+
+  .puzzleCard[data-aside] {
+    grid-template-areas:
+      "board"
+      "panel"
+      "aside";
+  }
 }
 
 @media (max-width: 560px) {
@@ -551,3 +582,12 @@
 .openingToggle { min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--color-primary); font: inherit; text-align: left; cursor: pointer; }
 .openingToggle::before { content: '▸ '; }
 .openingToggle[aria-expanded='true']::before { content: '▾ '; }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

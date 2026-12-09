@@ -859,7 +859,8 @@ function OwnPlayer({
   return <PuzzlePlayer source={source} onSessionFailure={onSessionFailure} />
 }
 
-function ownAttempt(attempt: OwnAttempt): PlayerAttempt {
+/** An Own Puzzle attempt as the shared player shows it. */
+export function ownAttempt(attempt: OwnAttempt): PlayerAttempt {
   const { puzzle } = attempt
   return {
     attemptId: attempt.attemptId,
@@ -892,7 +893,7 @@ export function moveText(ply: SourceGame['ply']) {
   return `Move ${Math.ceil(ply / 2)} (${ply % 2 === 1 ? 'White' : 'Black'})`
 }
 
-function lowerFirst(value: string) {
+export function lowerFirst(value: string) {
   return value.length === 0 ? value : value[0].toLowerCase() + value.slice(1)
 }
 

@@ -91,6 +91,20 @@ export type PlayerSource<C extends PlayerCompletion> = {
   discardText?: string
   /** Facts and links below the shared completion summary. */
   completionExtra: (completion: C) => ReactNode
+  /** The feedback after a wrong move; the position stays unchanged. */
+  wrongText?: string
+  /** The feedback when the last solution move is played; "Solved." by default. */
+  solvedText?: string
+  /**
+   * Shown beside the board for the whole attempt, for example questions to ask. With it, the puzzle
+   * panel moves under the board and this fills the column on the right from the top of the board.
+   */
+  aside?: ReactNode
+  /**
+   * Hides the eyebrow, title, and description, for a page whose title already names it. The title
+   * stays as a hidden heading so the headings keep their order.
+   */
+  noHeader?: boolean
 }
 
 type Phase<C> =
@@ -213,14 +227,17 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
       const result = await source.move(phase.attempt.attemptId, uci)
       setWrongMoves(result.wrongMoves)
       if (result.outcome === 'wrong') {
-        setFeedback({ tone: 'incorrect', text: 'Not the solution. The position is unchanged; try another move.' })
+        setFeedback({
+          tone: 'incorrect',
+          text: source.wrongText ?? 'Not the solution. The position is unchanged; try another move.',
+        })
         return false
       }
       setHintSquare(null)
       setNotice(null)
       if (result.outcome === 'solved') {
         setLine((current) => [...current, uci])
-        setFeedback({ tone: 'correct', text: 'Solved.' })
+        setFeedback({ tone: 'correct', text: source.solvedText ?? 'Solved.' })
         setPhase({ kind: 'complete', attempt: phase.attempt, completion: result.completion, revealed: false })
         return true
       }
@@ -328,13 +345,17 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   return (
     <article className={styles.playerPage}>
       <a className={styles.backLink} href={source.back.href}>← {source.back.label}</a>
-      <header className={styles.playerHeader}>
-        <div>
-          <p className={styles.eyebrow}>{source.eyebrow}</p>
-          <h2>{source.title}</h2>
-          <p>{source.description}</p>
-        </div>
-      </header>
+      {source.noHeader ? (
+        <h2 className={styles.visuallyHidden}>{source.title}</h2>
+      ) : (
+        <header className={styles.playerHeader}>
+          <div>
+            <p className={styles.eyebrow}>{source.eyebrow}</p>
+            <h2>{source.title}</h2>
+            <p>{source.description}</p>
+          </div>
+        </header>
+      )}
 
       {attempt === null ? (
         <section className={styles.startPanel} aria-labelledby="start-title">
@@ -358,7 +379,11 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
           )}
         </section>
       ) : (
-        <section className={styles.puzzleCard} aria-labelledby="puzzle-title">
+        <section
+          className={styles.puzzleCard}
+          aria-labelledby="puzzle-title"
+          data-aside={source.aside !== undefined || undefined}
+        >
           <div className={styles.board} data-active-board>
             <InteractiveChessBoard
               key={attempt.attemptId}
@@ -514,6 +539,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
               </p>
             )}
           </div>
+          {source.aside !== undefined && <div className={styles.aside}>{source.aside}</div>}
         </section>
       )}
     </article>

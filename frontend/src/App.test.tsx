@@ -1309,7 +1309,6 @@ describe('App', () => {
     ['#/training/thinking/game', 'Guided Game'],
     ['#/training/thinking/game/4', 'Guided Game'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
-    ['#/training/thinking/guided/threat-full-routine', 'Guided Reasoning'],
     ['#/training/thinking/loop', 'Puzzle Loop'],
     ['#/training/lessons/read-the-last-move', 'Grandmaster Thinking Method'],
   ])('marks %s as %s in the Training sub-menu', (hash, section) => {

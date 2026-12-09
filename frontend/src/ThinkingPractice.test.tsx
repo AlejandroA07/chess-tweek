@@ -173,7 +173,7 @@ describe('ThinkingPractice', () => {
     }
     expect(within(questions).getByText(`0 of ${QUESTION_COUNT} asked`)).toBeInTheDocument()
     fireEvent.click(within(questions).getByRole('checkbox', { name: 'Which checks do I have, even the ones that look silly?' }))
-    fireEvent.click(within(questions).getByRole('checkbox', { name: 'Which captures do I have, and what does each one win or lose?' }))
+    fireEvent.click(within(questions).getByRole('checkbox', { name: 'Which captures do I have, and what does each win or lose?' }))
     expect(within(questions).getByText(`2 of ${QUESTION_COUNT} asked`)).toBeInTheDocument()
 
     play('white', 'f1', 'c4')

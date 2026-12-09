@@ -31,10 +31,10 @@ export const REASONING_QUESTIONS: QuestionGroup[] = [
     title: 'Checks, captures, threats',
     questions: [
       'Which checks do I have, even the ones that look silly?',
-      'Which captures do I have, and what does each one win or lose?',
+      'Which captures do I have, and what does each win or lose?',
       'Which threats can I make: mate, the queen, an undefended piece?',
-      "Which of my opponent's pieces are undefended, pinned, overloaded, or short of squares?",
-      'Are two enemy pieces on one line or a knight jump apart, ready for a fork, pin, or skewer?',
+      'Which enemy pieces are undefended, pinned, overloaded, or trapped?',
+      'Are two enemy pieces lined up or a knight jump apart: fork, pin, skewer?',
       'Can I remove a defender, or drive a piece away from what it guards?',
     ],
   },
@@ -54,7 +54,7 @@ export const REASONING_QUESTIONS: QuestionGroup[] = [
     questions: [
       "For each candidate, what is my opponent's most forcing reply?",
       'How do I answer that reply, and where does the line end?',
-      'Does either side have an in-between move I have missed?',
+      'Is there an in-between move for either side?',
       'At the end of the line, who is better: material, king safety, activity?',
     ],
   },
@@ -63,8 +63,8 @@ export const REASONING_QUESTIONS: QuestionGroup[] = [
     title: 'Before I move',
     questions: [
       'Is the square I am moving to safe?',
-      'What does the moving piece stop defending, and which lines does it open?',
-      'Is there a better version of this move: another piece, another order?',
+      'What does the moving piece stop defending? Which lines open?',
+      'Is there a better version: another piece or move order?',
       'If I changed my mind, did I check the new move again?',
     ],
   },

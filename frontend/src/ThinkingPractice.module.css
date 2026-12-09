@@ -534,19 +534,6 @@
   }
 }
 
-/* Guided Game: what players at 1400-1999 played before the last moves, side by side. */
-.commonMoves {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--space-4);
-  margin-top: var(--space-3);
-}
-
-.commonMoves h4 {
-  margin: 0 0 var(--space-2);
-  font-size: 1rem;
-}
-
 .commonMovesTable {
   width: 100%;
   border-collapse: collapse;
@@ -587,14 +574,113 @@
   gap: var(--space-2) var(--space-3);
 }
 
-/* Guided Game: the owner's games to start from, listed under the start board. */
-.boardLists {
+/* Guided Game on one screen: the board, and beside it a box exactly as tall as the board column
+   that scrolls inside (owner request, 2026-12-09). */
+.playArea {
   display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  text-align: left;
+  grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
 }
 
-.boardLists .positionList li {
+.sideBox {
+  position: relative;
+  min-height: 24rem;
+}
+
+.sideBoxInner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.boardTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.repliesHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.repliesHeader h3 {
+  margin: 0;
+}
+
+.commonMovesBlock {
+  margin-top: var(--space-3);
+}
+
+.commonMovesBlock h4 {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+
+/* The owner's games, three cards to a row. */
+.gameGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gameGrid li {
+  display: grid;
+  align-content: start;
   justify-items: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-top: 2px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.gameGrid li[data-chosen] {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-primary);
+}
+
+.gameGrid li span {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 1100px) {
+  .gameGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .playArea {
+    grid-template-columns: 1fr;
+  }
+
+  .sideBox {
+    min-height: 0;
+  }
+
+  .sideBoxInner {
+    position: static;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 560px) {
+  .gameGrid {
+    grid-template-columns: 1fr;
+  }
 }

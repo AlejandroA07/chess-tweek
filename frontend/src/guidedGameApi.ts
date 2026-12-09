@@ -56,8 +56,10 @@ export type GameMove = {
   san: string
   byOwner: boolean
   attempts: Attempt[]
-  /** Null for owner, opening, and Stockfish moves. */
+  /** Null for owner, opening, Stockfish, and manual moves. */
   reply: ReplyChoice | null
+  /** An opponent move the owner chose (Manual). */
+  manual: boolean
 }
 
 export type GuidedGame = {
@@ -199,9 +201,22 @@ export async function takeBack(game: GuidedGame, ply: number): Promise<GuidedGam
   return parseGame(await (await send('POST', `${base}/games/${game.id}/moves/${ply}/take-back`)).json())
 }
 
-/** Asks for the opponent's move: a common reply, or Stockfish's at the game's rating. */
-export async function requestReply(game: GuidedGame): Promise<GuidedGame> {
-  return parseGame(await (await send('POST', `${base}/games/${game.id}/replies/${game.ply}`)).json())
+/**
+ * Asks for the opponent's move: a common reply, or Stockfish's at {@code rating} where none was
+ * played. The opponent and rating are kept for the rest of the game.
+ */
+export async function requestReply(game: GuidedGame, opponent: Opponent, rating: number): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games/${game.id}/replies/${game.ply}`, { opponent, rating })).json())
+}
+
+/** Plays the opponent's move the owner chose (Manual). */
+export async function chooseReply(game: GuidedGame, move: string): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games/${game.id}/replies/${game.ply}`, { move })).json())
+}
+
+/** Gives the owner the other side from the current position. */
+export async function switchSide(game: GuidedGame): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games/${game.id}/side/${game.ply}`)).json())
 }
 
 export async function stopGame(id: number): Promise<GuidedGame> {
@@ -339,6 +354,7 @@ function parseMove(value: unknown): GameMove {
     byOwner: value.byOwner,
     attempts: value.attempts.map(parseAttempt),
     reply: value.reply === null || value.reply === undefined ? null : parseReply(value.reply, value.byOwner),
+    manual: value.manual === true,
   }
 }
 

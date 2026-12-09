@@ -102,18 +102,10 @@ export function opponentName(opponent: Opponent, rating: number) {
   return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
 }
 
-/** How the opponent chooses, in a sentence: for the game's facts and the waiting message. */
-export function opponentSentence(opponent: Opponent, rating: number) {
-  if (opponent.kind === 'stockfish') return `Stockfish plays at ${rating}.`
-  const choice = opponent.from === opponent.to
-    ? `the ${opponent.from === 1 ? 'most played' : `${ordinal(opponent.from)} most played`} reply`
-    : `a reply chosen at random from the ${ordinal(opponent.from)} to the ${ordinal(opponent.to)} most played`
-  return `Your opponent plays ${choice} in Lichess Rapid games rated ${COMMON_REPLY_RANGE}. Where none were played, Stockfish plays at ${rating}.`
-}
-
 /** How an opponent's move was chosen, for the game record; empty for owner and opening moves. */
 export function replyNote(move: GameMove, game: GuidedGame) {
   if (move.byOwner || move.ply < game.openingPlies) return ''
+  if (move.manual) return 'your choice'
   if (move.reply !== null) {
     const games = move.reply.games === 1 ? '1 game' : `${move.reply.games.toLocaleString('en-US')} games`
     const rank = move.reply.rank === 1 ? 'most played' : `${ordinal(move.reply.rank)} most played`

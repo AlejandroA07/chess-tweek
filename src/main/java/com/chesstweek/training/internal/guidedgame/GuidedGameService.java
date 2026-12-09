@@ -145,7 +145,45 @@ public class GuidedGameService implements GuidedGames {
 
     @Override
     @Transactional
+    public Outcome chooseReply(String accountId, long gameId, int ply, String move) {
+        return playReply(accountId, gameId, ply, move, null, true);
+    }
+
+    @Override
+    @Transactional
+    public Outcome switchSide(String accountId, long gameId, int ply) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        List<MoveRow> moves = store.moves(gameId);
+        if (row.phase() == Phase.FINISHED || moves.size() != ply) {
+            return Outcome.STALE;
+        }
+        Side side = row.ownerSide() == Side.WHITE ? Side.BLACK : Side.WHITE;
+        boolean ownerToMove = replay(row, moves).end().whiteToMove() == (side == Side.WHITE);
+        return store.switchSide(accountId, gameId, ply, side, ownerToMove ? Phase.OWNER_TO_MOVE : Phase.ENGINE_TO_MOVE)
+                ? Outcome.DONE : Outcome.STALE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome setOpponent(String accountId, long gameId, Opponent opponent, int rating) {
+        requireAccount(accountId);
+        if (opponent == null || rating < MIN_RATING || rating > MAX_RATING) {
+            return Outcome.INVALID;
+        }
+        return store.setOpponent(accountId, gameId, opponent, rating) ? Outcome.DONE : Outcome.NOT_FOUND;
+    }
+
+    @Override
+    @Transactional
     public Outcome reply(String accountId, long gameId, int ply, String move, ReplyChoice choice) {
+        return playReply(accountId, gameId, ply, move, choice, false);
+    }
+
+    private Outcome playReply(String accountId, long gameId, int ply, String move, ReplyChoice choice, boolean manual) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
         if (row == null) {
@@ -167,7 +205,7 @@ public class GuidedGameService implements GuidedGames {
         if (!store.movePhase(accountId, gameId, ply, Phase.ENGINE_TO_MOVE, Phase.OWNER_TO_MOVE)) {
             return Outcome.STALE;
         }
-        store.insertMove(gameId, ply, played.steps().getFirst().uci(), false, choice);
+        store.insertMove(gameId, ply, played.steps().getFirst().uci(), false, choice, manual);
         finishIfOver(row, store.moves(gameId));
         return Outcome.DONE;
     }
@@ -254,7 +292,8 @@ public class GuidedGameService implements GuidedGames {
             MoveRow move = moves.get(index);
             ExplorerPosition before = index == 0 ? line.start() : line.steps().get(index - 1).position();
             List<Attempt> at = move.byOwner() ? attemptsAt(attempts, move.ply(), before) : List.of();
-            played.add(new Move(move.ply(), move.move(), line.steps().get(index).san(), move.byOwner(), at, move.reply()));
+            played.add(new Move(
+                    move.ply(), move.move(), line.steps().get(index).san(), move.byOwner(), at, move.reply(), move.manual()));
         }
         int ply = moves.size();
         // While the owner reasons again, a retried attempt shows its move and answers but not

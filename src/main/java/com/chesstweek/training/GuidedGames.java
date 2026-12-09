@@ -97,6 +97,19 @@ public interface GuidedGames {
         return reply(accountId, gameId, ply, move, null);
     }
 
+    /** Plays the opponent's {@code move} at {@code ply}, chosen by the owner (Manual). */
+    Outcome chooseReply(String accountId, long gameId, int ply, String move);
+
+    /**
+     * Hands the owner's side to the opponent and gives the owner the other one, from the current
+     * position at {@code ply}; the game waits for whichever side is to move. Earlier moves keep who
+     * played them. Only an unfinished game can switch.
+     */
+    Outcome switchSide(String accountId, long gameId, int ply);
+
+    /** Sets who the opponent is and Stockfish's rating for the rest of the game. */
+    Outcome setOpponent(String accountId, long gameId, Opponent opponent, int rating);
+
     /** Ends an unfinished game by the owner's choice. */
     Outcome stop(String accountId, long gameId);
 
@@ -258,9 +271,11 @@ public interface GuidedGames {
     /**
      * One move of the game. An owner move lists every attempt at it, the kept one last; an
      * opponent move has none. {@code reply} says how a common reply was chosen; it is null for
-     * owner, opening, and Stockfish moves.
+     * owner, opening, Stockfish, and manual moves. {@code manual} marks an opponent move the owner
+     * chose.
      */
-    record Move(int ply, String move, String san, boolean byOwner, List<Attempt> attempts, ReplyChoice reply) {}
+    record Move(
+            int ply, String move, String san, boolean byOwner, List<Attempt> attempts, ReplyChoice reply, boolean manual) {}
 
     /**
      * A game. {@code ply} is the next ply, the number of moves played, counting the opening moves:

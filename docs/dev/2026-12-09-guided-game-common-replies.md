@@ -52,14 +52,20 @@ The owner is rated 1500 on Lichess, and their first milestone is 1900. They want
 - **"What players at 1400–1999 played":** it reads `/api/explorer/lichess` with the same speeds and ratings, for the position before the owner's last move and before the opponent's last reply, and marks the move played. The position the owner is about to move in is never shown.
 - **The record:** it names how each common reply was chosen, or that Stockfish played because no games were left, and offers "Take back" on every owner move.
 
-## Straight to the board (interface)
+## One screen (follow-up requests the same day)
 
-Owner request after the first version: no screen in between. Guided Game now opens on a board in the standard starting position, ready to play, with the choices on the right in the "New game" panel. The owner's game lists, "Your last 10 analyzed games" and "Favorites", are always under the board (a follow-up request), and choosing a game there selects "One of your games". The saved games are listed below.
+The owner asked for no screen in between, then for less on the screen.
 
-- **The first move:** a move made on the board starts the game with the choices shown (`POST /games`). It is then committed as the first move with nothing ticked on the checklist (`POST /games/{id}/moves/{ply}`), so it is judged like every other. If the commit fails, the game is open and says the move could not be saved, to play it again.
-- **The opponent moves first** (Black, or a game position where the opponent is to move): the board waits and Start begins the game.
-- **A chosen game** appears on the same board just before the owner's first mistake. The board's own step buttons, through its `navigation`, and the arrow keys move it to any position. The separate chosen-game board is gone.
-- **The default:** "Start from" defaults to the standard position, so the board is always playable at once.
+- **The board** opens in the standard starting position, ready to play.
+  - "Starting position" begins again; an unsaved game is discarded.
+  - "Flip board" gives the owner the other side. Before a game it changes the side to start with, and in Auto the game then begins with the opponent's reply. During a game it calls `POST /games/{id}/side/{ply}` (`GuidedGames.switchSide`), which hands the owner's side to the opponent from the current position; earlier moves keep who played them.
+  - The first move made on the board starts the game: `POST /games`, then that move.
+- **Removed:** the choice of start, opponent, and side; the turn panel; and the "Before you move" checklist. Every move is committed with all four routine steps unticked, so the server's answer format is unchanged. Guided Game no longer waits for the routine catalog.
+- **The opponent** always plays the most played replies, with Stockfish where none are left.
+  - The reply request now carries the current choices (`{opponent, rating}`), which `GuidedGames.setOpponent` keeps for the rest of the game, so they can change mid-game.
+  - **Manual** sends `{move}` instead (`GuidedGames.chooseReply`), and the move is stored with `reply_manual = 1` (migration V36). The record calls it "your choice".
+- **The box beside the board** is as tall as the board column and scrolls inside. It holds the verdict on the last move (with the most played moves before it and the coach card), "Your opponent's replies" with the Manual toggle and the Lichess list, and the game record. The list shows on the opponent's turn only, and on the owner's turn the list the last reply came from. The replies panel comes first on the opponent's turn.
+- **The owner's games** are under the board as a grid of three to a row. A chosen one opens on the same board at the first mistake, stepped with the board's buttons and the arrow keys.
 
 ## Tests
 

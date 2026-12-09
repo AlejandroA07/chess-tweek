@@ -45,17 +45,28 @@ export function ThinkingPractice({
     if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
     return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
   }
+  if (route.kind === 'game') {
+    return (
+      <GuidedGame
+        // A different saved game starts fresh.
+        key={route.gameId ?? 'new'}
+        connectionState={connectionState}
+        gameId={route.gameId}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
   return <RoutineMode connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />
 }
 
-/** Puzzle Loop and Guided Game share the routine from the Thinking Practice catalog. */
+/** Puzzle Loop uses the routine from the Thinking Practice catalog. */
 function RoutineMode({
   connectionState,
   route,
   onSessionFailure,
 }: {
   connectionState: ConnectionState
-  route: Extract<ThinkingRoute, { kind: 'loop' | 'game' }>
+  route: Extract<ThinkingRoute, { kind: 'loop' }>
   onSessionFailure: SessionFailure
 }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -98,22 +109,10 @@ function RoutineMode({
       </section>
     )
   }
-  if (route.kind === 'loop') {
-    return (
-      <PuzzleLoop
-        connectionState={connectionState}
-        routine={catalog.routine}
-        onSessionFailure={onSessionFailure}
-      />
-    )
-  }
   return (
-    <GuidedGame
-      // A different saved game starts fresh.
-      key={route.gameId ?? 'new'}
+    <PuzzleLoop
       connectionState={connectionState}
       routine={catalog.routine}
-      gameId={route.gameId}
       onSessionFailure={onSessionFailure}
     />
   )

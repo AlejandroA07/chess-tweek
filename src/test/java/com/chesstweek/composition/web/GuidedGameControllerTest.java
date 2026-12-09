@@ -210,6 +210,66 @@ class GuidedGameControllerTest {
     }
 
     @Test
+    void playsTheRepliesTheOwnerChoosesAndTheSettingsSentWithEachReply() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"),
+                    "{\"side\":\"black\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":1}}")).andReturn());
+
+            // Manual: the owner's chosen reply is played without asking Lichess or Stockfish.
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/0"), "{\"move\":\"d2d4\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("d4"))
+                    .andExpect(jsonPath("$.moves[0].manual").value(true))
+                    .andExpect(jsonPath("$.moves[0].reply").isEmpty());
+            assertThat(explorer.tokens).isEmpty();
+            assertThat(engine.ratings).isEmpty();
+
+            // Auto with the current choices: the 2nd most played.
+            engine.label = MoveJudge.Label.NONE;
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/1"), E4.replace("e2e4", "d7d5"))).andExpect(status().isOk());
+            explorer.moves = List.of(move("c2c4", 900), move("g1f3", 500));
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"),
+                            "{\"opponent\":{\"kind\":\"common_replies\",\"from\":2,\"to\":2},\"rating\":1900}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("Nf3"))
+                    .andExpect(jsonPath("$.moves[2].reply.rank").value(2))
+                    .andExpect(jsonPath("$.opponent.from").value(2))
+                    .andExpect(jsonPath("$.rating").value(1900));
+
+            // Flipping the board: the owner takes White, which is the opponent's to move now, then back.
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/2"), null)).andExpect(status().isConflict());
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ownerSide").value("white"))
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"));
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null))
+                    .andExpect(jsonPath("$.ownerSide").value("black"))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"));
+
+            for (String body : List.of("{\"move\":\"d7d9\"}", "{\"move\":\"d7d5\",\"rating\":1500}",
+                    "{\"opponent\":{\"kind\":\"common_replies\",\"from\":3,\"to\":1},\"rating\":1500}",
+                    "{\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":1}}",
+                    "{\"rating\":1500}")) {
+                mvc.perform(write(post(BASE + "/games/" + id + "/replies/3"), body)).andExpect(status().isBadRequest());
+            }
+            // An illegal or stale chosen reply changes nothing.
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null)).andExpect(status().isOk());
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/3"), "{\"move\":\"e1e8\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("illegal_training_move"));
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"), "{\"move\":\"c2c4\"}"))
+                    .andExpect(status().isConflict());
+            MockMvc other = mvc(application, sealed -> connected("other-id"));
+            other.perform(write(post(BASE + "/games/" + id + "/replies/3"), "{\"move\":\"c7c5\"}"))
+                    .andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/side/3"), null)).andExpect(status().isNotFound());
+            mvc.perform(post(BASE + "/games/" + id + "/side/3").cookie(SESSION).header("Origin", "https://evil.example"))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void takingBackReturnsToThePositionBeforeAndKeepsTheTryRecorded() throws Exception {
         try (var application = start()) {
             MockMvc mvc = mvc(application, sealed -> connected("owner-id"));

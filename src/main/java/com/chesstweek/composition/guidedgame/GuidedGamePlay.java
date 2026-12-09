@@ -164,6 +164,22 @@ public class GuidedGamePlay {
      * game's rating.
      */
     public Played reply(String accountId, long gameId, int ply, String accessToken) {
+        return reply(accountId, gameId, ply, accessToken, null, 0);
+    }
+
+    /**
+     * Plays the opponent's move at {@code ply} with the owner's current choices: {@code opponent}
+     * and Stockfish's {@code rating} are kept for the rest of the game first. A null
+     * {@code opponent} keeps the game's own.
+     */
+    public Played reply(
+            String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent, int rating) {
+        if (opponent != null) {
+            GuidedGames.Outcome set = games.setOpponent(accountId, gameId, opponent, rating);
+            if (set != GuidedGames.Outcome.DONE) {
+                return Played.game(set);
+            }
+        }
         GuidedGames.Game game = games.game(accountId, gameId).orElse(null);
         if (game == null) {
             return Played.game(GuidedGames.Outcome.NOT_FOUND);

@@ -260,6 +260,46 @@ class GuidedGamePersistenceTest {
     }
 
     @Test
+    void theOwnerChoosesRepliesSwitchesSidesAndChangesTheOpponentMidGame() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of(), GuidedGames.Opponent.commonReplies(1, 1)).id();
+            play(games, id, 0, "e2e4", List.of("e7e5"));
+            // Manual: the owner chooses the opponent's reply.
+            assertThat(games.chooseReply(OWNER, id, 1, "c7c5")).isEqualTo(Outcome.DONE);
+            assertThat(games.chooseReply(OWNER, id, 1, "c7c5")).isEqualTo(Outcome.STALE);
+            Game game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.moves().get(1).manual()).isTrue();
+            assertThat(game.moves().get(1).reply()).isNull();
+            assertThat(game.moves().getFirst().manual()).isFalse();
+
+            // Flipping the board on the owner's turn hands White to the opponent: Black is the owner's now.
+            assertThat(games.switchSide(OWNER, id, 1)).isEqualTo(Outcome.STALE);
+            assertThat(games.switchSide(OTHER, id, 2)).isEqualTo(Outcome.NOT_FOUND);
+            assertThat(games.switchSide(OWNER, id, 2)).isEqualTo(Outcome.DONE);
+            game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.ownerSide()).isEqualTo(Side.BLACK);
+            assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
+            // Earlier moves keep who played them.
+            assertThat(game.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(true, false);
+            games.reply(OWNER, id, 2, "g1f3");
+            play(games, id, 3, "d7d6", List.of("d2d4"));
+
+            // The opponent and Stockfish's rating can change for the rest of the game.
+            assertThat(games.setOpponent(OWNER, id, GuidedGames.Opponent.commonReplies(2, 5), 1800)).isEqualTo(Outcome.DONE);
+            assertThat(games.setOpponent(OWNER, id, GuidedGames.Opponent.commonReplies(2, 5), 1000)).isEqualTo(Outcome.INVALID);
+            assertThat(games.setOpponent(OTHER, id, GuidedGames.Opponent.stockfish(), 1500)).isEqualTo(Outcome.NOT_FOUND);
+            game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.opponent()).isEqualTo(GuidedGames.Opponent.commonReplies(2, 5));
+            assertThat(game.rating()).isEqualTo(1800);
+
+            // A finished game cannot switch sides.
+            assertThat(games.stop(OWNER, id)).isEqualTo(Outcome.DONE);
+            assertThat(games.switchSide(OWNER, id, 4)).isEqualTo(Outcome.STALE);
+        }
+    }
+
+    @Test
     void aMissedMateIsKeptWithItsReview() {
         try (var application = start()) {
             GuidedGames games = games(application);

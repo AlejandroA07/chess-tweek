@@ -73,6 +73,20 @@ class GuidedGameCommonRepliesMigrationTest {
                     VALUES (3, %s)
                     """.formatted(move))).hasMessageContaining("constraint failed");
         }
+
+        // V36: a manual reply is an opponent's move with no rank; every earlier move is not manual.
+        assertThat(jdbc.queryForObject("SELECT reply_manual FROM training_guided_game_move", Integer.class)).isZero();
+        jdbc.update("""
+                INSERT INTO training_guided_game_move (game_id, ply, move_uci, by_owner, reply_manual)
+                VALUES (3, 1, 'e7e5', 0, 1)
+                """);
+        for (String move : new String[] {"2, 'g1f3', 1, NULL, NULL, NULL, 1", "2, 'g1f3', 0, 1, 2, 10, 1"}) {
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO training_guided_game_move (
+                        game_id, ply, move_uci, by_owner, reply_rank, reply_listed, reply_games, reply_manual)
+                    VALUES (3, %s)
+                    """.formatted(move))).hasMessageContaining("constraint failed");
+        }
     }
 
     private static SQLiteDataSource dataSource(Path directory) {

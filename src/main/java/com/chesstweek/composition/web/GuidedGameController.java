@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -49,7 +50,7 @@ import static com.chesstweek.composition.web.TrainingRequests.ok;
 public final class GuidedGameController {
 
     private static final int MAX_PLY = GuidedGames.MAX_PLIES - 1;
-    private static final java.util.regex.Pattern UCI = java.util.regex.Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
+    private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GuidedGames games;

@@ -71,6 +71,8 @@ describe('GuidedGame', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Starting position' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Flip board' })).toBeInTheDocument()
+    // The page title names the mode; a hidden second-level heading keeps the headings in order.
+    expect(screen.getByRole('heading', { level: 2, name: 'The board' })).toHaveClass(/visuallyHidden/)
     // The two buttons take the place of Draw arrow beside the board's step buttons.
     expect(screen.queryByRole('button', { name: 'Draw arrow' })).not.toBeInTheDocument()
     // No start screen: no choice of where to start, of the opponent, or of a side.
@@ -302,6 +304,31 @@ describe('GuidedGame', () => {
     expect(await screen.findByText(/You took back a move here\. Before, you played/)).toBeInTheDocument()
     expect(screen.queryByText(/inaccuracy/)).not.toBeInTheDocument()
     expect(screen.queryByText('1. d4 d5')).not.toBeInTheDocument()
+  })
+
+  it('asks for the opponent’s reply again after a move is taken back and played again', async () => {
+    const afterNf3 = afterE5({ id: 4, saved: true, phase: 'engine_to_move', fen: AFTER_NF3, ply: 3, previousFen: AFTER_E5,
+      lastMove: 'g1f3', lastMoveSan: 'Nf3', moves: [...afterE5().moves, move(2, 'g1f3', 'Nf3', true, [attempt('kept')])] })
+    let replies = 0
+    const requests = stub((method, url) => {
+      if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))
+      if (url === `${GAMES}/4/moves/2`) return json(afterNf3)
+      if (url === `${GAMES}/4/replies/3`) {
+        replies += 1
+        return json({ error: 'engine_busy' }, 503)
+      }
+      if (url === `${GAMES}/4/moves/2/take-back`) return json(afterE5({ id: 4, saved: true }))
+      return undefined
+    })
+    renderGame(4)
+    await ready()
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(replies).toBe(1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Take back 2. Nf3 and play again from before it' }))
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/4/moves/2/take-back`))
+    await screen.findByText('Your move: play it on the board.')
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(replies).toBe(2))
   })
 
   it('discards an unsaved game when the page is left or on Starting position, and keeps a saved one', async () => {

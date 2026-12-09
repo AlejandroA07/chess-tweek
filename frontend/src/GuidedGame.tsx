@@ -298,13 +298,15 @@ function GuidedBoard({
 
   /** Starts a game at the position on the board, with the owner playing {@code owner}. */
   const begin = async (owner: Side): Promise<Game | null> => {
+    let started: Game | null = null
     try {
-      let started = review !== null && chosen !== null
+      started = review !== null && chosen !== null
         ? await startFromGame(chosen, index, ratingValue, opponent)
         : await startGame(owner, ratingValue, opponent)
-      if (started.ownerSide !== owner) started = await switchSide(started)
-      return started
+      return started.ownerSide === owner ? started : await switchSide(started)
     } catch (error) {
+      // A game started but not handed the owner's side is not shown, so it is discarded here.
+      if (started !== null) void deleteGame(started.id).catch(() => undefined)
       setBoardKey((key) => key + 1)
       if (reportSessionFailure(error, onSessionFailure)) return null
       setMessage(error instanceof GameRequestError && error.code === 'game_not_found'
@@ -422,6 +424,8 @@ function GuidedBoard({
     setMessage(null)
     try {
       update(await takeBack(game, ply))
+      // The same move number and side come round again after a take-back: the opponent replies anew.
+      asked.current = null
     } catch (failure) {
       await fail(failure, 'The move could not be taken back.', setMessage, game)
     } finally {
@@ -520,6 +524,8 @@ function GuidedBoard({
   return (
     <div className={styles.page}>
       <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
+      {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
+      <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea}>
         <div className={styles.board} data-active-board>
           <div

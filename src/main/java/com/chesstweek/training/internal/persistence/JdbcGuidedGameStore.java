@@ -1,5 +1,7 @@
 package com.chesstweek.training.internal.persistence;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -371,7 +373,7 @@ public class JdbcGuidedGameStore {
                         Instant.ofEpochMilli(result.getLong("saved_at_ms"))));
     }
 
-    private static GuidedGames.Opponent opponent(java.sql.ResultSet result) throws java.sql.SQLException {
+    private static GuidedGames.Opponent opponent(ResultSet result) throws SQLException {
         return "common_replies".equals(result.getString("opponent"))
                 ? GuidedGames.Opponent.commonReplies(result.getInt("reply_rank_from"), result.getInt("reply_rank_to"))
                 : GuidedGames.Opponent.stockfish();

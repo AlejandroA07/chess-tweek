@@ -159,18 +159,23 @@ public class GuidedGamePlay {
      */
     public Played reply(
             String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent, int rating) {
-        if (opponent != null) {
-            GuidedGames.Outcome set = games.setOpponent(accountId, gameId, opponent, rating);
-            if (set != GuidedGames.Outcome.DONE) {
-                return Played.game(set);
-            }
-        }
         GuidedGames.Game game = games.game(accountId, gameId).orElse(null);
         if (game == null) {
             return Played.game(GuidedGames.Outcome.NOT_FOUND);
         }
         if (game.phase() != GuidedGames.Phase.ENGINE_TO_MOVE || game.ply() != ply) {
             return Played.game(GuidedGames.Outcome.STALE);
+        }
+        // A stale or repeated request changes nothing; a current one keeps the owner's choices first.
+        if (opponent != null) {
+            GuidedGames.Outcome set = games.setOpponent(accountId, gameId, opponent, rating);
+            if (set != GuidedGames.Outcome.DONE) {
+                return Played.game(set);
+            }
+            game = games.game(accountId, gameId).orElse(null);
+            if (game == null) {
+                return Played.game(GuidedGames.Outcome.NOT_FOUND);
+            }
         }
         ExplorerPosition position = ExplorerPosition.parse(game.fen()).orElseThrow();
         if (game.opponent().kind() == GuidedGames.Opponent.Kind.COMMON_REPLIES) {

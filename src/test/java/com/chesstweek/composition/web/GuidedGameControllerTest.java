@@ -250,6 +250,13 @@ class GuidedGameControllerTest {
                     "{\"rating\":1500}")) {
                 mvc.perform(write(post(BASE + "/games/" + id + "/replies/3"), body)).andExpect(status().isBadRequest());
             }
+            // A stale reply request does not change the opponent or the rating.
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"),
+                            "{\"opponent\":{\"kind\":\"common_replies\",\"from\":7,\"to\":7},\"rating\":2500}"))
+                    .andExpect(status().isConflict());
+            mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
+                    .andExpect(jsonPath("$.opponent.from").value(2))
+                    .andExpect(jsonPath("$.rating").value(1900));
             // An illegal or stale chosen reply changes nothing.
             mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null)).andExpect(status().isOk());
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/3"), "{\"move\":\"e1e8\"}"))
@@ -263,6 +270,89 @@ class GuidedGameControllerTest {
             other.perform(write(post(BASE + "/games/" + id + "/side/3"), null)).andExpect(status().isNotFound());
             mvc.perform(post(BASE + "/games/" + id + "/side/3").cookie(SESSION).header("Origin", "https://evil.example"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void listsTheRecentlyAnalyzedAndFavoriteGamesToStartFrom() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            mvc.perform(get(BASE + "/start-games").cookie(SESSION))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.recent[0].game.id").value("game0001"))
+                    .andExpect(jsonPath("$.recent[0].game.ownerColor").value("white"))
+                    .andExpect(jsonPath("$.recent[0].game.opponent.name").value("Rival"))
+                    .andExpect(jsonPath("$.recent[0].favorite").value(true))
+                    .andExpect(jsonPath("$.recent[1].game.id").value("game0002"))
+                    .andExpect(jsonPath("$.recent[1].favorite").value(false))
+                    .andExpect(jsonPath("$.favorites[0].game.id").value("game0001"))
+                    .andExpect(jsonPath("$.favorites[0].favorite").value(true));
+            MockMvc other = mvc(application, sealed -> connected("other-id"));
+            other.perform(get(BASE + "/start-games").cookie(SESSION))
+                    .andExpect(jsonPath("$.recent").isEmpty())
+                    .andExpect(jsonPath("$.favorites").isEmpty());
+            mvc(application, sealed -> LichessSessionAuthorization.disconnected(false))
+                    .perform(get(BASE + "/start-games")).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void startsAGameInOneOfTheOwnersGamesAtAnyMove() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            // The owner played White in 1. e4 e5 2. Nf3 Nc6; after two moves it is their turn.
+            mvc.perform(write(post(BASE + "/games"),
+                            "{\"rating\":1600,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":2}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.ownerSide").value("white"))
+                    .andExpect(jsonPath("$.rating").value(1600))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"))
+                    .andExpect(jsonPath("$.openingPlies").value(2))
+                    .andExpect(jsonPath("$.lastMoveSan").value("e5"))
+                    .andExpect(jsonPath("$.moves[1].byOwner").value(false));
+            // Further on, after 2. Nf3, Stockfish moves first; from the start, the owner does.
+            mvc.perform(write(post(BASE + "/games"),
+                            "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":3}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"));
+            mvc.perform(write(post(BASE + "/games"),
+                            "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.openingPlies").value(0))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"));
+            assertThat(engine.calls).hasValue(0);
+        }
+    }
+
+    @Test
+    void refusesAGameThatIsNotTheOwnersOrAMovePastItsEnd() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> connected("owner-id"));
+            for (String body : List.of(
+                    "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"nogame00\"},\"ply\":0}",
+                    "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":5}")) {
+                owner.perform(write(post(BASE + "/games"), body))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.error").value("game_not_found"));
+            }
+            for (String body : List.of(
+                    "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"}}",
+                    "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":-1}",
+                    "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":201}",
+                    "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"bad/id\"},\"ply\":0}",
+                    "{\"rating\":1000,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}",
+                    "{\"side\":\"white\",\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}")) {
+                owner.perform(write(post(BASE + "/games"), body))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            }
+            String start = "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}";
+            mvc(application, sealed -> connected("other-id")).perform(write(post(BASE + "/games"), start))
+                    .andExpect(status().isNotFound());
+            owner.perform(post(BASE + "/games").cookie(SESSION).header("Origin", "https://evil.example")
+                            .contentType(MediaType.APPLICATION_JSON).content(start))
+                    .andExpect(status().isForbidden());
+            owner.perform(get(BASE + "/games").cookie(SESSION)).andExpect(jsonPath("$.games").isEmpty());
         }
     }
 

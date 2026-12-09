@@ -39,7 +39,9 @@ The owner is rated 1500 on Lichess, and their first milestone is 1900. They want
   The change runs only if the game is still in the phase and ply that were read, so a take-back that crosses the opponent's reply changes nothing. Endpoint: `POST /api/training/guided-game/games/{id}/moves/{ply}/take-back`.
 - **Start:** `POST /games` accepts `opponent: {kind: "stockfish"}` or `{kind: "common_replies", from, to}`. Without it, Stockfish plays; a misshapen one is `400`. Games and saved summaries return `opponent`, and each move returns `reply`.
 
-## The page (interface)
+## The page (interface), first version
+
+This section records the first version of the page. The follow-up sections below replace it: the start screen, the opponent choice, and the turn panel are gone.
 
 - **The start screen:**
   - "Your opponent" offers the most played replies at 1400–1999 (the default) or Stockfish.
@@ -71,10 +73,13 @@ The owner asked for no screen in between, then for less on the screen.
 
 - **"No players at 1400–1999 reached this position" after a common move, such as 4. e3.** The page rebuilt the position before a move with `playUci`, a helper written only for drawing engine lines, which drops castling rights, the en passant square, and the move counters. Lichess counts castling rights as part of a position, so it was asked about the same pieces with nobody able to castle, which almost never occurs at move 4. The lines were also numbered from move 1 ("1. e3"). The server now sends each move's exact position (`fen` on every move, from the replayed game), and the page uses it for the lists and the move numbers. The opponent's replies were never affected, because the server always looked them up with its own exact positions. `GuidedGame.test.tsx` checks the positions sent to Lichess.
 - **No coach card** (Why?, the threat, what to train): removed from Guided Game at the owner's request. The finding is no longer computed into the response (`GuidedGamePlay.Played` has no finding, `finding` is gone from the game response), and the page no longer imports the coach card.
+- **Take-backs and Auto:** the page asks for the opponent's reply once per move number and side. A take-back brings the same move number and side round again, so it clears that memory; otherwise the opponent never replied after a move was played again (found in review, with a test).
 - **Board buttons:** `InteractiveChessBoard` takes `actions`, the page's own buttons beside the step buttons in place of Draw arrow; right-drag still draws arrows. Guided Game puts Starting position and Flip board there, and "Let your opponent move" when the opponent moves first in Auto.
 - **No old code left:**
   - Stockfish is no longer an opponent to start a game against: the API refuses `{"kind": "stockfish"}`, and a game without a named opponent plays the most played reply. The Stockfish kind remains only to read games saved before this change.
   - The `GuidedGames.start` shortcut that started Stockfish games is gone, as is the unused four-argument `GuidedGamePlay.reply`.
+  - The database checks from V30 still allow the phase `review` and the attempt state `pending`, because SQLite cannot change a check without rebuilding the tables. V35 moves every such row away and no code writes them.
+  - The checklist itself is gone, but each move is still stored with its four routine answers marked not ticked (help level `cues`). The answer format is shared with the Thinking Practice storage, so changing it would need a migration of its own.
   - Styles left from the earlier screens (`lineChoice`, `positionHeader`, `boardTools`) are gone, and `labelWord` is private to the text helpers.
 
 ## Tests

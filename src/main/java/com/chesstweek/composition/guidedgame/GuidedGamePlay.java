@@ -253,7 +253,9 @@ public class GuidedGamePlay {
                 judgement.whiteExpectedAfter(),
                 bestLine,
                 answerLine,
-                secondLine);
+                secondLine,
+                judgement.scoreAfter() == null ? null : judgement.scoreAfter().centipawns(),
+                judgement.scoreAfter() == null ? null : judgement.scoreAfter().mate());
     }
 
     private static List<String> legalPrefix(ExplorerPosition start, List<String> line) {

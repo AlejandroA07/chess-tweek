@@ -230,7 +230,9 @@ public interface GuidedGames {
      * better move; {@code answerLine} is its line after the owner's move, empty when the move
      * ended the game. {@code secondLine} starts with Stockfish's second choice from the same
      * search, a move other than the first of {@code bestLine}; it is empty when the search gave
-     * one line only. Lines are UCI. Expected scores are White's, 0 to 2000.
+     * one line only. Lines are UCI. Expected scores are White's, 0 to 2000. {@code whiteCpAfter}
+     * or {@code whiteMateAfter} is Stockfish's score after the move from White's side, never both;
+     * both are null when the move ended the game or the score was not kept.
      */
     record Review(
             String label,
@@ -240,7 +242,9 @@ public interface GuidedGames {
             int whiteExpectedAfter,
             List<String> bestLine,
             List<String> answerLine,
-            List<String> secondLine) {
+            List<String> secondLine,
+            Integer whiteCpAfter,
+            Integer whiteMateAfter) {
 
         public Review {
             Objects.requireNonNull(label);
@@ -248,6 +252,16 @@ public interface GuidedGames {
             bestLine = List.copyOf(bestLine);
             answerLine = List.copyOf(answerLine);
             secondLine = List.copyOf(secondLine);
+            if (whiteCpAfter != null && whiteMateAfter != null) {
+                throw new IllegalArgumentException("A score is centipawns or mate");
+            }
+        }
+
+        /** A review without a score after the move. */
+        public Review(String label, String mateEvent, double lossPercentagePoints, int whiteExpectedBefore,
+                int whiteExpectedAfter, List<String> bestLine, List<String> answerLine, List<String> secondLine) {
+            this(label, mateEvent, lossPercentagePoints, whiteExpectedBefore, whiteExpectedAfter, bestLine,
+                    answerLine, secondLine, null, null);
         }
 
         /** A review without Stockfish's second choice. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { boardStepForKey, InteractiveChessBoard, type StepTo } from './ChessBoard'
+import { EvaluationBar, type BarEvaluation } from './EvaluationBar'
 import { FavoriteStar } from './FavoriteStar'
 import { FavoriteRequestError, favoriteFailureText, setFavorite } from './favoriteGames'
 import type { CatalogGame } from './gameCatalog'
@@ -504,6 +505,7 @@ function GuidedBoard({
     ? canStart && (turn === 'owner' || manual)
     : turn === 'owner' || turn === 'over' || (turn === 'opponent' && manual))
   const hint = boardHint({ game, turn, manual, busy, chosen, review, tooLate })
+  const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
   const replies = (
     <RepliesPanel
       game={game}
@@ -539,47 +541,50 @@ function GuidedBoard({
       <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea}>
         <div className={styles.board} data-active-board>
-          <div
-            className={styles.boardFocus}
-            role="group"
-            aria-label={navigation === null ? 'The board' : 'Board navigation. Use the arrow keys, Home, and End to move through your game.'}
-            onKeyDown={(event) => {
-              const step = boardStepForKey(event.key)
-              if (navigation === null || step === null || event.altKey || event.ctrlKey || event.metaKey) return
-              event.preventDefault()
-              navigation.onStep(step)
-            }}
-          >
-            <InteractiveChessBoard
-              key={boardKey}
-              fen={fen}
-              orientation={orientation}
-              label={`Guided Game: you play ${orientation}. ${hint}`}
-              disabled={!boardPlayable}
-              solution={null}
-              initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
-              navigation={navigation}
-              actions={(
-                <>
-                  <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
-                    Starting position
-                  </button>
-                  <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
-                    Flip board
-                  </button>
-                  {game === null && turn === 'opponent' && !manual && (
-                    <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
-                      Let your opponent move
-                    </button>
-                  )}
-                </>
-              )}
-              onMove={(move) => {
-                if (turn === 'over') return true
-                void play(move)
-                return true
+          <div className={styles.boardRow}>
+            {evaluation !== null && <EvaluationBar evaluation={evaluation} orientation={orientation} />}
+            <div
+              className={styles.boardFocus}
+              role="group"
+              aria-label={navigation === null ? 'The board' : 'Board navigation. Use the arrow keys, Home, and End to move through your game.'}
+              onKeyDown={(event) => {
+                const step = boardStepForKey(event.key)
+                if (navigation === null || step === null || event.altKey || event.ctrlKey || event.metaKey) return
+                event.preventDefault()
+                navigation.onStep(step)
               }}
-            />
+            >
+              <InteractiveChessBoard
+                key={boardKey}
+                fen={fen}
+                orientation={orientation}
+                label={`Guided Game: you play ${orientation}. ${hint}`}
+                disabled={!boardPlayable}
+                solution={null}
+                initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
+                navigation={navigation}
+                actions={(
+                  <>
+                    <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
+                      Starting position
+                    </button>
+                    <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
+                      Flip board
+                    </button>
+                    {game === null && turn === 'opponent' && !manual && (
+                      <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
+                        Let your opponent move
+                      </button>
+                    )}
+                  </>
+                )}
+                onMove={(move) => {
+                  if (turn === 'over') return true
+                  void play(move)
+                  return true
+                }}
+              />
+            </div>
           </div>
           <p className={styles.reason} aria-live="polite">{hint}</p>
           {message !== null && <p className={styles.error} role="alert">{message}</p>}
@@ -1055,6 +1060,21 @@ function firstMistake(review: GameReview) {
     .reduce<{ ply: number; label: string } | null>((first, move) => first === null || move.ply < first.ply
       ? { ply: move.ply, label: move.label !== 'none' ? move.label : move.mateEvent === 'missed_mate' ? 'missed mate' : 'allowed mate' }
       : first, null)
+}
+
+/**
+ * The evaluation bar's reading (owner request, 2026-12-10): Stockfish's evaluation after the
+ * owner's last move, from the search that judged it, kept until their next move. It never reads
+ * the position the owner is about to move in, so it gives nothing away. Null before the first
+ * move, and for a move kept before scores were stored.
+ */
+function evaluationAfter(move: GameMove): BarEvaluation | null {
+  const review = move.attempts.find((attempt) => attempt.state === 'kept')?.review ?? null
+  if (review === null) return null
+  // A move that ended the game has no score: the bar shows the result.
+  const ended = review.answerLine.length === 0
+  if (!ended && review.whiteCpAfter === null && review.whiteMateAfter === null) return null
+  return { whiteExpected: review.whiteExpectedAfter, whiteCp: review.whiteCpAfter, whiteMate: review.whiteMateAfter }
 }
 
 /** The owner's last move of the game itself, not one played before it began; null before the first. */

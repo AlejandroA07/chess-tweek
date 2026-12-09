@@ -99,6 +99,10 @@ class GuidedGameControllerTest {
                     // Stockfish's second choice from the same search, shown on request.
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.secondLine[0]").value("c2c4"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.secondLineSan[0]").value("c4"))
+                    // Stockfish's evaluation after the move, for the bar beside the board.
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.whiteExpectedAfter").value(840))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.whiteCpAfter").value(-10))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.whiteMateAfter").doesNotExist())
                     .andExpect(jsonPath("$.moves[0].attempts[0].answers.test.notSure").value(true))
                     // Each move carries the exact position after it, castling rights and counters included.
                     .andExpect(jsonPath("$.moves[0].fen").value("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"))

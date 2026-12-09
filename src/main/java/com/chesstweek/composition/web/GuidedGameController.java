@@ -355,7 +355,9 @@ public final class GuidedGameController {
                         view.review().answerLine(),
                         view.answerLineSan(),
                         view.review().secondLine(),
-                        view.secondLineSan()));
+                        view.secondLineSan(),
+                        view.review().whiteCpAfter(),
+                        view.review().whiteMateAfter()));
     }
 
     private static SummaryResponse summary(GuidedGames.Summary summary) {
@@ -473,5 +475,7 @@ public final class GuidedGameController {
             List<String> answerLine,
             List<String> answerLineSan,
             List<String> secondLine,
-            List<String> secondLineSan) {}
+            List<String> secondLineSan,
+            Integer whiteCpAfter,
+            Integer whiteMateAfter) {}
 }

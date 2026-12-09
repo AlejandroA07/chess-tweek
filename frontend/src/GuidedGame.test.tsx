@@ -65,6 +65,8 @@ describe('GuidedGame', () => {
 
     await ready()
     expect(screen.getByText('Play your first move on the board to start.')).toBeInTheDocument()
+    // No evaluation bar before a move has been judged.
+    expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
     // No turn panel and no checklist beside the board (owner request, 2026-12-09).
     expect(screen.queryByRole('heading', { name: 'Your move' })).not.toBeInTheDocument()
     expect(screen.queryByText('Before you move')).not.toBeInTheDocument()
@@ -132,6 +134,8 @@ describe('GuidedGame', () => {
     expect(screen.getByText('Your expected score fell by 8.0 percentage points.')).toBeInTheDocument()
     expect(screen.getByText('1. d4')).toBeInTheDocument()
     expect(screen.getByText('1. d4 d5')).toBeInTheDocument()
+    // The evaluation bar beside the board reads Stockfish's evaluation after the owner's move.
+    expect(screen.getByTestId('evaluation-bar')).toHaveAccessibleName('Evaluation bar: −0.4 for White, White\'s expected score 42 percent.')
     // No coach card: no "Why?", threat, or training advice (owner request, 2026-12-09).
     expect(screen.queryByRole('region', { name: 'Coach' })).not.toBeInTheDocument()
     expect(screen.queryByText('Why?')).not.toBeInTheDocument()
@@ -338,7 +342,8 @@ describe('GuidedGame', () => {
   it('names only errors and OK moves that were not the best, never a move with no error', async () => {
     const clean = (bestLine: string[], bestLineSan: string[]) => ({
       ...attempt('kept'),
-      review: { ...attempt('kept').review, label: 'none', lossPercentagePoints: 0.5, bestLine, bestLineSan, secondLine: [], secondLineSan: [] },
+      review: { ...attempt('kept').review, label: 'none', lossPercentagePoints: 0.5, bestLine, bestLineSan, secondLine: [], secondLineSan: [],
+        ...(bestLine[0] === 'e2e4' ? {} : { whiteCpAfter: null }) },
     })
     const withOwnMove = (kept: unknown) => afterE5({ id: 4, saved: true, moves: [move(0, 'e2e4', 'e4', true, [kept]), afterE5().moves[1]] })
     let shown = withOwnMove(clean(['e2e4', 'e7e5'], ['e4', 'e5']))
@@ -347,6 +352,7 @@ describe('GuidedGame', () => {
     // Stockfish's own first choice: no verdict, only the move's actions.
     const first = renderGame(4)
     expect(await screen.findByRole('button', { name: 'Take back e4' })).toBeInTheDocument()
+    expect(screen.getByTestId('evaluation-bar')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '1. e4' })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByText(/no error/)).not.toBeInTheDocument()
     expect(screen.queryByText('Better was')).not.toBeInTheDocument()
@@ -365,6 +371,8 @@ describe('GuidedGame', () => {
     expect(screen.queryByText('Its line')).not.toBeInTheDocument()
     expect(screen.queryByText(/Stockfish’s answer/)).not.toBeInTheDocument()
     expect(screen.queryByText(/expected score/)).not.toBeInTheDocument()
+    // A move kept before scores were stored has no evaluation bar.
+    expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
   })
 
   it('asks for the opponent’s reply again after a move is taken back and played again', async () => {
@@ -565,6 +573,9 @@ function attempt(state: 'kept' | 'retried') {
       label: 'inaccuracy',
       mateEvent: 'none',
       lossPercentagePoints: 8,
+      whiteExpectedAfter: 840,
+      whiteCpAfter: -40,
+      whiteMateAfter: null,
       bestLine: ['d2d4', 'd7d5'],
       bestLineSan: ['d4', 'd5'],
       answerLine: ['e7e5', 'g1f3'],

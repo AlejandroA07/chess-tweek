@@ -54,6 +54,10 @@ class GuidedGamePlayTest {
                 start, after);
         assertThat(review.bestLine()).containsExactly("d2d4", "d7d5");
         assertThat(review.secondLine()).containsExactly("c2c4", "e7e5");
+        // Stockfish's score after the move, from White's side, for the evaluation bar.
+        assertThat(review.whiteExpectedAfter()).isEqualTo(900);
+        assertThat(review.whiteCpAfter()).isEqualTo(-10);
+        assertThat(review.whiteMateAfter()).isNull();
     }
 
     @Test

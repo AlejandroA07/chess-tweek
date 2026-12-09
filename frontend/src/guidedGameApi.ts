@@ -20,6 +20,11 @@ export type Review = {
   label: 'none' | 'inaccuracy' | 'mistake' | 'blunder'
   mateEvent: 'none' | 'missed_mate' | 'allowed_mate'
   lossPercentagePoints: number
+  /** White's expected score after the move, 0 to 2000, from Stockfish's win, draw, and loss chances. */
+  whiteExpectedAfter: number
+  /** Stockfish's score after the move from White's side, centipawns or mate; both null when the move ended the game or none was kept. */
+  whiteCpAfter: number | null
+  whiteMateAfter: number | null
   bestLine: string[]
   bestLineSan: string[]
   answerLine: string[]
@@ -399,6 +404,9 @@ function parseReview(value: unknown): Review {
     (value.label !== 'none' && value.label !== 'inaccuracy' && value.label !== 'mistake' && value.label !== 'blunder') ||
     (value.mateEvent !== 'none' && value.mateEvent !== 'missed_mate' && value.mateEvent !== 'allowed_mate') ||
     typeof value.lossPercentagePoints !== 'number' || value.lossPercentagePoints < 0 || value.lossPercentagePoints > 100 ||
+    !Number.isInteger(value.whiteExpectedAfter) || (value.whiteExpectedAfter as number) < 0 || (value.whiteExpectedAfter as number) > 2000 ||
+    !isOptionalInteger(value.whiteCpAfter) || !isOptionalInteger(value.whiteMateAfter) ||
+    (value.whiteCpAfter !== null && value.whiteCpAfter !== undefined && value.whiteMateAfter !== null && value.whiteMateAfter !== undefined) ||
     !isMoves(value.bestLine, 1) || !isSans(value.bestLineSan, value.bestLine.length) ||
     !isMoves(value.answerLine, 0) || !isSans(value.answerLineSan, value.answerLine.length) ||
     !isMoves(value.secondLine, 0) || !isSans(value.secondLineSan, value.secondLine.length) ||
@@ -408,6 +416,9 @@ function parseReview(value: unknown): Review {
     label: value.label,
     mateEvent: value.mateEvent,
     lossPercentagePoints: value.lossPercentagePoints,
+    whiteExpectedAfter: value.whiteExpectedAfter as number,
+    whiteCpAfter: (value.whiteCpAfter ?? null) as number | null,
+    whiteMateAfter: (value.whiteMateAfter ?? null) as number | null,
     bestLine: value.bestLine,
     bestLineSan: value.bestLineSan,
     answerLine: value.answerLine,
@@ -449,6 +460,11 @@ function parseSaved(value: unknown): SavedGame {
     retries: value.retries,
     savedAtMs: value.savedAtMs,
   }
+}
+
+/** An integer, or nothing: the server leaves a missing score out or sends null. */
+function isOptionalInteger(value: unknown) {
+  return value === null || value === undefined || Number.isSafeInteger(value)
 }
 
 function isMoves(value: unknown, minimum: number): value is string[] {

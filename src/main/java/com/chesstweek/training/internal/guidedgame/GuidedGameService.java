@@ -394,6 +394,8 @@ public class GuidedGameService implements GuidedGames {
                 || review.answerLine().size() > MAX_LINE_MOVES
                 || review.answerLine().isEmpty() == after.hasLegalMove()
                 || review.secondLine().size() > MAX_LINE_MOVES
+                // A score after the move only while the game goes on.
+                || (!after.hasLegalMove() && (review.whiteCpAfter() != null || review.whiteMateAfter() != null))
                 || (!review.secondLine().isEmpty() && review.secondLine().getFirst().equals(review.bestLine().getFirst()))) {
             return false;
         }

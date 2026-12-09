@@ -141,7 +141,8 @@ public class JdbcGuidedGameStore {
                 });
         return jdbc.query("""
                 SELECT ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
-                       white_expected_before, white_expected_after, best_line, answer_line, second_line
+                       white_expected_before, white_expected_after, best_line, answer_line, second_line,
+                       score_after_cp, score_after_mate
                 FROM training_guided_game_attempt
                 WHERE game_id = :gameId ORDER BY ply, attempt_no
                 """, new MapSqlParameterSource("gameId", gameId), (result, row) -> new AttemptRow(
@@ -158,7 +159,9 @@ public class JdbcGuidedGameStore {
                                 result.getInt("white_expected_after"),
                                 split(result.getString("best_line")),
                                 split(result.getString("answer_line")),
-                                split(result.getString("second_line"))),
+                                split(result.getString("second_line")),
+                                nullableInt(result, "score_after_cp"),
+                                nullableInt(result, "score_after_mate")),
                         Map.copyOf(answers.getOrDefault(
                                 new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")), Map.of()))));
     }
@@ -184,10 +187,10 @@ public class JdbcGuidedGameStore {
                 INSERT INTO training_guided_game_attempt (
                     game_id, ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
                     white_expected_before, white_expected_after, best_line, answer_line, second_line,
-                    committed_at_ms
+                    score_after_cp, score_after_mate, committed_at_ms
                 ) VALUES (
                     :gameId, :ply, :attempt, :move, :helpLevel, :state, :label, :mateEvent, :loss,
-                    :before, :after, :bestLine, :answerLine, :secondLine, :timestamp
+                    :before, :after, :bestLine, :answerLine, :secondLine, :cpAfter, :mateAfter, :timestamp
                 )
                 """, new MapSqlParameterSource()
                 .addValue("gameId", gameId)
@@ -204,6 +207,8 @@ public class JdbcGuidedGameStore {
                 .addValue("bestLine", String.join(" ", review.bestLine()))
                 .addValue("answerLine", String.join(" ", review.answerLine()))
                 .addValue("secondLine", String.join(" ", review.secondLine()))
+                .addValue("cpAfter", review.whiteCpAfter())
+                .addValue("mateAfter", review.whiteMateAfter())
                 .addValue("timestamp", timestamp));
         answers.forEach((step, answer) -> jdbc.update("""
                 INSERT INTO training_guided_game_answer (game_id, ply, attempt_no, step, answer_text, not_sure)
@@ -384,6 +389,11 @@ public class JdbcGuidedGameStore {
 
     private static GuidedGames.Result gameResult(String stored) {
         return stored == null ? null : GuidedGames.Result.valueOf(upper(stored));
+    }
+
+    private static Integer nullableInt(java.sql.ResultSet result, String column) throws java.sql.SQLException {
+        int value = result.getInt(column);
+        return result.wasNull() ? null : value;
     }
 
     private static List<String> split(String line) {

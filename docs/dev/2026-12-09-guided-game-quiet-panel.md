@@ -1,4 +1,4 @@
-# Guided Game: a quieter panel and Stockfish's two best moves (Stage 10B Part 3e)
+# Guided Game: a quieter panel, Stockfish's two best moves, and the evaluation bar (Stage 10B Part 3e)
 
 Builds on Part 3d (`2026-12-09-guided-game-common-replies.md`). Scope: the owner requests of 2026-12-09 after trying Part 3d, under Stage 10B in `docs/planning/03-delivery-plan.md`. Visual rules: the Thinking Practice section of `docs/app-material/DESIGN.md`. No dependency was added.
 
@@ -30,6 +30,23 @@ While playing from the starting position, the owner saw more than they wanted be
 - **Migration V37:** `training_guided_game_attempt.second_line`, `TEXT NOT NULL DEFAULT ''`. Moves kept before it have no second line, and the page then says Stockfish gave no second move.
 - `GuidedGameService` refuses a review whose second line does not replay, is longer than the line limit, or starts with the best move.
 - The game response carries `review.secondLine` and `review.secondLineSan`; the interface refuses a response whose second line starts with the best move.
+
+## The evaluation bar (follow-up, 2026-12-10)
+
+The owner asked for the evaluation bar beside the board, as in the playthrough and the Game Review.
+
+- **What it reads:** Stockfish's evaluation after the owner's last move. It comes from the search that judged the move: White's expected score and the score from White's side. It stays through the opponent's reply until the owner's next move.
+- **Why not the current position:** the bar never reads the position the owner is about to move in. That would take another search, and a sudden swing after the opponent's reply would give away that something is there.
+- **When it is missing:** before the first move, and for moves kept before this change, the bar is not shown. A move that ended the game shows the result.
+- **Backend:**
+  - `GuidedGames.Review` gains `whiteCpAfter` and `whiteMateAfter`, never both, taken from `Judgement.scoreAfter`.
+  - **Migration V38:** `training_guided_game_attempt.score_after_cp` and `score_after_mate`, nullable, with a check that only one is set.
+  - `GuidedGameService` refuses a score after a move that ended the game.
+  - The response carries both, with `whiteExpectedAfter`, which the interface now reads.
+- **Interface:** the shared `EvaluationBar` at the board's left edge, in a `.boardRow` like the playthrough's.
+- **Tests:**
+  - backend: the mapping in `GuidedGamePlayTest`, the round trip and the refusal after checkmate in `GuidedGamePersistenceTest`, the response fields in `GuidedGameControllerTest`, and 38 migrations;
+  - frontend: no bar before the first move, the bar's reading after a move, and no bar for a move kept without a score.
 
 ## Review of Part 3d (PR #124)
 

@@ -533,3 +533,47 @@
     transition: none !important;
   }
 }
+
+/* Guided Game: what players at 1400-1999 played before the last moves, side by side. */
+.commonMoves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.commonMoves h4 {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.commonMovesTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.commonMovesTable th,
+.commonMovesTable td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.commonMovesTable thead th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.commonMovesTable tr[data-played] th,
+.commonMovesTable tr[data-played] td {
+  background: var(--color-surface-subtle);
+  font-weight: 700;
+}
+
+.playedMark {
+  color: var(--color-primary);
+  font-family: var(--font-interface);
+  font-size: 0.75rem;
+  font-weight: 700;
+}

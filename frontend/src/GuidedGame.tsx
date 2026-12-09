@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { boardPositionAfter } from './boardPosition'
 import { BoardSteps, boardStepForKey, ChessBoard, InteractiveChessBoard, type StepTo } from './ChessBoard'
 import { FavoriteStar } from './FavoriteStar'
@@ -11,19 +11,20 @@ import {
   commitMove,
   deleteGame,
   GameRequestError,
-  keepMove,
   loadGame,
   loadStartGames,
   loadSavedGames,
+  MAX_REPLY_RANK,
   requestReply,
-  retryMove,
   saveGame,
   startFromGame,
   startGame,
   stopGame,
+  takeBack,
   TITLE_MAX_LENGTH,
-  type Attempt,
+  type GameMove,
   type GuidedGame as Game,
+  type Opponent,
   type StartGame,
   type StartGames,
   type Review,
@@ -31,20 +32,27 @@ import {
   type Side,
 } from './guidedGameApi'
 import {
+  COMMON_REPLY_RANGE,
   failureText,
   labelWord,
   gameSummary,
   gameTitle,
+  opponentName,
+  opponentSentence,
+  ordinal,
   ownerMoveNote,
   plyNumber,
+  replyNote,
   resultSentence,
   reviewSentence,
   savedSummary,
   sideName,
 } from './guidedGameText'
+import { fetchLichess, games as gameCount, percent, type ExplorerMove } from './openingExplorer'
 import { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
 import { requestReview, ReviewRequestError, type GameReview } from './reviewData'
 import styles from './ThinkingPractice.module.css'
+import type { JudgedMove } from './reviewData'
 import type { Answer, RoutineStep, Step } from './thinkingPracticeApi'
 import {
   lineText,
@@ -219,6 +227,12 @@ function GameSetup({
   const [side, setSide] = useState<Side>('white')
   // The owner picks the rating for each game; it starts at the server's default every time.
   const [rating, setRating] = useState('')
+  // The opponent: the most played Lichess replies by default (owner decision, 2026-12-09), or Stockfish.
+  const [opponentKind, setOpponentKind] = useState<Opponent['kind']>('common_replies')
+  const [replyMode, setReplyMode] = useState<'rank' | 'range'>('rank')
+  const [rank, setRank] = useState(1)
+  const [rangeFrom, setRangeFrom] = useState(1)
+  const [rangeTo, setRangeTo] = useState(2)
   const [starting, setStarting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
@@ -275,7 +289,15 @@ function GameSetup({
       : value < limits.lowest || value > limits.highest
         ? `Choose a rating from ${limits.lowest} to ${limits.highest}.`
         : null
-  const ready = limits !== null && ratingError === null && !starting
+  const rangeError = opponentKind === 'common_replies' && replyMode === 'range' && rangeFrom > rangeTo
+    ? 'The first rank cannot come after the last.'
+    : null
+  const opponent: Opponent = opponentKind === 'stockfish'
+    ? { kind: 'stockfish' }
+    : replyMode === 'rank'
+      ? { kind: 'common_replies', from: rank, to: rank }
+      : { kind: 'common_replies', from: rangeFrom, to: rangeTo }
+  const ready = limits !== null && ratingError === null && rangeError === null && !starting
 
   const start = async (begin: () => Promise<Game>) => {
     if (!ready) return
@@ -335,7 +357,7 @@ function GameSetup({
   const ratingField = (
     <div className={styles.rangeFields}>
       <label className={styles.field}>
-        <span>Stockfish rating</span>
+        <span>{opponentKind === 'stockfish' ? 'Stockfish rating' : 'Stockfish rating where no games are left'}</span>
         <input
           type="number"
           inputMode="numeric"
@@ -350,7 +372,7 @@ function GameSetup({
       <small id="game-rating-help">
         {limits === null
           ? 'Loading the rating range…'
-          : `From ${limits.lowest} to ${limits.highest}; ${limits.standard} by default. Stockfish deliberately plays weaker moves to match it. Your own moves are still judged at full strength.`}
+          : `From ${limits.lowest} to ${limits.highest}; ${limits.standard} by default. Stockfish deliberately plays weaker moves to match it${opponentKind === 'common_replies' ? ' when no players at this level reached the position' : ''}. Your own moves are still judged at full strength.`}
       </small>
       {ratingError !== null && <p className={styles.error} role="alert">{ratingError}</p>}
     </div>
@@ -385,6 +407,19 @@ function GameSetup({
             No games to start from yet. Analyze your games under Games, or star one there as a favorite.
           </p>
         )}
+        <OpponentChoice
+          kind={opponentKind}
+          replyMode={replyMode}
+          rank={rank}
+          rangeFrom={rangeFrom}
+          rangeTo={rangeTo}
+          error={rangeError}
+          onKind={setOpponentKind}
+          onReplyMode={setReplyMode}
+          onRank={setRank}
+          onRangeFrom={setRangeFrom}
+          onRangeTo={setRangeTo}
+        />
         {ratingField}
         {message !== null && <p className={styles.error} role="alert">{message}</p>}
         {!fromGame && (
@@ -406,7 +441,7 @@ function GameSetup({
                 className={styles.primaryButton}
                 type="button"
                 disabled={!ready}
-                onClick={() => void start(() => startGame(side, value))}
+                onClick={() => void start(() => startGame(side, value, opponent))}
               >
                 {starting ? 'Starting…' : 'Start game'}
               </button>
@@ -423,7 +458,7 @@ function GameSetup({
               headingRef={chosenHeading}
               starting={starting}
               ready={ready}
-              onStart={(ply) => void start(() => startFromGame(chosen, ply, value))}
+              onStart={(ply) => void start(() => startFromGame(chosen, ply, value, opponent))}
               onClose={() => setChosen(null)}
               onSessionFailure={onSessionFailure}
             />
@@ -484,6 +519,85 @@ function GameSetup({
         )}
       </section>
     </div>
+  )
+}
+
+const RANKS = Array.from({ length: MAX_REPLY_RANK }, (_, index) => index + 1)
+
+/**
+ * Who plays the other side: the replies Lichess Rapid players rated 1400–1999 play most, at one
+ * rank or at random within a range of ranks, or Stockfish.
+ */
+function OpponentChoice({
+  kind,
+  replyMode,
+  rank,
+  rangeFrom,
+  rangeTo,
+  error,
+  onKind,
+  onReplyMode,
+  onRank,
+  onRangeFrom,
+  onRangeTo,
+}: {
+  kind: Opponent['kind']
+  replyMode: 'rank' | 'range'
+  rank: number
+  rangeFrom: number
+  rangeTo: number
+  error: string | null
+  onKind: (kind: Opponent['kind']) => void
+  onReplyMode: (mode: 'rank' | 'range') => void
+  onRank: (rank: number) => void
+  onRangeFrom: (rank: number) => void
+  onRangeTo: (rank: number) => void
+}) {
+  const rankSelect = (label: string, value: number, onChange: (rank: number) => void, disabled: boolean) => (
+    <label className={styles.field}>
+      <span>{label}</span>
+      <select value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))}>
+        {RANKS.map((option) => (
+          <option key={option} value={option}>{option === 1 ? '1st (most played)' : ordinal(option)}</option>
+        ))}
+      </select>
+    </label>
+  )
+  return (
+    <>
+      <fieldset className={styles.lineChoice}>
+        <legend>Your opponent</legend>
+        <label className={styles.check}>
+          <input type="radio" name="guided-game-opponent" checked={kind === 'common_replies'} onChange={() => onKind('common_replies')} />
+          The most played replies at {COMMON_REPLY_RANGE} (Lichess Rapid)
+        </label>
+        <label className={styles.check}>
+          <input type="radio" name="guided-game-opponent" checked={kind === 'stockfish'} onChange={() => onKind('stockfish')} />
+          Stockfish
+        </label>
+      </fieldset>
+      {kind === 'common_replies' && (
+        <fieldset className={styles.rangeFields}>
+          <legend>Which reply</legend>
+          <label className={styles.check}>
+            <input type="radio" name="guided-game-reply" checked={replyMode === 'rank'} onChange={() => onReplyMode('rank')} />
+            Always the same rank
+          </label>
+          {rankSelect('Rank', rank, onRank, replyMode !== 'rank')}
+          <label className={styles.check}>
+            <input type="radio" name="guided-game-reply" checked={replyMode === 'range'} onChange={() => onReplyMode('range')} />
+            At random between
+          </label>
+          {rankSelect('From', rangeFrom, onRangeFrom, replyMode !== 'range')}
+          {rankSelect('To', rangeTo, onRangeTo, replyMode !== 'range')}
+          <small>
+            Rank 1 is the move played most often in that position. Where fewer replies were played, the
+            least played of them is used; where none were, Stockfish plays at the rating below.
+          </small>
+          {error !== null && <p className={styles.error} role="alert">{error}</p>}
+        </fieldset>
+      )}
+    </>
   )
 }
 
@@ -690,41 +804,80 @@ function PlayView({
   onSessionFailure: SessionFailure
 }) {
   const [message, setMessage] = useState<string | null>(null)
+  const [takingBack, setTakingBack] = useState(false)
+  // The Game Review's finding comes only with the committed move it judges, so it is kept here
+  // while that move is still the owner's last one.
+  const [finding, setFinding] = useState<{ ply: number; finding: JudgedMove } | null>(() => {
+    const own = lastOwnerMove(game)
+    return game.finding !== null && own !== null ? { ply: own.ply, finding: game.finding } : null
+  })
+
+  const update = useCallback((next: Game) => {
+    const own = lastOwnerMove(next)
+    if (next.finding !== null && own !== null) setFinding({ ply: own.ply, finding: next.finding })
+    onGame(next)
+  }, [onGame])
 
   /** Reloads the game after a stale request, for example from another tab. */
   const refresh = useCallback(async () => {
     try {
-      onGame(await loadGame(game.id))
+      update(await loadGame(game.id))
       setMessage('The game had already moved on, perhaps in another tab. It is shown as it is now.')
     } catch (error) {
       if (reportSessionFailure(error, onSessionFailure)) return
       setMessage('The game could not be loaded. Try again.')
     }
-  }, [game.id, onGame, onSessionFailure])
+  }, [game.id, update, onSessionFailure])
 
-  const handlers: GameHandlers = { onGame, onStale: () => void refresh(), onSessionFailure }
+  const handlers: GameHandlers = { onGame: update, onStale: () => void refresh(), onSessionFailure }
+
+  const takeBackTo = async (ply: number) => {
+    if (takingBack) return
+    setTakingBack(true)
+    setMessage(null)
+    try {
+      update(await takeBack(game, ply))
+    } catch (failure) {
+      handleFailure(failure, handlers, setMessage, 'The move could not be taken back.')
+    } finally {
+      setTakingBack(false)
+    }
+  }
+
+  const lastOwn = lastOwnerMove(game)
+  const lastFinding = finding !== null && lastOwn !== null && finding.ply === lastOwn.ply &&
+    finding.finding.uci === lastOwn.move ? finding.finding : null
+  const review = lastOwn === null ? null : (
+    <LastMoveReview
+      game={game}
+      move={lastOwn}
+      finding={lastFinding}
+      busy={takingBack}
+      onTakeBack={(ply) => void takeBackTo(ply)}
+    />
+  )
 
   return (
     <div className={styles.page}>
       <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
       <header className={styles.positionHeader}>
         <p className={styles.eyebrow}>Guided Game</p>
-        <h2>{game.title ?? `You play ${sideName(game.ownerSide)} against Stockfish ${game.rating}`}</h2>
+        <h2>{game.title ?? `You play ${sideName(game.ownerSide)} against ${opponentName(game.opponent, game.rating)}`}</h2>
       </header>
       {message !== null && <p className={styles.notice} role="status">{message}</p>}
       {game.phase === 'owner_to_move' && (
-        <OwnerTurn key={`${game.id}-${game.ply}-${game.retriedHere.length}`} game={game} routine={routine} handlers={handlers} />
-      )}
-      {game.phase === 'review' && game.pending !== null && (
-        <ReviewTurn
-          key={`${game.id}-${game.ply}-${game.pending.attemptNumber}`}
+        <OwnerTurn
+          key={`${game.id}-${game.ply}-${game.retriedHere.length}`}
           game={game}
-          pending={game.pending}
           routine={routine}
           handlers={handlers}
+          busy={takingBack}
+          review={review}
         />
       )}
-      {game.phase === 'engine_to_move' && <EngineTurn key={`${game.id}-${game.ply}`} game={game} handlers={handlers} />}
+      {game.phase === 'engine_to_move' && (
+        <EngineTurn key={`${game.id}-${game.ply}`} game={game} handlers={handlers} review={review} />
+      )}
       {game.phase === 'finished' && (
         <div className={styles.workspace}>
           <div className={styles.board} data-active-board>
@@ -738,21 +891,40 @@ function PlayView({
               onMove={() => true}
             />
           </div>
-          <section className={styles.panel} data-state="feedback" aria-labelledby="game-over-title">
-            <h3 id="game-over-title">Game over</h3>
-            <p className={styles.result}>{resultSentence(game)}</p>
-          </section>
+          <div className={styles.side}>
+            <section className={styles.panel} data-state="feedback" aria-labelledby="game-over-title">
+              <h3 id="game-over-title">Game over</h3>
+              <p className={styles.result}>{resultSentence(game)}</p>
+            </section>
+            {review}
+          </div>
         </div>
       )}
-      <GameRecord game={game} onGame={onGame} onNewGame={onNewGame} onSessionFailure={onSessionFailure} />
+      <CommonMovesRow game={game} />
+      <GameRecord
+        game={game}
+        busy={takingBack}
+        onGame={update}
+        onTakeBack={(ply) => void takeBackTo(ply)}
+        onNewGame={onNewGame}
+        onSessionFailure={onSessionFailure}
+      />
     </div>
   )
 }
 
+/** The owner's last move of the game itself, not one played before it began; null before the first. */
+function lastOwnerMove(game: Game): GameMove | null {
+  return [...game.moves].reverse().find((move) => move.byOwner && move.ply >= game.openingPlies) ?? null
+}
+
+/** The position before the move at {@code ply}. */
+function positionBefore(game: Game, ply: number) {
+  return boardPositionAfter(game.startFen, game.moves.slice(0, ply).map((move) => move.move))
+}
+
 function GameFacts({ game }: { game: Game }) {
   const opponent = game.ownerSide === 'white' ? 'Black' : 'White'
-  const lastOwn = [...game.moves].reverse().find((move) => move.byOwner)
-  const lastKept = lastOwn?.attempts.find((attempt) => attempt.state === 'kept')
   const fromYourGame = game.lastMoveSan !== null && game.ply === game.openingPlies
   return (
     <dl className={styles.facts}>
@@ -761,26 +933,40 @@ function GameFacts({ game }: { game: Game }) {
         <dd>{sideName(game.ownerSide)}</dd>
       </div>
       <div>
-        <dt>Stockfish rating</dt>
-        <dd className={styles.move}>{game.rating}</dd>
+        <dt>Your opponent</dt>
+        <dd>{game.opponent.kind === 'stockfish' ? <span className={styles.move}>Stockfish {game.rating}</span> : opponentName(game.opponent, game.rating)}</dd>
       </div>
+      {game.opponent.kind === 'common_replies' && (
+        <div>
+          <dt>Where no games are left</dt>
+          <dd className={styles.move}>Stockfish {game.rating}</dd>
+        </div>
+      )}
       <div>
         <dt>{game.lastMoveSan === null ? 'Position' : fromYourGame ? `${opponent} played in your game` : `${opponent} just played`}</dt>
         <dd className={styles.move}>
           {game.lastMoveSan === null || game.previousFen === null ? 'Starting position' : moveText(game.previousFen, game.lastMoveSan)}
         </dd>
       </div>
-      {lastOwn !== undefined && lastKept?.review != null && (
-        <div>
-          <dt>Your last move</dt>
-          <dd><span className={styles.move}>{lastOwn.san}</span>: {labelWord(lastKept.review)}</dd>
-        </div>
-      )}
     </dl>
   )
 }
 
-function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineStep[]; handlers: GameHandlers }) {
+function OwnerTurn({
+  game,
+  routine,
+  handlers,
+  busy,
+  review,
+}: {
+  game: Game
+  routine: RoutineStep[]
+  handlers: GameHandlers
+  /** A take-back is under way: the board waits. */
+  busy: boolean
+  /** Stockfish's review of the owner's last move, beside the board. */
+  review: ReactNode
+}) {
   const retried = game.retriedHere
   const [checked, setChecked] = useState<Partial<Record<Step, boolean>>>({})
   const [committing, setCommitting] = useState(false)
@@ -812,7 +998,7 @@ function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineSt
           fen={game.fen}
           orientation={game.ownerSide}
           label={`Guided Game: you play ${game.ownerSide}. Your move is played when you make it.`}
-          disabled={committing}
+          disabled={committing || busy}
           solution={null}
           initialLastMove={game.lastMove}
           onMove={(move) => {
@@ -830,7 +1016,7 @@ function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineSt
           <GameFacts game={game} />
           {retried.length > 0 && (
             <p className={styles.notice}>
-              You are trying this move again. Before, you played{' '}
+              You took back a move here. Before, you played{' '}
               <span className={styles.move}>{retried.map((attempt) => attempt.moveSan).join(', ')}</span>.
               Stockfish&rsquo;s review of {retried.length === 1 ? 'it' : 'them'} appears again after your next move here.
             </p>
@@ -855,140 +1041,83 @@ function OwnerTurn({ game, routine, handlers }: { game: Game; routine: RoutineSt
           <p className={styles.reason}>
             {committing
               ? 'Stockfish is checking your move…'
-              : 'Tick what you checked; nothing is required. Play your move on the board when you are ready.'}
+              : 'Tick what you checked; nothing is required. Play your move on the board when you are ready. Stockfish judges it at once.'}
           </p>
           {error !== null && <p className={styles.error} role="alert">{error}</p>}
         </section>
+        {/* The last move's review is hidden while a retried move is reconsidered: it names the better move. */}
+        {retried.length === 0 && review}
       </div>
     </div>
   )
 }
 
-function ReviewTurn({
+/**
+ * Stockfish's review of the owner's last move, shown as soon as it is played: the label, the
+ * better move and its line, Stockfish's answer, and, right after the move, the coach card. The
+ * move can be taken back to play again from the position before it.
+ */
+function LastMoveReview({
   game,
-  pending,
-  routine,
-  handlers,
+  move,
+  finding,
+  busy,
+  onTakeBack,
 }: {
   game: Game
-  pending: Attempt
-  routine: RoutineStep[]
-  handlers: GameHandlers
+  move: GameMove
+  finding: JudgedMove | null
+  busy: boolean
+  onTakeBack: (ply: number) => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [shownLine, setShownLine] = useState<'yours' | 'preferred'>('yours')
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => headingRef.current?.focus(), [])
-
-  const act = async (action: (game: Game) => Promise<Game>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      handlers.onGame(await action(game))
-    } catch (failure) {
-      setBusy(false)
-      handleFailure(failure, handlers, setError, 'That could not be saved.')
-    }
-  }
-
-  const review = pending.review
-  const afterFen = boardPositionAfter(game.fen, [pending.move])
-  const line = review === null ? [pending.move]
-    : shownLine === 'preferred' ? review.bestLine : [pending.move, ...review.answerLine]
+  const kept = move.attempts.find((attempt) => attempt.state === 'kept')
+  const before = positionBefore(game, move.ply)
+  if (kept === undefined || kept.review === null || before === null) return null
+  const after = boardPositionAfter(before, [move.move])
+  const name = `${plyNumber(move.ply, game.startFen)}${move.san}`
   return (
-    <div className={styles.workspace}>
-      <div className={styles.board} data-active-board>
-        <InteractiveChessBoard
-          fen={game.fen}
-          orientation={game.ownerSide}
-          label={shownLine === 'preferred'
-            ? "Stockfish's preferred line on the board, showing its better move first; step forward through the rest. Play moves to explore; nothing is saved."
-            : "Your move on the board, showing Stockfish's reply first; step forward through the rest of its line. Play moves to explore; nothing is saved."}
-          disabled={busy}
-          solution={null}
-          initialLastMove={game.lastMove}
-          line={line}
-          // Open on the moment that matters, not the end of an 8-move line: Stockfish's reply to
-          // the owner's move, or its better move.
-          shownMoves={shownLine === 'preferred' ? 1 : 2}
-          onMove={() => true}
-        />
-      </div>
-      <div className={styles.side}>
-        <section className={styles.panel} data-state="feedback" aria-labelledby="game-review-title">
-          <h3 id="game-review-title" ref={headingRef} tabIndex={-1}>Stockfish&rsquo;s review</h3>
-          {review !== null && (
-            <>
-              <ReviewDetails game={game} move={pending.moveSan} review={review} />
-              <fieldset className={styles.lineChoice}>
-                <legend>On the board</legend>
-                <label className={styles.check}>
-                  <input type="radio" name="review-line" checked={shownLine === 'yours'} onChange={() => setShownLine('yours')} />
-                  Your move and Stockfish&rsquo;s reply
-                </label>
-                <label className={styles.check}>
-                  <input type="radio" name="review-line" checked={shownLine === 'preferred'} onChange={() => setShownLine('preferred')} />
-                  Stockfish&rsquo;s better move and its line
-                </label>
-              </fieldset>
-            </>
-          )}
-          <p className={styles.yourAnswer}>{checklistText(routine, pending)}</p>
-          {game.retriedHere.length > 0 && (
-            <div className={styles.given}>
-              <h4>Your earlier tries here</h4>
-              <ul>
-                {game.retriedHere.map((attempt) => (
-                  <li key={attempt.attemptNumber}>
-                    <span className={styles.move}>{attempt.moveSan}</span>
-                    {attempt.review !== null && `: ${labelWord(attempt.review)}`}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {error !== null && <p className={styles.error} role="alert">{error}</p>}
-          <div className={styles.actions}>
-            <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => void act(retryMove)}>
-              Retry from before it
-            </button>
-            <button className={styles.primaryButton} type="button" disabled={busy} onClick={() => void act(keepMove)}>
-              Keep my move
-            </button>
-          </div>
-          <p className={styles.reason}>
-            A retried move stays in the game&rsquo;s record, so the game shows that it was retried.
-          </p>
-        </section>
-        {game.finding !== null && <CoachPanel card={coachCardAfter(game.finding, afterFen, true)} />}
-      </div>
-    </div>
+    <>
+      <section className={styles.panel} data-state="feedback" aria-labelledby="last-move-title">
+        <h3 id="last-move-title">Your last move: <span className={styles.move}>{name}</span></h3>
+        <div aria-live="polite">
+          <ReviewDetails fen={before} move={move.san} review={kept.review} />
+        </div>
+        <div className={styles.actions}>
+          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
+            Take back {move.san}
+          </button>
+        </div>
+        <p className={styles.reason}>
+          You play again from the position before it. A taken-back move stays in the game&rsquo;s record as retried.
+        </p>
+      </section>
+      {finding !== null && after !== null && <CoachPanel card={coachCardAfter(finding, after, true)} />}
+    </>
   )
 }
 
-function ReviewDetails({ game, move, review }: { game: Game; move: string; review: Review }) {
+function ReviewDetails({ fen, move, review }: { fen: string; move: string; review: Review }) {
   const better = review.bestLineSan[0]
   return (
     <>
-      <p className={styles.result} data-review={review.label === 'none' ? 'clean' : 'error'}>
+      <p className={styles.result} data-review={review.label === 'none' && review.mateEvent === 'none' ? 'clean' : 'error'}>
         {reviewSentence(move, review)}
       </p>
       <dl className={styles.referenceMoves}>
         <div>
           <dt>{better === move ? 'Stockfish’s line' : 'Better was'}</dt>
-          <dd className={styles.move}>{better === move ? lineText(game.fen, review.bestLineSan) : moveText(game.fen, better)}</dd>
+          <dd className={styles.move}>{better === move ? lineText(fen, review.bestLineSan) : moveText(fen, better)}</dd>
         </div>
         {better !== move && review.bestLineSan.length > 1 && (
           <div>
             <dt>Its line</dt>
-            <dd className={styles.move}>{lineText(game.fen, review.bestLineSan)}</dd>
+            <dd className={styles.move}>{lineText(fen, review.bestLineSan)}</dd>
           </div>
         )}
         {review.answerLineSan.length > 0 && (
           <div>
             <dt>Stockfish&rsquo;s answer to {move}</dt>
-            <dd className={styles.move}>{lineTextAt(turnAfterMove(game.fen), review.answerLineSan)}</dd>
+            <dd className={styles.move}>{lineTextAt(turnAfterMove(fen), review.answerLineSan)}</dd>
           </div>
         )}
       </dl>
@@ -996,21 +1125,11 @@ function ReviewDetails({ game, move, review }: { game: Game; move: string; revie
   )
 }
 
-/** Which checklist items were ticked before the move, in words. */
-function checklistText(routine: RoutineStep[], attempt: Attempt) {
-  const ticked = routine.filter((step) => {
-    const answer = attempt.answers[step.key]
-    return answer !== undefined && !answer.notSure && answer.text !== ''
-  }).map((step) => step.title)
-  if (ticked.length === 0) return 'Before this move, you ticked nothing on the checklist.'
-  if (ticked.length === routine.length) return 'Before this move, you ticked the whole checklist.'
-  return `Before this move, you ticked ${ticked.join(', ')}.`
-}
-
-function EngineTurn({ game, handlers }: { game: Game; handlers: GameHandlers }) {
+function EngineTurn({ game, handlers, review }: { game: Game; handlers: GameHandlers; review: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const [thinking, setThinking] = useState(false)
   const asked = useRef(false)
+  const common = game.opponent.kind === 'common_replies'
 
   const ask = async () => {
     setThinking(true)
@@ -1019,11 +1138,11 @@ function EngineTurn({ game, handlers }: { game: Game; handlers: GameHandlers }) 
       handlers.onGame(await requestReply(game))
     } catch (failure) {
       setThinking(false)
-      handleFailure(failure, handlers, setError, 'Stockfish could not move.')
+      handleFailure(failure, handlers, setError, common ? 'Your opponent could not move.' : 'Stockfish could not move.')
     }
   }
 
-  // Stockfish is asked once when its turn comes; the server refuses a repeated request.
+  // The opponent is asked once when its turn comes; the server refuses a repeated request.
   const askOnce = useRef(ask)
   askOnce.current = ask
   useEffect(() => {
@@ -1038,37 +1157,152 @@ function EngineTurn({ game, handlers }: { game: Game; handlers: GameHandlers }) 
         <InteractiveChessBoard
           fen={game.fen}
           orientation={game.ownerSide}
-          label="Stockfish is to move. The position stays on the board while it thinks."
+          label="Your opponent is to move. The position stays on the board meanwhile."
           disabled
           solution={null}
           initialLastMove={game.lastMove}
           onMove={() => false}
         />
       </div>
-      <section className={styles.panel} aria-live="polite" aria-labelledby="engine-turn-title">
-        <h3 id="engine-turn-title">Stockfish&rsquo;s move</h3>
-        {thinking && <p>Stockfish ({game.rating}) is thinking…</p>}
-        {error !== null && (
-          <>
-            <p className={styles.error} role="alert">{error}</p>
-            <button className={styles.primaryButton} type="button" onClick={() => void ask()}>
-              Ask Stockfish again
-            </button>
-          </>
-        )}
-      </section>
+      <div className={styles.side}>
+        <section className={styles.panel} aria-live="polite" aria-labelledby="engine-turn-title">
+          <h3 id="engine-turn-title">Your opponent&rsquo;s move</h3>
+          {thinking && (
+            <p>
+              {common
+                ? `Looking up the most played replies at ${COMMON_REPLY_RANGE}…`
+                : `Stockfish (${game.rating}) is thinking…`}
+            </p>
+          )}
+          {error !== null && (
+            <>
+              <p className={styles.error} role="alert">{error}</p>
+              <button className={styles.primaryButton} type="button" onClick={() => void ask()}>
+                Ask again
+              </button>
+            </>
+          )}
+        </section>
+        {review}
+      </div>
     </div>
   )
 }
 
+/**
+ * What Lichess Rapid players rated 1400–1999 played in the positions before the owner's last move
+ * and before the opponent's last reply. Only moves already played are shown: the list for the
+ * position the owner is about to move in would give the answer away.
+ */
+function CommonMovesRow({ game }: { game: Game }) {
+  const played = game.moves.filter((move) => move.ply >= game.openingPlies)
+  const lastOwn = [...played].reverse().find((move) => move.byOwner)
+  const lastReply = [...played].reverse().find((move) => !move.byOwner)
+  const shown = [lastOwn, lastReply]
+    .filter((move): move is GameMove => move !== undefined)
+    .sort((first, second) => first.ply - second.ply)
+  if (shown.length === 0) return null
+  return (
+    <section className={styles.panel} aria-labelledby="common-moves-title">
+      <h3 id="common-moves-title">What players at {COMMON_REPLY_RANGE} played</h3>
+      <p className={styles.reason}>Lichess Rapid games. The move played in this game is marked.</p>
+      <div className={styles.commonMoves}>
+        {shown.map((move) => {
+          const before = positionBefore(game, move.ply)
+          if (before === null) return null
+          const name = `${plyNumber(move.ply, game.startFen)}${move.san}`
+          return (
+            <CommonMoves
+              key={`${move.ply}-${before}`}
+              fen={before}
+              played={move.move}
+              title={move.byOwner ? `Before your move ${name}` : `Before your opponent’s ${name}`}
+            />
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function CommonMoves({ fen, played, title }: { fen: string; played: string; title: string }) {
+  const [state, setState] = useState<ExplorerMove[] | 'loading' | 'failed'>('loading')
+  const id = useId()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchLichess(fen, ['rapid'], [1400, 1600, 1800], controller.signal)
+      .then((statistics) => setState(statistics.moves
+        .filter((move) => gameCount(move.results) > 0)
+        .sort((first, second) => gameCount(second.results) - gameCount(first.results))))
+      .catch(() => {
+        if (!controller.signal.aborted) setState('failed')
+      })
+    return () => controller.abort()
+  }, [fen])
+
+  const total = typeof state === 'object' ? state.reduce((sum, move) => sum + gameCount(move.results), 0) : 0
+  return (
+    <section aria-labelledby={id}>
+      <h4 id={id}>{title}</h4>
+      {state === 'loading' && <p className={styles.reason} role="status">Loading the most played moves…</p>}
+      {state === 'failed' && <p className={styles.reason} role="status">The most played moves could not be loaded from Lichess.</p>}
+      {typeof state === 'object' && state.length === 0 && (
+        <p className={styles.reason}>No players at {COMMON_REPLY_RANGE} reached this position in Lichess Rapid games.</p>
+      )}
+      {typeof state === 'object' && state.length > 0 && (
+        <table className={styles.commonMovesTable}>
+          <caption className={styles.visuallyHidden}>{title}: the most played moves</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Move</th>
+              <th scope="col">Games</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.map((move, index) => {
+              const isPlayed = move.uci === played || normalCastling(move.uci) === played
+              const count = gameCount(move.results)
+              return (
+                <tr key={move.uci} data-played={isPlayed || undefined}>
+                  <td className={styles.move}>{index + 1}</td>
+                  <th scope="row" className={styles.move}>
+                    {move.san}{isPlayed && <span className={styles.playedMark}> played</span>}
+                  </th>
+                  <td className={styles.move}>{count.toLocaleString('en-US')}</td>
+                  <td className={styles.move}>{percent(count, total)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+/** Lichess writes castling as the king taking its own rook (e1h1); the game keeps e1g1. */
+function normalCastling(uci: string) {
+  const castling: Record<string, string> = { e1h1: 'e1g1', e1a1: 'e1c1', e8h8: 'e8g8', e8a8: 'e8c8' }
+  return castling[uci] ?? uci
+}
+
 function GameRecord({
   game,
+  busy,
   onGame,
+  onTakeBack,
   onNewGame,
   onSessionFailure,
 }: {
   game: Game
+  /** A take-back is under way. */
+  busy: boolean
   onGame: (game: Game) => void
+  /** Takes back the owner's move at a ply and every move after it. */
+  onTakeBack: (ply: number) => void
   onNewGame: () => void
   onSessionFailure: SessionFailure
 }) {
@@ -1108,13 +1342,29 @@ function GameRecord({
       <h3 id="game-record-title">The game</h3>
       {game.moves.length === 0 ? <p>No moves yet.</p> : (
         <ol className={styles.gameMoves}>
-          {game.moves.map((move) => (
-            <li key={move.ply}>
-              <span className={styles.move}>{plyNumber(move.ply, game.startFen)}{move.san}</span>
-              {move.byOwner && <span>{ownerMoveNote(move.attempts)}</span>}
-              {move.ply < game.openingPlies && <span>from your game</span>}
-            </li>
-          ))}
+          {game.moves.map((move) => {
+            const note = replyNote(move, game)
+            const name = `${plyNumber(move.ply, game.startFen)}${move.san}`
+            return (
+              <li key={move.ply}>
+                <span className={styles.move}>{name}</span>
+                {move.byOwner && <span>{ownerMoveNote(move.attempts)}</span>}
+                {note !== '' && <span>{note}</span>}
+                {move.ply < game.openingPlies && <span>from your game</span>}
+                {move.byOwner && move.ply >= game.openingPlies && (
+                  <button
+                    className={styles.textButton}
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Take back ${name} and play again from before it`}
+                    onClick={() => onTakeBack(move.ply)}
+                  >
+                    Take back
+                  </button>
+                )}
+              </li>
+            )
+          })}
         </ol>
       )}
       {game.saved ? (

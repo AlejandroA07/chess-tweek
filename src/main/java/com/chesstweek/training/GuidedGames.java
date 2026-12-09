@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import com.chesstweek.training.ThinkingPractice.Answer;
 import com.chesstweek.training.ThinkingPractice.HelpLevel;
@@ -12,18 +13,21 @@ import com.chesstweek.training.ThinkingPractice.Response;
 import com.chesstweek.training.ThinkingPractice.Step;
 
 /**
- * Thinking Practice, Guided Game: an untimed game against local Stockfish at a chosen rating, from
- * the standard starting position or from a position reached by earlier moves, such as one of the
- * owner's own games, with the routine's checklist before every owner move. This module
- * keeps the game and decides what may happen next; the engine's judgements and moves are supplied
- * by the caller, which reaches the engine. Every action is scoped to an authorized account ID.
+ * Thinking Practice, Guided Game: an untimed game from the standard starting position or from a
+ * position reached by earlier moves, such as one of the owner's own games, with the routine's
+ * checklist before every owner move. The opponent is local Stockfish at a chosen rating, or the
+ * replies Lichess players rated 1400-1999 play most often in Rapid games, by rank or at random
+ * within a range of ranks, with Stockfish at the game's rating where no games are left. This
+ * module keeps the game and decides what may happen next; the engine's judgements and moves and
+ * the chosen replies are supplied by the caller, which reaches the engine and Lichess. Every
+ * action is scoped to an authorized account ID.
  *
- * <p>Each owner move is a committed attempt with its routine answers and Stockfish's review. A move
- * Stockfish finds no error in is kept at once. After an inaccuracy, mistake, blunder, or a missed
- * or allowed mate, the owner keeps it or retries from the position before it; a retried attempt stays recorded, so
- * a game with retries is never presented as untouched. A game is discarded by default: starting a
- * new game deletes the account's unsaved ones. A saved game is kept to continue later. Guided
- * Games count in no game statistics and create no Own Puzzles.
+ * <p>Each owner move is a committed attempt with its routine answers and Stockfish's review, and is
+ * kept at once (owner decision, 2026-12-09). Any owner move can be taken back: the game returns to
+ * the position before it, where the taken-back attempt stays recorded as retried, so a game with
+ * retries is never presented as untouched. A game is discarded by default: starting a new game
+ * deletes the account's unsaved ones. A saved game is kept to continue later. Guided Games count
+ * in no game statistics and create no Own Puzzles.
  */
 public interface GuidedGames {
 
@@ -42,13 +46,26 @@ public interface GuidedGames {
     int MAX_LINE_MOVES = 8;
     /** The most plies played before a game starts, such as the owner's own game up to a chosen move. */
     int MAX_OPENING_PLIES = 200;
+    /** The lowest-ranked common reply that can be chosen: the explorer lists this many moves. */
+    int MAX_REPLY_RANK = OpeningExplorer.LISTED_MOVES;
+    /** Common replies come from Lichess Rapid games (owner decision, 2026-12-09)... */
+    Set<OpeningExplorer.Speed> COMMON_REPLY_SPEEDS = Set.of(OpeningExplorer.Speed.RAPID);
+    /** ...between players rated 1400 and 1999: the owner's level up to their first milestone. */
+    Set<OpeningExplorer.RatingGroup> COMMON_REPLY_RATINGS = Set.of(
+            OpeningExplorer.RatingGroup.R1400, OpeningExplorer.RatingGroup.R1600, OpeningExplorer.RatingGroup.R1800);
 
     /**
      * Starts a game, deleting the account's unsaved games. {@code startFen} is a legal standard
      * position, null for the standard starting position; {@code openingMoves} are UCI moves
      * played from it before the game begins. The game must not have ended after them.
      */
-    Game start(String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves);
+    Game start(
+            String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves, Opponent opponent);
+
+    /** Starts a game against Stockfish at {@code rating}. */
+    default Game start(String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves) {
+        return start(accountId, ownerSide, rating, startFen, openingMoves, Opponent.stockfish());
+    }
 
     Optional<Game> game(String accountId, long gameId);
 
@@ -56,21 +73,29 @@ public interface GuidedGames {
     List<Summary> saved(String accountId);
 
     /**
-     * Commits the owner's move at {@code ply} with the routine answers and Stockfish's review of
-     * it. A move without an error or mate event is kept at once; otherwise the game waits for
-     * Keep or Retry.
+     * Commits and keeps the owner's move at {@code ply} with the routine answers and Stockfish's
+     * review of it; the game ends or waits for the opponent.
      */
     Outcome propose(
             String accountId, long gameId, int ply, HelpLevel helpLevel, Response response, Review review);
 
-    /** Keeps the move under review at {@code ply}; the game ends or waits for Stockfish. */
-    Outcome keep(String accountId, long gameId, int ply);
+    /**
+     * Takes back the owner's move at {@code ply} and every move after it: the owner moves again
+     * from the position before it, and the taken-back attempt stays recorded as retried. A
+     * finished game, stopped or ended on the board, is unfinished again.
+     */
+    Outcome takeBack(String accountId, long gameId, int ply);
 
-    /** Sets aside the move under review at {@code ply}; the owner moves again from the same position. */
-    Outcome retry(String accountId, long gameId, int ply);
+    /**
+     * Plays the opponent's {@code move} at {@code ply}; the game ends or waits for the owner.
+     * {@code choice} says how a common reply was chosen; it is null for Stockfish's move.
+     */
+    Outcome reply(String accountId, long gameId, int ply, String move, ReplyChoice choice);
 
-    /** Plays Stockfish's {@code move} at {@code ply}; the game ends or waits for the owner. */
-    Outcome reply(String accountId, long gameId, int ply, String move);
+    /** Plays Stockfish's {@code move} at {@code ply}. */
+    default Outcome reply(String accountId, long gameId, int ply, String move) {
+        return reply(accountId, gameId, ply, move, null);
+    }
 
     /** Ends an unfinished game by the owner's choice. */
     Outcome stop(String accountId, long gameId);
@@ -92,9 +117,7 @@ public interface GuidedGames {
     enum Phase {
         /** The owner works through the routine and commits a move. */
         OWNER_TO_MOVE,
-        /** The owner's move is judged; the owner keeps or retries it. */
-        REVIEW,
-        /** Stockfish is to move. */
+        /** The opponent is to move: Stockfish, or a common reply. */
         ENGINE_TO_MOVE,
         FINISHED
     }
@@ -119,8 +142,8 @@ public interface GuidedGames {
     }
 
     enum AttemptState {
-        PENDING,
         KEPT,
+        /** Taken back, or set aside before 2026-12-09 when an error waited for Keep or Retry. */
         RETRIED
     }
 
@@ -131,8 +154,56 @@ public interface GuidedGames {
         /** The game is not at this ply or phase: a stale, repeated, or late request. */
         STALE,
         ILLEGAL_MOVE,
-        /** Missing or misshapen answers, review, or help level; or the attempt limit is reached. */
+        /**
+         * Missing or misshapen answers, review, help level, or reply choice; the attempt limit is
+         * reached; or a take-back of a move that is not the owner's.
+         */
         INVALID
+    }
+
+    /**
+     * Who plays the other side. {@code rankFrom} and {@code rankTo} are 0 for Stockfish; for common
+     * replies they are the ranks to choose from, 1 being the most played, at most
+     * {@value #MAX_REPLY_RANK}. The same rank twice always plays that rank; a range plays one of
+     * its ranks at random.
+     */
+    record Opponent(Kind kind, int rankFrom, int rankTo) {
+
+        public enum Kind {
+            STOCKFISH,
+            COMMON_REPLIES
+        }
+
+        public Opponent {
+            Objects.requireNonNull(kind);
+            boolean valid = kind == Kind.STOCKFISH
+                    ? rankFrom == 0 && rankTo == 0
+                    : rankFrom >= 1 && rankFrom <= rankTo && rankTo <= MAX_REPLY_RANK;
+            if (!valid) {
+                throw new IllegalArgumentException("Reply ranks are invalid");
+            }
+        }
+
+        public static Opponent stockfish() {
+            return new Opponent(Kind.STOCKFISH, 0, 0);
+        }
+
+        public static Opponent commonReplies(int rankFrom, int rankTo) {
+            return new Opponent(Kind.COMMON_REPLIES, rankFrom, rankTo);
+        }
+    }
+
+    /**
+     * How a common reply was chosen: its {@code rank} among the {@code listed} most played moves,
+     * 1 being the most played, and the number of {@code games} it was played in.
+     */
+    record ReplyChoice(int rank, int listed, long games) {
+
+        public ReplyChoice {
+            if (rank < 1 || rank > listed || listed > MAX_REPLY_RANK || games < 1) {
+                throw new IllegalArgumentException("Reply choice is invalid");
+            }
+        }
     }
 
     enum SaveOutcome {
@@ -185,22 +256,23 @@ public interface GuidedGames {
             AttemptState state) {}
 
     /**
-     * One move of the game. An owner move lists every attempt at it, the kept one last; a
-     * Stockfish move has none.
+     * One move of the game. An owner move lists every attempt at it, the kept one last; an
+     * opponent move has none. {@code reply} says how a common reply was chosen; it is null for
+     * owner, opening, and Stockfish moves.
      */
-    record Move(int ply, String move, String san, boolean byOwner, List<Attempt> attempts) {}
+    record Move(int ply, String move, String san, boolean byOwner, List<Attempt> attempts, ReplyChoice reply) {}
 
     /**
      * A game. {@code ply} is the next ply, the number of moves played, counting the opening moves:
      * the first {@code openingPlies} moves, played before the game began, by neither the owner nor
-     * Stockfish. {@code previousFen} and {@code lastMove} are null before the first move. {@code pending} is the attempt under
-     * review, set only in {@link Phase#REVIEW}. {@code result} and {@code ending} are set only
-     * when finished.
+     * the opponent. {@code previousFen} and {@code lastMove} are null before the first move.
+     * {@code result} and {@code ending} are set only when finished.
      */
     record Game(
             long id,
             Side ownerSide,
             int rating,
+            Opponent opponent,
             boolean saved,
             String title,
             Phase phase,
@@ -215,7 +287,6 @@ public interface GuidedGames {
             int ply,
             List<Move> moves,
             List<Attempt> retriedHere,
-            Attempt pending,
             Instant startedAt) {}
 
     /** A saved game in the list; the counts are of kept owner moves and of retried attempts. */
@@ -224,6 +295,7 @@ public interface GuidedGames {
             String title,
             Side ownerSide,
             int rating,
+            Opponent opponent,
             int plies,
             Phase phase,
             Result result,

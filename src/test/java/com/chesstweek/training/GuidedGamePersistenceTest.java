@@ -54,29 +54,25 @@ class GuidedGamePersistenceTest {
             assertThat(game.rating()).isEqualTo(1500);
             assertThat(game.saved()).isFalse();
 
-            // A move with an error waits for Keep or Retry.
+            // A move with an error is kept at once with its review (owner decision, 2026-12-09).
             assertThat(games.propose(OWNER, id, 0, HelpLevel.CUES, answer("e2e4"),
                     review("inaccuracy", List.of("e2e4", "e7e5"), List.of("e7e5", "g1f3")))).isEqualTo(Outcome.DONE);
             game = games.game(OWNER, id).orElseThrow();
-            assertThat(game.phase()).isEqualTo(Phase.REVIEW);
+            assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
             assertThat(game.openingPlies()).isZero();
-            assertThat(game.pending().move()).isEqualTo("e2e4");
-            assertThat(game.pending().moveSan()).isEqualTo("e4");
-            assertThat(game.pending().review().bestLineSan()).containsExactly("e4", "e5");
-            assertThat(game.pending().review().answerLineSan()).containsExactly("e5", "Nf3");
-            assertThat(game.pending().answers().get(Step.READ).text()).isEqualTo("My reasoning.");
+            assertThat(game.ply()).isEqualTo(1);
+            assertThat(game.opponent()).isEqualTo(GuidedGames.Opponent.stockfish());
+            GuidedGames.Attempt kept = game.moves().getFirst().attempts().getLast();
+            assertThat(kept.state()).isEqualTo(AttemptState.KEPT);
+            assertThat(kept.moveSan()).isEqualTo("e4");
+            assertThat(kept.review().review().label()).isEqualTo("inaccuracy");
+            assertThat(kept.review().bestLineSan()).containsExactly("e4", "e5");
+            assertThat(kept.review().answerLineSan()).containsExactly("e5", "Nf3");
+            assertThat(kept.answers().get(Step.READ).text()).isEqualTo("My reasoning.");
 
-            // A repeated commit, or a reply before Keep, is refused and changes nothing.
+            // A repeated commit is refused and changes nothing.
             assertThat(games.propose(OWNER, id, 0, HelpLevel.CUES, answer("d2d4"),
                     review("none", List.of("d2d4"), List.of("d7d5")))).isEqualTo(Outcome.STALE);
-            assertThat(games.reply(OWNER, id, 0, "e7e5")).isEqualTo(Outcome.STALE);
-
-            assertThat(games.keep(OWNER, id, 0)).isEqualTo(Outcome.DONE);
-            assertThat(games.keep(OWNER, id, 0)).isEqualTo(Outcome.STALE);
-            game = games.game(OWNER, id).orElseThrow();
-            assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
-            assertThat(game.ply()).isEqualTo(1);
-            assertThat(game.pending()).isNull();
 
             // A stale reply at the wrong ply, or an illegal one, is refused.
             assertThat(games.reply(OWNER, id, 0, "e7e5")).isEqualTo(Outcome.STALE);
@@ -106,16 +102,26 @@ class GuidedGamePersistenceTest {
     }
 
     @Test
-    void aRetriedMoveStaysRecordedAndTheKeptOneComesAfterIt() {
+    void aTakenBackMoveStaysRecordedAndTheNewOneComesAfterIt() {
         try (var application = start()) {
             GuidedGames games = games(application);
             long id = games.start(OWNER, Side.WHITE, 2000, null, List.of()).id();
             games.propose(OWNER, id, 0, HelpLevel.FULL, answer("f2f3"),
                     review("inaccuracy", List.of("e2e4"), List.of("e7e5")));
+            games.reply(OWNER, id, 1, "e7e5");
+            play(games, id, 2, "g2g4", List.of("d8h4"));
 
-            assertThat(games.retry(OWNER, id, 0)).isEqualTo(Outcome.DONE);
+            // Only an owner move can be taken back, and only while it is still in the game.
+            assertThat(games.takeBack(OWNER, id, 1)).isEqualTo(Outcome.INVALID);
+            assertThat(games.takeBack(OWNER, id, 3)).isEqualTo(Outcome.STALE);
+            assertThat(games.takeBack(OTHER, id, 0)).isEqualTo(Outcome.NOT_FOUND);
+            // Taking back the first move removes every move after it.
+            assertThat(games.takeBack(OWNER, id, 0)).isEqualTo(Outcome.DONE);
+            assertThat(games.takeBack(OWNER, id, 0)).isEqualTo(Outcome.STALE);
             Game game = games.game(OWNER, id).orElseThrow();
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(game.ply()).isZero();
+            assertThat(game.moves()).isEmpty();
             assertThat(game.retriedHere()).singleElement().satisfies(attempt -> {
                 assertThat(attempt.move()).isEqualTo("f2f3");
                 assertThat(attempt.answers()).containsKey(Step.READ);
@@ -141,7 +147,8 @@ class GuidedGamePersistenceTest {
             Review good = review("none", List.of("e2e4"), List.of("e7e5"));
 
             assertThat(games.propose(OTHER, id, 0, HelpLevel.FULL, answer("e2e4"), good)).isEqualTo(Outcome.NOT_FOUND);
-            assertThat(games.keep(OTHER, id, 0)).isEqualTo(Outcome.NOT_FOUND);
+            assertThat(games.takeBack(OTHER, id, 0)).isEqualTo(Outcome.NOT_FOUND);
+            assertThat(games.reply(OTHER, id, 0, "e2e4")).isEqualTo(Outcome.NOT_FOUND);
             assertThat(games.stop(OTHER, id)).isEqualTo(Outcome.NOT_FOUND);
             assertThat(games.delete(OTHER, id)).isFalse();
             assertThat(games.propose(OWNER, id, 0, HelpLevel.FULL, answer("e2e5"), good)).isEqualTo(Outcome.ILLEGAL_MOVE);
@@ -176,10 +183,8 @@ class GuidedGamePersistenceTest {
             play(games, id, 1, "e7e5", List.of("g2g4"));
             games.reply(OWNER, id, 2, "g2g4");
             // 2...Qh4# ends the game: the review has no answer line.
-            // A move without an error is kept at once, and the game ends on the board.
             assertThat(games.propose(OWNER, id, 3, HelpLevel.FULL, answer("d8h4"),
                     review("none", List.of("d8h4"), List.of()))).isEqualTo(Outcome.DONE);
-            assertThat(games.keep(OWNER, id, 3)).isEqualTo(Outcome.STALE);
 
             Game mated = games.game(OWNER, id).orElseThrow();
             assertThat(mated.phase()).isEqualTo(Phase.FINISHED);
@@ -187,6 +192,13 @@ class GuidedGamePersistenceTest {
             assertThat(mated.ending()).isEqualTo(Ending.CHECKMATE);
             assertThat(mated.lastMoveSan()).isEqualTo("Qh4#");
             assertThat(games.stop(OWNER, id)).isEqualTo(Outcome.STALE);
+            // Taking back the mating move makes the game unfinished again.
+            assertThat(games.takeBack(OWNER, id, 3)).isEqualTo(Outcome.DONE);
+            Game reopened = games.game(OWNER, id).orElseThrow();
+            assertThat(reopened.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(reopened.result()).isNull();
+            assertThat(reopened.ending()).isNull();
+            assertThat(reopened.ply()).isEqualTo(3);
 
             long other = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
             assertThat(games.stop(OWNER, other)).isEqualTo(Outcome.DONE);
@@ -207,7 +219,7 @@ class GuidedGamePersistenceTest {
             games.reply(OWNER, kept, 1, "e7e5");
             games.propose(OWNER, kept, 2, HelpLevel.FULL, answer("g1h3"),
                     review("inaccuracy", List.of("g1f3"), List.of("d7d5")));
-            games.retry(OWNER, kept, 2);
+            games.takeBack(OWNER, kept, 2);
             assertThat(games.save(OWNER, kept, "  Italian try  ")).isEqualTo(GuidedGames.SaveOutcome.SAVED);
             assertThat(games.save(OTHER, kept, null)).isEqualTo(GuidedGames.SaveOutcome.NOT_FOUND);
             long discarded = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
@@ -248,14 +260,54 @@ class GuidedGamePersistenceTest {
     }
 
     @Test
-    void aMissedOrAllowedMateWaitsForKeepOrRetryEvenWithoutALabel() {
+    void aMissedMateIsKeptWithItsReview() {
         try (var application = start()) {
             GuidedGames games = games(application);
             long id = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
             assertThat(games.propose(OWNER, id, 0, HelpLevel.CUES, answer("e2e4"),
                     new Review("none", "missed_mate", 0, 1000, 1000, List.of("e2e4"), List.of("e7e5"))))
                     .isEqualTo(Outcome.DONE);
-            assertThat(games.game(OWNER, id).orElseThrow().phase()).isEqualTo(Phase.REVIEW);
+            Game game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
+            assertThat(game.moves().getFirst().attempts().getLast().review().review().mateEvent()).isEqualTo("missed_mate");
+        }
+    }
+
+    @Test
+    void aGameAgainstCommonRepliesKeepsHowEachReplyWasChosen() {
+        Path database = directory.resolve("runtime/chess-tweek.db");
+        long id;
+        try (var application = start(database)) {
+            GuidedGames games = games(application);
+            GuidedGames.Opponent opponent = GuidedGames.Opponent.commonReplies(2, 4);
+            Game game = games.start(OWNER, Side.BLACK, 1700, null, List.of(), opponent);
+            id = game.id();
+            assertThat(game.opponent()).isEqualTo(opponent);
+            assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
+            // The third most played of five replies, played in 1,200 games.
+            assertThat(games.reply(OWNER, id, 0, "d2d4", new GuidedGames.ReplyChoice(3, 5, 1200))).isEqualTo(Outcome.DONE);
+            play(games, id, 1, "d7d5", List.of("c2c4"));
+            // Where no games were left, Stockfish played: no choice is kept.
+            assertThat(games.reply(OWNER, id, 2, "c2c4")).isEqualTo(Outcome.DONE);
+            games.save(OWNER, id, null);
+
+            // A game against Stockfish plays no common reply.
+            long stockfish = games.start(OWNER, Side.BLACK, 1500, null, List.of()).id();
+            assertThat(games.reply(OWNER, stockfish, 0, "e2e4", new GuidedGames.ReplyChoice(1, 1, 10)))
+                    .isEqualTo(Outcome.INVALID);
+            assertThat(games.game(OWNER, stockfish).orElseThrow().ply()).isZero();
+            assertThatThrownBy(() -> GuidedGames.Opponent.commonReplies(3, 2)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> GuidedGames.Opponent.commonReplies(1, 13)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new GuidedGames.ReplyChoice(4, 3, 10)).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        try (var restarted = start(database)) {
+            Game game = games(restarted).game(OWNER, id).orElseThrow();
+            assertThat(game.opponent()).isEqualTo(GuidedGames.Opponent.commonReplies(2, 4));
+            assertThat(game.moves()).extracting(GuidedGames.Move::reply)
+                    .containsExactly(new GuidedGames.ReplyChoice(3, 5, 1200), null, null);
+            assertThat(games(restarted).saved(OWNER)).singleElement()
+                    .satisfies(summary -> assertThat(summary.opponent()).isEqualTo(GuidedGames.Opponent.commonReplies(2, 4)));
         }
     }
 
@@ -363,15 +415,13 @@ class GuidedGamePersistenceTest {
         }
     }
 
-    /** Plays a move without an error, which is kept at once with no Keep. */
+    /** Plays a move without an error, which is kept at once. */
     private static void play(GuidedGames games, long id, int ply, String move, List<String> answerLine) {
         assertThat(games.propose(OWNER, id, ply, HelpLevel.FULL, answer(move), review("none", List.of(move), answerLine)))
                 .isEqualTo(Outcome.DONE);
         Game game = games.game(OWNER, id).orElseThrow();
         assertThat(game.phase()).isIn(Phase.ENGINE_TO_MOVE, Phase.FINISHED);
-        assertThat(game.pending()).isNull();
         assertThat(game.moves().get(ply).attempts().getLast().state()).isEqualTo(AttemptState.KEPT);
-        assertThat(games.keep(OWNER, id, ply)).isEqualTo(Outcome.STALE);
     }
 
     private static Review review(String label, List<String> bestLine, List<String> answerLine) {

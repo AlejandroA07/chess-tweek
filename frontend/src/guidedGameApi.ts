@@ -6,7 +6,7 @@ import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
 
 export type Side = 'white' | 'black'
-export type Phase = 'owner_to_move' | 'review' | 'engine_to_move' | 'finished'
+export type Phase = 'owner_to_move' | 'engine_to_move' | 'finished'
 export type GameResult = 'white_wins' | 'black_wins' | 'draw' | 'stopped'
 export type Ending =
   | 'checkmate'
@@ -33,17 +33,38 @@ export type Attempt = {
   move: string
   moveSan: string
   helpLevel: HelpLevel
-  state: 'pending' | 'kept' | 'retried'
+  state: 'kept' | 'retried'
   answers: Partial<Record<Step, Answer>>
   review: Review | null
 }
 
-export type GameMove = { ply: number; move: string; san: string; byOwner: boolean; attempts: Attempt[] }
+/** The lowest-ranked common reply that can be chosen, as the server checks it. */
+export const MAX_REPLY_RANK = 12
+
+/**
+ * Who plays the other side: Stockfish at the game's rating, or the replies Lichess Rapid players
+ * rated 1400–1999 play most, at a rank from {@code from} to {@code to} (1 is the most played).
+ */
+export type Opponent = { kind: 'stockfish' } | { kind: 'common_replies'; from: number; to: number }
+
+/** How a common reply was chosen: its rank among the moves listed, and how many games it was played in. */
+export type ReplyChoice = { rank: number; listed: number; games: number }
+
+export type GameMove = {
+  ply: number
+  move: string
+  san: string
+  byOwner: boolean
+  attempts: Attempt[]
+  /** Null for owner, opening, and Stockfish moves. */
+  reply: ReplyChoice | null
+}
 
 export type GuidedGame = {
   id: number
   ownerSide: Side
   rating: number
+  opponent: Opponent
   saved: boolean
   title: string | null
   phase: Phase
@@ -59,8 +80,7 @@ export type GuidedGame = {
   ply: number
   moves: GameMove[]
   retriedHere: Attempt[]
-  pending: Attempt | null
-  /** The Game Review's finding for the move under review, for its coach card; only right after the commit. */
+  /** The Game Review's finding for the owner's move just committed, for its coach card; only right after the commit. */
   finding: JudgedMove | null
 }
 
@@ -78,6 +98,7 @@ export type SavedGame = {
   title: string | null
   ownerSide: Side
   rating: number
+  opponent: Opponent
   plies: number
   phase: Phase
   result: GameResult | null
@@ -104,6 +125,8 @@ export class GameRequestError extends TrainingRequestError<
   | 'engine_profile_missing'
   | 'engine_profile_outdated'
   | 'game_not_found'
+  | 'lichess_rate_limited'
+  | 'lichess_unavailable'
 > {}
 
 /** The longest title a saved game may have, as the server checks it. */
@@ -127,14 +150,14 @@ export async function loadSavedGames(signal?: AbortSignal): Promise<SavedGames> 
 }
 
 /** Starts a game from the standard position as {@code side}. */
-export async function startGame(side: Side, rating: number): Promise<GuidedGame> {
-  return parseGame(await (await send('POST', `${base}/games`, { side, rating })).json())
+export async function startGame(side: Side, rating: number, opponent: Opponent): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games`, { side, rating, opponent })).json())
 }
 
 /** Starts a game in one of the owner's games after its first {@code ply} moves, as their own colour. */
-export async function startFromGame(game: GameRef, ply: number, rating: number): Promise<GuidedGame> {
+export async function startFromGame(game: GameRef, ply: number, rating: number, opponent: Opponent): Promise<GuidedGame> {
   return parseGame(await (await send('POST', `${base}/games`, {
-    rating, game: { source: game.source, id: game.id }, ply,
+    rating, game: { source: game.source, id: game.id }, ply, opponent,
   })).json())
 }
 
@@ -154,10 +177,7 @@ export async function loadGame(id: number): Promise<GuidedGame> {
   return parseGame(await response.json())
 }
 
-/**
- * Commits the checklist and the move. The server judges it: a move without an error is kept at
- * once, and an error waits for Keep or Retry.
- */
+/** Commits the checklist and the move. The server judges it and keeps it with the judgement. */
 export async function commitMove(
   game: GuidedGame,
   helpLevel: HelpLevel,
@@ -174,15 +194,12 @@ export async function commitMove(
   return parseGame(await (await send('POST', `${base}/games/${game.id}/moves/${game.ply}`, body)).json())
 }
 
-export async function keepMove(game: GuidedGame): Promise<GuidedGame> {
-  return parseGame(await (await send('POST', `${base}/games/${game.id}/moves/${game.ply}/keep`)).json())
+/** Takes back the owner's move at {@code ply} and every move after it. */
+export async function takeBack(game: GuidedGame, ply: number): Promise<GuidedGame> {
+  return parseGame(await (await send('POST', `${base}/games/${game.id}/moves/${ply}/take-back`)).json())
 }
 
-export async function retryMove(game: GuidedGame): Promise<GuidedGame> {
-  return parseGame(await (await send('POST', `${base}/games/${game.id}/moves/${game.ply}/retry`)).json())
-}
-
-/** Asks Stockfish for its move at the game's rating. */
+/** Asks for the opponent's move: a common reply, or Stockfish's at the game's rating. */
 export async function requestReply(game: GuidedGame): Promise<GuidedGame> {
   return parseGame(await (await send('POST', `${base}/games/${game.id}/replies/${game.ply}`)).json())
 }
@@ -226,6 +243,8 @@ const ERRORS: Record<string, GameRequestError['code']> = {
   [SERVER_ERROR.engineProfileMissing]: 'engine_profile_missing',
   [SERVER_ERROR.engineProfileOutdated]: 'engine_profile_outdated',
   [SERVER_ERROR.gameNotFound]: 'game_not_found',
+  [SERVER_ERROR.lichessRateLimited]: 'lichess_rate_limited',
+  [SERVER_ERROR.lichessUnavailable]: 'lichess_unavailable',
 }
 
 async function requireResponse(response: Response) {
@@ -249,7 +268,7 @@ async function errorCode(response: Response) {
   }
 }
 
-const PHASES: Phase[] = ['owner_to_move', 'review', 'engine_to_move', 'finished']
+const PHASES: Phase[] = ['owner_to_move', 'engine_to_move', 'finished']
 const RESULTS: GameResult[] = ['white_wins', 'black_wins', 'draw', 'stopped']
 const ENDINGS: Ending[] = [
   'checkmate', 'stalemate', 'insufficient_material', 'threefold_repetition', 'fifty_move_rule', 'move_limit', 'stopped',
@@ -258,7 +277,7 @@ const ENDINGS: Ending[] = [
 function parseGame(value: unknown): GuidedGame {
   if (
     !isRecord(value) || !isId(value.id) || !isSide(value.ownerSide) || !isCount(value.rating) ||
-    typeof value.saved !== 'boolean' || !(value.title === null || isText(value.title, TITLE_MAX_LENGTH)) ||
+    !isOpponent(value.opponent) || typeof value.saved !== 'boolean' || !(value.title === null || isText(value.title, TITLE_MAX_LENGTH)) ||
     !isOneOf(value.phase, PHASES) || !(value.result === null || isOneOf(value.result, RESULTS)) ||
     !(value.ending === null || isOneOf(value.ending, ENDINGS)) ||
     !isText(value.startFen, 120) || !isCount(value.openingPlies) || value.openingPlies > MAX_OPENING_PLIES ||
@@ -269,14 +288,16 @@ function parseGame(value: unknown): GuidedGame {
     !isCount(value.ply) || value.openingPlies > value.ply || !Array.isArray(value.moves) || value.moves.length !== value.ply ||
     !Array.isArray(value.retriedHere) || value.retriedHere.length > 50
   ) throw new GameRequestError('unavailable')
-  const pending = value.pending === null || value.pending === undefined ? null : parseAttempt(value.pending)
+  const moves = value.moves.map(parseMove)
   const finding = value.finding === null || value.finding === undefined ? null : parseFinding(value.finding)
-  // A finding only ever comes with the move under review that it judges.
-  if (finding !== null && (pending === null || finding.uci !== pending.move)) throw new GameRequestError('unavailable')
+  // A finding only ever comes with the owner's move it judges, the last one played.
+  const lastOwn = [...moves].reverse().find((move) => move.byOwner)
+  if (finding !== null && (lastOwn === undefined || finding.uci !== lastOwn.move)) throw new GameRequestError('unavailable')
   return {
     id: value.id,
     ownerSide: value.ownerSide,
     rating: value.rating,
+    opponent: opponentOf(value.opponent),
     saved: value.saved,
     title: value.title,
     phase: value.phase,
@@ -289,9 +310,8 @@ function parseGame(value: unknown): GuidedGame {
     lastMove: value.lastMove,
     lastMoveSan: value.lastMoveSan,
     ply: value.ply,
-    moves: value.moves.map(parseMove),
+    moves,
     retriedHere: value.retriedHere.map(parseAttempt),
-    pending,
     finding,
   }
 }
@@ -312,14 +332,42 @@ function parseMove(value: unknown): GameMove {
       typeof value.byOwner !== 'boolean' || !Array.isArray(value.attempts) || value.attempts.length > 50) {
     throw new GameRequestError('unavailable')
   }
-  return { ply: value.ply, move: value.move, san: value.san, byOwner: value.byOwner, attempts: value.attempts.map(parseAttempt) }
+  return {
+    ply: value.ply,
+    move: value.move,
+    san: value.san,
+    byOwner: value.byOwner,
+    attempts: value.attempts.map(parseAttempt),
+    reply: value.reply === null || value.reply === undefined ? null : parseReply(value.reply, value.byOwner),
+  }
+}
+
+function parseReply(value: unknown, byOwner: boolean): ReplyChoice {
+  if (byOwner || !isRecord(value) || !isCount(value.listed) || value.listed > MAX_REPLY_RANK ||
+      !isCount(value.rank) || value.rank < 1 || value.rank > value.listed || !isCount(value.games) || value.games < 1) {
+    throw new GameRequestError('unavailable')
+  }
+  return { rank: value.rank, listed: value.listed, games: value.games }
+}
+
+function isOpponent(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.kind === 'stockfish') return value.from === null && value.to === null
+  return value.kind === 'common_replies' && isCount(value.from) && isCount(value.to) &&
+    value.from >= 1 && value.from <= value.to && value.to <= MAX_REPLY_RANK
+}
+
+/** An opponent already checked with {@link isOpponent}. */
+function opponentOf(value: unknown): Opponent {
+  const checked = value as { kind: Opponent['kind']; from: number; to: number }
+  return checked.kind === 'stockfish' ? { kind: 'stockfish' } : { kind: 'common_replies', from: checked.from, to: checked.to }
 }
 
 function parseAttempt(value: unknown): Attempt {
   if (
     !isRecord(value) || !isCount(value.attemptNumber) || !isUci(value.move) || !isText(value.moveSan, 12) ||
     (value.helpLevel !== 'full' && value.helpLevel !== 'cues' && value.helpLevel !== 'none') ||
-    (value.state !== 'pending' && value.state !== 'kept' && value.state !== 'retried') ||
+    (value.state !== 'kept' && value.state !== 'retried') ||
     !isRecord(value.answers)
   ) throw new GameRequestError('unavailable')
   const answers: Partial<Record<Step, Answer>> = {}
@@ -373,7 +421,7 @@ function parseStartGame(value: unknown): StartGame {
 function parseSaved(value: unknown): SavedGame {
   if (
     !isRecord(value) || !isId(value.id) || !(value.title === null || isText(value.title, TITLE_MAX_LENGTH)) ||
-    !isSide(value.ownerSide) || !isCount(value.rating) || !isCount(value.plies) ||
+    !isSide(value.ownerSide) || !isCount(value.rating) || !isOpponent(value.opponent) || !isCount(value.plies) ||
     !isOneOf(value.phase, PHASES) || !(value.result === null || isOneOf(value.result, RESULTS)) ||
     !isCount(value.inaccuracies) || !isCount(value.mistakes) || !isCount(value.blunders) ||
     !isCount(value.retries) || !isCount(value.savedAtMs)
@@ -383,6 +431,7 @@ function parseSaved(value: unknown): SavedGame {
     title: value.title,
     ownerSide: value.ownerSide,
     rating: value.rating,
+    opponent: opponentOf(value.opponent),
     plies: value.plies,
     phase: value.phase,
     result: value.result,

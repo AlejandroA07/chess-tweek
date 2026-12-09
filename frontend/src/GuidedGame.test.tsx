@@ -359,12 +359,12 @@ describe('GuidedGame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Most played and Stockfish’s best' }))
     const best = screen.getByRole('region', { name: 'Stockfish’s best before your 1. e4' })
     expect(within(best).getByText('played')).toBeInTheDocument()
-    expect(within(best).getByText('Stockfish gave no second move for this position.')).toBeInTheDocument()
+    expect(within(best).getByText('No second move from Stockfish was kept for this move.')).toBeInTheDocument()
     first.unmount()
 
     // An OK move that was not the best names the better move, without the error's line or answer.
     shown = withOwnMove(clean(['d2d4', 'd7d5'], ['d4', 'd5']))
-    renderGame(4)
+    const second = renderGame(4)
     expect(await screen.findByRole('heading', { name: '1. e4 is OK' })).toBeInTheDocument()
     expect(screen.getByText('Better was')).toBeInTheDocument()
     expect(screen.getByText('1. d4')).toBeInTheDocument()
@@ -373,6 +373,14 @@ describe('GuidedGame', () => {
     expect(screen.queryByText(/expected score/)).not.toBeInTheDocument()
     // A move kept before scores were stored has no evaluation bar.
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
+    second.unmount()
+
+    // A missed mate with no other label is named, in the verdict and in the record.
+    const missed = clean(['d2d4', 'd7d5'], ['d4', 'd5'])
+    shown = withOwnMove({ ...missed, review: { ...missed.review, mateEvent: 'missed_mate' } })
+    renderGame(4)
+    expect(await screen.findByRole('heading', { name: '1. e4 missed a forced mate' })).toBeInTheDocument()
+    expect(screen.getByText('missed mate', { exact: false, selector: 'span' })).toBeInTheDocument()
   })
 
   it('asks for the opponent’s reply again after a move is taken back and played again', async () => {

@@ -43,11 +43,18 @@ export function verdictDetail(review: Review) {
   return `Your expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
 }
 
-/** A kept owner move's error, if any, and retries, for the game record: a move with no error is not labelled. */
+/**
+ * A kept owner move's error, if any, and retries, for the game record: a move with no error is not
+ * labelled, and a missed or allowed mate is named even without a label.
+ */
 export function ownerMoveNote(attempts: Attempt[]) {
   const kept = attempts.find((attempt) => attempt.state === 'kept')
   const retries = attempts.filter((attempt) => attempt.state === 'retried').length
-  const label = kept === undefined || kept.review === null || kept.review.label === 'none' ? '' : ` ${labelWord(kept.review)}`
+  const review = kept?.review ?? null
+  const label = review === null ? ''
+    : review.label !== 'none' ? ` ${labelWord(review)}`
+      : review.mateEvent === 'missed_mate' ? ' missed mate'
+        : review.mateEvent === 'allowed_mate' ? ' allowed mate' : ''
   return `${label}${retries === 0 ? '' : retries === 1 ? ' (retried once)' : ` (retried ${retries} times)`}`
 }
 

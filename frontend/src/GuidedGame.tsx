@@ -883,7 +883,7 @@ function RepliesPanel({
             className={styles.textButton}
             type="button"
             aria-expanded={settingsOpen}
-            aria-controls={settingsId}
+            aria-controls={settingsOpen ? settingsId : undefined}
             onClick={() => onShowSettings(!showSettings)}
           >
             Reply settings
@@ -894,7 +894,7 @@ function RepliesPanel({
             className={styles.textButton}
             type="button"
             aria-expanded={listOpen}
-            aria-controls={listId}
+            aria-controls={listOpen ? listId : undefined}
             onClick={() => onShowList(!showList)}
           >
             Most played moves
@@ -1161,7 +1161,7 @@ function LastMoveReview({
             className={styles.primaryButton}
             type="button"
             aria-expanded={showChoices}
-            aria-controls={choicesId}
+            aria-controls={showChoices ? choicesId : undefined}
             onClick={() => onShowChoices(!showChoices)}
           >
             Most played and Stockfish&rsquo;s best
@@ -1189,7 +1189,7 @@ function LastMoveReview({
               )}
             </ol>
             {review.secondLineSan.length === 0 && (
-              <p className={styles.reason}>Stockfish gave no second move for this position.</p>
+              <p className={styles.reason}>No second move from Stockfish was kept for this move.</p>
             )}
           </section>
         </div>

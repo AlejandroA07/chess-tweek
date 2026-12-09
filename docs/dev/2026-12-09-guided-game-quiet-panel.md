@@ -62,6 +62,13 @@ The owner asked to try the board in the middle, with everything around it compac
   - at 1280px the two buttons wrap;
   - the record went from 280px to 205px tall.
 
+## Review fixes (2026-12-10)
+
+- The game record names a missed or allowed mate that has no other label ("missed mate", "allowed mate").
+- A move with no second line says "No second move from Stockfish was kept for this move", which holds for moves kept before V37 and for a profile searching one line.
+- The fold buttons point at their content (`aria-controls`) only while it is shown.
+- The compact table padding uses a spacing token instead of a raw pixel value.
+
 ## Review of Part 3d (PR #124)
 
 The owner asked for a check of the merged Part 3d for invented claims. Checked against the code:

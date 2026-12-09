@@ -674,7 +674,7 @@ Acceptance:
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
-**Next immediate action (2026-12-09):**
+**Next immediate action (2026-12-10):**
 
 1. The owner reviews and merges `feature/guided-game-quiet-panel`, tries the new Guided Game, Guided Reasoning, and the repertoire trainer live; then Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.

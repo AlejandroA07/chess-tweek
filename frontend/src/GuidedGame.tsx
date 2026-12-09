@@ -589,7 +589,8 @@ function GuidedBoard({
           <p className={styles.reason} aria-live="polite">{hint}</p>
           {message !== null && <p className={styles.error} role="alert">{message}</p>}
         </div>
-        <div className={styles.sideBox}>
+        {/* Left of the board: what happened, and the verdict on the owner's last move. */}
+        <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             <GameStatus
               game={game}
@@ -599,8 +600,6 @@ function GuidedBoard({
               index={index}
               onChooseAnother={reset}
             />
-            {/* On the opponent's turn their replies come first; on the owner's, the verdict on the last move. */}
-            {turn === 'opponent' && replies}
             {showReview && game !== null && lastOwn !== null && (
               <LastMoveReview
                 game={game}
@@ -611,19 +610,24 @@ function GuidedBoard({
                 onTakeBack={(ply) => void takeBackTo(ply)}
               />
             )}
-            {turn !== 'opponent' && replies}
-            {game !== null && (
-              <GameRecord
-                key={game.id}
-                game={game}
-                busy={busy !== null}
-                onGame={update}
-                onTakeBack={(ply) => void takeBackTo(ply)}
-                onSessionFailure={onSessionFailure}
-              />
-            )}
           </div>
         </div>
+        {/* Right of the board: the opponent's replies. */}
+        <div className={styles.sideBox} data-area="right">
+          <div className={styles.sideBoxInner}>{replies}</div>
+        </div>
+        {game !== null && (
+          <div className={styles.underBoard}>
+            <GameRecord
+              key={game.id}
+              game={game}
+              busy={busy !== null}
+              onGame={update}
+              onTakeBack={(ply) => void takeBackTo(ply)}
+              onSessionFailure={onSessionFailure}
+            />
+          </div>
+        )}
       </div>
       {typeof startGames === 'object' && (startGames.recent.length > 0 || startGames.favorites.length > 0) && (
         <>
@@ -746,7 +750,7 @@ function GameStatus({
   const retried = game !== null && turn === 'owner' && game.retriedHere.length > 0
   if (!over && chosen === null && !retried) return null
   return (
-    <section className={styles.panel} aria-labelledby="game-status-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="game-status-title">
       {over && (
         <>
           <h3 id="game-status-title">Game over{game.title ? `: ${game.title}` : ''}</h3>
@@ -856,7 +860,7 @@ function RepliesPanel({
     ? reply.rank === 1 ? 'the most played reply' : `the ${ordinal(reply.rank)} most played reply`
     : `a reply ranked ${ordinal(reply.from)} to ${ordinal(reply.to)} most played, at random`
   return (
-    <section className={styles.panel} aria-labelledby="replies-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="replies-title">
       <div className={styles.repliesHeader}>
         <h3 id="replies-title">Your opponent&rsquo;s replies</h3>
         <button
@@ -1122,46 +1126,50 @@ function LastMoveReview({
   const error = review.label !== 'none' || review.mateEvent !== 'none'
   const detail = verdictDetail(review)
   return (
-    <section className={styles.panel} data-state="feedback" aria-labelledby="last-move-title">
-      <div aria-live="polite">
-        {heading === null
-          ? <h3 id="last-move-title" className={styles.visuallyHidden}>{name}</h3>
-          : <h3 id="last-move-title">{heading}</h3>}
-        {detail !== '' && <p className={styles.result}>{detail}</p>}
-        {!playedBest && (
-          <dl className={styles.referenceMoves}>
-            <div>
-              <dt>Better was</dt>
-              <dd className={styles.move}>{moveText(before, review.bestLineSan[0])}</dd>
-            </div>
-            {error && review.bestLineSan.length > 1 && (
+    <section className={`${styles.panel} ${styles.compact}`} data-state="feedback" aria-labelledby="last-move-title">
+      {/* The buttons come first on screen and the verdict beside them when it fits (owner request,
+          2026-12-10); in the document the verdict comes first, so its heading leads the panel. */}
+      <div className={styles.verdictRow}>
+        <div className={styles.verdict} aria-live="polite">
+          {heading === null
+            ? <h3 id="last-move-title" className={styles.visuallyHidden}>{name}</h3>
+            : <h3 id="last-move-title">{heading}</h3>}
+          {detail !== '' && <p>{detail}</p>}
+          {!playedBest && (
+            <dl className={styles.referenceMoves}>
               <div>
-                <dt>Its line</dt>
-                <dd className={styles.move}>{lineText(before, review.bestLineSan)}</dd>
+                <dt>Better was</dt>
+                <dd className={styles.move}>{moveText(before, review.bestLineSan[0])}</dd>
               </div>
-            )}
-            {error && review.answerLineSan.length > 0 && (
-              <div>
-                <dt>Stockfish&rsquo;s answer to {move.san}</dt>
-                <dd className={styles.move}>{lineTextAt(turnAfterMove(before), review.answerLineSan)}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-      </div>
-      <div className={styles.actions}>
-        <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
-          Take back {move.san}
-        </button>
-        <button
-          className={styles.textButton}
-          type="button"
-          aria-expanded={showChoices}
-          aria-controls={choicesId}
-          onClick={() => onShowChoices(!showChoices)}
-        >
-          Most played and Stockfish&rsquo;s best
-        </button>
+              {error && review.bestLineSan.length > 1 && (
+                <div>
+                  <dt>Its line</dt>
+                  <dd className={styles.move}>{lineText(before, review.bestLineSan)}</dd>
+                </div>
+              )}
+              {error && review.answerLineSan.length > 0 && (
+                <div>
+                  <dt>Stockfish&rsquo;s answer to {move.san}</dt>
+                  <dd className={styles.move}>{lineTextAt(turnAfterMove(before), review.answerLineSan)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+        <div className={styles.actions}>
+          <button
+            className={styles.primaryButton}
+            type="button"
+            aria-expanded={showChoices}
+            aria-controls={choicesId}
+            onClick={() => onShowChoices(!showChoices)}
+          >
+            Most played and Stockfish&rsquo;s best
+          </button>
+          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
+            Take back {move.san}
+          </button>
+        </div>
       </div>
       {showChoices && (
         <div id={choicesId} className={styles.moveChoices}>
@@ -1320,7 +1328,7 @@ function GameRecord({
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="game-record-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="game-record-title">
       <h3 id="game-record-title">The game</h3>
       {game.moves.length === 0 ? <p>No moves yet.</p> : (
         <ol className={styles.gameMoves}>
@@ -1349,30 +1357,29 @@ function GameRecord({
           })}
         </ol>
       )}
-      {game.saved ? (
-        <p className={styles.reason} role="status">
-          {state === 'saved' ? 'Saved. ' : 'This game is saved. '}
-          It stays under Saved games until you delete it.
-        </p>
-      ) : (
-        <div className={styles.saveFields}>
-          <label className={styles.field}>
-            <span>Title (optional)</span>
-            <input type="text" value={title} maxLength={TITLE_MAX_LENGTH} onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <button
-            className={styles.secondaryButton}
-            type="button"
-            disabled={state === 'saving'}
-            onClick={() => void save()}
-          >
-            {state === 'saving' ? 'Saving…' : 'Save this game'}
-          </button>
-          <small>Unless you save it, the game is discarded when you leave this page or go to the starting position.</small>
-          {saveError !== null && <p className={styles.error} role="alert">{saveError}</p>}
-        </div>
-      )}
-      <div className={styles.actions}>
+      {/* Saving and stopping on one row, the note under it (owner request, 2026-12-10). */}
+      <div className={styles.recordFooter}>
+        {game.saved ? (
+          <p className={styles.reason} role="status">
+            {state === 'saved' ? 'Saved. ' : 'This game is saved. '}
+            It stays under Saved games until you delete it.
+          </p>
+        ) : (
+          <>
+            <label className={styles.field}>
+              <span>Title (optional)</span>
+              <input type="text" value={title} maxLength={TITLE_MAX_LENGTH} onChange={(event) => setTitle(event.target.value)} />
+            </label>
+            <button
+              className={styles.secondaryButton}
+              type="button"
+              disabled={state === 'saving'}
+              onClick={() => void save()}
+            >
+              {state === 'saving' ? 'Saving…' : 'Save this game'}
+            </button>
+          </>
+        )}
         {game.phase !== 'finished' && (confirmStop ? (
           <>
             <button className={styles.textButton} type="button" onClick={() => void stop()}>Stop the game</button>
@@ -1382,6 +1389,10 @@ function GameRecord({
           <button className={styles.textButton} type="button" onClick={() => setConfirmStop(true)}>Stop</button>
         ))}
       </div>
+      {!game.saved && (
+        <small className={styles.reason}>Unless you save it, the game is discarded when you leave this page or go to the starting position.</small>
+      )}
+      {saveError !== null && <p className={styles.error} role="alert">{saveError}</p>}
       {stopError !== null && <p className={styles.error} role="alert">{stopError}</p>}
     </section>
   )

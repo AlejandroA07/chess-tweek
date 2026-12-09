@@ -1,4 +1,4 @@
-# Guided Game: a quieter panel, Stockfish's two best moves, and the evaluation bar (Stage 10B Part 3e)
+# Guided Game: a quieter panel, Stockfish's two best moves, the evaluation bar, and the board in the middle (Stage 10B Part 3e)
 
 Builds on Part 3d (`2026-12-09-guided-game-common-replies.md`). Scope: the owner requests of 2026-12-09 after trying Part 3d, under Stage 10B in `docs/planning/03-delivery-plan.md`. Visual rules: the Thinking Practice section of `docs/app-material/DESIGN.md`. No dependency was added.
 
@@ -47,6 +47,20 @@ The owner asked for the evaluation bar beside the board, as in the playthrough a
 - **Tests:**
   - backend: the mapping in `GuidedGamePlayTest`, the round trip and the refusal after checkmate in `GuidedGamePersistenceTest`, the response fields in `GuidedGameControllerTest`, and 38 migrations;
   - frontend: no bar before the first move, the bar's reading after a move, and no bar for a move kept without a score.
+
+## The board in the middle (follow-up, 2026-12-10)
+
+The owner asked to try the board in the middle, with everything around it compact.
+
+- **Layout:** `.playArea` is a three-column grid with named areas: the verdict box on the left, the board, and the replies box on the right, each side box as tall as the board and scrolling inside, and the record under the board. In the document the board comes first, then the left box, the right box, and the record. Below 1100px it is the board with both boxes stacked to its right; below 900px one column.
+- **The verdict panel:** "Most played and Stockfish's best" is now a primary button, first, with "Take back" beside it and the verdict to their right when it fits. The verdict is first in the document and placed after the buttons with CSS `order`; it holds no focusable control, so the tab order is unchanged. Stockfish's two lines are no longer numbered by the list, which repeated the move number.
+- **Compact panels:** `.compact` (status, verdict, replies, record) has less padding and spacing, smaller headings and text, and denser tables. Buttons keep the 44px minimum target from DESIGN.md.
+- **The record:** the title, Save, and Stop share one row (`.recordFooter`), with the note under it. The unused `.saveFields` styles are gone.
+- **Browser check:**
+  - at 1440 and 1280px wide, against the frontend development server, with the API answered by sample data in the test browser;
+  - at 1440px the buttons and the verdict share a row, and the open lists stay shorter than the board;
+  - at 1280px the two buttons wrap;
+  - the record went from 280px to 205px tall.
 
 ## Review of Part 3d (PR #124)
 

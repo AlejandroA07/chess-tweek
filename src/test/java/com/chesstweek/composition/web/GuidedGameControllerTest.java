@@ -33,6 +33,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
+import com.chesstweek.training.OpeningExplorer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -63,9 +64,10 @@ class GuidedGameControllerTest {
     Path directory;
 
     private final ScriptedEngine engine = new ScriptedEngine();
+    private final ScriptedExplorer explorer = new ScriptedExplorer();
 
     @Test
-    void playsAGameThroughReviewKeepAndStockfishsReply() throws Exception {
+    void playsAGameWithEachMoveReviewedAndStockfishsReply() throws Exception {
         try (var application = start()) {
             MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
 
@@ -79,36 +81,36 @@ class GuidedGameControllerTest {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
                     .andExpect(jsonPath("$.rating").value(1700))
-                    .andExpect(jsonPath("$.pending").isEmpty())
+                    // Without a named opponent, the most played reply is played.
+                    .andExpect(jsonPath("$.opponent.kind").value("common_replies"))
+                    .andExpect(jsonPath("$.opponent.from").value(1))
                     .andReturn());
 
+            // A move with an error is kept at once, with its review (owner decision, 2026-12-09).
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.phase").value("review"))
-                    .andExpect(jsonPath("$.pending.moveSan").value("e4"))
-                    .andExpect(jsonPath("$.pending.helpLevel").value("cues"))
-                    .andExpect(jsonPath("$.pending.review.label").value("inaccuracy"))
-                    .andExpect(jsonPath("$.pending.review.bestLineSan[0]").value("d4"))
-                    .andExpect(jsonPath("$.pending.review.answerLineSan[0]").value("e5"))
-                    .andExpect(jsonPath("$.pending.answers.test.notSure").value(true))
-                    // The Game Review's finding comes back with the move under review, for its coach card.
-                    .andExpect(jsonPath("$.finding.label").value("inaccuracy"))
-                    .andExpect(jsonPath("$.finding.bestMoveSan").value("d2d4"));
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
+                    .andExpect(jsonPath("$.moves[0].san").value("e4"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].state").value("kept"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].helpLevel").value("cues"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.label").value("inaccuracy"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.bestLineSan[0]").value("d4"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.answerLineSan[0]").value("e5"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].answers.test.notSure").value(true))
+                    // Each move carries the exact position after it, castling rights and counters included.
+                    .andExpect(jsonPath("$.moves[0].fen").value("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"))
+                    .andExpect(content().string(not(containsString("finding"))));
             assertThat(engine.judged).containsExactly("e2e4");
-            // The finding is not stored: reading the game again does not repeat it.
-            mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
-                    .andExpect(jsonPath("$.phase").value("review"))
-                    .andExpect(jsonPath("$.finding").isEmpty());
 
-            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.phase").value("engine_to_move"));
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
                     .andExpect(jsonPath("$.lastMoveSan").value("c5"))
-                    .andExpect(jsonPath("$.moves[1].byOwner").value(false));
+                    .andExpect(jsonPath("$.moves[1].byOwner").value(false))
+                    .andExpect(jsonPath("$.moves[1].reply").isEmpty());
             assertThat(engine.ratings).containsExactly(1700);
+            // Lichess listed no replies here, so Stockfish replied at the game's rating.
+            assertThat(explorer.tokens).hasSize(1);
             // A repeated reply request is refused rather than played twice.
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null))
                     .andExpect(status().isConflict())
@@ -133,7 +135,7 @@ class GuidedGameControllerTest {
     }
 
     @Test
-    void aMoveWithoutAnErrorIsKeptAtOnceWithoutAFinding() throws Exception {
+    void aMoveWithoutAnErrorIsKeptAtOnceToo() throws Exception {
         try (var application = start()) {
             MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
             long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1500}")).andReturn());
@@ -141,12 +143,133 @@ class GuidedGameControllerTest {
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("engine_to_move"))
-                    .andExpect(jsonPath("$.pending").isEmpty())
-                    .andExpect(jsonPath("$.finding").isEmpty())
                     .andExpect(jsonPath("$.moves[0].attempts[0].state").value("kept"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.label").value("none"));
-            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null))
+        }
+    }
+
+    @Test
+    void playsTheChosenRankOfTheMostPlayedRepliesAndStockfishWhereNoneArePlayed() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"),
+                            "{\"side\":\"black\",\"rating\":1600,\"opponent\":{\"kind\":\"common_replies\",\"from\":2,\"to\":2}}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.opponent.kind").value("common_replies"))
+                    .andExpect(jsonPath("$.opponent.from").value(2))
+                    .andExpect(jsonPath("$.opponent.to").value(2))
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
+                    .andReturn());
+
+            // Listed out of order and with an illegal and an unplayed move: d4 is the second most played.
+            explorer.moves = List.of(move("e2e4", 5000), move("e2e5", 9000), move("g1f3", 0), move("d2d4", 3000), move("c2c4", 800));
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/0"), null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("d4"))
+                    .andExpect(jsonPath("$.moves[0].reply.rank").value(2))
+                    .andExpect(jsonPath("$.moves[0].reply.listed").value(3))
+                    .andExpect(jsonPath("$.moves[0].reply.games").value(3000))
+                    .andExpect(content().string(not(containsString("liu_private_token_123"))));
+            // Lichess is asked with the owner's token for Rapid games rated 1400-1999; Stockfish plays nothing.
+            assertThat(explorer.tokens).containsExactly("liu_private_token_123");
+            assertThat(explorer.speeds).isEqualTo(java.util.Set.of(OpeningExplorer.Speed.RAPID));
+            assertThat(explorer.ratings).isEqualTo(java.util.Set.of(OpeningExplorer.RatingGroup.R1400,
+                    OpeningExplorer.RatingGroup.R1600, OpeningExplorer.RatingGroup.R1800));
+            assertThat(engine.ratings).isEmpty();
+
+            engine.label = MoveJudge.Label.NONE;
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/1"), E4.replace("e2e4", "d7d5")))
+                    .andExpect(status().isOk());
+            // A pause asked by Lichess leaves the game as it was, to ask again.
+            explorer.status = OpeningExplorer.Answer.Status.RATE_LIMITED;
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"), null))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.error").value("lichess_rate_limited"));
+            explorer.status = OpeningExplorer.Answer.Status.UNAVAILABLE;
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"), null))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.error").value("lichess_unavailable"));
+            assertThat(engine.ratings).isEmpty();
+
+            // Where no games at this level reached the position, Stockfish plays at the game's rating.
+            explorer.status = OpeningExplorer.Answer.Status.SUCCESS;
+            explorer.moves = List.of();
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"), null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ply").value(3))
+                    .andExpect(jsonPath("$.moves[2].reply").isEmpty());
+            assertThat(engine.ratings).containsExactly(1600);
+            mvc.perform(write(post(BASE + "/games/" + id + "/save"), "{}")).andExpect(status().isOk());
+            mvc.perform(get(BASE + "/games").cookie(SESSION))
+                    .andExpect(jsonPath("$.games[0].opponent.kind").value("common_replies"))
+                    .andExpect(jsonPath("$.games[0].opponent.from").value(2));
+        }
+    }
+
+    @Test
+    void playsTheRepliesTheOwnerChoosesAndTheSettingsSentWithEachReply() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"),
+                    "{\"side\":\"black\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":1}}")).andReturn());
+
+            // Manual: the owner's chosen reply is played without asking Lichess or Stockfish.
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/0"), "{\"move\":\"d2d4\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("d4"))
+                    .andExpect(jsonPath("$.moves[0].manual").value(true))
+                    .andExpect(jsonPath("$.moves[0].reply").isEmpty());
+            assertThat(explorer.tokens).isEmpty();
+            assertThat(engine.ratings).isEmpty();
+
+            // Auto with the current choices: the 2nd most played.
+            engine.label = MoveJudge.Label.NONE;
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/1"), E4.replace("e2e4", "d7d5"))).andExpect(status().isOk());
+            explorer.moves = List.of(move("c2c4", 900), move("g1f3", 500));
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"),
+                            "{\"opponent\":{\"kind\":\"common_replies\",\"from\":2,\"to\":2},\"rating\":1900}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("Nf3"))
+                    .andExpect(jsonPath("$.moves[2].reply.rank").value(2))
+                    .andExpect(jsonPath("$.opponent.from").value(2))
+                    .andExpect(jsonPath("$.rating").value(1900));
+
+            // Flipping the board: the owner takes White, which is the opponent's to move now, then back.
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/2"), null)).andExpect(status().isConflict());
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ownerSide").value("white"))
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"));
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null))
+                    .andExpect(jsonPath("$.ownerSide").value("black"))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"));
+
+            for (String body : List.of("{\"move\":\"d7d9\"}", "{\"move\":\"d7d5\",\"rating\":1500}",
+                    "{\"opponent\":{\"kind\":\"common_replies\",\"from\":3,\"to\":1},\"rating\":1500}",
+                    "{\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":1}}",
+                    "{\"rating\":1500}")) {
+                mvc.perform(write(post(BASE + "/games/" + id + "/replies/3"), body)).andExpect(status().isBadRequest());
+            }
+            // A stale reply request does not change the opponent or the rating.
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"),
+                            "{\"opponent\":{\"kind\":\"common_replies\",\"from\":7,\"to\":7},\"rating\":2500}"))
                     .andExpect(status().isConflict());
+            mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
+                    .andExpect(jsonPath("$.opponent.from").value(2))
+                    .andExpect(jsonPath("$.rating").value(1900));
+            // An illegal or stale chosen reply changes nothing.
+            mvc.perform(write(post(BASE + "/games/" + id + "/side/3"), null)).andExpect(status().isOk());
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/3"), "{\"move\":\"e1e8\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("illegal_training_move"));
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/2"), "{\"move\":\"c2c4\"}"))
+                    .andExpect(status().isConflict());
+            MockMvc other = mvc(application, sealed -> connected("other-id"));
+            other.perform(write(post(BASE + "/games/" + id + "/replies/3"), "{\"move\":\"c7c5\"}"))
+                    .andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/side/3"), null)).andExpect(status().isNotFound());
+            mvc.perform(post(BASE + "/games/" + id + "/side/3").cookie(SESSION).header("Origin", "https://evil.example"))
+                    .andExpect(status().isForbidden());
         }
     }
 
@@ -234,13 +357,18 @@ class GuidedGameControllerTest {
     }
 
     @Test
-    void retryReturnsToTheSamePositionAndKeepsTheTryRecorded() throws Exception {
+    void takingBackReturnsToThePositionBeforeAndKeepsTheTryRecorded() throws Exception {
         try (var application = start()) {
             MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
             long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1500}")).andReturn());
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4)).andExpect(status().isOk());
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null)).andExpect(status().isOk());
 
-            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/retry"), null))
+            // Stockfish's reply cannot be taken back on its own.
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/1/take-back"), null))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/take-back"), null))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
                     .andExpect(jsonPath("$.ply").value(0))
@@ -248,9 +376,11 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.retriedHere[0].state").value("retried"))
                     // Stockfish's review of the retried move stays hidden while the owner reasons again.
                     .andExpect(jsonPath("$.retriedHere[0].review").isEmpty())
+                    .andExpect(jsonPath("$.moves").isEmpty())
                     .andExpect(content().string(not(containsString("bestLine"))));
-            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null))
-                    .andExpect(status().isConflict());
+            mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/take-back"), null))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("guided_game_stale"));
         }
     }
 
@@ -284,7 +414,7 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.error").value("engine_unavailable"));
             mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
-                    .andExpect(jsonPath("$.pending").isEmpty());
+                    .andExpect(jsonPath("$.ply").value(1));
         }
     }
 
@@ -300,8 +430,7 @@ class GuidedGameControllerTest {
                     .andExpect(status().isNotFound())
                     .andExpect(content().string(not(containsString("e2e4"))));
             other.perform(write(delete(BASE + "/games/" + id), null)).andExpect(status().isNotFound());
-            other.perform(write(post(BASE + "/games/" + id + "/moves/0/retry"), null)).andExpect(status().isNotFound());
-            other.perform(write(post(BASE + "/games/" + id + "/moves/0/keep"), null)).andExpect(status().isNotFound());
+            other.perform(write(post(BASE + "/games/" + id + "/moves/0/take-back"), null)).andExpect(status().isNotFound());
             other.perform(write(post(BASE + "/games/" + id + "/replies/0"), null)).andExpect(status().isNotFound());
             other.perform(write(post(BASE + "/games/" + id + "/stop"), null)).andExpect(status().isNotFound());
             other.perform(write(post(BASE + "/games/" + id + "/save"), "{}")).andExpect(status().isNotFound());
@@ -317,7 +446,15 @@ class GuidedGameControllerTest {
                             .contentType(MediaType.APPLICATION_JSON).content(E4))
                     .andExpect(status().isForbidden());
             for (String body : List.of("{}", "{\"side\":\"white\"}", "{\"side\":\"WHITE\",\"rating\":1500}",
-                    "{\"side\":\"white\",\"rating\":1319}", "{\"side\":\"white\",\"rating\":3191}")) {
+                    "{\"side\":\"white\",\"rating\":1319}", "{\"side\":\"white\",\"rating\":3191}",
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"humans\"}}",
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\"}}",
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":0,\"to\":2}}",
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":3,\"to\":2}}",
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":13}}",
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"stockfish\",\"from\":1,\"to\":1}}",
+                    // Stockfish is no longer an opponent to start against.
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"stockfish\"}}")) {
                 owner.perform(write(post(BASE + "/games"), body)).andExpect(status().isBadRequest());
             }
             for (String body : List.of("{}", E4.replace("\"cues\"", "\"all\""), E4.replace("e2e4", "e2e9"),
@@ -338,7 +475,15 @@ class GuidedGameControllerTest {
             disconnected.perform(get(BASE + "/games")).andExpect(status().isUnauthorized());
             disconnected.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4))
                     .andExpect(status().isUnauthorized());
+            disconnected.perform(write(post(BASE + "/games/" + id + "/replies/0"), null))
+                    .andExpect(status().isUnauthorized());
+            disconnected.perform(write(post(BASE + "/games/" + id + "/moves/0/take-back"), null))
+                    .andExpect(status().isUnauthorized());
+            owner.perform(post(BASE + "/games/" + id + "/moves/0/take-back").cookie(SESSION)
+                            .header("Origin", "https://evil.example"))
+                    .andExpect(status().isForbidden());
             assertThat(engine.judged).isEmpty();
+            assertThat(explorer.tokens).isEmpty();
         }
     }
 
@@ -346,12 +491,12 @@ class GuidedGameControllerTest {
     void everyEngineStatusButReadyIsAnEngineFailure() {
         for (MoveJudge.Status status : MoveJudge.Status.values()) {
             if (status != MoveJudge.Status.READY) {
-                assertThat(GuidedGamePlay.EngineFailure.of(status).name()).isEqualTo(status.name());
+                assertThat(GuidedGamePlay.Failure.of(status).name()).isEqualTo(status.name());
             }
         }
         for (EnginePlayer.Status status : EnginePlayer.Status.values()) {
             if (status != EnginePlayer.Status.READY) {
-                assertThat(GuidedGamePlay.EngineFailure.of(status).name()).isEqualTo(status.name());
+                assertThat(GuidedGamePlay.Failure.of(status).name()).isEqualTo(status.name());
             }
         }
     }
@@ -362,12 +507,13 @@ class GuidedGameControllerTest {
         assertThat(GuidedGames.MAX_RATING).isEqualTo(EnginePlayer.MAX_RATING);
         assertThat(GuidedGames.DEFAULT_RATING).isEqualTo(EnginePlayer.DEFAULT_RATING);
         assertThat(GuidedGames.MAX_LINE_MOVES).isEqualTo(MoveJudge.MAX_LINE_MOVES);
+        assertThat(GuidedGames.MAX_REPLY_RANK).isEqualTo(OpeningExplorer.LISTED_MOVES);
     }
 
     private MockMvc mvc(ConfigurableApplicationContext application, LichessSessionAuthorizer authorizer) {
         GuidedGames games = application.getBean(GuidedGames.class);
         return MockMvcBuilders.standaloneSetup(new GuidedGameController(authorizer, games,
-                new GuidedGamePlay(games, engine, engine, GuidedGameControllerTest::review),
+                new GuidedGamePlay(games, engine, engine, GuidedGameControllerTest::review, explorer, new java.util.Random(1)),
                 new Shortlists(), (account, refs) -> Map.of())).build();
     }
 
@@ -454,6 +600,42 @@ class GuidedGameControllerTest {
                 .web(WebApplicationType.NONE)
                 .run("--chess-tweek.database.path=" + directory.resolve("runtime/chess-tweek.db"),
                         "--logging.level.root=OFF");
+    }
+
+    private static OpeningExplorer.NextMove move(String uci, long games) {
+        return new OpeningExplorer.NextMove(uci, uci, 1700, new OpeningExplorer.Results(games, 0, 0), null);
+    }
+
+    /** Answers the Lichess explorer with {@code moves}, or fails with {@code status}; records each request. */
+    private static final class ScriptedExplorer implements OpeningExplorer {
+
+        final List<String> tokens = new ArrayList<>();
+        java.util.Set<Speed> speeds;
+        java.util.Set<RatingGroup> ratings;
+        List<NextMove> moves = List.of();
+        Answer.Status status = Answer.Status.SUCCESS;
+
+        @Override
+        public Answer masters(String accessToken, ExplorerPosition position) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Answer lichess(String accessToken, ExplorerPosition position, java.util.Set<Speed> speeds,
+                java.util.Set<RatingGroup> ratings) {
+            tokens.add(accessToken);
+            this.speeds = speeds;
+            this.ratings = ratings;
+            if (status != Answer.Status.SUCCESS) {
+                return Answer.failed(status, null);
+            }
+            return Answer.success(new Statistics(null, new Results(1, 0, 0), moves, List.of(), Instant.EPOCH, false));
+        }
+
+        @Override
+        public GameAnswer mastersGame(String accessToken, String gameId) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     /**

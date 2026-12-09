@@ -54,10 +54,11 @@ public class GuidedGameService implements GuidedGames {
 
     @Override
     @Transactional
-    public Game start(String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves) {
+    public Game start(
+            String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves, Opponent opponent) {
         requireAccount(accountId);
-        if (ownerSide == null || rating < MIN_RATING || rating > MAX_RATING) {
-            throw new IllegalArgumentException("Side or rating is invalid");
+        if (ownerSide == null || rating < MIN_RATING || rating > MAX_RATING || opponent == null) {
+            throw new IllegalArgumentException("Side, rating, or opponent is invalid");
         }
         List<String> opening = openingMoves == null ? List.of() : openingMoves;
         ExplorerPosition start = ExplorerPosition.parse(startFen == null ? START_FEN : startFen)
@@ -68,7 +69,7 @@ public class GuidedGameService implements GuidedGames {
         }
         boolean ownerToMove = line.end().whiteToMove() == (ownerSide == Side.WHITE);
         Phase phase = ownerToMove ? Phase.OWNER_TO_MOVE : Phase.ENGINE_TO_MOVE;
-        long id = store.start(accountId, ownerSide, rating, phase, start.fen(),
+        long id = store.start(accountId, ownerSide, rating, opponent, phase, start.fen(),
                 line.steps().stream().map(ExplorerLine.Step::uci).toList(), now());
         return game(accountId, id).orElseThrow();
     }
@@ -111,37 +112,14 @@ public class GuidedGameService implements GuidedGames {
         if (attempts >= MAX_ATTEMPTS || !validReview(review, position, played.end())) {
             return Outcome.INVALID;
         }
-        // A move Stockfish finds no error in is kept at once; only an error waits for Keep or Retry.
-        boolean clean = review.label().equals("none") && review.mateEvent().equals("none");
-        if (!store.movePhase(accountId, gameId, ply, Phase.OWNER_TO_MOVE,
-                clean ? Phase.ENGINE_TO_MOVE : Phase.REVIEW)) {
+        // Every move is kept at once; Stockfish's review is shown beside the board (owner decision, 2026-12-09).
+        if (!store.movePhase(accountId, gameId, ply, Phase.OWNER_TO_MOVE, Phase.ENGINE_TO_MOVE)) {
             return Outcome.STALE;
         }
         Map<Step, Answer> answers = new EnumMap<>(Step.class);
         response.answers().forEach((step, answer) -> answers.put(step, new Answer(
                 answer.text() == null ? "" : answer.text().strip(), answer.notSure())));
-        store.insertAttempt(gameId, ply, (int) attempts, move,
-                clean ? AttemptState.KEPT : AttemptState.PENDING, helpLevel, review, answers, now());
-        if (clean) {
-            store.insertMove(gameId, ply, move, true);
-            finishIfOver(row, store.moves(gameId));
-        }
-        return Outcome.DONE;
-    }
-
-    @Override
-    @Transactional
-    public Outcome keep(String accountId, long gameId, int ply) {
-        requireAccount(accountId);
-        GameRow row = store.game(accountId, gameId).orElse(null);
-        if (row == null) {
-            return Outcome.NOT_FOUND;
-        }
-        if (!store.movePhase(accountId, gameId, ply, Phase.REVIEW, Phase.ENGINE_TO_MOVE)) {
-            return Outcome.STALE;
-        }
-        String move = store.resolvePending(gameId, ply, AttemptState.KEPT)
-                .orElseThrow(() -> new IllegalStateException("A game under review has a pending move"));
+        store.insertAttempt(gameId, ply, (int) attempts, move, AttemptState.KEPT, helpLevel, review, answers, now());
         store.insertMove(gameId, ply, move, true);
         finishIfOver(row, store.moves(gameId));
         return Outcome.DONE;
@@ -149,22 +127,63 @@ public class GuidedGameService implements GuidedGames {
 
     @Override
     @Transactional
-    public Outcome retry(String accountId, long gameId, int ply) {
+    public Outcome takeBack(String accountId, long gameId, int ply) {
         requireAccount(accountId);
-        if (store.game(accountId, gameId).isEmpty()) {
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
             return Outcome.NOT_FOUND;
         }
-        if (!store.movePhase(accountId, gameId, ply, Phase.REVIEW, Phase.OWNER_TO_MOVE)) {
+        List<MoveRow> moves = store.moves(gameId);
+        if (ply >= moves.size()) {
             return Outcome.STALE;
         }
-        store.resolvePending(gameId, ply, AttemptState.RETRIED)
-                .orElseThrow(() -> new IllegalStateException("A game under review has a pending move"));
-        return Outcome.DONE;
+        if (ply < row.openingPlies() || !moves.get(ply).byOwner()) {
+            return Outcome.INVALID;
+        }
+        return store.takeBack(accountId, gameId, ply, row.phase(), moves.size()) ? Outcome.DONE : Outcome.STALE;
     }
 
     @Override
     @Transactional
-    public Outcome reply(String accountId, long gameId, int ply, String move) {
+    public Outcome chooseReply(String accountId, long gameId, int ply, String move) {
+        return playReply(accountId, gameId, ply, move, null, true);
+    }
+
+    @Override
+    @Transactional
+    public Outcome switchSide(String accountId, long gameId, int ply) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        List<MoveRow> moves = store.moves(gameId);
+        if (row.phase() == Phase.FINISHED || moves.size() != ply) {
+            return Outcome.STALE;
+        }
+        Side side = row.ownerSide() == Side.WHITE ? Side.BLACK : Side.WHITE;
+        boolean ownerToMove = replay(row, moves).end().whiteToMove() == (side == Side.WHITE);
+        return store.switchSide(accountId, gameId, ply, side, ownerToMove ? Phase.OWNER_TO_MOVE : Phase.ENGINE_TO_MOVE)
+                ? Outcome.DONE : Outcome.STALE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome setOpponent(String accountId, long gameId, Opponent opponent, int rating) {
+        requireAccount(accountId);
+        if (opponent == null || rating < MIN_RATING || rating > MAX_RATING) {
+            return Outcome.INVALID;
+        }
+        return store.setOpponent(accountId, gameId, opponent, rating) ? Outcome.DONE : Outcome.NOT_FOUND;
+    }
+
+    @Override
+    @Transactional
+    public Outcome reply(String accountId, long gameId, int ply, String move, ReplyChoice choice) {
+        return playReply(accountId, gameId, ply, move, choice, false);
+    }
+
+    private Outcome playReply(String accountId, long gameId, int ply, String move, ReplyChoice choice, boolean manual) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
         if (row == null) {
@@ -174,6 +193,10 @@ public class GuidedGameService implements GuidedGames {
         if (row.phase() != Phase.ENGINE_TO_MOVE || moves.size() != ply) {
             return Outcome.STALE;
         }
+        // Only a game against common replies plays one; Stockfish can play in either game.
+        if (choice != null && row.opponent().kind() != Opponent.Kind.COMMON_REPLIES) {
+            return Outcome.INVALID;
+        }
         ExplorerLine played = move == null ? null
                 : ExplorerLine.play(replay(row, moves).end(), List.of(move)).orElse(null);
         if (played == null) {
@@ -182,7 +205,7 @@ public class GuidedGameService implements GuidedGames {
         if (!store.movePhase(accountId, gameId, ply, Phase.ENGINE_TO_MOVE, Phase.OWNER_TO_MOVE)) {
             return Outcome.STALE;
         }
-        store.insertMove(gameId, ply, played.steps().getFirst().uci(), false);
+        store.insertMove(gameId, ply, played.steps().getFirst().uci(), false, choice, manual);
         finishIfOver(row, store.moves(gameId));
         return Outcome.DONE;
     }
@@ -269,27 +292,26 @@ public class GuidedGameService implements GuidedGames {
             MoveRow move = moves.get(index);
             ExplorerPosition before = index == 0 ? line.start() : line.steps().get(index - 1).position();
             List<Attempt> at = move.byOwner() ? attemptsAt(attempts, move.ply(), before) : List.of();
-            played.add(new Move(move.ply(), move.move(), line.steps().get(index).san(), move.byOwner(), at));
+            ExplorerLine.Step step = line.steps().get(index);
+            played.add(new Move(move.ply(), move.move(), step.san(), move.byOwner(), at, move.reply(), move.manual(),
+                    step.position().fen()));
         }
         int ply = moves.size();
-        List<Attempt> here = row.phase() == Phase.OWNER_TO_MOVE || row.phase() == Phase.REVIEW
-                ? attemptsAt(attempts, ply, line.end())
-                : List.of();
-        Attempt pending = here.stream().filter(attempt -> attempt.state() == AttemptState.PENDING)
-                .findFirst().orElse(null);
         // While the owner reasons again, a retried attempt shows its move and answers but not
         // Stockfish's review, which names the better move.
-        boolean reasoning = row.phase() == Phase.OWNER_TO_MOVE;
-        List<Attempt> retried = here.stream()
-                .filter(attempt -> attempt.state() == AttemptState.RETRIED)
-                .map(attempt -> reasoning ? withoutReview(attempt) : attempt)
-                .toList();
+        List<Attempt> retried = row.phase() == Phase.OWNER_TO_MOVE
+                ? attemptsAt(attempts, ply, line.end()).stream()
+                        .filter(attempt -> attempt.state() == AttemptState.RETRIED)
+                        .map(GuidedGameService::withoutReview)
+                        .toList()
+                : List.of();
         ExplorerPosition previous = ply == 0 ? null : ply == 1 ? line.start() : line.steps().get(ply - 2).position();
         ExplorerLine.Step last = ply == 0 ? null : line.steps().getLast();
         return new Game(
                 row.id(),
                 row.ownerSide(),
                 row.rating(),
+                row.opponent(),
                 row.saved(),
                 row.title(),
                 row.phase(),
@@ -304,7 +326,6 @@ public class GuidedGameService implements GuidedGames {
                 ply,
                 List.copyOf(played),
                 retried,
-                pending,
                 row.startedAt());
     }
 

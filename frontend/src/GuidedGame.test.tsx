@@ -14,8 +14,32 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
 const AFTER_NF3 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2'
+const COMMON_1 = '{"kind":"common_replies","from":1,"to":1}'
 
 type Handler = (method: string, url: string, body: unknown) => Response | undefined
+
+/** After 1. e4 by the owner, with Stockfish's review. */
+function afterOwnerE4(overrides: object = {}) {
+  return game({ phase: 'engine_to_move', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4', lastMoveSan: 'e4',
+    moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')])], ...overrides })
+}
+
+/** After 1. e4 e5, the owner to move. */
+function afterE5(overrides: object = {}, reply: unknown = { rank: 2, listed: 3, games: 2000 }) {
+  return game({ fen: AFTER_E5, ply: 2, previousFen: AFTER_E4, lastMove: 'e7e5', lastMoveSan: 'e5',
+    opponent: { kind: 'common_replies', from: 1, to: 1 },
+    moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), move(1, 'e7e5', 'e5', false, [], reply)], ...overrides })
+}
+
+function play(from: string, piece: string, to: string) {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${from}, ${piece}`) }))
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${to},`) }))
+}
+
+/** The board is ready once the rating range has loaded. */
+async function ready() {
+  await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Stockfish rating where no games are left' })).toHaveValue(1500))
+}
 
 describe('GuidedGame', () => {
   beforeEach(() => {
@@ -34,51 +58,177 @@ describe('GuidedGame', () => {
     expect(thinkingRoute('#/training/thinking/game/x')).toBeNull()
   })
 
-  it('lists the last analyzed games and favorites, opens one before the first mistake, and starts anywhere', async () => {
-    const reviewed = vi.mocked(requestReview).mockResolvedValue(review())
-    const requests = stub((method, url) => {
-      if (method === 'POST' && url === GAMES) {
-        return json(game({ openingPlies: 2, ply: 2, fen: AFTER_E5, previousFen: AFTER_E4, lastMove: 'e7e5', lastMoveSan: 'e5',
-          moves: [move(0, 'e2e4', 'e4', false, []), move(1, 'e7e5', 'e5', false, [])] }), 201)
-      }
-      if (method === 'PUT' || method === 'DELETE') return new Response(null, { status: 204 })
-      return undefined
-    }, [], { recent: [start(card('game0001', 'Rival'), true), start(card('game0002', 'Other'), false)],
+  it('opens on a board ready to play, with the choices beside it and the owner’s games under it', async () => {
+    stub(() => undefined, [saved()], { recent: [start(card('game0001', 'Rival'), true), start(card('game0002', 'Other'), false)],
       favorites: [start(card('game0001', 'Rival'), true)] })
     renderGame()
 
-    const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
-    const favorites = screen.getByRole('region', { name: 'Favorites' })
-    expect(screen.getByLabelText('One of your games')).toBeChecked()
+    await ready()
+    expect(screen.getByText('Play your first move on the board to start.')).toBeInTheDocument()
+    // No turn panel and no checklist beside the board (owner request, 2026-12-09).
+    expect(screen.queryByRole('heading', { name: 'Your move' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Before you move')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Starting position' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Flip board' })).toBeInTheDocument()
+    // The page title names the mode; a hidden second-level heading keeps the headings in order.
+    expect(screen.getByRole('heading', { level: 2, name: 'The board' })).toHaveClass(/visuallyHidden/)
+    // The two buttons take the place of Draw arrow beside the board's step buttons.
+    expect(screen.queryByRole('button', { name: 'Draw arrow' })).not.toBeInTheDocument()
+    // No start screen: no choice of where to start, of the opponent, or of a side.
+    expect(screen.queryByText('Start from')).not.toBeInTheDocument()
+    expect(screen.queryByText('Your opponent', { selector: 'legend' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Black')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Start game/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('Rank')).toHaveValue('1')
+    // The replies list stays hidden on the owner's turn: it would give the answer away.
+    expect(screen.getByText('The most played replies show on your opponent’s turn.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const recent = screen.getByRole('region', { name: 'Your last 10 analyzed games' })
+    expect(within(recent).getAllByRole('listitem')).toHaveLength(2)
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
-    expect(within(favorites).getAllByRole('button', { name: 'Win against Rival (1480)' })).toHaveLength(1)
-    // The side is the owner's own colour in the game, so it is not asked.
-    expect(screen.queryByLabelText('White')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
+    expect(screen.getByText('White against Stockfish 1700; 12 moves, in progress; 1 inaccuracies, 0 mistakes, 0 blunders; 1 retry'))
+      .toBeInTheDocument()
+    expect(window.localStorage.length).toBe(0)
+  })
 
-    // Starring from the recent list adds the game to Favorites at once.
-    fireEvent.click(within(recent).getByRole('button', { name: 'Favorite: game against Other' }))
-    expect(within(recent).getByRole('button', { name: 'Favorite: game against Other' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(favorites).getByRole('button', { name: 'Win against Other (1480)' })).toBeInTheDocument()
-    await waitFor(() => expect(requests).toContain('PUT /api/games/lichess/game0002/favorite'))
+  it('starts the game with the first move, judges it at once, and the opponent replies (Auto)', async () => {
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
+      if (url === `${GAMES}/1/replies/1`) return json(afterE5())
+      return undefined
+    })
+    renderGame()
+    await ready()
 
-    // A chosen game opens just before the owner's first mistake, 3. Bc4 (ply 5).
+    play('e2', 'white pawn', 'e4')
+
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"opponent":${COMMON_1},"rating":1500}`))
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
+      `POST ${GAMES} {"side":"white","rating":1500,"opponent":${COMMON_1}}`,
+      `POST ${GAMES}/1/moves/0 {"helpLevel":"cues","answers":{"read":{"text":"","notSure":true},"choose":{"text":"","notSure":true},"test":{"text":"","notSure":true},"verify":{"text":"","notSure":true}},"move":"e2e4"}`,
+      `POST ${GAMES}/1/replies/1 {"opponent":${COMMON_1},"rating":1500}`,
+    ])
+    expect(await screen.findByRole('heading', { name: 'Your last move: 1. e4' })).toBeInTheDocument()
+    expect(screen.getByText('e4 is an inaccuracy: your expected score fell by 8.0 percentage points.')).toBeInTheDocument()
+    expect(screen.getByText('1. d4')).toBeInTheDocument()
+    // No coach card: no "Why?", threat, or training advice (owner request, 2026-12-09).
+    expect(screen.queryByRole('region', { name: 'Coach' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Why?')).not.toBeInTheDocument()
+    // After the reply: the list it came from, with the reply marked, and the record says how it was chosen.
+    const replies = await screen.findByRole('table', { name: /Before your opponent’s 1… e5/ })
+    expect(within(replies).getAllByRole('row').map((row) => row.textContent)).toEqual([
+      'RankMoveGamesShare', '1e5 played2,00063%', '2c590028%', '3e63009%',
+    ])
+    expect(screen.getByText('2nd most played of 3, 2,000 games')).toBeInTheDocument()
+    // Lichess is asked about the exact positions the server sent, castling rights included: a
+    // position rebuilt without them is a different one to Lichess, with no games.
+    const lookup = (fen: string) => `GET /api/explorer/lichess?${new URLSearchParams({ fen, speeds: 'rapid', ratings: '1400,1600,1800' })}`
+    expect(requests).toContain(lookup(AFTER_E4))
+    expect(requests).toContain(lookup(START))
+    expect(requests.filter((request) => request.startsWith('GET /api/explorer/lichess') && request.includes('+-+-+'))).toEqual([])
+    // What players played before the owner's own move is shown with its review.
+    expect(await screen.findByRole('table', { name: /Before your 1\. e4/ })).toBeInTheDocument()
+  })
+
+  it('in Manual, the owner chooses the opponent’s reply from the Lichess list', async () => {
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
+      if (url === `${GAMES}/1/replies/1`) {
+        return json(afterE5({}, null))
+      }
+      return undefined
+    })
+    renderGame()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Manual' }))
+    expect(screen.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
+    play('e2', 'white pawn', 'e4')
+
+    // The opponent waits: the most played replies are listed to choose from.
+    const list = await screen.findByRole('table', { name: /Most played here/ })
+    expect(requests.some((request) => request.startsWith(`POST ${GAMES}/1/replies/1`))).toBe(false)
+    expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual(['Play e5', 'Play c5', 'Play e6'])
+    fireEvent.click(within(list).getByRole('button', { name: 'Play c5' }))
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"move":"c7c5"}`))
+  })
+
+  it('flipping the board before a game hands White to the opponent, who moves first in Auto', async () => {
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) {
+        return json(game({ ownerSide: 'black', phase: 'engine_to_move', opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
+      }
+      if (url === `${GAMES}/1/replies/0`) {
+        return json(game({ ownerSide: 'black', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4', lastMoveSan: 'e4',
+          opponent: { kind: 'common_replies', from: 1, to: 1 }, moves: [move(0, 'e2e4', 'e4', false, [], { rank: 1, listed: 3, games: 2000 })] }))
+      }
+      return undefined
+    })
+    renderGame()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/0 {"opponent":${COMMON_1},"rating":1500}`))
+    expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1500,"opponent":${COMMON_1}}`)
+    expect(await screen.findByText('Your move: play it on the board.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Guided Game: you play black/)).toBeInTheDocument()
+  })
+
+  it('flipping the board during a game switches sides', async () => {
+    const requests = stub((method, url) => {
+      if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))
+      if (url === `${GAMES}/4/side/2`) return json(afterE5({ id: 4, saved: true, ownerSide: 'black', phase: 'engine_to_move' }))
+      if (url === `${GAMES}/4/replies/2`) return json({ error: 'engine_busy' }, 503)
+      return undefined
+    })
+    renderGame(4)
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/4/side/2`))
+    // In Auto, the opponent, now White, replies at once; a busy Stockfish can be asked again.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
+    expect(screen.getByRole('button', { name: 'Ask again' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Guided Game: you play black/)).toBeInTheDocument()
+  })
+
+  it('opens one of the owner’s games under the board just before the first mistake, and plays on from there', async () => {
+    const reviewed = vi.mocked(requestReview).mockResolvedValue(review())
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) {
+        return json(game({ openingPlies: 4, ply: 4, fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+          opponent: { kind: 'common_replies', from: 1, to: 1 },
+          moves: [move(0, 'e2e4', 'e4', false, []), move(1, 'e7e5', 'e5', false, []), move(2, 'g1f3', 'Nf3', false, []), move(3, 'b8c6', 'Nc6', false, [])] }), 201)
+      }
+      if (url === `${GAMES}/1/moves/4`) return json({ error: 'engine_busy' }, 503)
+      if (method === 'PUT') return new Response(null, { status: 204 })
+      return undefined
+    }, [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
+    renderGame()
+    await ready()
+
+    const recent = screen.getByRole('region', { name: 'Your last 10 analyzed games' })
+    fireEvent.click(within(recent).getByRole('button', { name: 'Favorite: game against Rival' }))
+    await waitFor(() => expect(requests).toContain('PUT /api/games/lichess/game0001/favorite'))
     fireEvent.click(within(recent).getByRole('button', { name: 'Win against Rival (1480)' }))
     expect(await screen.findByText(/After 2… Nc6\. Just before your first mistake, 3\. Bc4 \(mistake\)\./)).toBeInTheDocument()
     expect(reviewed).toHaveBeenCalledWith({ ...card('game0001', 'Rival') }, null, expect.anything())
-    // Back with the arrows and the keys, to any move.
     fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
-    expect(screen.getByText('After 2. Nf3.')).toBeInTheDocument()
-    fireEvent.keyDown(screen.getByLabelText(/^Board navigation/), { key: 'ArrowLeft' })
-    expect(screen.getByText('After 1… e5.')).toBeInTheDocument()
-    fireEvent.keyDown(screen.getByLabelText(/^Board navigation/), { key: 'Home' })
-    expect(screen.getByText('The starting position.')).toBeInTheDocument()
+    expect(screen.getByText(/After 2\. Nf3\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Start from this position' }))
+
+    play('f1', 'white bishop', 'b5')
     await waitFor(() => expect(requests).toContain(
-      `POST ${GAMES} {"rating":1500,"game":{"source":"lichess","id":"game0001"},"ply":2}`))
-    expect(await screen.findByText('Black played in your game')).toBeInTheDocument()
-    expect(screen.getAllByText('from your game')).toHaveLength(2)
+      `POST ${GAMES} {"rating":1500,"game":{"source":"lichess","id":"game0001"},"ply":4,"opponent":${COMMON_1}}`))
+    // The move could not be judged: it is taken back off the board, and the game waits for it.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
+    expect(screen.getByRole('button', { name: /^f1, white bishop/ })).toBeInTheDocument()
+    expect(screen.getAllByText('from your game')).toHaveLength(4)
   })
 
   it('counts a missed mate as the first mistake, and undoes a star that cannot be saved', async () => {
@@ -96,265 +246,128 @@ describe('GuidedGame', () => {
     fireEvent.click(star)
     expect(await screen.findByRole('alert')).toHaveTextContent('You already keep the most favorite games allowed (200)')
     expect(star).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByText('No favorites yet. Star a game here or under Games to keep it here.')).toBeInTheDocument()
 
     fireEvent.click(within(recent).getByRole('button', { name: 'Win against Rival (1480)' }))
     expect(await screen.findByText(/After 1… e5\. Just before your first mistake, 2\. Nf3 \(missed mate\)\./)).toBeInTheDocument()
+    // Starting position goes back to a new game from the start.
+    fireEvent.click(screen.getByRole('button', { name: 'Starting position' }))
+    expect(screen.getByText('Play your first move on the board to start.')).toBeInTheDocument()
+    expect(within(recent).getByRole('button', { name: 'Win against Rival (1480)' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('starts from the standard position instead, and says when there are no games yet', async () => {
-    vi.mocked(requestReview).mockResolvedValue(review())
-    stub((method, url) => method === 'POST' && url === GAMES ? json({ error: 'game_not_found' }, 404) : undefined,
-      [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
-    const first = renderGame()
-    expect(await screen.findByText('No favorites yet. Star a game here or under Games to keep it here.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Win against Rival (1480)' }))
-    const startHere = await screen.findByRole('button', { name: 'Start from this position' })
-    await waitFor(() => expect(startHere).toBeEnabled())
-    fireEvent.click(startHere)
-    expect(await screen.findByRole('alert')).toHaveTextContent('A game cannot start there')
-    fireEvent.click(screen.getByLabelText('The standard starting position'))
-    expect(screen.getByLabelText('White')).toBeChecked()
-    expect(screen.queryByRole('region', { name: 'Favorites' })).not.toBeInTheDocument()
-    first.unmount()
-
-    vi.unstubAllGlobals()
-    stub(() => undefined)
-    renderGame()
-    expect(await screen.findByText(/No games to start from yet/)).toBeInTheDocument()
-    expect(screen.getByLabelText('One of your games')).toBeDisabled()
-    expect(screen.getByLabelText('The standard starting position')).toBeChecked()
-  })
-
-  it('starts a game with the chosen side and a checked rating, and lists saved games', async () => {
-    const requests = stub((method, url) => method === 'POST' && url === GAMES ? json(game(), 201) : undefined, [saved()])
-    renderGame()
-
-    // The page title names the mode; the page itself has no introduction.
-    expect(await screen.findByRole('link', { name: 'Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
-    expect(screen.queryByText('Thinking Practice')).not.toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
-    expect(screen.getByText('White against 1700; 12 moves, in progress; 1 inaccuracies, 0 mistakes, 0 blunders; 1 retry'))
-      .toBeInTheDocument()
-    const rating = screen.getByLabelText('Stockfish rating')
-    expect(rating).toHaveValue(1500)
-    fireEvent.change(rating, { target: { value: '1000' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a rating from 1320 to 3190.')
-    expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled()
-    fireEvent.change(rating, { target: { value: '1650' } })
-    fireEvent.click(screen.getByLabelText('Black'))
-    fireEvent.click(screen.getByRole('button', { name: 'Start game' }))
-
-    await waitFor(() => expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1650}`))
-  })
-
-  it('offers 1500 and White again for every new game', async () => {
-    stub(() => undefined)
-    renderGame()
-
-    await waitFor(() => expect(screen.getByLabelText('Stockfish rating')).toHaveValue(1500))
-    expect(screen.getByLabelText('White')).toBeChecked()
-    expect(window.localStorage.length).toBe(0)
-  })
-
-  it('plays a move with the checklist, explains an error, and goes on after Keep', async () => {
-    let state = game()
+  it('plays a random reply within a range of ranks and asks again after a Lichess pause', async () => {
+    let paused = true
     const requests = stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(state, 201)
-      if (url === `${GAMES}/1/moves/0`) {
-        state = game({ phase: 'review', pending: attempt('pending'), finding: finding() })
-        return json(state)
-      }
-      if (url === `${GAMES}/1/moves/0/keep`) {
-        state = game({ phase: 'engine_to_move', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4',
-          lastMoveSan: 'e4', moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')])] })
-        return json(state)
-      }
+      if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 2, to: 4 } }), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
       if (url === `${GAMES}/1/replies/1`) {
-        state = game({ fen: AFTER_E5, ply: 2, previousFen: AFTER_E4, lastMove: 'e7e5', lastMoveSan: 'e5',
-          moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), move(1, 'e7e5', 'e5', false, [])] })
-        return json(state)
+        if (paused) return json({ error: 'lichess_rate_limited' }, 503)
+        return json(afterE5({ opponent: { kind: 'common_replies', from: 2, to: 4 } }, { rank: 2, listed: 5, games: 1200 }))
       }
       return undefined
     })
     renderGame()
+    await ready()
+    fireEvent.click(screen.getByLabelText('At random between'))
+    expect(screen.getByLabelText('Rank')).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '3' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('The first rank cannot come after the last.')
+    expect(screen.getByRole('button', { name: /^e2, white pawn/ })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '4' } })
+    play('e2', 'white pawn', 'e4')
 
-    await clickStart()
-    expect(await screen.findByRole('heading', { name: 'Your move' })).toBeInTheDocument()
-    expect(screen.getByText('Starting position')).toBeInTheDocument()
-    // Before the first move there is no opponent move, so the Read item asks about the start.
-    expect(screen.getByText('This is the starting position: what does each side want first?')).toBeInTheDocument()
-    expect(screen.queryByText('What changed?')).not.toBeInTheDocument()
-    // Nothing is written: no reasoning field, no step-by-step questions.
-    expect(screen.queryByLabelText('Your reasoning')).not.toBeInTheDocument()
-    expect(screen.getByText('Unless you save it, the game is discarded when you leave this page.')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Read:/ }))
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Verify:/ }))
-    // The move is played as soon as it is made on the board.
-    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
-    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
-
-    expect(await screen.findByRole('heading', { name: 'Stockfish’s review' })).toBeInTheDocument()
-    const commit = requests.find((request) => request.startsWith(`POST ${GAMES}/1/moves/0 `))!
-    expect(JSON.parse(commit.slice(commit.indexOf('{')))).toEqual({
-      helpLevel: 'cues',
-      answers: {
-        read: { text: 'Checked' },
-        choose: { text: '', notSure: true },
-        test: { text: '', notSure: true },
-        verify: { text: 'Checked' },
-      },
-      move: 'e2e4',
-    })
-    expect(screen.getByText('e4 is an inaccuracy: your expected score fell by 8.0 percentage points.'))
-      .toBeInTheDocument()
-    expect(screen.getByText('1. d4')).toBeInTheDocument()
-    expect(screen.getByText('1. d4 d5')).toBeInTheDocument()
-    expect(screen.getByText('1... e5 2. Nf3')).toBeInTheDocument()
-    expect(screen.getByText('Before this move, you ticked Read.')).toBeInTheDocument()
-    // The board opens on Stockfish's reply e5, not at the end of its line (Nf3 is not played yet).
-    expect(screen.getByRole('button', { name: 'e5, black pawn' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'g1, white knight' })).toBeInTheDocument()
-    // The Game Review's coach card says why.
-    const coach = screen.getByRole('region', { name: 'Coach' })
-    expect(within(coach).getByText(/1\. e4 lowered your expected score/)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Your move on the board, showing Stockfish's reply first/)).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('Stockfish’s better move and its line'))
-    expect(screen.getByLabelText(/Stockfish's preferred line on the board/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Keep my move' }))
-    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1`))
-    expect(await screen.findByRole('heading', { name: 'Your move' })).toBeInTheDocument()
-    // From the second move on, Read asks about the opponent's move, and the checklist starts empty.
-    expect(screen.getByText('What changed?')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /^Read:/ })).not.toBeChecked()
-    expect(requests.filter((request) => request === `POST ${GAMES}/1/replies/1`)).toHaveLength(1)
-    expect(screen.getByText('1... e5')).toBeInTheDocument()
-    expect(screen.getByText(/1\. e4/, { selector: 'span' })).toBeInTheDocument()
-    expect(screen.getByText('Your last move')).toBeInTheDocument()
+    const range = '{"kind":"common_replies","from":2,"to":4}'
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"opponent":${range},"rating":1500}`))
+    expect(await screen.findByText(/Lichess asked for a short pause/)).toBeInTheDocument()
+    paused = false
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    expect(await screen.findByText('2nd most played of 5, 1,200 games')).toBeInTheDocument()
   })
 
-  it('goes straight on to Stockfish after a move without an error', async () => {
-    const clean = { ...attempt('kept'), review: { ...attempt('kept').review, label: 'none', lossPercentagePoints: 0 } }
-    const requests = stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(game(), 201)
-      if (url === `${GAMES}/1/moves/0`) {
-        return json(game({ phase: 'engine_to_move', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4',
-          lastMoveSan: 'e4', moves: [move(0, 'e2e4', 'e4', true, [clean])] }))
-      }
-      if (url === `${GAMES}/1/replies/1`) {
-        return json(game({ fen: AFTER_E5, ply: 2, previousFen: AFTER_E4, lastMove: 'e7e5', lastMoveSan: 'e5',
-          moves: [move(0, 'e2e4', 'e4', true, [clean]), move(1, 'e7e5', 'e5', false, [])] }))
-      }
-      return undefined
-    })
-    renderGame()
-
-    await clickStart()
-    await screen.findByRole('heading', { name: 'Your move' })
-    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
-    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
-
-    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1`))
-    expect(await screen.findByText('1... e5', { selector: 'dd' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Stockfish’s review' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Keep my move' })).not.toBeInTheDocument()
-    expect(screen.getByText('no error', { exact: false, selector: 'dd' })).toBeInTheDocument()
-  })
-
-  it('keeps the checklist and takes the move back when it cannot be checked', async () => {
-    stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(game(), 201)
-      if (url === `${GAMES}/1/moves/0`) return json({ error: 'engine_busy' }, 503)
-      return undefined
-    })
-    renderGame()
-
-    await clickStart()
-    await screen.findByRole('heading', { name: 'Your move' })
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Test:/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'e2, white pawn' }))
-    fireEvent.click(screen.getByRole('button', { name: 'e4, empty' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
-    expect(screen.getByRole('checkbox', { name: /^Test:/ })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'e2, white pawn' })).toBeInTheDocument()
-  })
-
-  it('hides the review of a retried move until the next move is committed', async () => {
+  it('takes back a move, from its review or the record, and hides that review until the next move', async () => {
     const retried = { ...attempt('retried'), review: null }
-    stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(game({ phase: 'review', pending: attempt('pending') }), 201)
-      if (url === `${GAMES}/1/moves/0/retry`) return json(game({ retriedHere: [retried] }))
+    const requests = stub((method, url) => {
+      if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))
+      if (url === `${GAMES}/4/moves/0/take-back`) return json(game({ id: 4, saved: true, retriedHere: [retried], opponent: { kind: 'common_replies', from: 1, to: 1 } }))
       return undefined
     })
-    renderGame()
+    renderGame(4)
 
-    await clickStart()
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry from before it' }))
+    expect(await screen.findByRole('heading', { name: 'Your last move: 1. e4' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Take back 1. e4 and play again from before it' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Take back 1… e5/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Take back e4' }))
 
-    expect(await screen.findByText(/You are trying this move again\. Before, you played/)).toBeInTheDocument()
-    expect(screen.getByText(/review of it appears again after your next move here/)).toBeInTheDocument()
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/4/moves/0/take-back`))
+    expect(await screen.findByText(/You took back a move here\. Before, you played/)).toBeInTheDocument()
     expect(screen.queryByText(/inaccuracy/)).not.toBeInTheDocument()
     expect(screen.queryByText('1. d4 d5')).not.toBeInTheDocument()
   })
 
-  it('keeps the position when Stockfish is busy and asks again on request', async () => {
-    let busy = true
+  it('asks for the opponent’s reply again after a move is taken back and played again', async () => {
+    const afterNf3 = afterE5({ id: 4, saved: true, phase: 'engine_to_move', fen: AFTER_NF3, ply: 3, previousFen: AFTER_E5,
+      lastMove: 'g1f3', lastMoveSan: 'Nf3', moves: [...afterE5().moves, move(2, 'g1f3', 'Nf3', true, [attempt('kept')])] })
+    let replies = 0
     const requests = stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(game({ ownerSide: 'black', phase: 'engine_to_move' }), 201)
-      if (url === `${GAMES}/1/replies/0`) {
-        if (busy) return json({ error: 'engine_busy' }, 503)
-        return json(game({ ownerSide: 'black', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4',
-          lastMoveSan: 'e4', moves: [move(0, 'e2e4', 'e4', false, [])] }))
+      if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))
+      if (url === `${GAMES}/4/moves/2`) return json(afterNf3)
+      if (url === `${GAMES}/4/replies/3`) {
+        replies += 1
+        return json({ error: 'engine_busy' }, 503)
       }
+      if (url === `${GAMES}/4/moves/2/take-back`) return json(afterE5({ id: 4, saved: true }))
       return undefined
     })
-    renderGame()
-
-    await clickStart()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
-    busy = false
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Stockfish again' }))
-
-    expect(await screen.findByRole('heading', { name: 'Your move' })).toBeInTheDocument()
-    expect(screen.getByText('1. e4', { selector: 'dd' })).toBeInTheDocument()
-    expect(requests.filter((request) => request === `POST ${GAMES}/1/replies/0`)).toHaveLength(2)
+    renderGame(4)
+    await ready()
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(replies).toBe(1))
+    fireEvent.click(await screen.findByRole('button', { name: 'Take back 2. Nf3 and play again from before it' }))
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/4/moves/2/take-back`))
+    await screen.findByText('Your move: play it on the board.')
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(replies).toBe(2))
   })
 
-  it('discards an unsaved game when the page is left, and keeps a saved one', async () => {
+  it('discards an unsaved game when the page is left or on Starting position, and keeps a saved one', async () => {
     let saved = false
     const requests = stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterE5({ phase: 'owner_to_move', ply: 2 }))
       if (url === `${GAMES}/1/save`) {
         saved = true
-        return json(game({ saved: true, title: 'Morning game' }))
+        return json(afterE5({ saved: true, title: 'Morning game' }))
       }
       if (method === 'DELETE') return new Response(null, { status: 204 })
       return undefined
     })
     const first = renderGame()
-    await clickStart()
-    await screen.findByRole('heading', { name: 'Your move' })
-    // Leaving with an unsaved, unfinished game asks for confirmation first.
-    const leaving = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(leaving)
-    expect(leaving.defaultPrevented).toBe(true)
+    await ready()
+    play('e2', 'white pawn', 'e4')
+    await screen.findByRole('heading', { name: 'The game' })
+    // Leaving with an unsaved, unfinished game asks for confirmation first, once the page is listening.
+    await waitFor(() => {
+      const leaving = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(leaving)
+      expect(leaving.defaultPrevented).toBe(true)
+    })
     first.unmount()
     await waitFor(() => expect(requests).toContain(`DELETE ${GAMES}/1`))
 
     requests.length = 0
     const second = renderGame()
-    await clickStart()
+    await ready()
+    play('e2', 'white pawn', 'e4')
     fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: ' Morning game ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByText(/It stays under Saved games until you delete it\./)).toBeInTheDocument()
     expect(requests).toContain(`POST ${GAMES}/1/save {"title":"Morning game"}`)
     expect(saved).toBe(true)
-    const leavingSaved = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(leavingSaved)
-    expect(leavingSaved.defaultPrevented).toBe(false)
+    // A saved game is kept on Starting position.
+    fireEvent.click(screen.getByRole('button', { name: 'Starting position' }))
+    expect(screen.getByText('Play your first move on the board to start.')).toBeInTheDocument()
     second.unmount()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 200))
@@ -364,16 +377,14 @@ describe('GuidedGame', () => {
 
   it('stops a game and states the result', async () => {
     stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(game(), 201)
-      if (url === `${GAMES}/1/stop`) return json(game({ phase: 'finished', result: 'stopped', ending: 'stopped' }))
+      if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))
+      if (url === `${GAMES}/4/stop`) return json(afterE5({ id: 4, saved: true, phase: 'finished', result: 'stopped', ending: 'stopped' }))
       return undefined
     })
-    renderGame()
+    renderGame(4)
 
-    await clickStart()
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stop the game' }))
-
     expect(await screen.findByRole('heading', { name: 'Game over' })).toBeInTheDocument()
     expect(screen.getByText('You stopped the game.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
@@ -387,7 +398,7 @@ describe('GuidedGame', () => {
       return undefined
     })
     const first = renderGame(4)
-    expect(await screen.findByRole('heading', { name: 'Italian try' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Game over: Italian try' })).toBeInTheDocument()
     expect(screen.getByText('Stockfish won by checkmate.')).toBeInTheDocument()
     expect(screen.getByText(/This game is saved\./)).toBeInTheDocument()
     first.unmount()
@@ -410,16 +421,6 @@ describe('GuidedGame', () => {
   })
 })
 
-/**
- * Starts a game once the rating and the mistakes have loaded; until then Start game is disabled.
- * With no mistakes stubbed, the game starts from the standard position.
- */
-async function clickStart() {
-  const start = await screen.findByRole('button', { name: 'Start game' })
-  await waitFor(() => expect(start).toBeEnabled())
-  fireEvent.click(start)
-}
-
 function renderGame(gameId: number | null = null) {
   return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
 }
@@ -435,6 +436,9 @@ function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown 
     if (url === PRACTICE) return json(catalog())
     if (url === `${PRACTICE}/progress`) return json({ contentVersion: 1, positions: {} })
     if (method === 'GET' && url === '/api/training/guided-game/start-games') return json(startGames)
+    if (method === 'GET' && url.startsWith('/api/explorer/lichess?')) {
+      return json(explorer(decodeURIComponent(url.slice(url.indexOf('fen=') + 4).split('&')[0]).replace(/\+/g, ' ')))
+    }
     if (method === 'GET' && url === GAMES) {
       return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: savedGames })
     }
@@ -448,6 +452,7 @@ function game(overrides: object = {}) {
     id: 1,
     ownerSide: 'white',
     rating: 1500,
+    opponent: { kind: 'stockfish', from: null, to: null },
     saved: false,
     title: null,
     phase: 'owner_to_move',
@@ -462,17 +467,32 @@ function game(overrides: object = {}) {
     ply: 0,
     moves: [],
     retriedHere: [],
-    pending: null,
-    finding: null,
     ...overrides,
   }
 }
 
-function move(ply: number, uci: string, san: string, byOwner: boolean, attempts: unknown[]) {
-  return { ply, move: uci, san, byOwner, attempts }
+/** The exact positions after the moves the tests play, as the server sends them. */
+const POSITIONS: Record<string, string> = {
+  '0 e2e4': AFTER_E4,
+  '1 e7e5': AFTER_E5,
+  '2 g1f3': AFTER_NF3,
+  '3 b8c6': 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
 }
 
-function attempt(state: 'pending' | 'kept' | 'retried') {
+function move(ply: number, uci: string, san: string, byOwner: boolean, attempts: unknown[], reply: unknown = null) {
+  return { ply, move: uci, san, byOwner, attempts, reply, manual: false, fen: POSITIONS[`${ply} ${uci}`] ?? START }
+}
+
+/** What Lichess Rapid players rated 1400-1999 played: listed out of order, with an unplayed move. */
+function explorer(fen: string) {
+  const move = (uci: string, san: string, white: number) => ({ uci, san, averageRating: 1700, results: { white, draws: 0, black: 0 } })
+  const moves = fen.split(' ')[1] === 'b'
+    ? [move('c7c5', 'c5', 900), move('e7e5', 'e5', 2000), move('g8f6', 'Nf6', 0), move('e7e6', 'e6', 300)]
+    : [move('e2e4', 'e4', 1200), move('d2d4', 'd4', 2000), move('g1f3', 'Nf3', 0), move('c2c4', 'c4', 400)]
+  return { opening: null, results: { white: 3600, draws: 0, black: 0 }, moves, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false }
+}
+
+function attempt(state: 'kept' | 'retried') {
   return {
     attemptNumber: 0,
     move: 'e2e4',
@@ -489,18 +509,6 @@ function attempt(state: 'pending' | 'kept' | 'retried') {
       answerLine: ['e7e5', 'g1f3'],
       answerLineSan: ['e5', 'Nf3'],
     },
-  }
-}
-
-/** The Game Review's finding for 1. e4, as the server sends it with the move under review. */
-function finding() {
-  return {
-    ply: 1, san: 'e4', uci: 'e2e4', fenBefore: START, phase: 'opening', pass: 'quick', label: 'inaccuracy',
-    mateEvent: 'none', playedBest: false, bestMove: 'd2d4', bestMoveSan: 'd4', expectedBefore: 1000, expectedAfter: 840,
-    loss: 160, afterTerminal: 'none',
-    before: [{ move: 'd2d4', moveSan: 'd4', cp: 20, mate: null, win: 100, draw: 800, loss: 100,
-      pv: ['d2d4', 'd7d5'], pvSan: ['d4', 'd5'] }],
-    after: [], tactics: [], positional: null, onlyMove: null,
   }
 }
 
@@ -549,7 +557,8 @@ function review(): GameReview {
 
 function saved() {
   return {
-    id: 4, title: 'Italian try', ownerSide: 'white', rating: 1700, plies: 12, phase: 'owner_to_move',
+    id: 4, title: 'Italian try', ownerSide: 'white', rating: 1700, opponent: { kind: 'stockfish', from: null, to: null },
+    plies: 12, phase: 'owner_to_move',
     result: null, inaccuracies: 1, mistakes: 0, blunders: 0, retries: 1, savedAtMs: 1_765_000_000_000,
   }
 }

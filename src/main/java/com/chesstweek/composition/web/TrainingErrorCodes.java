@@ -44,6 +44,8 @@ final class TrainingErrorCodes {
     static final String ENGINE_BUSY = "engine_busy";
     static final String ENGINE_UNAVAILABLE = "engine_unavailable";
     static final String ENGINE_FAILED = "engine_failed";
+    static final String LICHESS_RATE_LIMITED = "lichess_rate_limited";
+    static final String LICHESS_UNAVAILABLE = "lichess_unavailable";
     static final String REPERTOIRE_NOT_FOUND = "repertoire_not_found";
     static final String REPERTOIRE_NAME_TAKEN = "repertoire_name_taken";
     static final String TOO_MANY_REPERTOIRES = "too_many_repertoires";

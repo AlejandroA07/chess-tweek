@@ -29,6 +29,8 @@ export const SERVER_ERROR = {
   engineBusy: 'engine_busy',
   engineUnavailable: 'engine_unavailable',
   engineFailed: 'engine_failed',
+  lichessRateLimited: 'lichess_rate_limited',
+  lichessUnavailable: 'lichess_unavailable',
   repertoireNotFound: 'repertoire_not_found',
   repertoireNameTaken: 'repertoire_name_taken',
   tooManyRepertoires: 'too_many_repertoires',

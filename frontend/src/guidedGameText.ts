@@ -1,7 +1,9 @@
 import {
   GameRequestError,
   type Attempt,
+  type GameMove,
   type GuidedGame,
+  type Opponent,
   type Review,
   type SavedGame,
   type Side,
@@ -16,7 +18,7 @@ const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
   blunder: { word: 'blunder', phrase: 'a blunder' },
 }
 
-export function labelWord(review: Review) {
+function labelWord(review: Review) {
   return LABELS[review.label].word
 }
 
@@ -47,7 +49,7 @@ export function resultSentence(game: GuidedGame) {
     case 'black_wins':
       return (game.result === 'white_wins') === (game.ownerSide === 'white')
         ? 'You won by checkmate.'
-        : 'Stockfish won by checkmate.'
+        : `${game.opponent.kind === 'stockfish' ? 'Stockfish' : 'Your opponent'} won by checkmate.`
     default:
       return ''
   }
@@ -80,7 +82,36 @@ export function savedSummary(entry: SavedGame) {
     ? 'no errors among kept moves'
     : `${entry.inaccuracies} inaccuracies, ${entry.mistakes} mistakes, ${entry.blunders} blunders`
   const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
-  return `${sideName(entry.ownerSide)} against ${entry.rating}; ${moves}, ${status}; ${marks}${retries}`
+  return `${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}; ${moves}, ${status}; ${marks}${retries}`
+}
+
+/** The rating range the common replies come from, as the owner reads it. */
+export const COMMON_REPLY_RANGE = '1400–1999'
+
+/** "1st", "2nd", "3rd", "11th". */
+export function ordinal(rank: number) {
+  const tens = rank % 100
+  if (tens >= 11 && tens <= 13) return `${rank}th`
+  return `${rank}${rank % 10 === 1 ? 'st' : rank % 10 === 2 ? 'nd' : rank % 10 === 3 ? 'rd' : 'th'}`
+}
+
+/** "Stockfish 1500", "the most played replies", "the 2nd most played replies", "replies ranked 1st to 3rd". */
+export function opponentName(opponent: Opponent, rating: number) {
+  if (opponent.kind === 'stockfish') return `Stockfish ${rating}`
+  if (opponent.from !== opponent.to) return `replies ranked ${ordinal(opponent.from)} to ${ordinal(opponent.to)} most played`
+  return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
+}
+
+/** How an opponent's move was chosen, for the game record; empty for owner and opening moves. */
+export function replyNote(move: GameMove, game: GuidedGame) {
+  if (move.byOwner || move.ply < game.openingPlies) return ''
+  if (move.manual) return 'your choice'
+  if (move.reply !== null) {
+    const games = move.reply.games === 1 ? '1 game' : `${move.reply.games.toLocaleString('en-US')} games`
+    const rank = move.reply.rank === 1 ? 'most played' : `${ordinal(move.reply.rank)} most played`
+    return `${rank} of ${move.reply.listed}, ${games}`
+  }
+  return game.opponent.kind === 'common_replies' ? `Stockfish: no games at ${COMMON_REPLY_RANGE}` : ''
 }
 
 /**
@@ -133,6 +164,10 @@ export function failureText(failure: unknown, fallback: string) {
       return 'Stockfish did not give a usable result. Your answer is kept; try again.'
     case 'too_many':
       return 'You already keep the most saved games allowed. Delete one to save this game.'
+    case 'lichess_rate_limited':
+      return 'Lichess asked for a short pause before the most played replies can be read. Wait a minute, then ask again.'
+    case 'lichess_unavailable':
+      return 'The most played replies could not be read from Lichess. Check your connection, then ask again.'
     default:
       return `${fallback} Your answer is kept; try again.`
   }

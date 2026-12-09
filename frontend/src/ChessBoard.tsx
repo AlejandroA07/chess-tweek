@@ -2,6 +2,7 @@ import {
   useId,
   useState,
   type DragEvent,
+  type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type WheelEvent as ReactWheelEvent,
@@ -175,6 +176,7 @@ export function InteractiveChessBoard({
   arrow = null,
   shownMoves = null,
   navigation = null,
+  actions = null,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -194,6 +196,11 @@ export function InteractiveChessBoard({
   shownMoves?: number | null
   /** The page's own moves to step through; null steps through the board's own history. */
   navigation?: BoardNavigation | null
+  /**
+   * The page's own buttons beside the step buttons, in place of Draw arrow; right-drag still draws
+   * arrows. Null keeps Draw arrow.
+   */
+  actions?: ReactNode
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
@@ -451,15 +458,17 @@ export function InteractiveChessBoard({
       </div>
       <div className={styles.annotationControls}>
         <BoardSteps navigation={steps} />
-        <button
-          className={styles.annotationToggle}
-          type="button"
-          aria-pressed={annotationMode}
-          disabled={disabled}
-          onClick={toggleAnnotationMode}
-        >
-          Draw arrow
-        </button>
+        {actions ?? (
+          <button
+            className={styles.annotationToggle}
+            type="button"
+            aria-pressed={annotationMode}
+            disabled={disabled}
+            onClick={toggleAnnotationMode}
+          >
+            Draw arrow
+          </button>
+        )}
         <span className={styles.annotationStatus} aria-live="polite">
           {annotationMessage ?? (annotationMode
             ? arrowStart === null ? 'Choose the start square' : 'Choose the end square'

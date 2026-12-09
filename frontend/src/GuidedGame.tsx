@@ -327,6 +327,13 @@ function GameSetup({
   const ready = limits !== null && ratingError === null && rangeError === null && !starting && positionReady && !tooLate
   const canPlay = ready && ownerToMove
 
+  /** Opens one of the owner's games on the board, just before their first mistake. */
+  const choose = (game: CatalogGame) => {
+    setFrom('game')
+    setChosen(game)
+    setMessage(null)
+  }
+
   const begin = () => review !== null && chosen !== null
     ? startFromGame(chosen, index, value, opponent)
     : startGame(side, value, opponent)
@@ -425,7 +432,7 @@ function GameSetup({
   const boardHint = starting
     ? 'Starting the game…'
     : fromGame && chosen === null
-      ? 'Choose one of your games on the right. It opens just before your first mistake.'
+      ? 'Choose one of your games under the board. It opens just before your first mistake.'
       : fromGame && review === null
         ? 'Loading the game…'
         : tooLate
@@ -490,6 +497,29 @@ function GameSetup({
             />
           </div>
           <p className={styles.reason} aria-live="polite">{boardHint}</p>
+          {/* The owner's games to start from, always under the board; choosing one opens it there. */}
+          {hasGames && typeof startGames === 'object' && (
+            <div className={styles.boardLists}>
+              <StartGameList
+                title="Your last 10 analyzed games"
+                empty="No analyzed games yet. Analyze your moves in a game under Games to see it here."
+                games={startGames.recent}
+                chosen={fromGame ? chosen : null}
+                onChoose={choose}
+                starring={starring}
+                onFavorite={(game) => void toggleFavorite(game)}
+              />
+              <StartGameList
+                title="Favorites"
+                empty="No favorites yet. Star a game here or under Games to keep it here."
+                games={startGames.favorites}
+                chosen={fromGame ? chosen : null}
+                onChoose={choose}
+                starring={starring}
+                onFavorite={(game) => void toggleFavorite(game)}
+              />
+            </div>
+          )}
         </div>
         <div className={styles.side}>
           <section className={styles.panel} aria-labelledby="game-setup-title">
@@ -575,28 +605,6 @@ function GameSetup({
               </button>
             </div>
           </section>
-          {fromGame && typeof startGames === 'object' && (
-            <>
-              <StartGameList
-                title="Your last 10 analyzed games"
-                empty="No analyzed games yet. Analyze your moves in a game under Games to see it here."
-                games={startGames.recent}
-                chosen={chosen}
-                onChoose={setChosen}
-                starring={starring}
-                onFavorite={(game) => void toggleFavorite(game)}
-              />
-              <StartGameList
-                title="Favorites"
-                empty="No favorites yet. Star a game here or under Games to keep it here."
-                games={startGames.favorites}
-                chosen={chosen}
-                onChoose={setChosen}
-                starring={starring}
-                onFavorite={(game) => void toggleFavorite(game)}
-              />
-            </>
-          )}
         </div>
       </div>
       <section className={styles.panel} aria-labelledby="saved-games-title">

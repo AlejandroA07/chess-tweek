@@ -586,3 +586,15 @@
   align-items: end;
   gap: var(--space-2) var(--space-3);
 }
+
+/* Guided Game: the owner's games to start from, listed under the start board. */
+.boardLists {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  text-align: left;
+}
+
+.boardLists .positionList li {
+  justify-items: start;
+}

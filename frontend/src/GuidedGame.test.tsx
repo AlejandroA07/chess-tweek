@@ -49,10 +49,11 @@ describe('GuidedGame', () => {
 
     // The board opens ready to play from the standard position; the owner's games are a choice.
     expect(await screen.findByLabelText('The standard starting position')).toBeChecked()
+    // The owner's games are listed under the board straight away.
+    const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
     await waitFor(() => expect(screen.getByLabelText('One of your games')).toBeEnabled())
     fireEvent.click(screen.getByLabelText('One of your games'))
-    expect(screen.getByText('Choose one of your games on the right. It opens just before your first mistake.')).toBeInTheDocument()
-    const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
+    expect(screen.getByText('Choose one of your games under the board. It opens just before your first mistake.')).toBeInTheDocument()
     const favorites = screen.getByRole('region', { name: 'Favorites' })
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
     expect(within(favorites).getAllByRole('button', { name: 'Win against Rival (1480)' })).toHaveLength(1)
@@ -83,6 +84,17 @@ describe('GuidedGame', () => {
       `POST ${GAMES} {"rating":1500,"game":{"source":"lichess","id":"game0001"},"ply":2,"opponent":{"kind":"common_replies","from":1,"to":1}}`))
     expect(await screen.findByText('Black played in your game')).toBeInTheDocument()
     expect(screen.getAllByText('from your game')).toHaveLength(2)
+  })
+
+  it('opens a game chosen under the board without choosing "One of your games" first', async () => {
+    vi.mocked(requestReview).mockResolvedValue(review())
+    stub(() => undefined, [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
+    renderGame()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Win against Rival (1480)' }))
+    expect(screen.getByLabelText('One of your games')).toBeChecked()
+    expect(await screen.findByText(/Just before your first mistake, 3\. Bc4 \(mistake\)\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Win against Rival (1480)' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('counts a missed mate as the first mistake, and undoes a star that cannot be saved', async () => {
@@ -123,7 +135,10 @@ describe('GuidedGame', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('A game cannot start there')
     fireEvent.click(screen.getByLabelText('The standard starting position'))
     expect(screen.getByLabelText('White')).toBeChecked()
-    expect(screen.queryByRole('region', { name: 'Favorites' })).not.toBeInTheDocument()
+    // The lists stay under the board, with no game chosen.
+    expect(screen.getByRole('region', { name: 'Favorites' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Win against Rival (1480)' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Play your first move on the board to start the game.')).toBeInTheDocument()
     first.unmount()
 
     vi.unstubAllGlobals()

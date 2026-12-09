@@ -54,7 +54,7 @@ The owner is rated 1500 on Lichess, and their first milestone is 1900. They want
 
 ## Straight to the board (interface)
 
-Owner request after the first version: no screen in between. Guided Game now opens on a board in the standard starting position, ready to play, with the choices on the right in the "New game" panel, and the owner's game lists under it when "One of your games" is chosen. The saved games are listed below.
+Owner request after the first version: no screen in between. Guided Game now opens on a board in the standard starting position, ready to play, with the choices on the right in the "New game" panel. The owner's game lists, "Your last 10 analyzed games" and "Favorites", are always under the board (a follow-up request), and choosing a game there selects "One of your games". The saved games are listed below.
 
 - **The first move:** a move made on the board starts the game with the choices shown (`POST /games`). It is then committed as the first move with nothing ticked on the checklist (`POST /games/{id}/moves/{ply}`), so it is judged like every other. If the commit fails, the game is open and says the move could not be saved, to play it again.
 - **The opponent moves first** (Black, or a game position where the opponent is to move): the board waits and Start begins the game.

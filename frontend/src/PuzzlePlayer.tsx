@@ -95,7 +95,10 @@ export type PlayerSource<C extends PlayerCompletion> = {
   wrongText?: string
   /** The feedback when the last solution move is played; "Solved." by default. */
   solvedText?: string
-  /** Shown beside the board under the puzzle panel for the whole attempt, for example questions to ask. */
+  /**
+   * Shown beside the board for the whole attempt, for example questions to ask. With it, the puzzle
+   * panel moves under the board and this fills the column on the right from the top of the board.
+   */
   aside?: (attempt: PlayerAttempt) => ReactNode
   /** Leaves out the eyebrow, title, and description, for a page whose title already names it. */
   noHeader?: boolean
@@ -371,7 +374,11 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
           )}
         </section>
       ) : (
-        <section className={styles.puzzleCard} aria-labelledby="puzzle-title">
+        <section
+          className={styles.puzzleCard}
+          aria-labelledby="puzzle-title"
+          data-aside={source.aside !== undefined || undefined}
+        >
           <div className={styles.board} data-active-board>
             <InteractiveChessBoard
               key={attempt.attemptId}
@@ -526,8 +533,8 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
                   : 'A hint or Show solution places this puzzle in Hard to Solve and restarts its progress there.'}
               </p>
             )}
-            {source.aside?.(attempt)}
           </div>
+          {source.aside !== undefined && <div className={styles.aside}>{source.aside(attempt)}</div>}
         </section>
       )}
     </article>

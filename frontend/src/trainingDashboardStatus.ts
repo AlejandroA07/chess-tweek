@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { CardStatus } from './DashboardCards'
 import { loadSavedGames } from './guidedGameApi'
+import { loadOwnListCounts } from './ownPuzzleApi'
+import { reportSessionFailure as reportPuzzleFailure } from './PuzzlePlayer'
+import { PuzzleRequestError, type ListCount } from './puzzles'
 import { loadLoopOverview } from './puzzleLoopApi'
 import { TrainingRequestError as CourseRequestError, loadProgress } from './training'
-import type { Catalog, PracticeProgress } from './thinkingPracticeApi'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
 
 export type DashboardStatus = {
@@ -18,23 +20,18 @@ const FAILED: CardStatus = { kind: 'failed' }
 
 /**
  * The Training dashboard's status lines. Saved progress needs the Lichess connection, so nothing is
- * requested without it. Guided Reasoning reuses the catalog and progress Thinking Practice loads.
+ * requested without it. Guided Reasoning counts the Own Puzzles in Hard to Solve, which it practises.
  */
 export function useDashboardStatus({
   connectionState,
-  catalog,
-  progress,
-  practiceState,
   onSessionFailure,
 }: {
   connectionState: ConnectionState
-  catalog: Catalog | null
-  progress: PracticeProgress | null
-  practiceState: 'loading' | 'ready' | 'failed'
   onSessionFailure: SessionFailure
 }): DashboardStatus | null {
   const connected = connectionState === 'connected'
   const [game, setGame] = useState<CardStatus>(LOADING)
+  const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [loop, setLoop] = useState<CardStatus>(LOADING)
   const [course, setCourse] = useState<CardStatus>(LOADING)
 
@@ -56,6 +53,7 @@ export function useDashboardStatus({
         })
     }
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
+    settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadLoopOverview(controller.signal), setLoop, (overview) =>
       loopText(overview.counts.finishedExercises, overview.openExerciseId !== null))
     settle(loadProgress(controller.signal), setCourse, (loaded) =>
@@ -64,19 +62,14 @@ export function useDashboardStatus({
   }, [connected, onSessionFailure])
 
   if (!connected) return null
-  return { game, reasoning: reasoningStatus(catalog, progress, practiceState), loop, course }
+  return { game, reasoning, loop, course }
 }
 
-function reasoningStatus(
-  catalog: Catalog | null,
-  progress: PracticeProgress | null,
-  practiceState: 'loading' | 'ready' | 'failed',
-): CardStatus {
-  if (practiceState === 'loading') return LOADING
-  if (catalog === null || progress === null) return FAILED
-  const answerable = catalog.positions.filter((position) => position.stage !== 'worked_example')
-  const answered = answerable.filter((position) => (progress[position.key]?.committed ?? 0) > 0)
-  return { kind: 'ready', text: `${answered.length} of ${answerable.length} positions answered` }
+/** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
+export function hardToSolveText(counts: ListCount[]) {
+  const count = counts.find((entry) => entry.list === 'hard_to_solve')?.puzzles ?? 0
+  if (count === 0) return 'No Own Puzzles in Hard to Solve yet'
+  return count === 1 ? '1 Own Puzzle in Hard to Solve' : `${count} Own Puzzles in Hard to Solve`
 }
 
 export function savedGamesText(count: number) {
@@ -91,8 +84,12 @@ export function loopText(finished: number, open: boolean) {
   return open ? `${done}; one in progress` : done
 }
 
-/** Course requests have their own error type; both kinds report a lost session the same way. */
+/** Course and puzzle requests have their own error types; every kind reports a lost session the same way. */
 function reportFailure(error: unknown, onSessionFailure: SessionFailure) {
+  if (error instanceof PuzzleRequestError) {
+    reportPuzzleFailure(error, onSessionFailure)
+    return
+  }
   if (error instanceof CourseRequestError &&
       (error.code === 'not_connected' || error.code === 'session_unavailable')) {
     onSessionFailure(error.code)

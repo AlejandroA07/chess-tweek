@@ -14,9 +14,7 @@
 }
 
 .panel,
-.themeCard,
 .notice,
-.attribution,
 .positionHeader {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
@@ -49,8 +47,7 @@
   padding: var(--space-4);
 }
 
-.panel h3,
-.themeCard h3 {
+.panel h3 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -182,33 +179,6 @@
   color: var(--color-text-muted);
 }
 
-.themeGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Four themes read best as two by two. */
-.themeGrid {
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
-}
-
-.themeCard {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-top: 3px solid var(--color-primary);
-}
-
-.themeCard p {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 .positionList {
   display: grid;
   gap: var(--space-2);
@@ -231,24 +201,6 @@
   font-size: 0.875rem;
 }
 
-.routine {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: 0;
-  padding-left: var(--space-4);
-}
-
-.routine li {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.routine span {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
 .notice {
   margin: 0;
   padding: var(--space-3);
@@ -259,13 +211,6 @@
 
 .notice p {
   margin: 0 0 var(--space-2);
-}
-
-.attribution {
-  margin: 0;
-  padding: var(--space-3);
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 
 .backLink {
@@ -511,13 +456,6 @@
   border-left: 3px solid var(--color-border-strong);
 }
 
-.summary {
-  margin: 0;
-  color: var(--color-text) !important;
-  font-weight: 600;
-}
-
-.primaryLink,
 .secondaryLink,
 .primaryButton,
 .secondaryButton,
@@ -536,13 +474,11 @@
   cursor: pointer;
 }
 
-.primaryLink,
 .primaryButton {
   color: var(--color-surface);
   background: var(--color-primary);
 }
 
-.primaryLink:hover,
 .primaryButton:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
@@ -580,12 +516,6 @@
   white-space: nowrap;
 }
 
-@media (max-width: 1100px) {
-  .routine {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -593,10 +523,6 @@
 }
 
 @media (max-width: 560px) {
-  .routine {
-    grid-template-columns: 1fr;
-  }
-
   .positionHeader {
     padding: var(--space-4);
   }

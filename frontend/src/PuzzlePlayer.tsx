@@ -91,6 +91,14 @@ export type PlayerSource<C extends PlayerCompletion> = {
   discardText?: string
   /** Facts and links below the shared completion summary. */
   completionExtra: (completion: C) => ReactNode
+  /** The feedback after a wrong move; the position stays unchanged. */
+  wrongText?: string
+  /** The feedback when the last solution move is played; "Solved." by default. */
+  solvedText?: string
+  /** Shown beside the board under the puzzle panel for the whole attempt, for example questions to ask. */
+  aside?: (attempt: PlayerAttempt) => ReactNode
+  /** Leaves out the eyebrow, title, and description, for a page whose title already names it. */
+  noHeader?: boolean
 }
 
 type Phase<C> =
@@ -213,14 +221,17 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
       const result = await source.move(phase.attempt.attemptId, uci)
       setWrongMoves(result.wrongMoves)
       if (result.outcome === 'wrong') {
-        setFeedback({ tone: 'incorrect', text: 'Not the solution. The position is unchanged; try another move.' })
+        setFeedback({
+          tone: 'incorrect',
+          text: source.wrongText ?? 'Not the solution. The position is unchanged; try another move.',
+        })
         return false
       }
       setHintSquare(null)
       setNotice(null)
       if (result.outcome === 'solved') {
         setLine((current) => [...current, uci])
-        setFeedback({ tone: 'correct', text: 'Solved.' })
+        setFeedback({ tone: 'correct', text: source.solvedText ?? 'Solved.' })
         setPhase({ kind: 'complete', attempt: phase.attempt, completion: result.completion, revealed: false })
         return true
       }
@@ -328,13 +339,15 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   return (
     <article className={styles.playerPage}>
       <a className={styles.backLink} href={source.back.href}>← {source.back.label}</a>
-      <header className={styles.playerHeader}>
-        <div>
-          <p className={styles.eyebrow}>{source.eyebrow}</p>
-          <h2>{source.title}</h2>
-          <p>{source.description}</p>
-        </div>
-      </header>
+      {!source.noHeader && (
+        <header className={styles.playerHeader}>
+          <div>
+            <p className={styles.eyebrow}>{source.eyebrow}</p>
+            <h2>{source.title}</h2>
+            <p>{source.description}</p>
+          </div>
+        </header>
+      )}
 
       {attempt === null ? (
         <section className={styles.startPanel} aria-labelledby="start-title">
@@ -513,6 +526,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
                   : 'A hint or Show solution places this puzzle in Hard to Solve and restarts its progress there.'}
               </p>
             )}
+            {source.aside?.(attempt)}
           </div>
         </section>
       )}

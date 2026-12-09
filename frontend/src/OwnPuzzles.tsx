@@ -859,7 +859,8 @@ function OwnPlayer({
   return <PuzzlePlayer source={source} onSessionFailure={onSessionFailure} />
 }
 
-function ownAttempt(attempt: OwnAttempt): PlayerAttempt {
+/** An Own Puzzle attempt as the shared player shows it. */
+export function ownAttempt(attempt: OwnAttempt): PlayerAttempt {
   const { puzzle } = attempt
   return {
     attemptId: attempt.attemptId,

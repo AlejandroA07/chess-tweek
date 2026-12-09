@@ -26,6 +26,10 @@ Distinguish the submitted reasoning, the move played, and assistance used. A cor
 
 ## Mode 1 — Guided Reasoning
 
+**Replaced on 2026-12-09 (owner decision).** Guided Reasoning now practises the owner's hardest Own Puzzles: the Own Puzzles in the Hard to Solve Training List (two or more wrong moves, or a hint). It is the same Practice Session as Own Repetition's Hard to Solve, so its results move puzzles between Training Lists by the usual rules. Beside the board it lists every question to ask before a move, grouped and ticked as the owner asks them (ticks are not saved). The board says Solved when the solution is complete and then stays open: the owner can play the position on by moving either side, and nothing more is checked or saved. The curated worked examples, predictions, and full routines below are no longer shown; their backend records and endpoints remain until a cleanup removes them (`docs/dev/2026-12-09-guided-reasoning-hard-puzzles.md`).
+
+The original design, kept for the record:
+
 This is the research-based starting mode: worked examples, prediction with explanation, feedback, and progressively less help. The cited studies support testing those learning techniques; they do not prove this particular app experience.
 
 - Begin with an original worked example that shows the opponent's last move and explains the relevant board relationships and a candidate/reply line.

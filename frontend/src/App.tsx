@@ -125,7 +125,6 @@ const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   home: 'Training Dashboard',
   game: 'Guided Game',
   guided: 'Guided Reasoning',
-  position: 'Guided Reasoning',
   loop: 'Puzzle Loop',
 }
 
@@ -136,7 +135,7 @@ const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
 const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
   { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
-  { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided', 'position'] },
+  { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Puzzle Loop', href: PUZZLE_LOOP, kinds: ['loop'] },
   { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
 ]

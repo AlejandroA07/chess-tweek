@@ -99,25 +99,21 @@ public class GuidedGamePlay {
         }
     }
 
-    /**
-     * Exactly one of the game's outcome, or the engine's failure before the game was asked.
-     * {@code finding} is the Game Review's finding for a committed move, for its coach card; it
-     * is not stored, and is null for anything but a committed move.
-     */
-    public record Played(GuidedGames.Outcome outcome, Failure failure, GameReviews.JudgedMove finding) {
+    /** Exactly one of the game's outcome, or the engine's or Lichess's failure before the game was asked. */
+    public record Played(GuidedGames.Outcome outcome, Failure failure) {
 
         public Played {
             if ((outcome == null) == (failure == null)) {
-                throw new IllegalArgumentException("Either an outcome or an engine failure");
+                throw new IllegalArgumentException("Either an outcome or a failure");
             }
         }
 
         static Played failed(Failure failure) {
-            return new Played(null, failure, null);
+            return new Played(null, failure);
         }
 
         static Played game(GuidedGames.Outcome outcome) {
-            return new Played(outcome, null, null);
+            return new Played(outcome, null);
         }
     }
 
@@ -151,26 +147,15 @@ public class GuidedGamePlay {
         if (review == null) {
             return Played.failed(Failure.FAILED);
         }
-        GuidedGames.Outcome outcome = games.propose(accountId, gameId, ply, helpLevel, response, review);
-        return outcome == GuidedGames.Outcome.DONE
-                ? new Played(outcome, null, result.judgement().review())
-                : Played.game(outcome);
+        return Played.game(games.propose(accountId, gameId, ply, helpLevel, response, review));
     }
 
     /**
      * Plays the opponent's move at {@code ply}: in a game against common replies, the move played
      * at the chosen rank in Lichess Rapid games rated 1400-1999, asked with the owner's
      * {@code accessToken}; otherwise, or where no such games were played, Stockfish's move at the
-     * game's rating.
-     */
-    public Played reply(String accountId, long gameId, int ply, String accessToken) {
-        return reply(accountId, gameId, ply, accessToken, null, 0);
-    }
-
-    /**
-     * Plays the opponent's move at {@code ply} with the owner's current choices: {@code opponent}
-     * and Stockfish's {@code rating} are kept for the rest of the game first. A null
-     * {@code opponent} keeps the game's own.
+     * game's rating. The owner's current {@code opponent} and Stockfish's {@code rating} are kept
+     * for the rest of the game first; a null {@code opponent} keeps the game's own.
      */
     public Played reply(
             String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent, int rating) {

@@ -62,11 +62,6 @@ public interface GuidedGames {
     Game start(
             String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves, Opponent opponent);
 
-    /** Starts a game against Stockfish at {@code rating}. */
-    default Game start(String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves) {
-        return start(accountId, ownerSide, rating, startFen, openingMoves, Opponent.stockfish());
-    }
-
     Optional<Game> game(String accountId, long gameId);
 
     /** The account's saved games, the most recently saved first. */
@@ -175,8 +170,9 @@ public interface GuidedGames {
     }
 
     /**
-     * Who plays the other side. {@code rankFrom} and {@code rankTo} are 0 for Stockfish; for common
-     * replies they are the ranks to choose from, 1 being the most played, at most
+     * Who plays the other side. Games are started against common replies; Stockfish as the whole
+     * opponent remains only for games saved before 2026-12-09. {@code rankFrom} and {@code rankTo}
+     * are 0 for Stockfish; for common replies they are the ranks to choose from, 1 being the most played, at most
      * {@value #MAX_REPLY_RANK}. The same rank twice always plays that rank; a range plays one of
      * its ranks at random.
      */
@@ -272,10 +268,12 @@ public interface GuidedGames {
      * One move of the game. An owner move lists every attempt at it, the kept one last; an
      * opponent move has none. {@code reply} says how a common reply was chosen; it is null for
      * owner, opening, Stockfish, and manual moves. {@code manual} marks an opponent move the owner
-     * chose.
+     * chose. {@code fen} is the position after the move, with its castling rights, en passant
+     * square, and move counters, so it can be looked up exactly.
      */
     record Move(
-            int ply, String move, String san, boolean byOwner, List<Attempt> attempts, ReplyChoice reply, boolean manual) {}
+            int ply, String move, String san, boolean byOwner, List<Attempt> attempts, ReplyChoice reply, boolean manual,
+            String fen) {}
 
     /**
      * A game. {@code ply} is the next ply, the number of moves played, counting the opening moves:

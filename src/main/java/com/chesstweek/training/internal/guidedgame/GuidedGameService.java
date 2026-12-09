@@ -292,8 +292,9 @@ public class GuidedGameService implements GuidedGames {
             MoveRow move = moves.get(index);
             ExplorerPosition before = index == 0 ? line.start() : line.steps().get(index - 1).position();
             List<Attempt> at = move.byOwner() ? attemptsAt(attempts, move.ply(), before) : List.of();
-            played.add(new Move(
-                    move.ply(), move.move(), line.steps().get(index).san(), move.byOwner(), at, move.reply(), move.manual()));
+            ExplorerLine.Step step = line.steps().get(index);
+            played.add(new Move(move.ply(), move.move(), step.san(), move.byOwner(), at, move.reply(), move.manual(),
+                    step.position().fen()));
         }
         int ply = moves.size();
         // While the owner reasons again, a retried attempt shows its move and answers but not

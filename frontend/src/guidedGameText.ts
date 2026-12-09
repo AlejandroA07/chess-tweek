@@ -18,7 +18,7 @@ const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
   blunder: { word: 'blunder', phrase: 'a blunder' },
 }
 
-export function labelWord(review: Review) {
+function labelWord(review: Review) {
   return LABELS[review.label].word
 }
 

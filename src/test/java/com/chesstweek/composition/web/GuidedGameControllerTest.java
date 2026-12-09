@@ -81,7 +81,9 @@ class GuidedGameControllerTest {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
                     .andExpect(jsonPath("$.rating").value(1700))
-                    .andExpect(jsonPath("$.opponent.kind").value("stockfish"))
+                    // Without a named opponent, the most played reply is played.
+                    .andExpect(jsonPath("$.opponent.kind").value("common_replies"))
+                    .andExpect(jsonPath("$.opponent.from").value(1))
                     .andReturn());
 
             // A move with an error is kept at once, with its review (owner decision, 2026-12-09).
@@ -95,14 +97,10 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.bestLineSan[0]").value("d4"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.answerLineSan[0]").value("e5"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].answers.test.notSure").value(true))
-                    // The Game Review's finding comes back with the move it judges, for its coach card.
-                    .andExpect(jsonPath("$.finding.label").value("inaccuracy"))
-                    .andExpect(jsonPath("$.finding.bestMoveSan").value("d2d4"));
+                    // Each move carries the exact position after it, castling rights and counters included.
+                    .andExpect(jsonPath("$.moves[0].fen").value("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"))
+                    .andExpect(content().string(not(containsString("finding"))));
             assertThat(engine.judged).containsExactly("e2e4");
-            // The finding is not stored: reading the game again does not repeat it.
-            mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
-                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
-                    .andExpect(jsonPath("$.finding").isEmpty());
 
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null))
                     .andExpect(status().isOk())
@@ -111,8 +109,8 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.moves[1].byOwner").value(false))
                     .andExpect(jsonPath("$.moves[1].reply").isEmpty());
             assertThat(engine.ratings).containsExactly(1700);
-            // A game against Stockfish never asks Lichess.
-            assertThat(explorer.tokens).isEmpty();
+            // Lichess listed no replies here, so Stockfish replied at the game's rating.
+            assertThat(explorer.tokens).hasSize(1);
             // A repeated reply request is refused rather than played twice.
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null))
                     .andExpect(status().isConflict())
@@ -137,7 +135,7 @@ class GuidedGameControllerTest {
     }
 
     @Test
-    void aMoveWithoutAnErrorIsKeptWithItsFindingToo() throws Exception {
+    void aMoveWithoutAnErrorIsKeptAtOnceToo() throws Exception {
         try (var application = start()) {
             MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
             long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1500}")).andReturn());
@@ -145,7 +143,6 @@ class GuidedGameControllerTest {
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("engine_to_move"))
-                    .andExpect(jsonPath("$.finding.label").value("none"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].state").value("kept"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.label").value("none"));
         }
@@ -365,7 +362,9 @@ class GuidedGameControllerTest {
                     "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":0,\"to\":2}}",
                     "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":3,\"to\":2}}",
                     "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":13}}",
-                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"stockfish\",\"from\":1,\"to\":1}}")) {
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"stockfish\",\"from\":1,\"to\":1}}",
+                    // Stockfish is no longer an opponent to start against.
+                    "{\"side\":\"white\",\"rating\":1500,\"opponent\":{\"kind\":\"stockfish\"}}")) {
                 owner.perform(write(post(BASE + "/games"), body)).andExpect(status().isBadRequest());
             }
             for (String body : List.of("{}", E4.replace("\"cues\"", "\"all\""), E4.replace("e2e4", "e2e9"),

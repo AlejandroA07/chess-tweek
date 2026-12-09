@@ -1,6 +1,5 @@
 import { parseGame as parseCatalogGame, type CatalogGame } from './gameCatalog'
 import type { GameRef } from './gameRef'
-import { parseJudgedMove, type JudgedMove } from './reviewData'
 import { STEPS, type Answer, type HelpLevel, type Step } from './thinkingPracticeApi'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
@@ -60,6 +59,8 @@ export type GameMove = {
   reply: ReplyChoice | null
   /** An opponent move the owner chose (Manual). */
   manual: boolean
+  /** The exact position after the move, castling rights and counters included, as the server keeps it. */
+  fen: string
 }
 
 export type GuidedGame = {
@@ -82,8 +83,6 @@ export type GuidedGame = {
   ply: number
   moves: GameMove[]
   retriedHere: Attempt[]
-  /** The Game Review's finding for the owner's move just committed, for its coach card; only right after the commit. */
-  finding: JudgedMove | null
 }
 
 /** One of the owner's games to start a Guided Game in, and whether it is a favorite. */
@@ -304,10 +303,6 @@ function parseGame(value: unknown): GuidedGame {
     !Array.isArray(value.retriedHere) || value.retriedHere.length > 50
   ) throw new GameRequestError('unavailable')
   const moves = value.moves.map(parseMove)
-  const finding = value.finding === null || value.finding === undefined ? null : parseFinding(value.finding)
-  // A finding only ever comes with the owner's move it judges, the last one played.
-  const lastOwn = [...moves].reverse().find((move) => move.byOwner)
-  if (finding !== null && (lastOwn === undefined || finding.uci !== lastOwn.move)) throw new GameRequestError('unavailable')
   return {
     id: value.id,
     ownerSide: value.ownerSide,
@@ -327,24 +322,13 @@ function parseGame(value: unknown): GuidedGame {
     ply: value.ply,
     moves,
     retriedHere: value.retriedHere.map(parseAttempt),
-    finding,
-  }
-}
-
-/** The longest game whose plies a finding can be numbered with (move 9999 of a FEN). */
-const MAX_FINDING_PLY = 20_000
-
-function parseFinding(value: unknown): JudgedMove {
-  try {
-    return parseJudgedMove(value, MAX_FINDING_PLY)
-  } catch {
-    throw new GameRequestError('unavailable')
   }
 }
 
 function parseMove(value: unknown): GameMove {
   if (!isRecord(value) || !isCount(value.ply) || !isUci(value.move) || !isText(value.san, 12) ||
-      typeof value.byOwner !== 'boolean' || !Array.isArray(value.attempts) || value.attempts.length > 50) {
+      typeof value.byOwner !== 'boolean' || !Array.isArray(value.attempts) || value.attempts.length > 50 ||
+      !isText(value.fen, 120)) {
     throw new GameRequestError('unavailable')
   }
   return {
@@ -355,6 +339,7 @@ function parseMove(value: unknown): GameMove {
     attempts: value.attempts.map(parseAttempt),
     reply: value.reply === null || value.reply === undefined ? null : parseReply(value.reply, value.byOwner),
     manual: value.manual === true,
+    fen: value.fen,
   }
 }
 

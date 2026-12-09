@@ -35,6 +35,7 @@ class GuidedGamePersistenceTest {
 
     private static final String OWNER = "owner-id";
     private static final String OTHER = "other-id";
+    private static final GuidedGames.Opponent MOST_PLAYED = GuidedGames.Opponent.commonReplies(1, 1);
 
     @TempDir
     Path directory;
@@ -46,7 +47,7 @@ class GuidedGamePersistenceTest {
         long unsaved;
         try (var application = start(database)) {
             GuidedGames games = games(application);
-            Game game = games.start(OWNER, Side.WHITE, 1500, null, List.of());
+            Game game = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED);
             id = game.id();
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
             assertThat(game.ply()).isZero();
@@ -61,7 +62,7 @@ class GuidedGamePersistenceTest {
             assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
             assertThat(game.openingPlies()).isZero();
             assertThat(game.ply()).isEqualTo(1);
-            assertThat(game.opponent()).isEqualTo(GuidedGames.Opponent.stockfish());
+            assertThat(game.opponent()).isEqualTo(MOST_PLAYED);
             GuidedGames.Attempt kept = game.moves().getFirst().attempts().getLast();
             assertThat(kept.state()).isEqualTo(AttemptState.KEPT);
             assertThat(kept.moveSan()).isEqualTo("e4");
@@ -80,7 +81,7 @@ class GuidedGamePersistenceTest {
             assertThat(games.reply(OWNER, id, 1, "e7e5")).isEqualTo(Outcome.DONE);
             assertThat(games.reply(OWNER, id, 1, "e7e5")).isEqualTo(Outcome.STALE);
             assertThat(games.save(OWNER, id, null)).isEqualTo(GuidedGames.SaveOutcome.SAVED);
-            unsaved = games.start(OTHER, Side.WHITE, 1500, null, List.of()).id();
+            unsaved = games.start(OTHER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
         }
 
         // A saved game is kept across a restart, at the owner's turn after Stockfish's reply;
@@ -105,7 +106,7 @@ class GuidedGamePersistenceTest {
     void aTakenBackMoveStaysRecordedAndTheNewOneComesAfterIt() {
         try (var application = start()) {
             GuidedGames games = games(application);
-            long id = games.start(OWNER, Side.WHITE, 2000, null, List.of()).id();
+            long id = games.start(OWNER, Side.WHITE, 2000, null, List.of(), MOST_PLAYED).id();
             games.propose(OWNER, id, 0, HelpLevel.FULL, answer("f2f3"),
                     review("inaccuracy", List.of("e2e4"), List.of("e7e5")));
             games.reply(OWNER, id, 1, "e7e5");
@@ -143,7 +144,7 @@ class GuidedGamePersistenceTest {
     void deniesForeignIllegalAndMisshapenMoves() {
         try (var application = start()) {
             GuidedGames games = games(application);
-            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
+            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             Review good = review("none", List.of("e2e4"), List.of("e7e5"));
 
             assertThat(games.propose(OTHER, id, 0, HelpLevel.FULL, answer("e2e4"), good)).isEqualTo(Outcome.NOT_FOUND);
@@ -167,8 +168,8 @@ class GuidedGamePersistenceTest {
                     review("none", List.of("e2e4"), List.of()))).isEqualTo(Outcome.INVALID);
             assertThat(games.propose(OWNER, id, 1, HelpLevel.FULL, answer("e2e4"), good)).isEqualTo(Outcome.STALE);
             assertThat(games.game(OWNER, id).orElseThrow().phase()).isEqualTo(Phase.OWNER_TO_MOVE);
-            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1000, null, List.of())).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> games.start("bad id!", Side.WHITE, 1500, null, List.of())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1000, null, List.of(), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> games.start("bad id!", Side.WHITE, 1500, null, List.of(), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -177,7 +178,7 @@ class GuidedGamePersistenceTest {
         try (var application = start()) {
             GuidedGames games = games(application);
             // The owner plays Black; Stockfish moves first.
-            long id = games.start(OWNER, Side.BLACK, 1320, null, List.of()).id();
+            long id = games.start(OWNER, Side.BLACK, 1320, null, List.of(), MOST_PLAYED).id();
             assertThat(games.game(OWNER, id).orElseThrow().phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
             games.reply(OWNER, id, 0, "f2f3");
             play(games, id, 1, "e7e5", List.of("g2g4"));
@@ -200,7 +201,7 @@ class GuidedGamePersistenceTest {
             assertThat(reopened.ending()).isNull();
             assertThat(reopened.ply()).isEqualTo(3);
 
-            long other = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
+            long other = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             assertThat(games.stop(OWNER, other)).isEqualTo(Outcome.DONE);
             Game stopped = games.game(OWNER, other).orElseThrow();
             assertThat(stopped.result()).isEqualTo(Result.STOPPED);
@@ -214,7 +215,7 @@ class GuidedGamePersistenceTest {
     void gamesAreDiscardedUnlessSaved() {
         try (var application = start()) {
             GuidedGames games = games(application);
-            long kept = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
+            long kept = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             play(games, kept, 0, "e2e4", List.of("e7e5"));
             games.reply(OWNER, kept, 1, "e7e5");
             games.propose(OWNER, kept, 2, HelpLevel.FULL, answer("g1h3"),
@@ -222,11 +223,11 @@ class GuidedGamePersistenceTest {
             games.takeBack(OWNER, kept, 2);
             assertThat(games.save(OWNER, kept, "  Italian try  ")).isEqualTo(GuidedGames.SaveOutcome.SAVED);
             assertThat(games.save(OTHER, kept, null)).isEqualTo(GuidedGames.SaveOutcome.NOT_FOUND);
-            long discarded = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
-            long otherAccount = games.start(OTHER, Side.WHITE, 1500, null, List.of()).id();
+            long discarded = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
+            long otherAccount = games.start(OTHER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
 
             // A new game deletes the account's unsaved ones, never a saved one or another account's.
-            long newest = games.start(OWNER, Side.BLACK, 1800, null, List.of()).id();
+            long newest = games.start(OWNER, Side.BLACK, 1800, null, List.of(), MOST_PLAYED).id();
             assertThat(games.game(OWNER, discarded)).isEmpty();
             assertThat(games.game(OWNER, kept)).isPresent();
             assertThat(games.game(OTHER, otherAccount)).isPresent();
@@ -250,7 +251,7 @@ class GuidedGamePersistenceTest {
 
             // The startup cleanup removes every account's unsaved games and keeps the saved ones.
             // Starting this game already discarded the owner's unsaved one, so another account's remains.
-            long savedAgain = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
+            long savedAgain = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             games.save(OWNER, savedAgain, null);
             assertThat(games.game(OWNER, newest)).isEmpty();
             assertThat(games.discardUnsaved()).isEqualTo(1);
@@ -303,7 +304,7 @@ class GuidedGamePersistenceTest {
     void aMissedMateIsKeptWithItsReview() {
         try (var application = start()) {
             GuidedGames games = games(application);
-            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
+            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             assertThat(games.propose(OWNER, id, 0, HelpLevel.CUES, answer("e2e4"),
                     new Review("none", "missed_mate", 0, 1000, 1000, List.of("e2e4"), List.of("e7e5"))))
                     .isEqualTo(Outcome.DONE);
@@ -331,8 +332,8 @@ class GuidedGamePersistenceTest {
             assertThat(games.reply(OWNER, id, 2, "c2c4")).isEqualTo(Outcome.DONE);
             games.save(OWNER, id, null);
 
-            // A game against Stockfish plays no common reply.
-            long stockfish = games.start(OWNER, Side.BLACK, 1500, null, List.of()).id();
+            // A game against Stockfish, as saved before 2026-12-09, plays no common reply.
+            long stockfish = games.start(OWNER, Side.BLACK, 1500, null, List.of(), GuidedGames.Opponent.stockfish()).id();
             assertThat(games.reply(OWNER, stockfish, 0, "e2e4", new GuidedGames.ReplyChoice(1, 1, 10)))
                     .isEqualTo(Outcome.INVALID);
             assertThat(games.game(OWNER, stockfish).orElseThrow().ply()).isZero();
@@ -358,7 +359,7 @@ class GuidedGamePersistenceTest {
         try (var application = start(database)) {
             GuidedGames games = games(application);
             // 1. e4 e5 2. Nf3 Nc6: White is to move, so a White owner moves first.
-            Game game = games.start(OWNER, Side.WHITE, 1600, null, List.of("e2e4", "e7e5", "g1f3", "b8c6"));
+            Game game = games.start(OWNER, Side.WHITE, 1600, null, List.of("e2e4", "e7e5", "g1f3", "b8c6"), MOST_PLAYED);
             id = game.id();
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
             assertThat(game.openingPlies()).isEqualTo(4);
@@ -375,7 +376,7 @@ class GuidedGamePersistenceTest {
             games.save(OWNER, id, null);
 
             // The same moves for a Black owner leave Stockfish to move first.
-            Game black = games.start(OWNER, Side.BLACK, 1600, null, List.of("e2e4", "e7e5", "g1f3", "b8c6"));
+            Game black = games.start(OWNER, Side.BLACK, 1600, null, List.of("e2e4", "e7e5", "g1f3", "b8c6"), MOST_PLAYED);
             assertThat(black.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
         }
 
@@ -396,7 +397,7 @@ class GuidedGamePersistenceTest {
             GuidedGames games = games(application);
             // Black to move: after the opening move ...Kf8, the owner mates with Qd8#.
             String fen = "6k1/5ppp/8/8/8/8/5PPP/3Q2K1 b - - 0 1";
-            Game game = games.start(OWNER, Side.WHITE, 1500, fen, List.of("g8f8"));
+            Game game = games.start(OWNER, Side.WHITE, 1500, fen, List.of("g8f8"), MOST_PLAYED);
             assertThat(game.startFen()).isEqualTo(fen);
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
             assertThat(game.openingPlies()).isEqualTo(1);
@@ -413,18 +414,18 @@ class GuidedGamePersistenceTest {
     void deniesAnInvalidStartPosition() {
         try (var application = start()) {
             GuidedGames games = games(application);
-            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, null, List.of("e2e5")))
+            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, null, List.of("e2e5"), MOST_PLAYED))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, "not a fen", List.of()))
+            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, "not a fen", List.of(), MOST_PLAYED))
                     .isInstanceOf(IllegalArgumentException.class);
             // A position where the game has already ended (Fool's mate) cannot be played on.
             assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, null,
-                    List.of("f2f3", "e7e5", "g2g4", "d8h4"))).isInstanceOf(IllegalArgumentException.class);
+                    List.of("f2f3", "e7e5", "g2g4", "d8h4"), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
             List<String> tooMany = new ArrayList<>();
             for (int index = 0; index < 51; index++) {
                 tooMany.addAll(List.of("g1f3", "g8f6", "f3g1", "f6g8"));
             }
-            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, null, tooMany))
+            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1500, null, tooMany, MOST_PLAYED))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThat(games.saved(OWNER)).isEmpty();
         }
@@ -446,7 +447,7 @@ class GuidedGamePersistenceTest {
             Map<String, Integer> before = counts(jdbc, untouched);
 
             GuidedGames games = games(application);
-            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of()).id();
+            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
             play(games, id, 0, "e2e4", List.of("e7e5"));
             games.reply(OWNER, id, 1, "e7e5");
             games.save(OWNER, id, null);

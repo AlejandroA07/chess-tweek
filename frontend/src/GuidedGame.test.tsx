@@ -18,10 +18,10 @@ const COMMON_1 = '{"kind":"common_replies","from":1,"to":1}'
 
 type Handler = (method: string, url: string, body: unknown) => Response | undefined
 
-/** After 1. e4 by the owner, with Stockfish's review and the Game Review's finding. */
+/** After 1. e4 by the owner, with Stockfish's review. */
 function afterOwnerE4(overrides: object = {}) {
   return game({ phase: 'engine_to_move', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4', lastMoveSan: 'e4',
-    moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')])], finding: finding(), ...overrides })
+    moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')])], ...overrides })
 }
 
 /** After 1. e4 e5, the owner to move. */
@@ -71,6 +71,8 @@ describe('GuidedGame', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Starting position' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Flip board' })).toBeInTheDocument()
+    // The two buttons take the place of Draw arrow beside the board's step buttons.
+    expect(screen.queryByRole('button', { name: 'Draw arrow' })).not.toBeInTheDocument()
     // No start screen: no choice of where to start, of the opponent, or of a side.
     expect(screen.queryByText('Start from')).not.toBeInTheDocument()
     expect(screen.queryByText('Your opponent', { selector: 'legend' })).not.toBeInTheDocument()
@@ -111,13 +113,21 @@ describe('GuidedGame', () => {
     expect(await screen.findByRole('heading', { name: 'Your last move: 1. e4' })).toBeInTheDocument()
     expect(screen.getByText('e4 is an inaccuracy: your expected score fell by 8.0 percentage points.')).toBeInTheDocument()
     expect(screen.getByText('1. d4')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Coach' })).getByText(/1\. e4 lowered your expected score/)).toBeInTheDocument()
+    // No coach card: no "Why?", threat, or training advice (owner request, 2026-12-09).
+    expect(screen.queryByRole('region', { name: 'Coach' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Why?')).not.toBeInTheDocument()
     // After the reply: the list it came from, with the reply marked, and the record says how it was chosen.
     const replies = await screen.findByRole('table', { name: /Before your opponent’s 1… e5/ })
     expect(within(replies).getAllByRole('row').map((row) => row.textContent)).toEqual([
       'RankMoveGamesShare', '1e5 played2,00063%', '2c590028%', '3e63009%',
     ])
     expect(screen.getByText('2nd most played of 3, 2,000 games')).toBeInTheDocument()
+    // Lichess is asked about the exact positions the server sent, castling rights included: a
+    // position rebuilt without them is a different one to Lichess, with no games.
+    const lookup = (fen: string) => `GET /api/explorer/lichess?${new URLSearchParams({ fen, speeds: 'rapid', ratings: '1400,1600,1800' })}`
+    expect(requests).toContain(lookup(AFTER_E4))
+    expect(requests).toContain(lookup(START))
+    expect(requests.filter((request) => request.startsWith('GET /api/explorer/lichess') && request.includes('+-+-+'))).toEqual([])
     // What players played before the owner's own move is shown with its review.
     expect(await screen.findByRole('table', { name: /Before your 1\. e4/ })).toBeInTheDocument()
   })
@@ -430,13 +440,20 @@ function game(overrides: object = {}) {
     ply: 0,
     moves: [],
     retriedHere: [],
-    finding: null,
     ...overrides,
   }
 }
 
+/** The exact positions after the moves the tests play, as the server sends them. */
+const POSITIONS: Record<string, string> = {
+  '0 e2e4': AFTER_E4,
+  '1 e7e5': AFTER_E5,
+  '2 g1f3': AFTER_NF3,
+  '3 b8c6': 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+}
+
 function move(ply: number, uci: string, san: string, byOwner: boolean, attempts: unknown[], reply: unknown = null) {
-  return { ply, move: uci, san, byOwner, attempts, reply }
+  return { ply, move: uci, san, byOwner, attempts, reply, manual: false, fen: POSITIONS[`${ply} ${uci}`] ?? START }
 }
 
 /** What Lichess Rapid players rated 1400-1999 played: listed out of order, with an unplayed move. */
@@ -465,18 +482,6 @@ function attempt(state: 'kept' | 'retried') {
       answerLine: ['e7e5', 'g1f3'],
       answerLineSan: ['e5', 'Nf3'],
     },
-  }
-}
-
-/** The Game Review's finding for 1. e4, as the server sends it with the move it judges. */
-function finding() {
-  return {
-    ply: 1, san: 'e4', uci: 'e2e4', fenBefore: START, phase: 'opening', pass: 'quick', label: 'inaccuracy',
-    mateEvent: 'none', playedBest: false, bestMove: 'd2d4', bestMoveSan: 'd4', expectedBefore: 1000, expectedAfter: 840,
-    loss: 160, afterTerminal: 'none',
-    before: [{ move: 'd2d4', moveSan: 'd4', cp: 20, mate: null, win: 100, draw: 800, loss: 100,
-      pv: ['d2d4', 'd7d5'], pvSan: ['d4', 'd5'] }],
-    after: [], tactics: [], positional: null, onlyMove: null,
   }
 }
 

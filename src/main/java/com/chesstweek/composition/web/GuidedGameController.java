@@ -27,7 +27,6 @@ import com.chesstweek.composition.guidedgame.GuidedGamePlay;
 import com.chesstweek.gamereview.CatalogGame;
 import com.chesstweek.gamereview.GameAnalysisSummaries;
 import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
@@ -92,19 +91,23 @@ public final class GuidedGameController {
             return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
                     rated && game.isPresent() && ply >= 0 && ply <= GuidedGames.MAX_OPENING_PLIES && body.side() == null,
                     account -> play.startFromGame(account, game.get(), ply, body.rating(), opponent)
-                            .<ResponseEntity<?>>map(started -> created(toResponse(started, null)))
+                            .<ResponseEntity<?>>map(started -> created(toResponse(started)))
                             .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GAME_NOT_FOUND)));
         }
         GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, rated && side != null,
                 account -> created(toResponse(
-                        games.start(account, side, body.rating(), null, List.of(), opponent), null)));
+                        games.start(account, side, body.rating(), null, List.of(), opponent))));
     }
 
-    /** Stockfish when no opponent is named; null when the named one is misshapen. */
+    /**
+     * The most played reply when no opponent is named, as the page starts; null when the named one
+     * is misshapen. Stockfish is no longer an opponent to choose: it replies only where no games are
+     * left (owner decision, 2026-12-09).
+     */
     private static GuidedGames.Opponent opponent(OpponentRequest request) {
-        if (request == null || "stockfish".equals(request.kind()) && request.from() == null && request.to() == null) {
-            return GuidedGames.Opponent.stockfish();
+        if (request == null) {
+            return GuidedGames.Opponent.commonReplies(1, 1);
         }
         if (!"common_replies".equals(request.kind()) || request.from() == null || request.to() == null
                 || request.from() < 1 || request.from() > request.to() || request.to() > GuidedGames.MAX_REPLY_RANK) {
@@ -267,12 +270,6 @@ public final class GuidedGameController {
                 case LICHESS_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.LICHESS_UNAVAILABLE);
             };
         }
-        if (played.outcome() == GuidedGames.Outcome.DONE && played.finding() != null) {
-            // The finding goes back only with the move it judges, right after it is committed.
-            return games.game(account, gameId)
-                    .<ResponseEntity<?>>map(game -> ok(toResponse(game, played.finding())))
-                    .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
-        }
         return outcome(account, gameId, played.outcome());
     }
 
@@ -288,7 +285,7 @@ public final class GuidedGameController {
 
     private ResponseEntity<?> current(String account, long gameId) {
         return games.game(account, gameId)
-                .<ResponseEntity<?>>map(game -> ok(toResponse(game, null)))
+                .<ResponseEntity<?>>map(game -> ok(toResponse(game)))
                 .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GUIDED_GAME_NOT_FOUND));
     }
 
@@ -296,7 +293,7 @@ public final class GuidedGameController {
         return ply >= 0 && ply <= MAX_PLY;
     }
 
-    private static GameResponse toResponse(GuidedGames.Game game, GameReviews.JudgedMove finding) {
+    private static GameResponse toResponse(GuidedGames.Game game) {
         return new GameResponse(
                 game.id(),
                 lower(game.ownerSide()),
@@ -319,9 +316,9 @@ public final class GuidedGameController {
                         move.attempts().stream().map(GuidedGameController::attempt).toList(),
                         move.reply() == null ? null : new ReplyResponse(
                                 move.reply().rank(), move.reply().listed(), move.reply().games()),
-                        move.manual())).toList(),
-                game.retriedHere().stream().map(GuidedGameController::attempt).toList(),
-                finding);
+                        move.manual(),
+                        move.fen())).toList(),
+                game.retriedHere().stream().map(GuidedGameController::attempt).toList());
     }
 
     private static OpponentResponse opponent(GuidedGames.Opponent opponent) {
@@ -378,11 +375,11 @@ public final class GuidedGameController {
     /**
      * A game from the standard starting position as {@code side}, or, with {@code game} and no
      * side, in one of the owner's games after its first {@code ply} moves. Without an
-     * {@code opponent}, Stockfish plays.
+     * {@code opponent}, the most played reply is played.
      */
     public record StartRequest(String side, Integer rating, GameRequest game, Integer ply, OpponentRequest opponent) {}
 
-    /** {@code kind} is {@code stockfish}, or {@code common_replies} with the ranks {@code from} to {@code to}. */
+    /** {@code kind} is {@code common_replies}, with the ranks {@code from} to {@code to}. */
     public record OpponentRequest(String kind, Integer from, Integer to) {}
 
     /** {@code from} and {@code to} are null for Stockfish. */
@@ -441,13 +438,15 @@ public final class GuidedGameController {
             String lastMoveSan,
             int ply,
             List<MoveResponse> moves,
-            List<AttemptResponse> retriedHere,
-            GameReviews.JudgedMove finding) {}
+            List<AttemptResponse> retriedHere) {}
 
-    /** {@code reply} says how a common reply was chosen, null for any other move; {@code manual} marks an owner-chosen reply. */
+    /**
+     * {@code reply} says how a common reply was chosen, null for any other move; {@code manual}
+     * marks an owner-chosen reply; {@code fen} is the exact position after the move.
+     */
     public record MoveResponse(
             int ply, String move, String san, boolean byOwner, List<AttemptResponse> attempts, ReplyResponse reply,
-            boolean manual) {}
+            boolean manual, String fen) {}
 
     public record AnswerResponse(String text, boolean notSure) {}
 

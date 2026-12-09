@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { boardPositionAfter } from './boardPosition'
 import { boardStepForKey, InteractiveChessBoard, type StepTo } from './ChessBoard'
 import { FavoriteStar } from './FavoriteStar'
 import { FavoriteRequestError, favoriteFailureText, setFavorite } from './favoriteGames'
 import type { CatalogGame } from './gameCatalog'
 import { gameKey } from './gameRef'
-import { CoachPanel } from './CoachPanel'
-import { coachCardAfter } from './coach'
 import {
   chooseReply,
   commitMove,
@@ -50,7 +47,7 @@ import {
 } from './guidedGameText'
 import { fetchLichess, games as gameCount, percent, START_FEN, type ExplorerMove } from './openingExplorer'
 import { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
-import { requestReview, ReviewRequestError, type GameReview, type JudgedMove } from './reviewData'
+import { requestReview, ReviewRequestError, type GameReview } from './reviewData'
 import styles from './ThinkingPractice.module.css'
 import { STEPS, type Answer, type Step } from './thinkingPracticeApi'
 import {
@@ -189,9 +186,6 @@ function GuidedBoard({
   const [replyError, setReplyError] = useState<string | null>(null)
   // A move that could not be played is taken off the board by drawing it afresh.
   const [boardKey, setBoardKey] = useState(0)
-  // The Game Review's finding comes only with the committed move it judges; it is kept while that
-  // move is still the owner's last one.
-  const [finding, setFinding] = useState<{ ply: number; finding: JudgedMove } | null>(null)
 
   const loadSaved = useCallback(async () => {
     try {
@@ -285,11 +279,7 @@ function GuidedBoard({
   const previewReady = game === null && (chosen === null || review !== null) && !tooLate
   const canStart = previewReady && settingsReady && busy === null
 
-  const update = useCallback((next: Game) => {
-    const own = lastOwnerMove(next)
-    if (next.finding !== null && own !== null) setFinding({ ply: own.ply, finding: next.finding })
-    setGame(next)
-  }, [])
+  const update = useCallback((next: Game) => setGame(next), [])
 
   /** Hands a lost session to the shell, reloads the game after a stale request, or says what went wrong. */
   const fail = useCallback(async (failure: unknown, fallback: string, show: (text: string) => void, current: Game | null) => {
@@ -419,7 +409,6 @@ function GuidedBoard({
     setGame(null)
     setChosen(null)
     setSide('white')
-    setFinding(null)
     setMessage(null)
     setReplyError(null)
     setBoardKey((key) => key + 1)
@@ -444,7 +433,6 @@ function GuidedBoard({
   const choose = (entry: CatalogGame) => {
     if (game !== null && !game.saved) void deleteGame(game.id).catch(() => undefined)
     setGame(null)
-    setFinding(null)
     setChosen(entry)
     setSide(entry.ownerColor)
     setMessage(null)
@@ -498,8 +486,6 @@ function GuidedBoard({
       : step === 'forward' ? Math.min(plies.length, index + 1) : plies.length),
   }
   const lastOwn = game === null ? null : lastOwnerMove(game)
-  const lastFinding = finding !== null && lastOwn !== null && finding.ply === lastOwn.ply &&
-    finding.finding.uci === lastOwn.move ? finding.finding : null
   // The last move's review names the better move, so it is hidden while the owner moves again where
   // a move was taken back.
   const showReview = game !== null && lastOwn !== null && !(turn === 'owner' && game.retriedHere.length > 0)
@@ -556,25 +542,27 @@ function GuidedBoard({
               solution={null}
               initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
               navigation={navigation}
+              actions={(
+                <>
+                  <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
+                    Starting position
+                  </button>
+                  <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
+                    Flip board
+                  </button>
+                  {game === null && turn === 'opponent' && !manual && (
+                    <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
+                      Let your opponent move
+                    </button>
+                  )}
+                </>
+              )}
               onMove={(move) => {
                 if (turn === 'over') return true
                 void play(move)
                 return true
               }}
             />
-          </div>
-          <div className={styles.boardTools}>
-            <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
-              Starting position
-            </button>
-            <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
-              Flip board
-            </button>
-            {game === null && turn === 'opponent' && !manual && (
-              <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
-                Let your opponent move
-              </button>
-            )}
           </div>
           <p className={styles.reason} aria-live="polite">{hint}</p>
           {message !== null && <p className={styles.error} role="alert">{message}</p>}
@@ -595,7 +583,6 @@ function GuidedBoard({
               <LastMoveReview
                 game={game}
                 move={lastOwn}
-                finding={lastFinding}
                 busy={busy !== null}
                 onTakeBack={(ply) => void takeBackTo(ply)}
               />
@@ -1009,50 +996,47 @@ function lastOwnerMove(game: Game): GameMove | null {
   return [...game.moves].reverse().find((move) => move.byOwner && move.ply >= game.openingPlies) ?? null
 }
 
-/** The position before the move at {@code ply}. */
+/**
+ * The exact position before the move at {@code ply}, as the server keeps it: castling rights and
+ * the en passant square matter when Lichess looks the position up.
+ */
 function positionBefore(game: Game, ply: number) {
-  return boardPositionAfter(game.startFen, game.moves.slice(0, ply).map((move) => move.move))
+  return ply === 0 ? game.startFen : game.moves[ply - 1].fen
 }
 
 /**
  * Stockfish's review of the owner's last move, shown as soon as it is played: the label, the
- * better move and its line, Stockfish's answer, what players at 1400-1999 played there, and,
- * right after the move, the coach card. The move can be taken back.
+ * better move and its line, Stockfish's answer, and what players at 1400-1999 played there. The
+ * move can be taken back.
  */
 function LastMoveReview({
   game,
   move,
-  finding,
   busy,
   onTakeBack,
 }: {
   game: Game
   move: GameMove
-  finding: JudgedMove | null
   busy: boolean
   onTakeBack: (ply: number) => void
 }) {
   const kept = move.attempts.find((attempt) => attempt.state === 'kept')
   const before = positionBefore(game, move.ply)
-  if (kept === undefined || kept.review === null || before === null) return null
-  const after = boardPositionAfter(before, [move.move])
+  if (kept === undefined || kept.review === null) return null
   const name = `${plyNumber(move.ply, game.startFen)}${move.san}`
   return (
-    <>
-      <section className={styles.panel} data-state="feedback" aria-labelledby="last-move-title">
-        <h3 id="last-move-title">Your last move: <span className={styles.move}>{name}</span></h3>
-        <div aria-live="polite">
-          <ReviewDetails fen={before} move={move.san} review={kept.review} />
-        </div>
-        <div className={styles.actions}>
-          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
-            Take back {move.san}
-          </button>
-        </div>
-        <CommonMoves key={before} fen={before} played={move.move} title={`Before your ${name}`} onChoose={null} />
-      </section>
-      {finding !== null && after !== null && <CoachPanel card={coachCardAfter(finding, after, true)} />}
-    </>
+    <section className={styles.panel} data-state="feedback" aria-labelledby="last-move-title">
+      <h3 id="last-move-title">Your last move: <span className={styles.move}>{name}</span></h3>
+      <div aria-live="polite">
+        <ReviewDetails fen={before} move={move.san} review={kept.review} />
+      </div>
+      <div className={styles.actions}>
+        <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
+          Take back {move.san}
+        </button>
+      </div>
+      <CommonMoves key={before} fen={before} played={move.move} title={`Before your ${name}`} onChoose={null} />
+    </section>
   )
 }
 

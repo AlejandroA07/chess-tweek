@@ -14,18 +14,12 @@
 }
 
 .panel,
-.notice,
-.positionHeader {
+.notice {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 
-.positionHeader {
-  padding: var(--space-5);
-}
-
-.positionHeader h2,
 .panel > h2 {
   margin: 0;
   font-family: var(--font-display);
@@ -99,20 +93,6 @@
 
 .saveFields small {
   color: var(--color-text-muted);
-}
-
-.lineChoice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.lineChoice legend {
-  margin-bottom: var(--space-1);
-  font-weight: 700;
 }
 
 /* Guided Game: the chosen game's board takes focus so the arrow keys step through its moves. */
@@ -522,12 +502,6 @@
   }
 }
 
-@media (max-width: 560px) {
-  .positionHeader {
-    padding: var(--space-4);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -596,13 +570,6 @@
   gap: var(--space-3);
   overflow-y: auto;
   padding-right: var(--space-1);
-}
-
-.boardTools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 
 .repliesHeader {

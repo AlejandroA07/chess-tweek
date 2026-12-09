@@ -30,7 +30,7 @@ The owner is rated 1500 on Lichess, and their first milestone is 1900. They want
 ## Every move judged, and take-backs (backend)
 
 - **`propose`** keeps every committed move at once with its review, and the game goes to the opponent or ends. `keep`, `retry`, `Phase.REVIEW`, and `AttemptState.PENDING` are removed, with their endpoints.
-- **The commit response** carries the Game Review's finding for the committed move, for the coach card. It is not stored, so reading the game again does not repeat it.
+- **The commit response** carried the Game Review's finding for the coach card in the first version. The coach card was then removed (see below), and the finding with it.
 - **`takeBack(account, game, ply)`** works on an owner move of the game itself, not one played before it began (`400` otherwise), still in the game (`409 guided_game_stale` otherwise):
   - its kept attempt becomes `retried`;
   - later moves, attempts, and answers are deleted;
@@ -46,7 +46,7 @@ The owner is rated 1500 on Lichess, and their first milestone is 1900. They want
   - "Which reply" offers "Always the same rank" or "At random between", with selects from 1st to 12th. A first rank after the last disables Start.
   - The rating field becomes the Stockfish rating "where no games are left".
 - **During the game:**
-  - Beside the board, under "Your move", the "Your last move" panel gives Stockfish's verdict with the better move, its line, Stockfish's answer, "Take back", and the coach card right after the move. The page keeps the finding while that move is still the owner's last one.
+  - Beside the board, under "Your move", the "Your last move" panel gives Stockfish's verdict with the better move, its line, Stockfish's answer, "Take back", and, in the first version, the coach card.
   - The panel is hidden while the owner moves again where a move was taken back, because it names the better move.
   - The opponent's turn says whether it is looking up the most played replies or Stockfish is thinking, and offers "Ask again" after a failure.
 - **"What players at 1400–1999 played":** it reads `/api/explorer/lichess` with the same speeds and ratings, for the position before the owner's last move and before the opponent's last reply, and marks the move played. The position the owner is about to move in is never shown.
@@ -64,8 +64,18 @@ The owner asked for no screen in between, then for less on the screen.
 - **The opponent** always plays the most played replies, with Stockfish where none are left.
   - The reply request now carries the current choices (`{opponent, rating}`), which `GuidedGames.setOpponent` keeps for the rest of the game, so they can change mid-game.
   - **Manual** sends `{move}` instead (`GuidedGames.chooseReply`), and the move is stored with `reply_manual = 1` (migration V36). The record calls it "your choice".
-- **The box beside the board** is as tall as the board column and scrolls inside. It holds the verdict on the last move (with the most played moves before it and the coach card), "Your opponent's replies" with the Manual toggle and the Lichess list, and the game record. The list shows on the opponent's turn only, and on the owner's turn the list the last reply came from. The replies panel comes first on the opponent's turn.
+- **The box beside the board** is as tall as the board column and scrolls inside. It holds the verdict on the last move (with the most played moves before it), "Your opponent's replies" with the Manual toggle and the Lichess list, and the game record. The list shows on the opponent's turn only, and on the owner's turn the list the last reply came from. The replies panel comes first on the opponent's turn.
 - **The owner's games** are under the board as a grid of three to a row. A chosen one opens on the same board at the first mistake, stepped with the board's buttons and the arrow keys.
+
+## Exact positions, no coach card, and board buttons (follow-up)
+
+- **"No players at 1400–1999 reached this position" after a common move, such as 4. e3.** The page rebuilt the position before a move with `playUci`, a helper written only for drawing engine lines, which drops castling rights, the en passant square, and the move counters. Lichess counts castling rights as part of a position, so it was asked about the same pieces with nobody able to castle, which almost never occurs at move 4. The lines were also numbered from move 1 ("1. e3"). The server now sends each move's exact position (`fen` on every move, from the replayed game), and the page uses it for the lists and the move numbers. The opponent's replies were never affected, because the server always looked them up with its own exact positions. `GuidedGame.test.tsx` checks the positions sent to Lichess.
+- **No coach card** (Why?, the threat, what to train): removed from Guided Game at the owner's request. The finding is no longer computed into the response (`GuidedGamePlay.Played` has no finding, `finding` is gone from the game response), and the page no longer imports the coach card.
+- **Board buttons:** `InteractiveChessBoard` takes `actions`, the page's own buttons beside the step buttons in place of Draw arrow; right-drag still draws arrows. Guided Game puts Starting position and Flip board there, and "Let your opponent move" when the opponent moves first in Auto.
+- **No old code left:**
+  - Stockfish is no longer an opponent to start a game against: the API refuses `{"kind": "stockfish"}`, and a game without a named opponent plays the most played reply. The Stockfish kind remains only to read games saved before this change.
+  - The `GuidedGames.start` shortcut that started Stockfish games is gone, as is the unused four-argument `GuidedGamePlay.reply`.
+  - Styles left from the earlier screens (`lineChoice`, `positionHeader`, `boardTools`) are gone, and `labelWord` is private to the text helpers.
 
 ## Tests
 
@@ -78,7 +88,8 @@ The owner asked for no screen in between, then for less on the screen.
   - the opponent choice and its range check;
   - the request bodies;
   - the verdict at once without Keep;
-  - the coach card kept after the reply;
+  - no coach card;
+  - Lichess asked about the exact positions the server sent;
   - take-backs from the panel and the record;
   - the Lichess pause and Ask again;
   - the most played table with the played move marked.

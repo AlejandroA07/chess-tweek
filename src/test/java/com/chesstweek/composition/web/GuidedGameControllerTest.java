@@ -96,6 +96,13 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.label").value("inaccuracy"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.bestLineSan[0]").value("d4"))
                     .andExpect(jsonPath("$.moves[0].attempts[0].review.answerLineSan[0]").value("e5"))
+                    // Stockfish's second choice from the same search, shown on request.
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.secondLine[0]").value("c2c4"))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.secondLineSan[0]").value("c4"))
+                    // Stockfish's evaluation after the move, for the bar beside the board.
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.whiteExpectedAfter").value(840))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.whiteCpAfter").value(-10))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.whiteMateAfter").doesNotExist())
                     .andExpect(jsonPath("$.moves[0].attempts[0].answers.test.notSure").value(true))
                     // Each move carries the exact position after it, castling rights and counters included.
                     .andExpect(jsonPath("$.moves[0].fen").value("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"))
@@ -663,11 +670,16 @@ class GuidedGameControllerTest {
             String answer = after.whiteToMove() ? "g1f3" : "e7e5";
             String name = label.name().toLowerCase(java.util.Locale.ROOT);
             var review = new GameReviews.JudgedMove(1, uci, uci, before.fen(), "opening", "quick", name,
-                    "none", false, better, better, 1000, 840, 160, "none", List.of(), List.of(), List.of(), null, null);
+                    "none", false, better, better, 1000, 840, 160, "none",
+                    List.of(line(better), line(before.whiteToMove() ? "c2c4" : "c7c5")), List.of(), List.of(), null, null);
             return new MoveJudge.Result(MoveJudge.Status.READY, new MoveJudge.Judgement(
                     false, label, MoveJudge.MateEvent.NONE, 8.0, 1000, 840,
                     new MoveJudge.Score(20, null), List.of(better, "a1a8"), new MoveJudge.Score(-10, null),
                     List.of(answer), MoveJudge.Ending.NONE, review));
+        }
+
+        private static GameReviews.Line line(String move) {
+            return new GameReviews.Line(move, move, 10, null, 300, 400, 300, List.of(move), List.of(move));
         }
 
         @Override

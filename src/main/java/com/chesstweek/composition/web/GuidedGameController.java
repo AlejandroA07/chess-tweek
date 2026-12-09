@@ -353,7 +353,11 @@ public final class GuidedGameController {
                         view.review().bestLine(),
                         view.bestLineSan(),
                         view.review().answerLine(),
-                        view.answerLineSan()));
+                        view.answerLineSan(),
+                        view.review().secondLine(),
+                        view.secondLineSan(),
+                        view.review().whiteCpAfter(),
+                        view.review().whiteMateAfter()));
     }
 
     private static SummaryResponse summary(GuidedGames.Summary summary) {
@@ -469,5 +473,9 @@ public final class GuidedGameController {
             List<String> bestLine,
             List<String> bestLineSan,
             List<String> answerLine,
-            List<String> answerLineSan) {}
+            List<String> answerLineSan,
+            List<String> secondLine,
+            List<String> secondLineSan,
+            Integer whiteCpAfter,
+            Integer whiteMateAfter) {}
 }

@@ -75,26 +75,6 @@
   font-size: 0.875rem;
 }
 
-/* Guided Game: saving with an optional title, and which line the review board shows. */
-.saveFields {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  margin: 0 0 var(--space-3);
-}
-
-.saveFields .field {
-  width: min(100%, 28rem);
-}
-
-.saveFields .field input {
-  width: 100%;
-}
-
-.saveFields small {
-  color: var(--color-text-muted);
-}
-
 /* Guided Game: the chosen game's board takes focus so the arrow keys step through its moves. */
 .boardFocus {
   border-radius: var(--radius-control);
@@ -405,8 +385,7 @@
   font-weight: 700;
 }
 
-.result[data-result='checked_answer'],
-.result[data-review='clean'] {
+.result[data-result='checked_answer'] {
   border-color: var(--color-success);
 }
 
@@ -548,13 +527,44 @@
   gap: var(--space-2) var(--space-3);
 }
 
-/* Guided Game on one screen: the board, and beside it a box exactly as tall as the board column
-   that scrolls inside (owner request, 2026-12-09). */
+/* Guided Game: the evaluation bar beside the board (owner request, 2026-12-10). */
+.boardRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.boardRow > [role='group'] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Guided Game on one screen: the board in the middle, the verdict to its left, the opponent's
+   replies to its right, each box exactly as tall as the board and scrolling inside, and the game
+   record under the board (owner requests, 2026-12-09 and 2026-12-10). */
 .playArea {
   display: grid;
-  grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 34rem) minmax(0, 1fr);
+  grid-template-areas:
+    'left board right'
+    '. record .';
+  gap: var(--space-3);
   align-items: stretch;
+}
+
+.playArea > .board {
+  grid-area: board;
+}
+
+.sideBox[data-area='left'] {
+  grid-area: left;
+}
+
+.sideBox[data-area='right'] {
+  grid-area: right;
+}
+
+.underBoard {
+  grid-area: record;
 }
 
 .sideBox {
@@ -591,6 +601,139 @@
 .commonMovesBlock h4 {
   margin: 0 0 var(--space-2);
   font-size: 1rem;
+}
+
+/* Guided Game: compact panels beside and under the board (owner request, 2026-12-10): less
+   padding and spacing and smaller type; buttons keep the 44px minimum target. */
+.compact {
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.panel.compact h3 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+.panel.compact p,
+.compact small {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.compact .primaryButton,
+.compact .secondaryButton,
+.compact .textButton {
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.8125rem;
+}
+
+.compact .result {
+  padding: var(--space-2);
+}
+
+.compact .gameMoves {
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.compact .gameMoves li {
+  align-items: center;
+}
+
+/* The record's footer: the title (its label beside it), Save, and Stop on one row. */
+.recordFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recordFooter .field {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.recordFooter .field input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recordFooter .reason {
+  flex: 1 1 100%;
+}
+
+.compact .commonMovesBlock {
+  margin-top: var(--space-1);
+}
+
+.compact .commonMovesBlock h4 {
+  margin-bottom: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.compact .commonMovesTable {
+  font-size: 0.8125rem;
+}
+
+.compact .commonMovesTable th,
+.compact .commonMovesTable td {
+  padding: var(--space-1) var(--space-2);
+}
+
+/* The verdict panel: the buttons first, the verdict beside them when it fits. */
+.verdictRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+}
+
+.verdictRow > .actions {
+  order: 1;
+}
+
+.verdict {
+  order: 2;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 10rem;
+}
+
+.verdict h3,
+.verdict p {
+  margin: 0;
+}
+
+.verdict .referenceMoves {
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.verdict .referenceMoves dd {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* Guided Game: the most played moves beside Stockfish's two best, shown on request. */
+.moveChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0 var(--space-3);
+  align-items: start;
+}
+
+.bestMoves {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
 }
 
 /* The owner's games, three cards to a row. */
@@ -631,9 +774,16 @@
   }
 }
 
-@media (max-width: 900px) {
+/* Below 1100px the board keeps the left column and both boxes stack to its right; on narrow
+   windows everything stacks under the board. */
+@media (max-width: 1100px) {
   .playArea {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
+    grid-template-areas:
+      'board left'
+      'board right'
+      'record record';
+    align-items: start;
   }
 
   .sideBox {
@@ -643,6 +793,17 @@
   .sideBoxInner {
     position: static;
     overflow: visible;
+  }
+}
+
+@media (max-width: 900px) {
+  .playArea {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'board'
+      'left'
+      'right'
+      'record';
   }
 }
 

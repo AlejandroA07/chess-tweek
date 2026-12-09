@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { boardStepForKey, InteractiveChessBoard, type StepTo } from './ChessBoard'
+import { EvaluationBar, type BarEvaluation } from './EvaluationBar'
 import { FavoriteStar } from './FavoriteStar'
 import { FavoriteRequestError, favoriteFailureText, setFavorite } from './favoriteGames'
 import type { CatalogGame } from './gameCatalog'
@@ -41,9 +42,10 @@ import {
   plyNumber,
   replyNote,
   resultSentence,
-  reviewSentence,
   savedSummary,
   sideName,
+  verdictDetail,
+  verdictHeading,
 } from './guidedGameText'
 import { fetchLichess, games as gameCount, percent, START_FEN, type ExplorerMove } from './openingExplorer'
 import { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
@@ -116,7 +118,7 @@ export function GuidedGame({
       <div className={styles.page}>
         <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
         <p className={styles.notice} role="status">
-          Sign in with Lichess to use Guided Game: your games and answers are kept on this computer
+          Sign in with Lichess to use Guided Game: your games are kept on this computer
           under your account. Nothing is played online; Stockfish runs on this computer.
         </p>
       </div>
@@ -186,6 +188,12 @@ function GuidedBoard({
   const [replyError, setReplyError] = useState<string | null>(null)
   // A move that could not be played is taken off the board by drawing it afresh.
   const [boardKey, setBoardKey] = useState(0)
+  // Hidden until asked for (owner request, 2026-12-09): the reply settings, the Lichess list in
+  // Auto, and the most played moves beside Stockfish's two best before the owner's last move. Each
+  // stays as the owner left it for the rest of the visit.
+  const [showSettings, setShowSettings] = useState(false)
+  const [showReplyList, setShowReplyList] = useState(false)
+  const [showMoveChoices, setShowMoveChoices] = useState(false)
 
   const loadSaved = useCallback(async () => {
     try {
@@ -497,6 +505,7 @@ function GuidedBoard({
     ? canStart && (turn === 'owner' || manual)
     : turn === 'owner' || turn === 'over' || (turn === 'opponent' && manual))
   const hint = boardHint({ game, turn, manual, busy, chosen, review, tooLate })
+  const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
   const replies = (
     <RepliesPanel
       game={game}
@@ -508,6 +517,10 @@ function GuidedBoard({
       ratingError={ratingError}
       rangeError={rangeError}
       limits={limits}
+      showSettings={showSettings}
+      showList={showReplyList}
+      onShowSettings={setShowSettings}
+      onShowList={setShowReplyList}
       asking={busy === 'reply' && !manual}
       error={replyError}
       canChoose={busy === null && (game !== null || canStart)}
@@ -528,52 +541,56 @@ function GuidedBoard({
       <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea}>
         <div className={styles.board} data-active-board>
-          <div
-            className={styles.boardFocus}
-            role="group"
-            aria-label={navigation === null ? 'The board' : 'Board navigation. Use the arrow keys, Home, and End to move through your game.'}
-            onKeyDown={(event) => {
-              const step = boardStepForKey(event.key)
-              if (navigation === null || step === null || event.altKey || event.ctrlKey || event.metaKey) return
-              event.preventDefault()
-              navigation.onStep(step)
-            }}
-          >
-            <InteractiveChessBoard
-              key={boardKey}
-              fen={fen}
-              orientation={orientation}
-              label={`Guided Game: you play ${orientation}. ${hint}`}
-              disabled={!boardPlayable}
-              solution={null}
-              initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
-              navigation={navigation}
-              actions={(
-                <>
-                  <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
-                    Starting position
-                  </button>
-                  <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
-                    Flip board
-                  </button>
-                  {game === null && turn === 'opponent' && !manual && (
-                    <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
-                      Let your opponent move
-                    </button>
-                  )}
-                </>
-              )}
-              onMove={(move) => {
-                if (turn === 'over') return true
-                void play(move)
-                return true
+          <div className={styles.boardRow}>
+            {evaluation !== null && <EvaluationBar evaluation={evaluation} orientation={orientation} />}
+            <div
+              className={styles.boardFocus}
+              role="group"
+              aria-label={navigation === null ? 'The board' : 'Board navigation. Use the arrow keys, Home, and End to move through your game.'}
+              onKeyDown={(event) => {
+                const step = boardStepForKey(event.key)
+                if (navigation === null || step === null || event.altKey || event.ctrlKey || event.metaKey) return
+                event.preventDefault()
+                navigation.onStep(step)
               }}
-            />
+            >
+              <InteractiveChessBoard
+                key={boardKey}
+                fen={fen}
+                orientation={orientation}
+                label={`Guided Game: you play ${orientation}. ${hint}`}
+                disabled={!boardPlayable}
+                solution={null}
+                initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
+                navigation={navigation}
+                actions={(
+                  <>
+                    <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
+                      Starting position
+                    </button>
+                    <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
+                      Flip board
+                    </button>
+                    {game === null && turn === 'opponent' && !manual && (
+                      <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
+                        Let your opponent move
+                      </button>
+                    )}
+                  </>
+                )}
+                onMove={(move) => {
+                  if (turn === 'over') return true
+                  void play(move)
+                  return true
+                }}
+              />
+            </div>
           </div>
           <p className={styles.reason} aria-live="polite">{hint}</p>
           {message !== null && <p className={styles.error} role="alert">{message}</p>}
         </div>
-        <div className={styles.sideBox}>
+        {/* Left of the board: what happened, and the verdict on the owner's last move. */}
+        <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             <GameStatus
               game={game}
@@ -583,29 +600,34 @@ function GuidedBoard({
               index={index}
               onChooseAnother={reset}
             />
-            {/* On the opponent's turn their replies come first; on the owner's, the verdict on the last move. */}
-            {turn === 'opponent' && replies}
             {showReview && game !== null && lastOwn !== null && (
               <LastMoveReview
                 game={game}
                 move={lastOwn}
                 busy={busy !== null}
+                showChoices={showMoveChoices}
+                onShowChoices={setShowMoveChoices}
                 onTakeBack={(ply) => void takeBackTo(ply)}
-              />
-            )}
-            {turn !== 'opponent' && replies}
-            {game !== null && (
-              <GameRecord
-                key={game.id}
-                game={game}
-                busy={busy !== null}
-                onGame={update}
-                onTakeBack={(ply) => void takeBackTo(ply)}
-                onSessionFailure={onSessionFailure}
               />
             )}
           </div>
         </div>
+        {/* Right of the board: the opponent's replies. */}
+        <div className={styles.sideBox} data-area="right">
+          <div className={styles.sideBoxInner}>{replies}</div>
+        </div>
+        {game !== null && (
+          <div className={styles.underBoard}>
+            <GameRecord
+              key={game.id}
+              game={game}
+              busy={busy !== null}
+              onGame={update}
+              onTakeBack={(ply) => void takeBackTo(ply)}
+              onSessionFailure={onSessionFailure}
+            />
+          </div>
+        )}
       </div>
       {typeof startGames === 'object' && (startGames.recent.length > 0 || startGames.favorites.length > 0) && (
         <>
@@ -728,7 +750,7 @@ function GameStatus({
   const retried = game !== null && turn === 'owner' && game.retriedHere.length > 0
   if (!over && chosen === null && !retried) return null
   return (
-    <section className={styles.panel} aria-labelledby="game-status-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="game-status-title">
       {over && (
         <>
           <h3 id="game-status-title">Game over{game.title ? `: ${game.title}` : ''}</h3>
@@ -765,8 +787,9 @@ function GameStatus({
 /**
  * The opponent's replies: Auto plays the most played reply at the chosen rank, or at random within
  * a range, with Stockfish where none was played; Manual lets the owner choose from the Lichess list.
- * The list shows only on the opponent's turn, and afterwards the one the last reply came from: never
- * the owner's own options.
+ * In Auto the settings and the list are hidden until asked for (owner request, 2026-12-09); in
+ * Manual the list shows on the opponent's turn, to choose from. The list is the opponent's on their
+ * turn, and afterwards the one the last reply came from: never the owner's own options.
  */
 function RepliesPanel({
   game,
@@ -778,6 +801,10 @@ function RepliesPanel({
   ratingError,
   rangeError,
   limits,
+  showSettings,
+  showList,
+  onShowSettings,
+  onShowList,
   asking,
   error,
   canChoose,
@@ -796,6 +823,10 @@ function RepliesPanel({
   ratingError: string | null
   rangeError: string | null
   limits: SavedGames['ratings'] | null
+  showSettings: boolean
+  showList: boolean
+  onShowSettings: (show: boolean) => void
+  onShowList: (show: boolean) => void
   asking: boolean
   error: string | null
   canChoose: boolean
@@ -818,8 +849,18 @@ function RepliesPanel({
   const lastReply = game === null ? undefined
     : [...game.moves].reverse().find((move) => !move.byOwner && move.ply >= game.openingPlies)
   const lastReplyBefore = game !== null && lastReply !== undefined ? positionBefore(game, lastReply.ply) : null
+  // A setting that needs fixing is never hidden.
+  const settingsOpen = !manual && (showSettings || ratingError !== null || rangeError !== null)
+  // In Manual the owner chooses from the list, so it is always there on the opponent's turn.
+  const choosing = manual && turn === 'opponent'
+  const listOpen = choosing || showList
+  const settingsId = useId()
+  const listId = useId()
+  const auto = reply.mode === 'rank'
+    ? reply.rank === 1 ? 'the most played reply' : `the ${ordinal(reply.rank)} most played reply`
+    : `a reply ranked ${ordinal(reply.from)} to ${ordinal(reply.to)} most played, at random`
   return (
-    <section className={styles.panel} aria-labelledby="replies-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="replies-title">
       <div className={styles.repliesHeader}>
         <h3 id="replies-title">Your opponent&rsquo;s replies</h3>
         <button
@@ -833,11 +874,35 @@ function RepliesPanel({
       </div>
       <p className={styles.reason}>
         {manual
-          ? 'You choose each reply from the most played moves below, or play it on the board.'
-          : `The most played replies in Lichess Rapid games rated ${COMMON_REPLY_RANGE}; where none were played, Stockfish replies.`}
+          ? 'You choose each reply from the most played moves, or play it on the board.'
+          : `Auto: ${auto} at ${COMMON_REPLY_RANGE}${ratingError === null && rating !== '' ? `; Stockfish ${rating} where none were played` : ''}.`}
       </p>
-      {!manual && (
-        <fieldset className={styles.rangeFields}>
+      <div className={styles.actions}>
+        {!manual && (
+          <button
+            className={styles.textButton}
+            type="button"
+            aria-expanded={settingsOpen}
+            aria-controls={settingsOpen ? settingsId : undefined}
+            onClick={() => onShowSettings(!showSettings)}
+          >
+            Reply settings
+          </button>
+        )}
+        {!choosing && (
+          <button
+            className={styles.textButton}
+            type="button"
+            aria-expanded={listOpen}
+            aria-controls={listOpen ? listId : undefined}
+            onClick={() => onShowList(!showList)}
+          >
+            Most played moves
+          </button>
+        )}
+      </div>
+      {settingsOpen && (
+        <fieldset id={settingsId} className={styles.rangeFields}>
           <legend>Which reply</legend>
           <div className={styles.replyOption}>
             <label className={styles.check}>
@@ -881,24 +946,28 @@ function RepliesPanel({
           <button className={styles.primaryButton} type="button" onClick={onAskAgain}>Ask again</button>
         </>
       )}
-      {turn === 'opponent' ? (
-        <CommonMoves
-          key={fen}
-          fen={fen}
-          played={null}
-          title="Most played here"
-          onChoose={manual && canChoose ? onChoose : null}
-        />
-      ) : game !== null && lastReply !== undefined && lastReplyBefore !== null ? (
-        <CommonMoves
-          key={lastReplyBefore}
-          fen={lastReplyBefore}
-          played={lastReply.move}
-          title={`Before your opponent’s ${plyNumber(lastReply.ply, game.startFen)}${lastReply.san}`}
-          onChoose={null}
-        />
-      ) : (
-        <p className={styles.reason}>The most played replies show on your opponent&rsquo;s turn.</p>
+      {listOpen && (
+        <div id={listId}>
+          {turn === 'opponent' ? (
+            <CommonMoves
+              key={fen}
+              fen={fen}
+              played={null}
+              title="Most played here"
+              onChoose={manual && canChoose ? onChoose : null}
+            />
+          ) : game !== null && lastReply !== undefined && lastReplyBefore !== null ? (
+            <CommonMoves
+              key={lastReplyBefore}
+              fen={lastReplyBefore}
+              played={lastReply.move}
+              title={`Before your opponent’s ${plyNumber(lastReply.ply, game.startFen)}${lastReply.san}`}
+              onChoose={null}
+            />
+          ) : (
+            <p className={styles.reason}>The most played replies show on your opponent&rsquo;s turn.</p>
+          )}
+        </div>
       )}
     </section>
   )
@@ -997,6 +1066,21 @@ function firstMistake(review: GameReview) {
       : first, null)
 }
 
+/**
+ * The evaluation bar's reading (owner request, 2026-12-10): Stockfish's evaluation after the
+ * owner's last move, from the search that judged it, kept until their next move. It never reads
+ * the position the owner is about to move in, so it gives nothing away. Null before the first
+ * move, and for a move kept before scores were stored.
+ */
+function evaluationAfter(move: GameMove): BarEvaluation | null {
+  const review = move.attempts.find((attempt) => attempt.state === 'kept')?.review ?? null
+  if (review === null) return null
+  // A move that ended the game has no score: the bar shows the result.
+  const ended = review.answerLine.length === 0
+  if (!ended && review.whiteCpAfter === null && review.whiteMateAfter === null) return null
+  return { whiteExpected: review.whiteExpectedAfter, whiteCp: review.whiteCpAfter, whiteMate: review.whiteMateAfter }
+}
+
 /** The owner's last move of the game itself, not one played before it began; null before the first. */
 function lastOwnerMove(game: Game): GameMove | null {
   return [...game.moves].reverse().find((move) => move.byOwner && move.ply >= game.openingPlies) ?? null
@@ -1011,67 +1095,106 @@ function positionBefore(game: Game, ply: number) {
 }
 
 /**
- * Stockfish's review of the owner's last move, shown as soon as it is played: the label, the
- * better move and its line, Stockfish's answer, and what players at 1400-1999 played there. The
- * move can be taken back.
+ * Stockfish's verdict on the owner's last move, shown as soon as it is played. Only an error, or
+ * an OK move that was not Stockfish's first choice, is named, with the better move (owner request,
+ * 2026-12-09); an error also gets its line and Stockfish's answer. The move can be taken back. On
+ * request, what players at 1400–1999 played there is shown beside Stockfish's two best moves.
  */
 function LastMoveReview({
   game,
   move,
   busy,
+  showChoices,
+  onShowChoices,
   onTakeBack,
 }: {
   game: Game
   move: GameMove
   busy: boolean
+  showChoices: boolean
+  onShowChoices: (show: boolean) => void
   onTakeBack: (ply: number) => void
 }) {
+  const choicesId = useId()
   const kept = move.attempts.find((attempt) => attempt.state === 'kept')
   const before = positionBefore(game, move.ply)
   if (kept === undefined || kept.review === null) return null
+  const review = kept.review
   const name = `${plyNumber(move.ply, game.startFen)}${move.san}`
+  const playedBest = review.bestLine[0] === move.move
+  const heading = verdictHeading(name, review, playedBest)
+  const error = review.label !== 'none' || review.mateEvent !== 'none'
+  const detail = verdictDetail(review)
   return (
-    <section className={styles.panel} data-state="feedback" aria-labelledby="last-move-title">
-      <h3 id="last-move-title">Your last move: <span className={styles.move}>{name}</span></h3>
-      <div aria-live="polite">
-        <ReviewDetails fen={before} move={move.san} review={kept.review} />
-      </div>
-      <div className={styles.actions}>
-        <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
-          Take back {move.san}
-        </button>
-      </div>
-      <CommonMoves key={before} fen={before} played={move.move} title={`Before your ${name}`} onChoose={null} />
-    </section>
-  )
-}
-
-function ReviewDetails({ fen, move, review }: { fen: string; move: string; review: Review }) {
-  const better = review.bestLineSan[0]
-  return (
-    <>
-      <p className={styles.result} data-review={review.label === 'none' && review.mateEvent === 'none' ? 'clean' : 'error'}>
-        {reviewSentence(move, review)}
-      </p>
-      <dl className={styles.referenceMoves}>
-        <div>
-          <dt>{better === move ? 'Stockfish’s line' : 'Better was'}</dt>
-          <dd className={styles.move}>{better === move ? lineText(fen, review.bestLineSan) : moveText(fen, better)}</dd>
+    <section className={`${styles.panel} ${styles.compact}`} data-state="feedback" aria-labelledby="last-move-title">
+      {/* The buttons come first on screen and the verdict beside them when it fits (owner request,
+          2026-12-10); in the document the verdict comes first, so its heading leads the panel. */}
+      <div className={styles.verdictRow}>
+        <div className={styles.verdict} aria-live="polite">
+          {heading === null
+            ? <h3 id="last-move-title" className={styles.visuallyHidden}>{name}</h3>
+            : <h3 id="last-move-title">{heading}</h3>}
+          {detail !== '' && <p>{detail}</p>}
+          {!playedBest && (
+            <dl className={styles.referenceMoves}>
+              <div>
+                <dt>Better was</dt>
+                <dd className={styles.move}>{moveText(before, review.bestLineSan[0])}</dd>
+              </div>
+              {error && review.bestLineSan.length > 1 && (
+                <div>
+                  <dt>Its line</dt>
+                  <dd className={styles.move}>{lineText(before, review.bestLineSan)}</dd>
+                </div>
+              )}
+              {error && review.answerLineSan.length > 0 && (
+                <div>
+                  <dt>Stockfish&rsquo;s answer to {move.san}</dt>
+                  <dd className={styles.move}>{lineTextAt(turnAfterMove(before), review.answerLineSan)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </div>
-        {better !== move && review.bestLineSan.length > 1 && (
-          <div>
-            <dt>Its line</dt>
-            <dd className={styles.move}>{lineText(fen, review.bestLineSan)}</dd>
-          </div>
-        )}
-        {review.answerLineSan.length > 0 && (
-          <div>
-            <dt>Stockfish&rsquo;s answer to {move}</dt>
-            <dd className={styles.move}>{lineTextAt(turnAfterMove(fen), review.answerLineSan)}</dd>
-          </div>
-        )}
-      </dl>
-    </>
+        <div className={styles.actions}>
+          <button
+            className={styles.primaryButton}
+            type="button"
+            aria-expanded={showChoices}
+            aria-controls={showChoices ? choicesId : undefined}
+            onClick={() => onShowChoices(!showChoices)}
+          >
+            Most played and Stockfish&rsquo;s best
+          </button>
+          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onTakeBack(move.ply)}>
+            Take back {move.san}
+          </button>
+        </div>
+      </div>
+      {showChoices && (
+        <div id={choicesId} className={styles.moveChoices}>
+          <CommonMoves key={before} fen={before} played={move.move} title={`Most played before your ${name}`} onChoose={null} />
+          <section className={styles.commonMovesBlock} aria-labelledby={`${choicesId}-best`}>
+            <h4 id={`${choicesId}-best`}>Stockfish&rsquo;s best before your {name}</h4>
+            <ol className={styles.bestMoves}>
+              <li>
+                <span className={styles.move}>{lineText(before, review.bestLineSan)}</span>
+                {playedBest && <span className={styles.playedMark}> played</span>}
+              </li>
+              {review.secondLineSan.length > 0 && (
+                <li>
+                  <span className={styles.move}>{lineText(before, review.secondLineSan)}</span>
+                  {review.secondLine[0] === move.move && <span className={styles.playedMark}> played</span>}
+                </li>
+              )}
+            </ol>
+            {review.secondLineSan.length === 0 && (
+              <p className={styles.reason}>No second move from Stockfish was kept for this move.</p>
+            )}
+          </section>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -1205,7 +1328,7 @@ function GameRecord({
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="game-record-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="game-record-title">
       <h3 id="game-record-title">The game</h3>
       {game.moves.length === 0 ? <p>No moves yet.</p> : (
         <ol className={styles.gameMoves}>
@@ -1234,30 +1357,29 @@ function GameRecord({
           })}
         </ol>
       )}
-      {game.saved ? (
-        <p className={styles.reason} role="status">
-          {state === 'saved' ? 'Saved. ' : 'This game is saved. '}
-          It stays under Saved games until you delete it.
-        </p>
-      ) : (
-        <div className={styles.saveFields}>
-          <label className={styles.field}>
-            <span>Title (optional)</span>
-            <input type="text" value={title} maxLength={TITLE_MAX_LENGTH} onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <button
-            className={styles.secondaryButton}
-            type="button"
-            disabled={state === 'saving'}
-            onClick={() => void save()}
-          >
-            {state === 'saving' ? 'Saving…' : 'Save this game'}
-          </button>
-          <small>Unless you save it, the game is discarded when you leave this page or go to the starting position.</small>
-          {saveError !== null && <p className={styles.error} role="alert">{saveError}</p>}
-        </div>
-      )}
-      <div className={styles.actions}>
+      {/* Saving and stopping on one row, the note under it (owner request, 2026-12-10). */}
+      <div className={styles.recordFooter}>
+        {game.saved ? (
+          <p className={styles.reason} role="status">
+            {state === 'saved' ? 'Saved. ' : 'This game is saved. '}
+            It stays under Saved games until you delete it.
+          </p>
+        ) : (
+          <>
+            <label className={styles.field}>
+              <span>Title (optional)</span>
+              <input type="text" value={title} maxLength={TITLE_MAX_LENGTH} onChange={(event) => setTitle(event.target.value)} />
+            </label>
+            <button
+              className={styles.secondaryButton}
+              type="button"
+              disabled={state === 'saving'}
+              onClick={() => void save()}
+            >
+              {state === 'saving' ? 'Saving…' : 'Save this game'}
+            </button>
+          </>
+        )}
         {game.phase !== 'finished' && (confirmStop ? (
           <>
             <button className={styles.textButton} type="button" onClick={() => void stop()}>Stop the game</button>
@@ -1267,6 +1389,10 @@ function GameRecord({
           <button className={styles.textButton} type="button" onClick={() => setConfirmStop(true)}>Stop</button>
         ))}
       </div>
+      {!game.saved && (
+        <small className={styles.reason}>Unless you save it, the game is discarded when you leave this page or go to the starting position.</small>
+      )}
+      {saveError !== null && <p className={styles.error} role="alert">{saveError}</p>}
       {stopError !== null && <p className={styles.error} role="alert">{stopError}</p>}
     </section>
   )

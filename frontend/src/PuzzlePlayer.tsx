@@ -99,8 +99,11 @@ export type PlayerSource<C extends PlayerCompletion> = {
    * Shown beside the board for the whole attempt, for example questions to ask. With it, the puzzle
    * panel moves under the board and this fills the column on the right from the top of the board.
    */
-  aside?: (attempt: PlayerAttempt) => ReactNode
-  /** Leaves out the eyebrow, title, and description, for a page whose title already names it. */
+  aside?: ReactNode
+  /**
+   * Hides the eyebrow, title, and description, for a page whose title already names it. The title
+   * stays as a hidden heading so the headings keep their order.
+   */
   noHeader?: boolean
 }
 
@@ -342,7 +345,9 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   return (
     <article className={styles.playerPage}>
       <a className={styles.backLink} href={source.back.href}>← {source.back.label}</a>
-      {!source.noHeader && (
+      {source.noHeader ? (
+        <h2 className={styles.visuallyHidden}>{source.title}</h2>
+      ) : (
         <header className={styles.playerHeader}>
           <div>
             <p className={styles.eyebrow}>{source.eyebrow}</p>
@@ -534,7 +539,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
               </p>
             )}
           </div>
-          {source.aside !== undefined && <div className={styles.aside}>{source.aside(attempt)}</div>}
+          {source.aside !== undefined && <div className={styles.aside}>{source.aside}</div>}
         </section>
       )}
     </article>

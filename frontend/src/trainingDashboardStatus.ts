@@ -66,7 +66,7 @@ export function useDashboardStatus({
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
-export function hardToSolveText(counts: ListCount[]) {
+function hardToSolveText(counts: ListCount[]) {
   const count = counts.find((entry) => entry.list === 'hard_to_solve')?.puzzles ?? 0
   if (count === 0) return 'No Own Puzzles in Hard to Solve yet'
   return count === 1 ? '1 Own Puzzle in Hard to Solve' : `${count} Own Puzzles in Hard to Solve`

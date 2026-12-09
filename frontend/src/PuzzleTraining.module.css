@@ -582,3 +582,12 @@
 .openingToggle { min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--color-primary); font: inherit; text-align: left; cursor: pointer; }
 .openingToggle::before { content: '▸ '; }
 .openingToggle[aria-expanded='true']::before { content: '▾ '; }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

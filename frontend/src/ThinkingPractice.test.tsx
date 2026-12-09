@@ -161,8 +161,10 @@ describe('ThinkingPractice', () => {
     expect(calls.filter((call) => call.url.endsWith('/sessions'))).toEqual([
       { method: 'POST', url: `${OWN}/repetition/hard_to_solve/sessions` },
     ])
-    // The page title names it; there is no eyebrow, second title, or introduction.
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    // The page title names it; there is no eyebrow, visible second title, or introduction. The
+    // hidden second-level heading keeps the headings in order.
+    expect(screen.getByRole('heading', { level: 2, name: 'Guided Reasoning' })).toHaveClass(/visuallyHidden/)
+    expect(screen.queryByText('Own Repetition · Practice Session')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
     expect(screen.getByText('Hard to Solve', { selector: 'dt' }).nextSibling).toHaveTextContent('1 of 2')
 

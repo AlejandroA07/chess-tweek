@@ -2,7 +2,7 @@ import { gameReviewHref } from './gameRef'
 import styles from './GuidedReasoning.module.css'
 import { REASONING_QUESTIONS } from './guidedReasoningQuestions'
 import { nextOwnSessionPuzzle, requestOwnHint, revealOwnPuzzle, startOwnListSession, submitOwnMove, type OwnCompletion } from './ownPuzzleApi'
-import { moveText, ownAttempt } from './OwnPuzzles'
+import { lowerFirst, moveText, ownAttempt } from './OwnPuzzles'
 import { PuzzlePlayer, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import shared from './PuzzleTraining.module.css'
 
@@ -53,24 +53,24 @@ export function GuidedReasoning({
           The board stays open: move either side to play the position on. These moves are not checked or saved.
         </p>
         <a className={shared.externalLink} href={gameReviewHref(completion.sourceGame, completion.sourceGame.ply)}>
-          Open the source game at {moveText(completion.sourceGame.ply).replace(/^M/, 'm')}
+          Open the source game at {lowerFirst(moveText(completion.sourceGame.ply))}
         </a>
       </>
     ),
-    aside: () => <ReasoningQuestions />,
+    aside: <ReasoningQuestions />,
   }
   return <PuzzlePlayer source={source} onSessionFailure={onSessionFailure} />
 }
 
 /** Every question to ask before a move, in groups, to read through while thinking. */
-export function ReasoningQuestions() {
+function ReasoningQuestions() {
   return (
     <section className={styles.questions} aria-labelledby="reasoning-questions-title">
-      <h4 id="reasoning-questions-title">Questions before you move</h4>
+      <h3 id="reasoning-questions-title">Questions before you move</h3>
       <div className={styles.groups}>
         {REASONING_QUESTIONS.map((group) => (
           <section key={group.key} className={styles.group} aria-labelledby={`questions-${group.key}`}>
-            <h5 id={`questions-${group.key}`}>{group.title}</h5>
+            <h4 id={`questions-${group.key}`}>{group.title}</h4>
             <ul>
               {group.questions.map((question) => <li key={question}>{question}</li>)}
             </ul>

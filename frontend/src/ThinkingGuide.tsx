@@ -96,9 +96,13 @@ export function GuideCardScreen({ card, connectionState, onSessionFailure }: {
   const guidance = (
     <>
       <h2 className={styles.cardTitle}>{card.title}</h2>
-      <ul className={styles.guidance}>
-        {card.guidance.map((point) => <li key={point}>{point}</li>)}
-      </ul>
+      {card.guidance.map((part) => <section key={part.heading ?? 'guidance'} className={styles.guidancePart}
+        aria-label={part.heading ?? undefined}>
+        {part.heading !== null && <h3 className={styles.guidanceHeading}>{part.heading}</h3>}
+        <ul className={styles.guidance}>
+          {part.points.map((point) => <li key={point}>{point}</li>)}
+        </ul>
+      </section>)}
     </>
   )
 

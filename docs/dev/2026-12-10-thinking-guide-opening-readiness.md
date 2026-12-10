@@ -6,8 +6,8 @@ Scope and owner decisions: `docs/planning/15-thinking-guide.md`. Visual rules: `
 
 | Address | Page |
 |---|---|
-| `#/training/thinking-guide` | The Thinking Guide page: the five cards |
-| `#/training/thinking-guide/{card}` | One card's screen; `card` is one of the five keys in `guideCards.ts`, anything else is not a route |
+| `#/training/thinking-guide` | The Thinking Guide page: the four cards |
+| `#/training/thinking-guide/{card}` | One card's screen; `card` is one of the four keys in `guideCards.ts`, anything else is not a route |
 | `#/training`, `#/training/lessons/{key}` | The old course's addresses; replaced at once by `#/training/thinking-guide` |
 
 ## How Opening Readiness plays
@@ -18,9 +18,19 @@ Scope and owner decisions: `docs/planning/15-thinking-guide.md`. Visual rules: `
 - `guideCards.ts` holds the cards' text and the end rule. A line ends on the owner's castling move (any `O-O` or `O-O-O`) or on the owner's 10th move without castling. The server still returns Stockfish's reply to that move; it is dropped before the move enters the tree, so the line ends on the owner's move. The board takes no move at an ended position, and every earlier position can be stepped back to and played from.
 - Stockfish needs the Lichess session (the endpoints check it), so the screen asks for the connection before a game.
 
-## Shared questions
+## Shared questions and the old course's thinking
 
 The questions panel moved out of `GuidedReasoning.tsx` into `ReasoningQuestions.tsx`. Guided Reasoning and every Thinking Guide card render the same component from `REASONING_QUESTIONS`.
+
+By owner decision 14, the old course's thinking is kept:
+- Six questions from its lessons that the list lacked are added to the shared list, so both pages show them:
+  - answering a threat with an active move or a stronger threat;
+  - an improving move when nothing forcing works;
+  - the opponent's counter-attack on something more valuable;
+  - whether the follow-up survives the best reply;
+  - whether the move opens a line to the king or queen;
+  - a last look before committing.
+- Each card's guiding text (`guideCards.ts`) carries the rules of thumb from `docs/gm-igor-system.md` in original words. Card 3 is in three headed parts named after the old modules; card 4 is in two, Conversion and Endgame.
 
 ## Removed
 

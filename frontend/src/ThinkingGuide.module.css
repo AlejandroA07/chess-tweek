@@ -16,6 +16,20 @@
   line-height: 1.45;
 }
 
+.guidancePart {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.guidanceHeading {
+  margin: 0;
+  color: var(--color-primary);
+  font-family: var(--font-technical);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
 .verdict {
   display: grid;
   gap: var(--space-2);

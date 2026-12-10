@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GUIDE_CARDS } from './guideCards'
 import { START_FEN } from './openingExplorer'
@@ -79,15 +79,14 @@ function renderCard(card = OPENING_READINESS, connectionState: 'connected' | 'di
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Thinking Guide', () => {
-  it('lists the five cards in order, each opening its own screen', () => {
+  it('lists the four cards in order, each opening its own screen', () => {
     render(<ThinkingGuideHome />)
     const cards = within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('link').getAttribute('href'))).toEqual([
       '#/training/thinking-guide/opening-readiness',
       '#/training/thinking-guide/active-middlegame',
       '#/training/thinking-guide/calculation-and-plans',
-      '#/training/thinking-guide/conversion',
-      '#/training/thinking-guide/endgame',
+      '#/training/thinking-guide/conversion-and-endgame',
     ])
     expect(within(cards[0]).getByText('Play until you castle, within 10 moves')).toBeInTheDocument()
     expect(within(cards[1]).getByText('Comes after Opening Readiness lines can be kept')).toBeInTheDocument()
@@ -97,7 +96,7 @@ describe('Thinking Guide', () => {
     vi.stubGlobal('fetch', vi.fn())
     renderCard()
     expect(screen.getByRole('heading', { level: 2, name: 'Opening Readiness' })).toBeInTheDocument()
-    expect(screen.getByText(/Castle early, then connect the rooks/)).toBeInTheDocument()
+    expect(screen.getByText(/Finish the opening's jobs first/)).toBeInTheDocument()
     const questions = screen.getByRole('region', { name: 'Questions before you move' })
     expect(within(questions).getByRole('heading', { name: 'Safety' })).toBeInTheDocument()
     // Nothing is asked of Stockfish before a side is chosen.
@@ -170,6 +169,26 @@ describe('Thinking Guide', () => {
     expect(screen.getByRole('button', { name: /^e2, / })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     expect(screen.queryByText(/You castled/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the old course modules as headed parts of the combined cards', () => {
+    renderCard(GUIDE_CARDS[2])
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent).slice(0, 3))
+      .toEqual(['Calculation Discipline', 'Attack and Defense', 'Plans and Pawn Structures'])
+    expect(within(screen.getByRole('region', { name: 'Attack and Defense' }))
+      .getByText(/look first for a counter-threat/)).toBeInTheDocument()
+    cleanup()
+    renderCard(GUIDE_CARDS[3])
+    expect(screen.getByRole('heading', { level: 2, name: 'Conversion and Endgame' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Conversion' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Endgame' })).toBeInTheDocument()
+  })
+
+  it('shows the questions the old course added, on every card', () => {
+    renderCard(GUIDE_CARDS[1])
+    const questions = screen.getByRole('region', { name: 'Questions before you move' })
+    expect(within(questions).getByText('Does my follow-up still work after their best reply?')).toBeInTheDocument()
+    expect(within(questions).getByText('After one last look, can I play it without hesitating?')).toBeInTheDocument()
   })
 
   it('says a later card cannot be played yet, with its guidance and the questions', () => {

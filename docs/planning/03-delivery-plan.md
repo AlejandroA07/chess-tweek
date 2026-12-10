@@ -674,6 +674,8 @@ Acceptance:
 - The owner's review and merge of `feature/guided-game-quiet-panel` (Guided Game Part 3e), the live checks below, then Stage 13.
 - Openings Puzzles, replacing Puzzle Loop (`14-openings-puzzles.md`): Part 2, the pages, is on `feature/openings-puzzles-pages` for the owner's review (`docs/dev/2026-12-10-openings-puzzles-pages.md`). Part 2 also removes Puzzle Loop's frontend page, which the redirect made unreachable; Part 3 retires its backend.
 
+- Thinking Guide, replacing the Grandmaster Thinking Method (`15-thinking-guide.md`, owner request and decisions, 2026-12-10): four cards (Opening Readiness, Active Middlegame Play, Calculation with Attack and Defense and Plans, Conversion and Endgame), each playing on against Stockfish's best moves with the Guided Reasoning questions beside the board. Part 1, the page and Opening Readiness, comes next after the owner merges the plan.
+
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
 **Next immediate action (2026-12-10):**

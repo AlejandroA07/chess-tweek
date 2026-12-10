@@ -1,6 +1,6 @@
 # Openings Puzzles: replacing Puzzle Loop
 
-Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes. After seeing them the owner made decisions 9 and 10 (see the end): every Caro-Kann variation is its own card, and Endgame is dropped. The sections below follow those decisions. Part 1 merged in PR #127 on 2026-12-10. Part 2, the pages, is on `feature/openings-puzzles-pages` (`docs/dev/2026-12-10-openings-puzzles-pages.md`).
+Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes. After seeing them the owner made decisions 9 and 10 (see the end): every Caro-Kann variation is its own card, and Endgame is dropped. The sections below follow those decisions. Part 1 merged in PR #127 on 2026-12-10. Part 2, the pages, is on `feature/openings-puzzles-pages` (`docs/dev/2026-12-10-openings-puzzles-pages.md`). Part 3, retiring Puzzle Loop's backend and data, is on `feature/openings-puzzles-retire-loop` (`docs/dev/2026-12-10-retire-puzzle-loop.md`).
 
 ## What the owner asked for
 

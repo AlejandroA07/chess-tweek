@@ -40,7 +40,10 @@ This is the research-based starting mode: worked examples, prediction with expla
 
 Use a small, curated set of legal positions with original explanations and provenance. Include a threat, an opportunity, a tempting unsafe candidate, and an ordinary position without a tactical win. Determine the exact initial set and accepted board answers during this slice; validate every reference line before shipping it.
 
-## Mode 2 — Puzzle Loop
+## Mode 2 — Puzzle Loop (retired 2026-12-10)
+
+Puzzle Loop was replaced by Openings Puzzles (`14-openings-puzzles.md`, owner decision 2026-12-10). Its page, API, position collection, and data were removed (migration V41). The rules below record what it was.
+
 
 - A session repeatedly presents a position, plays or shows the opponent's preceding move, and asks the shared questions before accepting the player's final move.
 - Permit repeated practice over Own Puzzles and suitable shared Lichess Puzzles, keeping their provenance and source identities. Ordinary authored or completed-game positions should also be included so every decision does not announce a winning tactic. Initial selection controls and pool size are implementation details to settle with the first content set.

@@ -379,7 +379,7 @@ class PuzzleLoopPersistenceTest {
     }
 
     @Test
-    void theLoopNeverTouchesPuzzleTrainingCourseProgressOrGuidedReasoning() {
+    void theLoopNeverTouchesPuzzleTrainingOrGuidedReasoning() {
         try (var application = start()) {
             application.getBean(PuzzleLoopPositions.class).collect(OWNER, List.of(OWN_PUZZLE_POSITION, ORDINARY_ONE));
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
@@ -389,9 +389,6 @@ class PuzzleLoopPersistenceTest {
                     "training_own_puzzle",
                     "training_own_puzzle_attempt",
                     "training_own_puzzle_performance",
-                    "training_course_lesson_progress",
-                    "training_course_exercise_progress",
-                    "training_course_exercise_attempt",
                     "training_thinking_attempt"};
             Map<String, Integer> before = counts(jdbc, untouched);
 

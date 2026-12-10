@@ -83,7 +83,7 @@ Stage 1 encodes Java package boundaries with ArchUnit and keeps the frontend in 
 
 ## ADR-008 — Guided course is a deep training-module capability
 
-- **Status:** Accepted 2026-11-16
+- **Status:** Accepted 2026-11-16. Superseded 2026-12-10 by the Thinking Guide (`15-thinking-guide.md`): `GuidedCourses`, the course content, and its progress tables were retired (migration V42). The Puzzle Library keeps the 12 exercise references (ADR-009), and their attempts stay in the Training Lists. The Thinking Guide's kept lines are `training.ThinkingGuideLines`.
 - **Context:** The thinking-method course must work before personalized game-driven recommendations exist, while preserving a clean seam for later evidence-based training.
 - **Decision:** Keep authored course definitions as validated, versioned application resources owned by `training`. Expose sanitized course content and authorized account-scoped progress through the public `GuidedCourses` interface. Persist only progress and attempts in SQLite; never send accepted moves or explanations before a correct attempt or explicit reveal. The first module has no dependency on `game-review`.
 - **Content rule:** Course prose, positions, hints, and feedback are original Chess Tweek material. Attribution describes inspiration from publicly stated GM Igor Smirnov principles without presenting the course as official or copying paid material.

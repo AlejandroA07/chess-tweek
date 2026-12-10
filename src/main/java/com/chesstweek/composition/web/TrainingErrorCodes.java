@@ -17,10 +17,6 @@ final class TrainingErrorCodes {
     static final String NO_PUZZLE_AVAILABLE = "no_puzzle_available";
     static final String SESSION_COMPLETE = "session_complete";
     static final String SESSION_NOT_FOUND = "session_not_found";
-    static final String LESSON_NOT_FOUND = "lesson_not_found";
-    static final String LESSON_INCOMPLETE = "lesson_incomplete";
-    static final String EXERCISE_NOT_FOUND = "exercise_not_found";
-    static final String EXERCISE_NOT_RESOLVED = "exercise_not_resolved";
     static final String OWN_PUZZLE_NOT_FOUND = "own_puzzle_not_found";
     static final String OWN_PUZZLE_CLASSIFIED = "own_puzzle_classified";
     static final String OWN_PUZZLE_NOT_DISCARDED = "own_puzzle_not_discarded";

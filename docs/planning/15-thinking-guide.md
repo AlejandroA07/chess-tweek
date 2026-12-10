@@ -1,6 +1,6 @@
 # Thinking Guide: replacing the Grandmaster Thinking Method
 
-Status: proposed by the owner on 2026-12-10, with decisions 1–14 recorded the same day. Part 1, the page and Opening Readiness, is on `feature/thinking-guide-opening` (`docs/dev/2026-12-10-thinking-guide-opening-readiness.md`). Part 2, keeping lines with cards 2 and 3, is on `feature/thinking-guide-keep-lines`, built on Part 1 (`docs/dev/2026-12-10-thinking-guide-keep-lines.md`). Part 3, Conversion and Endgame, is on `feature/thinking-guide-endgame`, built on Part 2 (`docs/dev/2026-12-10-thinking-guide-endgame.md`).
+Status: proposed by the owner on 2026-12-10, with decisions 1–14 recorded the same day. Part 1, the page and Opening Readiness, is on `feature/thinking-guide-opening` (`docs/dev/2026-12-10-thinking-guide-opening-readiness.md`). Part 2, keeping lines with cards 2 and 3, is on `feature/thinking-guide-keep-lines`, built on Part 1 (`docs/dev/2026-12-10-thinking-guide-keep-lines.md`). Part 3, Conversion and Endgame, is on `feature/thinking-guide-endgame`, built on Part 2 (`docs/dev/2026-12-10-thinking-guide-endgame.md`). Part 4, retiring the old course backend, is on `feature/thinking-guide-course-cleanup`, built on Part 3 (`docs/dev/2026-12-10-thinking-guide-course-cleanup.md`).
 
 ## What the owner asked for
 

@@ -27,28 +27,28 @@ A variation's name and starting line come from the bundled Lichess opening table
 2. if there is none, the shortest line whose name before a comma does;
 3. for Other Caro-Kann lines, or a Caro-Kann tag with no line, the family's line, 1.e4 c6. A tag the table does not name is shown under the library's name for it.
 
-The London cards use the owner's names. The plan's sketch said "1.d4 Nf6 2.Bf4" for Indian Defense: London System. That line is the Accelerated one. The table names Indian Defense: London System at 1.d4 Nf6 2.Nf3 e6 3.Bf4, and that position is used.
+The London cards use the owner's names. The London System card (the family tag, which also holds `Other_variations` and `Poisoned_Pawn_Variation`) starts from the table's own "London System" position, 1.d4 Nf6 2.Nf3 g6 3.Bf4. The plan's sketch said "Other entries use the family's base position (1.d4 Bf4 …)", but 1.d4 then 2.Bf4 is not a position on its own, and 1.d4 d5 2.Bf4 is already the Accelerated London card, so the family's named position is used. The plan's sketch also said "1.d4 Nf6 2.Bf4" for Indian Defense: London System. That line is the Accelerated one. The table names Indian Defense: London System at 1.d4 Nf6 2.Nf3 e6 3.Bf4, and that position is used.
 
 ## Index rebuilds
 
 The index lives in `training_openings_puzzle_member` and `training_openings_puzzle_count` (migration V39). It is derived data, rebuilt in two cases:
 
 - after every Puzzle import, from `PuzzleCategoryIndex.refreshCounts()`, with the ladders and the variation packages;
-- at startup, by `OpeningsPuzzleIndexRefresh`, when `training_openings_puzzle_index_state` was built with different rules. The rules are the rules version and the rating range. With no change, a start costs one query. A failed build is logged and never stops the application starting.
+- at startup, by `OpeningsPuzzleIndexRefresh`, when `training_openings_puzzle_index_state` was built with different rules. The rules are the rules version, the rating range, and the catalogue (the London tags and the Caro-Kann family, stored as text), so a catalogue change rebuilds the index without a manual version bump. With no change, a start costs one query. A failed build is logged and never stops the application starting.
 
-So changing `LOW_RATING`, `HIGH_RATING`, or `INDEX_RULES_VERSION` rebuilds the index on the next start. The migration itself only creates the tables. The first start after it builds the index, which took about 6 seconds on the owner's library (measured read-only, below).
+So changing `LOW_RATING`, `HIGH_RATING`, the catalogue, or `INDEX_RULES_VERSION` rebuilds the index on the next start. The migration itself only creates the tables. The first start after it builds the index, which took about 6 seconds on the owner's library (measured read-only, below).
 
 ## Progress
 
 - **Start:** a package's next Puzzle is its first one, in package order, that the account has not done and that is still current. It is started as an ordinary category attempt of the shared Puzzle training (owner decision 7). Wrong Moves, hints, Show solution, and Solve Time therefore update the Puzzle Training Lists, and a Mastered Puzzle is not skipped.
-- **What is stored:** `training_openings_puzzle_progress` keeps one row per account, package, and Puzzle, with the latest attempt started from the package.
-- **When a Puzzle counts as done:** once that attempt is completed in the shared player, the next read of Openings Puzzles keeps its result in `first_result`. The result never changes again until a restart. The values are:
+- **What is stored:** `training_openings_puzzle_attempt` links every attempt the account starts from a package to that package and Puzzle. Nothing else is stored, and no read writes.
+- **When a Puzzle counts as done:** once any of its linked attempts is completed in the shared player. Its result is the earliest completed linked attempt's, which never changes until a restart, because a finished attempt never changes. The values are:
   - `clean`: no wrong move, no hint, no Show solution;
   - `helped`: solved after a hint or a wrong move;
   - `failed`: finished with Show solution.
 
-  An abandoned or unfinished attempt is not done, so the same Puzzle comes again.
-- **Why results are kept on the next read:** the attempt is finished through the existing Puzzle endpoints, so Openings Puzzles does not reach into the Puzzle attempt flow. The package's overview, variation, and next calls all settle finished attempts first.
+  An abandoned or unfinished attempt is not done, so the same Puzzle comes again. Attempts on the same Puzzle started elsewhere (Puzzles, repetition) do not count.
+- **Why progress is read from the attempts:** the attempt is finished through the existing Puzzle endpoints, so Openings Puzzles does not reach into the Puzzle attempt flow. Reading the result from the linked attempts means two overlapping starts of the same Puzzle (a double click, two tabs) can never lose a result, and the GET endpoints change nothing. The review of PR #127 found both problems in the first design, which kept one attempt per Puzzle and copied its result on each read.
 - **Percentages:**
   - **Package:** done Puzzles over the package size, rounded down. Solved clean uses the package size too, so "done" and "done well" read on the same scale.
   - **Variation:** the average of its non-empty packages. A small variation with an empty Opening or Middlegame package would otherwise stay below 100% for good.
@@ -57,7 +57,7 @@ So changing `LOW_RATING`, `HIGH_RATING`, or `INDEX_RULES_VERSION` rebuilds the i
   Only Puzzles still in the package count.
 - **Restart** clears one package's rows for the account. It never touches the Training Lists.
 
-This differs from the plan's storage sketch in one way: the progress row also holds `attempt_id` and `started_at_ms`. That is how a finished attempt is matched to its package. `first_result` and `finished_at_ms` stay empty until then.
+This differs from the plan's storage sketch, which had a progress table with `first_result` and `finished_at_ms`. The link table holds the same facts without copying them. A member index on `(variation_key, phase, puzzle_id)` keeps the done counts fast as progress grows.
 
 ## API
 
@@ -128,13 +128,13 @@ Endgame Variation had a single Endgame Puzzle and nothing else, so it has no car
 
 ## Verification
 
-- **`OpeningsPuzzlesTest`** runs on a real database with re-tagged built-in Puzzles. It covers:
+- **`OpeningsPuzzlesTest`** runs on a real database with re-tagged built-in Puzzles. It covers overlapping starts and other accounts never counting, and:
   - the side to move, the range bounds (1600 in, 1599 and 2000 out), and a failed gate;
   - Endgame Puzzles left out, a one-Puzzle variation as its own card, and the Other card;
   - the names and starting lines;
   - easiest first, an unfinished Puzzle coming again, and the `failed`, `clean`, and `helped` results;
   - the package, variation, and opening percentages, other accounts, and restart;
-  - Mastered Puzzles kept, removed Puzzles passed over, refusals of keys outside the catalogue, an empty package, and the index-state rebuild.
+  - Mastered Puzzles kept, removed Puzzles passed over, refusals of keys outside the catalogue, an empty package, and the rebuild when the rules or catalogue change.
 - **`OpeningsPuzzlesControllerTest`** covers the response shapes, `409` and `404`, validation before the session (including a refused `endgame` phase), refused cross-origin writes, and a disconnected session.
 - **`OpeningTableTest`** checks the kept UCI lines.
 - **`DatabaseFoundationTest`** now expects schema version 39.

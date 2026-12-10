@@ -1,6 +1,5 @@
 package com.chesstweek.training.internal.performance;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,14 +14,15 @@ import com.chesstweek.shared.chess.OpeningTable;
 import com.chesstweek.training.OpeningsPuzzles;
 import com.chesstweek.training.PuzzleTraining;
 import com.chesstweek.training.VariationPuzzles;
+import com.chesstweek.training.VariationPuzzles.Phase;
 import com.chesstweek.training.internal.persistence.JdbcOpeningsPuzzleStore;
 
 /**
  * Openings Puzzles over the shared Puzzle training. The catalogue is the five London System cards
  * and every Caro-Kann variation the index holds; each variation is named, and its starting line
  * found, in the bundled opening table. A Puzzle is started as an ordinary category attempt of
- * {@link PuzzleTrainingService}, and its first finished attempt in the package is kept on the
- * next read.
+ * {@link PuzzleTrainingService} and linked to its package; it is done once a linked attempt is
+ * completed.
  */
 @Service
 public class OpeningsPuzzleService implements OpeningsPuzzles {
@@ -38,21 +38,18 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
 
     private final JdbcOpeningsPuzzleStore store;
     private final PuzzleTrainingService training;
-    private final Clock clock;
     /** The shortest line whose whole name gives a tag, and the shortest whose name before a comma does. */
     private final Map<String, OpeningTable.Line> exactLines = new HashMap<>();
     private final Map<String, OpeningTable.Line> prefixLines = new HashMap<>();
 
     @Autowired
     public OpeningsPuzzleService(JdbcOpeningsPuzzleStore store, PuzzleTrainingService training) {
-        this(store, training, OpeningTable.bundled(), Clock.systemUTC());
+        this(store, training, OpeningTable.bundled());
     }
 
-    OpeningsPuzzleService(
-            JdbcOpeningsPuzzleStore store, PuzzleTrainingService training, OpeningTable openings, Clock clock) {
+    OpeningsPuzzleService(JdbcOpeningsPuzzleStore store, PuzzleTrainingService training, OpeningTable openings) {
         this.store = store;
         this.training = training;
-        this.clock = clock;
         for (OpeningTable.Line line : openings.lines()) {
             String name = line.opening().name();
             shortest(exactLines, VariationPuzzles.tagKey(name), line);
@@ -64,14 +61,12 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
     @Override
     public Overview overview(String accountId) {
         requireAccount(accountId);
-        store.settle(accountId);
-        Map<String, Map<Phase, Integer>> sizes = store.sizes();
-        Map<String, Map<Phase, JdbcOpeningsPuzzleStore.Done>> done = store.done(accountId);
+        Snapshot snapshot = snapshot(accountId);
         List<OpeningEntry> openings = new ArrayList<>();
         for (Opening opening : Opening.values()) {
             List<Variation> variations = new ArrayList<>();
-            for (String key : keys(opening, sizes)) {
-                variations.add(variation(key, sizes, done));
+            for (String key : snapshot.keys(opening)) {
+                variations.add(variation(key, snapshot));
             }
             openings.add(new OpeningEntry(opening, variations));
         }
@@ -81,40 +76,38 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
     @Override
     public Optional<VariationDetail> variation(String accountId, String key) {
         requireAccount(accountId);
-        Optional<Opening> opening = opening(key);
+        Snapshot snapshot = snapshot(accountId);
+        Optional<Opening> opening = snapshot.catalogued(key);
         if (opening.isEmpty()) {
             return Optional.empty();
         }
-        store.settle(accountId);
-        Map<String, Map<Phase, Integer>> sizes = store.sizes();
-        if (!keys(opening.get(), sizes).contains(key)) {
-            return Optional.empty();
-        }
-        Variation variation = variation(key, sizes, store.done(accountId));
-        Optional<OpeningTable.Line> line = line(key);
-        return Optional.of(new VariationDetail(opening.get(), variation,
-                line.map(OpeningTable.Line::moves).orElse(List.of())));
+        return Optional.of(new VariationDetail(opening.get(), variation(key, snapshot),
+                line(key).map(OpeningTable.Line::moves).orElse(List.of())));
     }
 
     @Override
     public Next next(String accountId, String key, Phase phase) {
         requireAccount(accountId);
-        if (phase == null || !catalogued(key)) {
+        if (phase == null) {
             return new Next(NextOutcome.NOT_FOUND, null, 0, null);
         }
-        store.settle(accountId);
+        Snapshot snapshot = snapshot(accountId);
+        if (snapshot.catalogued(key).isEmpty()) {
+            return new Next(NextOutcome.NOT_FOUND, null, 0, null);
+        }
+        // Starting a Puzzle does not change what is done, so the snapshot's package stays exact.
+        PackageEntry entry = variation(key, snapshot).packages().get(phase.ordinal());
         JdbcOpeningsPuzzleStore.Member after = null;
         while (true) {
             Optional<JdbcOpeningsPuzzleStore.Member> member = store.firstUndone(accountId, key, phase, after);
             if (member.isEmpty()) {
-                return new Next(NextOutcome.COMPLETE, null, 0, entry(key, phase, accountId));
+                return new Next(NextOutcome.COMPLETE, null, 0, entry);
             }
             // A Puzzle removed between the seek and the start is passed over.
             Optional<PuzzleTraining.Attempt> attempt = training.startInCategory(accountId, member.get().puzzleId());
             if (attempt.isPresent()) {
-                store.started(accountId, key, phase, member.get().puzzleId(), attempt.get().attemptId(), clock.millis());
-                return new Next(NextOutcome.STARTED, attempt.get(), store.position(key, phase, member.get()),
-                        entry(key, phase, accountId));
+                store.started(accountId, key, phase, member.get().puzzleId(), attempt.get().attemptId());
+                return new Next(NextOutcome.STARTED, attempt.get(), store.position(key, phase, member.get()), entry);
             }
             after = member.get();
         }
@@ -123,62 +116,54 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
     @Override
     public boolean restart(String accountId, String key, Phase phase) {
         requireAccount(accountId);
-        if (phase == null || !catalogued(key)) {
+        if (phase == null || new Snapshot(store.sizes(), Map.of()).catalogued(key).isEmpty()) {
             return false;
         }
         store.restart(accountId, key, phase);
         return true;
     }
 
-    /**
-     * The variation keys of an opening: the five London cards, or every Caro-Kann variation in the
-     * index largest first, with Other Caro-Kann lines last.
-     */
-    private static List<String> keys(Opening opening, Map<String, Map<Phase, Integer>> sizes) {
-        if (opening == Opening.LONDON) {
-            return LONDON_TAGS;
-        }
-        List<String> keys = new ArrayList<>();
-        for (String key : sizes.keySet()) {
-            if (!key.equals(CARO_KANN_OTHER) && opening(key).orElse(null) == Opening.CARO_KANN) {
-                keys.add(key);
+    private Snapshot snapshot(String accountId) {
+        return new Snapshot(store.sizes(), store.done(accountId));
+    }
+
+    /** The index sizes and the account's progress, read once per request. */
+    private record Snapshot(
+            Map<String, Map<Phase, Integer>> sizes, Map<String, Map<Phase, JdbcOpeningsPuzzleStore.Done>> done) {
+
+        /**
+         * The variation keys of an opening: the five London cards, or every Caro-Kann variation in
+         * the index largest first, with Other Caro-Kann lines last.
+         */
+        List<String> keys(Opening opening) {
+            if (opening == Opening.LONDON) {
+                return LONDON_TAGS;
             }
+            List<String> keys = new ArrayList<>();
+            for (String key : sizes.keySet()) {
+                if (!key.equals(CARO_KANN_OTHER) && OpeningsPuzzles.openingOf(key).orElse(null) == Opening.CARO_KANN) {
+                    keys.add(key);
+                }
+            }
+            keys.sort(Comparator.comparingInt((String key) -> -total(key)).thenComparing(key -> key));
+            keys.add(CARO_KANN_OTHER);
+            return keys;
         }
-        keys.sort(Comparator.comparingInt((String key) -> -total(sizes.get(key))).thenComparing(key -> key));
-        keys.add(CARO_KANN_OTHER);
-        return keys;
-    }
 
-    private static int total(Map<Phase, Integer> sizes) {
-        return sizes == null ? 0 : sizes.values().stream().mapToInt(Integer::intValue).sum();
-    }
-
-    private static Optional<Opening> opening(String key) {
-        if (!OpeningsPuzzles.validKey(key)) {
-            return Optional.empty();
+        /** The opening of a key that is one of the cards the catalogue shows now. */
+        Optional<Opening> catalogued(String key) {
+            return OpeningsPuzzles.openingOf(key).filter(opening -> keys(opening).contains(key));
         }
-        if (LONDON_TAGS.contains(key)) {
-            return Optional.of(Opening.LONDON);
+
+        int total(String key) {
+            Map<Phase, Integer> size = sizes.get(key);
+            return size == null ? 0 : size.values().stream().mapToInt(Integer::intValue).sum();
         }
-        return key.startsWith(CARO_KANN_FAMILY + "_")
-                ? Optional.of(Opening.CARO_KANN)
-                : Optional.empty();
     }
 
-    /** Whether the key is one of the cards the catalogue shows now. */
-    private boolean catalogued(String key) {
-        Optional<Opening> opening = opening(key);
-        return opening.isPresent() && keys(opening.get(), store.sizes()).contains(key);
-    }
-
-    private PackageEntry entry(String key, Phase phase, String accountId) {
-        return variation(key, store.sizes(), store.done(accountId)).packages().get(phase.ordinal());
-    }
-
-    private Variation variation(
-            String key, Map<String, Map<Phase, Integer>> sizes, Map<String, Map<Phase, JdbcOpeningsPuzzleStore.Done>> done) {
-        Map<Phase, Integer> size = sizes.getOrDefault(key, Map.of());
-        Map<Phase, JdbcOpeningsPuzzleStore.Done> progress = done.getOrDefault(key, Map.of());
+    private Variation variation(String key, Snapshot snapshot) {
+        Map<Phase, Integer> size = snapshot.sizes().getOrDefault(key, Map.of());
+        Map<Phase, JdbcOpeningsPuzzleStore.Done> progress = snapshot.done().getOrDefault(key, Map.of());
         List<PackageEntry> packages = new ArrayList<>();
         for (Phase phase : Phase.values()) {
             JdbcOpeningsPuzzleStore.Done counted = progress.get(phase);
@@ -211,12 +196,15 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
 
     /**
      * The line that names the variation: the shortest whose whole name gives its tag, else the
-     * shortest whose name before a comma does, else the family's first position.
+     * shortest whose name before a comma does, else the family's first position. The London
+     * System card is the table's own "London System" (1.d4 Nf6 2.Nf3 g6 3.Bf4), the position
+     * Lichess gives that family tag; its Other_variations and Poisoned Pawn lines start there or
+     * transpose to the same setup.
      */
     private Optional<OpeningTable.Line> line(String key) {
         String tag = key.equals(CARO_KANN_OTHER) ? CARO_KANN_FAMILY : key;
         OpeningTable.Line line = exactLines.getOrDefault(tag, prefixLines.get(tag));
-        if (line == null && opening(key).orElse(null) == Opening.CARO_KANN) {
+        if (line == null && OpeningsPuzzles.openingOf(key).orElse(null) == Opening.CARO_KANN) {
             line = exactLines.get(CARO_KANN_FAMILY);
         }
         return Optional.ofNullable(line);

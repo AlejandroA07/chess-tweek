@@ -1,5 +1,6 @@
 package com.chesstweek.training.internal.persistence;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -8,17 +9,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.training.OpeningsPuzzles;
-import com.chesstweek.training.OpeningsPuzzles.Phase;
+import com.chesstweek.training.VariationPuzzles.Phase;
 
 /**
- * The Openings Puzzles index (migration V39) and each account's progress through its packages.
- * The index is derived data: {@link #rebuild} runs after every Puzzle import and at startup when
- * the stored index state differs from {@link OpeningsPuzzles}' rules; requests only read it.
+ * The Openings Puzzles index (migration V39) and each account's attempts started from its
+ * packages. The index is derived data: {@link #rebuild} runs after every Puzzle import and at
+ * startup when the stored index state differs from {@link OpeningsPuzzles}' rules; requests only
+ * read it. Progress is read from the linked attempts, so no read writes.
  */
 @Repository
 public class JdbcOpeningsPuzzleStore {
@@ -27,43 +30,74 @@ public class JdbcOpeningsPuzzleStore {
             String.join(", ", Collections.nCopies(OpeningsPuzzles.LONDON_TAGS.size(), "?"));
     private static final String CARO_KANN_PREFIX = OpeningsPuzzles.CARO_KANN_FAMILY + "_";
 
-    private final JdbcTemplate jdbc;
+    /**
+     * Each package Puzzle's earliest completed linked attempt for one account, with its result.
+     * Only the account's own attempts count, and only Puzzles still in their package.
+     */
+    private static final String FIRST_RESULTS = """
+            SELECT variation_key, phase, puzzle_id, result FROM (
+                SELECT l.variation_key, l.phase, l.puzzle_id,
+                       CASE WHEN a.revealed = 1 THEN 'failed'
+                            WHEN a.wrong_moves = 0 AND a.hint_used = 0 THEN 'clean'
+                            ELSE 'helped' END AS result,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY l.variation_key, l.phase, l.puzzle_id
+                           ORDER BY COALESCE(a.finished_at_ms, a.started_at_ms + a.elapsed_ms), a.id) AS position
+                FROM training_openings_puzzle_attempt l
+                JOIN training_puzzle_attempt a
+                  ON a.id = l.attempt_id AND a.account_id = l.account_id AND a.puzzle_id = l.puzzle_id
+                JOIN training_openings_puzzle_member m
+                  ON m.variation_key = l.variation_key AND m.phase = l.phase AND m.puzzle_id = l.puzzle_id
+                WHERE l.account_id = ? AND a.status = 'completed')
+            WHERE position = 1
+            """;
 
+    private final JdbcTemplate jdbc;
+    private final Clock clock;
+
+    @Autowired
     public JdbcOpeningsPuzzleStore(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+        this(jdbc, Clock.systemUTC());
     }
 
-    /** Whether the stored index was built with the current rules and rating range. */
+    JdbcOpeningsPuzzleStore(JdbcTemplate jdbc, Clock clock) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /** Whether the stored index was built with the current rules, rating range, and catalogue. */
     @Transactional(readOnly = true)
     public boolean current() {
         return !jdbc.query("""
                 SELECT 1 FROM training_openings_puzzle_index_state
-                WHERE singleton = 1 AND rules_version = ? AND low_rating = ? AND high_rating = ?
+                WHERE singleton = 1 AND rules_version = ? AND low_rating = ? AND high_rating = ? AND catalogue = ?
                 """, (row, number) -> 1,
-                OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING).isEmpty();
+                OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
+                OpeningsPuzzles.CATALOGUE).isEmpty();
     }
 
     /**
      * Rebuilds every package: the London System tags with White to move and the Caro-Kann
-     * variation tags with Black to move, rated in range, passing the guided-course quality gates,
-     * and carrying the Opening or Middlegame Theme. Each tag is its own variation, however few
-     * Puzzles it has, and no package is capped.
+     * variation tags with Black to move (the rule of {@link OpeningsPuzzles#openingOf}), rated in
+     * range, passing the guided-course quality gates, and carrying the Opening or Middlegame Theme.
+     * Each tag is its own variation, however few Puzzles it has, and no package is capped.
      */
     @Transactional
-    public void rebuild(long nowMillis) {
+    public void rebuild() {
         jdbc.update("DELETE FROM training_openings_puzzle_count");
         jdbc.update("DELETE FROM training_openings_puzzle_member");
         List<Object> arguments = new ArrayList<>(List.of(
                 OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
                 PuzzleCategoryIndex.LADDER_MAX_RATING_DEVIATION, PuzzleCategoryIndex.LADDER_MIN_POPULARITY,
-                PuzzleCategoryIndex.LADDER_MIN_PLAYS, "%London%", OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
+                PuzzleCategoryIndex.LADDER_MIN_PLAYS, "%London%", "%" + OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
         arguments.addAll(OpeningsPuzzles.LONDON_TAGS);
         arguments.add(CARO_KANN_PREFIX.length());
         arguments.add(CARO_KANN_PREFIX.length());
         arguments.add(CARO_KANN_PREFIX);
-        // Driven from the gated Puzzles of the two openings (the LIKE filters only narrow the scan;
-        // the exact tag comparison below decides). The Puzzle's position_fen is the position after
-        // the setup move, so its side to move is the owner's side.
+        // Driven from the gated Puzzles of the two openings (the LIKE filters only narrow the scan,
+        // wherever the tag sits; the exact tag comparison below decides). The Puzzle's position_fen
+        // is the position after the setup move, so its side to move is the owner's side. This scans
+        // the whole library once, which takes a few seconds and runs only at import or startup.
         jdbc.update("""
                 WITH RECURSIVE
                 gated (puzzle_id, rating, white, tags) AS (
@@ -102,13 +136,14 @@ public class JdbcOpeningsPuzzleStore {
                 """);
         jdbc.update("""
                 INSERT INTO training_openings_puzzle_index_state
-                    (singleton, rules_version, low_rating, high_rating, built_at_ms)
-                VALUES (1, ?, ?, ?, ?)
+                    (singleton, rules_version, low_rating, high_rating, catalogue, built_at_ms)
+                VALUES (1, ?, ?, ?, ?, ?)
                 ON CONFLICT (singleton) DO UPDATE SET
                     rules_version = excluded.rules_version, low_rating = excluded.low_rating,
-                    high_rating = excluded.high_rating, built_at_ms = excluded.built_at_ms
+                    high_rating = excluded.high_rating, catalogue = excluded.catalogue,
+                    built_at_ms = excluded.built_at_ms
                 """, OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
-                nowMillis);
+                OpeningsPuzzles.CATALOGUE, clock.millis());
     }
 
     /** Every variation key in the index with its package sizes; a package not listed is empty. */
@@ -125,49 +160,23 @@ public class JdbcOpeningsPuzzleStore {
         return sizes;
     }
 
-    /**
-     * Keeps the result of every finished first attempt of the account that is not yet kept, so the
-     * percentages count Puzzles finished in the shared player since the last read.
-     */
-    @Transactional
-    public void settle(String accountId) {
-        jdbc.update("""
-                UPDATE training_openings_puzzle_progress
-                SET first_result = (
-                        SELECT CASE
-                            WHEN a.revealed = 1 THEN 'failed'
-                            WHEN a.wrong_moves = 0 AND a.hint_used = 0 THEN 'clean'
-                            ELSE 'helped' END
-                        FROM training_puzzle_attempt a WHERE a.id = attempt_id),
-                    finished_at_ms = (
-                        SELECT COALESCE(a.finished_at_ms, a.started_at_ms + a.elapsed_ms)
-                        FROM training_puzzle_attempt a WHERE a.id = attempt_id)
-                WHERE account_id = ? AND first_result IS NULL
-                  AND EXISTS (
-                      SELECT 1 FROM training_puzzle_attempt a
-                      WHERE a.id = attempt_id AND a.account_id = ? AND a.status = 'completed'
-                        AND a.puzzle_id = training_openings_puzzle_progress.puzzle_id)
-                """, accountId, accountId);
+    /** The result of every done Puzzle of the account, over Puzzles still in their package. */
+    @Transactional(readOnly = true)
+    public List<FirstResult> firstResults(String accountId) {
+        return jdbc.query(FIRST_RESULTS, (row, number) -> new FirstResult(
+                row.getString(1), Phase.fromKey(row.getString(2)).orElseThrow(), row.getLong(3), row.getString(4)),
+                accountId);
     }
 
-    /** Done and solved-clean counts per variation and package, over Puzzles still in the package. */
+    /** Done and solved-clean counts per variation and package. */
     @Transactional(readOnly = true)
     public Map<String, Map<Phase, Done>> done(String accountId) {
         Map<String, Map<Phase, Done>> done = new HashMap<>();
-        jdbc.query("""
-                SELECT p.variation_key, p.phase, COUNT(*), SUM(p.first_result = 'clean')
-                FROM training_openings_puzzle_progress p
-                JOIN training_openings_puzzle_member m
-                  ON m.variation_key = p.variation_key AND m.phase = p.phase AND m.puzzle_id = p.puzzle_id
-                WHERE p.account_id = ? AND p.first_result IS NOT NULL
-                GROUP BY p.variation_key, p.phase
-                """, row -> {
-                    Phase phase = Phase.fromKey(row.getString(2)).orElse(null);
-                    if (phase != null) {
-                        done.computeIfAbsent(row.getString(1), ignored -> new EnumMap<>(Phase.class))
-                                .put(phase, new Done(row.getInt(3), row.getInt(4)));
-                    }
-                }, accountId);
+        for (FirstResult result : firstResults(accountId)) {
+            done.computeIfAbsent(result.variationKey(), ignored -> new EnumMap<>(Phase.class))
+                    .merge(result.phase(), new Done(1, result.clean() ? 1 : 0),
+                            (known, added) -> new Done(known.done() + added.done(), known.solvedClean() + added.solvedClean()));
+        }
         return done;
     }
 
@@ -185,9 +194,11 @@ public class JdbcOpeningsPuzzleStore {
                   AND (m.rating > ? OR (m.rating = ? AND m.puzzle_id > ?))
                   AND EXISTS (SELECT 1 FROM training_puzzle_current c WHERE c.puzzle_id = m.puzzle_id)
                   AND NOT EXISTS (
-                      SELECT 1 FROM training_openings_puzzle_progress p
-                      WHERE p.account_id = ? AND p.variation_key = m.variation_key AND p.phase = m.phase
-                        AND p.puzzle_id = m.puzzle_id AND p.first_result IS NOT NULL)
+                      SELECT 1 FROM training_openings_puzzle_attempt l
+                      JOIN training_puzzle_attempt a
+                        ON a.id = l.attempt_id AND a.account_id = l.account_id AND a.puzzle_id = l.puzzle_id
+                      WHERE l.account_id = ? AND l.variation_key = m.variation_key AND l.phase = m.phase
+                        AND l.puzzle_id = m.puzzle_id AND a.status = 'completed')
                 ORDER BY m.rating, m.puzzle_id LIMIT 1
                 """, (row, number) -> new Member(row.getInt(1), row.getLong(2)),
                 key, phase.key(), rating, rating, puzzleId, accountId).stream().findFirst();
@@ -204,23 +215,20 @@ public class JdbcOpeningsPuzzleStore {
         return (before == null ? 0 : before) + 1;
     }
 
-    /** Records the package's latest attempt on a Puzzle that is not done yet. */
+    /** Links an attempt the account just started to the package it was started from. */
     @Transactional
-    public void started(String accountId, String key, Phase phase, long puzzleId, long attemptId, long nowMillis) {
+    public void started(String accountId, String key, Phase phase, long puzzleId, long attemptId) {
         jdbc.update("""
-                INSERT INTO training_openings_puzzle_progress
-                    (account_id, variation_key, phase, puzzle_id, attempt_id, started_at_ms)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT (account_id, variation_key, phase, puzzle_id) DO UPDATE SET
-                    attempt_id = excluded.attempt_id, started_at_ms = excluded.started_at_ms
-                WHERE first_result IS NULL
-                """, accountId, key, phase.key(), puzzleId, attemptId, nowMillis);
+                INSERT OR IGNORE INTO training_openings_puzzle_attempt
+                    (attempt_id, account_id, variation_key, phase, puzzle_id)
+                VALUES (?, ?, ?, ?, ?)
+                """, attemptId, accountId, key, phase.key(), puzzleId);
     }
 
     @Transactional
     public void restart(String accountId, String key, Phase phase) {
         jdbc.update("""
-                DELETE FROM training_openings_puzzle_progress
+                DELETE FROM training_openings_puzzle_attempt
                 WHERE account_id = ? AND variation_key = ? AND phase = ?
                 """, accountId, key, phase.key());
     }
@@ -238,4 +246,12 @@ public class JdbcOpeningsPuzzleStore {
     public record Done(int done, int solvedClean) {}
 
     public record Member(int rating, long puzzleId) {}
+
+    /** {@code result} is clean, helped, or failed. */
+    public record FirstResult(String variationKey, Phase phase, long puzzleId, String result) {
+
+        public boolean clean() {
+            return "clean".equals(result);
+        }
+    }
 }

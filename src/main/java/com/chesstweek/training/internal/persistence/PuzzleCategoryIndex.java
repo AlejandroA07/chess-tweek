@@ -100,7 +100,7 @@ class PuzzleCategoryIndex {
                 """);
         refreshLadders();
         refreshVariationPackages();
-        openingsPuzzles.rebuild(System.currentTimeMillis());
+        openingsPuzzles.rebuild();
     }
 
     /**

@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.chesstweek.training.VariationPuzzles.Phase;
+
 /**
  * Openings Puzzles (docs/planning/14-openings-puzzles.md, owner decisions 2026-12-10): Lichess
  * library Puzzles from the owner's two openings, the London System as White and the Caro-Kann
- * Defense as Black, split by variation into an Opening and a Middlegame package.
+ * Defense as Black, split by variation into an Opening and a Middlegame package ({@link Phase},
+ * shared with the Study this variation packages, whose rows and progress stay separate).
  * A package holds the Puzzles rated {@value #LOW_RATING} to below {@value #HIGH_RATING} that pass the
  * guided-course quality gates and have the owner's side to move, easiest first. Each Puzzle counts as
  * done once its first attempt in the package is finished, whatever the result; attempts are ordinary
@@ -59,14 +62,44 @@ public interface OpeningsPuzzles {
     /** Forgets which of the package's Puzzles are done; false when there is no such variation. */
     boolean restart(String accountId, String key, Phase phase);
 
-    /** Whether text can be a variation key; the catalogue decides whether it is one. */
+    /**
+     * The catalogue in one line, stored with the index so a change to the London tags or the
+     * Caro-Kann family rebuilds it on the next start.
+     */
+    String CATALOGUE = String.join(",", LONDON_TAGS) + "|" + CARO_KANN_FAMILY + "_*|" + CARO_KANN_OTHER;
+
+    /** Whether text can be a variation key (a Lichess opening tag); the index decides whether it is one. */
     static boolean validKey(String key) {
-        return key != null && key.matches("[A-Za-z0-9_-]{1,120}");
+        return VariationPuzzles.Source.validKey(key);
+    }
+
+    /**
+     * The opening a variation key belongs to: a London tag, or any Caro-Kann variation tag. The
+     * index rebuild applies the same rule in SQL.
+     */
+    static Optional<Opening> openingOf(String key) {
+        if (!validKey(key)) {
+            return Optional.empty();
+        }
+        if (LONDON_TAGS.contains(key)) {
+            return Optional.of(Opening.LONDON);
+        }
+        return key.startsWith(CARO_KANN_FAMILY + "_") ? Optional.of(Opening.CARO_KANN) : Optional.empty();
     }
 
     enum Side {
-        WHITE,
-        BLACK
+        WHITE("white"),
+        BLACK("black");
+
+        private final String key;
+
+        Side(String key) {
+            this.key = key;
+        }
+
+        public String key() {
+            return key;
+        }
     }
 
     enum Opening {
@@ -94,30 +127,6 @@ public interface OpeningsPuzzles {
         /** The side the owner plays, which is the side to move in every Puzzle of the opening. */
         public Side side() {
             return side;
-        }
-    }
-
-    enum Phase {
-        OPENING("opening"),
-        MIDDLEGAME("middlegame");
-
-        private final String key;
-
-        Phase(String key) {
-            this.key = key;
-        }
-
-        public String key() {
-            return key;
-        }
-
-        public static Optional<Phase> fromKey(String key) {
-            for (Phase phase : values()) {
-                if (phase.key.equals(key)) {
-                    return Optional.of(phase);
-                }
-            }
-            return Optional.empty();
         }
     }
 

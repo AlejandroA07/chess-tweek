@@ -19,10 +19,11 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningsPuzzles;
+import com.chesstweek.training.VariationPuzzles;
 
 /**
  * Openings Puzzles (docs/planning/14-openings-puzzles.md): the London System and Caro-Kann Defense
- * variations with their Opening, Middlegame, and Endgame packages from the local Puzzle Library.
+ * variations with their Opening and Middlegame packages from the local Puzzle Library.
  * The variation key and the phase are validated before the session is checked; starting and
  * restarting are same-origin POSTs for the connected account.
  */
@@ -46,7 +47,7 @@ public final class OpeningsPuzzlesController {
             OpeningsPuzzles.Overview overview = puzzles.overview(account);
             return TrainingRequests.ok(new OverviewResponse(overview.low(), overview.high(),
                     overview.openings().stream().map(entry -> new OpeningResponse(
-                            entry.opening().key(), entry.opening().displayName(), side(entry.opening()),
+                            entry.opening().key(), entry.opening().displayName(), entry.opening().side().key(),
                             entry.percentDone(),
                             entry.variations().stream().map(OpeningsPuzzlesController::variation).toList()))
                             .toList()));
@@ -69,7 +70,7 @@ public final class OpeningsPuzzlesController {
                     String fen = line.map(played -> played.end().fen()).orElse(START_FEN);
                     return TrainingRequests.ok(new VariationDetailResponse(
                             new OpeningSummary(detail.opening().key(), detail.opening().displayName(),
-                                    side(detail.opening())),
+                                    detail.opening().side().key()),
                             OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
                             variation(detail.variation()), moves, fen));
                 })
@@ -82,7 +83,7 @@ public final class OpeningsPuzzlesController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("key") String key,
             @PathVariable("phase") String phase) {
-        Optional<OpeningsPuzzles.Phase> checked = OpeningsPuzzles.Phase.fromKey(phase);
+        Optional<VariationPuzzles.Phase> checked = VariationPuzzles.Phase.fromKey(phase);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
                 OpeningsPuzzles.validKey(key) && checked.isPresent(), account -> {
                     OpeningsPuzzles.Next next = puzzles.next(account, key, checked.get());
@@ -104,16 +105,12 @@ public final class OpeningsPuzzlesController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("key") String key,
             @PathVariable("phase") String phase) {
-        Optional<OpeningsPuzzles.Phase> checked = OpeningsPuzzles.Phase.fromKey(phase);
+        Optional<VariationPuzzles.Phase> checked = VariationPuzzles.Phase.fromKey(phase);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
                 OpeningsPuzzles.validKey(key) && checked.isPresent(),
                 account -> puzzles.restart(account, key, checked.get())
                         ? ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
                         : TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND));
-    }
-
-    private static String side(OpeningsPuzzles.Opening opening) {
-        return opening.side() == OpeningsPuzzles.Side.WHITE ? "white" : "black";
     }
 
     private static VariationResponse variation(OpeningsPuzzles.Variation variation) {

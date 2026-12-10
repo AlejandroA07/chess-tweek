@@ -14,7 +14,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.training.OpeningsPuzzles;
 import com.chesstweek.training.OpeningsPuzzles.PackageEntry;
-import com.chesstweek.training.OpeningsPuzzles.Phase;
+import com.chesstweek.training.VariationPuzzles.Phase;
 import com.chesstweek.training.PuzzleTraining;
 
 import static org.assertj.core.api.Assertions.assertThat;

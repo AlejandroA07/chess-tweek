@@ -1,6 +1,9 @@
 package com.chesstweek.training.internal.persistence;
 
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -13,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.training.OpeningsPuzzles;
 import com.chesstweek.training.OpeningsPuzzles.NextOutcome;
-import com.chesstweek.training.OpeningsPuzzles.Phase;
+import com.chesstweek.training.VariationPuzzles.Phase;
 import com.chesstweek.training.PuzzleTraining;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -88,6 +91,9 @@ class OpeningsPuzzlesTest {
                     .containsExactly("d2d4", "d7d5", "g1f3", "g8f6", "c1f4");
             assertThat(puzzles.variation(OWNER, "Queens_Pawn_Game_Accelerated_London_System").orElseThrow().startingLine())
                     .containsExactly("d2d4", "d7d5", "c1f4");
+            // The London System card is the table's own "London System" position.
+            assertThat(puzzles.variation(OWNER, "London_System").orElseThrow().startingLine())
+                    .containsExactly("d2d4", "g8f6", "g1f3", "g7g6", "c1f4");
             assertThat(puzzles.variation(OWNER, ADVANCE).orElseThrow().startingLine())
                     .containsExactly("e2e4", "c7c6", "d2d4", "d7d5", "e4e5");
             OpeningsPuzzles.VariationDetail other = puzzles.variation(OWNER, OTHER).orElseThrow();
@@ -143,10 +149,9 @@ class OpeningsPuzzlesTest {
             solve(jdbc, training, middlegame.attempt());
             assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().get(1))
                     .isEqualTo(new OpeningsPuzzles.PackageEntry(Phase.MIDDLEGAME, 1, 1, 0));
-            assertThat(jdbc.queryForList("""
-                    SELECT first_result FROM training_openings_puzzle_progress WHERE account_id = ?
-                    ORDER BY phase, puzzle_id
-                    """, String.class, OWNER)).containsExactlyInAnyOrder("failed", "clean", "helped");
+            assertThat(application.getBean(JdbcOpeningsPuzzleStore.class).firstResults(OWNER))
+                    .extracting(JdbcOpeningsPuzzleStore.FirstResult::result)
+                    .containsExactlyInAnyOrder("failed", "clean", "helped");
 
             assertThat(puzzles.restart(OWNER, LONDON, Phase.OPENING)).isTrue();
             assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().getFirst().done()).isZero();
@@ -195,19 +200,46 @@ class OpeningsPuzzlesTest {
     }
 
     @Test
-    void theIndexIsRebuiltWhenItsRulesChange() {
+    void overlappingStartsNeverLoseAResult() {
         try (var application = start()) {
+            Fixture fixture = fixture(application);
+            OpeningsPuzzles puzzles = application.getBean(OpeningsPuzzles.class);
+            PuzzleTraining training = application.getBean(PuzzleTraining.class);
             JdbcOpeningsPuzzleStore store = application.getBean(JdbcOpeningsPuzzleStore.class);
+
+            // Two starts of the same Puzzle, the first link written last (as when two requests overlap).
+            OpeningsPuzzles.Next first = puzzles.next(OWNER, LONDON, Phase.OPENING);
+            OpeningsPuzzles.Next second = puzzles.next(OWNER, LONDON, Phase.OPENING);
+            assertThat(second.attempt().puzzleId()).isEqualTo(first.attempt().puzzleId());
+            store.started(OWNER, LONDON, Phase.OPENING, fixture.white(1), first.attempt().attemptId());
+
+            training.reveal(OWNER, second.attempt().attemptId());
+            assertThat(store.firstResults(OWNER)).containsExactly(
+                    new JdbcOpeningsPuzzleStore.FirstResult(LONDON, Phase.OPENING, fixture.white(1), "failed"));
+            assertThat(puzzles.next(OWNER, LONDON, Phase.OPENING).attempt().puzzleId()).isEqualTo(fixture.white(0));
+            // Another account's attempts never count.
+            assertThat(store.firstResults("someone-else")).isEmpty();
+        }
+    }
+
+    @Test
+    void theIndexIsRebuiltWhenItsRulesOrCatalogueChange() {
+        try (var application = start()) {
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
             // The first start built it.
-            assertThat(store.current()).isTrue();
+            assertThat(application.getBean(JdbcOpeningsPuzzleStore.class).current()).isTrue();
+            JdbcOpeningsPuzzleStore store = new JdbcOpeningsPuzzleStore(
+                    jdbc, Clock.fixed(Instant.ofEpochMilli(5), ZoneOffset.UTC));
 
             jdbc.update("UPDATE training_openings_puzzle_index_state SET low_rating = 1500");
             assertThat(store.current()).isFalse();
-            store.rebuild(5);
+            store.rebuild();
             assertThat(store.current()).isTrue();
             assertThat(jdbc.queryForObject("SELECT built_at_ms FROM training_openings_puzzle_index_state", Long.class))
                     .isEqualTo(5);
+
+            jdbc.update("UPDATE training_openings_puzzle_index_state SET catalogue = 'an older catalogue'");
+            assertThat(store.current()).isFalse();
         }
     }
 

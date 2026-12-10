@@ -12,7 +12,7 @@ import com.chesstweek.training.internal.persistence.JdbcOpeningsPuzzleStore;
 
 /**
  * Builds the Openings Puzzles index at startup when it was never built or was built with other
- * rules (rules version, rating range, or own-card threshold). Every later Puzzle import rebuilds it
+ * rules (rules version, rating range, or catalogue). Every later Puzzle import rebuilds it
  * as well, so an unchanged library and unchanged rules cost one query per start.
  */
 @Component
@@ -34,7 +34,7 @@ class OpeningsPuzzleIndexRefresh implements ApplicationRunner {
                 return;
             }
             long started = clock.millis();
-            store.rebuild(started);
+            store.rebuild();
             LOGGER.info("Built the Openings Puzzles index in {} ms", clock.millis() - started);
         } catch (RuntimeException exception) {
             // An outdated index only affects Openings Puzzles; it must never stop the application starting.

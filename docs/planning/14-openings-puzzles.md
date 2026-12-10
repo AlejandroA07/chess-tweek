@@ -1,6 +1,6 @@
 # Openings Puzzles: replacing Puzzle Loop
 
-Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes. After seeing them the owner made decisions 9 and 10 (see the end): every Caro-Kann variation is its own card, and Endgame is dropped. The sections below follow those decisions.
+Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes. After seeing them the owner made decisions 9 and 10 (see the end): every Caro-Kann variation is its own card, and Endgame is dropped. The sections below follow those decisions. Part 1 merged in PR #127 on 2026-12-10. Part 2, the pages, is on `feature/openings-puzzles-pages` (`docs/dev/2026-12-10-openings-puzzles-pages.md`).
 
 ## What the owner asked for
 
@@ -129,7 +129,7 @@ Each part is its own `feature/<topic>` branch, passing `node scripts/verify.mjs`
 
 1. **Part 1, index and progress (backend):** catalogue, migration, index rebuild, progress, API, tests (`OpeningsPuzzlesTest` on a real database with re-tagged built-in Puzzles: tags, phases, range and gates, order, percentage, restart, refusals; controller tests for validation, same-origin, and disconnected). Measure the 1600–1999 package sizes on a copy of the owner's library and record them, then confirm the Caro-Kann list with the owner.
 2. **Part 2, the pages:** the three routes, the reference board, the renames, the old-route redirect, `DESIGN.md` rules, and frontend tests (`OpeningsPuzzles.test.tsx`: lists with percentages, the variation page, playing a package to its end, reference board orientation, empty package, failed load with retry, disconnected).
-3. **Part 3, retire Puzzle Loop:** remove the old page, API, and collection listener, drop the V28/V29 tables with a new migration, update `12-thinking-practice.md`, `03-delivery-plan.md`, and `AGENTS.md`.
+3. **Part 3, retire Puzzle Loop:** remove the API and collection listener (the old frontend page was already removed in Part 2, once the redirect made it unreachable), drop the V28/V29 tables with a new migration, update `12-thinking-practice.md`, `03-delivery-plan.md`, and `AGENTS.md`.
 
 ## Owner decisions (2026-12-10)
 

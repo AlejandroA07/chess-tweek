@@ -22,7 +22,7 @@ import { Repertoires } from './Repertoires'
 import { parseRepertoireRoute, REPERTOIRES } from './repertoireApi'
 import { TrainingCourse } from './TrainingCourse'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { GUIDED, PUZZLE_LOOP, THINKING_HOME, ThinkingPractice, thinkingRoute, type ThinkingRoute } from './ThinkingPractice'
+import { GUIDED, OPENINGS_PUZZLES, THINKING_HOME, ThinkingPractice, thinkingRoute, trainingRedirect, type ThinkingRoute } from './ThinkingPractice'
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -125,7 +125,7 @@ const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   home: 'Training Dashboard',
   game: 'Guided Game',
   guided: 'Guided Reasoning',
-  loop: 'Puzzle Loop',
+  openings: 'Openings Puzzles',
 }
 
 /**
@@ -136,7 +136,7 @@ const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['ki
   { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
-  { label: 'Puzzle Loop', href: PUZZLE_LOOP, kinds: ['loop'] },
+  { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
   { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
 ]
 
@@ -217,6 +217,13 @@ export function App() {
     [],
   )
 
+  // The routes already read a retired address as its replacement; this rewrites the address shown.
+  useEffect(() => {
+    followRedirect()
+    window.addEventListener('hashchange', followRedirect)
+    return () => window.removeEventListener('hashchange', followRedirect)
+  }, [])
+
   useEffect(() => {
     const updateRoute = () => {
       setRoute(currentRoute())
@@ -296,7 +303,7 @@ export function App() {
   const puzzlesHome = puzzleView?.kind === 'dashboard'
   const openingsView = openingsPage(currentHash)
   const centeredPage = route.href === '#/dashboard' || thinkingView?.kind === 'home' || gamesHome || puzzlesHome ||
-    openingsView === 'home'
+    openingsView === 'home' || (thinkingView?.kind === 'openings' && thinkingView.variation === null)
   const pageTitle = reviewGame !== null ? 'Game Review'
     : thinkingView !== null ? THINKING_TITLES[thinkingView.kind]
       : gamesHome ? 'Games Dashboard'
@@ -726,6 +733,12 @@ function isBoundedText(value: unknown): value is string {
 function readCallbackNotice(): CallbackNotice | null {
   const result = new URLSearchParams(window.location.search).get('lichess')
   return result === 'cancelled' || result === 'invalid' || result === 'unavailable' ? result : null
+}
+
+/** Shows the replacement's address in place of a retired one, such as Puzzle Loop's. */
+function followRedirect() {
+  const target = trainingRedirect(window.location.hash)
+  if (target !== null) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${target}`)
 }
 
 function currentRoute() {

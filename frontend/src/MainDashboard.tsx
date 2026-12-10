@@ -8,7 +8,8 @@ import { notesText } from './OpeningsDashboard'
 import { completedText } from './PuzzlesDashboard'
 import { loadListCounts, PuzzleRequestError } from './puzzles'
 import type { ConnectionState } from './thinkingPracticeParts'
-import { loadProgress, TrainingRequestError } from './training'
+import { loadOpeningsPuzzles } from './openingsPuzzlesApi'
+import { openingsText } from './trainingDashboardStatus'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -36,8 +37,8 @@ export function MainDashboard({
     const controller = new AbortController()
     const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
       settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
-    settle(loadProgress(controller.signal), setTraining, (progress) =>
-      `${progress.completedLessons} of ${progress.totalLessons} lessons completed`)
+    // Training's status is the Openings Puzzles progress, the Training mode that keeps a percentage.
+    settle(loadOpeningsPuzzles(controller.signal), setTraining, openingsText)
     settle(requestCatalogTotal(controller.signal, EMPTY_CATALOG_FILTERS), setGames,
       (total) => gameCountText(total, 'stored games'))
     settle(loadListCounts(controller.signal), setPuzzles,
@@ -58,7 +59,7 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and the Grandmaster Thinking Method course.',
+            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and the Thinking Guide.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },
@@ -94,7 +95,7 @@ export function MainDashboard({
 
 /** A lost or unavailable session from any of the four kinds of request, or null for any other failure. */
 function sessionFailure(error: unknown): SessionFailure | null {
-  const kind = error instanceof TrainingRequestError || error instanceof PuzzleRequestError ? error.code
+  const kind = error instanceof PuzzleRequestError ? error.code
     : error instanceof CatalogRequestError ? error.failure
       : error instanceof ExplorerRequestError ? error.failure.kind
         : null

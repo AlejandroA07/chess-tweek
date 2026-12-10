@@ -105,12 +105,12 @@ describe('App', () => {
       .getByRole('link', { name: 'Thinking Guide' })).toHaveAttribute('aria-current', 'page')
     const title = screen.getByRole('heading', { level: 1 })
     expect(title).toHaveTextContent(/^Thinking Guide$/)
-    // Its cards page is a dashboard, centred, with the four cards in order and nothing of the old course.
+    // Its cards page is a dashboard, centred, with the five cards in order and nothing of the old course.
     expect(title.parentElement).toHaveAttribute('data-centered', 'true')
     expect(within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('heading')
       .map((heading) => heading.textContent)).toEqual([
       'Opening Readiness', 'Active Middlegame Play', 'Calculation, Attack and Defense, and Plans',
-      'Conversion and Endgame Decisions',
+      'Conversion and Endgame', 'Endgame',
     ])
     expect(screen.queryByText('Five questions before you commit')).not.toBeInTheDocument()
     expect(screen.queryByText(/lessons completed/)).not.toBeInTheDocument()

@@ -22,8 +22,8 @@ describe('ThinkingPractice', () => {
     // The Thinking Guide: its cards page and one screen per card; the old course's addresses open the page.
     expect(thinkingRoute('#/training/thinking-guide')).toEqual({ kind: 'guide', card: null })
     expect(thinkingRoute('#/training/thinking-guide/opening-readiness')).toEqual({ kind: 'guide', card: 'opening-readiness' })
-    expect(thinkingRoute('#/training/thinking-guide/conversion-and-endgames'))
-      .toEqual({ kind: 'guide', card: 'conversion-and-endgames' })
+    expect(thinkingRoute('#/training/thinking-guide/endgame')).toEqual({ kind: 'guide', card: 'endgame' })
+    expect(thinkingRoute('#/training/thinking-guide/conversion-and-endgames')).toBeNull()
     expect(thinkingRoute('#/training/thinking-guide/repeatable-move-routine')).toBeNull()
     expect(thinkingRoute('#/training')).toEqual({ kind: 'guide', card: null })
     expect(thinkingRoute('#/training/lessons/read-the-last-move')).toEqual({ kind: 'guide', card: null })

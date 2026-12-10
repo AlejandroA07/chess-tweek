@@ -79,14 +79,15 @@ function renderCard(card = OPENING_READINESS, connectionState: 'connected' | 'di
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Thinking Guide', () => {
-  it('lists the four cards in order, each opening its own screen', () => {
+  it('lists the five cards in order, each opening its own screen', () => {
     render(<ThinkingGuideHome />)
     const cards = within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('link').getAttribute('href'))).toEqual([
       '#/training/thinking-guide/opening-readiness',
       '#/training/thinking-guide/active-middlegame',
       '#/training/thinking-guide/calculation-and-plans',
-      '#/training/thinking-guide/conversion-and-endgames',
+      '#/training/thinking-guide/conversion-and-endgame',
+      '#/training/thinking-guide/endgame',
     ])
     expect(within(cards[0]).getByText('Play until you castle, within 10 moves')).toBeInTheDocument()
     expect(within(cards[1]).getByText('Comes after Opening Readiness lines can be kept')).toBeInTheDocument()

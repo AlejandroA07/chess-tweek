@@ -1,12 +1,12 @@
 import type { PlaythroughNode, PlaythroughTree } from './playthroughTree'
 
 /**
- * The Thinking Guide (docs/planning/15-thinking-guide.md): four cards played against Stockfish's
+ * The Thinking Guide (docs/planning/15-thinking-guide.md): five cards played against Stockfish's
  * best moves, each continuing from the games finished in the card before it.
  */
 export const THINKING_GUIDE = '#/training/thinking-guide'
 
-export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculation-and-plans' | 'conversion-and-endgames'
+export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculation-and-plans' | 'conversion-and-endgame' | 'endgame'
 
 export type GuideCard = {
   key: GuideCardKey
@@ -58,14 +58,26 @@ export const GUIDE_CARDS: GuideCard[] = [
     playable: false,
   },
   {
-    key: 'conversion-and-endgames',
-    title: 'Conversion and Endgame Decisions',
-    detail: 'Finish what you built: convert an advantage, save a worse position, and make the endgame decisions.',
+    key: 'conversion-and-endgame',
+    title: 'Conversion and Endgame',
+    detail: 'Turn your position into the right endgame: play on until the endgame starts or Stockfish calls the game clearly won or lost.',
     guidance: [
       'When ahead, trade pieces, not pawns, and remove counterplay before you push.',
       'When behind, keep pieces on the board and make trouble.',
-      'Activate the king once the queens are gone.',
+      'Before each trade, ask which endgame it leads to, and whether you want it.',
       'Count before you trade into a pawn ending: who gets there first?',
+    ],
+    playable: false,
+  },
+  {
+    key: 'endgame',
+    title: 'Endgame',
+    detail: 'Play the endgame out to the end: checkmate, stalemate, or a draw by the rules.',
+    guidance: [
+      'Activate the king: in the endgame it is a strong piece.',
+      'Create a passed pawn and push it; stop your opponent\'s.',
+      'Put rooks behind passed pawns, yours or your opponent\'s.',
+      'Count the moves in a pawn race before you start it, and know the opposition.',
     ],
     playable: false,
   },

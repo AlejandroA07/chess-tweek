@@ -6,8 +6,8 @@ Scope and owner decisions: `docs/planning/15-thinking-guide.md`. Visual rules: `
 
 | Address | Page |
 |---|---|
-| `#/training/thinking-guide` | The Thinking Guide page: the four cards |
-| `#/training/thinking-guide/{card}` | One card's screen; `card` is one of the four keys in `guideCards.ts`, anything else is not a route |
+| `#/training/thinking-guide` | The Thinking Guide page: the five cards |
+| `#/training/thinking-guide/{card}` | One card's screen; `card` is one of the five keys in `guideCards.ts`, anything else is not a route |
 | `#/training`, `#/training/lessons/{key}` | The old course's addresses; replaced at once by `#/training/thinking-guide` |
 
 ## How Opening Readiness plays

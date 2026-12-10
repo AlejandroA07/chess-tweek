@@ -126,7 +126,7 @@ class OwnPuzzleCreationTest {
     @Test
     void theApplicationListensForCompletedAnalyses() {
         try (var application = start()) {
-            // Own Puzzle creation listens beside the Puzzle Loop's position collection.
+            // Own Puzzle creation listens for completed analyses.
             assertThat(application.getBeansOfType(AnalysisCompletionListener.class).values())
                     .hasAtLeastOneElementOfType(OwnPuzzleCreation.class)
                     .filteredOn(listener -> listener instanceof OwnPuzzleCreation)

@@ -33,7 +33,6 @@ final class TrainingErrorCodes {
     static final String PRACTICE_WRONG_STAGE = "practice_wrong_stage";
     static final String PRACTICE_REFERENCE_WITHHELD = "practice_reference_withheld";
     static final String PRACTICE_NOT_COMMITTED = "practice_not_committed";
-    static final String LOOP_NO_POSITION = "loop_no_position";
     static final String GUIDED_GAME_NOT_FOUND = "guided_game_not_found";
     static final String GUIDED_GAME_STALE = "guided_game_stale";
     static final String TOO_MANY_GUIDED_GAMES = "too_many_guided_games";

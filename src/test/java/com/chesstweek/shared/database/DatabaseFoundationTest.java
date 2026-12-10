@@ -48,7 +48,11 @@ class DatabaseFoundationTest {
                             PosixFilePermission.OWNER_WRITE);
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                    Integer.class)).isEqualTo(40);
+                    Integer.class)).isEqualTo(41);
+            // V41 retired Puzzle Loop: none of its tables remain.
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'training\\_loop\\_%' ESCAPE '\\'",
+                    Integer.class)).isZero();
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master "
                             + "WHERE type = 'table' AND name = 'game_review_game'",

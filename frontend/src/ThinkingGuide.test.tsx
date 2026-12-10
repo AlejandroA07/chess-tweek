@@ -269,6 +269,17 @@ describe('Thinking Guide', () => {
     expect(within(questions).getByText('After one last look, can I play it without hesitating?')).toBeInTheDocument()
   })
 
+  it('asks nothing of Stockfish when the kept line already ends in a draw', async () => {
+    const drawn = { ...KEPT_CALCULATION, fen: BXD3.fen, moves: [{ uci: 'e2e4', san: 'e4', fen: BXD3.fen }] }
+    const requests = stub({ lines: { lines: [drawn] } })
+    renderCard(GUIDE_CARDS[3])
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue this line' }))
+
+    expect(screen.getByText(/Draw: neither side has enough pieces left to checkmate/)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(requests).toHaveLength(1)
+  })
+
   it('plays Conversion and Endgame out until a draw by the rules, with nothing to keep', async () => {
     const requests = stub({ lines: { lines: [KEPT_CALCULATION] }, c2d3: played(BXD3, KE5) })
     renderCard(GUIDE_CARDS[3])

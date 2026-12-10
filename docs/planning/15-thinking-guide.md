@@ -52,11 +52,11 @@ No new endpoint is needed to play a card. Saving finished games for the next car
 
 - **Training → Thinking Guide** opens the Thinking Guide page: the page title and the four cards with `DashboardCards`, as on the other dashboards, with no introduction text. Each card has its guiding description, one status line, and one action.
 - A card opens its screen in three columns on a wide window:
-  - **Left**: the card's title, the guiding text (what to think about in this phase), and under it the verdict of the last move: nothing for Stockfish's choice, "… is OK" with the better move for a small loss, or the label with Stockfish's better move and its arrow, "Take back and play it", and the coach card's reason.
+  - **Left**: the card's title, the guiding text (what to think about in this phase), and under it the verdict of the last move in the playthrough's wording: "… was Stockfish's choice", "… is fine" with the better move for a small loss, or the label with Stockfish's better move and its arrow, "Take back and play it", and the coach card's reason.
   - **Middle**: the evaluation bar and the board, with stepping (start, back, forward, end), Flip board, and the move record under it, which marks labelled moves and lists other moves already tried from the shown position.
   - **Right**: the questions, about as tall as the board, as in Guided Reasoning.
   - On narrower windows the columns stack: left, board, questions.
-- The Training sub-menu, the Training Dashboard card, and the main Dashboard's Training card description say "Thinking Guide".
+- The Training sub-menu, the Training Dashboard card, and the main Dashboard's Training card description say "Thinking Guide". With the lessons gone, the main Dashboard's Training status line, which counted completed lessons, shows the Openings Puzzles progress instead.
 
 ## The cards
 

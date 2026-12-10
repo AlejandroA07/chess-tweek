@@ -4,14 +4,14 @@ import { loadSavedGames } from './guidedGameApi'
 import { loadOwnListCounts } from './ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from './PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from './puzzles'
-import { loadLoopOverview } from './puzzleLoopApi'
+import { loadOpeningsPuzzles, type OpeningsPuzzleOverview } from './openingsPuzzlesApi'
 import { TrainingRequestError as CourseRequestError, loadProgress } from './training'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
 
 export type DashboardStatus = {
   game: CardStatus
   reasoning: CardStatus
-  loop: CardStatus
+  openings: CardStatus
   course: CardStatus
 }
 
@@ -32,7 +32,7 @@ export function useDashboardStatus({
   const connected = connectionState === 'connected'
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
-  const [loop, setLoop] = useState<CardStatus>(LOADING)
+  const [openings, setOpenings] = useState<CardStatus>(LOADING)
   const [course, setCourse] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
@@ -54,15 +54,14 @@ export function useDashboardStatus({
     }
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
-    settle(loadLoopOverview(controller.signal), setLoop, (overview) =>
-      loopText(overview.counts.finishedExercises, overview.openExerciseId !== null))
+    settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
     settle(loadProgress(controller.signal), setCourse, (loaded) =>
       `${loaded.completedLessons} of ${loaded.totalLessons} lessons completed`)
     return () => controller.abort()
   }, [connected, onSessionFailure])
 
   if (!connected) return null
-  return { game, reasoning, loop, course }
+  return { game, reasoning, openings, course }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
@@ -77,11 +76,12 @@ export function savedGamesText(count: number) {
   return count === 1 ? '1 saved game' : `${count} saved games`
 }
 
-export function loopText(finished: number, open: boolean) {
-  const done = finished === 0
-    ? 'No exercises finished yet'
-    : finished === 1 ? '1 exercise finished' : `${finished} exercises finished`
-  return open ? `${done}; one in progress` : done
+/** The Openings Puzzles status: each opening's percentage done, for example "London System 12% · Caro-Kann Defense 3% done". */
+export function openingsText(overview: OpeningsPuzzleOverview) {
+  if (overview.openings.every((opening) => opening.variations.every((variation) => variation.puzzles === 0))) {
+    return 'No puzzles yet: import the Lichess puzzles in Admin'
+  }
+  return `${overview.openings.map((opening) => `${opening.name} ${opening.percentDone}%`).join(' · ')} done`
 }
 
 /** Course and puzzle requests have their own error types; every kind reports a lost session the same way. */

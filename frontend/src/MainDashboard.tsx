@@ -58,7 +58,7 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Guided Game, Guided Reasoning, Puzzle Loop, and the Grandmaster Thinking Method course.',
+            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and the Grandmaster Thinking Method course.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },

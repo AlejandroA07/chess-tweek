@@ -667,11 +667,12 @@ Acceptance:
 - PR #122, merged on 2026-12-07: writes work through the frontend development server (`docs/dev/2026-12-07-dev-server-writes.md`).
 - Owner request, 2026-12-09, outside the stage plan: Guided Reasoning replaced by the owner's Hard to Solve Own Puzzles, with every question to ask before a move beside the board and the board open after the solution, merged in PR #123 on 2026-12-09 (`docs/dev/2026-12-09-guided-reasoning-hard-puzzles.md`).
 - Guided Game Part 3d, the most played replies on one screen, merged in PR #124 on 2026-12-09 (`docs/dev/2026-12-09-guided-game-common-replies.md`).
+- Openings Puzzles Part 1, the London System and Caro-Kann variation index, progress, and API (migrations V39 and V40), merged in PR #127 on 2026-12-10 (`docs/dev/2026-12-10-openings-puzzles-index.md`).
 
 ### Not yet delivered
 
 - The owner's review and merge of `feature/guided-game-quiet-panel` (Guided Game Part 3e), the live checks below, then Stage 13.
-- Openings Puzzles, replacing Puzzle Loop (`14-openings-puzzles.md`): Part 1, the index, progress, and API, is on `feature/openings-puzzles-index` for the owner's review (`docs/dev/2026-12-10-openings-puzzles-index.md`). Parts 2 (the pages) and 3 (retiring Puzzle Loop) follow.
+- Openings Puzzles, replacing Puzzle Loop (`14-openings-puzzles.md`): Part 2, the pages, is on `feature/openings-puzzles-pages` for the owner's review (`docs/dev/2026-12-10-openings-puzzles-pages.md`). Part 2 also removes Puzzle Loop's frontend page, which the redirect made unreachable; Part 3 retires its backend.
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 
@@ -679,7 +680,7 @@ This section is the only record of delivery status. Update it here when a stage 
 
 1. The owner reviews and merges `feature/guided-game-quiet-panel`, tries the new Guided Game, Guided Reasoning, and the repertoire trainer live; then Stage 13.
    - Open choice for the owner: a Game Review's "Back to Games" opens the Games Dashboard, not the list the game was opened from. Changing it means remembering that list.
-   - Openings Puzzles Part 1: review and merge `feature/openings-puzzles-index`. The owner's 2026-12-10 answers are built in: every Caro-Kann variation is its own card (33 with Other), and there are no Endgame packages. Part 2, the pages, comes next.
+   - Openings Puzzles Part 2: review and merge `feature/openings-puzzles-pages`, then open Training → Openings Puzzles. Confirm both openings with their variation cards and percentages; open a variation and confirm its starting position (from your side) and both packages; start one, solve a puzzle, and confirm the starting position beside the board and the percentage going up; restart a package; and confirm the old Puzzle Loop address opens Openings Puzzles. Part 3, retiring Puzzle Loop, comes next.
 2. Owner checks still open:
    - Stage 12 Repertoire trainer: open Openings → Repertoires → London System and press "Train this repertoire". Play 1.d4 and 2.Bf4 and confirm each is called right with the opponent's reply named; confirm the third move waits a few seconds the first time (Stockfish) and the move is then saved in the repertoire's "All lines". Play a wrong move and confirm the scores, the note, "Play … to go on", the arrow, and that the position comes back a few moves later. End the session and confirm the summary, and the next day that due positions come first.
    - Stage 11 Repertoires (viewer): open Openings → Repertoires and confirm the London System and Caro-Kann Defense repertoires are there. In one, step through its moves and confirm a move played on the board only explores (nothing is added). Press Check coverage and confirm the percentage, the gaps, and that Go to next gap and Go to biggest gap open them; if a check stops early, confirm it reads "At most n% covered so far". Write a note and confirm the Explorer shows it at the same position. Export the PGN and open it in another chess tool. From the Explorer after 1.e4, use "New repertoire from here"

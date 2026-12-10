@@ -1,29 +1,46 @@
-import { useCallback, useEffect, useState } from 'react'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { GuidedReasoning } from './GuidedReasoning'
-import { PuzzleLoop } from './PuzzleLoop'
 import styles from './ThinkingPractice.module.css'
 import { DashboardCards, connectedStatus } from './DashboardCards'
+import { OPENINGS_PUZZLES, OpeningsPuzzlePlayer, OpeningsPuzzlesHome, OpeningsPuzzleVariation } from './OpeningsPuzzles'
+import { isVariationKey, type OpeningsPuzzlePhase } from './openingsPuzzlesApi'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
-import { loadCatalog, type Catalog } from './thinkingPracticeApi'
 import type { ConnectionState, SessionFailure } from './thinkingPracticeParts'
 
 export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
-  | { kind: 'loop' }
+  | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
 
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
+export { OPENINGS_PUZZLES }
+/** Puzzle Loop's old address; Openings Puzzles replaced it (docs/planning/14-openings-puzzles.md). */
 export const PUZZLE_LOOP = '#/training/thinking/loop'
+
+/** The address a retired Training address now opens, or null when the hash is not one. */
+export function trainingRedirect(hash: string): string | null {
+  return hash === PUZZLE_LOOP ? OPENINGS_PUZZLES : null
+}
 
 /** The Thinking Practice route for a hash, or null when the hash is not one. */
 export function thinkingRoute(hash: string): ThinkingRoute | null {
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
-  if (hash === PUZZLE_LOOP) return { kind: 'loop' }
+  if (hash === OPENINGS_PUZZLES || hash === PUZZLE_LOOP) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
+  const openings = /^#\/training\/openings-puzzles\/([^/]{1,400})(?:\/(opening|middlegame))?$/.exec(hash)
+  if (openings !== null) {
+    let variation: string
+    try {
+      variation = decodeURIComponent(openings[1])
+    } catch {
+      return null
+    }
+    if (!isVariationKey(variation)) return null
+    return { kind: 'openings', variation, phase: (openings[2] as OpeningsPuzzlePhase | undefined) ?? null }
+  }
   const saved = /^#\/training\/thinking\/game\/([1-9][0-9]{0,14})$/.exec(hash)
   return saved === null ? null : { kind: 'game', gameId: Number(saved[1]) }
 }
@@ -45,74 +62,22 @@ export function ThinkingPractice({
     if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
     return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
   }
-  if (route.kind === 'game') {
-    return (
-      <GuidedGame
-        // A different saved game starts fresh.
-        key={route.gameId ?? 'new'}
-        connectionState={connectionState}
-        gameId={route.gameId}
-        onSessionFailure={onSessionFailure}
-      />
-    )
-  }
-  return <RoutineMode connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />
-}
-
-/** Puzzle Loop uses the routine from the Thinking Practice catalog. */
-function RoutineMode({
-  connectionState,
-  route,
-  onSessionFailure,
-}: {
-  connectionState: ConnectionState
-  route: Extract<ThinkingRoute, { kind: 'loop' }>
-  onSessionFailure: SessionFailure
-}) {
-  const [catalog, setCatalog] = useState<Catalog | null>(null)
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setState('loading')
-    try {
-      setCatalog(await loadCatalog(signal))
-      setState('ready')
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setState('failed')
+  if (route.kind === 'openings') {
+    // Openings Puzzles keeps progress for the connected account.
+    if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
+    if (route.variation === null) return <OpeningsPuzzlesHome onSessionFailure={onSessionFailure} />
+    if (route.phase === null) {
+      return <OpeningsPuzzleVariation key={route.variation} variationKey={route.variation} onSessionFailure={onSessionFailure} />
     }
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
-
-  if (state === 'loading') {
-    return (
-      <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Training</p>
-        <h2>Loading {modeName(route)}…</h2>
-      </section>
-    )
-  }
-  if (state === 'failed' || catalog === null) {
-    return (
-      <section className={styles.panel}>
-        <p className={styles.eyebrow}>Training</p>
-        <h2>{modeName(route)} could not be loaded</h2>
-        <p>The local backend did not return valid practice material. Your saved practice is unchanged.</p>
-        <button className={styles.secondaryButton} type="button" onClick={() => void load()}>
-          Retry
-        </button>
-      </section>
-    )
+    return <OpeningsPuzzlePlayer key={`${route.variation}/${route.phase}`} variationKey={route.variation}
+      phase={route.phase} onSessionFailure={onSessionFailure} />
   }
   return (
-    <PuzzleLoop
+    <GuidedGame
+      // A different saved game starts fresh.
+      key={route.gameId ?? 'new'}
       connectionState={connectionState}
-      routine={catalog.routine}
+      gameId={route.gameId}
       onSessionFailure={onSessionFailure}
     />
   )
@@ -127,8 +92,10 @@ function ConnectPanel({ connectionState, route }: { connectionState: ConnectionS
       </h2>
       {connectionState !== 'checking' && (
         <p>
-          Guided Reasoning practises your own Hard to Solve puzzles, which are saved for your connected
-          account on this Mac. Connect Lichess from Dashboard to start.
+          {route.kind === 'openings'
+            ? 'Openings Puzzles keeps your progress through each package for your connected account on this Mac.'
+            : 'Guided Reasoning practises your own Hard to Solve puzzles, which are saved for your connected account on this Mac.'}
+          {' '}Connect Lichess from Dashboard to start.
         </p>
       )}
     </section>
@@ -136,7 +103,7 @@ function ConnectPanel({ connectionState, route }: { connectionState: ConnectionS
 }
 
 function modeName(route: ThinkingRoute) {
-  return route.kind === 'loop' ? 'Puzzle Loop' : route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
+  return route.kind === 'openings' ? 'Openings Puzzles' : route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
 }
 
 /** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
@@ -154,10 +121,10 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     status: 'reasoning',
   },
   {
-    title: 'Puzzle Loop',
-    detail: 'The same routine applied again and again to your own mistakes, ordinary moves from your games, and library puzzles, without knowing which kind comes next.',
-    href: PUZZLE_LOOP,
-    status: 'loop',
+    title: 'Openings Puzzles',
+    detail: 'Lichess puzzles from your London System and Caro-Kann Defense, by variation, in an Opening and a Middlegame package, with the variation\'s starting position beside the board.',
+    href: OPENINGS_PUZZLES,
+    status: 'openings',
   },
   {
     title: 'Grandmaster Thinking Method',

@@ -20,6 +20,16 @@ describe('ThinkingPractice', () => {
     // The curated positions of the earlier Guided Reasoning are gone.
     expect(thinkingRoute('#/training/thinking/guided/threat-full-routine')).toBeNull()
     expect(thinkingRoute('#/training')).toBeNull()
+    // Openings Puzzles: the page, a variation, and a package; Puzzle Loop's old address opens the page.
+    expect(thinkingRoute('#/training/openings-puzzles')).toEqual({ kind: 'openings', variation: null, phase: null })
+    expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'openings', variation: null, phase: null })
+    expect(thinkingRoute('#/training/openings-puzzles/Caro-Kann_Defense_Advance_Variation'))
+      .toEqual({ kind: 'openings', variation: 'Caro-Kann_Defense_Advance_Variation', phase: null })
+    expect(thinkingRoute('#/training/openings-puzzles/London_System/middlegame'))
+      .toEqual({ kind: 'openings', variation: 'London_System', phase: 'middlegame' })
+    expect(thinkingRoute('#/training/openings-puzzles/London_System/endgame')).toBeNull()
+    expect(thinkingRoute('#/training/openings-puzzles/bad%20key')).toBeNull()
+    expect(thinkingRoute('#/training/openings-puzzles/%E0%A4%A')).toBeNull()
   })
 
   it('shows saved progress on each dashboard card', async () => {
@@ -29,13 +39,20 @@ describe('ThinkingPractice', () => {
       if (url === '/api/training/guided-game/games') {
         return response({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: [] })
       }
-      if (url === '/api/training/puzzle-loop') {
+      if (url === '/api/training/openings-puzzles') {
         return response({
-          ownPuzzlePositions: 3, ordinaryPositions: 40, libraryAvailable: true,
-          defaultRange: { min: 1200, max: 1800 },
-          ratingLimits: { lowest: 400, highest: 3300, minSpan: 99 },
-          counts: { finishedExercises: 1, committedDecisions: 4, independentCheckedAnswers: 2, notSure: 0 },
-          openExerciseId: 9,
+          low: 1600, high: 2000, openings: [
+            { key: 'london', name: 'London System', side: 'white', percentDone: 12, variations: [] },
+            {
+              key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black', percentDone: 3, variations: [{
+                key: 'Caro-Kann_Defense_Advance_Variation', name: 'Caro-Kann Defense: Advance Variation',
+                puzzles: 10, percentDone: 3, packages: [
+                  { phase: 'opening', puzzles: 4, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
+                  { phase: 'middlegame', puzzles: 6, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
+                ],
+              }],
+            },
+          ],
         })
       }
       if (url === '/api/training/courses/grandmaster-thinking-method/progress') {
@@ -51,7 +68,8 @@ describe('ThinkingPractice', () => {
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
     expect(await within(card('Guided Game')).findByText('No saved games yet')).toBeInTheDocument()
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
-    expect(await within(card('Puzzle Loop')).findByText('1 exercise finished; one in progress')).toBeInTheDocument()
+    expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
+      .toBeInTheDocument()
     expect(await within(card('Grandmaster Thinking Method')).findByText('3 of 12 lessons completed'))
       .toBeInTheDocument()
   })
@@ -105,15 +123,15 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method'])
+      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Grandmaster Thinking Method'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Grandmaster Thinking Method' }))
       .toHaveAttribute('href', '#/training')
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
       .toHaveAttribute('href', '#/training/thinking/guided')
-    expect(screen.getByRole('link', { name: 'Open Puzzle Loop' }))
-      .toHaveAttribute('href', '#/training/thinking/loop')
+    expect(screen.getByRole('link', { name: 'Open Openings Puzzles' }))
+      .toHaveAttribute('href', '#/training/openings-puzzles')
     expect(screen.getByRole('link', { name: 'Open Guided Game' }))
       .toHaveAttribute('href', '#/training/thinking/game')
     expect(screen.queryByText('Planned')).not.toBeInTheDocument()

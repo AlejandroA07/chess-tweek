@@ -1254,11 +1254,11 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Puzzle Loop', 'Grandmaster Thinking Method',
+      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Grandmaster Thinking Method',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
-      '#/training/thinking/loop', '#/training',
+      '#/training/openings-puzzles', '#/training',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
@@ -1309,7 +1309,9 @@ describe('App', () => {
     ['#/training/thinking/game', 'Guided Game'],
     ['#/training/thinking/game/4', 'Guided Game'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
-    ['#/training/thinking/loop', 'Puzzle Loop'],
+    ['#/training/openings-puzzles', 'Openings Puzzles'],
+    ['#/training/openings-puzzles/London_System', 'Openings Puzzles'],
+    ['#/training/openings-puzzles/London_System/opening', 'Openings Puzzles'],
     ['#/training/lessons/read-the-last-move', 'Grandmaster Thinking Method'],
   ])('marks %s as %s in the Training sub-menu', (hash, section) => {
     window.location.hash = hash
@@ -1321,6 +1323,16 @@ describe('App', () => {
     // A mode's page is titled with its own name; the course keeps the Training title.
     expect(screen.getByRole('heading', { level: 1 }))
       .toHaveTextContent(section === 'Grandmaster Thinking Method' ? 'Training' : section)
+  })
+
+  it("opens Openings Puzzles from Puzzle Loop's old address", () => {
+    window.location.hash = '#/training/thinking/loop'
+    render(<App />)
+    expect(window.location.hash).toBe('#/training/openings-puzzles')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Openings Puzzles$/)
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
+    expect(within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Openings Puzzles' }))
+      .toHaveAttribute('aria-current', 'page')
   })
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {

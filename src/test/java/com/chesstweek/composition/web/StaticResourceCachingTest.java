@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StaticResourceCachingTest {
 
     private static final Pattern SCRIPT = Pattern.compile("/assets/index-[A-Za-z0-9_-]+\\.js");
+    private static final Pattern ICON = Pattern.compile(
+            "<link rel=\"icon\" type=\"image/svg\\+xml\" href=\"(/assets/favicon-[A-Za-z0-9_-]+\\.svg)\"");
 
     @Test
     void neverLetsTheBrowserReuseAStaleApplicationPage(@TempDir Path temporaryDirectory)
@@ -53,6 +55,14 @@ class StaticResourceCachingTest {
                     .hasValueSatisfying(value -> assertThat(value)
                             .contains("max-age=31536000")
                             .contains("immutable"));
+
+            Matcher icon = ICON.matcher(get(client, base + "/index.html").body());
+            assertThat(icon.find()).as("built page references a hashed favicon").isTrue();
+            HttpResponse<String> favicon = get(client, base + icon.group(1));
+            assertThat(favicon.statusCode()).isEqualTo(200);
+            assertThat(favicon.headers().firstValue("Content-Type"))
+                    .hasValueSatisfying(value -> assertThat(value).startsWith("image/svg+xml"));
+            assertThat(favicon.body()).contains("<svg");
 
             HttpResponse<String> api = get(client, base + "/api/health");
             assertThat(api.statusCode()).isEqualTo(200);

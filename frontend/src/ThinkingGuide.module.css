@@ -167,3 +167,18 @@
   gap: var(--space-2);
   justify-items: start;
 }
+
+/* Narrower windows stack the card's columns in reading order: the guidance, the board, then the
+   questions (docs/planning/15-thinking-guide.md, "The page"). The element selector outranks the
+   shared play area's own rules. */
+@media (max-width: 1100px) {
+  div.guideArea {
+    grid-template-columns: minmax(0, 34rem);
+    grid-template-areas:
+      'left'
+      'board'
+      'right'
+      'record';
+    justify-content: center;
+  }
+}

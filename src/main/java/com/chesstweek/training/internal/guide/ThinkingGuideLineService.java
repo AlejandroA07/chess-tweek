@@ -160,7 +160,7 @@ public class ThinkingGuideLineService implements ThinkingGuideLines {
                 stored.id(),
                 card.get(),
                 side.get(),
-                line.get().steps().stream().map(step -> new Move(step.uci(), step.san())).toList(),
+                line.get().steps().stream().map(step -> new Move(step.uci(), step.san(), step.position())).toList(),
                 stored.cardStartPly(),
                 line.get().end(),
                 stored.keptAt()));

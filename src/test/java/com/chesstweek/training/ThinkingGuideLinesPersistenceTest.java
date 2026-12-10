@@ -36,6 +36,8 @@ class ThinkingGuideLinesPersistenceTest {
             var kept = (ThinkingGuideLines.Kept) lines.keep("owner", Card.OPENING_READINESS, Side.WHITE, null, WHITE_CASTLES);
             openingId = kept.line().id();
             assertThat(kept.line().moves().getLast().san()).isEqualTo("O-O");
+            // Each move carries the position after it, ending where the next card starts.
+            assertThat(kept.line().moves().getLast().position()).isEqualTo(kept.line().end());
             assertThat(kept.line().cardStartPly()).isZero();
             // Keeping the same line again keeps it once.
             var again = (ThinkingGuideLines.Kept) lines.keep("owner", Card.OPENING_READINESS, Side.WHITE, null, WHITE_CASTLES);

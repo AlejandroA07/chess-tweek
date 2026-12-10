@@ -17,7 +17,8 @@ export const KEEPING_CARDS: readonly KeepingCard[] = ['opening-readiness', 'acti
 export type GuideFailure = 'not_connected' | 'session_unavailable' | 'line_not_found' | 'not_ended' | 'too_many' | 'unavailable'
 export type GuideRequestError = TrainingRequestError<GuideFailure>
 
-export type KeptMove = { uci: string; san: string }
+/** A kept move and the position after it, so a later card can tell a repetition. */
+export type KeptMove = { uci: string; san: string; fen: string }
 export type KeptLine = {
   id: number
   card: KeepingCard
@@ -31,8 +32,10 @@ export type KeptLine = {
 export type GuideCounts = Record<KeepingCard, number>
 
 const BASE = '/api/training/thinking-guide'
-/** The longest line the server keeps, in plies. */
+/** The longest line the server keeps, in plies (`ExplorerLine.MAX_MOVES`). */
 const MAX_PLIES = 200
+/** The most lines kept from one card (`ThinkingGuideLines.MAX_LINES_PER_CARD`). */
+export const MAX_KEPT_LINES = 200
 
 export async function loadGuideCounts(signal?: AbortSignal): Promise<GuideCounts> {
   const value = await request('GET', `${BASE}/counts`, undefined, signal)
@@ -47,7 +50,7 @@ export async function loadGuideCounts(signal?: AbortSignal): Promise<GuideCounts
 
 export async function loadGuideLines(card: KeepingCard, signal?: AbortSignal): Promise<KeptLine[]> {
   const value = await request('GET', `${BASE}/lines?card=${encodeURIComponent(card)}`, undefined, signal)
-  if (!isRecord(value) || !Array.isArray(value.lines) || value.lines.length > 200) throw unavailable()
+  if (!isRecord(value) || !Array.isArray(value.lines) || value.lines.length > MAX_KEPT_LINES) throw unavailable()
   return value.lines.map(parseLine)
 }
 
@@ -104,8 +107,8 @@ function parseLine(value: unknown): KeptLine {
     card: value.card,
     side: value.side,
     moves: value.moves.map((move) => {
-      if (!isRecord(move) || !isUci(move.uci) || !isText(move.san, 10)) throw unavailable()
-      return { uci: move.uci, san: move.san }
+      if (!isRecord(move) || !isUci(move.uci) || !isText(move.san, 10) || !isFen(move.fen)) throw unavailable()
+      return { uci: move.uci, san: move.san, fen: move.fen }
     }),
     cardStartPly: value.cardStartPly,
     fen: value.fen,

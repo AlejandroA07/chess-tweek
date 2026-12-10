@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { BUSY_RETRY_MILLIS, useEngineRequest } from './useEngineRequest'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { EvaluationBar, formatEngineScore, type BarEvaluation } from './EvaluationBar'
 import { CoachPanel } from './CoachPanel'
@@ -34,15 +35,7 @@ import { SAVED_PLAYTHROUGHS } from './gameLists'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 type Side = 'white' | 'black'
-type Request =
-  | { kind: 'idle' }
-  | { kind: 'pending'; what: 'move' | 'reply' }
-  | { kind: 'failed'; failure: StudyFailure; retry: () => void }
-  /** Stockfish is busy with a game analysis; the request is tried again until it is free. */
-  | { kind: 'waiting'; what: 'move' | 'reply' }
-
-/** How long to wait before asking a busy Stockfish again. */
-export const BUSY_RETRY_MILLIS = 5_000
+export { BUSY_RETRY_MILLIS }
 
 const DEPTH_LABELS: Record<PlaythroughDepth, string> = {
   quick: 'Quick, about 1.5 seconds a move',
@@ -75,17 +68,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
   const [saving, setSaving] = useState<'idle' | 'saving' | { failure: StudyFailure }>('idle')
   const [depth, setDepth] = useState<PlaythroughDepth>('quick')
   const [orientation, setOrientation] = useState<BoardOrientation>(ownerSide)
-  const [request, setRequest] = useState<Request>({ kind: 'idle' })
-  const inFlight = useRef<AbortController | null>(null)
-  const busyRetry = useRef<number | null>(null)
-  const stopWaiting = () => {
-    if (busyRetry.current !== null) window.clearTimeout(busyRetry.current)
-    busyRetry.current = null
-  }
-  useEffect(() => () => {
-    inFlight.current?.abort()
-    if (busyRetry.current !== null) window.clearTimeout(busyRetry.current)
-  }, [])
+  const { request, begin, done, fail, stop, cancel } = useEngineRequest(onSessionFailure)
 
   /** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
   const failed = useCallback((error: unknown): StudyFailure | null => {
@@ -98,36 +81,17 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
     return failure
   }, [onSessionFailure])
 
-  /** The next state after a failed request: wait out a busy engine, otherwise offer Try again. */
-  const afterFailure = (failure: StudyFailure | null, what: 'move' | 'reply', retry: () => void): Request => {
-    if (failure === null) return { kind: 'idle' }
-    if (failure.kind === 'engine_busy') {
-      busyRetry.current = window.setTimeout(retry, BUSY_RETRY_MILLIS)
-      return { kind: 'waiting', what }
-    }
-    return { kind: 'failed', failure, retry }
-  }
-
-  const begin = () => {
-    stopWaiting()
-    inFlight.current?.abort()
-    const controller = new AbortController()
-    inFlight.current = controller
-    return controller
-  }
-
   /** Asks for the other side's move from {@code parent}, when the playthrough starts with it to move. */
   const requestReply = useCallback((parent: PlaythroughNode) => {
-    const controller = begin()
-    setRequest({ kind: 'pending', what: 'reply' })
+    const controller = begin('reply')
     fetchPlaythroughReply(parent.fen, depth, parent.theory, controller.signal).then((played) => {
       setTree((current) => addReply(current, parent.id, played))
-      setRequest({ kind: 'idle' })
+      done()
     }, (error: unknown) => {
       if (controller.signal.aborted) return
-      setRequest(afterFailure(failed(error), 'reply', () => requestReply(parent)))
+      fail(error, 'reply', () => requestReply(parent))
     })
-  }, [depth, failed])
+  }, [depth, begin, done, fail])
 
   const root = tree.nodes[0]
   const startsWithOther = sideToMove(root.fen) !== ownerSide && root.children.length === 0
@@ -146,8 +110,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
       setTree((current) => goTo(current, onward))
       return true
     }
-    const controller = begin()
-    setRequest({ kind: 'pending', what: 'move' })
+    const controller = begin('move')
     try {
       // The other side's move into this position lets the tactic rules look one move back.
       const before = parent.by === 'other' && parent.parent !== null && parent.move !== null
@@ -155,14 +118,14 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
         : null
       const played = await playPlaythroughMove(parent.fen, uci, depth, parent.theory, before, controller.signal)
       setTree((current) => addOwnerMove(current, parent.id, played))
-      setRequest({ kind: 'idle' })
+      done()
       return true
     } catch (error: unknown) {
       if (controller.signal.aborted) return false
-      setRequest(afterFailure(failed(error), 'move', () => {
+      fail(error, 'move', () => {
         setTree((current) => goTo(current, parent.id))
         void play(parent, uci)
-      }))
+      })
       return false
     }
   }
@@ -269,8 +232,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
           </p>}
         </div>
         {request.kind === 'waiting' && <button type="button" className={playStyles.end} onClick={() => {
-          stopWaiting()
-          setRequest({ kind: 'idle' })
+          stop()
         }}>Stop waiting</button>}
         {request.kind === 'failed' && <div className={styles.notice} role="alert">
           <p>{playthroughFailureText(request.failure)}</p>
@@ -351,8 +313,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
           <button type="button" onClick={() => void save()}>Try again</button>
         </div>}
         <button type="button" className={playStyles.end} onClick={() => {
-          stopWaiting()
-          inFlight.current?.abort()
+          cancel()
           onExit()
         }}>End playthrough</button>
       </section>

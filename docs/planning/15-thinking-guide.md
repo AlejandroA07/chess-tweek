@@ -28,6 +28,8 @@ Status: proposed by the owner on 2026-12-10, and the owner answered the first op
 6. Every owner move is judged at once with the Game Review labels (Inaccuracy, Mistake, Blunder), and a move that is not Stockfish's choice names the better move, with an arrow and "Take back and play it".
 7. Every move is kept as a branch: stepping back to any earlier position and playing another move starts a new line, as in the playthrough with Stockfish.
 8. The questions are the Guided Reasoning questions, unchanged, shared from one source so both pages stay the same.
+9. Card 3 lasts **10 owner moves** (owner decision, 2026-12-10).
+10. Card 4 ends when **Stockfish rates the position clearly won, clearly lost, or drawn** (owner decision, 2026-12-10), or on checkmate or stalemate. The thresholds are proposed under the open questions.
 
 ## What already exists and is reused
 
@@ -69,12 +71,12 @@ No new endpoint is needed to play a card. Saving finished games for the next car
 ### 3. Calculation, Attack and Defense, and Plans
 
 - Guiding text: choose two or three candidate moves and calculate each through the most forcing reply; attack only with more pieces where the fight is; when defending, look for active counterplay before passive defence; let the pawn structure choose the plan.
-- Starts from a kept Active Middlegame Play line. Its length is open (see the end).
+- Starts from a kept Active Middlegame Play line. The owner plays **10 moves**, then the line ends (decision 9).
 
 ### 4. Conversion and Endgame Decisions
 
 - Guiding text: when ahead, trade pieces, not pawns, and remove counterplay before you push; when behind, keep pieces and make trouble; activate the king when the queens are gone.
-- Starts from a kept card 3 line. When it ends is open (see the end).
+- Starts from a kept card 3 line. It ends when Stockfish rates the position clearly won, clearly lost, or drawn (decision 10).
 
 ## Parts
 
@@ -85,7 +87,6 @@ No new endpoint is needed to play a card. Saving finished games for the next car
 
 ## Open questions for later parts
 
-1. Card 3's length: a fixed number of owner moves (proposal: 10), or until the owner decides the position is clear?
-2. Card 4's end: play to checkmate, stalemate, or a draw by rule, or stop when Stockfish scores the position as clearly won or lost?
-3. Keeping lines: a button on an ended line (proposal), or every ended line kept automatically?
-4. Can a kept line be removed from a card's list?
+1. Card 4's thresholds (proposal): clearly won or lost at +3.00 or −3.00 from the owner's side, or a forced mate; drawn by rule (stalemate, insufficient material, threefold repetition, 50 moves), or when Stockfish keeps the score within ±0.30 for 6 owner moves in a row after both queens are off.
+2. Keeping lines: a button on an ended line (proposal), or every ended line kept automatically?
+3. Can a kept line be removed from a card's list?

@@ -86,7 +86,7 @@ export function ThinkingPractice({
   }
   if (route.kind === 'guide') {
     const card = route.card === null ? null : guideCard(route.card)
-    if (card === null) return <ThinkingGuideHome />
+    if (card === null) return <ThinkingGuideHome connectionState={connectionState} onSessionFailure={onSessionFailure} />
     return <GuideCardScreen key={card.key} card={card} connectionState={connectionState} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'openings') {

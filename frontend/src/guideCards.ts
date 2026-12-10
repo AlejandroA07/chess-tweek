@@ -24,7 +24,7 @@ export type GuideCard = {
    * from the research in docs/gm-igor-system.md, in original words.
    */
   guidance: GuidancePart[]
-  /** Whether the card can be played yet; the later cards need kept lines (Part 2). */
+  /** Whether the card can be played yet; Conversion and Endgame comes in Part 3. */
   playable: boolean
 }
 
@@ -61,7 +61,7 @@ export const GUIDE_CARDS: GuideCard[] = [
         'Ask what your opponent wants to do next, and stop it before it starts.',
       ],
     }],
-    playable: false,
+    playable: true,
   },
   {
     key: 'calculation-and-plans',
@@ -93,7 +93,7 @@ export const GUIDE_CARDS: GuideCard[] = [
         ],
       },
     ],
-    playable: false,
+    playable: true,
   },
   {
     key: 'conversion-and-endgame',
@@ -133,10 +133,40 @@ export function guideCard(key: string): GuideCard | null {
 /** The most owner moves Opening Readiness allows before castling (owner decision, 2026-12-10). */
 export const CASTLE_WITHIN_MOVES = 10
 
+/** The owner moves a card plays before its line ends; Opening Readiness ends on castling instead. */
+export const CARD_MOVES: Partial<Record<GuideCardKey, number>> = { 'active-middlegame': 5, 'calculation-and-plans': 10 }
+
 export type LineEnd =
   | { kind: 'castled'; moveNumber: number }
   | { kind: 'not_castled' }
+  | { kind: 'moves_done'; moves: number }
   | null
+
+/** Whether {@code card}'s line ended at {@code node}; the tree's root is where the card starts. */
+export function cardLineEnd(card: GuideCardKey, tree: PlaythroughTree, node: PlaythroughNode): LineEnd {
+  if (card === 'opening-readiness') return openingReadinessEnd(tree, node)
+  const limit = CARD_MOVES[card]
+  if (limit === undefined) return null
+  return ownerMovesTo(tree, node) >= limit ? { kind: 'moves_done', moves: limit } : null
+}
+
+/** Whether the owner's move {@code san}, after {@code ownerMovesBefore} of theirs in the card, ends its line. */
+export function endsCardLine(card: GuideCardKey, san: string, ownerMovesBefore: number) {
+  if (card === 'opening-readiness') return endsOpeningReadiness(san, ownerMovesBefore)
+  const limit = CARD_MOVES[card]
+  return limit !== undefined && ownerMovesBefore + 1 >= limit
+}
+
+/** The card after {@code key}, where its kept lines continue; null for the last card. */
+export function nextCard(key: GuideCardKey): GuideCard | null {
+  return GUIDE_CARDS[GUIDE_CARDS.findIndex((card) => card.key === key) + 1] ?? null
+}
+
+/** The card before {@code key}, whose kept lines it continues; null for Opening Readiness. */
+export function previousCard(key: GuideCardKey): GuideCard | null {
+  const index = GUIDE_CARDS.findIndex((card) => card.key === key)
+  return index > 0 ? GUIDE_CARDS[index - 1] : null
+}
 
 /**
  * Whether Opening Readiness ended at {@code node}: the owner castled there or earlier on the line,

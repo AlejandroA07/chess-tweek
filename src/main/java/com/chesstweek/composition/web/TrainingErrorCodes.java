@@ -53,6 +53,9 @@ final class TrainingErrorCodes {
     static final String REPERTOIRE_SESSION_FINISHED = "repertoire_session_finished";
     static final String REPERTOIRE_SESSION_STALE = "repertoire_session_stale";
     static final String NO_BETTER_MOVE = "no_better_move";
+    static final String GUIDE_LINE_NOT_FOUND = "guide_line_not_found";
+    static final String GUIDE_LINE_NOT_ENDED = "guide_line_not_ended";
+    static final String TOO_MANY_GUIDE_LINES = "too_many_guide_lines";
 
     private TrainingErrorCodes() {}
 }

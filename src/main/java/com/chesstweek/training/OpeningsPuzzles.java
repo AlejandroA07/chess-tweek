@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * Openings Puzzles (docs/planning/14-openings-puzzles.md, owner decisions 2026-12-10): Lichess
  * library Puzzles from the owner's two openings, the London System as White and the Caro-Kann
- * Defense as Black, split by variation into an Opening, a Middlegame, and an Endgame package.
+ * Defense as Black, split by variation into an Opening and a Middlegame package.
  * A package holds the Puzzles rated {@value #LOW_RATING} to below {@value #HIGH_RATING} that pass the
  * guided-course quality gates and have the owner's side to move, easiest first. Each Puzzle counts as
  * done once its first attempt in the package is finished, whatever the result; attempts are ordinary
@@ -26,12 +26,6 @@ public interface OpeningsPuzzles {
     int INDEX_RULES_VERSION = 1;
 
     /**
-     * A Caro-Kann variation needs at least this many Puzzles across its three packages for a card of
-     * its own; smaller ones join {@link #CARO_KANN_OTHER} (owner decision 6).
-     */
-    int MIN_OWN_CARD = 30;
-
-    /**
      * The five London System cards (owner decision 5), as the Lichess opening tags they hold, in the
      * order they are shown. {@code London_System} is the family tag, so it also holds the family's
      * {@code Other_variations} and {@code Poisoned_Pawn_Variation}.
@@ -46,11 +40,12 @@ public interface OpeningsPuzzles {
     /** The Caro-Kann family tag; every Caro-Kann variation tag starts with it and an underscore. */
     String CARO_KANN_FAMILY = "Caro-Kann_Defense";
 
-    /** The Lichess tag of the Caro-Kann lines without a variation of their own. */
-    String CARO_KANN_OTHER_VARIATIONS = "Caro-Kann_Defense_Other_variations";
-
-    /** The key of the "Other Caro-Kann lines" card; never a Lichess tag. */
-    String CARO_KANN_OTHER = "Caro-Kann_Defense_Other_lines";
+    /**
+     * The Lichess tag of the Caro-Kann lines without a variation of their own: the "Other Caro-Kann
+     * lines" card, listed last. Every other Caro-Kann variation tag with Puzzles is a card of its own,
+     * however few Puzzles it has (owner decision, 2026-12-10).
+     */
+    String CARO_KANN_OTHER = "Caro-Kann_Defense_Other_variations";
 
     /** Both openings, their variations, and each package's size and progress. */
     Overview overview(String accountId);
@@ -104,8 +99,7 @@ public interface OpeningsPuzzles {
 
     enum Phase {
         OPENING("opening"),
-        MIDDLEGAME("middlegame"),
-        ENDGAME("endgame");
+        MIDDLEGAME("middlegame");
 
         private final String key;
 

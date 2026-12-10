@@ -33,8 +33,7 @@ class OpeningsPuzzlesControllerTest {
     private static final OpeningsPuzzles.Variation VARIATION = new OpeningsPuzzles.Variation(
             ADVANCE, "Caro-Kann Defense: Advance Variation", List.of(
                     new PackageEntry(Phase.OPENING, 40, 10, 5),
-                    new PackageEntry(Phase.MIDDLEGAME, 3, 3, 3),
-                    new PackageEntry(Phase.ENDGAME, 0, 0, 0)));
+                    new PackageEntry(Phase.MIDDLEGAME, 3, 3, 3)));
 
     private final List<String> calls = new ArrayList<>();
     private final List<String> authorizations = new ArrayList<>();
@@ -54,12 +53,12 @@ class OpeningsPuzzlesControllerTest {
                 .andExpect(jsonPath("$.openings[0].percentDone").value(30))
                 .andExpect(jsonPath("$.openings[0].variations[0].key").value(ADVANCE))
                 .andExpect(jsonPath("$.openings[0].variations[0].puzzles").value(43))
-                // The average of the two non-empty packages: (25 + 100) / 2.
+                // The average of the two packages: (25 + 100) / 2.
                 .andExpect(jsonPath("$.openings[0].variations[0].percentDone").value(62))
                 .andExpect(jsonPath("$.openings[0].variations[0].packages[0].phase").value("opening"))
                 .andExpect(jsonPath("$.openings[0].variations[0].packages[0].percentDone").value(25))
                 .andExpect(jsonPath("$.openings[0].variations[0].packages[0].percentSolvedClean").value(12))
-                .andExpect(jsonPath("$.openings[0].variations[0].packages[2].puzzles").value(0));
+                .andExpect(jsonPath("$.openings[0].variations[0].packages.length()").value(2));
         assertThat(calls).containsExactly("overview owner-id");
     }
 
@@ -90,7 +89,7 @@ class OpeningsPuzzlesControllerTest {
                 .andExpect(jsonPath("$.progress.percentDone").value(25));
 
         next = new OpeningsPuzzles.Next(OpeningsPuzzles.NextOutcome.COMPLETE, null, 0, null);
-        mvc(connected()).perform(post(BASE + "/variations/" + ADVANCE + "/endgame/attempts")
+        mvc(connected()).perform(post(BASE + "/variations/" + ADVANCE + "/middlegame/attempts")
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ladder_complete"));
@@ -108,7 +107,7 @@ class OpeningsPuzzlesControllerTest {
                 .andExpect(status().isNotFound());
         assertThat(calls).containsExactly(
                 "next owner-id " + ADVANCE + " OPENING",
-                "next owner-id " + ADVANCE + " ENDGAME",
+                "next owner-id " + ADVANCE + " MIDDLEGAME",
                 "next owner-id Sicilian_Defense OPENING",
                 "restart owner-id " + ADVANCE + " MIDDLEGAME",
                 "restart owner-id Sicilian_Defense MIDDLEGAME");
@@ -120,6 +119,9 @@ class OpeningsPuzzlesControllerTest {
         mvc.perform(get(BASE + "/variations/bad key").cookie(SESSION)).andExpect(status().isBadRequest());
         mvc.perform(get(BASE + "/variations/" + "a".repeat(121)).cookie(SESSION)).andExpect(status().isBadRequest());
         mvc.perform(post(BASE + "/variations/" + ADVANCE + "/opening2/attempts").cookie(SESSION)
+                .header("Origin", ORIGIN)).andExpect(status().isBadRequest());
+        // Endgame packages were dropped (owner decision, 2026-12-10).
+        mvc.perform(post(BASE + "/variations/" + ADVANCE + "/endgame/attempts").cookie(SESSION)
                 .header("Origin", ORIGIN)).andExpect(status().isBadRequest());
         mvc.perform(post(BASE + "/variations/bad%27key/opening/attempts").cookie(SESSION)
                 .header("Origin", ORIGIN)).andExpect(status().isBadRequest());

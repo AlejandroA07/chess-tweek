@@ -1,15 +1,15 @@
 # Openings Puzzles: replacing Puzzle Loop
 
-Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes and three questions for the owner: the Caro-Kann card list, the very small Endgame packages, and the size of Other Caro-Kann lines.
+Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes. After seeing them the owner made decisions 9 and 10 (see the end): every Caro-Kann variation is its own card, and Endgame is dropped. The sections below follow those decisions.
 
 ## What the owner asked for
 
 - Rename **Puzzle Loop** to **Openings Puzzles**.
 - Use only Lichess library Puzzles that come from the owner's openings: the **London System** (as White) and the **Caro-Kann Defense** (as Black). No own mistakes, no ordinary moves, no other openings.
-- Split the Puzzles by **variation**. Each variation has **three packages**: **Opening**, **Middlegame**, and **Endgame**.
+- Split the Puzzles by **variation**. Each variation has **two packages**: **Opening** and **Middlegame** (decision 10).
 - Rate the Puzzles **1600–1999** for now. The range must be easy to change later.
 - Track each package's progress as a **percentage done**.
-- Navigation: Openings Puzzles page → both openings with their variations → a variation's three packages → a package's board.
+- Navigation: Openings Puzzles page → both openings with their variations → a variation's two packages → a package's board.
 - While solving, show the Puzzle board, with a **second board on the right** showing the variation's **starting position** (the position that gives the variation its name), not the Puzzle.
 
 ## What already exists and is reused
@@ -17,7 +17,7 @@ Status: proposed by the owner on 2026-12-10, and the owner answered all open que
 | Existing piece | Where | Reuse |
 |---|---|---|
 | Lichess opening tags on every Puzzle (`OpeningTags`, a family and a variation) | `training_puzzle_current.source_opening_tags`, categories of kind `opening_family` / `opening_variation` | The variation split |
-| Phase themes `opening`, `middlegame`, `endgame` | Theme categories in `training_puzzle_category` | The three packages |
+| Phase themes `opening`, `middlegame` | Theme categories in `training_puzzle_category` | The two packages |
 | Variation puzzle packages (Opening and Middlegame only, 1800–2199, quality gates, hardest first, place per account, Mastered skipped) | `training/VariationPuzzles.java`, migrations V24/V25, `PuzzleCategoryIndex`, `frontend/src/VariationPuzzles.tsx` | The model to copy for the index, the place, and the package cards |
 | Name to tag conversion | `VariationPuzzles.tagKey` | Matching the opening table's names to Lichess tags |
 | Bundled offline Lichess opening table (CC0) | Used by Game Review and Study this variation | Each variation's name and starting position |
@@ -55,10 +55,10 @@ Lichess tags these variations. The counts are the existing Opening / Middlegame 
 | `Main_Line` | 38 | 115 |
 | `Karpov_Variation` | 44 | 107 |
 
-About 40 more Caro-Kann tags have fewer than 30 Puzzles each, often 0–5. The tags `Two_Knights_Attack` and `Panov_Attack` also need to be counted.
+About 40 more Caro-Kann tags have fewer than 30 Puzzles each, often 0–5. The Part 1 measurement at 1600–1999 is in `docs/dev/2026-12-10-openings-puzzles-index.md`.
 
 Notes:
-- A Puzzle tagged `endgame` still carries the opening tags of the game it came from, so Endgame packages are possible. They will be smaller.
+- A Puzzle tagged `endgame` still carries the opening tags of the game it came from, but at 1600–1999 there are only 0–5 per variation, so Endgame is dropped (decision 10).
 - Only Puzzles where the owner's side is to move are kept (owner decision 2): White for the London, Black for the Caro-Kann. The Lichess Puzzle FEN is the position before the opponent's setup move, so the solver's side is the opposite of the FEN's side to move.
 
 ## Proposed design
@@ -68,12 +68,12 @@ Notes:
 A small allowlist in code (`OpeningsPuzzleCatalog`), not a database table:
 
 - **London System (White):** the five London tags above, grouped and shown under friendlier names ("London vs ...d5", "London vs ...Nf6", "Accelerated London vs ...d5", "Accelerated London vs ...Nf6", "London System, other").
-- **Caro-Kann Defense (Black):** every Caro-Kann variation tag with at least **30** Puzzles across its three packages at 1600–1999. Smaller tags fall into one "Other Caro-Kann lines" entry.
+- **Caro-Kann Defense (Black):** every Caro-Kann variation tag with at least one Puzzle at 1600–1999, largest first, however small (decision 9). Lichess's `Other_variations` is the "Other Caro-Kann lines" card, listed last.
 - Each entry names its starting line (UCI moves) so the starting position comes from the bundled opening table: the shortest line whose name gives the entry's tag through `tagKey`. "Other" entries use the family's base position (1.d4 Bf4 / 1.e4 c6).
 
 ### Packages
 
-- Three per variation: `opening`, `middlegame`, `endgame` (Lichess phase themes).
+- Two per variation: `opening`, `middlegame` (Lichess phase themes).
 - Rating **1600–1999**, from one constant (`OpeningsPuzzleRange`). Changing it rebuilds the index on the next start.
 - Only Puzzles where the owner's side is to move.
 - The guided-course quality gates as in V24: rating deviation at most 90, popularity at least 80, at least 200 plays.
@@ -84,7 +84,7 @@ A small allowlist in code (`OpeningsPuzzleCatalog`), not a database table:
 ### Progress
 
 - Per account and package, store each Puzzle the owner **finished** (first attempt result kept: solved clean, solved with help, or failed). The attempt itself is an ordinary Puzzle attempt and updates the Puzzle Training Lists (owner decision 7).
-- **Percentage done** = finished Puzzles / package size, rounded down. The variation card shows the average of its three packages, and each opening shows the total over its variations.
+- **Percentage done** = finished Puzzles / package size, rounded down. The variation card shows the average of its non-empty packages, and each opening shows the total over its variations.
 - Each package card also shows **solved clean %** (first try, no hint, no wrong move), so "done" and "done well" are both visible.
 - Next Puzzle: the first unfinished one in package order. **Restart** clears the package's progress after a confirmation. Attempts still update the shared Training Lists as every other Puzzle does.
 - Mastered Puzzles are **not** skipped, unlike Study this variation, so 100% means every Puzzle of the package was played.
@@ -102,18 +102,18 @@ A small allowlist in code (`OpeningsPuzzleCatalog`), not a database table:
 | Method and path | Purpose |
 |---|---|
 | `GET /` | Both openings, their variations, each package's size, percentage done, and solved-clean percentage, plus the range in use |
-| `GET /variations/{key}` | One variation: name, side, starting line and FEN, the three packages |
+| `GET /variations/{key}` | One variation: name, side, starting line and FEN, the two packages |
 | `POST /variations/{key}/{phase}/attempts` | Start the next unfinished Puzzle (attempt without solution); `409 ladder_complete` when the package is finished |
 | `POST /variations/{key}/{phase}/restart` | Clear the package progress; `204` |
 
-`key` comes from the catalogue allowlist, and `phase` from `opening|middlegame|endgame`. Both are validated before the session check, and all SQL is parameterized.
+`key` comes from the catalogue allowlist, and `phase` from `opening|middlegame`. Both are validated before the session check, and all SQL is parameterized.
 
 ### Interface
 
 Routes, replacing `#/training/thinking/loop` (the old route redirects to the new one):
 
 1. `#/training/openings-puzzles`: page title **Openings Puzzles**, then two sections, **London System (White)** and **Caro-Kann Defense (Black)**, each a `DashboardCards` grid with one card per variation showing its name and percentage done.
-2. `#/training/openings-puzzles/{variation}`: the variation's name, its starting position on a small board, and three package cards (Opening, Middlegame, Endgame), each with size, percentage done, solved-clean percentage, Start or Continue, and Restart with an inline confirmation. An empty package says so and offers no Start.
+2. `#/training/openings-puzzles/{variation}`: the variation's name, its starting position on a small board, and two package cards (Opening and Middlegame), each with size, percentage done, solved-clean percentage, Start or Continue, and Restart with an inline confirmation. An empty package says so and offers no Start.
 3. `#/training/openings-puzzles/{variation}/{phase}`: the shared `PuzzlePlayer` on the left. On the right, a read-only `ChessBoard` titled "Variation starting position", oriented to the owner's side (White for London, Black for Caro-Kann), with the variation's moves listed underneath. On narrow windows the reference board moves below the Puzzle board. After each Puzzle: **Next puzzle** and **Back to the variation**, and the percentage updates.
 
 Renames: the Training sub-menu item, the Training Dashboard card and its status line (`trainingDashboardStatus.ts`), `MainDashboard`, and the `AGENTS.md` architecture paragraph. Visual rules are added to `docs/app-material/DESIGN.md` under a new "Openings Puzzles" section (layout with two boards).
@@ -127,7 +127,7 @@ Renames: the Training sub-menu item, the Training Dashboard card and its status 
 
 Each part is its own `feature/<topic>` branch, passing `node scripts/verify.mjs`, with a `docs/dev/` report.
 
-1. **Part 1, index and progress (backend):** catalogue, migration, index rebuild, progress, API, tests (`OpeningsPuzzlesTest` on a real database with re-tagged built-in Puzzles: tags, phases incl. endgame, range and gates, order, percentage, restart, refusals; controller tests for validation, same-origin, and disconnected). Measure the 1600–1999 package sizes on a copy of the owner's library and record them, then confirm the Caro-Kann list with the owner.
+1. **Part 1, index and progress (backend):** catalogue, migration, index rebuild, progress, API, tests (`OpeningsPuzzlesTest` on a real database with re-tagged built-in Puzzles: tags, phases, range and gates, order, percentage, restart, refusals; controller tests for validation, same-origin, and disconnected). Measure the 1600–1999 package sizes on a copy of the owner's library and record them, then confirm the Caro-Kann list with the owner.
 2. **Part 2, the pages:** the three routes, the reference board, the renames, the old-route redirect, `DESIGN.md` rules, and frontend tests (`OpeningsPuzzles.test.tsx`: lists with percentages, the variation page, playing a package to its end, reference board orientation, empty package, failed load with retry, disconnected).
 3. **Part 3, retire Puzzle Loop:** remove the old page, API, and collection listener, drop the V28/V29 tables with a new migration, update `12-thinking-practice.md`, `03-delivery-plan.md`, and `AGENTS.md`.
 
@@ -137,7 +137,9 @@ Each part is its own `feature/<topic>` branch, passing `node scripts/verify.mjs`
 2. **Owner's side only.** A package holds only Puzzles where the side playing the opening is to move: White in the London System, Black in the Caro-Kann Defense.
 3. **Easiest first**, then Puzzle ID.
 4. **Study this variation packages stay separate and unchanged** (Opening and Middlegame, 1800–2199, on the Study this variation page under Openings). Openings Puzzles has its own index, and the two never share packages or progress.
-5. **Five separate London cards.** Each of the five Lichess London names is its own variation, with its own three packages and starting position: "Queen's Pawn Game: London System", "Queen's Pawn Game: Accelerated London System", "Indian Defense: London System", "Indian Defense: Accelerated London System", and "London System" (which also holds `Other_variations` and `Poisoned_Pawn_Variation`).
-6. **One "Other Caro-Kann lines" card.** Caro-Kann variations with fewer than 30 Puzzles across their three packages at 1600–1999 are grouped into one card, together with `Other_variations`. The main variations each get their own card.
+5. **Five separate London cards.** Each of the five Lichess London names is its own variation, with its own packages and starting position: "Queen's Pawn Game: London System", "Queen's Pawn Game: Accelerated London System", "Indian Defense: London System", "Indian Defense: Accelerated London System", and "London System" (which also holds `Other_variations` and `Poisoned_Pawn_Variation`).
+6. **One "Other Caro-Kann lines" card.** Lichess's `Other_variations` is one card. (The 30-Puzzle grouping first decided here was replaced by decision 9.)
 7. **Same rules as every Puzzle.** Each attempt is an ordinary Puzzle attempt: Wrong Moves, hints, Show solution, and Solve Time update the Puzzle Training Lists, and the Puzzle shows up there as any other does. A Puzzle counts as **done** for the percentage once its attempt is finished, whatever the result.
 8. **Delete the old Puzzle Loop data** in Part 3, with a migration that drops the V28 and V29 tables.
+9. **Every Caro-Kann variation is its own card (2026-12-10, after the Part 1 measurement).** No threshold and no grouping: every Caro-Kann variation with Puzzles that meet the conditions has a card, however few it has, and every Puzzle that meets the conditions is in its package. Only Lichess's `Other_variations` is "Other Caro-Kann lines", which the owner confirmed.
+10. **No Endgame packages (2026-12-10).** Each variation has only the Opening and Middlegame packages.

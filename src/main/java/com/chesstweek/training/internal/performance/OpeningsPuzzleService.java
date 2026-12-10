@@ -130,7 +130,10 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
         return true;
     }
 
-    /** The variation keys of an opening: the five London cards, or the Caro-Kann cards largest first. */
+    /**
+     * The variation keys of an opening: the five London cards, or every Caro-Kann variation in the
+     * index largest first, with Other Caro-Kann lines last.
+     */
     private static List<String> keys(Opening opening, Map<String, Map<Phase, Integer>> sizes) {
         if (opening == Opening.LONDON) {
             return LONDON_TAGS;
@@ -157,7 +160,7 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
         if (LONDON_TAGS.contains(key)) {
             return Optional.of(Opening.LONDON);
         }
-        return key.startsWith(CARO_KANN_FAMILY + "_") && !key.equals(CARO_KANN_OTHER_VARIATIONS)
+        return key.startsWith(CARO_KANN_FAMILY + "_")
                 ? Optional.of(Opening.CARO_KANN)
                 : Optional.empty();
     }

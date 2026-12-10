@@ -33,32 +33,24 @@ public class JdbcOpeningsPuzzleStore {
         this.jdbc = jdbc;
     }
 
-    /** Whether the stored index was built with the current rules, rating range, and threshold. */
+    /** Whether the stored index was built with the current rules and rating range. */
     @Transactional(readOnly = true)
     public boolean current() {
         return !jdbc.query("""
                 SELECT 1 FROM training_openings_puzzle_index_state
                 WHERE singleton = 1 AND rules_version = ? AND low_rating = ? AND high_rating = ?
-                  AND min_own_card = ?
                 """, (row, number) -> 1,
-                OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
-                OpeningsPuzzles.MIN_OWN_CARD).isEmpty();
+                OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING).isEmpty();
     }
 
     /**
      * Rebuilds every package: the London System tags with White to move and the Caro-Kann
      * variation tags with Black to move, rated in range, passing the guided-course quality gates,
-     * and carrying a phase Theme. Caro-Kann variations below the own-card threshold, and the
-     * family's {@code Other_variations}, are joined into the "Other Caro-Kann lines" card.
+     * and carrying the Opening or Middlegame Theme. Each tag is its own variation, however few
+     * Puzzles it has, and no package is capped.
      */
     @Transactional
     public void rebuild(long nowMillis) {
-        rebuild(nowMillis, OpeningsPuzzles.MIN_OWN_CARD);
-    }
-
-    /** {@link #rebuild(long)} with another own-card threshold, so a test can use a small library. */
-    @Transactional
-    void rebuild(long nowMillis, int minOwnCard) {
         jdbc.update("DELETE FROM training_openings_puzzle_count");
         jdbc.update("DELETE FROM training_openings_puzzle_member");
         List<Object> arguments = new ArrayList<>(List.of(
@@ -88,7 +80,7 @@ public class JdbcOpeningsPuzzleStore {
                     SELECT g.puzzle_id, g.rating, g.white, phase.classification_key, g.tags
                     FROM gated g
                     JOIN training_puzzle_category phase
-                      ON phase.kind = 'theme' AND phase.classification_key IN ('opening', 'middlegame', 'endgame')
+                      ON phase.kind = 'theme' AND phase.classification_key IN ('opening', 'middlegame')
                     JOIN training_puzzle_category_member pm ON pm.category_id = phase.id AND pm.puzzle_id = g.puzzle_id
                 ),
                 split (puzzle_id, rating, white, phase, tag, rest) AS (
@@ -103,20 +95,6 @@ public class JdbcOpeningsPuzzleStore {
                 WHERE (white = 1 AND tag IN (%s))
                    OR (white = 0 AND length(tag) > ? AND substr(tag, 1, ?) = ?)
                 """.formatted(LONDON_PLACEHOLDERS), arguments.toArray());
-        List<String> joined = jdbc.query("""
-                SELECT variation_key FROM training_openings_puzzle_member
-                WHERE substr(variation_key, 1, ?) = ?
-                GROUP BY variation_key
-                HAVING COUNT(*) < ? OR variation_key = ?
-                """, (row, number) -> row.getString(1),
-                CARO_KANN_PREFIX.length(), CARO_KANN_PREFIX, minOwnCard, OpeningsPuzzles.CARO_KANN_OTHER_VARIATIONS);
-        for (String key : joined) {
-            jdbc.update("""
-                    INSERT OR IGNORE INTO training_openings_puzzle_member (variation_key, phase, rating, puzzle_id)
-                    SELECT ?, phase, rating, puzzle_id FROM training_openings_puzzle_member WHERE variation_key = ?
-                    """, OpeningsPuzzles.CARO_KANN_OTHER, key);
-            jdbc.update("DELETE FROM training_openings_puzzle_member WHERE variation_key = ?", key);
-        }
         jdbc.update("""
                 INSERT INTO training_openings_puzzle_count (variation_key, phase, puzzle_count)
                 SELECT variation_key, phase, COUNT(*) FROM training_openings_puzzle_member
@@ -124,14 +102,13 @@ public class JdbcOpeningsPuzzleStore {
                 """);
         jdbc.update("""
                 INSERT INTO training_openings_puzzle_index_state
-                    (singleton, rules_version, low_rating, high_rating, min_own_card, built_at_ms)
-                VALUES (1, ?, ?, ?, ?, ?)
+                    (singleton, rules_version, low_rating, high_rating, built_at_ms)
+                VALUES (1, ?, ?, ?, ?)
                 ON CONFLICT (singleton) DO UPDATE SET
                     rules_version = excluded.rules_version, low_rating = excluded.low_rating,
-                    high_rating = excluded.high_rating, min_own_card = excluded.min_own_card,
-                    built_at_ms = excluded.built_at_ms
+                    high_rating = excluded.high_rating, built_at_ms = excluded.built_at_ms
                 """, OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
-                minOwnCard, nowMillis);
+                nowMillis);
     }
 
     /** Every variation key in the index with its package sizes; a package not listed is empty. */

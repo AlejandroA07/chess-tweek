@@ -20,8 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Openings Puzzles over the built-in Puzzles, re-tagged and re-rated per test: the London tags with
- * White to move and the Caro-Kann tags with Black to move, the three phases, the rating range and
- * quality gates, the "Other Caro-Kann lines" card, easiest first, the done and solved-clean
+ * White to move and the Caro-Kann tags with Black to move, the Opening and Middlegame phases (no
+ * Endgame), the rating range and quality gates, every Caro-Kann variation as a card however small,
+ * the "Other Caro-Kann lines" card, easiest first, the done and solved-clean
  * percentages, restart, Mastered Puzzles kept, refusals, and the index state.
  */
 class OpeningsPuzzlesTest {
@@ -42,20 +43,15 @@ class OpeningsPuzzlesTest {
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
 
             assertThat(members(jdbc, LONDON, "opening")).containsExactly(fixture.white(1), fixture.white(0));
-            assertThat(members(jdbc, LONDON, "endgame")).containsExactly(fixture.white(2));
+            assertThat(members(jdbc, LONDON, "middlegame")).containsExactly(fixture.white(2));
             assertThat(members(jdbc, ADVANCE, "opening")).containsExactly(fixture.black(0));
             assertThat(members(jdbc, ADVANCE, "middlegame")).containsExactly(fixture.black(1));
-            // The variation below the threshold and Other_variations are one card.
             assertThat(members(jdbc, OTHER, "middlegame")).containsExactly(fixture.black(2));
-            assertThat(members(jdbc, OTHER, "opening")).containsExactly(fixture.black(3));
-            assertThat(members(jdbc, EXCHANGE, "opening")).isEmpty();
+            // A variation with a single Puzzle is still a card of its own.
+            assertThat(members(jdbc, EXCHANGE, "opening")).containsExactly(fixture.black(3));
+            // Endgame Puzzles are not indexed.
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_openings_puzzle_member", Integer.class))
                     .isEqualTo(7);
-
-            // With the real threshold of 30, no Caro-Kann variation of this small library has a card.
-            application.getBean(JdbcOpeningsPuzzleStore.class).rebuild(0);
-            assertThat(members(jdbc, OTHER, "opening")).containsExactly(fixture.black(0), fixture.black(3));
-            assertThat(members(jdbc, ADVANCE, "opening")).isEmpty();
         }
     }
 
@@ -78,12 +74,15 @@ class OpeningsPuzzlesTest {
                     "Indian Defense: Accelerated London System",
                     "London System");
             assertThat(london.variations().getFirst().packages())
-                    .extracting(OpeningsPuzzles.PackageEntry::puzzles).containsExactly(2, 0, 1);
+                    .extracting(OpeningsPuzzles.PackageEntry::puzzles).containsExactly(2, 1);
             assertThat(london.variations().get(1).puzzles()).isZero();
             OpeningsPuzzles.OpeningEntry caroKann = overview.openings().get(1);
-            assertThat(caroKann.variations()).extracting(OpeningsPuzzles.Variation::key).containsExactly(ADVANCE, OTHER);
-            assertThat(caroKann.variations()).extracting(OpeningsPuzzles.Variation::name)
-                    .containsExactly("Caro-Kann Defense: Advance Variation", "Other Caro-Kann lines");
+            // Largest first, Other last.
+            assertThat(caroKann.variations()).extracting(OpeningsPuzzles.Variation::key)
+                    .containsExactly(ADVANCE, EXCHANGE, OTHER);
+            assertThat(caroKann.variations()).extracting(OpeningsPuzzles.Variation::name).containsExactly(
+                    "Caro-Kann Defense: Advance Variation", "Caro-Kann Defense: Exchange Variation",
+                    "Other Caro-Kann lines");
 
             assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().startingLine())
                     .containsExactly("d2d4", "d7d5", "g1f3", "g8f6", "c1f4");
@@ -95,9 +94,10 @@ class OpeningsPuzzlesTest {
             assertThat(other.opening()).isEqualTo(OpeningsPuzzles.Opening.CARO_KANN);
             assertThat(other.startingLine()).containsExactly("e2e4", "c7c6");
 
-            // Joined variations, the Lichess Other_variations tag, and other openings are no cards.
-            assertThat(puzzles.variation(OWNER, EXCHANGE)).isEmpty();
-            assertThat(puzzles.variation(OWNER, OpeningsPuzzles.CARO_KANN_OTHER_VARIATIONS)).isEmpty();
+            assertThat(puzzles.variation(OWNER, EXCHANGE).orElseThrow().startingLine())
+                    .containsExactly("e2e4", "c7c6", "d2d4", "d7d5", "e4d5");
+            // Variations without Puzzles and other openings are no cards.
+            assertThat(puzzles.variation(OWNER, "Caro-Kann_Defense_Panov_Attack")).isEmpty();
             assertThat(puzzles.variation(OWNER, "Sicilian_Defense")).isEmpty();
             assertThat(puzzles.variation(OWNER, "bad key")).isEmpty();
         }
@@ -138,11 +138,11 @@ class OpeningsPuzzlesTest {
             assertThat(puzzles.overview("someone-else").openings().getFirst().percentDone()).isZero();
 
             // A first result is kept: a hint then a solve is done, not clean.
-            OpeningsPuzzles.Next endgame = puzzles.next(OWNER, LONDON, Phase.ENDGAME);
-            training.hint(OWNER, endgame.attempt().attemptId());
-            solve(jdbc, training, endgame.attempt());
-            assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().get(2))
-                    .isEqualTo(new OpeningsPuzzles.PackageEntry(Phase.ENDGAME, 1, 1, 0));
+            OpeningsPuzzles.Next middlegame = puzzles.next(OWNER, LONDON, Phase.MIDDLEGAME);
+            training.hint(OWNER, middlegame.attempt().attemptId());
+            solve(jdbc, training, middlegame.attempt());
+            assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().get(1))
+                    .isEqualTo(new OpeningsPuzzles.PackageEntry(Phase.MIDDLEGAME, 1, 1, 0));
             assertThat(jdbc.queryForList("""
                     SELECT first_result FROM training_openings_puzzle_progress WHERE account_id = ?
                     ORDER BY phase, puzzle_id
@@ -150,7 +150,7 @@ class OpeningsPuzzlesTest {
 
             assertThat(puzzles.restart(OWNER, LONDON, Phase.OPENING)).isTrue();
             assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().getFirst().done()).isZero();
-            assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().get(2).done()).isEqualTo(1);
+            assertThat(puzzles.variation(OWNER, LONDON).orElseThrow().variation().packages().get(1).done()).isEqualTo(1);
             assertThat(puzzles.next(OWNER, LONDON, Phase.OPENING).attempt().puzzleId()).isEqualTo(fixture.white(1));
 
             // The attempts are ordinary Puzzle attempts in the Training Lists.
@@ -183,13 +183,14 @@ class OpeningsPuzzlesTest {
             fixture(application);
             OpeningsPuzzles puzzles = application.getBean(OpeningsPuzzles.class);
 
-            assertThat(puzzles.next(OWNER, EXCHANGE, Phase.OPENING).outcome()).isEqualTo(NextOutcome.NOT_FOUND);
+            assertThat(puzzles.next(OWNER, "Caro-Kann_Defense_Panov_Attack", Phase.OPENING).outcome())
+                    .isEqualTo(NextOutcome.NOT_FOUND);
             assertThat(puzzles.next(OWNER, "Sicilian_Defense", Phase.OPENING).outcome()).isEqualTo(NextOutcome.NOT_FOUND);
             assertThat(puzzles.next(OWNER, "x'; DROP TABLE x", Phase.OPENING).outcome()).isEqualTo(NextOutcome.NOT_FOUND);
             assertThat(puzzles.next(OWNER, LONDON, null).outcome()).isEqualTo(NextOutcome.NOT_FOUND);
-            assertThat(puzzles.restart(OWNER, EXCHANGE, Phase.OPENING)).isFalse();
+            assertThat(puzzles.restart(OWNER, "Caro-Kann_Defense_Panov_Attack", Phase.OPENING)).isFalse();
             // An empty package of a catalogued variation is complete at once.
-            assertThat(puzzles.next(OWNER, LONDON, Phase.MIDDLEGAME).outcome()).isEqualTo(NextOutcome.COMPLETE);
+            assertThat(puzzles.next(OWNER, EXCHANGE, Phase.MIDDLEGAME).outcome()).isEqualTo(NextOutcome.COMPLETE);
         }
     }
 
@@ -241,12 +242,10 @@ class OpeningsPuzzlesTest {
     }
 
     /**
-     * White to move: 0 London Opening 1700, 1 London Opening 1650, 2 London Endgame 1800, 3 London
+     * White to move: 0 London Opening 1700, 1 London Opening 1650, 2 London Middlegame 1800, 3 London
      * Opening 2000 (above the range), 4 London Opening 1700 failing a gate. Black to move: 0 Advance
      * Opening 1600, 1 Advance Middlegame 1900, 2 Other_variations Middlegame 1700, 3 Exchange Opening
-     * 1750, 4 London Opening 1700 (the wrong side), 5 Advance Opening 1599 (below), 6 Advance without
-     * a phase. The index is rebuilt with an own-card threshold of 2, so Advance has a card and
-     * Exchange joins the other lines.
+     * 1750, 4 London Opening 1700 (the wrong side), 5 Advance Opening 1599 (below), 6 Advance Endgame.
      */
     private static Fixture fixture(ConfigurableApplicationContext application) {
         JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
@@ -261,18 +260,17 @@ class OpeningsPuzzlesTest {
         jdbc.update("UPDATE training_puzzle_current SET popularity = 0, source_opening_tags = ''");
         puzzle(jdbc, whites.get(0), LONDON, "opening", 1700, true);
         puzzle(jdbc, whites.get(1), LONDON, "opening", 1650, true);
-        puzzle(jdbc, whites.get(2), LONDON, "endgame", 1800, true);
+        puzzle(jdbc, whites.get(2), LONDON, "middlegame", 1800, true);
         puzzle(jdbc, whites.get(3), LONDON, "opening", 2000, true);
         puzzle(jdbc, whites.get(4), LONDON, "opening", 1700, false);
         puzzle(jdbc, blacks.get(0), ADVANCE, "opening", 1600, true);
         puzzle(jdbc, blacks.get(1), ADVANCE, "middlegame", 1900, true);
-        puzzle(jdbc, blacks.get(2), OpeningsPuzzles.CARO_KANN_OTHER_VARIATIONS, "middlegame", 1700, true);
+        puzzle(jdbc, blacks.get(2), OTHER, "middlegame", 1700, true);
         puzzle(jdbc, blacks.get(3), EXCHANGE, "opening", 1750, true);
         puzzle(jdbc, blacks.get(4), LONDON, "opening", 1700, true);
         puzzle(jdbc, blacks.get(5), ADVANCE, "opening", 1599, true);
-        puzzle(jdbc, blacks.get(6), ADVANCE, null, 1700, true);
+        puzzle(jdbc, blacks.get(6), ADVANCE, "endgame", 1700, true);
         application.getBean(PuzzleCategoryIndex.class).refreshCounts();
-        application.getBean(JdbcOpeningsPuzzleStore.class).rebuild(0, 2);
         return new Fixture(whites, blacks);
     }
 
@@ -284,12 +282,10 @@ class OpeningsPuzzlesTest {
                 SET rating = ?, rating_deviation = 80, popularity = ?, play_count = 500, source_opening_tags = ?
                 WHERE puzzle_id = ?
                 """, rating, gated ? 90 : 50, family.equals(tag) ? tag : family + " " + tag, puzzleId);
-        if (phase != null) {
-            jdbc.update("""
-                    INSERT INTO training_puzzle_category_member (category_id, puzzle_id)
-                    SELECT id, ? FROM training_puzzle_category WHERE kind = 'theme' AND classification_key = ?
-                    """, puzzleId, phase);
-        }
+        jdbc.update("""
+                INSERT INTO training_puzzle_category_member (category_id, puzzle_id)
+                SELECT id, ? FROM training_puzzle_category WHERE kind = 'theme' AND classification_key = ?
+                """, puzzleId, phase);
     }
 
     private ConfigurableApplicationContext start() {

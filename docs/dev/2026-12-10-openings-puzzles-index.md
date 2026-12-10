@@ -4,7 +4,7 @@ Scope and owner decisions: `docs/planning/14-openings-puzzles.md`. This part is 
 
 ## What is indexed
 
-A package is one variation and one phase (`opening`, `middlegame`, `endgame`, the Lichess phase Themes). A Puzzle joins a package when it meets every one of these:
+A package is one variation and one phase: `opening` or `middlegame`, the Lichess phase Themes. Endgame Puzzles are left out (owner decision, 2026-12-10, after the measured sizes below showed 0 to 5 per variation). A Puzzle joins a package when it meets every one of these:
 
 - **Current:** it is in the current library (`training_puzzle_current`).
 - **Rating:** 1600 to 1999 (`OpeningsPuzzles.LOW_RATING` and the exclusive `HIGH_RATING`).
@@ -15,9 +15,9 @@ A package is one variation and one phase (`opening`, `middlegame`, `endgame`, th
 The cards come from these tags:
 
 - **London System (five cards, owner decision 5):** `Queens_Pawn_Game_London_System`, `Queens_Pawn_Game_Accelerated_London_System`, `Indian_Defense_London_System`, `Indian_Defense_Accelerated_London_System`, and the family tag `London_System`, which holds the family's `Other_variations` and `Poisoned_Pawn_Variation`. They are listed in that order under the owner's names.
-- **Caro-Kann Defense (owner decision 6):** every `Caro-Kann_Defense_…` variation tag with at least 30 Puzzles across its three packages gets its own card, largest first. Smaller variations and `Caro-Kann_Defense_Other_variations` are joined into one card, **Other Caro-Kann lines** (key `Caro-Kann_Defense_Other_lines`, never a Lichess tag), which is always listed last.
+- **Caro-Kann Defense (owner decision, 2026-12-10, replacing decision 6):** every `Caro-Kann_Defense_…` variation tag with at least one Puzzle is a card of its own, largest first, however few Puzzles it has. Lichess's own `Caro-Kann_Defense_Other_variations` is the **Other Caro-Kann lines** card, always listed last. There is no threshold and no grouping.
 
-A Puzzle with several matching tags counts in each matching variation. Packages run easiest first, then by Puzzle ID (owner decision 3), with no cap.
+A Puzzle with several matching tags counts in each matching variation. Packages run easiest first, then by Puzzle ID (owner decision 3). No package is capped: every Puzzle that meets the conditions is in it.
 
 ## Names and starting positions
 
@@ -25,7 +25,7 @@ A variation's name and starting line come from the bundled Lichess opening table
 
 1. the shortest line whose whole name gives the variation's tag through `VariationPuzzles.tagKey`;
 2. if there is none, the shortest line whose name before a comma does;
-3. for Other Caro-Kann lines, or a Caro-Kann tag with no line, the family's line, 1.e4 c6.
+3. for Other Caro-Kann lines, or a Caro-Kann tag with no line, the family's line, 1.e4 c6. A tag the table does not name is shown under the library's name for it.
 
 The London cards use the owner's names. The plan's sketch said "1.d4 Nf6 2.Bf4" for Indian Defense: London System. That line is the Accelerated one. The table names Indian Defense: London System at 1.d4 Nf6 2.Nf3 e6 3.Bf4, and that position is used.
 
@@ -34,9 +34,9 @@ The London cards use the owner's names. The plan's sketch said "1.d4 Nf6 2.Bf4" 
 The index lives in `training_openings_puzzle_member` and `training_openings_puzzle_count` (migration V39). It is derived data, rebuilt in two cases:
 
 - after every Puzzle import, from `PuzzleCategoryIndex.refreshCounts()`, with the ladders and the variation packages;
-- at startup, by `OpeningsPuzzleIndexRefresh`, when `training_openings_puzzle_index_state` was built with different rules. The rules are the rules version, the rating range, and the own-card threshold. With no change, a start costs one query. A failed build is logged and never stops the application starting.
+- at startup, by `OpeningsPuzzleIndexRefresh`, when `training_openings_puzzle_index_state` was built with different rules. The rules are the rules version and the rating range. With no change, a start costs one query. A failed build is logged and never stops the application starting.
 
-So changing `LOW_RATING`, `HIGH_RATING`, `MIN_OWN_CARD`, or `INDEX_RULES_VERSION` rebuilds the index on the next start. The migration itself only creates the tables. The first start after it builds the index, which took about 6 seconds on the owner's library (measured read-only, below).
+So changing `LOW_RATING`, `HIGH_RATING`, or `INDEX_RULES_VERSION` rebuilds the index on the next start. The migration itself only creates the tables. The first start after it builds the index, which took about 6 seconds on the owner's library (measured read-only, below).
 
 ## Progress
 
@@ -51,7 +51,7 @@ So changing `LOW_RATING`, `HIGH_RATING`, `MIN_OWN_CARD`, or `INDEX_RULES_VERSION
 - **Why results are kept on the next read:** the attempt is finished through the existing Puzzle endpoints, so Openings Puzzles does not reach into the Puzzle attempt flow. The package's overview, variation, and next calls all settle finished attempts first.
 - **Percentages:**
   - **Package:** done Puzzles over the package size, rounded down. Solved clean uses the package size too, so "done" and "done well" read on the same scale.
-  - **Variation:** the average of its non-empty packages. An empty Endgame package would otherwise keep a variation below 100% for good.
+  - **Variation:** the average of its non-empty packages. A small variation with an empty Opening or Middlegame package would otherwise stay below 100% for good.
   - **Opening:** done Puzzles over all its packages.
 
   Only Puzzles still in the package count.
@@ -61,11 +61,11 @@ This differs from the plan's storage sketch in one way: the progress row also ho
 
 ## API
 
-All under `/api/training/openings-puzzles`, for the connected account. Writes are same-origin POSTs. The variation key (`[A-Za-z0-9_-]{1,120}`) and the phase (`opening|middlegame|endgame`) are validated before the session is checked. The catalogue decides whether a valid key is a card. All SQL is parameterized.
+All under `/api/training/openings-puzzles`, for the connected account. Writes are same-origin POSTs. The variation key (`[A-Za-z0-9_-]{1,120}`) and the phase (`opening|middlegame`) are validated before the session is checked. The catalogue decides whether a valid key is a card. All SQL is parameterized.
 
 | Method and path | Answer |
 |---|---|
-| `GET /api/training/openings-puzzles` | `low`, `high`, and both openings (`key`, `name`, `side`, `percentDone`), each with its variations (`key`, `name`, `puzzles`, `percentDone`) and three packages (`phase`, `puzzles`, `done`, `solvedClean`, `percentDone`, `percentSolvedClean`) |
+| `GET /api/training/openings-puzzles` | `low`, `high`, and both openings (`key`, `name`, `side`, `percentDone`), each with its variations (`key`, `name`, `puzzles`, `percentDone`) and two packages (`phase`, `puzzles`, `done`, `solvedClean`, `percentDone`, `percentSolvedClean`) |
 | `GET …/variations/{key}` | `opening`, `low`, `high`, `variation`, `startingLine` (UCI and SAN), and `startingFen`; `404 pattern_not_found` when the key is not a card |
 | `POST …/variations/{key}/{phase}/attempts` | `201` with `attempt` (no solution), `position` in the package, and the package's `progress`; `409 ladder_complete` when every Puzzle is done; `404 pattern_not_found` when the key is not a card |
 | `POST …/variations/{key}/{phase}/restart` | `204`, or `404 pattern_not_found` |
@@ -74,59 +74,68 @@ The error codes are the existing ones, so the shared player handles a finished p
 
 ## Measured package sizes (owner's library, 2026-12-10)
 
-The sizes were measured on the owner's library (`var/chess-tweek.db`, 2026-11-01 snapshot) with the index query run as a read-only `SELECT` on the database opened immutable. Nothing was written. Each table lists Opening, Middlegame, and Endgame, at 1600–1999 with the gates and the owner's side to move.
+The sizes were measured on the owner's library (`var/chess-tweek.db`, 2026-11-01 snapshot) with the index query run as a read-only `SELECT` on the database opened immutable. Nothing was written. The tables list Opening and Middlegame at 1600–1999, with the gates and the owner's side to move. Endgame counts were 0 to 5 per variation, and after seeing them the owner dropped Endgame.
 
 **London System (White):**
 
-| Card | Opening | Middlegame | Endgame | Total |
-|---|---|---|---|---|
-| Queen's Pawn Game: London System | 75 | 445 | 5 | 525 |
-| Queen's Pawn Game: Accelerated London System | 206 | 1,076 | 4 | 1,286 |
-| Indian Defense: London System | 23 | 128 | 1 | 152 |
-| Indian Defense: Accelerated London System | 6 | 29 | 1 | 36 |
-| London System | 25 | 163 | 1 | 189 |
+| Card | Opening | Middlegame | Total |
+|---|---|---|---|
+| Queen's Pawn Game: London System | 75 | 445 | 520 |
+| Queen's Pawn Game: Accelerated London System | 206 | 1,076 | 1,282 |
+| Indian Defense: London System | 23 | 128 | 151 |
+| Indian Defense: Accelerated London System | 6 | 29 | 35 |
+| London System | 25 | 163 | 188 |
 
-**Caro-Kann Defense (Black), cards of their own (at least 30):**
+**Caro-Kann Defense (Black), every variation a card, largest first, Other last:**
 
-| Card | Opening | Middlegame | Endgame | Total |
-|---|---|---|---|---|
-| Advance Variation | 125 | 524 | 2 | 651 |
-| Exchange Variation | 68 | 346 | 1 | 415 |
-| Two Knights Attack | 88 | 222 | 2 | 312 |
-| Classical Variation | 55 | 210 | 1 | 266 |
-| Panov Attack | 55 | 164 | 2 | 221 |
-| Hillbilly Attack | 50 | 125 | 2 | 177 |
-| Tartakower Variation | 17 | 131 | 2 | 150 |
-| Maróczy Variation | 41 | 99 | 1 | 141 |
-| Accelerated Panov Attack | 49 | 89 | 0 | 138 |
-| Breyer Variation | 36 | 42 | 0 | 78 |
-| Karpov Variation | 19 | 56 | 0 | 75 |
-| Main Line | 22 | 42 | 0 | 64 |
-| Bronstein-Larsen Variation | 3 | 27 | 0 | 30 |
+| Card | Opening | Middlegame |
+|---|---|---|
+| Advance Variation | 125 | 524 |
+| Exchange Variation | 68 | 346 |
+| Two Knights Attack | 88 | 222 |
+| Classical Variation | 55 | 210 |
+| Panov Attack | 55 | 164 |
+| Hillbilly Attack | 50 | 125 |
+| Tartakower Variation | 17 | 131 |
+| Maróczy Variation | 41 | 99 |
+| Accelerated Panov Attack | 49 | 89 |
+| Breyer Variation | 36 | 42 |
+| Karpov Variation | 19 | 56 |
+| Main Line | 22 | 42 |
+| Bronstein-Larsen Variation | 3 | 27 |
+| Forgacs Variation | 1 | 24 |
+| Campomanes Attack | 7 | 17 |
+| Endgame Offer | 4 | 17 |
+| Goldman Variation | 4 | 17 |
+| Euwe Attack | 4 | 12 |
+| von Hennig Gambit | 1 | 15 |
+| Gurgenidze System | 5 | 9 |
+| Alekhine Gambit | 3 | 10 |
+| Modern Variation | 3 | 6 |
+| Rasa-Studier Gambit | 1 | 7 |
+| Apocalypse Attack | 1 | 5 |
+| De Bruycker Defense | 0 | 6 |
+| Gurgenidze Counterattack | 0 | 4 |
+| Ulysses Gambit | 1 | 3 |
+| Hector Gambit | 0 | 3 |
+| Alien Gambit | 0 | 1 |
+| Edinburgh Variation | 1 | 0 |
+| Finnish Variation | 1 | 0 |
+| Masi Variation | 1 | 0 |
+| Other Caro-Kann lines (`Other_variations`) | 255 | 704 |
 
-**Other Caro-Kann lines:**
-
-- `Other_variations` holds 255 / 704 / 5 (964 in all).
-- 20 smaller tags join it, from Forgacs Variation (26) down to five with 1 each.
-
-Every card above has an exact line in the opening table.
-
-### For the owner to confirm
-
-- **The Caro-Kann list.** The rule gives 13 Caro-Kann cards plus Other. That adds Two Knights Attack, Panov Attack, Tartakower Variation, Breyer Variation, and Bronstein-Larsen Variation (exactly 30) to the plan's list. Is that list right, or should the threshold change?
-- **Endgame packages are tiny,** 0 to 5 Puzzles each. Several Caro-Kann Endgame packages are empty, and Part 2 will show those as empty with no Start. Keep the three packages as planned, or drop or merge Endgame?
-- **Other Caro-Kann lines is the largest Caro-Kann card** (about 1,160 Puzzles). Most of it is Lichess's own `Other_variations`.
+Endgame Variation had a single Endgame Puzzle and nothing else, so it has no card now. That makes 33 Caro-Kann cards in all. The owner confirmed on 2026-12-10 that Other Caro-Kann lines is right as it is.
 
 ## Verification
 
 - **`OpeningsPuzzlesTest`** runs on a real database with re-tagged built-in Puzzles. It covers:
-  - the side to move, the range bounds (1600 in, 1599 and 2000 out), a failed gate, and a Puzzle without a phase;
-  - the Endgame phase and the Other card with a small threshold, and everything joining Other at the real threshold;
+  - the side to move, the range bounds (1600 in, 1599 and 2000 out), and a failed gate;
+  - Endgame Puzzles left out, a one-Puzzle variation as its own card, and the Other card;
   - the names and starting lines;
   - easiest first, an unfinished Puzzle coming again, and the `failed`, `clean`, and `helped` results;
   - the package, variation, and opening percentages, other accounts, and restart;
   - Mastered Puzzles kept, removed Puzzles passed over, refusals of keys outside the catalogue, an empty package, and the index-state rebuild.
-- **`OpeningsPuzzlesControllerTest`** covers the response shapes, `409` and `404`, validation before the session, refused cross-origin writes, and a disconnected session.
+- **`OpeningsPuzzlesControllerTest`** covers the response shapes, `409` and `404`, validation before the session (including a refused `endgame` phase), refused cross-origin writes, and a disconnected session.
 - **`OpeningTableTest`** checks the kept UCI lines.
 - **`DatabaseFoundationTest`** now expects schema version 39.
 - **Gate:** `node scripts/verify.mjs` passes.

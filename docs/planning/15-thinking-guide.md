@@ -29,7 +29,8 @@ Status: proposed by the owner on 2026-12-10, and the owner answered the first op
 7. Every move is kept as a branch: stepping back to any earlier position and playing another move starts a new line, as in the playthrough with Stockfish.
 8. The questions are the Guided Reasoning questions, unchanged, shared from one source so both pages stay the same.
 9. Card 3 lasts **10 owner moves** (owner decision, 2026-12-10).
-10. Card 4 ends when **Stockfish rates the position clearly won, clearly lost, or drawn** (owner decision, 2026-12-10), or on checkmate or stalemate. The thresholds are proposed under the open questions.
+10. Card 4 ends when **Stockfish rates the position clearly won or clearly lost**, or when the game **reaches the endgame**, or on checkmate or stalemate. There is no draw rule (owner decisions, 2026-12-10). "Clearly" is +3.00 or −3.00 from the owner's side, or a forced mate. The endgame is the Game Review's rule (`GamePhases`): no queens left and at most 20 points of non-pawn material on the board, which each judged move already reports as its phase.
+11. An ended line is kept for the next card with a **button** ("Keep for Active Middlegame Play", and so on), not automatically (owner decision, 2026-12-10).
 
 ## What already exists and is reused
 
@@ -76,17 +77,15 @@ No new endpoint is needed to play a card. Saving finished games for the next car
 ### 4. Conversion and Endgame Decisions
 
 - Guiding text: when ahead, trade pieces, not pawns, and remove counterplay before you push; when behind, keep pieces and make trouble; activate the king when the queens are gone.
-- Starts from a kept card 3 line. It ends when Stockfish rates the position clearly won, clearly lost, or drawn (decision 10).
+- Starts from a kept card 3 line. It ends when Stockfish rates the position clearly won or clearly lost, or when the endgame is reached (decision 10).
 
 ## Parts
 
 1. **Part 1, the page and Opening Readiness** (frontend only): the rename, the removed routine box, shortcut, and modules, the Thinking Guide cards page, and the Opening Readiness screen with the three columns, the side choice, Stockfish's best replies, the verdicts, branches, and the castling end with the 10-move cap. Nothing is saved yet. Cards 2–4 are shown with "Comes after Opening Readiness is saved", and the Training Dashboard status line says "Start with Opening Readiness" until Part 2. The old course frontend (lessons, exercises, the course progress status lines) is removed; the old `#/training/lessons/…` links open the Thinking Guide.
-2. **Part 2, keeping lines and Active Middlegame Play** (backend and frontend): an ended line can be kept for the next card ("Keep for Active Middlegame Play"); kept lines are stored per card (a new migration); card 2 lists them and starts from one; status lines count kept lines per card.
+2. **Part 2, keeping lines and Active Middlegame Play** (backend and frontend): an ended line can be kept for the next card with a button ("Keep for Active Middlegame Play", decision 11); kept lines are stored per card (a new migration); card 2 lists them and starts from one; status lines count kept lines per card.
 3. **Part 3, cards 3 and 4**, with their end rules decided by the owner.
 4. **Part 4, retiring the old course backend**: `GuidedCourseController`, the course content, the course progress store, and its tables in a new migration. Method Puzzle attempts in the Training Lists are kept.
 
 ## Open questions for later parts
 
-1. Card 4's thresholds (proposal): clearly won or lost at +3.00 or −3.00 from the owner's side, or a forced mate; drawn by rule (stalemate, insufficient material, threefold repetition, 50 moves), or when Stockfish keeps the score within ±0.30 for 6 owner moves in a row after both queens are off.
-2. Keeping lines: a button on an ended line (proposal), or every ended line kept automatically?
-3. Can a kept line be removed from a card's list?
+1. Can a kept line be removed from a card's list? (Proposal for Part 2: yes, with a Remove button and an inline confirmation.)

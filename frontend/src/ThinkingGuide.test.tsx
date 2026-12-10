@@ -18,6 +18,11 @@ const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPP
 const E4 = { uci: 'e2e4', san: 'e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' }
 const C6 = { uci: 'c7c6', san: 'c6', fen: 'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2' }
 
+const KEPT = {
+  id: 7, card: 'opening-readiness', side: 'white', cardStartPly: 0, fen: CASTLE.fen, keptAt: '2026-12-10T10:00:00Z',
+  moves: [NF3, NF6, G3, G6, BG2, BG7, CASTLE].map(({ uci, san }) => ({ uci, san })),
+}
+
 const FEN_BEFORE: Record<string, string> = {
   g1f3: START_FEN, g2g3: NF6.fen, f1g2: G6.fen, e1g1: BG7.fen, d2d4: START_FEN, c7c6: E4.fen,
 }
@@ -53,14 +58,22 @@ function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+const NO_CONTENT = Symbol('no content')
+
 function stub(answers: Record<string, unknown>) {
   const requests: Record<string, unknown>[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
     requests.push({ url: input.toString(), ...body })
-    const key = input.toString() === '/api/study/playthrough/reply' ? 'reply' : String(body.move)
+    const url = input.toString()
+    const key = url === '/api/study/playthrough/reply' ? 'reply'
+      : url === '/api/training/thinking-guide/counts' ? 'counts'
+        : url.startsWith('/api/training/thinking-guide/lines?') ? 'lines'
+          : url === '/api/training/thinking-guide/lines' ? 'keep'
+            : url.startsWith('/api/training/thinking-guide/lines/') ? 'remove'
+              : String(body.move)
     if (!(key in answers)) throw new Error(`Unexpected request: ${key}`)
-    return response(answers[key])
+    return answers[key] === NO_CONTENT ? new Response(null, { status: 204 }) : response(answers[key])
   }))
   return requests
 }
@@ -79,8 +92,9 @@ function renderCard(card = OPENING_READINESS, connectionState: 'connected' | 'di
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Thinking Guide', () => {
-  it('lists the four cards in order, each opening its own screen', () => {
-    render(<ThinkingGuideHome />)
+  it('lists the four cards in order, each opening its own screen, with what is kept from each', async () => {
+    const requests = stub({ counts: { counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } } })
+    render(<ThinkingGuideHome connectionState="connected" onSessionFailure={vi.fn()} />)
     const cards = within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('link').getAttribute('href'))).toEqual([
       '#/training/thinking-guide/opening-readiness',
@@ -88,8 +102,19 @@ describe('Thinking Guide', () => {
       '#/training/thinking-guide/calculation-and-plans',
       '#/training/thinking-guide/conversion-and-endgame',
     ])
-    expect(within(cards[0]).getByText('Play until you castle, within 10 moves')).toBeInTheDocument()
-    expect(within(cards[1]).getByText('Comes after Opening Readiness lines can be kept')).toBeInTheDocument()
+    expect(await within(cards[0]).findByText('2 lines kept')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('2 lines to continue · 1 kept')).toBeInTheDocument()
+    expect(within(cards[2]).getByText('1 line to continue · 0 kept')).toBeInTheDocument()
+    expect(within(cards[3]).getByText('Not playable yet')).toBeInTheDocument()
+    expect(requests).toEqual([{ url: '/api/training/thinking-guide/counts' }])
+  })
+
+  it('says how to start each card while nothing is kept', async () => {
+    stub({ counts: { counts: {} } })
+    render(<ThinkingGuideHome connectionState="connected" onSessionFailure={vi.fn()} />)
+    const cards = within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('listitem')
+    expect(await within(cards[0]).findByText('Play until you castle, within 10 moves')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('Keep a line from Opening Readiness to start')).toBeInTheDocument()
   })
 
   it('shows the title and guidance on the left and every question on the right, always', () => {
@@ -149,8 +174,9 @@ describe('Thinking Guide', () => {
   })
 
   it('ends the line when the owner castles, without showing Stockfish\'s reply', async () => {
-    stub({
+    const requests = stub({
       g1f3: played(NF3, NF6), g2g3: played(G3, G6), f1g2: played(BG2, BG7), e1g1: played(CASTLE, D6),
+      keep: KEPT,
     })
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'White: London System' }))
@@ -169,6 +195,50 @@ describe('Thinking Guide', () => {
     expect(screen.getByRole('button', { name: /^e2, / })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     expect(screen.queryByText(/You castled/)).not.toBeInTheDocument()
+
+    // The castled line is kept for Active Middlegame Play: the whole line, with the side.
+    fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep for Active Middlegame Play' }))
+    const kept = await screen.findByText(/Kept. Continue it in/)
+    expect(within(kept).getByRole('link', { name: 'Active Middlegame Play' }))
+      .toHaveAttribute('href', '#/training/thinking-guide/active-middlegame')
+    expect(requests.at(-1)).toEqual({
+      url: '/api/training/thinking-guide/lines', card: 'opening-readiness', side: 'white',
+      moves: ['g1f3', 'g8f6', 'g2g3', 'g7g6', 'f1g2', 'f8g7', 'e1g1'],
+    })
+  })
+
+  it('continues a kept line in Active Middlegame Play, with Stockfish moving first', async () => {
+    const requests = stub({
+      lines: { lines: [KEPT] },
+      reply: { reply: { ...D6, source: 'stockfish', games: null, ending: 'none', evaluation: null }, theory: false, lichessFailed: false },
+    })
+    renderCard(GUIDE_CARDS[1])
+    const list = await screen.findByRole('list', { name: 'Lines kept from Opening Readiness' })
+    expect(within(list).getByText('1. Nf3 Nf6 2. g3 g6 3. Bg2 Bg7 4. O-O')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'Continue this line' }))
+
+    expect(await screen.findByText('Stockfish played 4… d6. Your move.')).toBeInTheDocument()
+    expect(requests).toEqual([
+      { url: '/api/training/thinking-guide/lines?card=opening-readiness' },
+      { url: '/api/study/playthrough/reply', fen: CASTLE.fen, depth: 'quick', theory: false },
+    ])
+    expect(screen.getByRole('heading', { name: 'The line you continue' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Moves in this card (5 of yours)' })).toBeInTheDocument()
+  })
+
+  it('removes a kept line only after a confirmation', async () => {
+    const requests = stub({ lines: { lines: [KEPT] }, remove: NO_CONTENT })
+    renderCard(GUIDE_CARDS[1])
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+    expect(requests).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    expect(await screen.findByRole('heading', { name: 'No lines to continue yet' })).toBeInTheDocument()
+    expect(requests.at(-1)).toEqual({ url: '/api/training/thinking-guide/lines/7' })
+    expect(screen.getByRole('link', { name: 'Play Opening Readiness' })).toBeInTheDocument()
   })
 
   it('keeps the old course modules as headed parts of the combined cards', () => {
@@ -191,10 +261,10 @@ describe('Thinking Guide', () => {
     expect(within(questions).getByText('After one last look, can I play it without hesitating?')).toBeInTheDocument()
   })
 
-  it('says a later card cannot be played yet, with its guidance and the questions', () => {
-    renderCard(GUIDE_CARDS[1])
-    expect(screen.getByRole('heading', { level: 2, name: 'Active Middlegame Play' })).toBeInTheDocument()
-    expect(screen.getByText(/cannot be played yet/)).toBeInTheDocument()
+  it('says the last card cannot be played yet, with its guidance and the questions', () => {
+    renderCard(GUIDE_CARDS[3])
+    expect(screen.getByRole('heading', { level: 2, name: 'Conversion and Endgame' })).toBeInTheDocument()
+    expect(screen.getByText(/This card is not playable yet/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Play Opening Readiness' }))
       .toHaveAttribute('href', '#/training/thinking-guide/opening-readiness')
     expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()

@@ -2,8 +2,21 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { CoachPanel } from './CoachPanel'
 import { coachCardAfter } from './coach'
-import { DashboardCards } from './DashboardCards'
+import { connectedStatus, DashboardCards, type CardStatus } from './DashboardCards'
 import { EvaluationBar } from './EvaluationBar'
+import {
+  CASTLE_WITHIN_MOVES,
+  CARD_MOVES,
+  cardLineEnd,
+  endsCardLine,
+  GUIDE_CARDS,
+  guideCardHref,
+  nextCard,
+  ownerMovesTo,
+  previousCard,
+  THINKING_GUIDE,
+  type GuideCard,
+} from './guideCards'
 import {
   fetchPlaythroughReply,
   playPlaythroughMove,
@@ -39,17 +52,18 @@ import { ReasoningQuestions } from './ReasoningQuestions'
 import { numberedLabel } from './studyText'
 import styles from './ThinkingGuide.module.css'
 import {
-  CASTLE_WITHIN_MOVES,
-  endsOpeningReadiness,
-  GUIDE_CARDS,
-  guideCardHref,
-  openingReadinessEnd,
-  ownerMovesTo,
-  THINKING_GUIDE,
-  type GuideCard,
-} from './guideCards'
+  keepGuideLine,
+  loadGuideCounts,
+  loadGuideLines,
+  removeGuideLine,
+  type GuideCounts,
+  type GuideFailure,
+  type KeepingCard,
+  type KeptLine,
+} from './thinkingGuideApi'
 import layout from './ThinkingPractice.module.css'
-import type { ConnectionState, SessionFailure } from './thinkingPracticeParts'
+import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
+import { TrainingRequestError } from './trainingRequestError'
 
 type Side = 'white' | 'black'
 type Request =
@@ -58,11 +72,30 @@ type Request =
   | { kind: 'failed'; failure: StudyFailure; retry: () => void }
   /** Stockfish is busy with a game analysis; the request is tried again until it is free. */
   | { kind: 'waiting'; what: 'move' | 'reply' }
+/** Where a card's game starts: the starting position, or the end of a line kept from the card before. */
+type GameStart = { fen: string; side: Side; from: KeptLine | null }
+type Keeping = { node: number; state: 'keeping' | 'kept' | GuideFailure }
 
 const OPENING_NAMES: Record<Side, string> = { white: 'London System', black: 'Caro-Kann Defense' }
 
-/** The Thinking Guide page: one card per phase of the game, in order. */
-export function ThinkingGuideHome() {
+/** The Thinking Guide page: one card per phase of the game, in order, with what is kept from each. */
+export function ThinkingGuideHome({ connectionState, onSessionFailure }: {
+  connectionState: ConnectionState
+  onSessionFailure: SessionFailure
+}) {
+  const [counts, setCounts] = useState<GuideCounts | 'loading' | 'failed'>('loading')
+  useEffect(() => {
+    if (connectionState !== 'connected') return
+    const controller = new AbortController()
+    setCounts('loading')
+    loadGuideCounts(controller.signal).then(setCounts, (error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      reportSessionFailure(error, onSessionFailure)
+      setCounts('failed')
+    })
+    return () => controller.abort()
+  }, [connectionState, onSessionFailure])
+
   return (
     <DashboardCards
       label="Thinking Guide cards"
@@ -71,27 +104,46 @@ export function ThinkingGuideHome() {
         title: card.title,
         detail: card.detail,
         href: guideCardHref(card.key),
-        status: {
-          kind: 'ready',
-          text: card.playable
-            ? `Play until you castle, within ${CASTLE_WITHIN_MOVES} moves`
-            : 'Comes after Opening Readiness lines can be kept',
-        },
+        status: connectedStatus(connectionState, cardStatus(card, counts)),
       }))}
     />
   )
 }
 
+/** A card's status line: how many lines it has to continue and how many were kept from it. */
+export function cardStatus(card: GuideCard, counts: GuideCounts | 'loading' | 'failed'): CardStatus {
+  if (counts === 'loading') return { kind: 'loading' }
+  if (counts === 'failed') return { kind: 'failed' }
+  if (!card.playable) return { kind: 'ready', text: 'Not playable yet' }
+  const kept = keptCount(counts, card)
+  const previous = previousCard(card.key)
+  if (previous === null) {
+    return { kind: 'ready', text: kept === 0 ? `Play until you castle, within ${CASTLE_WITHIN_MOVES} moves` : linesText(kept, 'kept') }
+  }
+  const available = keptCount(counts, previous)
+  if (available === 0) return { kind: 'ready', text: `Keep a line from ${previous.title} to start` }
+  return { kind: 'ready', text: `${linesText(available, 'to continue')} · ${kept} kept` }
+}
+
+function keptCount(counts: GuideCounts, card: GuideCard) {
+  return card.key === 'conversion-and-endgame' ? 0 : counts[card.key]
+}
+
+export function linesText(count: number, what: string) {
+  return `${count} ${count === 1 ? 'line' : 'lines'} ${what}`
+}
+
 /**
  * One card's screen: its title and guiding text on the left, the board in the middle, and the
- * questions to ask before a move on the right.
+ * questions to ask before a move on the right. Opening Readiness starts with the choice of side;
+ * every later card starts from a line kept in the card before.
  */
 export function GuideCardScreen({ card, connectionState, onSessionFailure }: {
   card: GuideCard
   connectionState: ConnectionState
   onSessionFailure: SessionFailure
 }) {
-  const [side, setSide] = useState<Side | null>(null)
+  const [start, setStart] = useState<GameStart | null>(null)
   const [game, setGame] = useState(0)
   const guidance = (
     <>
@@ -105,14 +157,12 @@ export function GuideCardScreen({ card, connectionState, onSessionFailure }: {
       </section>)}
     </>
   )
+  const previous = previousCard(card.key)
 
   let play: ReactNode
   if (!card.playable) {
     play = <div className={styles.waiting}>
-      <p>
-        This card continues from the Opening Readiness lines you keep. Keeping a line comes next, so this card
-        cannot be played yet.
-      </p>
+      <p>This card is not playable yet. It will continue the lines you keep from {previous?.title ?? 'the card before'}.</p>
       <a href={guideCardHref('opening-readiness')}>Play Opening Readiness</a>
     </div>
   } else if (connectionState !== 'connected') {
@@ -121,16 +171,20 @@ export function GuideCardScreen({ card, connectionState, onSessionFailure }: {
         ? 'Checking your Lichess connection…'
         : 'Stockfish judges your moves through your connected account. Connect Lichess from Dashboard to play.'}</p>
     </div>
-  } else if (side === null) {
-    play = <SideChoice onChoose={setSide} />
+  } else if (start === null) {
+    play = previous === null
+      ? <SideChoice onChoose={(side) => setStart({ fen: START_FEN, side, from: null })} />
+      : <LineChoice previous={previous} onChoose={(line) => setStart({ fen: line.fen, side: line.side, from: line })}
+        onSessionFailure={onSessionFailure} />
   } else {
-    return <OpeningReadinessGame
+    return <CardGame
       // "New game" starts a fresh tree.
       key={game}
+      card={card}
       guidance={guidance}
-      ownerSide={side}
+      start={start}
       onNewGame={() => {
-        setSide(null)
+        setStart(null)
         setGame((current) => current + 1)
       }}
       onSessionFailure={onSessionFailure}
@@ -166,20 +220,105 @@ function SideChoice({ onChoose }: { onChoose: (side: Side) => void }) {
   </div>
 }
 
+/** The lines kept from the card before, to continue one; each can be removed after a confirmation. */
+function LineChoice({ previous, onChoose, onSessionFailure }: {
+  previous: GuideCard
+  onChoose: (line: KeptLine) => void
+  onSessionFailure: SessionFailure
+}) {
+  const [lines, setLines] = useState<KeptLine[] | 'loading' | 'failed'>('loading')
+  const [confirming, setConfirming] = useState<number | null>(null)
+  const [removeFailed, setRemoveFailed] = useState(false)
+  const load = useCallback((signal?: AbortSignal) => {
+    setLines('loading')
+    loadGuideLines(previous.key as KeepingCard, signal).then(setLines, (error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      reportSessionFailure(error, onSessionFailure)
+      setLines('failed')
+    })
+  }, [previous.key, onSessionFailure])
+  useEffect(() => {
+    const controller = new AbortController()
+    load(controller.signal)
+    return () => controller.abort()
+  }, [load])
+
+  const remove = async (id: number) => {
+    setRemoveFailed(false)
+    try {
+      await removeGuideLine(id)
+    } catch (error: unknown) {
+      reportSessionFailure(error, onSessionFailure)
+      if (!(error instanceof TrainingRequestError && error.code === 'line_not_found')) {
+        setRemoveFailed(true)
+        return
+      }
+    }
+    setConfirming(null)
+    setLines((current) => typeof current === 'string' ? current : current.filter((line) => line.id !== id))
+  }
+
+  if (lines === 'loading') return <div className={styles.waiting} aria-live="polite"><p>Loading your kept lines…</p></div>
+  if (lines === 'failed') {
+    return <div className={styles.waiting}>
+      <p role="alert">Your kept lines could not be loaded.</p>
+      <button type="button" className={layout.secondaryButton} onClick={() => load()}>Try again</button>
+    </div>
+  }
+  if (lines.length === 0) {
+    return <div className={styles.waiting}>
+      <h3>No lines to continue yet</h3>
+      <p>This card continues a line you keep from {previous.title}. Finish a line there and press "Keep".</p>
+      <a href={guideCardHref(previous.key)}>Play {previous.title}</a>
+    </div>
+  }
+  return <div className={styles.waiting} data-list>
+    <h3>Choose a line to continue</h3>
+    <p>Kept from {previous.title}, newest first. Stockfish plays its best move against you from where it ended.</p>
+    {removeFailed && <p className={layout.error} role="alert">The line could not be removed. Try again.</p>}
+    <ul className={styles.lines} aria-label={`Lines kept from ${previous.title}`}>
+      {lines.map((line) => <li key={line.id}>
+        <p className={styles.lineMoves}>{lineText(line.moves)}</p>
+        <p className={styles.muted}>You play {titleCase(line.side)}, the {OPENING_NAMES[line.side]}.</p>
+        <div className={styles.choices}>
+          <button type="button" className={layout.primaryButton} onClick={() => onChoose(line)}>Continue this line</button>
+          {confirming === line.id
+            ? <>
+              <span>Remove this line?</span>
+              <button type="button" className={layout.secondaryButton} onClick={() => void remove(line.id)}>Remove</button>
+              <button type="button" className={layout.secondaryButton} onClick={() => setConfirming(null)}>Keep it</button>
+            </>
+            : <button type="button" className={layout.secondaryButton} onClick={() => {
+              setRemoveFailed(false)
+              setConfirming(line.id)
+            }}>Remove…</button>}
+        </div>
+      </li>)}
+    </ul>
+  </div>
+}
+
+/** A game's moves from the starting position, numbered: "1. d4 d5 2. Bf4". */
+export function lineText(moves: readonly { san: string }[]) {
+  return moves.map((move, index) => index % 2 === 0 ? `${index / 2 + 1}. ${move.san}` : move.san).join(' ')
+}
+
 /**
- * Opening Readiness against Stockfish's best moves: every owner move is judged at once, every move
- * is kept as a branch, and a line ends when the owner castles or after 10 owner moves without
- * castling. Nothing is saved yet.
+ * A card played against Stockfish's best moves: every owner move is judged at once, every move is
+ * kept as a branch, and the line ends by the card's rule. An ended line can be kept for the next card.
  */
-function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure }: {
+function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
+  card: GuideCard
   guidance: ReactNode
-  ownerSide: Side
+  start: GameStart
   onNewGame: () => void
   onSessionFailure: SessionFailure
 }) {
-  const [tree, setTree] = useState<PlaythroughTree>(stockfishTree)
+  const ownerSide = start.side
+  const [tree, setTree] = useState<PlaythroughTree>(() => stockfishTree(start.fen))
   const [orientation, setOrientation] = useState<BoardOrientation>(ownerSide)
   const [request, setRequest] = useState<Request>({ kind: 'idle' })
+  const [keeping, setKeeping] = useState<Keeping[]>([])
   const inFlight = useRef<AbortController | null>(null)
   const busyRetry = useRef<number | null>(null)
   const stopWaiting = () => {
@@ -219,7 +358,7 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
     return controller
   }
 
-  /** Stockfish's first move, when the owner plays Black. */
+  /** Stockfish's first move, when the card starts with Stockfish to move. */
   const requestReply = useCallback((parent: PlaythroughNode) => {
     const controller = begin()
     setRequest({ kind: 'pending', what: 'reply' })
@@ -235,7 +374,7 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
   const root = tree.nodes[0]
   const started = useRef(false)
   useEffect(() => {
-    if (started.current || ownerSide === 'white' || root.children.length > 0) return
+    if (started.current || sideToMove(root.fen) === ownerSide || root.children.length > 0) return
     started.current = true
     requestReply(root)
   }, [ownerSide, requestReply, root])
@@ -255,8 +394,8 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
         ? { fen: tree.nodes[parent.parent].fen, move: parent.move.uci }
         : null
       const played = await playPlaythroughMove(parent.fen, uci, 'quick', false, before, controller.signal)
-      // The line ends on the owner's castling move or 10th move, so Stockfish's reply is not shown.
-      const ending = endsOpeningReadiness(played.move.san, ownerMovesTo(tree, parent))
+      // The line ends on the owner's move, so Stockfish's reply to it is not shown.
+      const ending = endsCardLine(card.key, played.move.san, ownerMovesTo(tree, parent))
       setTree((current) => addOwnerMove(current, parent.id, ending ? { ...played, reply: null } : played))
       setRequest({ kind: 'idle' })
       return true
@@ -276,10 +415,12 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
   const pending = request.kind === 'pending' || request.kind === 'waiting'
   const toMove = sideToMove(node.fen)
   const ending = node.judgement?.ending ?? node.reply?.ending ?? 'none'
-  const lineEnd = openingReadinessEnd(tree, node)
+  const lineEnd = cardLineEnd(card.key, tree, node)
   const deciding = node.by === 'owner' && node.judgement !== null && !node.judgement.playedBest
   const canMove = !pending && ending === 'none' && lineEnd === null && toMove === ownerSide
-  const label = (item: PlaythroughNode) => numberedLabel(depthOf(tree, item) - 1, item.move?.san ?? '', true, 1)
+  const whiteFirst = sideToMove(root.fen) === 'white'
+  const firstMove = Number(root.fen.split(' ')[5]) || 1
+  const label = (item: PlaythroughNode) => numberedLabel(depthOf(tree, item) - 1, item.move?.san ?? '', whiteFirst, firstMove)
   const judged = node.by === 'owner' ? node : node.by === 'other' && node.parent !== null &&
     tree.nodes[node.parent].by === 'owner' ? tree.nodes[node.parent] : null
   const evaluation = evaluationAt(tree, node)
@@ -287,11 +428,34 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
   const parent = node.parent === null ? null : tree.nodes[node.parent]
   const show = (id: number) => setTree((current) => goTo(current, id))
   const others = otherMoves(tree)
+  const next = nextCard(card.key)
+  const keepable = next !== null && ending === 'none' && (lineEnd?.kind === 'castled' || lineEnd?.kind === 'moves_done')
+  const kept = keeping.find((entry) => entry.node === node.id) ?? null
   const boardLabel = [
-    'Opening Readiness board',
+    `${card.title} board`,
     node.move === null ? 'start position' : `after ${label(node)}`,
     `You play ${titleCase(ownerSide)}`,
   ].join(': ')
+
+  const keep = async () => {
+    if (next === null) return
+    const moves: string[] = []
+    for (let item: PlaythroughNode | null = node; item !== null && item.move !== null;
+      item = item.parent === null ? null : tree.nodes[item.parent]) {
+      moves.unshift(item.move.uci)
+    }
+    const id = node.id
+    const update = (state: Keeping['state']) =>
+      setKeeping((current) => [...current.filter((entry) => entry.node !== id), { node: id, state }])
+    update('keeping')
+    try {
+      await keepGuideLine(card.key as KeepingCard, start.from === null ? { side: ownerSide } : { from: start.from.id }, moves)
+      update('kept')
+    } catch (error: unknown) {
+      reportSessionFailure(error, onSessionFailure)
+      update(error instanceof TrainingRequestError ? error.code as GuideFailure : 'unavailable')
+    }
+  }
 
   return <div className={layout.page}>
     <a className={layout.backLink} href={THINKING_GUIDE}>Back to Thinking Guide</a>
@@ -362,20 +526,36 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
               : <Verdict
                 judgement={judged.judgement as MoveJudgement}
                 played={label(judged)}
-                better={numberedLabel(depthOf(tree, judged) - 1, (judged.judgement as MoveJudgement).bestLine[0].san, true, 1)}
+                better={numberedLabel(depthOf(tree, judged) - 1, (judged.judgement as MoveJudgement).bestLine[0].san, whiteFirst, firstMove)}
                 arrowShown={deciding} />}
             {node.by === 'other' && judged !== null && <p className={styles.muted}>Stockfish answered {label(node)}.</p>}
             {lineEnd?.kind === 'castled' && <p className={playStyles.feedback}>
-              You castled on move {lineEnd.moveNumber}: the opening's job is done. Step back to try another line, or
-              start a new game.
+              You castled on move {lineEnd.moveNumber}: the opening's job is done. Keep this line to continue it, step
+              back to try another, or start a new game.
             </p>}
             {lineEnd?.kind === 'not_castled' && <p className={playStyles.warning}>
               {CASTLE_WITHIN_MOVES} moves without castling: your king is still in the centre. Step back and find a
               faster way to castle.
             </p>}
+            {lineEnd?.kind === 'moves_done' && <p className={playStyles.feedback}>
+              {lineEnd.moves} moves played: this card's part of the game is done. Keep this line to continue it, step
+              back to try another, or start a new game.
+            </p>}
             {ending !== 'none' && <p className={playStyles.feedback}>
               {ending === 'checkmate' ? 'Checkmate. The game is over.' : 'Stalemate. The game is drawn.'}
             </p>}
+            {keepable && next !== null && <div className={styles.keep}>
+              {kept?.state === 'kept'
+                ? <p className={playStyles.feedback}>
+                  Kept. Continue it in <a href={guideCardHref(next.key)}>{next.title}</a>.
+                </p>
+                : <button type="button" className={layout.primaryButton} disabled={kept?.state === 'keeping'}
+                  onClick={() => void keep()}>
+                  {kept?.state === 'keeping' ? 'Keeping…' : `Keep for ${next.title}`}
+                </button>}
+              {kept !== null && kept.state !== 'kept' && kept.state !== 'keeping' &&
+                <p className={layout.error} role="alert">{keepFailureText(kept.state)}</p>}
+            </div>}
             {judged !== null && judged.judgement !== null && judged.judgement.label !== 'none' &&
               <CoachPanel key={judged.id} card={coachCardAfter(judged.judgement.review, judged.fen, true)} />}
             {deciding && better !== null && <div className={playStyles.actions}>
@@ -385,8 +565,8 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
                 void play(parent, better.uci)
               }}>Take back and play it</button>
               {node.children.length > 0 && <button type="button" onClick={() => {
-                const next = node.next ?? node.children[0]
-                if (next !== undefined) show(next)
+                const following = node.next ?? node.children[0]
+                if (following !== undefined) show(following)
               }}>Keep my move</button>}
             </div>}
           </section>
@@ -396,7 +576,13 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
         <div className={layout.sideBoxInner}><ReasoningQuestions /></div>
       </div>
       <div className={layout.underBoard}>
-        <h3 className={styles.recordTitle}>Moves</h3>
+        {start.from !== null && <>
+          <h3 className={styles.recordTitle}>The line you continue</h3>
+          <p className={styles.lineMoves}>{lineText(start.from.moves)}</p>
+        </>}
+        <h3 className={styles.recordTitle}>
+          {CARD_MOVES[card.key] === undefined ? 'Moves' : `Moves in this card (${CARD_MOVES[card.key]} of yours)`}
+        </h3>
         {line.length === 1
           ? <p className={styles.muted}>No moves yet.</p>
           : <ol className={styles.moves}>
@@ -420,8 +606,21 @@ function OpeningReadinessGame({ guidance, ownerSide, onNewGame, onSessionFailure
   </div>
 }
 
+function keepFailureText(failure: GuideFailure) {
+  switch (failure) {
+    case 'too_many':
+      return 'This card already keeps 200 lines. Remove some from the next card\'s list to keep this one.'
+    case 'line_not_found':
+      return 'The line this game continues is no longer kept, so this one cannot be kept.'
+    case 'not_ended':
+      return 'This line has not ended by the card\'s rule, so it cannot be kept.'
+    default:
+      return 'The line could not be kept. Try again.'
+  }
+}
+
 /** A tree whose replies always come from Stockfish, never from Masters theory. */
-function stockfishTree(): PlaythroughTree {
-  const tree = createTree(START_FEN)
+function stockfishTree(fen: string): PlaythroughTree {
+  const tree = createTree(fen)
   return { ...tree, nodes: [{ ...tree.nodes[0], theory: false }] }
 }

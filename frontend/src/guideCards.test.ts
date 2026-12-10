@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CASTLE_WITHIN_MOVES, endsOpeningReadiness, isCastling, openingReadinessEnd } from './guideCards'
+import { CASTLE_WITHIN_MOVES, cardLineEnd, endsCardLine, endsOpeningReadiness, isCastling, nextCard, openingReadinessEnd, previousCard } from './guideCards'
 import { createTree, type PlaythroughNode, type PlaythroughTree } from './playthroughTree'
 
 /** A line of alternating owner and Stockfish moves from the start, the owner moving first. */
@@ -36,6 +36,29 @@ describe('Opening Readiness end', () => {
     const { tree, last } = line(moves)
     expect(openingReadinessEnd(tree, last)).toEqual({ kind: 'not_castled' })
     expect(openingReadinessEnd(tree, tree.nodes[tree.nodes.length - 3])).toBeNull()
+  })
+
+  it('ends the later cards after their number of owner moves', () => {
+    const { tree: fourth } = line(['a3', 'a6', 'b3', 'b6', 'c3', 'c6', 'd3'])
+    expect(cardLineEnd('active-middlegame', fourth, fourth.nodes[7])).toBeNull()
+    const { tree: fifth, last } = line(['a3', 'a6', 'b3', 'b6', 'c3', 'c6', 'd3', 'd6', 'e3'])
+    expect(cardLineEnd('active-middlegame', fifth, last)).toEqual({ kind: 'moves_done', moves: 5 })
+    expect(cardLineEnd('calculation-and-plans', fifth, last)).toBeNull()
+    // Castling ends only Opening Readiness.
+    const { tree: castled, last: castle } = line(['Nf3', 'd5', 'O-O'])
+    expect(cardLineEnd('active-middlegame', castled, castle)).toBeNull()
+    expect(cardLineEnd('conversion-and-endgame', fifth, last)).toBeNull()
+    expect(endsCardLine('active-middlegame', 'O-O', 0)).toBe(false)
+    expect(endsCardLine('active-middlegame', 'e4', 4)).toBe(true)
+    expect(endsCardLine('calculation-and-plans', 'e4', 8)).toBe(false)
+    expect(endsCardLine('calculation-and-plans', 'e4', 9)).toBe(true)
+  })
+
+  it('orders the cards so each continues the one before', () => {
+    expect(previousCard('opening-readiness')).toBeNull()
+    expect(previousCard('active-middlegame')?.key).toBe('opening-readiness')
+    expect(nextCard('calculation-and-plans')?.key).toBe('conversion-and-endgame')
+    expect(nextCard('conversion-and-endgame')).toBeNull()
   })
 
   it('knows before a move is added whether it ends the line', () => {

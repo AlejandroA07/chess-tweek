@@ -126,3 +126,44 @@
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* The lines kept from the card before, in place of the board until one is chosen. */
+.waiting[data-list] {
+  align-content: start;
+  overflow-y: auto;
+}
+
+.lines {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+}
+
+.lines .choices {
+  align-items: center;
+}
+
+.lineMoves {
+  margin: 0;
+  font-family: var(--font-technical);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.keep {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}

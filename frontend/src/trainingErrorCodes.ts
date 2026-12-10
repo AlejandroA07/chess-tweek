@@ -38,4 +38,7 @@ export const SERVER_ERROR = {
   repertoireSessionFinished: 'repertoire_session_finished',
   repertoireSessionStale: 'repertoire_session_stale',
   noBetterMove: 'no_better_move',
+  guideLineNotFound: 'guide_line_not_found',
+  guideLineNotEnded: 'guide_line_not_ended',
+  tooManyGuideLines: 'too_many_guide_lines',
 } as const

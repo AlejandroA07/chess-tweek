@@ -1,6 +1,6 @@
 # Thinking Guide: replacing the Grandmaster Thinking Method
 
-Status: proposed by the owner on 2026-12-10, and the owner answered the first open questions the same day (decisions 1–8 below). Questions for the later cards stay open (see the end). Part 1, the page and Opening Readiness, is built on `feature/thinking-guide-opening` (`docs/dev/2026-12-10-thinking-guide-opening-readiness.md`).
+Status: proposed by the owner on 2026-12-10, with decisions 1–14 recorded the same day. Part 1, the page and Opening Readiness, is on `feature/thinking-guide-opening` (`docs/dev/2026-12-10-thinking-guide-opening-readiness.md`). Part 2, keeping lines with cards 2 and 3, is on `feature/thinking-guide-keep-lines`, built on Part 1 (`docs/dev/2026-12-10-thinking-guide-keep-lines.md`).
 
 ## What the owner asked for
 
@@ -85,10 +85,10 @@ No new endpoint is needed to play a card. Saving finished games for the next car
 ## Parts
 
 1. **Part 1, the page and Opening Readiness** (frontend only): the rename, the removed routine box, shortcut, and modules, the Thinking Guide cards page, and the Opening Readiness screen with the three columns, the side choice, Stockfish's best replies, the verdicts, branches, and the castling end with the 10-move cap. Nothing is saved yet. Cards 2–4 are shown with "Comes after Opening Readiness is saved", and the Training Dashboard status line says "Start with Opening Readiness" until Part 2. The old course frontend (lessons, exercises, the course progress status lines) is removed; the old `#/training/lessons/…` links open the Thinking Guide.
-2. **Part 2, keeping lines and Active Middlegame Play** (backend and frontend): an ended line can be kept for the next card with a button ("Keep for Active Middlegame Play", decision 11); kept lines are stored per card (a new migration); card 2 lists them and starts from one; status lines count kept lines per card.
-3. **Part 3, cards 3 and 4**, with the end rules in decisions 9 and 13.
+2. **Part 2, keeping lines, Active Middlegame Play, and Calculation, Attack and Defense, and Plans** (backend and frontend): an ended line can be kept for the next card with a button ("Keep for Active Middlegame Play", decision 11); kept lines are stored per card (migration V41); cards 2 and 3 list the lines kept from the card before and start from one; a kept line can be removed after a confirmation; status lines count kept lines per card. Card 3's rule is only a move count, so it came with card 2.
+3. **Part 3, Conversion and Endgame**, played out by decision 13, with the draw rules read on the page.
 4. **Part 4, retiring the old course backend**: `GuidedCourseController`, the course content, the course progress store, and its tables in a new migration. Method Puzzle attempts in the Training Lists are kept.
 
 ## Open questions for later parts
 
-1. Can a kept line be removed from a card's list? (Proposal for Part 2: yes, with a Remove button and an inline confirmation.)
+None. Part 2 built the proposal for removing a kept line: "Remove…" with an inline confirmation.

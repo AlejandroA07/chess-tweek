@@ -64,6 +64,9 @@ describe('ThinkingPractice', () => {
           ],
         })
       }
+      if (url === '/api/training/thinking-guide/counts') {
+        return response({ counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } })
+      }
       throw new Error(`Unexpected request: ${url}`)
     }))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
@@ -73,8 +76,8 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
-    // The Thinking Guide keeps nothing yet, so its status line says where to start.
-    expect(within(card('Thinking Guide')).getByText('Start with Opening Readiness')).toBeInTheDocument()
+    // The Thinking Guide counts the lines kept across its cards.
+    expect(await within(card('Thinking Guide')).findByText('3 lines kept')).toBeInTheDocument()
   })
 
   it('asks for the Lichess connection instead of loading progress while disconnected', async () => {

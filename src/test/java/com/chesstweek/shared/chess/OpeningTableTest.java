@@ -66,6 +66,12 @@ class OpeningTableTest {
         assertThat(table.deepestPly()).isEqualTo(5);
         assertThat(table.at(after("g1h3", "d7d5", "g2g3", "e7e5", "f2f4")))
                 .contains(new OpeningTable.Opening("A00", "Amar Opening: Paris Gambit"));
+        // Every named line keeps its moves in UCI, in file order.
+        assertThat(table.lines()).containsExactly(
+                new OpeningTable.Line(new OpeningTable.Opening("B10", "Caro-Kann Defense"), List.of("e2e4", "c7c6")),
+                new OpeningTable.Line(new OpeningTable.Opening("A00", "Amar Opening: Paris Gambit"),
+                        List.of("g1h3", "d7d5", "g2g3", "e7e5", "f2f4")));
+        assertThat(OpeningTable.bundled().lines()).hasSize(3_865);
     }
 
     @Test

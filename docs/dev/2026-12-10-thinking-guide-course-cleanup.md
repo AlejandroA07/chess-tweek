@@ -8,14 +8,15 @@ Scope: `docs/planning/15-thinking-guide.md`, decision 4 and Part 4. Part 1 remov
 - The course content: `grandmaster-thinking-method.json`, `CourseContent`, `CourseContentLoader`, and `CourseDefinition`.
 - The progress store: `CourseProgressStore` and `JdbcCourseProgressStore`.
 - The tests for all of these: `GuidedCourseControllerTest`, `GuidedCoursePersistenceTest`, and `CourseContentLoaderTest`.
+- `PuzzleTraining.startForMethod`, `methodAttemptPuzzle`, and `Entry.METHOD`, which only the course used (owner request, 2026-12-10). Stored attempts with entry `method` stay valid: the entry is stored as text, and the database still allows it.
+- `PuzzleTrainingServiceTest.aMethodAttemptAppliesTheGlobalRulesIncludingSolveTime`. Every rule it checked is tested elsewhere except one: a solve at exactly the fast-solve limit counts as fast. That check moved into the slow-solve test, on a random puzzle.
 - The error codes only the course used: `lesson_not_found`, `lesson_incomplete`, `exercise_not_found`, and `exercise_not_resolved`.
 - Migration V42 drops `training_course_exercise_attempt`, `training_course_exercise_progress`, and `training_course_lesson_progress`. The owner's lesson progress goes with them, by decision 4.
 
 ## Kept
 
 - **The Puzzle Library's 12 exercise references** (`methodKey` "grandmaster-thinking-method" in `builtin-puzzle-library.json`, ADR-009). They keep those Lichess Puzzles in the built-in library, and the corpus lifecycle tests rely on them. `PuzzleLibrary.exercisePuzzle` still reads them.
-- **Method attempts in the Training Lists:** `training_puzzle_attempt` rows with entry `method`, and `PuzzleTraining.Entry.METHOD`.
-- **`PuzzleTraining.startForMethod` and `methodAttemptPuzzle`.** No production code calls them any more. `PuzzleTrainingServiceTest` uses `startForMethod` to test the shared Training List rules on a chosen puzzle. Removing them means rewriting those tests around another way to start an attempt on a given puzzle, so that is left for later.
+- **Method attempts in the Training Lists:** `training_puzzle_attempt` rows with entry `method`.
 
 ## Tests changed
 

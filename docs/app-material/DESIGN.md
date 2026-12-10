@@ -19,6 +19,7 @@ The interface must not look like a generic SaaS dashboard or an arcade chess sit
 - Apply the low-contrast light chessboard pattern behind every main workspace.
 - Keep navigation, cards, forms, tables, dialogs, and chessboards on solid surfaces so the pattern never reduces readability.
 - Use the hero's typographic Chess Tweek wordmark with the subtitle “Analysis Studio.” Do not use “Grandmaster Studio” as the product name.
+- The browser favicon is a canvas-colored (`--color-canvas`) knight silhouette on a rounded primary (`--color-primary`) square, `frontend/src/favicon.svg` (owner request, 2026-12-11).
 - Use the approved application navigation: Dashboard, Training, Games, Reports, Puzzles, Openings, and Admin. Openings was added by owner decision on 2026-11-27 for the Stage 10 opening explorer.
 - There is one light theme in v1. Do not add an incomplete dark theme.
 

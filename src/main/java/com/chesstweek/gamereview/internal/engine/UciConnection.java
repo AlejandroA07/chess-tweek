@@ -34,7 +34,8 @@ final class UciConnection implements AutoCloseable {
         this.reader = Thread.ofVirtual().name("stockfish-output").start(this::readOutput);
     }
 
-    void send(String command) throws UciException {
+    /** Synchronized, so that another thread can send {@code stop} during a search. */
+    synchronized void send(String command) throws UciException {
         if (command.isEmpty() || command.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("UCI commands are single printable lines");
         }

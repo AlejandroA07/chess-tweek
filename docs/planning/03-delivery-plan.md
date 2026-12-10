@@ -672,6 +672,7 @@ Acceptance:
 ### Not yet delivered
 
 - The owner's review and merge of `feature/guided-game-quiet-panel` (Guided Game Part 3e), the live checks below, then Stage 13.
+- Owner request, 2026-12-11: automatic analysis of the owner's moves in every Chess.com game, merged in PR #136 on 2026-12-11 (`docs/dev/2026-12-11-automatic-analysis.md`). Owner check: open Admin and confirm the Automatic analysis section is Off with the analyzed count; Turn On and confirm it starts the newest unanalyzed Chess.com game, shows its progress, and rests a minute between games; open Guided Game and play a move while it runs, and confirm the move is judged after a short wait and Admin then says it is waiting while you use the engine; Turn Off; restart the app and confirm it is Off.
 - Owner request, 2026-12-11: a knight favicon in the design's primary and canvas colors, on `feature/favicon` for the owner's review (`docs/app-material/DESIGN.md`, "Canonical decisions"). Owner check: open the app and confirm the browser tab shows the knight.
 - Openings Puzzles, replacing Puzzle Loop (`14-openings-puzzles.md`): Part 2, the pages, is on `feature/openings-puzzles-pages` for the owner's review (`docs/dev/2026-12-10-openings-puzzles-pages.md`). Part 2 also removes Puzzle Loop's frontend page, which the redirect made unreachable; Part 3 retires its backend.
 

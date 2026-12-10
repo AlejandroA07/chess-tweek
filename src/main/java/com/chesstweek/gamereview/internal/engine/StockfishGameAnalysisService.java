@@ -41,12 +41,21 @@ import com.chesstweek.gamereview.internal.persistence.GameLookup;
  * one new version per analyzed side; a failed or canceled analysis stores nothing. A side that
  * already has a stored version is never analyzed again. Completion listeners hear about each
  * stored analysis after its job is reported as completed.
+ *
+ * <p>Automatic analysis is unattended background work with its own job slot: the owner's moves
+ * only, on {@link #AUTOMATIC_THREADS} thread with the profile's node budgets, on a
+ * lower-priority engine that yields whenever the owner needs it. Node budgets fix how much each
+ * search examines, so the thread count changes only how long a search takes, and a version
+ * still references the measured profile. It starts only when no other analysis is running, and
+ * an owner-requested analysis asks a running automatic one to yield; the yielded one ends
+ * canceled and stores nothing.
  */
 @Service
-class StockfishGameAnalysisService implements GameAnalysis {
+class StockfishGameAnalysisService implements GameAnalysis, AutomaticJobs {
 
     static final Duration SETTINGS_TIMEOUT = Duration.ofSeconds(15);
     static final Duration SEARCH_TIMEOUT = Duration.ofSeconds(60);
+    static final int AUTOMATIC_THREADS = 1;
     private static final Logger LOG = LoggerFactory.getLogger(StockfishGameAnalysisService.class);
 
     private final StockfishEngineAccess engine;
@@ -59,6 +68,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
     private final Clock clock;
     private final Object jobLock = new Object();
     private RunningJob latest;
+    private RunningJob automatic;
 
     @Autowired
     StockfishGameAnalysisService(
@@ -108,6 +118,40 @@ class StockfishGameAnalysisService implements GameAnalysis {
 
     @Override
     public StartResult start(String accountId, GameRef gameRef, Perspective perspective) {
+        return start(accountId, gameRef, perspective, false);
+    }
+
+    /**
+     * Starts an automatic analysis of the owner's moves in {@code gameRef}, only when no other
+     * analysis is running.
+     */
+    @Override
+    public StartResult startAutomatic(String accountId, GameRef gameRef) {
+        return start(accountId, gameRef, Perspective.MY_MOVES, true);
+    }
+
+    /** The automatic analysis running, or the most recent finished one, of the account. */
+    @Override
+    public Optional<Job> currentAutomatic(String accountId) {
+        synchronized (jobLock) {
+            return automatic != null && automatic.accountId.equals(accountId)
+                    ? Optional.of(automatic.snapshot())
+                    : Optional.empty();
+        }
+    }
+
+    /** Asks the account's running automatic analysis to stop after its current search. */
+    @Override
+    public void cancelAutomatic(String accountId) {
+        synchronized (jobLock) {
+            if (automatic != null && automatic.accountId.equals(accountId)) {
+                automatic.cancelRequested = true;
+            }
+        }
+    }
+
+    private StartResult start(
+            String accountId, GameRef gameRef, Perspective perspective, boolean unattended) {
         CatalogGame game = catalog.find(accountId, gameRef).orElse(null);
         if (game == null) {
             return new StartResult(StartResult.Outcome.GAME_NOT_FOUND, null);
@@ -127,15 +171,24 @@ class StockfishGameAnalysisService implements GameAnalysis {
         }
         RunningJob job;
         synchronized (jobLock) {
-            if (latest != null && latest.isRunning()) {
+            boolean automaticRunning = automatic != null && automatic.isRunning();
+            if ((latest != null && latest.isRunning()) || (unattended && automaticRunning)) {
                 return new StartResult(StartResult.Outcome.BUSY, null);
             }
             // Checked under the lock so a just-finished analysis of the same side is seen.
             if (alreadyAnalyzed(accountId, game.ref(), perspective)) {
                 return new StartResult(StartResult.Outcome.ALREADY_ANALYZED, null);
             }
-            job = new RunningJob(accountId, game.ref(), perspective, now());
-            latest = job;
+            job = new RunningJob(accountId, game.ref(), perspective, unattended, now());
+            if (unattended) {
+                automatic = job;
+            } else {
+                if (automaticRunning) {
+                    // The owner comes first; the automatic analysis yields the engine.
+                    automatic.cancelRequested = true;
+                }
+                latest = job;
+            }
         }
         try {
             executor.execute(() -> run(job, game, replay, profile));
@@ -169,8 +222,11 @@ class StockfishGameAnalysisService implements GameAnalysis {
         try {
             GamePhases phases = GamePhases.of(game.phaseDivision(), replay);
             Set<ReplayedGame.Color> sides = sides(job.perspective, color(game.ownerColor()));
-            var outcome = engine.withReadyEngine((connection, engineName) ->
-                    analyze(connection, engineName, profile, replay, phases, sides, job));
+            StockfishEngineAccess.EngineTask<EngineRun> task = (connection, engineName) ->
+                    analyze(connection, engineName, profile, replay, phases, sides, job);
+            var outcome = job.automatic
+                    ? engine.withReadyEngineInBackground(() -> job.cancelRequested = true, task)
+                    : engine.withReadyEngine(task);
             if (outcome.status().state() == EngineStatus.State.BUSY) {
                 job.fail(Failure.ENGINE_BUSY, now());
                 return;
@@ -209,7 +265,8 @@ class StockfishGameAnalysisService implements GameAnalysis {
         if (!engineName.equals(profile.engineName())) {
             return EngineRun.ended(EngineRun.Ending.PROFILE_OUTDATED);
         }
-        connection.send("setoption name Threads value " + profile.threads());
+        int threads = job.automatic ? AUTOMATIC_THREADS : profile.threads();
+        connection.send("setoption name Threads value " + threads);
         connection.send("setoption name Hash value " + profile.hashMb());
         connection.send("setoption name MultiPV value " + profile.multiPv());
         connection.send("setoption name UCI_ShowWDL value true");
@@ -364,6 +421,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
         private final String accountId;
         private final GameRef game;
         private final Perspective perspective;
+        private final boolean automatic;
         private final Instant startedAt;
         private volatile boolean cancelRequested;
         private State state = State.RUNNING;
@@ -374,10 +432,16 @@ class StockfishGameAnalysisService implements GameAnalysis {
         private Instant finishedAt;
         private List<Long> versionIds = List.of();
 
-        RunningJob(String accountId, GameRef game, Perspective perspective, Instant startedAt) {
+        RunningJob(
+                String accountId,
+                GameRef game,
+                Perspective perspective,
+                boolean automatic,
+                Instant startedAt) {
             this.accountId = accountId;
             this.game = game;
             this.perspective = perspective;
+            this.automatic = automatic;
             this.startedAt = startedAt;
         }
 

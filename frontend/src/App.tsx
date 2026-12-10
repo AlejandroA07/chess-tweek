@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import styles from './App.module.css'
+import { AdminAutomaticAnalysis } from './AdminAutomaticAnalysis'
 import { AdminChessCom } from './AdminChessCom'
 import { AdminEngine } from './AdminEngine'
 import { AdminGames } from './AdminGames'
@@ -543,6 +544,7 @@ export function App() {
                   onSessionFailure={handleCatalogSessionFailure}
                 />
                 <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
+                <AdminAutomaticAnalysis onSessionFailure={handleCatalogSessionFailure} />
                 <AdminEngine onSessionFailure={handleCatalogSessionFailure} />
                 <AdminPuzzleCorpus onSessionFailure={handleCatalogSessionFailure} />
               </>

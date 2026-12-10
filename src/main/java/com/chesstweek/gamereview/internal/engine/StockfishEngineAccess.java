@@ -3,6 +3,9 @@ package com.chesstweek.gamereview.internal.engine;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 
@@ -14,6 +17,11 @@ import com.chesstweek.gamereview.EngineStatus;
 /**
  * The only way to run Stockfish. Locates the binary, allows one engine operation at a time,
  * completes the bounded UCI handshake, runs the task, and always stops the process.
+ *
+ * <p>Background work gives way to the owner: when an owner operation finds the engine held by
+ * background work, it asks that work to yield and waits up to {@link #YIELD_WAIT} for the
+ * engine. Background work only ever takes a free engine. The time of the last owner operation
+ * is kept so background work can stay away while the owner is using the engine.
  */
 @Component
 class StockfishEngineAccess {
@@ -21,12 +29,17 @@ class StockfishEngineAccess {
     private static final Pattern STOCKFISH_NAME =
             Pattern.compile("Stockfish [A-Za-z0-9 ._+-]{1,48}");
     private static final Duration DEFAULT_HANDSHAKE_TIMEOUT = Duration.ofSeconds(5);
+    /** Longer than one background search, which is when a yielding analysis notices. */
+    static final Duration YIELD_WAIT = Duration.ofSeconds(20);
 
     private final StockfishLocator locator;
     private final EngineProcessLauncher launcher;
     private final Duration handshakeTimeout;
     private final ReentrantLock engineLock = new ReentrantLock();
     private volatile CheckedEngine lastCheck;
+    /** How to ask the background work holding the engine to yield; null when none holds it. */
+    private volatile Runnable backgroundYield;
+    private volatile Instant lastOwnerUse;
 
     @Autowired
     StockfishEngineAccess(StockfishLocator locator, EngineProcessLauncher launcher) {
@@ -54,46 +67,109 @@ class StockfishEngineAccess {
     }
 
     /**
-     * Runs {@code task} on a ready Stockfish. The result carries the handshake status; the task
-     * value is present only when the status is {@link EngineStatus.State#READY} and the task
-     * completed.
+     * Runs {@code task} on a ready Stockfish for the owner. The result carries the handshake
+     * status; the task value is present only when the status is
+     * {@link EngineStatus.State#READY} and the task completed. Background work holding the
+     * engine is asked to yield first.
      */
     <T> Outcome<T> withReadyEngine(EngineTask<T> task) {
         StockfishLocator.Location location = locator.locate();
+        if (!location.usable()) {
+            return run(location, task, false);
+        }
+        lastOwnerUse = Instant.now();
+        try {
+            if (!acquireForOwner()) {
+                return Outcome.unavailable(new EngineStatus(
+                        EngineStatus.State.BUSY, display(location.displayed()), null));
+            }
+            try {
+                return run(location, task, false);
+            } finally {
+                engineLock.unlock();
+            }
+        } finally {
+            lastOwnerUse = Instant.now();
+        }
+    }
+
+    /**
+     * Runs {@code task} as unattended background work, only when the engine is free, on a
+     * lower-priority process. {@code yield} is called, from another thread, when the owner needs
+     * the engine; the task should then end at its next opportunity.
+     */
+    <T> Outcome<T> withReadyEngineInBackground(Runnable yield, EngineTask<T> task) {
+        StockfishLocator.Location location = locator.locate();
+        if (!location.usable()) {
+            return run(location, task, true);
+        }
+        if (!engineLock.tryLock()) {
+            return Outcome.unavailable(new EngineStatus(
+                    EngineStatus.State.BUSY, display(location.displayed()), null));
+        }
+        backgroundYield = yield;
+        try {
+            return run(location, task, true);
+        } finally {
+            backgroundYield = null;
+            engineLock.unlock();
+        }
+    }
+
+    /** When the owner last started or finished an engine operation, if ever. */
+    Optional<Instant> lastOwnerUse() {
+        return Optional.ofNullable(lastOwnerUse);
+    }
+
+    private boolean acquireForOwner() {
+        if (engineLock.tryLock()) {
+            return true;
+        }
+        Runnable yield = backgroundYield;
+        if (yield == null) {
+            return false;
+        }
+        yield.run();
+        try {
+            return engineLock.tryLock(YIELD_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** Runs the task on a newly launched engine; the caller holds the engine lock if usable. */
+    private <T> Outcome<T> run(
+            StockfishLocator.Location location, EngineTask<T> task, boolean background) {
         String displayed = display(location.displayed());
         if (!location.usable()) {
             return Outcome.unavailable(new EngineStatus(location.state(), displayed, null));
         }
-        if (!engineLock.tryLock()) {
-            return Outcome.unavailable(new EngineStatus(EngineStatus.State.BUSY, displayed, null));
-        }
+        EngineProcess process;
         try {
-            EngineProcess process;
+            process = background
+                    ? launcher.launchInBackground(location.executable())
+                    : launcher.launch(location.executable());
+        } catch (IOException exception) {
+            return remember(location, Outcome.unavailable(
+                    new EngineStatus(EngineStatus.State.NOT_EXECUTABLE, displayed, null)));
+        }
+        try (var connection = new UciConnection(process)) {
+            String name = handshake(connection);
+            if (name == null) {
+                return remember(location, Outcome.unavailable(new EngineStatus(
+                        EngineStatus.State.UNSUPPORTED_ENGINE, displayed, null)));
+            }
+            var ready = new EngineStatus(EngineStatus.State.READY, displayed, name);
+            remember(location, Outcome.unavailable(ready));
             try {
-                process = launcher.launch(location.executable());
-            } catch (IOException exception) {
-                return remember(location, Outcome.unavailable(
-                        new EngineStatus(EngineStatus.State.NOT_EXECUTABLE, displayed, null)));
-            }
-            try (var connection = new UciConnection(process)) {
-                String name = handshake(connection);
-                if (name == null) {
-                    return remember(location, Outcome.unavailable(new EngineStatus(
-                            EngineStatus.State.UNSUPPORTED_ENGINE, displayed, null)));
-                }
-                var ready = new EngineStatus(EngineStatus.State.READY, displayed, name);
-                remember(location, Outcome.unavailable(ready));
-                try {
-                    return new Outcome<>(ready, task.run(connection, name));
-                } catch (UciConnection.UciException exception) {
-                    return new Outcome<>(ready, null);
-                }
+                return new Outcome<>(ready, task.run(connection, name));
             } catch (UciConnection.UciException exception) {
-                return remember(location, Outcome.unavailable(
-                        new EngineStatus(EngineStatus.State.NOT_RESPONDING, displayed, null)));
+                return new Outcome<>(ready, null);
             }
-        } finally {
-            engineLock.unlock();
+        } catch (UciConnection.UciException exception) {
+            return remember(location, Outcome.unavailable(
+                    new EngineStatus(EngineStatus.State.NOT_RESPONDING, displayed, null)));
         }
     }
 

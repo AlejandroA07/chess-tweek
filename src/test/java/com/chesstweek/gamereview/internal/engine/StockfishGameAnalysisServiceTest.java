@@ -440,6 +440,93 @@ class StockfishGameAnalysisServiceTest {
         assertThat(service.current(ACCOUNT).orElseThrow().state()).isEqualTo(State.RUNNING);
     }
 
+    @Test
+    void automaticAnalysisJudgesTheOwnersMovesOnOneThreadOfALowPriorityEngine(
+            @TempDir Path directory) throws Exception {
+        catalog.add(game(CatalogGame.Color.WHITE, "e4 e5 Nf3 Nc6", true));
+        var engine = levelEngine("Stockfish 19");
+        var launches = new ArrayList<String>();
+        var service = service(directory, new EngineProcessLauncher() {
+            @Override
+            public EngineProcess launch(Path executable) {
+                launches.add("owner");
+                return engine;
+            }
+
+            @Override
+            public EngineProcess launchInBackground(Path executable) {
+                launches.add("background");
+                return engine;
+            }
+        });
+
+        assertThat(service.startAutomatic(ACCOUNT, GAME_ID).outcome()).isEqualTo(Outcome.STARTED);
+        runPending();
+
+        assertThat(launches).containsExactly("background");
+        assertThat(engine.received()).contains("setoption name Threads value 1", "go nodes 880000");
+        assertThat(engine.received()).doesNotContain("setoption name Threads value 2");
+        GameAnalysis.Job job = service.currentAutomatic(ACCOUNT).orElseThrow();
+        assertThat(job.state()).isEqualTo(State.COMPLETED);
+        assertThat(job.perspective()).isEqualTo(Perspective.MY_MOVES);
+        AnalysisVersionStore.NewVersion version = versions.saved.getFirst();
+        assertThat(version.side()).isEqualTo(AnalysisVersionStore.Side.OWNER);
+        assertThat(version.profileId()).isEqualTo(7);
+        // The owner's own analysis slot is untouched.
+        assertThat(service.current(ACCOUNT)).isEmpty();
+    }
+
+    @Test
+    void anOwnerRequestedAnalysisMakesTheAutomaticOneYieldAndStoreNothing(
+            @TempDir Path directory) throws Exception {
+        catalog.add(game(CatalogGame.Color.WHITE, "e4 e5 Nf3 Nc6", true));
+        var service = serviceWithFreshEngines(directory);
+
+        service.startAutomatic(ACCOUNT, GAME_ID);
+        assertThat(service.start(ACCOUNT, GAME_ID, Perspective.BOTH).outcome())
+                .isEqualTo(Outcome.STARTED);
+        runPending();
+
+        assertThat(service.currentAutomatic(ACCOUNT).orElseThrow().state()).isEqualTo(State.CANCELED);
+        assertThat(service.current(ACCOUNT).orElseThrow().state()).isEqualTo(State.COMPLETED);
+        assertThat(versions.saved).extracting(AnalysisVersionStore.NewVersion::requestedPerspective)
+                .containsOnly(Perspective.BOTH);
+    }
+
+    @Test
+    void automaticAnalysisStartsOnlyWhenNoOtherAnalysisIsRunning(@TempDir Path directory)
+            throws Exception {
+        catalog.add(game(CatalogGame.Color.WHITE, "e4 e5", true));
+        var service = serviceWithFreshEngines(directory);
+
+        service.start(ACCOUNT, GAME_ID, Perspective.OPPONENT_MOVES);
+        assertThat(service.startAutomatic(ACCOUNT, GAME_ID).outcome()).isEqualTo(Outcome.BUSY);
+        runPending();
+
+        assertThat(service.startAutomatic(ACCOUNT, GAME_ID).outcome()).isEqualTo(Outcome.STARTED);
+        assertThat(service.startAutomatic(ACCOUNT, GAME_ID).outcome()).isEqualTo(Outcome.BUSY);
+        runPending();
+        assertThat(service.startAutomatic(ACCOUNT, GAME_ID).outcome())
+                .isEqualTo(Outcome.ALREADY_ANALYZED);
+    }
+
+    @Test
+    void stoppingTheAutomaticAnalysisCancelsItAndOnlyItForItsAccount(@TempDir Path directory)
+            throws Exception {
+        catalog.add(game(CatalogGame.Color.WHITE, "e4 e5 Nf3 Nc6", true));
+        var service = serviceWithFreshEngines(directory);
+
+        service.startAutomatic(ACCOUNT, GAME_ID);
+        service.cancelAutomatic("someone");
+        assertThat(service.currentAutomatic("someone")).isEmpty();
+        assertThat(service.cancel(ACCOUNT)).isEmpty();
+        service.cancelAutomatic(ACCOUNT);
+        runPending();
+
+        assertThat(service.currentAutomatic(ACCOUNT).orElseThrow().state()).isEqualTo(State.CANCELED);
+        assertThat(versions.saved).isEmpty();
+    }
+
     private void runPending() {
         while (!pending.isEmpty()) {
             pending.removeFirst().run();
@@ -451,6 +538,14 @@ class StockfishGameAnalysisServiceTest {
         var access = new StockfishEngineAccess(
                 StockfishHealthServiceTest.locator(directory), executable -> engine,
                 Duration.ofMillis(300));
+        return new StockfishGameAnalysisService(
+                access, catalog, profiles, versions, versions, listeners, pending::add, clock());
+    }
+
+    private StockfishGameAnalysisService service(Path directory, EngineProcessLauncher launcher)
+            throws Exception {
+        var access = new StockfishEngineAccess(
+                StockfishHealthServiceTest.locator(directory), launcher, Duration.ofMillis(300));
         return new StockfishGameAnalysisService(
                 access, catalog, profiles, versions, versions, listeners, pending::add, clock());
     }

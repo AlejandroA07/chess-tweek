@@ -5,14 +5,14 @@ import { loadOwnListCounts } from './ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from './PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from './puzzles'
 import { loadOpeningsPuzzles, type OpeningsPuzzleOverview } from './openingsPuzzlesApi'
-import { TrainingRequestError as CourseRequestError, loadProgress } from './training'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
+import { KEEPING_CARDS, loadGuideCounts, type GuideCounts } from './thinkingGuideApi'
 
 export type DashboardStatus = {
   game: CardStatus
   reasoning: CardStatus
   openings: CardStatus
-  course: CardStatus
+  guide: CardStatus
 }
 
 const LOADING: CardStatus = { kind: 'loading' }
@@ -33,7 +33,7 @@ export function useDashboardStatus({
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [openings, setOpenings] = useState<CardStatus>(LOADING)
-  const [course, setCourse] = useState<CardStatus>(LOADING)
+  const [guide, setGuide] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
     if (!connected) return
@@ -55,13 +55,12 @@ export function useDashboardStatus({
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
-    settle(loadProgress(controller.signal), setCourse, (loaded) =>
-      `${loaded.completedLessons} of ${loaded.totalLessons} lessons completed`)
+    settle(loadGuideCounts(controller.signal), setGuide, guideText)
     return () => controller.abort()
   }, [connected, onSessionFailure])
 
   if (!connected) return null
-  return { game, reasoning, openings, course }
+  return { game, reasoning, openings, guide }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
@@ -69,6 +68,13 @@ function hardToSolveText(counts: ListCount[]) {
   const count = counts.find((entry) => entry.list === 'hard_to_solve')?.puzzles ?? 0
   if (count === 0) return 'No Own Puzzles in Hard to Solve yet'
   return count === 1 ? '1 Own Puzzle in Hard to Solve' : `${count} Own Puzzles in Hard to Solve`
+}
+
+/** The Thinking Guide status: how many lines are kept across its cards. */
+export function guideText(counts: GuideCounts) {
+  const total = KEEPING_CARDS.reduce((sum, card) => sum + counts[card], 0)
+  if (total === 0) return 'Start with Opening Readiness'
+  return total === 1 ? '1 line kept' : `${total} lines kept`
 }
 
 export function savedGamesText(count: number) {
@@ -84,15 +90,10 @@ export function openingsText(overview: OpeningsPuzzleOverview) {
   return `${overview.openings.map((opening) => `${opening.name} ${opening.percentDone}%`).join(' · ')} done`
 }
 
-/** Course and puzzle requests have their own error types; every kind reports a lost session the same way. */
+/** Puzzle requests have their own error type; every kind reports a lost session the same way. */
 function reportFailure(error: unknown, onSessionFailure: SessionFailure) {
   if (error instanceof PuzzleRequestError) {
     reportPuzzleFailure(error, onSessionFailure)
-    return
-  }
-  if (error instanceof CourseRequestError &&
-      (error.code === 'not_connected' || error.code === 'session_unavailable')) {
-    onSessionFailure(error.code)
     return
   }
   reportSessionFailure(error, onSessionFailure)

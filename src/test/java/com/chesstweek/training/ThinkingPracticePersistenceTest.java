@@ -164,7 +164,7 @@ class ThinkingPracticePersistenceTest {
     }
 
     @Test
-    void practiceNeverTouchesPuzzleTrainingOrCourseProgress(@TempDir Path directory) {
+    void practiceNeverTouchesPuzzleTraining(@TempDir Path directory) {
         try (var application = start(directory.resolve("runtime/chess-tweek.db"))) {
             ThinkingPractice practice = application.getBean(ThinkingPractice.class);
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
@@ -172,10 +172,7 @@ class ThinkingPracticePersistenceTest {
                     "training_puzzle_attempt",
                     "training_puzzle_performance",
                     "training_own_puzzle_attempt",
-                    "training_own_puzzle_performance",
-                    "training_course_lesson_progress",
-                    "training_course_exercise_progress",
-                    "training_course_exercise_attempt"};
+                    "training_own_puzzle_performance"};
             Map<String, Integer> before = counts(jdbc, untouched);
 
             practice.viewExample("owner-id", EXAMPLE);

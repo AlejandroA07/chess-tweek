@@ -18,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PuzzleLibraryPersistenceTest {
 
+    /** The retired course's key; the Puzzle Library keeps its exercise references (docs/planning/15-thinking-guide.md, Part 4). */
+    private static final String METHOD_KEY = "grandmaster-thinking-method";
+
     private static final String HEADER =
             "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate\n";
     private static final String FEN = "5rk1/5pb1/B1p4p/2p5/8/5RqP/PQ4P1/R5K1 b - - 0 26";
@@ -37,7 +40,7 @@ class PuzzleLibraryPersistenceTest {
                             PuzzleLibrary.CatalogSummary::openingNames)
                     .containsExactly(12, 74, 0);
             PuzzleLibrary.Puzzle puzzle = library.exercisePuzzle(
-                            GuidedCourses.COURSE_KEY, 2, "intermezzo-after-queen-capture")
+                            METHOD_KEY, 2, "intermezzo-after-queen-capture")
                     .orElseThrow();
             puzzleId = puzzle.id();
             assertThat(puzzle.externalId()).isEqualTo("lDWH9");
@@ -65,7 +68,7 @@ class PuzzleLibraryPersistenceTest {
         try (var restarted = start(database)) {
             PuzzleLibrary library = restarted.getBean(PuzzleLibrary.class);
             assertThat(library.exercisePuzzle(
-                            GuidedCourses.COURSE_KEY, 2, "intermezzo-after-queen-capture")
+                            METHOD_KEY, 2, "intermezzo-after-queen-capture")
                     .orElseThrow().id()).isEqualTo(puzzleId);
             assertThat(library.summary().puzzles()).isEqualTo(12);
         }

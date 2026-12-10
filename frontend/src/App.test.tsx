@@ -110,7 +110,7 @@ describe('App', () => {
     expect(within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('heading')
       .map((heading) => heading.textContent)).toEqual([
       'Opening Readiness', 'Active Middlegame Play', 'Calculation, Attack and Defense, and Plans',
-      'Conversion and Endgame', 'Endgame',
+      'Conversion', 'Endgame',
     ])
     expect(screen.queryByText('Five questions before you commit')).not.toBeInTheDocument()
     expect(screen.queryByText(/lessons completed/)).not.toBeInTheDocument()

@@ -6,7 +6,7 @@ import type { PlaythroughNode, PlaythroughTree } from './playthroughTree'
  */
 export const THINKING_GUIDE = '#/training/thinking-guide'
 
-export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculation-and-plans' | 'conversion-and-endgame' | 'endgame'
+export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculation-and-plans' | 'conversion' | 'endgame'
 
 export type GuideCard = {
   key: GuideCardKey
@@ -58,8 +58,8 @@ export const GUIDE_CARDS: GuideCard[] = [
     playable: false,
   },
   {
-    key: 'conversion-and-endgame',
-    title: 'Conversion and Endgame',
+    key: 'conversion',
+    title: 'Conversion',
     detail: 'Turn your position into the right endgame: play on until the endgame starts or Stockfish calls the game clearly won or lost.',
     guidance: [
       'When ahead, trade pieces, not pawns, and remove counterplay before you push.',

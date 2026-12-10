@@ -20,7 +20,7 @@ Status: proposed by the owner on 2026-12-10, and the owner answered the first op
    1. **Opening Readiness**: from the starting position until the owner castles.
    2. **Active Middlegame Play**: 5 more owner moves.
    3. **Calculation, Attack and Defense, and Plans**: the old planned modules Calculation Discipline, Attack and Defense, and Plans and Pawn Structures in one card.
-   4. **Conversion and Endgame**: until the endgame starts or the game is clearly decided.
+   4. **Conversion**: until the endgame starts or the game is clearly decided.
    5. **Endgame**: played out to the end.
 2. In Opening Readiness the owner has **10 moves** to castle. A line where the owner has made 10 moves without castling ends there, and the card says so.
 3. The owner **only chooses the side**: White (London System) or Black (Caro-Kann Defense). The app does not check that the moves follow the opening; Stockfish's verdicts still flag weak moves.
@@ -30,7 +30,7 @@ Status: proposed by the owner on 2026-12-10, and the owner answered the first op
 7. Every move is kept as a branch: stepping back to any earlier position and playing another move starts a new line, as in the playthrough with Stockfish.
 8. The questions are the Guided Reasoning questions, unchanged, shared from one source so both pages stay the same.
 9. Card 3 lasts **10 owner moves** (owner decision, 2026-12-10).
-10. Card 4 (named **Conversion and Endgame** by the owner) ends when **Stockfish rates the position clearly won or clearly lost**, or when the game **reaches the endgame**, or on checkmate or stalemate. There is no draw rule (owner decisions, 2026-12-10); a drawn position goes on until the endgame starts. "Clearly" is +3.00 or −3.00 from the owner's side, or a forced mate. The endgame is the Game Review's rule (`GamePhases`): no queens left and at most 20 points of non-pawn material on the board, which each judged move already reports as its phase.
+10. Card 4, **Conversion** (first named Conversion and Endgame; renamed by the owner the same day because it stops as the endgame begins), ends when **Stockfish rates the position clearly won or clearly lost**, or when the game **reaches the endgame**, or on checkmate or stalemate. There is no draw rule (owner decisions, 2026-12-10); a drawn position goes on until the endgame starts. "Clearly" is +3.00 or −3.00 from the owner's side, or a forced mate. The endgame is the Game Review's rule (`GamePhases`): no queens left and at most 20 points of non-pawn material on the board, which each judged move already reports as its phase.
 11. An ended line is kept for the next card with a **button** ("Keep for Active Middlegame Play", and so on), not automatically (owner decision, 2026-12-10).
 12. A fifth card, **Endgame**, continues only from card 4 lines that reached the endgame, and is **played out**: until checkmate, stalemate, or a draw by the rules (threefold repetition, the 50-move rule, or insufficient material). The endgame rule stays the Game Review's (owner decisions, 2026-12-10).
 
@@ -76,7 +76,7 @@ No new endpoint is needed to play a card. Saving finished games for the next car
 - Guiding text: choose two or three candidate moves and calculate each through the most forcing reply; attack only with more pieces where the fight is; when defending, look for active counterplay before passive defence; let the pawn structure choose the plan.
 - Starts from a kept Active Middlegame Play line. The owner plays **10 moves**, then the line ends (decision 9).
 
-### 4. Conversion and Endgame
+### 4. Conversion
 
 - Guiding text: when ahead, trade pieces, not pawns, and remove counterplay before you push; when behind, keep pieces and make trouble; before each trade, ask which endgame it leads to.
 - Starts from a kept card 3 line. It ends when Stockfish rates the position clearly won or clearly lost, or when the endgame is reached (decision 10). Only a line that ended in the endgame can be kept for card 5.

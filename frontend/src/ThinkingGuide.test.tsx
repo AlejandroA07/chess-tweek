@@ -86,7 +86,7 @@ describe('Thinking Guide', () => {
       '#/training/thinking-guide/opening-readiness',
       '#/training/thinking-guide/active-middlegame',
       '#/training/thinking-guide/calculation-and-plans',
-      '#/training/thinking-guide/conversion-and-endgame',
+      '#/training/thinking-guide/conversion',
       '#/training/thinking-guide/endgame',
     ])
     expect(within(cards[0]).getByText('Play until you castle, within 10 moves')).toBeInTheDocument()

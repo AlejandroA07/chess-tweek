@@ -90,66 +90,41 @@ describe('App', () => {
     expect(within(summary).getByText('Connect Lichess to see your ratings')).toBeInTheDocument()
   })
 
-  it('opens the standalone course from the Training sub-menu', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => ({ connected: false, account: null }) } as Response
-      }
-      if (url === '/api/training/courses/grandmaster-thinking-method') {
-        return {
-          ok: true,
-          json: async () => ({
-            key: 'grandmaster-thinking-method',
-            version: 1,
-            title: 'Grandmaster Thinking Method',
-            subtitle: 'A repeatable way to choose moves with purpose',
-            attribution: 'An independent Chess Tweek course with original material.',
-            modules: [{
-              key: 'repeatable-move-routine',
-              title: 'Repeatable Move Routine',
-              description: 'Build one calm sequence.',
-              status: 'available',
-              lessons: [{
-                key: 'read-the-last-move',
-                title: 'Read the last move',
-                summary: 'Identify what changed.',
-                estimatedMinutes: 10,
-                explanation: ['Read the position.'],
-                checklist: ['Am I in check?'],
-                exercises: [{
-                  key: 'answer-the-check',
-                  fen: '4k3/8/8/8/8/8/4r3/4K3 w - - 0 1',
-                  orientation: 'white',
-                  difficultyTier: 'foundation',
-                  sourceRating: 1600,
-                  prompt: 'Remove the checking piece.',
-                }],
-              }],
-            }],
-          }),
-        } as Response
-      }
-      throw new Error(`Unexpected request: ${url}`)
-    })
-
+  it('opens the Thinking Guide from the Training sub-menu', async () => {
     render(<App />)
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
     fireEvent.click(within(screen.getByRole('list', { name: 'Training' }))
-      .getByRole('link', { name: 'Grandmaster Thinking Method' }))
+      .getByRole('link', { name: 'Thinking Guide' }))
 
-    await waitFor(() => expect(window.location.hash).toBe('#/training'))
-    // Training is the current section; the course is the current page inside it.
+    await waitFor(() => expect(window.location.hash).toBe('#/training/thinking-guide'))
+    // Training is the current section; the Thinking Guide is the current page inside it.
     await waitFor(() => expect(screen.getByRole('link', { name: 'Training' }))
       .toHaveAttribute('aria-current', 'true'))
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
     expect(within(screen.getByRole('list', { name: 'Training' }))
-      .getByRole('link', { name: 'Grandmaster Thinking Method' })).toHaveAttribute('aria-current', 'page')
-    expect(await screen.findByRole('heading', { name: 'Five questions before you commit' }))
-      .toBeInTheDocument()
-    expect(screen.getByText('Course material remains available.')).toBeInTheDocument()
+      .getByRole('link', { name: 'Thinking Guide' })).toHaveAttribute('aria-current', 'page')
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title).toHaveTextContent(/^Thinking Guide$/)
+    // Its cards page is a dashboard, centred, with the four cards in order and nothing of the old course.
+    expect(title.parentElement).toHaveAttribute('data-centered', 'true')
+    expect(within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('heading')
+      .map((heading) => heading.textContent)).toEqual([
+      'Opening Readiness', 'Active Middlegame Play', 'Calculation, Attack and Defense, and Plans',
+      'Conversion and Endgame',
+    ])
+    expect(screen.queryByText('Five questions before you commit')).not.toBeInTheDocument()
+    expect(screen.queryByText(/lessons completed/)).not.toBeInTheDocument()
   })
+
+  it.each(['#/training', '#/training/lessons/read-the-last-move'])(
+    "opens the Thinking Guide from the old course's address %s",
+    (hash) => {
+      window.location.hash = hash
+      render(<App />)
+      expect(window.location.hash).toBe('#/training/thinking-guide')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Thinking Guide$/)
+    },
+  )
 
   it('renders stored games as safe catalog cards for the connected account', async () => {
     const favoriteRequests: string[] = []
@@ -1254,16 +1229,16 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Grandmaster Thinking Method',
+      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Thinking Guide',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
-      '#/training/openings-puzzles', '#/training',
+      '#/training/openings-puzzles', '#/training/thinking-guide',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
-    expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' }))
-      .toHaveAttribute('href', '#/training')
+    expect(within(sections).getByRole('link', { name: 'Thinking Guide' }))
+      .toHaveAttribute('href', '#/training/thinking-guide')
     // The Training item itself opens the dashboard.
     expect(training).toHaveAttribute('href', '#/training/thinking')
 
@@ -1302,7 +1277,7 @@ describe('App', () => {
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })
     expect(within(sections).getByRole('link', { name: 'Training Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(within(sections).getByRole('link', { name: 'Grandmaster Thinking Method' })).not.toHaveAttribute('aria-current')
+    expect(within(sections).getByRole('link', { name: 'Thinking Guide' })).not.toHaveAttribute('aria-current')
   })
 
   it.each([
@@ -1312,7 +1287,9 @@ describe('App', () => {
     ['#/training/openings-puzzles', 'Openings Puzzles'],
     ['#/training/openings-puzzles/London_System', 'Openings Puzzles'],
     ['#/training/openings-puzzles/London_System/opening', 'Openings Puzzles'],
-    ['#/training/lessons/read-the-last-move', 'Grandmaster Thinking Method'],
+    ['#/training/thinking-guide', 'Thinking Guide'],
+    ['#/training/thinking-guide/opening-readiness', 'Thinking Guide'],
+    ['#/training/thinking-guide/active-middlegame', 'Thinking Guide'],
   ])('marks %s as %s in the Training sub-menu', (hash, section) => {
     window.location.hash = hash
     render(<App />)
@@ -1320,9 +1297,8 @@ describe('App', () => {
     const current = within(screen.getByRole('list', { name: 'Training' })).getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page')
     expect(current.map((link) => link.textContent)).toEqual([section])
-    // A mode's page is titled with its own name; the course keeps the Training title.
-    expect(screen.getByRole('heading', { level: 1 }))
-      .toHaveTextContent(section === 'Grandmaster Thinking Method' ? 'Training' : section)
+    // A mode's page is titled with its own name.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(section)
   })
 
   it("opens Openings Puzzles from Puzzle Loop's old address", () => {

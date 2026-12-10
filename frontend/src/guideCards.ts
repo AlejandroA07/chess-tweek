@@ -1,0 +1,173 @@
+import type { PlaythroughNode, PlaythroughTree } from './playthroughTree'
+
+/**
+ * The Thinking Guide (docs/planning/15-thinking-guide.md): four cards played against Stockfish's
+ * best moves, each continuing from the games finished in the card before it.
+ */
+export const THINKING_GUIDE = '#/training/thinking-guide'
+
+export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculation-and-plans' | 'conversion-and-endgame'
+
+/**
+ * Part of a card's guiding text: a heading and its points. A card with one part has no heading;
+ * card 3 keeps the old course's module names as its headings (docs/planning/15-thinking-guide.md, decision 14).
+ */
+export type GuidancePart = { heading: string | null; points: string[] }
+
+export type GuideCard = {
+  key: GuideCardKey
+  title: string
+  /** The card's description on the Thinking Guide page. */
+  detail: string
+  /**
+   * What to think about in this phase, shown left of the board: the old course's rules of thumb,
+   * from the research in docs/gm-igor-system.md, in original words.
+   */
+  guidance: GuidancePart[]
+  /** Whether the card can be played yet; the later cards need kept lines (Part 2). */
+  playable: boolean
+}
+
+export const GUIDE_CARDS: GuideCard[] = [
+  {
+    key: 'opening-readiness',
+    title: 'Opening Readiness',
+    detail: 'Play your London System or Caro-Kann Defense against Stockfish\'s best moves until you castle, within 10 moves.',
+    guidance: [{
+      heading: null,
+      points: [
+        'Before each move, ask what Stockfish\'s last move changed: what does it attack, and what does it want next?',
+        'Finish the opening\'s jobs first: develop the knights and bishops, take your share of the centre, castle, and connect the rooks.',
+        'Do not attack before your pieces are out and your king is safe, unless the attack wins material by force.',
+        'Trade only with a reason: an exchange that develops your opponent\'s pieces or opens lines to your king helps them.',
+        'Do not move a piece twice or grab a pawn while your king is still in the centre.',
+        'The line ends when you castle. After 10 moves without castling, it ends with your king still in the centre.',
+      ],
+    }],
+    playable: true,
+  },
+  {
+    key: 'active-middlegame',
+    title: 'Active Middlegame Play',
+    detail: 'Continue a game you castled in for 5 more moves: improve your pieces and take away your opponent\'s plans.',
+    guidance: [{
+      heading: null,
+      points: [
+        'Find your least active piece and give it a better square.',
+        'Go forward: once your position is safe, prefer moves that enter your opponent\'s half or create a threat.',
+        'Occupy the centre with pawns and pieces, so your pieces can switch to either side.',
+        'Restrict your opponent\'s pieces: take squares away before they can use them.',
+        'Put the rooks on open files, or on files that will open.',
+        'Ask what your opponent wants to do next, and stop it before it starts.',
+      ],
+    }],
+    playable: false,
+  },
+  {
+    key: 'calculation-and-plans',
+    title: 'Calculation, Attack and Defense, and Plans',
+    detail: 'Play 10 more moves: calculate the forcing lines, attack or defend with purpose, and let the structure choose the plan.',
+    guidance: [
+      {
+        heading: 'Calculation Discipline',
+        points: [
+          'List every check, capture, and threat, for both sides, before you choose.',
+          'Choose two or three candidate moves and calculate each through your opponent\'s most forcing reply.',
+          'Stop when the line reaches a quiet position you can judge: material, king safety, and activity.',
+        ],
+      },
+      {
+        heading: 'Attack and Defense',
+        points: [
+          'Attack only when you can bring more pieces to the target than your opponent can bring to defend it.',
+          'Open lines toward the king you attack; keep them closed toward your own.',
+          'When defending, look first for a counter-threat that also answers the threat. Defend passively only when there is none.',
+        ],
+      },
+      {
+        heading: 'Plans and Pawn Structures',
+        points: [
+          'Let the centre decide: with an open centre play with pieces; with a closed centre play where your pawns point.',
+          'Find the pawn break your structure wants, and prepare it before you play it.',
+          'Aim at weak pawns and squares that pawns can no longer defend.',
+        ],
+      },
+    ],
+    playable: false,
+  },
+  {
+    key: 'conversion-and-endgame',
+    title: 'Conversion and Endgame',
+    detail: 'Play the rest of the game out: convert an advantage or save a worse position, through the endgame to the finish.',
+    guidance: [
+      {
+        heading: 'Conversion',
+        points: [
+          'When ahead, trade pieces, not pawns, and take away counterplay before you push.',
+          'When behind, keep pieces on the board and make trouble: active pieces save worse positions.',
+          'Before each trade, ask which endgame it leads to, and whether you want it.',
+        ],
+      },
+      {
+        heading: 'Endgame',
+        points: [
+          'Activate the king: in the endgame it is a strong piece.',
+          'Create a passed pawn and push it; stop your opponent\'s.',
+          'Put rooks behind passed pawns, yours or your opponent\'s.',
+          'Count the moves in a pawn race before you start it, and know the opposition.',
+        ],
+      },
+    ],
+    playable: false,
+  },
+]
+
+export function guideCardHref(key: GuideCardKey) {
+  return `${THINKING_GUIDE}/${key}`
+}
+
+export function guideCard(key: string): GuideCard | null {
+  return GUIDE_CARDS.find((card) => card.key === key) ?? null
+}
+
+/** The most owner moves Opening Readiness allows before castling (owner decision, 2026-12-10). */
+export const CASTLE_WITHIN_MOVES = 10
+
+export type LineEnd =
+  | { kind: 'castled'; moveNumber: number }
+  | { kind: 'not_castled' }
+  | null
+
+/**
+ * Whether Opening Readiness ended at {@code node}: the owner castled there or earlier on the line,
+ * or made their 10th move without castling. A game ended by checkmate or stalemate is told apart
+ * by the move's own ending.
+ */
+export function openingReadinessEnd(tree: PlaythroughTree, node: PlaythroughNode): LineEnd {
+  const ownerMoves: PlaythroughNode[] = []
+  for (let item: PlaythroughNode | null = node; item !== null; item = item.parent === null ? null : tree.nodes[item.parent]) {
+    if (item.by === 'owner') ownerMoves.unshift(item)
+  }
+  const castled = ownerMoves.findIndex((item) => isCastling(item.move?.san ?? ''))
+  if (castled >= 0) return { kind: 'castled', moveNumber: castled + 1 }
+  return ownerMoves.length >= CASTLE_WITHIN_MOVES ? { kind: 'not_castled' } : null
+}
+
+/** Whether a move ends Opening Readiness: a castling move, or the owner's 10th move. */
+export function endsOpeningReadiness(san: string, ownerMovesBefore: number) {
+  return isCastling(san) || ownerMovesBefore + 1 >= CASTLE_WITHIN_MOVES
+}
+
+/** Castling in SAN, with or without check or mate. */
+export function isCastling(san: string) {
+  return /^O-O(-O)?[+#]?$/.test(san)
+}
+
+/** How many owner moves lead to {@code node}, itself included. */
+export function ownerMovesTo(tree: PlaythroughTree, node: PlaythroughNode) {
+  let count = 0
+  for (let item: PlaythroughNode | null = node; item !== null; item = item.parent === null ? null : tree.nodes[item.parent]) {
+    if (item.by === 'owner') count++
+  }
+  return count
+}

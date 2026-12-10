@@ -48,7 +48,7 @@ const DEPTH_LABELS: Record<PlaythroughDepth, string> = {
   quick: 'Quick, about 1.5 seconds a move',
   deep: 'Deep, about 6 seconds a move, as the Game Review checks its findings',
 }
-const LABEL_TEXT = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' } as const
+export const LABEL_TEXT = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' } as const
 
 /**
  * The interactive playthrough with Stockfish (Stage 10 Part 5): from a study position the owner
@@ -360,7 +360,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
   </div>
 }
 
-function Verdict({ judgement, played, better, arrowShown }: {
+export function Verdict({ judgement, played, better, arrowShown }: {
   judgement: MoveJudgement
   played: string
   better: string
@@ -392,7 +392,7 @@ function Verdict({ judgement, played, better, arrowShown }: {
  * reply's own evaluation after the other side's move, otherwise the search after the owner's move
  * that led to it. Null before any position was searched.
  */
-function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluation | null {
+export function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluation | null {
   const judgedChild = node.children.map((id) => tree.nodes[id]).find((child) => child.judgement !== null)
   if (judgedChild?.judgement != null) {
     const judgement = judgedChild.judgement
@@ -411,21 +411,21 @@ function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluati
 }
 
 /** How many moves lead from the start to {@code node}. */
-function depthOf(tree: PlaythroughTree, node: PlaythroughNode) {
+export function depthOf(tree: PlaythroughTree, node: PlaythroughNode) {
   let count = 0
   for (let item = node; item.parent !== null; item = tree.nodes[item.parent]) count++
   return count
 }
 
-function sideToMove(fen: string): Side {
+export function sideToMove(fen: string): Side {
   return fen.split(' ')[1] === 'b' ? 'black' : 'white'
 }
 
-function titleCase(side: Side) {
+export function titleCase(side: Side) {
   return side === 'white' ? 'White' : 'Black'
 }
 
-function playthroughFailureText(failure: StudyFailure) {
+export function playthroughFailureText(failure: StudyFailure) {
   switch (failure.kind) {
     case 'engine_profile_missing':
     case 'engine_profile_outdated':

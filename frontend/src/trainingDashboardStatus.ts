@@ -5,18 +5,18 @@ import { loadOwnListCounts } from './ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from './PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from './puzzles'
 import { loadOpeningsPuzzles, type OpeningsPuzzleOverview } from './openingsPuzzlesApi'
-import { TrainingRequestError as CourseRequestError, loadProgress } from './training'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
 
 export type DashboardStatus = {
   game: CardStatus
   reasoning: CardStatus
   openings: CardStatus
-  course: CardStatus
+  guide: CardStatus
 }
 
 const LOADING: CardStatus = { kind: 'loading' }
 const FAILED: CardStatus = { kind: 'failed' }
+const GUIDE_STATUS: CardStatus = { kind: 'ready', text: 'Start with Opening Readiness' }
 
 /**
  * The Training dashboard's status lines. Saved progress needs the Lichess connection, so nothing is
@@ -33,7 +33,6 @@ export function useDashboardStatus({
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [openings, setOpenings] = useState<CardStatus>(LOADING)
-  const [course, setCourse] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
     if (!connected) return
@@ -55,13 +54,12 @@ export function useDashboardStatus({
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
-    settle(loadProgress(controller.signal), setCourse, (loaded) =>
-      `${loaded.completedLessons} of ${loaded.totalLessons} lessons completed`)
     return () => controller.abort()
   }, [connected, onSessionFailure])
 
   if (!connected) return null
-  return { game, reasoning, openings, course }
+  // The Thinking Guide keeps nothing yet; keeping lines comes in its Part 2.
+  return { game, reasoning, openings, guide: GUIDE_STATUS }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
@@ -84,15 +82,10 @@ export function openingsText(overview: OpeningsPuzzleOverview) {
   return `${overview.openings.map((opening) => `${opening.name} ${opening.percentDone}%`).join(' · ')} done`
 }
 
-/** Course and puzzle requests have their own error types; every kind reports a lost session the same way. */
+/** Puzzle requests have their own error type; every kind reports a lost session the same way. */
 function reportFailure(error: unknown, onSessionFailure: SessionFailure) {
   if (error instanceof PuzzleRequestError) {
     reportPuzzleFailure(error, onSessionFailure)
-    return
-  }
-  if (error instanceof CourseRequestError &&
-      (error.code === 'not_connected' || error.code === 'session_unavailable')) {
-    onSessionFailure(error.code)
     return
   }
   reportSessionFailure(error, onSessionFailure)

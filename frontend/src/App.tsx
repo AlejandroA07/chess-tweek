@@ -20,9 +20,8 @@ import { StudySourcesPanel } from './OpeningStudySources'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
 import { Repertoires } from './Repertoires'
 import { parseRepertoireRoute, REPERTOIRES } from './repertoireApi'
-import { TrainingCourse } from './TrainingCourse'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { GUIDED, OPENINGS_PUZZLES, THINKING_HOME, ThinkingPractice, thinkingRoute, trainingRedirect, type ThinkingRoute } from './ThinkingPractice'
+import { GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, ThinkingPractice, thinkingRoute, trainingRedirect, type ThinkingRoute } from './ThinkingPractice'
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -60,8 +59,8 @@ const navigation: Route[] = [
     label: 'Training',
     emptyState: {
       eyebrow: 'Guided chess study',
-      title: 'The course could not be loaded',
-      description: 'The local training course will appear here when its content is available.',
+      title: 'Training could not be loaded',
+      description: 'Guided Game, Guided Reasoning, Openings Puzzles, and the Thinking Guide will appear here.',
     },
   },
   {
@@ -126,18 +125,19 @@ const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   game: 'Guided Game',
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
+  guide: 'Thinking Guide',
 }
 
 /**
  * The Training sub-menu, in the Training dashboard's card order. `kinds` are the Thinking Practice
- * screens a section covers; the course covers every other Training screen.
+ * screens a section covers.
  */
 const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
   { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
-  { label: 'Grandmaster Thinking Method', href: '#/training', kinds: [] },
+  { label: 'Thinking Guide', href: THINKING_GUIDE, kinds: ['guide'] },
 ]
 
 /** Each Openings page's title; explorer positions are titled "Explorer". */
@@ -154,7 +154,6 @@ export function App() {
   const [route, setRoute] = useState(currentRoute)
   const [currentHash, setCurrentHash] = useState(() => window.location.hash)
   const [reviewGame, setReviewGame] = useState(currentReviewGame)
-  const [trainingLesson, setTrainingLesson] = useState(currentTrainingLesson)
   const [thinkingView, setThinkingView] = useState(currentThinkingRoute)
   const [puzzleView, setPuzzleView] = useState(currentPuzzleRoute)
   const [explorerView, setExplorerView] = useState(currentExplorerRoute)
@@ -229,7 +228,6 @@ export function App() {
       setRoute(currentRoute())
       setCurrentHash(window.location.hash)
       setReviewGame(currentReviewGame())
-      setTrainingLesson(currentTrainingLesson())
       setThinkingView(currentThinkingRoute())
       setPuzzleView(currentPuzzleRoute())
       setExplorerView(currentExplorerRoute())
@@ -303,7 +301,8 @@ export function App() {
   const puzzlesHome = puzzleView?.kind === 'dashboard'
   const openingsView = openingsPage(currentHash)
   const centeredPage = route.href === '#/dashboard' || thinkingView?.kind === 'home' || gamesHome || puzzlesHome ||
-    openingsView === 'home' || (thinkingView?.kind === 'openings' && thinkingView.variation === null)
+    openingsView === 'home' || (thinkingView?.kind === 'openings' && thinkingView.variation === null) ||
+    (thinkingView?.kind === 'guide' && thinkingView.card === null)
   const pageTitle = reviewGame !== null ? 'Game Review'
     : thinkingView !== null ? THINKING_TITLES[thinkingView.kind]
       : gamesHome ? 'Games Dashboard'
@@ -444,7 +443,7 @@ export function App() {
           <div
             className={styles.workspaceStack}
             data-centered={centeredPage}
-            data-wide={centeredPage || reviewGame !== null || trainingLesson !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null || openingsView !== null || repertoireView !== null}
+            data-wide={centeredPage || reviewGame !== null || thinkingView !== null || puzzleView !== null || explorerView !== null || studyView !== null || openingsView !== null || repertoireView !== null}
           >
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
@@ -477,12 +476,6 @@ export function App() {
                 key={session.kind === 'connected' ? session.account.id : session.kind}
                 connectionState={session.kind}
                 route={thinkingView}
-                onSessionFailure={handleCatalogSessionFailure}
-              />
-            ) : route.href === '#/training' ? (
-              <TrainingCourse
-                connectionState={session.kind}
-                lessonKey={trainingLesson}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : puzzleView !== null ? (
@@ -746,7 +739,7 @@ function currentRoute() {
   if (currentReviewGame() !== null || gameListRoute(hash) !== null || hash === SAVED_PLAYTHROUGHS) {
     return navigation.find((item) => item.href === '#/games') ?? navigation[0]
   }
-  if (currentTrainingLesson() !== null || currentThinkingRoute() !== null || hash === '#/training') {
+  if (currentThinkingRoute() !== null) {
     return navigation.find((item) => item.href === '#/training') ?? navigation[0]
   }
   if (currentPuzzleRoute() !== null) {
@@ -800,12 +793,6 @@ function currentPuzzleRoute() {
 /** The Thinking Practice route, or null for any other route. */
 function currentThinkingRoute() {
   return thinkingRoute(window.location.hash)
-}
-
-/** The lesson key of a `#/training/lessons/{key}` link, or null for the course dashboard. */
-function currentTrainingLesson() {
-  const match = /^#\/training\/lessons\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(window.location.hash)
-  return match?.[1] ?? null
 }
 
 function NavIcon({ name }: { name: IconName }) {

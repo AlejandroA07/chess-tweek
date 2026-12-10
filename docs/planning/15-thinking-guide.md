@@ -1,6 +1,6 @@
 # Thinking Guide: replacing the Grandmaster Thinking Method
 
-Status: proposed by the owner on 2026-12-10, and the owner answered the first open questions the same day (decisions 1–8 below). Questions for the later cards stay open (see the end). Nothing is built yet.
+Status: proposed by the owner on 2026-12-10, and the owner answered the first open questions the same day (decisions 1–8 below). Questions for the later cards stay open (see the end). Part 1, the page and Opening Readiness, is built on `feature/thinking-guide-opening` (`docs/dev/2026-12-10-thinking-guide-opening-readiness.md`).
 
 ## What the owner asked for
 

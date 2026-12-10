@@ -12,7 +12,8 @@ describe('MainDashboard', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {})))
     render(<MainDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByText('3 of 12 lessons completed')).toBeInTheDocument()
+    // Training shows the Openings Puzzles progress.
+    expect(await screen.findByText('London System 12% · Caro-Kann Defense 3% done')).toBeInTheDocument()
     expect(await screen.findByText('120 stored games')).toBeInTheDocument()
     expect(screen.getByText('No reports yet')).toBeInTheDocument()
     expect(await screen.findByText('15 puzzles completed')).toBeInTheDocument()
@@ -40,10 +41,20 @@ describe('MainDashboard', () => {
 
 function respond(url: string, overrides: Record<string, Response>) {
   if (url in overrides) return overrides[url]
-  if (url === '/api/training/courses/grandmaster-thinking-method/progress') {
+  if (url === '/api/training/openings-puzzles') {
     return json({
-      courseKey: 'grandmaster-thinking-method', contentVersion: 1, completedLessons: 3, totalLessons: 12,
-      recommendedLessonKey: 'read-the-last-move', lessons: {},
+      low: 1600, high: 2000, openings: [
+        { key: 'london', name: 'London System', side: 'white', percentDone: 12, variations: [] },
+        {
+          key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black', percentDone: 3, variations: [{
+            key: 'Caro-Kann_Defense_Advance_Variation', name: 'Caro-Kann Defense: Advance Variation',
+            puzzles: 10, percentDone: 3, packages: [
+              { phase: 'opening', puzzles: 4, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
+              { phase: 'middlegame', puzzles: 6, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
+            ],
+          }],
+        },
+      ],
     })
   }
   if (url.startsWith('/api/games?')) return json({ total: 120, offset: 0, limit: 1, games: [] })

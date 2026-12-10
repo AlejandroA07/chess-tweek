@@ -23,12 +23,14 @@ class PuzzleCategoryIndex {
     static final int MAX_OPENING_CLASSIFICATIONS = 20_000;
 
     private final JdbcTemplate jdbc;
+    private final JdbcOpeningsPuzzleStore openingsPuzzles;
     private final Map<String, Integer> themes = new ConcurrentHashMap<>();
     private final Map<String, Integer> openings = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
-    PuzzleCategoryIndex(JdbcTemplate jdbc) {
+    PuzzleCategoryIndex(JdbcTemplate jdbc, JdbcOpeningsPuzzleStore openingsPuzzles) {
         this.jdbc = jdbc;
+        this.openingsPuzzles = openingsPuzzles;
     }
 
     /** Clears cached IDs; call after a rolled-back transaction may have registered openings. */
@@ -86,8 +88,8 @@ class PuzzleCategoryIndex {
 
     /**
      * Recounts every category's Puzzles in one pass over the membership primary key, then rebuilds
-     * the pattern-ladder index and its rating-band counts. Call once after an import changes
-     * membership, never on a request.
+     * the pattern-ladder index and its rating-band counts, the variation packages, and the Openings
+     * Puzzles index. Call once after an import changes membership, never on a request.
      */
     void refreshCounts() {
         jdbc.update("""
@@ -98,6 +100,7 @@ class PuzzleCategoryIndex {
                 """);
         refreshLadders();
         refreshVariationPackages();
+        openingsPuzzles.rebuild(System.currentTimeMillis());
     }
 
     /**

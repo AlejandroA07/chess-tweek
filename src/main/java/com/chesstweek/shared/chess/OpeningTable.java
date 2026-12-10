@@ -7,6 +7,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,11 +35,22 @@ public final class OpeningTable {
     private static final int MAX_PLIES = 60;
 
     private final Map<String, Opening> byPosition;
+    private final List<Line> lines;
     private final int deepestPly;
 
-    private OpeningTable(Map<String, Opening> byPosition, int deepestPly) {
+    private OpeningTable(Map<String, Opening> byPosition, List<Line> lines, int deepestPly) {
         this.byPosition = Map.copyOf(byPosition);
+        this.lines = List.copyOf(lines);
         this.deepestPly = deepestPly;
+    }
+
+    /** A named line of the table: its opening and its moves from the starting position, in UCI. */
+    public record Line(Opening opening, List<String> moves) {
+
+        public Line {
+            Objects.requireNonNull(opening);
+            moves = List.copyOf(moves);
+        }
     }
 
     public record Opening(String eco, String name) {
@@ -57,6 +69,7 @@ public final class OpeningTable {
     /** Reads tables in the Lichess TSV format; any malformed line rejects the whole table. */
     static OpeningTable read(List<Reader> files) {
         var byPosition = new HashMap<String, Opening>();
+        var named = new ArrayList<Line>();
         int deepest = 0;
         for (Reader file : files) {
             try (var lines = new BufferedReader(file)) {
@@ -74,6 +87,7 @@ public final class OpeningTable {
                     if (byPosition.putIfAbsent(entry.key(), entry.opening()) != null) {
                         throw new IllegalStateException("Opening table repeats a position at line " + lineNumber);
                     }
+                    named.add(new Line(entry.opening(), entry.moves()));
                     deepest = Math.max(deepest, entry.plies());
                 }
             } catch (IOException exception) {
@@ -83,12 +97,17 @@ public final class OpeningTable {
         if (byPosition.isEmpty()) {
             throw new IllegalStateException("Opening table is empty");
         }
-        return new OpeningTable(byPosition, deepest);
+        return new OpeningTable(byPosition, named, deepest);
     }
 
     /** The name of this exact position, if the table names it. */
     public Optional<Opening> at(ExplorerPosition position) {
         return Optional.ofNullable(byPosition.get(position.key()));
+    }
+
+    /** Every named line, in the order of the bundled files. */
+    public List<Line> lines() {
+        return lines;
     }
 
     /** The most plies any named line in the table has. */
@@ -100,7 +119,12 @@ public final class OpeningTable {
         return byPosition.size();
     }
 
-    private record Entry(String key, Opening opening, int plies) {}
+    private record Entry(String key, Opening opening, List<String> moves) {
+
+        int plies() {
+            return moves.size();
+        }
+    }
 
     private static Entry entry(String line, int lineNumber) {
         String[] fields = line.split("\t", -1);
@@ -108,7 +132,7 @@ public final class OpeningTable {
             throw new IllegalStateException("Opening table line " + lineNumber + " is malformed");
         }
         var game = new ChessGame();
-        int plies = 0;
+        var moves = new ArrayList<String>();
         for (String token : fields[2].strip().split(" +")) {
             if (MOVE_NUMBER.matcher(token).matches()) {
                 continue;
@@ -119,15 +143,16 @@ public final class OpeningTable {
             } catch (RuntimeException exception) {
                 move = null;
             }
-            if (move == null || !game.isLegalMove(move) || ++plies > MAX_PLIES) {
+            if (move == null || !game.isLegalMove(move) || moves.size() >= MAX_PLIES) {
                 throw new IllegalStateException("Opening table line " + lineNumber + " has an illegal move");
             }
+            moves.add(game.getNotation(NotationType.UCI, move));
             game.playMove(move);
         }
-        if (plies == 0) {
+        if (moves.isEmpty()) {
             throw new IllegalStateException("Opening table line " + lineNumber + " has no moves");
         }
-        return new Entry(ExplorerPosition.of(game).key(), new Opening(fields[0], fields[1]), plies);
+        return new Entry(ExplorerPosition.of(game).key(), new Opening(fields[0], fields[1]), moves);
     }
 
     private static boolean validName(String name) {
@@ -142,7 +167,7 @@ public final class OpeningTable {
         static final OpeningTable TABLE = load();
 
         private static OpeningTable load() {
-            var readers = new java.util.ArrayList<Reader>();
+            var readers = new ArrayList<Reader>();
             for (String name : BUNDLED_FILES) {
                 InputStream stream = OpeningTable.class.getResourceAsStream(BUNDLED_DIRECTORY + name);
                 if (stream == null) {

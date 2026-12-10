@@ -1,6 +1,6 @@
 # Openings Puzzles: replacing Puzzle Loop
 
-Status: proposed by the owner on 2026-12-10. Not scheduled yet. The owner answered all open questions on 2026-12-10 (see the end). Part 1 can start.
+Status: proposed by the owner on 2026-12-10, and the owner answered all open questions the same day (see the end). Part 1, the backend, is built on `feature/openings-puzzles-index` (`docs/dev/2026-12-10-openings-puzzles-index.md`), with the measured 1600–1999 sizes and three questions for the owner: the Caro-Kann card list, the very small Endgame packages, and the size of Other Caro-Kann lines.
 
 ## What the owner asked for
 

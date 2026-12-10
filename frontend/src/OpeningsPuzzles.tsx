@@ -33,8 +33,10 @@ function rangeText(low: number, high: number) {
   return `${low}–${high - 1}`
 }
 
-/** "1. d4 d5 2. Nf3 Nf6 3. Bf4" from the line's moves, White first. */
-function numberedLine(moves: readonly { san: string }[]) {
+/** "1. d4 d5 2. Nf3 Nf6 3. Bf4": the variation's line, White first, or "Starting position" for none. */
+function lineText(detail: OpeningsPuzzleVariationDetail) {
+  const moves = detail.startingLine
+  if (moves.length === 0) return 'Starting position'
   return moves.map((move, index) => index % 2 === 0 ? `${index / 2 + 1}. ${move.san}` : move.san).join(' ')
 }
 
@@ -58,6 +60,20 @@ function useLoad<T>(
     return () => controller.abort()
   }, [request, reload, onSessionFailure])
   return { state, reload: () => setReload((value) => value + 1) }
+}
+
+/** Loads one variation, for its page and for its packages. */
+function useVariationDetail(variationKey: string, onSessionFailure: (failure: SessionFailure) => void) {
+  const request = useCallback((signal: AbortSignal) => loadOpeningsPuzzleVariation(variationKey, signal), [variationKey])
+  return useLoad<OpeningsPuzzleVariationDetail>(request, onSessionFailure)
+}
+
+/** A loading line that keeps the way back. */
+function Loading({ text, back }: { text: string; back: { href: string; label: string } }) {
+  return <div className={styles.page}>
+    <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
+    <p role="status">{text}</p>
+  </div>
 }
 
 function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => void; back: { href: string; label: string } }) {
@@ -106,10 +122,9 @@ export function OpeningsPuzzleVariation({ variationKey, onSessionFailure }: {
   variationKey: string
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const request = useCallback((signal: AbortSignal) => loadOpeningsPuzzleVariation(variationKey, signal), [variationKey])
-  const { state, reload } = useLoad<OpeningsPuzzleVariationDetail>(request, onSessionFailure)
+  const { state, reload } = useVariationDetail(variationKey, onSessionFailure)
   const back = { href: OPENINGS_PUZZLES, label: 'Back to Openings Puzzles' }
-  if (state.kind === 'loading') return <p role="status">Loading the variation…</p>
+  if (state.kind === 'loading') return <Loading text="Loading the variation…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The variation" onRetry={reload} back={back} />
   const detail = state.data
   return <div className={styles.page}>
@@ -118,7 +133,7 @@ export function OpeningsPuzzleVariation({ variationKey, onSessionFailure }: {
       <div className={styles.variationText}>
         <p className={puzzleStyles.eyebrow}>{detail.opening.name} · you play {detail.opening.side}</p>
         <h2 id="openings-puzzle-variation">{detail.variation.name}</h2>
-        <p className={styles.line}>{detail.startingLine.length === 0 ? 'Starting position' : numberedLine(detail.startingLine)}</p>
+        <p className={styles.line}>{lineText(detail)}</p>
         <p className={styles.percent}>{detail.variation.percentDone}% done</p>
       </div>
       <div className={styles.smallBoard}>
@@ -153,6 +168,7 @@ function PackageCard({ detail, entry, onRestarted, onSessionFailure }: {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const restartRef = useRef<HTMLButtonElement>(null)
   const playRef = useRef<HTMLAnchorElement>(null)
@@ -181,6 +197,8 @@ function PackageCard({ detail, entry, onRestarted, onSessionFailure }: {
       await restartOpeningsPuzzlePackage(detail.variation.key, entry.phase)
       restarted.current = true
       setConfirming(false)
+      // The confirmation is gone; focus waits on the package's heading until Start comes back.
+      headingRef.current?.focus()
       onRestarted()
     } catch (requestError) {
       reportSessionFailure(requestError, onSessionFailure)
@@ -193,7 +211,7 @@ function PackageCard({ detail, entry, onRestarted, onSessionFailure }: {
 
   return <section className={puzzleStyles.module} aria-labelledby={`${id}-title`}>
     <p className={puzzleStyles.eyebrow}>Rated {rangeText(detail.low, detail.high)} · easiest first</p>
-    <h3 id={`${id}-title`}>{label} <span className={puzzleStyles.count}>{formatCount(entry.puzzles)}</span></h3>
+    <h3 ref={headingRef} id={`${id}-title`} tabIndex={-1}>{label} <span className={puzzleStyles.count}>{formatCount(entry.puzzles)}</span></h3>
     {entry.puzzles === 0 ? (
       <p className={puzzleStyles.muted}>No {label.toLowerCase()} puzzles in this variation in this rating range.</p>
     ) : <>
@@ -241,11 +259,10 @@ export function OpeningsPuzzlePlayer({ variationKey, phase, onSessionFailure }: 
   phase: OpeningsPuzzlePhase
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const request = useCallback((signal: AbortSignal) => loadOpeningsPuzzleVariation(variationKey, signal), [variationKey])
-  const { state, reload } = useLoad<OpeningsPuzzleVariationDetail>(request, onSessionFailure)
+  const { state, reload } = useVariationDetail(variationKey, onSessionFailure)
   const variationHref = openingsPuzzlesHref(variationKey)
   const back = { href: variationHref, label: 'Back to the variation' }
-  if (state.kind === 'loading') return <p role="status">Loading the puzzles…</p>
+  if (state.kind === 'loading') return <Loading text="Loading the puzzles…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The puzzles" onRetry={reload} back={back} />
   const detail = state.data
   const label = PHASE_LABELS[phase]
@@ -286,6 +303,7 @@ export function OpeningsPuzzlePlayer({ variationKey, phase, onSessionFailure }: 
     hint: requestPuzzleHint,
     reveal: revealPuzzle,
     completionExtra: (completion) => <>
+      <PackageProgress variationKey={variationKey} phase={phase} onSessionFailure={onSessionFailure} />
       <p className={puzzleStyles.muted}>The board stays open: keep moving pieces to explore. These moves are not checked or saved.</p>
       <div className={puzzleStyles.actions}>
         <a className={puzzleStyles.backLink} href={variationHref}>Back to the variation</a>
@@ -297,8 +315,26 @@ export function OpeningsPuzzlePlayer({ variationKey, phase, onSessionFailure }: 
     aside: <section className={styles.reference} aria-labelledby="variation-starting-position">
       <h3 id="variation-starting-position">Variation starting position</h3>
       <StartingBoard detail={detail} />
-      <p className={styles.line}>{detail.startingLine.length === 0 ? 'Starting position' : numberedLine(detail.startingLine)}</p>
+      <p className={styles.line}>{lineText(detail)}</p>
     </section>,
   }
   return <PuzzlePlayer source={player} onSessionFailure={onSessionFailure} />
+}
+
+/**
+ * The package's progress after a finished puzzle, read again from the server, so the percentage
+ * moves as soon as the puzzle counts as done.
+ */
+function PackageProgress({ variationKey, phase, onSessionFailure }: {
+  variationKey: string
+  phase: OpeningsPuzzlePhase
+  onSessionFailure: (failure: SessionFailure) => void
+}) {
+  const { state } = useVariationDetail(variationKey, onSessionFailure)
+  if (state.kind !== 'ready') return null
+  const entry = state.data.variation.packages.find((candidate) => candidate.phase === phase)
+  if (entry === undefined) return null
+  return <p className={styles.percent} role="status">
+    {PHASE_LABELS[phase]} puzzles: {entry.percentDone}% done ({formatCount(entry.done)} of {formatCount(entry.puzzles)})
+  </p>
 }

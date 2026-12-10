@@ -172,8 +172,9 @@ describe('Openings Puzzles', () => {
 
   it('plays a package to its end with the starting position beside the board', async () => {
     let served = 0
+    let solved = 0
     const requests = stub((url) => {
-      if (url === `${BASE}/variations/${ADVANCE}`) return response(detail([125, 0, 0], [524, 13, 4]))
+      if (url === `${BASE}/variations/${ADVANCE}`) return response(detail([125, solved, 0], [524, 13, 4]))
       if (url === `${BASE}/variations/${ADVANCE}/opening/attempts`) {
         served++
         return served === 1
@@ -186,6 +187,7 @@ describe('Openings Puzzles', () => {
           : response({ error: 'ladder_complete' }, 409)
       }
       if (url === '/api/training/puzzles/attempts/7/reveal') {
+        solved = 1
         return response({ remainingMoves: ['f3f2'], completion: { previousList: null, list: 'hard_to_solve',
           successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 11_000,
           gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['opening'] } })
@@ -208,10 +210,41 @@ describe('Openings Puzzles', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
     expect(await screen.findByRole('link', { name: 'Open the source game on Lichess' })).toBeInTheDocument()
+    // The finished puzzle counts at once: the package's percentage is read again.
+    expect(await screen.findByText('Opening puzzles: 0% done (1 of 125)')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Back to the variation/ }).length).toBeGreaterThan(1)
     fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }))
     await waitFor(() => expect(screen.getByText(/Every opening puzzle of this variation is done/)).toBeInTheDocument())
     expect(requests.filter((request) => request.endsWith('/opening/attempts'))).toHaveLength(2)
+  })
+
+  it.each([
+    ['variation', null, 'The variation could not be loaded.', 'Caro-Kann Defense: Advance Variation'],
+    ['package', 'opening', 'The puzzles could not be loaded.', 'Variation starting position'],
+  ] as const)('shows a failed %s load with Try again and the way back', async (_kind, phase, message, loaded) => {
+    let calls = 0
+    stub((url) => {
+      if (url === `${BASE}/variations/${ADVANCE}`) {
+        calls++
+        return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(detail([125, 0, 0], [524, 13, 4]))
+      }
+      if (url === `${BASE}/variations/${ADVANCE}/opening/attempts`) {
+        return response({
+          attempt: { attemptId: 7, puzzleId: 42, externalId: 'lDWH9', positionFen: PUZZLE_FEN, setupMove: 'g3f3',
+            rating: 1650, ownerMoves: 1, fastSolveLimitMillis: 11_000, currentList: null },
+          position: 1,
+          progress: pack('opening', 125, 0, 0),
+        }, 201)
+      }
+      return undefined
+    })
+    show({ kind: 'openings', variation: ADVANCE, phase })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('link', { name: phase === null ? 'Back to Openings Puzzles' : 'Back to the variation' }))
+      .toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole(phase === null ? 'heading' : 'region', { name: loaded })).toBeInTheDocument()
   })
 
   it('asks for the Lichess connection while disconnected and reports a lost session', async () => {

@@ -217,6 +217,13 @@ export function App() {
     [],
   )
 
+  // The routes already read a retired address as its replacement; this rewrites the address shown.
+  useEffect(() => {
+    followRedirect()
+    window.addEventListener('hashchange', followRedirect)
+    return () => window.removeEventListener('hashchange', followRedirect)
+  }, [])
+
   useEffect(() => {
     const updateRoute = () => {
       setRoute(currentRoute())
@@ -728,15 +735,13 @@ function readCallbackNotice(): CallbackNotice | null {
   return result === 'cancelled' || result === 'invalid' || result === 'unavailable' ? result : null
 }
 
-/** Replaces a retired address, such as Puzzle Loop's, with the page that replaced it. */
+/** Shows the replacement's address in place of a retired one, such as Puzzle Loop's. */
 function followRedirect() {
   const target = trainingRedirect(window.location.hash)
   if (target !== null) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${target}`)
 }
 
-/** The navigation item of the current address; it is read first, so it follows a retired address. */
 function currentRoute() {
-  followRedirect()
   const hash = window.location.hash || '#/dashboard'
   if (currentReviewGame() !== null || gameListRoute(hash) !== null || hash === SAVED_PLAYTHROUGHS) {
     return navigation.find((item) => item.href === '#/games') ?? navigation[0]

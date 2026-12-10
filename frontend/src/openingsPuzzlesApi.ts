@@ -1,4 +1,5 @@
-import { isFen, isOneOf, isRecord, isText, isUci } from './jsonChecks'
+import type { BoardOrientation } from './ChessBoard'
+import { isCount as isWholeNumber, isFen, isOneOf, isRecord, isText, isUci } from './jsonChecks'
 import { parseAttempt, PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 
 /**
@@ -9,7 +10,8 @@ import { parseAttempt, PuzzleRequestError, read, send, type PuzzleAttempt } from
 
 export type OpeningsPuzzlePhase = 'opening' | 'middlegame'
 export const OPENINGS_PUZZLE_PHASES: readonly OpeningsPuzzlePhase[] = ['opening', 'middlegame']
-export type Side = 'white' | 'black'
+/** The side the owner plays in an opening, which is the side to move in its puzzles. */
+export type Side = BoardOrientation
 
 export type OpeningsPuzzlePackage = {
   phase: OpeningsPuzzlePhase
@@ -151,7 +153,7 @@ function parsePackage(value: unknown): OpeningsPuzzlePackage {
 }
 
 function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT
+  return isWholeNumber(value) && value <= MAX_COUNT
 }
 
 function isPercent(value: unknown): value is number {

@@ -24,13 +24,22 @@ export function trainingRedirect(hash: string): string | null {
   return hash === PUZZLE_LOOP ? OPENINGS_PUZZLES : null
 }
 
-/** The Thinking Practice route for a hash, or null when the hash is not one. */
-export function thinkingRoute(hash: string): ThinkingRoute | null {
+/** Text matched literally inside a regular expression. */
+function literal(text: string) {
+  return text.replace(/[.*+?^$()|[\]{}\\/]/g, '\\$&')
+}
+
+/** A variation's page or one of its packages, below the Openings Puzzles page. */
+const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})(?:/(opening|middlegame))?$`)
+
+/** The Thinking Practice route for a hash, or null when the hash is not one. A retired address reads as its replacement. */
+export function thinkingRoute(address: string): ThinkingRoute | null {
+  const hash = trainingRedirect(address) ?? address
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
-  if (hash === OPENINGS_PUZZLES || hash === PUZZLE_LOOP) return { kind: 'openings', variation: null, phase: null }
+  if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
-  const openings = /^#\/training\/openings-puzzles\/([^/]{1,400})(?:\/(opening|middlegame))?$/.exec(hash)
+  const openings = OPENINGS_PUZZLE_PAGE.exec(hash)
   if (openings !== null) {
     let variation: string
     try {

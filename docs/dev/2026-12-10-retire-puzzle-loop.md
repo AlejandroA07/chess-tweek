@@ -15,6 +15,16 @@ Scope and owner decision 8: `docs/planning/14-openings-puzzles.md`. Openings Puz
   - `training_loop_collection`
   - `training_loop_game_position`
 
+## Review fixes (before the pull request)
+
+- **A schema check:** the database foundation test now asserts that no `training_loop_*` table remains after V41.
+- **Leftover frontend pieces removed:**
+  - the unused catalog loader (`loadCatalog` and its types);
+  - the routine prompts, move choice, and help-level storage in `thinkingPracticeParts.tsx`, which only Puzzle Loop used;
+  - the "What you are practising" and source styles in `ThinkingPractice.module.css`.
+- **Comments:** stale ones naming Puzzle Loop are corrected.
+- **For later:** the catalog endpoint `GET /api/training/thinking-practice` has no interface user now. It is added to the old Guided Reasoning backend cleanup listed in the delivery plan.
+
 ## What stays
 
 - **`gamereview.AnalyzedGames`**, which the collection used, belongs to Game Review and has its own tests.
@@ -38,5 +48,5 @@ The copy was then deleted.
 
 ## Verification
 
-- `node scripts/verify.mjs` passes: 709 backend tests (732 before, less the 23 Puzzle Loop tests) and 346 frontend tests.
-- `DatabaseFoundationTest` expects schema version 41.
+- `node scripts/verify.mjs` passes: 709 backend tests (732 before, less the 23 Puzzle Loop tests) and 348 frontend tests.
+- `DatabaseFoundationTest` expects schema version 41 and no `training_loop_*` table.

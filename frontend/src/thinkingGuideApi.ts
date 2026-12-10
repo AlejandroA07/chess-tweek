@@ -17,7 +17,8 @@ export const KEEPING_CARDS: readonly KeepingCard[] = ['opening-readiness', 'acti
 export type GuideFailure = 'not_connected' | 'session_unavailable' | 'line_not_found' | 'not_ended' | 'too_many' | 'unavailable'
 export type GuideRequestError = TrainingRequestError<GuideFailure>
 
-export type KeptMove = { uci: string; san: string }
+/** A kept move and the position after it, so a later card can tell a repetition. */
+export type KeptMove = { uci: string; san: string; fen: string }
 export type KeptLine = {
   id: number
   card: KeepingCard
@@ -104,8 +105,8 @@ function parseLine(value: unknown): KeptLine {
     card: value.card,
     side: value.side,
     moves: value.moves.map((move) => {
-      if (!isRecord(move) || !isUci(move.uci) || !isText(move.san, 10)) throw unavailable()
-      return { uci: move.uci, san: move.san }
+      if (!isRecord(move) || !isUci(move.uci) || !isText(move.san, 10) || !isFen(move.fen)) throw unavailable()
+      return { uci: move.uci, san: move.san, fen: move.fen }
     }),
     cardStartPly: value.cardStartPly,
     fen: value.fen,

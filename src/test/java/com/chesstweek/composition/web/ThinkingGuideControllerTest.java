@@ -33,9 +33,11 @@ class ThinkingGuideControllerTest {
             LichessSessionAuthorization.connected("owner-id", "ChessOwner", "liu_token");
     private static final ExplorerPosition END = ExplorerPosition
             .parse("rnbqk2r/ppppppbp/5np1/8/8/5NP1/PPPPPPBP/RNBQ1RK1 b kq - 3 4").orElseThrow();
+    private static final ExplorerPosition NF3 = ExplorerPosition
+            .parse("rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1").orElseThrow();
     private static final ThinkingGuideLines.KeptLine LINE = new ThinkingGuideLines.KeptLine(
             7, ThinkingGuideLines.Card.OPENING_READINESS, ThinkingGuideLines.Side.WHITE,
-            List.of(new ThinkingGuideLines.Move("g1f3", "Nf3"), new ThinkingGuideLines.Move("e1g1", "O-O")),
+            List.of(new ThinkingGuideLines.Move("g1f3", "Nf3", NF3), new ThinkingGuideLines.Move("e1g1", "O-O", END)),
             0, END, Instant.parse("2026-12-10T10:00:00Z"));
 
     @Test
@@ -49,6 +51,7 @@ class ThinkingGuideControllerTest {
                 .andExpect(jsonPath("$.lines[0].card").value("opening-readiness"))
                 .andExpect(jsonPath("$.lines[0].side").value("white"))
                 .andExpect(jsonPath("$.lines[0].moves[1].san").value("O-O"))
+                .andExpect(jsonPath("$.lines[0].moves[0].fen").value(NF3.fen()))
                 .andExpect(jsonPath("$.lines[0].fen").value(END.fen()));
         mvc.perform(get("/api/training/thinking-guide/counts").cookie(SESSION))
                 .andExpect(status().isOk())

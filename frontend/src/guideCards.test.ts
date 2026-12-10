@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CASTLE_WITHIN_MOVES, cardLineEnd, endsCardLine, endsOpeningReadiness, isCastling, nextCard, openingReadinessEnd, previousCard } from './guideCards'
+import { CASTLE_WITHIN_MOVES, cardLineEnd, drawByRule, insufficientMaterial, endsCardLine, endsOpeningReadiness, isCastling, nextCard, openingReadinessEnd, previousCard } from './guideCards'
 import { createTree, type PlaythroughNode, type PlaythroughTree } from './playthroughTree'
 
 /** A line of alternating owner and Stockfish moves from the start, the owner moving first. */
@@ -47,11 +47,34 @@ describe('Opening Readiness end', () => {
     // Castling ends only Opening Readiness.
     const { tree: castled, last: castle } = line(['Nf3', 'd5', 'O-O'])
     expect(cardLineEnd('active-middlegame', castled, castle)).toBeNull()
-    expect(cardLineEnd('conversion-and-endgame', fifth, last)).toBeNull()
     expect(endsCardLine('active-middlegame', 'O-O', 0)).toBe(false)
     expect(endsCardLine('active-middlegame', 'e4', 4)).toBe(true)
     expect(endsCardLine('calculation-and-plans', 'e4', 8)).toBe(false)
     expect(endsCardLine('calculation-and-plans', 'e4', 9)).toBe(true)
+  })
+
+  it('ends Conversion and Endgame only on a draw by the rules', () => {
+    const rook = '8/8/4k3/8/8/8/8/R3K3 w - - 0 60'
+    expect(drawByRule([rook])).toBeNull()
+    // Too little material: kings alone, one minor piece, or bishops all on one colour.
+    expect(insufficientMaterial('8/8/4k3/8/8/8/8/4K3 w - - 0 60')).toBe(true)
+    expect(insufficientMaterial('8/8/4k3/8/8/8/8/2B1K3 w - - 0 60')).toBe(true)
+    expect(insufficientMaterial('8/8/4k3/8/8/8/8/1N2K3 b - - 0 60')).toBe(true)
+    // b8 and c1 are both dark squares; c8 is light.
+    expect(insufficientMaterial('1b6/8/4k3/8/8/8/8/2B1K3 w - - 0 60')).toBe(true)
+    expect(insufficientMaterial('2b5/8/4k3/8/8/8/8/2B1K3 w - - 0 60')).toBe(false)
+    expect(insufficientMaterial('8/8/4k3/8/8/8/8/1NN1K3 w - - 0 60')).toBe(false)
+    expect(insufficientMaterial('8/8/4k3/8/8/8/4P3/4K3 w - - 0 60')).toBe(false)
+    expect(drawByRule(['8/8/4k3/8/8/8/8/4K3 w - - 0 60'])).toBe('insufficient_material')
+    // 50 moves each: the halfmove clock reaches 100.
+    expect(drawByRule(['8/8/4k3/8/8/8/8/R3K3 w - - 99 80'])).toBeNull()
+    expect(drawByRule(['8/8/4k3/8/8/8/8/R3K3 w - - 100 80'])).toBe('fifty_moves')
+    // The same position a third time, whatever the move counters say.
+    const away = '8/8/3k4/8/8/8/8/R3K3 b - - 1 60'
+    expect(drawByRule([rook, away, rook.replace(' 0 60', ' 4 62')])).toBeNull()
+    expect(drawByRule([rook, away, rook.replace(' 0 60', ' 4 62'), away, rook.replace(' 0 60', ' 8 64')])).toBe('repetition')
+    // The other side to move is another position.
+    expect(drawByRule([rook, rook.replace(' w ', ' b '), rook])).toBeNull()
   })
 
   it('orders the cards so each continues the one before', () => {

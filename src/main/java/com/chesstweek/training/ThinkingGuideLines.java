@@ -24,6 +24,7 @@ public interface ThinkingGuideLines {
     int ACTIVE_MIDDLEGAME_MOVES = 5;
     /** The owner moves of Calculation, Attack and Defense, and Plans. */
     int CALCULATION_AND_PLANS_MOVES = 10;
+    // Conversion and Endgame, the last card, is played out on the page and keeps no lines.
 
     /** The cards a line can be kept from, by their page keys. The last card keeps no lines. */
     enum Card {
@@ -93,11 +94,13 @@ public interface ThinkingGuideLines {
         }
     }
 
-    record Move(String uci, String san) {
+    /** One move of a kept line and the position after it, so a later card can tell a repetition. */
+    record Move(String uci, String san, ExplorerPosition position) {
 
         public Move {
             Objects.requireNonNull(uci);
             Objects.requireNonNull(san);
+            Objects.requireNonNull(position);
         }
     }
 

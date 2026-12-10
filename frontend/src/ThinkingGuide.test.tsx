@@ -20,11 +20,19 @@ const C6 = { uci: 'c7c6', san: 'c6', fen: 'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PP
 
 const KEPT = {
   id: 7, card: 'opening-readiness', side: 'white', cardStartPly: 0, fen: CASTLE.fen, keptAt: '2026-12-10T10:00:00Z',
-  moves: [NF3, NF6, G3, G6, BG2, BG7, CASTLE].map(({ uci, san }) => ({ uci, san })),
+  moves: [NF3, NF6, G3, G6, BG2, BG7, CASTLE],
+}
+/** A kept card 3 line ending where White's bishop can take Black's last knight. */
+const ENDGAME = '8/8/4k3/8/8/3n4/2B5/4K3 w - - 0 60'
+const BXD3 = { uci: 'c2d3', san: 'Bxd3', fen: '8/8/4k3/8/8/3B4/8/4K3 b - - 0 60' }
+const KE5 = { uci: 'e6e5', san: 'Ke5', fen: '8/8/8/4k3/8/3B4/8/4K3 w - - 1 61' }
+const KEPT_CALCULATION = {
+  id: 9, card: 'calculation-and-plans', side: 'white', cardStartPly: 0, fen: ENDGAME, keptAt: '2026-12-10T11:00:00Z',
+  moves: [{ uci: 'e2e4', san: 'e4', fen: ENDGAME }],
 }
 
 const FEN_BEFORE: Record<string, string> = {
-  g1f3: START_FEN, g2g3: NF6.fen, f1g2: G6.fen, e1g1: BG7.fen, d2d4: START_FEN, c7c6: E4.fen,
+  g1f3: START_FEN, g2g3: NF6.fen, f1g2: G6.fen, e1g1: BG7.fen, d2d4: START_FEN, c7c6: E4.fen, c2d3: ENDGAME,
 }
 
 function review(move: Step, best: Step, extra: Record<string, unknown> = {}) {
@@ -105,7 +113,7 @@ describe('Thinking Guide', () => {
     expect(await within(cards[0]).findByText('2 lines kept')).toBeInTheDocument()
     expect(within(cards[1]).getByText('2 lines to continue · 1 kept')).toBeInTheDocument()
     expect(within(cards[2]).getByText('1 line to continue · 0 kept')).toBeInTheDocument()
-    expect(within(cards[3]).getByText('Not playable yet')).toBeInTheDocument()
+    expect(within(cards[3]).getByText('Keep a line from Calculation, Attack and Defense, and Plans to start')).toBeInTheDocument()
     expect(requests).toEqual([{ url: '/api/training/thinking-guide/counts' }])
   })
 
@@ -261,13 +269,19 @@ describe('Thinking Guide', () => {
     expect(within(questions).getByText('After one last look, can I play it without hesitating?')).toBeInTheDocument()
   })
 
-  it('says the last card cannot be played yet, with its guidance and the questions', () => {
+  it('plays Conversion and Endgame out until a draw by the rules, with nothing to keep', async () => {
+    const requests = stub({ lines: { lines: [KEPT_CALCULATION] }, c2d3: played(BXD3, KE5) })
     renderCard(GUIDE_CARDS[3])
     expect(screen.getByRole('heading', { level: 2, name: 'Conversion and Endgame' })).toBeInTheDocument()
-    expect(screen.getByText(/This card is not playable yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Play Opening Readiness' }))
-      .toHaveAttribute('href', '#/training/thinking-guide/opening-readiness')
     expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue this line' }))
+    playMove('c2', 'd3')
+
+    expect(await screen.findByText(/Draw: neither side has enough pieces left to checkmate/)).toBeInTheDocument()
+    expect(screen.queryByText(/Stockfish answered/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Keep for/ })).not.toBeInTheDocument()
+    expect(requests[0]).toEqual({ url: '/api/training/thinking-guide/lines?card=calculation-and-plans' })
+    expect(screen.getByRole('heading', { name: 'Moves' })).toBeInTheDocument()
   })
 
   it('asks for the Lichess connection before a game, because Stockfish judges through it', () => {

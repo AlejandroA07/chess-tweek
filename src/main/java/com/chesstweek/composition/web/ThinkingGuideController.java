@@ -123,7 +123,7 @@ public final class ThinkingGuideController {
 
     public record KeepRequest(String card, String side, Long from, List<String> moves) {}
 
-    public record MoveBody(String uci, String san) {}
+    public record MoveBody(String uci, String san, String fen) {}
 
     public record LineBody(
             long id, String card, String side, List<MoveBody> moves, int cardStartPly, String fen, Instant keptAt) {
@@ -133,7 +133,7 @@ public final class ThinkingGuideController {
                     line.id(),
                     line.card().key(),
                     line.side().name().toLowerCase(Locale.ROOT),
-                    line.moves().stream().map(move -> new MoveBody(move.uci(), move.san())).toList(),
+                    line.moves().stream().map(move -> new MoveBody(move.uci(), move.san(), move.position().fen())).toList(),
                     line.cardStartPly(),
                     line.end().fen(),
                     line.keptAt());

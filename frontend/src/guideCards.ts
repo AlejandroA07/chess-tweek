@@ -24,8 +24,6 @@ export type GuideCard = {
    * from the research in docs/gm-igor-system.md, in original words.
    */
   guidance: GuidancePart[]
-  /** Whether the card can be played yet; Conversion and Endgame comes in Part 3. */
-  playable: boolean
 }
 
 export const GUIDE_CARDS: GuideCard[] = [
@@ -44,7 +42,6 @@ export const GUIDE_CARDS: GuideCard[] = [
         'The line ends when you castle. After 10 moves without castling, it ends with your king still in the centre.',
       ],
     }],
-    playable: true,
   },
   {
     key: 'active-middlegame',
@@ -61,7 +58,6 @@ export const GUIDE_CARDS: GuideCard[] = [
         'Ask what your opponent wants to do next, and stop it before it starts.',
       ],
     }],
-    playable: true,
   },
   {
     key: 'calculation-and-plans',
@@ -93,7 +89,6 @@ export const GUIDE_CARDS: GuideCard[] = [
         ],
       },
     ],
-    playable: true,
   },
   {
     key: 'conversion-and-endgame',
@@ -118,7 +113,6 @@ export const GUIDE_CARDS: GuideCard[] = [
         ],
       },
     ],
-    playable: false,
   },
 ]
 
@@ -140,19 +134,36 @@ export type LineEnd =
   | { kind: 'castled'; moveNumber: number }
   | { kind: 'not_castled' }
   | { kind: 'moves_done'; moves: number }
+  | { kind: 'draw'; rule: DrawRule }
   | null
 
-/** Whether {@code card}'s line ended at {@code node}; the tree's root is where the card starts. */
-export function cardLineEnd(card: GuideCardKey, tree: PlaythroughTree, node: PlaythroughNode): LineEnd {
+/** The draws by the rules that end Conversion and Endgame (decision 13); checkmate and stalemate come from the server. */
+export type DrawRule = 'repetition' | 'fifty_moves' | 'insufficient_material'
+
+/**
+ * Whether {@code card}'s line ended at {@code node}; the tree's root is where the card starts.
+ * {@code before} holds the positions of the game before the root, for a repetition.
+ */
+export function cardLineEnd(
+  card: GuideCardKey, tree: PlaythroughTree, node: PlaythroughNode, before: readonly string[] = [],
+): LineEnd {
   if (card === 'opening-readiness') return openingReadinessEnd(tree, node)
+  if (card === 'conversion-and-endgame') {
+    const rule = drawByRule([...before, ...positionsTo(tree, node)])
+    return rule === null ? null : { kind: 'draw', rule }
+  }
   const limit = CARD_MOVES[card]
   if (limit === undefined) return null
   return ownerMovesTo(tree, node) >= limit ? { kind: 'moves_done', moves: limit } : null
 }
 
-/** Whether the owner's move {@code san}, after {@code ownerMovesBefore} of theirs in the card, ends its line. */
-export function endsCardLine(card: GuideCardKey, san: string, ownerMovesBefore: number) {
+/**
+ * Whether the owner's move {@code san}, after {@code ownerMovesBefore} of theirs in the card, ends its
+ * line. {@code positions} is the game up to and including the position after the move.
+ */
+export function endsCardLine(card: GuideCardKey, san: string, ownerMovesBefore: number, positions: readonly string[] = []) {
   if (card === 'opening-readiness') return endsOpeningReadiness(san, ownerMovesBefore)
+  if (card === 'conversion-and-endgame') return drawByRule(positions) !== null
   const limit = CARD_MOVES[card]
   return limit !== undefined && ownerMovesBefore + 1 >= limit
 }
@@ -200,4 +211,57 @@ export function ownerMovesTo(tree: PlaythroughTree, node: PlaythroughNode) {
     if (item.by === 'owner') count++
   }
   return count
+}
+
+/** The positions from the tree's root to {@code node}, root first. */
+export function positionsTo(tree: PlaythroughTree, node: PlaythroughNode): string[] {
+  const positions: string[] = []
+  for (let item: PlaythroughNode | null = node; item !== null; item = item.parent === null ? null : tree.nodes[item.parent]) {
+    positions.unshift(item.fen)
+  }
+  return positions
+}
+
+/**
+ * The draw by the rules at the last of {@code positions}, the game so far as FENs: the same position
+ * a third time (pieces, side to move, castling, and en passant square alike), 100 plies without a
+ * capture or pawn move (the FEN's halfmove clock), or too little material for either side to mate.
+ */
+export function drawByRule(positions: readonly string[]): DrawRule | null {
+  const last = positions.at(-1)
+  if (last === undefined) return null
+  if (insufficientMaterial(last)) return 'insufficient_material'
+  if (Number(last.split(' ')[4]) >= 100) return 'fifty_moves'
+  const key = repetitionKey(last)
+  return positions.filter((fen) => repetitionKey(fen) === key).length >= 3 ? 'repetition' : null
+}
+
+function repetitionKey(fen: string) {
+  return fen.split(' ').slice(0, 4).join(' ')
+}
+
+/**
+ * Whether neither side can mate: kings alone, a king and one knight or bishop against a king, or
+ * kings with bishops only, all on squares of one colour.
+ */
+export function insufficientMaterial(fen: string) {
+  const ranks = fen.split(' ')[0].split('/')
+  const bishops: number[] = []
+  let knights = 0
+  for (let rank = 0; rank < ranks.length; rank++) {
+    let file = 0
+    for (const symbol of ranks[rank]) {
+      if (/[1-8]/.test(symbol)) {
+        file += Number(symbol)
+        continue
+      }
+      const piece = symbol.toLowerCase()
+      if (piece === 'p' || piece === 'r' || piece === 'q') return false
+      if (piece === 'n') knights++
+      if (piece === 'b') bishops.push((rank + file) % 2)
+      file++
+    }
+  }
+  if (knights + bishops.length <= 1) return true
+  return knights === 0 && bishops.every((colour) => colour === bishops[0])
 }

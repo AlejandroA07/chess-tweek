@@ -4,7 +4,7 @@ import { AdminAutomaticAnalysis, AUTOMATIC_POLL_MS } from './AdminAutomaticAnaly
 import { parseAutomaticStatus } from './automaticAnalysis'
 
 const OFF = {
-  state: 'off', eligible: 340, analyzed: 12, skipped: 0, currentSource: null, currentGameId: null,
+  state: 'off', eligible: 340, analyzed: 12, skipped: 0, currentGameId: null,
   pass: null, judged: 0, total: 0, waitReason: null, resumesAt: null, problem: null,
 }
 
@@ -40,7 +40,7 @@ describe('AdminAutomaticAnalysis', () => {
     const fetchMock = stubFetch(
       ok(OFF),
       ok({ ...OFF, state: 'waiting', waitReason: 'rest', resumesAt: '2026-12-11T10:01:00Z' }),
-      ok({ ...OFF, state: 'analyzing', currentSource: 'chesscom', currentGameId: '123456789', pass: 'quick', judged: 24, total: 41 }),
+      ok({ ...OFF, state: 'analyzing', currentGameId: '123456789', pass: 'quick', judged: 24, total: 41 }),
       ok({ ...OFF, analyzed: 13 }),
     )
     render(<AdminAutomaticAnalysis onSessionFailure={vi.fn()} />)

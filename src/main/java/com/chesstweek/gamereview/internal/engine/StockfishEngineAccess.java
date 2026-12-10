@@ -19,8 +19,8 @@ import com.chesstweek.gamereview.EngineStatus;
  * completes the bounded UCI handshake, runs the task, and always stops the process.
  *
  * <p>Background work gives way to the owner: when an owner operation finds the engine held by
- * background work, it asks that work to yield and waits up to {@link #YIELD_WAIT} for the
- * engine. Background work only ever takes a free engine. The time of the last owner operation
+ * background work, it asks that work to yield, tells the engine to end its current search,
+ * and waits up to {@link #YIELD_WAIT} for the engine. Background work only ever takes a free engine. The time of the last owner operation
  * is kept so background work can stay away while the owner is using the engine.
  */
 @Component
@@ -29,7 +29,7 @@ class StockfishEngineAccess {
     private static final Pattern STOCKFISH_NAME =
             Pattern.compile("Stockfish [A-Za-z0-9 ._+-]{1,48}");
     private static final Duration DEFAULT_HANDSHAKE_TIMEOUT = Duration.ofSeconds(5);
-    /** Longer than one background search, which is when a yielding analysis notices. */
+    /** Time for yielding work to end once its current search was told to stop. */
     static final Duration YIELD_WAIT = Duration.ofSeconds(20);
 
     private final StockfishLocator locator;
@@ -37,8 +37,13 @@ class StockfishEngineAccess {
     private final Duration handshakeTimeout;
     private final ReentrantLock engineLock = new ReentrantLock();
     private volatile CheckedEngine lastCheck;
-    /** How to ask the background work holding the engine to yield; null when none holds it. */
+    /**
+     * How to ask background work to yield: published before it takes the engine, so an owner
+     * operation never misses it, and cleared when it gives the engine back; null otherwise.
+     */
     private volatile Runnable backgroundYield;
+    /** The engine background work is using, so its search can be stopped; null otherwise. */
+    private volatile UciConnection backgroundConnection;
     private volatile Instant lastOwnerUse;
 
     @Autowired
@@ -103,15 +108,17 @@ class StockfishEngineAccess {
         if (!location.usable()) {
             return run(location, task, true);
         }
+        backgroundYield = yield;
         if (!engineLock.tryLock()) {
+            backgroundYield = null;
             return Outcome.unavailable(new EngineStatus(
                     EngineStatus.State.BUSY, display(location.displayed()), null));
         }
-        backgroundYield = yield;
         try {
             return run(location, task, true);
         } finally {
             backgroundYield = null;
+            backgroundConnection = null;
             engineLock.unlock();
         }
     }
@@ -130,6 +137,14 @@ class StockfishEngineAccess {
             return false;
         }
         yield.run();
+        UciConnection searching = backgroundConnection;
+        if (searching != null) {
+            try {
+                searching.send("stop");
+            } catch (UciConnection.UciException exception) {
+                // The engine is already closing; waiting for the lock is enough.
+            }
+        }
         try {
             return engineLock.tryLock(YIELD_WAIT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
@@ -155,6 +170,9 @@ class StockfishEngineAccess {
                     new EngineStatus(EngineStatus.State.NOT_EXECUTABLE, displayed, null)));
         }
         try (var connection = new UciConnection(process)) {
+            if (background) {
+                backgroundConnection = connection;
+            }
             String name = handshake(connection);
             if (name == null) {
                 return remember(location, Outcome.unavailable(new EngineStatus(

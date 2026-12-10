@@ -60,6 +60,38 @@ class StockfishEngineAccessTest {
     }
 
     @Test
+    void yieldingStopsTheBackgroundSearchAtOnce(@TempDir Path directory) throws Exception {
+        var background = new AtomicReference<FakeEngineProcess>();
+        EngineProcessLauncher launcher = new EngineProcessLauncher() {
+            @Override
+            public EngineProcess launch(Path executable) {
+                return FakeEngineProcess.stockfish("Stockfish 19");
+            }
+
+            @Override
+            public EngineProcess launchInBackground(Path executable) {
+                background.set(FakeEngineProcess.stockfish("Stockfish 19"));
+                return background.get();
+            }
+        };
+        var access = new StockfishEngineAccess(
+                StockfishHealthServiceTest.locator(directory), launcher, Duration.ofMillis(300));
+        var holding = new CountDownLatch(1);
+        var yielded = new CountDownLatch(1);
+
+        Thread worker = Thread.ofVirtual().start(() ->
+                access.withReadyEngineInBackground(yielded::countDown, (connection, name) -> {
+                    holding.countDown();
+                    return await(yielded);
+                }));
+        assertThat(holding.await(5, TimeUnit.SECONDS)).isTrue();
+        access.withReadyEngine((connection, name) -> "owner");
+        worker.join(Duration.ofSeconds(5));
+
+        assertThat(background.get().received()).contains("stop");
+    }
+
+    @Test
     void backgroundWorkNeverTakesAnEngineInUse(@TempDir Path directory) throws Exception {
         var access = access(directory);
         var background = new AtomicReference<EngineStatus.State>();

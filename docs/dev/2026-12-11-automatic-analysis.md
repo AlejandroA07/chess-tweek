@@ -40,7 +40,7 @@ The run's on/off state lives only in memory. No setting is stored, so the run is
 
 ## The owner comes first
 
-- **Engine access.** `StockfishEngineAccess` still runs one engine operation at a time. `withReadyEngineInBackground` takes the engine only when it is free, and registers how to ask the work to yield. When an owner operation (`withReadyEngine`: Guided Game, playthroughs, the repertoire trainer, a health check, a benchmark, an owner-started analysis) finds the engine held by background work, it asks that work to yield. It then waits up to 20 seconds (`YIELD_WAIT`) for the engine. The analysis notices before its next search, which takes a few seconds at most. Any other contention is reported as busy, as before. Owner operations record when they last ran (`lastOwnerUse`), and the runner uses this to stay away.
+- **Engine access.** `StockfishEngineAccess` still runs one engine operation at a time. `withReadyEngineInBackground` takes the engine only when it is free, and registers how to ask the work to yield. When an owner operation (`withReadyEngine`: Guided Game, playthroughs, the repertoire trainer, a health check, a benchmark, an owner-started analysis) finds the engine held by background work, it asks that work to yield and sends the engine `stop`, which ends the search in progress at once (`UciConnection.send` is synchronized for this). It then waits up to 20 seconds (`YIELD_WAIT`) for the engine; the analysis notices before its next search. Background work publishes how to yield before it takes the engine, so an owner operation that arrives at that moment still asks it to yield. Any other contention is reported as busy, as before. Owner operations record when they last ran (`lastOwnerUse`), and the runner uses this to stay away.
 - **Analysis service.** `StockfishGameAnalysisService` keeps the automatic job in its own slot, so the owner's `GET /api/analysis` and Cancel never see it:
   - an automatic job starts only when no other analysis is running;
   - an owner-started analysis does not wait for a running automatic job: it asks the job to yield, and starts at once;
@@ -53,7 +53,7 @@ All three endpoints need the sealed Lichess session. The two POST endpoints also
 
 | Method and path | Result |
 |---|---|
-| `GET /api/analysis/automatic` | The status: `state` (`off`, `analyzing`, `waiting`, `finished`, `halted`), `eligible`, `analyzed`, `skipped`, `currentSource`, `currentGameId`, `pass`, `judged`, `total`, `waitReason` (`rest`, `owner_using_engine`), `resumesAt`, `problem`. |
+| `GET /api/analysis/automatic` | The status: `state` (`off`, `analyzing`, `waiting`, `finished`, `halted`), `eligible`, `analyzed`, `skipped`, `currentGameId`, `pass`, `judged`, `total`, `waitReason` (`rest`, `owner_using_engine`), `resumesAt`, `problem`. |
 | `POST /api/analysis/automatic/start` | Turns the run on and returns the status; `409 automatic_analysis_busy` when another account's run is on. |
 | `POST /api/analysis/automatic/stop` | Turns the run off, canceling a game in progress, and returns the status. |
 
@@ -83,3 +83,13 @@ A database failure while reading the status is a `503 analysis_unavailable`. The
 - `AutomaticAnalysisQueuePersistenceTest` checks, on the real database, that the queue holds only the account's eligible Chess.com games without the owner's moves analyzed, newest first, with the counts and refused inputs.
 - `AutomaticAnalysisControllerTest` covers the API: the status fields, start and stop, the busy conflict, cross-origin and session denials before anything runs, and the safe database error.
 - `AdminAutomaticAnalysis.test.tsx` covers the section: off by default, turning on and off, following a game, no reading once off, the halted and waiting texts, the busy message, a lost session, Retry, and refusing malformed status.
+
+## Review fixes (before the pull request)
+
+A standards review, a spec review, and a security review ran over the branch. The security review found nothing exploitable. These changes followed:
+- **Yield race.** Background work published its yield only after taking the engine, so an owner operation arriving in between was told the engine was busy. It is now published first.
+- **A long search.** A yield was noticed only between searches, so a search on a loaded Mac could outlast the 20-second wait. The engine is now sent `stop`.
+- **Another run's job.** After Turn Off and a quick Turn On, the old loop could cancel the new run's job, because jobs were canceled by account. The loop now only waits for the job it started (same game and start time), stops waiting when its run is stopped, and never cancels; stopping does that. A job it no longer sees is tried again, not skipped.
+- **`currentSource`** was dropped from the status: every automatic game is a Chess.com game.
+
+Left as they are: the session-denial helpers copied from `GameAnalysisController` (the shared `TrainingRequests` helper returns training error codes), and the 3-minute wait after any owner engine use, including an Admin engine test.

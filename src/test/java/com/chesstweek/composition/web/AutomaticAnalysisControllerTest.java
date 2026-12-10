@@ -46,7 +46,6 @@ class AutomaticAnalysisControllerTest {
                 .andExpect(jsonPath("$.eligible").value(340))
                 .andExpect(jsonPath("$.analyzed").value(12))
                 .andExpect(jsonPath("$.skipped").value(1))
-                .andExpect(jsonPath("$.currentSource").value("chesscom"))
                 .andExpect(jsonPath("$.currentGameId").value("123456789"))
                 .andExpect(jsonPath("$.pass").value("deep"))
                 .andExpect(jsonPath("$.judged").value(3))

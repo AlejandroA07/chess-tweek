@@ -154,7 +154,7 @@ class AutomaticAnalysisRunner implements AutomaticAnalysis {
                 switch (started.outcome()) {
                     case STARTED -> {
                         current.analyzing(next);
-                        GameAnalysis.Job job = await(current);
+                        GameAnalysis.Job job = await(current, started.job());
                         if (current.stopRequested) {
                             return;
                         }
@@ -191,10 +191,6 @@ class AutomaticAnalysisRunner implements AutomaticAnalysis {
         } catch (RuntimeException exception) {
             LOG.warn("Automatic analysis stopped", exception);
             current.end(State.HALTED, Problem.STORAGE_FAILED);
-        } finally {
-            if (current.stopRequested) {
-                jobs.cancelAutomatic(current.accountId);
-            }
         }
     }
 
@@ -204,18 +200,26 @@ class AutomaticAnalysisRunner implements AutomaticAnalysis {
         return waiting.stream().filter(game -> !current.skipped.contains(game)).findFirst().orElse(null);
     }
 
-    /** Waits for the running automatic job to finish, canceling it when the run is stopped. */
-    private GameAnalysis.Job await(Run current) throws InterruptedException {
-        while (true) {
+    /**
+     * Waits for the job this run started to finish. A stopped run stops waiting at once: stopping
+     * already asked the job to end, and a later job in the slot belongs to another run.
+     */
+    private GameAnalysis.Job await(Run current, GameAnalysis.Job started) throws InterruptedException {
+        while (!current.stopRequested) {
             GameAnalysis.Job job = jobs.currentAutomatic(current.accountId).orElse(null);
-            if (job == null || job.state() != GameAnalysis.State.RUNNING) {
-                return job == null ? failedJob() : job;
+            if (job == null || !sameJob(job, started)) {
+                return lostJob();
             }
-            if (current.stopRequested) {
-                jobs.cancelAutomatic(current.accountId);
+            if (job.state() != GameAnalysis.State.RUNNING) {
+                return job;
             }
             sleeper.sleep(STEP);
         }
+        return lostJob();
+    }
+
+    private static boolean sameJob(GameAnalysis.Job job, GameAnalysis.Job started) {
+        return job.game().equals(started.game()) && job.startedAt().equals(started.startedAt());
     }
 
     private void pause(Run current, Instant until) throws InterruptedException {
@@ -241,9 +245,10 @@ class AutomaticAnalysisRunner implements AutomaticAnalysis {
         };
     }
 
-    private static GameAnalysis.Job failedJob() {
-        return new GameAnalysis.Job(null, GameAnalysis.Perspective.MY_MOVES, GameAnalysis.State.FAILED,
-                GameAnalysis.Pass.STARTING, 0, 0, GameAnalysis.Failure.ENGINE_FAILED, null, null, null);
+    /** Stands for a job this run no longer sees; its game is tried again, not skipped. */
+    private static GameAnalysis.Job lostJob() {
+        return new GameAnalysis.Job(null, GameAnalysis.Perspective.MY_MOVES, GameAnalysis.State.CANCELED,
+                GameAnalysis.Pass.STARTING, 0, 0, null, null, null, null);
     }
 
     @FunctionalInterface

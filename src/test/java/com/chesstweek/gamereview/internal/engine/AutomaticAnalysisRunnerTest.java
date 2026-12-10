@@ -195,6 +195,30 @@ class AutomaticAnalysisRunnerTest {
     }
 
     @Test
+    void aJobThatIsNotTheRunsOwnIsNeverCanceledAndItsGameIsTriedAgain() {
+        queue.games(NEWEST);
+        var runner = runner();
+        var swapped = new boolean[1];
+        onSleep = now -> {
+            if (!swapped[0] && jobs.started.size() == 1) {
+                // Another run's job now holds the slot.
+                swapped[0] = true;
+                jobs.replaceRunning(new GameAnalysis.Job(MIDDLE, GameAnalysis.Perspective.MY_MOVES,
+                        GameAnalysis.State.RUNNING, GameAnalysis.Pass.QUICK, 1, 9, null,
+                        START.plusSeconds(1), null, List.of()));
+            }
+        };
+        jobs.runningPolls = 3;
+
+        runner.start(ACCOUNT);
+        runPending();
+
+        assertThat(jobs.cancels).isZero();
+        assertThat(jobs.started).containsExactly(NEWEST, NEWEST);
+        assertThat(runner.status(ACCOUNT).skipped()).isZero();
+    }
+
+    @Test
     void anotherAccountCannotStartOrStopTheRun() {
         queue.games(NEWEST);
         var runner = runner();
@@ -297,6 +321,11 @@ class AutomaticAnalysisRunnerTest {
                 queue.analyzed.add(ending.game());
             }
             return Optional.of(ending);
+        }
+
+        void replaceRunning(GameAnalysis.Job other) {
+            running = other;
+            ending = other;
         }
 
         @Override

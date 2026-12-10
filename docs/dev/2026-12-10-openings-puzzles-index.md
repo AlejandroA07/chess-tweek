@@ -41,7 +41,7 @@ So changing `LOW_RATING`, `HIGH_RATING`, the catalogue, or `INDEX_RULES_VERSION`
 ## Progress
 
 - **Start:** a package's next Puzzle is its first one, in package order, that the account has not done and that is still current. It is started as an ordinary category attempt of the shared Puzzle training (owner decision 7). Wrong Moves, hints, Show solution, and Solve Time therefore update the Puzzle Training Lists, and a Mastered Puzzle is not skipped.
-- **What is stored:** `training_openings_puzzle_attempt` links every attempt the account starts from a package to that package and Puzzle. Nothing else is stored, and no read writes.
+- **What is stored:** `training_openings_puzzle_attempt` (migration V40) links every attempt the account starts from a package to that package and Puzzle. Nothing else is stored, and no read writes.
 - **When a Puzzle counts as done:** once any of its linked attempts is completed in the shared player. Its result is the earliest completed linked attempt's, which never changes until a restart, because a finished attempt never changes. The values are:
   - `clean`: no wrong move, no hint, no Show solution;
   - `helped`: solved after a hint or a wrong move;
@@ -58,6 +58,13 @@ So changing `LOW_RATING`, `HIGH_RATING`, the catalogue, or `INDEX_RULES_VERSION`
 - **Restart** clears one package's rows for the account. It never touches the Training Lists.
 
 This differs from the plan's storage sketch, which had a progress table with `first_result` and `finished_at_ms`. The link table holds the same facts without copying them. A member index on `(variation_key, phase, puzzle_id)` keeps the done counts fast as progress grows.
+
+**Migration V40.** The owner's app had already applied the first V39 on 2026-12-10, before these review fixes. Editing V39 in place changed its checksum, and Flyway then refused to start the app. V39 is restored byte for byte as applied, and the fixes are in V40:
+- it creates the attempt link table, keeping the attempts any V39 progress rows named, then drops the progress table;
+- it adds the member index;
+- it recreates the index state with the catalogue column, so the next start rebuilds the index.
+
+This was checked on a copy of the owner's database: V39 validated, V40 applied, the app started, and the index built in about 3 seconds with 6,035 Puzzles. Applied migrations are never edited again.
 
 ## API
 

@@ -93,7 +93,7 @@ A small allowlist in code (`OpeningsPuzzleCatalog`), not a database table:
 
 - `training_openings_puzzle_member (variation_key, phase, sort_rating, puzzle_id)`: derived index, rebuilt after every Puzzle import and when the range or catalogue changes (a rules version, like the Puzzle Loop collection).
 - `training_openings_puzzle_count (variation_key, phase, puzzle_count)`.
-- `training_openings_puzzle_progress (account_id, variation_key, phase, puzzle_id, first_result, finished_at_ms)`. As built in Part 1, this is `training_openings_puzzle_attempt`, linking each attempt started from a package; the first result is read from the earliest completed linked attempt (`docs/dev/2026-12-10-openings-puzzles-index.md`).
+- `training_openings_puzzle_progress (account_id, variation_key, phase, puzzle_id, first_result, finished_at_ms)`. As built in Part 1, this is `training_openings_puzzle_attempt` (migration V40), linking each attempt started from a package; the first result is read from the earliest completed linked attempt (`docs/dev/2026-12-10-openings-puzzles-index.md`).
 - Selection joins `training_puzzle_current`, so a Puzzle removed by a later import is never served.
 - Puzzle Loop tables (V28, V29): dropped in Part 3 (owner decision 8).
 

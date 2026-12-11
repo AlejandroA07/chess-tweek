@@ -12,6 +12,7 @@ Status: proposal, 2026-12-11. Nothing here is decided until the owner answers th
 | Hosting model | Bound to `127.0.0.1`, one SQLite file (2.8 GB with the full Puzzle corpus), Stockfish from Homebrew, session-sealing key in `var/`. | Cannot be used by anyone else without running it on their own Mac. |
 | Frontend | One 719 KB JavaScript bundle (no code splitting), hash-based routing in an 816-line `App.tsx`, large page files (`GuidedGame.tsx` 1,399 lines), hand-written fetch and validation repeated per feature (`puzzles.ts` and `ownPuzzleApi.ts` validate the same attempt shape twice). | Slow first load and growing cost to change any page. |
 | Engine | Native Stockfish runs on the server, one game at a time. | Fine for one person; on a shared server every friend's analysis would compete for one CPU. |
+| Structure | Five top-level packages (`identity`, `gamereview`, `training`, `shared`, `composition`), with ArchUnit stopping modules from importing each other's internals. Inside them there is no consistent layering: all 41 controllers share one flat `composition/web` folder, `training/internal/persistence` holds 30 database classes for every training feature, `identity` is flat, `training` has 101 files spanning puzzles, openings, and guided play, and retired Puzzle Loop code remains (`composition/puzzleloop`, `training/internal/loop`). The frontend keeps all 147 files in one flat `src/` folder. | Finding, changing, or removing one feature means searching several unrelated folders. |
 | Delivery | No GitHub Actions workflow; verification runs only on the owner's Mac. | A PR can be merged without the gate having run anywhere visible. |
 
 ## Answer to "why is the app always connected to Lichess?"
@@ -34,6 +35,68 @@ Only the third genuinely needs the network. **Recommendation: separate them.** C
 
 The plan below assumes **A first, built so that C stays possible**: the same app runs in `personal` mode (today's experience, one implicit account, no sign-up screen) or `hosted` mode (accounts, sign-up, quotas).
 
+## Target code structure: layered business modules
+
+Decision proposed in ADR-011 below. The app stays **one deployable program** (one container, one server, same cost); the structure only changes how the code is organised and which code may call which.
+
+### Two rules
+
+1. **Business modules on the outside.** A module is a business area that holds many features, not one module per feature. Chess Tweek needs five, and should stay near that number as it grows.
+2. **Layers on the inside.** Every module has the same four layers, and calls only go downward.
+
+### The five modules
+
+| Module | Owns | Moves from today |
+|---|---|---|
+| `accounts` | Sign-up, login, sessions, roles, invites, linked Lichess and Chess.com accounts, settings, account deletion. | `identity`; session, authorization, and Chess.com username controllers. |
+| `games` | Game import from Lichess and Chess.com, the game library, favorites, Stockfish analysis (manual and automatic), Game Review, tactic findings, and the My games position index. | `gamereview`; game catalog, retrieval, analysis, review, engine, and favorites controllers. |
+| `puzzles` | The Puzzle Library and full corpus import, Training Lists and attempts, Own Puzzles (built from `games`' public findings), Openings Puzzles, variation packages, pattern ladders, Guided Reasoning. | `training/internal/{corpus,library,performance,ownpuzzles}`, their stores in `training/internal/persistence`, and the puzzle controllers. Puzzle Loop code is deleted, not moved. |
+| `openings` | The explorer (with its Lichess cache), My Openings notes, studies and Wikibooks pages, repertoires, the repertoire trainer, PGN export, playthroughs. | `training/internal/{explorer,notes,studies,repertoire,pgn}`, their stores, and the openings controllers. |
+| `practice` | Guided Game and the Thinking Guide. | `training/internal/{guidedgame,guide,thinking}`, their stores, and their controllers. |
+
+`shared` stays for narrow technical pieces only (database connection, error format, clock, chess primitives) and must not gain business rules. The thin application root keeps startup, security filters, and serving the frontend.
+
+### The four layers inside every module
+
+```
+puzzles/
+  api/             the module's public interface and its data types; the only package other modules may import
+  web/             controllers, request and response shapes, input validation
+  application/     use cases ("start an attempt", "import the corpus"), transactions, authorization checks
+  domain/          pure rules (for example PerformanceRules): no Spring, no SQL, no network
+  infrastructure/  JDBC stores, Lichess and Chess.com HTTP clients, the Stockfish adapter, file access
+```
+
+Allowed calls: `web` → `application` → `domain`; `application` → `infrastructure` through interfaces it defines; `infrastructure` → `domain`. `domain` depends on nothing. Another module is used only through its `api`.
+
+### Why this shape (summary of the owner discussion, 2026-12-11)
+
+- **Layers** give one fixed place for each kind of code, fast tests for the rules, technology swaps contained in `infrastructure`, and security checkpoints: input checked in `web`, ownership checked in `application`, SQL only in `infrastructure`, so each concern is audited in one layer. Layers do not make the app secure by themselves; the denied-path tests in Part 3.1 do.
+- **Modules** stop the "everything depends on everything" decay of a large layered-only app. For a single owner working with coding agents, they keep each change inside one small area, make retiring a feature one deleted folder, give each module clear ownership of its data for account deletion, and leave a clean seam to run heavy analysis as a separate worker later if measurements ever require it.
+- This is the mainstream industry shape: the Spring Modulith project for Spring Boot applications, Shopify's componentised monolith, and domain-driven design's bounded contexts with hexagonal layers inside.
+
+### The frontend mirrors it
+
+```
+frontend/src/
+  app/            router, layout shell, providers
+  features/
+    accounts/  games/  puzzles/  openings/  practice/  admin/
+  shared/
+    ui/           design-system components (buttons, cards, DashboardCards)
+    chess/        ChessBoard, EvaluationBar, PuzzlePlayer
+    api/          the generated API client and fetch setup
+```
+
+A feature folder may import `shared` and its own files, never another feature's internals; an ESLint import-boundary rule enforces it (a proposed dev dependency).
+
+### How we get there without a big-bang rewrite
+
+- **Part 1.4** adds the rules first. ArchUnit's `layeredArchitecture()` and module rules, written as frozen rules: existing violations are recorded in a baseline file and allowed, but no new violation can be added, and the baseline may only shrink.
+- **One module per PR after that**, smallest risk first: delete Puzzle Loop leftovers; `practice`; `openings`; `puzzles`; `games`. `accounts` is built directly in the new shape as Phase 2.1. Each PR moves code without changing behaviour, so the existing 760 backend tests prove it, and removes its entries from the baseline.
+- Database tables keep their names; only Java and TypeScript files move. Table ownership is updated in ADR-002's list.
+- Done when the baseline file is empty and deleted.
+
 ## The plan, in five tracks and ordered parts
 
 Each part is shippable on its own. Parts in the same phase can run in parallel branches.
@@ -50,9 +113,11 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 - *Response validation:* one schema per API response (Zod), generated or shared, replacing the duplicated hand validators.
 - *Alternative if the owner prefers no new dependencies:* the same three ideas as small in-house modules. Slower to build, but possible.
 
+**1.4 Structure rules and the first moves.** Add the module and layer rules described in "Target code structure" as frozen ArchUnit rules with a baseline, delete the Puzzle Loop leftovers, and move `practice` into the new shape as the pattern for the rest.
+
 ### Phase 2 — Own accounts and offline independence (about 3–4 weeks)
 
-**2.1 `identity` becomes Chess Tweek accounts.** New tables: `account` (internal UUID, display name, email, created), `credential` (password hash with Argon2id, or passkeys), `session` (server-side, revocable, hashed token), `linked_source` (Lichess or Chess.com username, optional OAuth token encrypted at rest). Sessions are checked locally against the database; Lichess is never called to authorize a request.
+**2.1 `identity` becomes the `accounts` module, built in the layered shape from the start.** New tables: `account` (internal UUID, display name, email, created), `credential` (password hash with Argon2id, or passkeys), `session` (server-side, revocable, hashed token), `linked_source` (Lichess or Chess.com username, optional OAuth token encrypted at rest). Sessions are checked locally against the database; Lichess is never called to authorize a request.
 
 **2.2 Data migration.** One migration maps the existing Lichess account ID to a new internal account ID across the 25 account-scoped tables, so the owner keeps every game, analysis, Puzzle history, repertoire, and note. Tested on a copy of the real database first, as earlier migrations were.
 
@@ -85,6 +150,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 ### Phase 5 — Code quality and structure (interleaved with the phases above, one area per PR)
 
+- **Finish the module moves** (`openings`, `puzzles`, `games`), one PR each, until the ArchUnit baseline is empty, and reorganise the frontend into `features/` folders alongside each backend move.
 - **Split the large files by responsibility**, starting with `GuidedGame.tsx` (1,399 lines), `App.tsx` (816), `GamesLibrary.tsx`, `GameReview.tsx`, `ChessBoard.tsx`, and on the backend `PuzzleCorpusService`, `JdbcPuzzleCorpusStore`, and `RepertoireTrainerService`. Use the `codebase-design` skill's "deep module" vocabulary: small interfaces, behaviour hidden behind them.
 - **One Puzzle attempt contract.** Library Puzzles and Own Puzzles share the same rules but have two response types, two controllers' mappers, and two frontend validators. Unify the shape while keeping their storage separate (as `07-performance-training-lists.md` requires).
 - **A typed API client** generated from one OpenAPI description, so frontend and backend cannot drift.
@@ -114,23 +180,32 @@ Ideas that fit any direction:
 
 ## Decisions for the owner
 
-1. **Hosted first (A), desktop first (B), or both (C)?** Recommendation: A, built to allow C.
-2. **Login method:** email and password, passkeys only, "Sign in with Lichess" kept as an extra option, or a mix? Recommendation: email plus passkey, with Lichess sign-in as an option.
-3. **Who can sign up:** invite-only (you send links to friends) or open? Recommendation: invite-only; it removes most abuse and cost risk.
-4. **New dependencies (each needs your approval):** a router, TanStack Query, Zod, Argon2 or a passkey library, Stockfish WebAssembly, Playwright for end-to-end tests, Litestream for backups.
-5. **Engine in the browser** for interactive features (reopens ADR-003)?
-6. **Which visual directions** to mock up first, and should the exploration page be built before Phase 1 so design and foundations move together?
-7. **Hosting budget** and whether to buy a domain.
+1. **Target structure:** five layered business modules (`accounts`, `games`, `puzzles`, `openings`, `practice`) as described above. Owner agreed in principle on 2026-12-11; confirm the module names and split.
+2. **Hosted first (A), desktop first (B), or both (C)?** Recommendation: A, built to allow C.
+3. **Login method:** email and password, passkeys only, "Sign in with Lichess" kept as an extra option, or a mix? Recommendation: email plus passkey, with Lichess sign-in as an option.
+4. **Who can sign up:** invite-only (you send links to friends) or open? Recommendation: invite-only; it removes most abuse and cost risk.
+5. **New dependencies (each needs your approval):** a router, TanStack Query, Zod, Argon2 or a passkey library, Stockfish WebAssembly, Playwright for end-to-end tests, Litestream for backups, and an ESLint import-boundary plugin for the frontend module rules.
+6. **Engine in the browser** for interactive features (reopens ADR-003)?
+7. **Which visual directions** to mock up first, and should the exploration page be built before Phase 1 so design and foundations move together?
+8. **Hosting budget** and whether to buy a domain.
 
 ## ADRs this plan reopens
 
 | ADR | Why it reopens |
 |---|---|
-| ADR-001 Local modular monolith | Stays a modular monolith, but no longer local-only. Its own reopen condition (remote hosting) is met. |
+| ADR-001 Local modular monolith | Stays a modular monolith, but no longer local-only. Its own reopen condition (remote hosting) is met. Its module list is replaced by ADR-011. |
 | ADR-002 One SQLite database | Kept for now with backup; PostgreSQL becomes the documented next step when measured. |
 | ADR-003 Native Stockfish | Interactive analysis moves to the browser; batch analysis stays native. |
 | ADR-004 Sealed cookie for the Lichess token | Replaced by Chess Tweek sessions; the Lichess token becomes an optional, encrypted linked-source credential. Its reopen condition (remotely hosted) is met. |
 | ADR-007 No automatic work | Already partly reopened by automatic analysis; a hosted queue with per-user quotas needs its own decision. |
+
+## Proposed ADR-011 — Layered business modules
+
+- **Status:** Proposed 2026-12-11; becomes Accepted when the owner confirms decision 1 and is then copied into `02-architecture.md`.
+- **Context:** The five current packages mix one large `training` module with flat folders shared across features (all controllers together, all training stores together), so features are spread out and retired code lingers. The app is about to gain multi-user accounts and hosting, which touch every module.
+- **Decision:** Five business modules (`accounts`, `games`, `puzzles`, `openings`, `practice`) plus a narrow `shared`. Each module has `api`, `web`, `application`, `domain`, and `infrastructure` layers with downward-only calls; other modules use only `api`. ArchUnit enforces both rules in `scripts/verify.mjs`. The frontend mirrors the modules under `features/`. Still one deployable program.
+- **Rejected:** A layered-only structure (global `controllers/`, `services/`, `repositories/`) scatters each feature across the codebase and lets any service call any other as the app grows. One module per feature creates dozens of tiny modules and more boundary upkeep than value. Microservices multiply deployment cost and network failure modes with no measured need.
+- **Reopen when:** A module needs its own process for measured resource isolation (most likely `games` analysis), or a module grows past what one person or agent can hold in mind and needs splitting.
 
 ## Honest expectations
 

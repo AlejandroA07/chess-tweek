@@ -44,7 +44,7 @@ class PuzzleTrainingControllerTest {
                 .andExpect(jsonPath("$.positionFen").value(FakeTraining.FEN))
                 .andExpect(jsonPath("$.setupMove").value("g3f3"))
                 .andExpect(jsonPath("$.ownerMoves").value(2))
-                .andExpect(jsonPath("$.fastSolveLimitMillis").value(11_000))
+                .andExpect(jsonPath("$.fastSolveLimitMillis").value(30_000))
                 .andExpect(jsonPath("$.currentList").doesNotExist())
                 .andExpect(content().string(not(containsString("b2g7"))));
         assertThat(training.accounts).containsExactly("owner-id");
@@ -463,11 +463,11 @@ class PuzzleTrainingControllerTest {
         }
 
         private static Attempt attempt(TrainingList list) {
-            return new Attempt(7, 42, "lDWH9", FEN, "g3f3", 1536, 2, 11_000, list);
+            return new Attempt(7, 42, "lDWH9", FEN, "g3f3", 1536, 2, 30_000, list);
         }
 
         private static Completion completion(TrainingList list, boolean hint) {
-            return new Completion(null, new Performance(list, 0, 0), 0, hint, 4_000, 11_000,
+            return new Completion(null, new Performance(list, 0, 0), 0, hint, 4_000, 30_000,
                     "https://lichess.org/game/OHeXKNku/black#52", List.of("intermezzo", "short"));
         }
     }

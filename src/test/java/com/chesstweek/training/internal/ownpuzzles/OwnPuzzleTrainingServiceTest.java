@@ -164,7 +164,7 @@ class OwnPuzzleTrainingServiceTest {
             assertThat(attempt.positionFen()).isEqualTo(ITALIAN);
             assertThat(attempt.previousMove()).isEqualTo("b8c6");
             assertThat(attempt.ownerMoves()).isEqualTo(2);
-            assertThat(attempt.fastSolveLimitMillis()).isEqualTo(11_000);
+            assertThat(attempt.fastSolveLimitMillis()).isEqualTo(30_000);
             assertThat(attempt.puzzle().openingFamily()).isEqualTo("Italian Game");
             assertThat(attempt.puzzle().tactics())
                     .containsExactly(new OwnPuzzleTraining.Tactic("fork", "missed"));
@@ -369,7 +369,7 @@ class OwnPuzzleTrainingServiceTest {
     private TrainingList classify(OwnPuzzleTraining training, String how) {
         OwnPuzzleTraining.Attempt attempt = training.startNext(OWNER).orElseThrow();
         switch (how) {
-            case "slow" -> clock.advance(Duration.ofSeconds(7));
+            case "slow" -> clock.advance(Duration.ofSeconds(31));
             case "one wrong" -> training.move(OWNER, attempt.attemptId(), "g1h1");
             case "two wrong" -> {
                 training.move(OWNER, attempt.attemptId(), "g1h1");

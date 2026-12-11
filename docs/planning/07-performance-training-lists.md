@@ -33,9 +33,9 @@ No row outside the canonical Lichess Puzzle record repeats its FEN, solution lin
 - Training Lists are mutually exclusive. Moving a Puzzle to Hard to Solve removes it from its previous list; the Hard-to-Solve List is the only active list for that Puzzle.
 - The Hard-to-Solve rule applies wherever the attempt starts. It therefore handles a Puzzle encountered in random practice and a Puzzle already being repeated from the Wrong Moves list in the same way.
 - Solve Time begins when the board becomes interactive and ends only when the complete solution line has been played correctly. Timing only the first move is not sufficient.
-- The fast-solve time limit scales with the number of required owner moves in the solution: 6 seconds for the first move plus 5 seconds for each additional move. Forced opponent replies do not add time. A Solve Time at or below the calculated limit qualifies.
+- The fast-solve time limit is 30 seconds for every Puzzle, whatever the number of owner moves in the solution. A Solve Time at or below 30 seconds qualifies. (Owner decision, 2026-12-11; it replaced 6 seconds for the first owner move plus 5 for each additional one. An attempt keeps the limit it started with.)
 - Using any hint moves the Puzzle directly to the Hard-to-Solve List regardless of its Solve Time or Wrong Move count. This rule is final.
-- Worth Repeating is reserved for a complete solution with no Wrong Moves and no hints whose Solve Time exceeds the calculated fast-solve limit.
+- Worth Repeating is reserved for a complete solution with no Wrong Moves and no hints whose Solve Time exceeds the fast-solve limit.
 - Hard to Solve, Wrong Moves, and Worth Repeating each require ten consecutive Successful Repetitions to advance. Every advancement starts the next list's counter at zero. The progression order is Hard to Solve → Wrong Moves → Worth Repeating → Retiring → Mastered, and Mastered is the final list of Puzzles that no longer require active repetition.
 - A new Puzzle completed with no Wrong Moves, no hints, and a Solve Time at or below its fast-solve limit goes directly to Retiring with zero successes and zero strikes.
 - In Wrong Moves, a clean solution adds one Successful Repetition. One Wrong Move keeps the Puzzle in Wrong Moves but resets its consecutive-success counter to zero; two Wrong Moves move it immediately to Hard to Solve.

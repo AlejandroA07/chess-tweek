@@ -38,7 +38,7 @@ class OpeningsPuzzlesControllerTest {
     private final List<String> calls = new ArrayList<>();
     private final List<String> authorizations = new ArrayList<>();
     private OpeningsPuzzles.Next next = new OpeningsPuzzles.Next(OpeningsPuzzles.NextOutcome.STARTED,
-            new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 1750, 2, 11_000, null),
+            new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 1750, 2, 30_000, null),
             11, new PackageEntry(Phase.OPENING, 40, 10, 5));
 
     @Test

@@ -440,7 +440,7 @@ function attempt(currentList: string | null = null) {
     positionFen: ITALIAN,
     previousMove: 'b8c6',
     ownerMoves: 2,
-    fastSolveLimitMillis: 11_000,
+    fastSolveLimitMillis: 30_000,
     currentList,
   }
 }
@@ -454,7 +454,7 @@ function ownCompletion() {
     wrongMoves: 0,
     hintUsed: false,
     elapsedMillis: 5_000,
-    fastSolveLimitMillis: 11_000,
+    fastSolveLimitMillis: 30_000,
     sourceGame: { source: 'chesscom', gameId: '145200000001', ply: 24 },
   }
 }

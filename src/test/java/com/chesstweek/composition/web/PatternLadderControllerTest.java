@@ -276,7 +276,7 @@ class PatternLadderControllerTest {
                 return new Next(outcome, null, null);
             }
             return new Next(NextOutcome.STARTED,
-                    new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 1187, 2, 11_000, null),
+                    new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 1187, 2, 30_000, null),
                     new Progress(35, 1187));
         }
 
@@ -310,7 +310,7 @@ class PatternLadderControllerTest {
                     ? new FastStep(null, new Pattern("pin", "Pin", "Motifs", 0))
                     : new FastStep(new RatingRange(0, 800), null);
             return new FastNext(FastOutcome.STARTED,
-                    new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 750, 2, 11_000, null),
+                    new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 750, 2, 30_000, null),
                     combined ? 2 : 1, 51, step);
         }
 

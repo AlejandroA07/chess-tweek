@@ -30,13 +30,15 @@ public final class PerformanceRules {
         }
     }
 
-    /** 6 seconds for the first owner move plus 5 for each further owner move. */
+    /** The fast-solve limit: 30 seconds for every Puzzle, whatever its length (owner decision). */
+    static final long FAST_SOLVE_LIMIT_MILLIS = 30_000L;
+
+    /** The same 30-second limit for every solution length. */
     public static long fastSolveLimitMillis(int solutionPlies) {
         if (solutionPlies < 1) {
             throw new IllegalArgumentException("A solution has at least one move");
         }
-        int ownerMoves = (solutionPlies + 1) / 2;
-        return 6_000L + 5_000L * (ownerMoves - 1);
+        return FAST_SOLVE_LIMIT_MILLIS;
     }
 
     /** The list state after one completed attempt. */

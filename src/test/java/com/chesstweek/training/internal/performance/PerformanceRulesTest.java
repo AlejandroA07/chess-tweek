@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** The decision table in docs/planning/07-performance-training-lists.md. */
 class PerformanceRulesTest {
 
-    private static final long LIMIT = 11_000;
+    private static final long LIMIT = 30_000;
 
     @ParameterizedTest(name = "first attempt: hint={0} wrong={1} elapsed={2} -> {3}")
     @CsvSource({
@@ -30,8 +30,8 @@ class PerformanceRulesTest {
             "false, 5, 1000, HARD_TO_SOLVE",
             "false, 1, 1000, WRONG_MOVES",
             "false, 1, 99000, WRONG_MOVES",
-            "false, 0, 11001, WORTH_REPEATING",
-            "false, 0, 11000, RETIRING",
+            "false, 0, 30001, WORTH_REPEATING",
+            "false, 0, 30000, RETIRING",
             "false, 0, 0, RETIRING",
     })
     void classifiesTheFirstCompletedAttemptByPriority(
@@ -130,12 +130,12 @@ class PerformanceRulesTest {
     }
 
     @Test
-    void scalesTheFastSolveLimitWithOwnerMovesOnly() {
-        assertThat(PerformanceRules.fastSolveLimitMillis(1)).isEqualTo(6_000);
-        assertThat(PerformanceRules.fastSolveLimitMillis(2)).isEqualTo(6_000);
-        assertThat(PerformanceRules.fastSolveLimitMillis(3)).isEqualTo(11_000);
-        assertThat(PerformanceRules.fastSolveLimitMillis(4)).isEqualTo(11_000);
-        assertThat(PerformanceRules.fastSolveLimitMillis(7)).isEqualTo(21_000);
+    void theFastSolveLimitIsThirtySecondsForEveryPuzzle() {
+        assertThat(PerformanceRules.fastSolveLimitMillis(1)).isEqualTo(30_000);
+        assertThat(PerformanceRules.fastSolveLimitMillis(2)).isEqualTo(30_000);
+        assertThat(PerformanceRules.fastSolveLimitMillis(3)).isEqualTo(30_000);
+        assertThat(PerformanceRules.fastSolveLimitMillis(4)).isEqualTo(30_000);
+        assertThat(PerformanceRules.fastSolveLimitMillis(7)).isEqualTo(30_000);
         assertThatThrownBy(() -> PerformanceRules.fastSolveLimitMillis(0))
                 .isInstanceOf(IllegalArgumentException.class);
     }

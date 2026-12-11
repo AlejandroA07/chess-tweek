@@ -124,7 +124,7 @@ class OwnPuzzleTrainingControllerTest {
                 .andExpect(jsonPath("$.positionFen").value(FEN))
                 .andExpect(jsonPath("$.previousMove").value("b8c6"))
                 .andExpect(jsonPath("$.ownerMoves").value(2))
-                .andExpect(jsonPath("$.fastSolveLimitMillis").value(11_000))
+                .andExpect(jsonPath("$.fastSolveLimitMillis").value(30_000))
                 .andExpect(jsonPath("$.currentList").doesNotExist())
                 .andExpect(jsonPath("$.puzzle.id").value(41))
                 .andExpect(content().string(not(containsString("f1b5"))));
@@ -414,12 +414,12 @@ class OwnPuzzleTrainingControllerTest {
         }
 
         private static Attempt attempt() {
-            return new Attempt(9, PUZZLE, FEN, "b8c6", 2, 11_000, null);
+            return new Attempt(9, PUZZLE, FEN, "b8c6", 2, 30_000, null);
         }
 
         private static Completion completion(TrainingList list) {
             return new Completion(null, new PuzzleTraining.Performance(list, 0, 0), 0, false,
-                    4_000, 11_000, GAME);
+                    4_000, 30_000, GAME);
         }
 
         private static List<PuzzleTraining.ListCount> lists() {

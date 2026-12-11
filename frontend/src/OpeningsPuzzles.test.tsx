@@ -180,7 +180,7 @@ describe('Openings Puzzles', () => {
         return served === 1
           ? response({
             attempt: { attemptId: 7, puzzleId: 42, externalId: 'lDWH9', positionFen: PUZZLE_FEN, setupMove: 'g3f3',
-              rating: 1650, ownerMoves: 1, fastSolveLimitMillis: 11_000, currentList: null },
+              rating: 1650, ownerMoves: 1, fastSolveLimitMillis: 30_000, currentList: null },
             position: 1,
             progress: pack('opening', 125, 0, 0),
           }, 201)
@@ -189,7 +189,7 @@ describe('Openings Puzzles', () => {
       if (url === '/api/training/puzzles/attempts/7/reveal') {
         solved = 1
         return response({ remainingMoves: ['f3f2'], completion: { previousList: null, list: 'hard_to_solve',
-          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 11_000,
+          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 30_000,
           gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['opening'] } })
       }
       return undefined
@@ -231,7 +231,7 @@ describe('Openings Puzzles', () => {
       if (url === `${BASE}/variations/${ADVANCE}/opening/attempts`) {
         return response({
           attempt: { attemptId: 7, puzzleId: 42, externalId: 'lDWH9', positionFen: PUZZLE_FEN, setupMove: 'g3f3',
-            rating: 1650, ownerMoves: 1, fastSolveLimitMillis: 11_000, currentList: null },
+            rating: 1650, ownerMoves: 1, fastSolveLimitMillis: 30_000, currentList: null },
           position: 1,
           progress: pack('opening', 125, 0, 0),
         }, 201)

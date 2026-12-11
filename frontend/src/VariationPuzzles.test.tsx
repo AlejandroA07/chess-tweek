@@ -99,12 +99,12 @@ describe('Puzzles of this variation', () => {
         served++
         return served === 1
           ? response({ attempt: { attemptId: 7, puzzleId: 42, externalId: 'lDWH9', positionFen: FEN, setupMove: 'g3f3',
-            rating: 2150, ownerMoves: 2, fastSolveLimitMillis: 11_000, currentList: null }, progress: { presented: 1, lastRating: 2150 } }, 201)
+            rating: 2150, ownerMoves: 2, fastSolveLimitMillis: 30_000, currentList: null }, progress: { presented: 1, lastRating: 2150 } }, 201)
           : response({ error: 'ladder_complete' }, 409)
       }
       if (url === '/api/training/puzzles/attempts/7/reveal') {
         return response({ remainingMoves: ['b2g7', 'g8g7', 'g2f3'], completion: { previousList: null, list: 'hard_to_solve',
-          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 11_000,
+          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 30_000,
           gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['opening'] } })
       }
       return undefined

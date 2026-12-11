@@ -126,7 +126,7 @@ describe('PuzzleTraining', () => {
     expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'White to move' })).toHaveFocus())
     expect(screen.getByText('New puzzle')).toBeInTheDocument()
-    expect(screen.getByText('11 s')).toBeInTheDocument()
+    expect(screen.getByText('30 s')).toBeInTheDocument()
 
     play('a6', 'b7')
     expect(await screen.findByText(/Not the solution/)).toBeInTheDocument()
@@ -138,7 +138,7 @@ describe('PuzzleTraining', () => {
 
     play('g2', 'f3')
     expect(await screen.findByText('Placed in Wrong Moves.')).toBeInTheDocument()
-    expect(screen.getByText('4.2 s of 11 s')).toBeInTheDocument()
+    expect(screen.getByText('4.2 s of 30 s')).toBeInTheDocument()
     expect(screen.getByText('Placed in Wrong Moves.').closest('[tabindex="-1"]')).toHaveFocus()
     expect(screen.getByText('Themes: Fork, short')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the source game on Lichess' })).toHaveAttribute(
@@ -537,7 +537,7 @@ function attempt(currentList: string | null = null) {
     setupMove: 'g3f3',
     rating: 1536,
     ownerMoves: 2,
-    fastSolveLimitMillis: 11_000,
+    fastSolveLimitMillis: 30_000,
     currentList,
   }
 }
@@ -551,7 +551,7 @@ function completion(overrides: Record<string, unknown> = {}) {
     wrongMoves: 1,
     hintUsed: false,
     elapsedMillis: 4_200,
-    fastSolveLimitMillis: 11_000,
+    fastSolveLimitMillis: 30_000,
     gameUrl: 'https://lichess.org/game/OHeXKNku/black#52',
     themes: ['fork', 'short'],
     ...overrides,

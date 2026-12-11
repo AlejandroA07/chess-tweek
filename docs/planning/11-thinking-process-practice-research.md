@@ -88,7 +88,7 @@ Local evidence: [`TrainingCourse.tsx`](../../frontend/src/TrainingCourse.tsx), [
 Two details matter:
 
 - The existing course already asks what is wrong with the opponent's move, both in its dashboard and the first lesson's checklist. The contrary observation in the 2026-11-23 ideas note is now historical. The main missing part is practising the questions, rather than adding that wording.
-- Course exercises show a fast-solve limit and update the normal-Puzzle Training Lists. The limit is 6 seconds for the first owner move plus 5 seconds for each additional owner move. A slower clean first solve goes to Worth Repeating; it is not marked wrong. This policy trains fast solution recall and could encourage rushing during deliberate process practice. That is a design concern, not measured evidence about the owner's behaviour. See [`07-performance-training-lists.md`](07-performance-training-lists.md) and [`2026-11-22-method-puzzle-performance.md`](../dev/2026-11-22-method-puzzle-performance.md).
+- Course exercises show a fast-solve limit and update the normal-Puzzle Training Lists. The limit was 6 seconds for the first owner move plus 5 seconds for each additional owner move; since 2026-12-11 it is 30 seconds for every Puzzle. A slower clean first solve goes to Worth Repeating; it is not marked wrong. This policy trains fast solution recall and could encourage rushing during deliberate process practice. That is a design concern, not measured evidence about the owner's behaviour. See [`07-performance-training-lists.md`](07-performance-training-lists.md) and [`2026-11-22-method-puzzle-performance.md`](../dev/2026-11-22-method-puzzle-performance.md).
 
 ## Proposed routine for this owner
 

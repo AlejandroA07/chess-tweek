@@ -337,7 +337,7 @@ function attempt() {
     setupMove: 'g3f3',
     rating: 1187,
     ownerMoves: 2,
-    fastSolveLimitMillis: 11_000,
+    fastSolveLimitMillis: 30_000,
     currentList: null,
   }
 }
@@ -351,7 +351,7 @@ function completion() {
     wrongMoves: 0,
     hintUsed: true,
     elapsedMillis: 4_200,
-    fastSolveLimitMillis: 11_000,
+    fastSolveLimitMillis: 30_000,
     gameUrl: 'https://lichess.org/game/OHeXKNku/black#52',
     themes: ['operaMate', 'mateIn2'],
   }

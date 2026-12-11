@@ -38,7 +38,7 @@ class VariationPuzzlesControllerTest {
     private final List<String> calls = new ArrayList<>();
     private final List<String> authorizations = new ArrayList<>();
     private VariationPuzzles.Next next = new VariationPuzzles.Next(VariationPuzzles.NextOutcome.STARTED,
-            new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 2150, 2, 11_000, null),
+            new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 2150, 2, 30_000, null),
             new VariationPuzzles.Progress(1, 2150));
 
     @Test

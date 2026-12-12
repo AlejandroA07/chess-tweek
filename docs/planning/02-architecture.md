@@ -110,6 +110,15 @@ Stage 1 encodes Java package boundaries with ArchUnit and keeps the frontend in 
 - **Rejected:** Random keys per Puzzle scatter inserts across large indexes; on the target Mac the import fell from about 20,000 to about 5,000 records per second by two million rows. `ORDER BY RANDOM()` scans the corpus. Keeping every snapshot's observations multiplies storage with each refresh.
 - **Reopen when:** Part 3 needs history of rating or Theme changes across snapshots, a category becomes too irregularly spaced in ID order for acceptable sampling, or Part 3's exclusion of classified Puzzles makes the bare ID seek return excluded rows too often.
 
+## ADR-011 — Layered business modules
+
+- **Status:** Accepted 2026-12-12 (owner confirmed the five modules and their split). Recorded in `02-architecture.md`; the move happens part by part as described in "How we get there".
+- **Context:** The five current packages mix one large `training` module with flat folders shared across features (all controllers together, all training stores together), so features are spread out and retired code lingers. The app is about to gain multi-user accounts and hosting, which touch every module.
+- **Decision:** Five business modules (`accounts`, `games`, `puzzles`, `openings`, `practice`) plus a narrow `shared`. Each module has `api`, `web`, `application`, `domain`, and `infrastructure` layers with downward-only calls; other modules use only `api`. ArchUnit enforces both rules in `scripts/verify.mjs`. The frontend mirrors the modules under `features/`. Still one deployable program.
+- **Rejected:** A layered-only structure (global `controllers/`, `services/`, `repositories/`) scatters each feature across the codebase and lets any service call any other as the app grows. One module per feature creates dozens of tiny modules and more boundary upkeep than value. Microservices multiply deployment cost and network failure modes with no measured need.
+- **Reopen when:** A module needs its own process for measured resource isolation (most likely `games` analysis), or a module grows past what one person or agent can hold in mind and needs splitting.
+- **Plan:** [`16-platform-upgrade-plan.md`](16-platform-upgrade-plan.md), "Target code structure". Until the move completes, the module table at the top of this document describes the code as it is.
+
 ## Architecture test obligations for Stage 1
 
 - Reject Java imports from one module's internal package into another module.

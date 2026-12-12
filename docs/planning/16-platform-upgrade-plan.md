@@ -37,7 +37,7 @@ The plan below assumes **A first, built so that C stays possible**: the same app
 
 ## Target code structure: layered business modules
 
-Decision proposed in ADR-011 below. The app stays **one deployable program** (one container, one server, same cost); the structure only changes how the code is organised and which code may call which.
+Decision accepted as ADR-011 below and in `02-architecture.md`. The app stays **one deployable program** (one container, one server, same cost); the structure only changes how the code is organised and which code may call which.
 
 ### Two rules
 
@@ -180,7 +180,7 @@ Ideas that fit any direction:
 
 ## Decisions for the owner
 
-1. **Target structure:** five layered business modules (`accounts`, `games`, `puzzles`, `openings`, `practice`) as described above. Owner agreed in principle on 2026-12-11; confirm the module names and split.
+1. **Target structure:** five layered business modules (`accounts`, `games`, `puzzles`, `openings`, `practice`) as described above. Confirmed by the owner on 2026-12-12.
 2. **Hosted first (A), desktop first (B), or both (C)?** Recommendation: A, built to allow C.
 3. **Login method:** email and password, passkeys only, "Sign in with Lichess" kept as an extra option, or a mix? Recommendation: email plus passkey, with Lichess sign-in as an option.
 4. **Who can sign up:** invite-only (you send links to friends) or open? Recommendation: invite-only; it removes most abuse and cost risk.
@@ -199,9 +199,9 @@ Ideas that fit any direction:
 | ADR-004 Sealed cookie for the Lichess token | Replaced by Chess Tweek sessions; the Lichess token becomes an optional, encrypted linked-source credential. Its reopen condition (remotely hosted) is met. |
 | ADR-007 No automatic work | Already partly reopened by automatic analysis; a hosted queue with per-user quotas needs its own decision. |
 
-## Proposed ADR-011 — Layered business modules
+## ADR-011 — Layered business modules
 
-- **Status:** Proposed 2026-12-11; becomes Accepted when the owner confirms decision 1 and is then copied into `02-architecture.md`.
+- **Status:** Accepted 2026-12-12 (owner confirmed the five modules and their split). Recorded in `02-architecture.md`; the move happens part by part as described in "How we get there".
 - **Context:** The five current packages mix one large `training` module with flat folders shared across features (all controllers together, all training stores together), so features are spread out and retired code lingers. The app is about to gain multi-user accounts and hosting, which touch every module.
 - **Decision:** Five business modules (`accounts`, `games`, `puzzles`, `openings`, `practice`) plus a narrow `shared`. Each module has `api`, `web`, `application`, `domain`, and `infrastructure` layers with downward-only calls; other modules use only `api`. ArchUnit enforces both rules in `scripts/verify.mjs`. The frontend mirrors the modules under `features/`. Still one deployable program.
 - **Rejected:** A layered-only structure (global `controllers/`, `services/`, `repositories/`) scatters each feature across the codebase and lets any service call any other as the app grows. One module per feature creates dozens of tiny modules and more boundary upkeep than value. Microservices multiply deployment cost and network failure modes with no measured need.

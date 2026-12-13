@@ -86,7 +86,7 @@ frontend/src/
     api/          the generated API types and fetch setup
 ```
 
-A feature folder may import `shared` and its own files, never another feature's internals. Oxlint's `no-restricted-imports` rule, set per feature folder, enforces it.
+A feature folder may import `shared` and its own files, never another feature's internals. ESLint's built-in `no-restricted-imports` rule, set per feature folder, enforces it.
 
 ### How we get there without a big-bang rewrite
 
@@ -108,7 +108,9 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 **1.3 Frontend toolkit (approved 2026-12-13).**
 - *Routing:* React Router, with nested routes and per-route code splitting. Replaces the hash routing in `App.tsx`, so each page loads only its own code.
 - *Server data:* TanStack Query for fetching, caching, retries, and showing saved data when a live source is unreachable. Replaces the hand-written loading and error state in each page.
-- *Linting:* Oxlint, in `scripts/verify.mjs`, with its default rules, the React rules (including `rules-of-hooks` and `exhaustive-deps`), and the module import-boundary rule (`no-restricted-imports` per feature folder). **Every warning is fixed; none is silenced** (no disable comments, no turning a rule off or down to pass). Why not ESLint: ESLint reads TypeScript through `typescript-eslint`, whose latest release (8.75.0) and canary both require TypeScript below 6.1, while the project uses TypeScript 7.0.2 (checked 2026-12-13). Oxlint parses TypeScript itself. Checked 2026-12-13 with Oxlint 1.97.0 on sample code: the boundary rule blocked a cross-feature import, `exhaustive-deps` caught a missing dependency, and newer TypeScript syntax parsed. A read-only run on `frontend/src` with the React rules found about 39 warnings to fix in the part that adds it: 26 `set-state-in-effect`, 4 `refs`, 4 `no-unused-vars`, 2 `purity`, 2 `immutability`, and 1 `exhaustive-deps`.
+- *Linting:* ESLint, in `scripts/verify.mjs`, with its recommended rules, `typescript-eslint`'s type-aware rules (including `no-floating-promises`, which catches a failed request nobody handles), the React hooks rules (`rules-of-hooks`, `exhaustive-deps`), and the module import-boundary rule (`no-restricted-imports` per feature folder). **Every warning is fixed; none is silenced** (no disable comments, no turning a rule off or down to pass).
+- *TypeScript 6 for now:* `typescript-eslint` (latest 8.75.0, and its canary) requires TypeScript below 6.1, so this part first moves the frontend from TypeScript 7.0.2 to 6.0.3, a one-line change. Checked 2026-12-13: the whole frontend type-checks with 6.0.3 with no errors and no settings changes; type-checking takes about 3.0 s instead of about 0.4 s. The project uses no TypeScript 7 feature. Move back to TypeScript 7 in its own small PR once `typescript-eslint` supports it.
+- *Expected work:* a trial run of Oxlint's React rules on `frontend/src` (2026-12-13) found about 39 warnings (mostly state set inside effects, plus refs read during render, unused variables, and one missed effect dependency); ESLint's type-aware rules will likely add more. All are fixed in the part that adds ESLint, before it joins the gate.
 - *Browser tests:* Playwright Test (development only) for the main journeys, run in CI on Mac and Windows. It complements the Playwright MCP that agents use: an agent explores with the MCP once, then writes a Playwright test that repeats the check on every PR at no token cost.
 - *Not adopted:* Zod. Response shapes will instead be generated from the Java DTOs (Part 5.4), so each shape has one source.
 
@@ -172,7 +174,7 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 2 | How a friend uses the app | A desktop app on Mac and Windows, cloned from GitHub and run like the owner runs it; no server or installer. Lichess, Chess.com, and native Stockfish are each optional; the app recommends Lichess. | 2026-12-12 |
 | 3 | Login method | No longer applies: each copy has one local profile. | 2026-12-12 |
 | 4 | Who can sign up | No longer applies: there is no sign-up. | 2026-12-12 |
-| 5 | New dependencies | Approved: React Router, TanStack Query, `zstd-jni`, Playwright Test (development only), and Oxlint with React hooks and import-boundary rules (every warning fixed, never silenced); Oxlint replaced the approved ESLint because `typescript-eslint` does not support TypeScript 7. Not approved: Zod. To be proposed later: the API type generator (Part 5.4). | 2026-12-13 |
+| 5 | New dependencies | Approved: React Router, TanStack Query, `zstd-jni`, Playwright Test (development only), and ESLint with `typescript-eslint` type-aware rules, React hooks rules, and the import-boundary rule (every warning fixed, never silenced). Because `typescript-eslint` does not yet support TypeScript 7, the frontend moves to TypeScript 6.0.3 until it does (owner choice over keeping TypeScript 7 with Oxlint). Not approved: Zod. To be proposed later: the API type generator (Part 5.4). | 2026-12-13 |
 | 6 | Stockfish in the browser | Both (option C): the browser engine for interactive features, native Stockfish for full and automatic game analysis when installed, browser analysis otherwise. Approves the Stockfish WebAssembly build as a dependency. | 2026-12-13 |
 | 7 | Visual direction | Deferred until the owner brings reference images. Fixed now: one dark theme, no board animation, animation allowed off the board. | 2026-12-13 |
 | 8 | Hosting budget | No longer applies: there is no server. | 2026-12-12 |

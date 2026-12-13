@@ -46,3 +46,4 @@ Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the H
 - Never introduce a second visual system or copy generated UI code; implement `docs/app-material/DESIGN.md` with project tokens and CSS Modules.
 - Never add a dependency without first proposing it to the owner.
 - Never weaken or remove a test to make a gate pass.
+- Never silence a lint warning: no disable comments and no turning a rule off or down. Fix the code.

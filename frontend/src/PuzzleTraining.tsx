@@ -1,6 +1,9 @@
 import { MyOpenings } from './MyOpenings'
+import { useQuery } from '@tanstack/react-query'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { queryKeys } from './queryKeys'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { OwnPuzzles, ownPuzzleRoute, type OwnRoute } from './OwnPuzzles'
 import { ladderRoute, PatternLadders, type LadderRoute } from './PatternLadders'
 import {
@@ -115,27 +118,15 @@ export function PuzzleTraining({
   route: PuzzleRoute
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [categories, setCategories] = useState<PuzzleCategory[] | null>(null)
-  const [categoriesState, setCategoriesState] = useState<LoadState>('loading')
-
-  const load = useCallback(async (signal?: AbortSignal) => {
-    if (connectionState !== 'connected') return
-    setCategoriesState('loading')
-    try {
-      setCategories(await loadCategories(signal))
-      setCategoriesState('ready')
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setCategoriesState('failed')
-    }
-  }, [connectionState, onSessionFailure])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.puzzleCategories,
+    queryFn: ({ signal }) => loadCategories(signal),
+    enabled: connectionState === 'connected',
+  })
+  useReadFailure(categoriesQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const categoriesView = queryView(categoriesQuery, false)
+  const categories: PuzzleCategory[] | null = categoriesView.kind === 'ready' ? categoriesView.data : null
+  const categoriesState: LoadState = categoriesView.kind === 'error' ? 'failed' : categoriesView.kind
 
   if (route.kind === 'dashboard') {
     return (
@@ -180,7 +171,7 @@ export function PuzzleTraining({
         accountId={accountId}
         categories={categories}
         state={categoriesState}
-        onRetry={() => void load()}
+        onRetry={() => void categoriesQuery.refetch()}
       />
     )
   }

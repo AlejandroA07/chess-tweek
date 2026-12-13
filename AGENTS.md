@@ -15,7 +15,7 @@ This file is the source of truth for coding agents. Keep it aligned with the rep
 | `src/` | Spring Boot application and backend tests. |
 | `frontend/` | React interface and frontend tests. |
 | `scripts/verify.mjs` | Complete repository verification gate. |
-| `.github/workflows/verify.yml` | Runs the gate on every PR and push to `main` on macOS (the required check) and Windows (reporting only until Phase 3 of `16-platform-upgrade-plan.md`). |
+| `.github/workflows/verify.yml` | Runs the gate on every PR and push to `main` on macOS, and its frontend steps on Windows until Phase 3 of `16-platform-upgrade-plan.md` makes the whole gate run there. Both checks must pass. |
 
 The application foundation is a Spring Boot process that serves the built React interface and a local API on `127.0.0.1`. SQLite persistence, Flyway migrations, and executable module boundaries are implemented under `shared.database` and `ArchitectureTest`. Every user-facing view must use `docs/app-material/DESIGN.md` as its only visual source of truth.
 

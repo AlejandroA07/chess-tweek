@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminEngine.module.css'
 import {
   EngineRequestError,
@@ -9,6 +10,10 @@ import {
   type EngineState,
   type EngineStatus,
 } from './engine'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
+
+const ENGINE_QUERY = ['engine'] as const
 
 type LoadState =
   | { kind: 'loading' }
@@ -47,30 +52,20 @@ export function AdminEngine({
 }: {
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
-  const [state, setState] = useState<LoadState>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const queryClient = useQueryClient()
+  const engine = useQuery({ queryKey: ENGINE_QUERY, queryFn: ({ signal }) => requestEngineStatus(signal) })
+  const lostSession = useReadFailure(engine.error, sessionFailure, onSessionFailure, ignoreFailure)
+  const view = queryView(engine, lostSession === true)
+  const state: LoadState = view.kind === 'ready' ? { kind: 'ready', status: view.data } : view
   const [action, setAction] = useState<'idle' | 'checking' | 'benchmarking'>('idle')
   const [actionError, setActionError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    requestEngineStatus(controller.signal)
-      .then((status) => setState({ kind: 'ready', status }))
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        if (sessionFailure(error, onSessionFailure)) return
-        setState({ kind: 'error' })
-      })
-    return () => controller.abort()
-  }, [attempt, onSessionFailure])
 
   const runAction = async (kind: 'checking' | 'benchmarking') => {
     setAction(kind)
     setActionError(null)
     try {
       const status = kind === 'checking' ? await runEngineCheck() : await runEngineBenchmark()
-      setState({ kind: 'ready', status })
+      queryClient.setQueryData(ENGINE_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
       setActionError(actionFailure(error, kind))
@@ -90,7 +85,7 @@ export function AdminEngine({
         <div role="alert">
           <h3 className={styles.subheading}>Engine status could not be loaded</h3>
           <p className={styles.muted}>Check the local backend and try again.</p>
-          <button className={styles.secondaryButton} type="button" onClick={() => setAttempt((value) => value + 1)}>
+          <button className={styles.secondaryButton} type="button" onClick={() => void engine.refetch()}>
             Retry
           </button>
         </div>

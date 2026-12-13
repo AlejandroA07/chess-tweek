@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from './test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningsDashboard, notesText, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
 import { START_FEN } from './openingExplorer'

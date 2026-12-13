@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from './test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel, savedPlaythroughHref } from './SavedPlaythroughs'
 import { requestUrl, settle } from './test/fetchStub'

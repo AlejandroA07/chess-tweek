@@ -1,6 +1,9 @@
 import { errorCode } from './responseErrorCode'
 /** The chess.com username stored for the connected account. */
 
+
+/** The query key of the owner's stored chess.com username, shared by every page that reads it. */
+export const CHESSCOM_USERNAME_QUERY = ['chesscom', 'username'] as const
 export type ChessComPlayerFailure = 'not_connected' | 'invalid_username' | 'unavailable'
 
 export class ChessComPlayerError extends Error {

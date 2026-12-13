@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient } from './queryClient'
 import styles from './App.module.css'
 import { AdminAutomaticAnalysis } from './AdminAutomaticAnalysis'
 import { AdminChessCom } from './AdminChessCom'
@@ -151,7 +153,17 @@ const GAMES_SECTIONS: { label: string; href: string }[] = [
   { label: 'Saved Playthroughs', href: SAVED_PLAYTHROUGHS },
 ]
 
+/** The application, with the query client every server read goes through. */
 export function App() {
+  const [queryClient] = useState(createQueryClient)
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppShell />
+    </QueryClientProvider>
+  )
+}
+
+function AppShell() {
   const [route, setRoute] = useState(currentRoute)
   const [currentHash, setCurrentHash] = useState(() => window.location.hash)
   const [reviewGame, setReviewGame] = useState(currentReviewGame)

@@ -1,12 +1,25 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminChessCom.module.css'
 import {
   CHESSCOM_USERNAME,
+  CHESSCOM_USERNAME_QUERY as USERNAME_QUERY,
   ChessComPlayerError,
   removeChessComUsername,
   requestChessComUsername,
   saveChessComUsername,
 } from './chessComPlayer'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
+
+/** Hands a lost Lichess session to the shell; true when the error was one. */
+function sessionFailure(error: unknown, onSessionFailure: (failure: 'not_connected') => void) {
+  if (error instanceof ChessComPlayerError && error.failure === 'not_connected') {
+    onSessionFailure('not_connected')
+    return true
+  }
+  return false
+}
 
 type LoadState =
   | { kind: 'loading' }
@@ -21,31 +34,17 @@ export function AdminChessCom({
 }: {
   onSessionFailure: (failure: 'not_connected') => void
 }) {
-  const [state, setState] = useState<LoadState>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  const [draft, setDraft] = useState('')
+  const queryClient = useQueryClient()
+  const stored = useQuery({ queryKey: USERNAME_QUERY, queryFn: ({ signal }) => requestChessComUsername(signal) })
+  const lostSession = useReadFailure(stored.error, sessionFailure, onSessionFailure, ignoreFailure)
+  const view = queryView(stored, lostSession === true)
+  const state: LoadState = view.kind === 'ready' ? { kind: 'ready', username: view.data } : view
+  // What the owner typed; null until they type, so the field shows the saved username.
+  const [typed, setTyped] = useState<string | null>(null)
+  const draft = typed ?? (state.kind === 'ready' ? state.username ?? '' : '')
   const [action, setAction] = useState<Action>('idle')
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    requestChessComUsername(controller.signal)
-      .then((username) => {
-        setState({ kind: 'ready', username })
-        setDraft(username ?? '')
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        if (error instanceof ChessComPlayerError && error.failure === 'not_connected') {
-          onSessionFailure('not_connected')
-          return
-        }
-        setState({ kind: 'error' })
-      })
-    return () => controller.abort()
-  }, [attempt, onSessionFailure])
 
   const trimmed = draft.trim()
   const valid = CHESSCOM_USERNAME.test(trimmed)
@@ -61,8 +60,8 @@ export function AdminChessCom({
     setMessage(null)
     try {
       const username = await saveChessComUsername(trimmed)
-      setState({ kind: 'ready', username })
-      setDraft(username)
+      queryClient.setQueryData(USERNAME_QUERY, username)
+      setTyped(null)
       setMessage({ kind: 'success', text: `Saved. Get Chess.com Games now uses ${username}.` })
     } catch (error: unknown) {
       if (isSessionLoss(error)) {
@@ -80,8 +79,8 @@ export function AdminChessCom({
     setMessage(null)
     try {
       await removeChessComUsername()
-      setState({ kind: 'ready', username: null })
-      setDraft('')
+      queryClient.setQueryData(USERNAME_QUERY, null)
+      setTyped(null)
       setMessage({ kind: 'success', text: 'Username removed. Stored chess.com games were kept.' })
       // The Remove button disappears with the saved username; continue from the empty field.
       input.current?.focus()
@@ -113,7 +112,7 @@ export function AdminChessCom({
         <div role="alert">
           <h3 className={styles.subheading}>The saved username could not be loaded</h3>
           <p className={styles.muted}>Your settings were not changed. Check the local backend and try again.</p>
-          <button className={styles.secondaryButton} type="button" onClick={() => setAttempt((value) => value + 1)}>
+          <button className={styles.secondaryButton} type="button" onClick={() => void stored.refetch()}>
             Retry
           </button>
         </div>
@@ -131,7 +130,7 @@ export function AdminChessCom({
             maxLength={25}
             aria-describedby="chesscom-username-help"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setTyped(event.target.value)}
           />
           <small id="chesscom-username-help">
             {saved === null

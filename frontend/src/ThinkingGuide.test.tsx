@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from './test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GUIDE_CARDS } from './guideCards'
 import { START_FEN } from './openingExplorer'

@@ -2,12 +2,13 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningsDashboard, notesText, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
 import { START_FEN } from './openingExplorer'
+import { requestUrl, settle } from './test/fetchStub'
 
 describe('OpeningsDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows Explorer, My Openings, Studies, and Repertoires cards with their status lines', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {})))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
     render(<OpeningsDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
@@ -34,8 +35,8 @@ describe('OpeningsDashboard', () => {
 
   it('marks only the failed card and reports a lost session', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
-      respond(input.toString(), { '/api/study/sources': json({ error: 'not_connected' }, 401) })))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      settle(() => respond(requestUrl(input), { '/api/study/sources': json({ error: 'not_connected' }, 401) }))))
     render(<OpeningsDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()

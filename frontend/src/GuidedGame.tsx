@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { boardStepForKey, InteractiveChessBoard, type StepTo } from './ChessBoard'
 import { EvaluationBar, type BarEvaluation } from './EvaluationBar'
 import { FavoriteStar } from './FavoriteStar'
@@ -27,7 +27,6 @@ import {
   type Opponent,
   type StartGame,
   type StartGames,
-  type Review,
   type SavedGames,
   type Side,
 } from './guidedGameApi'
@@ -229,9 +228,11 @@ function GuidedBoard({
   // An unsaved game is discarded when its page is left (owner decision, 2026-12-03). Before an
   // unfinished one is lost to a reload or a closed tab, the browser asks for confirmation.
   const unsaved = useRef(false)
-  unsaved.current = game !== null && !game.saved
   const unfinished = useRef(false)
-  unfinished.current = game !== null && game.phase !== 'finished'
+  useLayoutEffect(() => {
+    unsaved.current = game !== null && !game.saved
+    unfinished.current = game !== null && game.phase !== 'finished'
+  })
   const currentId = game?.id ?? null
   useEffect(() => {
     if (currentId === null) return
@@ -379,13 +380,12 @@ function GuidedBoard({
 
   // In Auto, the opponent replies as soon as it is their turn, once for each position and side.
   const asked = useRef<string | null>(null)
-  const askLatest = useRef(askReply)
-  askLatest.current = askReply
+  const askLatest = useEffectEvent((current: Game) => askReply(current))
   const replyKey = game === null || game.phase !== 'engine_to_move' ? null : `${game.id}-${game.ply}-${game.ownerSide}`
   useEffect(() => {
     if (replyKey === null || manual || !settingsReady || game === null || asked.current === replyKey) return
     asked.current = replyKey
-    void askLatest.current(game)
+    void askLatest(game)
   }, [replyKey, manual, settingsReady, game])
 
   /** Flipping the board hands the owner the other side; in Auto, the opponent then moves if it is their turn. */

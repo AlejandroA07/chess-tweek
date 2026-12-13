@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining, puzzleRoute } from './PuzzleTraining'
+import { requestUrl, settle } from './test/fetchStub'
 
 /** After 1.e4 e5 2.Nf3 Nc6: White to move. */
 const ITALIAN = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'
@@ -362,8 +363,8 @@ describe('Own Puzzles', () => {
 /** Answers every Own Puzzle request with defaults unless {@code answer} overrides it. */
 function stubFetch(answer: (call: Call) => { status?: number; body?: unknown }) {
   const calls: Call[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const call = { method: init?.method ?? 'GET', url: input.toString() }
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const call = { method: init?.method ?? 'GET', url: requestUrl(input) }
     calls.push(call)
     const custom = answer(call)
     if (custom.status !== undefined || custom.body !== undefined) {
@@ -376,7 +377,7 @@ function stubFetch(answer: (call: Call) => { status?: number; body?: unknown }) 
     if (call.url === '/api/training/own-puzzles/repetition') return response({ lists: lists() })
     if (call.url === '/api/training/own-puzzles/repetition/mastered') return response(groups())
     throw new Error(`Unexpected request: ${call.method} ${call.url}`)
-  }))
+  })))
   return calls
 }
 

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThinkingPractice, type ThinkingRoute } from './ThinkingPractice'
+import { requestUrl, settle } from './test/fetchStub'
 
 const BASE = '/api/training/openings-puzzles'
 const ADVANCE = 'Caro-Kann_Defense_Advance_Variation'
@@ -11,13 +12,13 @@ type Handler = (url: string, init?: RequestInit) => Response | undefined
 
 function stub(handler: Handler) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
     requests.push(`${init?.method ?? 'GET'} ${url}`)
     const result = handler(url, init)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
-  }))
+  })))
   return requests
 }
 

@@ -26,7 +26,7 @@ The first Windows run found one frontend test that fails only sometimes: "loads 
 
 ## Owner step after merging
 
-Branch protection on `main` requires "Verify (macOS)" (set 2026-12-13). After this change merges, it also requires "Verify (Windows, frontend)". When Part 3.5 ends, the Windows job runs `node scripts/verify.mjs` and is renamed "Verify (Windows)", and branch protection changes to match.
+Branch protection on `main` requires "Verify (macOS)" and "Verify (Windows, frontend)" (both set 2026-12-13). When Part 3.5 ends, the Windows job runs `node scripts/verify.mjs` and is renamed "Verify (Windows)", and branch protection changes to match.
 
 ## Known Windows failures (to fix in Phase 3)
 

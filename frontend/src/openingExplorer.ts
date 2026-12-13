@@ -1,5 +1,6 @@
 import { isGameRef, type GameRef } from './gameRef'
 import { parseJudgedMove, type JudgedMove } from './reviewData'
+import { errorCode } from './responseErrorCode'
 
 /** The client for `/api/explorer`. Every response is parsed strictly. */
 
@@ -168,13 +169,7 @@ async function write(method: 'PUT' | 'DELETE', url: string, body?: unknown): Pro
 async function requireResponse(response: Response) {
   if (response.ok) return
   if (response.status === 401) throw new ExplorerRequestError({ kind: 'not_connected' })
-  let code: unknown = null
-  try {
-    const body: unknown = await response.json()
-    code = isRecord(body) ? body.error : null
-  } catch {
-    code = null
-  }
+  const code = await errorCode(response)
   if (code === 'session_unavailable') throw new ExplorerRequestError({ kind: 'session_unavailable' })
   if (response.status === 429) {
     const seconds = Number(response.headers.get('Retry-After'))
@@ -233,7 +228,7 @@ function parsePlayer(value: unknown): Player {
   if (!isRecord(value) || !isText(value.name, 80) ||
       (value.rating !== null && !isCount(value.rating)) ||
       (value.title !== null && !isText(value.title, 4))) throw invalid()
-  return { name: value.name, rating: value.rating as number | null, title: value.title as string | null }
+  return { name: value.name, rating: value.rating, title: value.title }
 }
 
 function parseTopGame(value: unknown): TopGame {
@@ -242,7 +237,7 @@ function parseTopGame(value: unknown): TopGame {
       (value.year !== null && !isCount(value.year))) throw invalid()
   return {
     id: value.id, uci: value.uci, white: parsePlayer(value.white), black: parsePlayer(value.black),
-    winner: value.winner as TopGame['winner'], year: value.year as number | null,
+    winner: value.winner, year: value.year,
   }
 }
 
@@ -276,9 +271,9 @@ function parseRecent(value: unknown): RecentGame {
     ownerColor: value.ownerColor,
     ownerResult: value.ownerResult,
     opponentName: value.opponentName,
-    opponentRating: value.opponentRating as number | null,
+    opponentRating: value.opponentRating,
     speed: value.speed as Speed,
-    nextSan: value.nextSan as string | null,
+    nextSan: value.nextSan,
   }
 }
 
@@ -323,11 +318,11 @@ function parseNote(value: unknown): Note {
       !isText(value.text, NOTE_LIMIT) || (value.updatedAt !== null && !isText(value.updatedAt, 40))) throw invalid()
   return {
     source: value.source,
-    opening: value.opening as string | null,
-    title: value.title as string | null,
+    opening: value.opening,
+    title: value.title,
     text: value.text,
     starter: parseStarter(value.starter),
-    updatedAt: value.updatedAt as string | null,
+    updatedAt: value.updatedAt,
   }
 }
 
@@ -340,7 +335,7 @@ function parseEntry(value: unknown): NoteEntry {
       !value.uciMoves.every((move) => typeof move === 'string' && UCI.test(move)) ||
       typeof value.fen !== 'string' || !FEN.test(value.fen) || !isText(value.excerpt, 200)) throw invalid()
   return {
-    source: value.source, opening: value.opening as string | null, title: value.title as string | null,
+    source: value.source, opening: value.opening, title: value.title,
     moves: value.moves as string[], uciMoves: value.uciMoves as string[], fen: value.fen, excerpt: value.excerpt,
   }
 }
@@ -484,13 +479,7 @@ async function studyRequest(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: stri
     signal,
   })
   if (!response.ok) {
-    let code: unknown = null
-    try {
-      const failure: unknown = await response.clone().json()
-      code = isRecord(failure) ? failure.error : null
-    } catch {
-      code = null
-    }
+    const code = await errorCode(response.clone())
     if (typeof code === 'string' && Object.hasOwn(STUDY_CODES, code)) throw new StudyRequestError(STUDY_CODES[code])
     try {
       await requireResponse(response)
@@ -560,7 +549,7 @@ export function parseVariation(value: unknown): Variation {
           (item.year !== null && !isCount(item.year))) throw studyInvalid()
       return {
         id: item.id, white: studyPlayer(item.white), black: studyPlayer(item.black),
-        winner: item.winner as GameSummary['winner'], year: item.year as number | null,
+        winner: item.winner, year: item.year,
       }
     }, 10),
     stale: value.stale,
@@ -578,7 +567,7 @@ export function parseEngineLine(value: unknown): EngineLine {
   }
   const moves = studyList(value.moves, parseStudyMove, 6)
   if (moves.length === 0) throw studyInvalid()
-  return { moves, centipawns: value.centipawns as number | null, mate: value.mate as number | null }
+  return { moves, centipawns: value.centipawns, mate: value.mate }
 }
 
 export function parseMastersGame(value: unknown): MastersGame {
@@ -591,8 +580,8 @@ export function parseMastersGame(value: unknown): MastersGame {
     white: studyPlayer(value.white),
     black: studyPlayer(value.black),
     result: value.result,
-    year: value.year as number | null,
-    event: value.event as string | null,
+    year: value.year,
+    event: value.event,
     moves: studyList(value.moves, parseStudyMove, 200),
     totalPlies: value.totalPlies,
   }
@@ -682,7 +671,7 @@ function parseWhiteScore(value: unknown): WhiteScore {
       (value.mate !== null && !isScore(value.mate)) || (value.centipawns === null) === (value.mate === null)) {
     throw studyInvalid()
   }
-  return { centipawns: value.centipawns as number | null, mate: value.mate as number | null }
+  return { centipawns: value.centipawns, mate: value.mate }
 }
 
 function isExpectedScore(value: unknown): value is number {
@@ -698,7 +687,7 @@ function parseReply(value: unknown): PlaythroughReply {
   return {
     ...parseStudyMove(value),
     source: value.source,
-    games: value.games as number | null,
+    games: value.games,
     ending: value.ending,
     evaluation: value.evaluation === null ? null : parsePositionScore(value.evaluation, value.ending !== 'none'),
   }
@@ -710,7 +699,7 @@ function parsePositionScore(value: unknown, ended: boolean): PositionScore {
       (ended ? value.centipawns !== null || value.mate !== null : (value.centipawns === null) === (value.mate === null))) {
     throw studyInvalid()
   }
-  return { whiteExpected: value.whiteExpected, centipawns: value.centipawns as number | null, mate: value.mate as number | null }
+  return { whiteExpected: value.whiteExpected, centipawns: value.centipawns, mate: value.mate }
 }
 
 export function parsePlayedMove(value: unknown): PlayedMove {
@@ -846,7 +835,7 @@ function parsePlaythroughSummary(value: unknown): SavedPlaythroughSummary {
       !isCount(value.inaccuracies) || !isCount(value.mistakes) || !isCount(value.blunders) ||
       typeof value.savedAt !== 'string' || Number.isNaN(Date.parse(value.savedAt))) throw studyInvalid()
   return {
-    id: value.id as number, title: value.title as string | null, startFen: value.startFen, ownerSide: value.ownerSide,
+    id: value.id as number, title: value.title, startFen: value.startFen, ownerSide: value.ownerSide,
     plies: value.plies, inaccuracies: value.inaccuracies, mistakes: value.mistakes, blunders: value.blunders,
     savedAt: value.savedAt,
   }
@@ -927,7 +916,7 @@ export async function fetchStudiesAt(fen: string, signal?: AbortSignal): Promise
         !item.next.every((san) => typeof san === 'string' && SAN.test(san))) throw studyInvalid()
     return {
       study: parseSavedStudy(item.study), chapterIndex: item.chapterIndex, chapterName: item.chapterName,
-      chapterUrl: item.chapterUrl, ply: item.ply, comment: item.comment as string | null, next: item.next as string[],
+      chapterUrl: item.chapterUrl, ply: item.ply, comment: item.comment, next: item.next as string[],
     }
   }, 20)
 }
@@ -946,10 +935,10 @@ export async function fetchChapter(studyId: string, chapterIndex: number, signal
     name: body.name,
     url: body.url,
     start: body.start,
-    intro: body.intro as string | null,
+    intro: body.intro,
     moves: studyList(body.moves, (item) => {
       if (!isRecord(item) || (item.comment !== null && !isText(item.comment, 2000))) throw studyInvalid()
-      return { ...parseStudyMove(item), comment: item.comment as string | null }
+      return { ...parseStudyMove(item), comment: item.comment }
     }, 400),
   }
 }
@@ -983,7 +972,7 @@ function parseSavedStudy(value: unknown): SavedStudy {
       (value.author !== null && !isText(value.author, 100)) || !isCount(value.chapters) ||
       !isText(value.fetchedAt, 40) || value.url !== `https://lichess.org/study/${value.id}`) throw studyInvalid()
   return {
-    id: value.id, name: value.name, author: value.author as string | null, chapters: value.chapters,
+    id: value.id, name: value.name, author: value.author, chapters: value.chapters,
     fetchedAt: value.fetchedAt, url: value.url,
   }
 }

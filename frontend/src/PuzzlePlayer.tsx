@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { InteractiveChessBoard } from './ChessBoard'
 import styles from './PuzzleTraining.module.css'
 import {
@@ -311,10 +311,13 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   // Opening a player route starts its first puzzle directly. The ref keeps React's development
   // double-mount from starting (and abandoning) a second attempt.
   const autoStarted = useRef(false)
+  const startFirst = useEffectEvent(() => {
+    void start()
+  })
   useEffect(() => {
     if (autoStarted.current) return
     autoStarted.current = true
-    void start()
+    startFirst()
   }, [])
 
   // Keep focus on the content that replaced the control the owner just used.

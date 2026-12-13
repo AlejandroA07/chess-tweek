@@ -9,7 +9,7 @@ const OFF = {
 }
 
 function ok(body: unknown): Partial<Response> {
-  return { ok: true, status: 200, json: async () => body }
+  return { ok: true, status: 200, json: () => Promise.resolve(body) }
 }
 
 function stubFetch(...responses: Array<Partial<Response>>) {
@@ -99,7 +99,7 @@ describe('AdminAutomaticAnalysis', () => {
   })
 
   it('explains that another account is running it', async () => {
-    stubFetch(ok(OFF), { ok: false, status: 409, json: async () => ({ error: 'automatic_analysis_busy' }) })
+    stubFetch(ok(OFF), { ok: false, status: 409, json: () => Promise.resolve({ error: 'automatic_analysis_busy' }) })
 
     render(<AdminAutomaticAnalysis onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Turn On' }))
@@ -109,7 +109,7 @@ describe('AdminAutomaticAnalysis', () => {
   })
 
   it('hands a lost session to the shell', async () => {
-    stubFetch({ ok: false, status: 401, json: async () => ({ error: 'not_connected' }) })
+    stubFetch({ ok: false, status: 401, json: () => Promise.resolve({ error: 'not_connected' }) })
     const onSessionFailure = vi.fn()
 
     render(<AdminAutomaticAnalysis onSessionFailure={onSessionFailure} />)
@@ -118,7 +118,7 @@ describe('AdminAutomaticAnalysis', () => {
   })
 
   it('offers a retry when the status cannot be read', async () => {
-    stubFetch({ ok: false, status: 503, json: async () => ({ error: 'analysis_unavailable' }) }, ok(OFF))
+    stubFetch({ ok: false, status: 503, json: () => Promise.resolve({ error: 'analysis_unavailable' }) }, ok(OFF))
 
     render(<AdminAutomaticAnalysis onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))

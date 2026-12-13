@@ -1,6 +1,7 @@
 import { isCount, isFen, isOneOf, isRecord, isText, isUci } from './jsonChecks'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
+import { errorCode } from './responseErrorCode'
 
 export type RepertoireColor = 'white' | 'black'
 
@@ -196,13 +197,7 @@ const ERRORS: Record<string, RepertoireRequestError['code']> = {
 async function requireResponse(response: Response) {
   if (response.ok) return
   if (response.status === 401) throw new RepertoireRequestError('not_connected')
-  let code: unknown = null
-  try {
-    const body: unknown = await response.json()
-    code = isRecord(body) ? body.error : null
-  } catch {
-    code = null
-  }
+  const code = await errorCode(response)
   const known = typeof code === 'string' ? ERRORS[code] : undefined
   if (known !== undefined) throw new RepertoireRequestError(known)
   if (code === SERVER_ERROR.sessionUnavailable) throw new RepertoireRequestError('session_unavailable')
@@ -257,7 +252,7 @@ export function parseRepertoire(value: unknown): Repertoire {
   return {
     repertoire: parseSummary(value.repertoire),
     startFen: value.startFen,
-    startUci: value.startUci as string[],
+    startUci: value.startUci,
     moves: value.moves.map(parseMove),
   }
 }
@@ -273,7 +268,7 @@ function parseGap(value: unknown): Gap {
   }
   return {
     kind: value.kind,
-    path: value.path as string[],
+    path: value.path,
     fen: value.fen,
     uci: value.uci,
     san: value.san,

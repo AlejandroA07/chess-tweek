@@ -7,3 +7,8 @@ export class TrainingRequestError<Code extends string = string> extends Error {
     super(code)
   }
 }
+
+/** Whether a caught value is a TrainingRequestError, with its code typed as text. */
+export function isTrainingRequestError(error: unknown): error is TrainingRequestError {
+  return error instanceof TrainingRequestError
+}

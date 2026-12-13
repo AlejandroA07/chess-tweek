@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from './App'
+import { requestUrl, settle } from './test/fetchStub'
 
 type Job = {
   gameId: string
@@ -63,8 +64,8 @@ describe('Game analysis on Games', () => {
           games: [card(GAME_ID, 'Rival', analyzed), catalogOnlyCard()],
         }
       : undefined
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       requests.push({ url, init })
       if (url === '/api/health') return json(200, { status: 'ok' })
       if (url === '/api/lichess/session') return json(200, connectedSession())
@@ -88,7 +89,7 @@ describe('Game analysis on Games', () => {
         return json(200, { job: currentJob })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
   })
 
   afterEach(() => vi.unstubAllGlobals())
@@ -365,7 +366,7 @@ describe('Game analysis on Games', () => {
     let unavailableOnce = true
     const realFetch = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (input.toString() === '/api/analysis' && unavailableOnce) {
+      if (requestUrl(input) === '/api/analysis' && unavailableOnce) {
         unavailableOnce = false
         return json(503, { error: 'session_unavailable' })
       }
@@ -403,7 +404,7 @@ async function openGames() {
 }
 
 function json(status: number, body: unknown) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+  return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response
 }
 
 function connectedSession() {

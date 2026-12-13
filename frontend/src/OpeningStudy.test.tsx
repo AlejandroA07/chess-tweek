@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from './OpeningStudy'
 import { parseStudyRoute, scoreText, START_FEN, studyHref } from './openingExplorer'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1' }
 const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
@@ -15,13 +16,13 @@ type Handler = (url: string, init?: RequestInit) => Response | undefined
 
 function stub(handler: Handler) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
-    requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.replace(/\+/g, ' '))}${init?.body ? ` ${String(init.body)}` : ''}`)
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
+    requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.replace(/\+/g, ' '))}${init?.body ? ` ${requestBody(init)}` : ''}`)
     const result = handler(url, init)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
-  }))
+  })))
   return requests
 }
 

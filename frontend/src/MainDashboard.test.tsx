@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MainDashboard } from './MainDashboard'
 import { START_FEN } from './openingExplorer'
+import { requestUrl, settle } from './test/fetchStub'
 
 const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered']
 
@@ -9,7 +10,7 @@ describe('MainDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows each destination\'s status line while connected', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {})))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
     render(<MainDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     // Training shows the Openings Puzzles progress.
@@ -29,8 +30,8 @@ describe('MainDashboard', () => {
 
   it('marks only the failed card and reports a lost session', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
-      respond(input.toString(), { '/api/training/puzzles/repetition': json({}, 401) })))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      settle(() => respond(requestUrl(input), { '/api/training/puzzles/repetition': json({}, 401) }))))
     render(<MainDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()

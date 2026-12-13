@@ -282,7 +282,7 @@ function recordId(id: number) {
 function parseLists(value: unknown): ListCount[] {
   if (
     !Array.isArray(value) || value.length !== LISTS.length ||
-    !value.every((entry, index) =>
+    !value.every((entry: unknown, index): entry is ListCount =>
       isRecord(entry) && entry.list === LISTS[index] && isInteger(entry.puzzles, 0, 100_000_000))
   ) throw new PuzzleRequestError('unavailable')
   return value.map((entry) => ({ list: entry.list, puzzles: entry.puzzles }))
@@ -397,7 +397,14 @@ function parseOwnCompletion(value: unknown): OwnCompletion {
 
 /** As the server validates opening group keys: trimmed, 1 to 160 characters, no controls. */
 function isOpeningFamily(value: string) {
-  return value.length > 0 && value.length <= 160 && value === value.trim() &&
-    // eslint-disable-next-line no-control-regex
-    !/[\u0000-\u001f\u007f-\u009f]/.test(value)
+  return value.length > 0 && value.length <= 160 && value === value.trim() && !hasControlCharacter(value)
+}
+
+/** True when the text holds a control character (U+0000 to U+001F, or U+007F to U+009F). */
+function hasControlCharacter(value: string) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
+  }
+  return false
 }

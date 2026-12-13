@@ -647,13 +647,13 @@ function OwnListPuzzles({
         <p>
           {list === 'mastered'
             ? 'Own Puzzles that no longer need repetition. Practice them by group from Own Repetition.'
-            : LIST_RULES[list as ActiveList]}
+            : LIST_RULES[list]}
         </p>
         <a
           className={shared.primaryLink}
           href={list === 'mastered'
             ? '#/puzzles/own/repetition/mastered'
-            : `#/puzzles/own/repetition/${LIST_SLUGS[list as ActiveList]}`}
+            : `#/puzzles/own/repetition/${LIST_SLUGS[list]}`}
         >
           {list === 'mastered' ? 'Browse Mastered groups' : `Practice ${LIST_LABELS[list]}`}
         </a>

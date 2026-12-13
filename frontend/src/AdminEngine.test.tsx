@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { AdminEngine } from './AdminEngine'
 
 function ok(body: unknown): Partial<Response> {
-  return { ok: true, status: 200, json: async () => body }
+  return { ok: true, status: 200, json: () => Promise.resolve(body) }
 }
 
 function stubFetch(...responses: Array<Partial<Response>>) {
@@ -50,7 +50,7 @@ describe('AdminEngine', () => {
   it('reports a busy engine without losing the current status', async () => {
     stubFetch(
       ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }),
-      { ok: false, status: 409, json: async () => ({ error: 'engine_busy' }) },
+      { ok: false, status: 409, json: () => Promise.resolve({ error: 'engine_busy' }) },
     )
 
     render(<AdminEngine onSessionFailure={vi.fn()} />)
@@ -121,7 +121,7 @@ describe('AdminEngine', () => {
   it('explains a failed benchmark and keeps the previous profile', async () => {
     stubFetch(
       ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 19', profile: profile() }),
-      { ok: false, status: 502, json: async () => ({ error: 'benchmark_failed' }) },
+      { ok: false, status: 502, json: () => Promise.resolve({ error: 'benchmark_failed' }) },
     )
 
     render(<AdminEngine onSessionFailure={vi.fn()} />)
@@ -148,7 +148,7 @@ describe('AdminEngine', () => {
 
   it('reports a revoked session to the shell', async () => {
     const onSessionFailure = vi.fn()
-    stubFetch({ ok: false, status: 401, json: async () => ({ error: 'not_connected' }) })
+    stubFetch({ ok: false, status: 401, json: () => Promise.resolve({ error: 'not_connected' }) })
 
     render(<AdminEngine onSessionFailure={onSessionFailure} />)
 

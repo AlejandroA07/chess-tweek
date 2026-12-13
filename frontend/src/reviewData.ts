@@ -379,7 +379,7 @@ export function parseLeftTheory(value: unknown, plyCount: number): LeftTheory {
       san: move.san,
       uci: move.uci,
       fenBefore: move.fenBefore,
-      playedGames: move.playedGames as number | null,
+      playedGames: move.playedGames,
       positionGames: move.positionGames,
       mainMoves,
     },

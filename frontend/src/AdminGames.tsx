@@ -12,15 +12,14 @@ export function AdminGames({
   onSessionFailure: (failure: 'not_connected') => void
 }) {
   const [site, setSite] = useState<RetrievalSite | null>(null)
-  const triggers = {
-    lichess: useRef<HTMLButtonElement | null>(null),
-    chesscom: useRef<HTMLButtonElement | null>(null),
-  }
+  const lichessTrigger = useRef<HTMLButtonElement | null>(null)
+  const chesscomTrigger = useRef<HTMLButtonElement | null>(null)
 
   const close = () => {
     const closing = site
     setSite(null)
-    if (closing !== null) triggers[closing].current?.focus()
+    if (closing === 'lichess') lichessTrigger.current?.focus()
+    if (closing === 'chesscom') chesscomTrigger.current?.focus()
   }
 
   return (
@@ -31,10 +30,10 @@ export function AdminGames({
         Finished games are stored on this Mac and appear under Games.
       </p>
       <div className={styles.actions}>
-        <button ref={triggers.lichess} className={styles.primaryButton} type="button" onClick={() => setSite('lichess')}>
+        <button ref={lichessTrigger} className={styles.primaryButton} type="button" onClick={() => setSite('lichess')}>
           Get Lichess Games
         </button>
-        <button ref={triggers.chesscom} className={styles.primaryButton} type="button" onClick={() => setSite('chesscom')}>
+        <button ref={chesscomTrigger} className={styles.primaryButton} type="button" onClick={() => setSite('chesscom')}>
           Get Chess.com Games
         </button>
       </div>

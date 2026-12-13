@@ -218,7 +218,7 @@ describe('InteractiveChessBoard', () => {
   })
 
   it('steps through the page’s own moves when the page keeps them', () => {
-    const onStep = vi.fn()
+    const onStep = vi.fn<(step: string) => void>()
     const { rerender } = render(
       <InteractiveChessBoard
         fen={fen}

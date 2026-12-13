@@ -27,7 +27,6 @@ import {
   loadListCounts,
   loadMastered,
   nextSessionPuzzle,
-  PuzzleRequestError,
   requestPuzzleHint,
   revealPuzzle,
   startCategoryPuzzle,

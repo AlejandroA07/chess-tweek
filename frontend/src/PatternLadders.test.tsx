@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining, puzzleRoute } from './PuzzleTraining'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const FEN = '5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27'
 const BASE = '/api/training/puzzles'
@@ -30,12 +31,12 @@ describe('Pattern ladders', () => {
   })
 
   it('lists mate and tactic patterns in Themes page order with their ladder sizes', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: [] })
       if (url.endsWith('/ladders')) return response({ patterns: patterns() })
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'ladders' }} onSessionFailure={vi.fn()} />)
 
     const opera = await screen.findByRole('link', { name: /^Opera mate 27,763/ })
@@ -55,8 +56,8 @@ describe('Pattern ladders', () => {
   it('shows every rating package with its progress and restarts one after confirmation', async () => {
     const requests: string[] = []
     let restarted = false
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       requests.push(`${init?.method ?? 'GET'} ${url}`)
       if (url.endsWith('/categories')) return response({ categories: [] })
       if (url.endsWith('/ladders/operaMate')) return response(ladder(restarted))
@@ -65,7 +66,7 @@ describe('Pattern ladders', () => {
         return new Response(null, { status: 204 })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -107,14 +108,14 @@ describe('Pattern ladders', () => {
 
   it('jumps to a typed position or to the last 10 or 20 puzzles of a package', async () => {
     const requests: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
-      requests.push(`${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`.trim())
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
+      requests.push(`${init?.method ?? 'GET'} ${url} ${requestBody(init)}`.trim())
       if (url.endsWith('/categories')) return response({ categories: [] })
       if (url.endsWith('/ladders/operaMate')) return response(ladder(false))
       if (url.endsWith('/jump')) return new Response(null, { status: 204 })
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     window.location.hash = '#/puzzles/ladders/operaMate'
     render(
       <PuzzleTraining
@@ -152,8 +153,8 @@ describe('Pattern ladders', () => {
   it('runs a fast ladder through its rating and combination steps, then ends', async () => {
     let served = 0
     const requests: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       requests.push(`${init?.method ?? 'GET'} ${url}`)
       if (url.endsWith('/categories')) {
         return response({ categories: [{ kind: 'theme', key: 'operaMate', name: 'Opera mate', group: 'Mate themes', parentKey: null, puzzles: 30_000 }] })
@@ -178,7 +179,7 @@ describe('Pattern ladders', () => {
         return response({ remainingMoves: ['b2g7', 'g8g7', 'g2f3'], completion: completion() })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -205,11 +206,11 @@ describe('Pattern ladders', () => {
   })
 
   it('offers the fast ladder first on a ladder page', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: [] })
       return response(ladder(false))
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -227,8 +228,8 @@ describe('Pattern ladders', () => {
 
   it('climbs a package with its place shown, then offers another package at the end', async () => {
     let next = 0
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) {
         return response({ categories: [{ kind: 'theme', key: 'operaMate', name: 'Opera mate', group: 'Mate themes', parentKey: null, puzzles: 30_000 }] })
       }
@@ -241,7 +242,7 @@ describe('Pattern ladders', () => {
         return response({ remainingMoves: ['b2g7', 'g8g7', 'g2f3'], completion: completion() })
       }
       throw new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -268,7 +269,7 @@ describe('Pattern ladders', () => {
 
   it('offers a retry when a ladder cannot load and reports a revoked session', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => new Response('{}', { status: 401 }))))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -282,13 +283,13 @@ describe('Pattern ladders', () => {
   })
 
   it('rejects an unexpected ladder response shape', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: [] })
       const broken = ladder(false)
       broken.packages = broken.packages.slice(1)
       return response(broken)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"

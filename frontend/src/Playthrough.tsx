@@ -82,14 +82,14 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
   }, [onSessionFailure])
 
   /** Asks for the other side's move from {@code parent}, when the playthrough starts with it to move. */
-  const requestReply = useCallback((parent: PlaythroughNode) => {
+  const requestReply = useCallback(function reply(parent: PlaythroughNode) {
     const controller = begin('reply')
     fetchPlaythroughReply(parent.fen, depth, parent.theory, controller.signal).then((played) => {
       setTree((current) => addReply(current, parent.id, played))
       done()
     }, (error: unknown) => {
       if (controller.signal.aborted) return
-      fail(error, 'reply', () => requestReply(parent))
+      fail(error, 'reply', () => reply(parent))
     })
   }, [depth, begin, done, fail])
 

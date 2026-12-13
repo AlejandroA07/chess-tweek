@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningNotes, Openings } from './Openings'
 import { explorerHref, parseExplorerRoute, START_FEN } from './openingExplorer'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
 const AFTER_E4_C6 = 'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
@@ -10,13 +11,13 @@ type Handler = (url: string, init?: RequestInit) => Response | undefined
 
 function stub(handler: Handler) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
     requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.replace(/\+/g, ' '))}`)
     const result = handler(url, init)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
-  }))
+  })))
   return requests
 }
 
@@ -179,7 +180,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/line')) return response(line([]))
       if (url.startsWith('/api/explorer/masters')) return response(statistics())
       if (url.startsWith('/api/explorer/notes') && init?.method === 'PUT') {
-        const body = JSON.parse(String(init.body)) as { text: string }
+        const body = JSON.parse(requestBody(init)) as { text: string }
         // The server stores blank text as empty, which hides the starter note.
         note = { ...STARTER, source: 'owner', text: body.text.trim() === '' ? '' : body.text, updatedAt: '2026-11-27T11:00:00Z' }
         return new Response(null, { status: 204 })

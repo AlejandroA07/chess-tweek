@@ -14,7 +14,7 @@ export async function loadFavoriteKeys(signal?: AbortSignal): Promise<Set<string
     headers: { Accept: 'application/json' },
     signal,
   })
-  await requireResponse(response)
+  requireResponse(response)
   const value: unknown = await response.json()
   if (typeof value !== 'object' || value === null || !Array.isArray((value as { games?: unknown }).games)) {
     throw new FavoriteRequestError('unavailable')
@@ -36,10 +36,10 @@ export async function setFavorite(game: GameRef, favorite: boolean): Promise<voi
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
   })
-  await requireResponse(response)
+  requireResponse(response)
 }
 
-async function requireResponse(response: Response) {
+function requireResponse(response: Response) {
   if (response.ok) return
   if (response.status === 401) throw new FavoriteRequestError('not_connected')
   if (response.status === 404) throw new FavoriteRequestError('not_found')

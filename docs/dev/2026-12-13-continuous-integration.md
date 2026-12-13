@@ -18,15 +18,17 @@ Each job sets up pnpm from `package.json`'s `packageManager`, Node from `.node-v
 - The workflow token can only read the repository (`permissions: contents: read`), and the checkout does not keep it (`persist-credentials: false`).
 - Every action is pinned to a full commit SHA, with its release tag in a comment: `actions/checkout` v7.0.1, `pnpm/action-setup` v6.1.1, `actions/setup-node` v7.2.0, `actions/setup-java` v6.3.0.
 - The workflow uses no secrets and runs on `pull_request`, not `pull_request_target`, so a pull request from a fork runs without write access or secrets.
-- A newer push to the same branch cancels the run in progress.
+- On a pull request, a newer push cancels the run in progress. Runs on `main` are never cancelled, so every merged commit is verified.
 
 ## Owner step after merging
 
 Turn on branch protection for `main` (GitHub, Settings, Branches) requiring the status check "Verify (macOS)". Windows is added as a required check when Part 3.5 ends.
 
+The Windows check still shows as failed (a red X) on a pull request while Windows is unsupported; `continue-on-error` only keeps the workflow run green. It does not block a merge because it is not a required check. When Part 3.5 ends, the workflow sets `blocking: true` for Windows and branch protection adds "Verify (Windows)".
+
 ## Known Windows failures (to fix in Phase 3)
 
-Expected from reading `scripts/verify.mjs` and the code; the first Windows run confirms them:
+Expected from reading `scripts/verify.mjs` and the code. The gate stops at the first one, so a run confirms only the first; each later item shows up once the one before it is fixed:
 
 - `scripts/verify.mjs` looks for `bin/java` (Windows has `bin\java.exe`), so it stops before any test runs.
 - It then runs `./mvnw` (Windows needs `mvnw.cmd`, which the repository does not have), runs `pnpm` without a shell (Windows installs `pnpm.cmd`), and joins `PATH` with `:` instead of `;`.

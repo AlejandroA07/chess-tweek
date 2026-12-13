@@ -13,13 +13,13 @@ permissions:
 
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
     name: Verify (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental }}
+    continue-on-error: ${{ !matrix.blocking }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -27,10 +27,10 @@ jobs:
         include:
           - name: macOS
             os: macos-15
-            experimental: false
+            blocking: true
           - name: Windows
             os: windows-2025
-            experimental: true
+            blocking: false
     steps:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false

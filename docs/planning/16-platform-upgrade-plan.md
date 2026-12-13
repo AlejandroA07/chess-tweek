@@ -103,7 +103,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 **1.1 Continuous integration on Mac and Windows.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on both a macOS and a Windows runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it. Windows failures that exist on day one are listed and fixed in Phase 3. Until then the Windows job runs only the gate's frontend steps, which already work there, and must pass; it runs the whole gate when Phase 3 ends (owner decision 2026-12-13: no check may stay red, so a new failure is never hidden).
 
-**1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Stored in `docs/dev/` and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number.
+**1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Stored in `docs/dev/` and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number. Recorded on 2026-12-13 in `docs/dev/2026-12-13-measurement-baseline.md`.
 
 **1.3 Frontend toolkit (approved 2026-12-13).**
 - *Routing:* React Router, with nested routes and per-route code splitting. Replaces the hash routing in `App.tsx`, so each page loads only its own code.
@@ -145,7 +145,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 - **Stockfish in the browser and natively (decision 6, option C).** Interactive features (Guided Game, the Thinking Guide, playthroughs, the evaluation bar) use Stockfish compiled to WebAssembly in the browser, so they work right after cloning with nothing installed. Full game analysis and automatic analysis use native Stockfish when it is set up; without it, game analysis runs in the browser while the tab is open. Every stored analysis records which engine, version, and settings produced it, and a browser-made review says so and can be redone natively. The app's own server sends the browser headers that allow multi-threaded WebAssembly. Stockfish is GPL-3.0; the public repository satisfies its source requirement. This amends ADR-003.
 - **Frontend:** per-route code splitting (target: first load under 200 KB of JavaScript), lazy-loading of the board and the browser engine, and preloaded fonts.
 - **Backend:** add missing indexes found by the slow-query log, cache read-mostly shared data (Puzzle categories, opening catalogue) in memory, paginate every list that can grow, stream large exports, and use Java virtual threads for outbound Lichess and Chess.com calls.
-- **Startup:** move index rebuilds that run at boot (for example the Openings Puzzles index, about 3–6 s) to a background task with a "preparing" state.
+- **Startup:** move index rebuilds that run at boot (for example the Openings Puzzles index, about 3–6 s) to a background task with a "preparing" state. The baseline found that this rebuild runs only after a Puzzle import or a change to its rules; a normal start takes about 2 s.
 
 ### Phase 5 — Code quality and structure (interleaved with the phases above, one area per PR)
 

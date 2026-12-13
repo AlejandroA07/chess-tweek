@@ -173,7 +173,7 @@ function GuidedBoard({
   const [chosen, setChosen] = useState<CatalogGame | null>(null)
   const chosenGame = useChosenGame(game === null ? chosen : null, onSessionFailure)
   const savedQuery = useQuery({ queryKey: ['guided-game', 'saved'], queryFn: ({ signal }) => loadSavedGames(signal) })
-  const savedLost = useReadFailure(savedQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const savedLost = useReadFailure(savedQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const savedView = queryView(savedQuery, savedLost === true)
   const savedGames: SavedGames | null = savedView.kind === 'ready' ? savedView.data : null
   const savedState: 'loading' | 'ready' | 'failed' = savedView.kind === 'error' ? 'failed' : savedView.kind
@@ -1022,7 +1022,7 @@ function useChosenGame(game: CatalogGame | null, onSessionFailure: SessionFailur
     queryKey: ['review', game?.source ?? null, game?.id ?? null, null],
     queryFn: game === null ? skipToken : ({ signal }) => requestReview(game, null, signal),
   })
-  const lostSession = useReadFailure(query.error, reviewSessionFailure, onSessionFailure, ignoreFailure)
+  const lostSession = useReadFailure(query, reviewSessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(query, lostSession === true)
   const review: GameReview | 'loading' | 'failed' | null = game === null
     ? null

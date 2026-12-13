@@ -303,11 +303,13 @@ function usePaged(
     queryFn: ({ signal }) => load(offset, signal),
     placeholderData: keepPreviousData,
   })
-  useReadFailure(query.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const loaded = query.isPlaceholderData ? undefined : query.data
   // A change can empty the last page; step back to the page that now holds the end.
-  const emptied = loaded !== undefined && loaded.puzzles.length === 0 && offset > 0 && loaded.total > 0
-  if (emptied) setOffset(Math.max(0, Math.floor((loaded.total - 1) / PAGE_SIZE) * PAGE_SIZE))
+  const endPage = loaded === undefined ? offset : Math.max(0, Math.floor((loaded.total - 1) / PAGE_SIZE) * PAGE_SIZE)
+  const emptied = loaded !== undefined && loaded.puzzles.length === 0 && offset > 0 && loaded.total > 0 &&
+    endPage !== offset
+  if (emptied) setOffset(endPage)
   const state: 'loading' | 'ready' | 'failed' = query.isFetching || query.isPending || emptied
     ? 'loading'
     : query.isError ? 'failed' : 'ready'

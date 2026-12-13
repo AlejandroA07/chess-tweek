@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from './queryKeys'
 import { queryView } from './queryView'
@@ -92,7 +93,7 @@ export function ThinkingGuideHome({ connectionState, onSessionFailure }: {
     queryFn: ({ signal }) => loadGuideCounts(signal),
     enabled: connectionState === 'connected',
   })
-  useReadFailure(countsQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(countsQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const countsView = queryView(countsQuery, false)
   const counts: GuideCounts | 'loading' | 'failed' = countsView.kind === 'ready'
     ? countsView.data
@@ -230,7 +231,7 @@ function LineChoice({ previous, onChoose, onSessionFailure }: {
     queryKey: linesKey,
     queryFn: ({ signal }) => loadGuideLines(previous.key as KeepingCard, signal),
   })
-  useReadFailure(linesQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(linesQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const linesView = queryView(linesQuery, false)
   const lines: KeptLine[] | 'loading' | 'failed' = linesView.kind === 'ready'
     ? linesView.data
@@ -250,7 +251,7 @@ function LineChoice({ previous, onChoose, onSessionFailure }: {
       }
     }
     setConfirming(null)
-    queryClient.setQueryData<KeptLine[]>(linesKey, (current) => current?.filter((line) => line.id !== id))
+    await storeResult<KeptLine[]>(queryClient, linesKey, (current) => current?.filter((line) => line.id !== id))
     void queryClient.invalidateQueries({ queryKey: queryKeys.thinkingGuideCounts })
   }
 

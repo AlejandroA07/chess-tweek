@@ -41,7 +41,7 @@ function usePackages(route: StudyRoute, onSessionFailure: (failure: SessionFailu
     queryKey: ['variation-puzzles', route],
     queryFn: ({ signal }) => loadVariationPackages(route, signal),
   })
-  useReadFailure(query.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(query, false)
   const state: Load = view.kind === 'error' ? { kind: 'failed' } : view
   return { state, reload: () => void query.refetch() }

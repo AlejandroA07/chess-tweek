@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminPuzzleCorpus.module.css'
 import { queryView } from './queryView'
@@ -83,7 +84,7 @@ export function AdminPuzzleCorpus({
       return latest !== null && isActive(latest.phase) ? POLL_MS : false
     },
   })
-  const lostSession = useReadFailure(corpus.error, sessionFailure, onSessionFailure, ignoreFailure)
+  const lostSession = useReadFailure(corpus, sessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(corpus, lostSession === true, { keepDataOnError: true })
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', status: view.data } : view
   const [action, setAction] = useState<Action>('idle')
@@ -98,7 +99,7 @@ export function AdminPuzzleCorpus({
         : kind === 'starting'
           ? await startCorpusImport()
           : await cancelCorpusImport()
-      queryClient.setQueryData(CORPUS_QUERY, status)
+      await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
       setActionError(actionFailure(error, state.kind === 'ready' ? state.status : null))

@@ -38,7 +38,7 @@ export function useLoaded<T>(
   onSessionFailure: (failure: SessionFailure) => void,
 ) {
   const query = useQuery({ queryKey, queryFn: ({ signal }) => load(signal) })
-  useReadFailure(query.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const state: LoadState = query.isFetching || query.isPending
     ? 'loading'
     : query.isError ? 'failed' : 'ready'

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createQueryClient } from './queryClient'
+import { createQueryClient, storeResult } from './queryClient'
 import styles from './App.module.css'
 import { AdminAutomaticAnalysis } from './AdminAutomaticAnalysis'
 import { AdminChessCom } from './AdminChessCom'
@@ -201,7 +201,7 @@ function AppShell() {
     ? { kind: 'checking' }
     : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
   const setSession = useCallback((next: SessionState) => {
-    queryClient.setQueryData(SESSION_QUERY, next)
+    void storeResult(queryClient, SESSION_QUERY, next)
   }, [queryClient])
   const [accountAction, setAccountAction] = useState<'idle' | 'connecting' | 'logging-out'>('idle')
   const [accountError, setAccountError] = useState<string | null>(null)

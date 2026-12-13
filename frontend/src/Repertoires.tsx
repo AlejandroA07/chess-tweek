@@ -243,7 +243,7 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
       : ({ signal }) => fetchLine(startFen, movesKey === '' ? [] : movesKey.split(','), signal),
     placeholderData: keepPreviousData,
   })
-  const lineFailure = useReadFailure(lineQuery.error, otherFailure, onSessionFailure, ignoreFailure)
+  const lineFailure = useReadFailure(lineQuery, otherFailure, onSessionFailure, ignoreFailure)
   const line = lineQuery.data ?? null
   const lineFailed = lineQuery.isError && !lineQuery.isFetching && lineFailure !== null
 
@@ -258,7 +258,7 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
     queryKey: ['repertoire', 'lichess', fen],
     queryFn: fen === null ? skipToken : ({ signal }) => fetchLichess(fen, [...COVERAGE_SPEEDS], [...COVERAGE_RATINGS], signal),
   })
-  const statsCode = useReadFailure(statsQuery.error, otherFailure, onSessionFailure, ignoreFailure)
+  const statsCode = useReadFailure(statsQuery, otherFailure, onSessionFailure, ignoreFailure)
   const statsView = failureView(statsQuery, statsCode)
   const statsError = statsQuery.error
   const stats: StatsState = statsView.kind === 'failed'

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminEngine.module.css'
 import {
@@ -54,7 +55,7 @@ export function AdminEngine({
 }) {
   const queryClient = useQueryClient()
   const engine = useQuery({ queryKey: ENGINE_QUERY, queryFn: ({ signal }) => requestEngineStatus(signal) })
-  const lostSession = useReadFailure(engine.error, sessionFailure, onSessionFailure, ignoreFailure)
+  const lostSession = useReadFailure(engine, sessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(engine, lostSession === true)
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', status: view.data } : view
   const [action, setAction] = useState<'idle' | 'checking' | 'benchmarking'>('idle')
@@ -65,7 +66,7 @@ export function AdminEngine({
     setActionError(null)
     try {
       const status = kind === 'checking' ? await runEngineCheck() : await runEngineBenchmark()
-      queryClient.setQueryData(ENGINE_QUERY, status)
+      await storeResult(queryClient, ENGINE_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
       setActionError(actionFailure(error, kind))

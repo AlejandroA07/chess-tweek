@@ -103,7 +103,7 @@ export function GameReview({
     queryFn: ({ signal }) => requestReview({ source, id }, side, signal),
     placeholderData: keepPreviousData,
   })
-  const failure = useReadFailure(reviewQuery.error, reviewFailure, onSessionFailure, ignoreFailure)
+  const failure = useReadFailure(reviewQuery, reviewFailure, onSessionFailure, ignoreFailure)
   const view = failureView(reviewQuery, failure)
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', review: view.data } : view
   const { refetch } = reviewQuery

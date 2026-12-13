@@ -123,7 +123,7 @@ export function PuzzleTraining({
     queryFn: ({ signal }) => loadCategories(signal),
     enabled: connectionState === 'connected',
   })
-  useReadFailure(categoriesQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(categoriesQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const categoriesView = queryView(categoriesQuery, false)
   const categories: PuzzleCategory[] | null = categoriesView.kind === 'ready' ? categoriesView.data : null
   const categoriesState: LoadState = categoriesView.kind === 'error' ? 'failed' : categoriesView.kind

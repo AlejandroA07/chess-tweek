@@ -88,7 +88,7 @@ function StudyPage({ route, onSessionFailure }: {
     queryKey: ['study', 'variation', route],
     queryFn: ({ signal }) => fetchVariation(route, signal),
   })
-  const variationFailure = useReadFailure(variationQuery.error, studyFailure, onSessionFailure, ignoreFailure)
+  const variationFailure = useReadFailure(variationQuery, studyFailure, onSessionFailure, ignoreFailure)
   const variation: Load<Variation> = failureView(variationQuery, variationFailure)
 
   const data = variation.kind === 'ready' ? variation.data : null
@@ -101,7 +101,7 @@ function StudyPage({ route, onSessionFailure }: {
     queryKey: ['study', 'engine', theoryEnd],
     queryFn: theoryEnd === null ? skipToken : ({ signal }) => fetchEngineLine(theoryEnd, signal),
   })
-  const engineFailure = useReadFailure(engineQuery.error, studyFailure, onSessionFailure, ignoreFailure)
+  const engineFailure = useReadFailure(engineQuery, studyFailure, onSessionFailure, ignoreFailure)
   const engine: Load<EngineLine> | null = theoryEnd === null ? null : failureView(engineQuery, engineFailure)
 
   const openGame = (summary: GameSummary) => {

@@ -16,6 +16,8 @@ Three small helpers keep every page's screens exactly as they were:
 - `queryView` and `failureView` (`src/queryView.ts`) turn a query into the page's own loading, ready, and failed states. Data stays on screen while it is read again. A failed read shows its failure unless it is a lost session, which the shell takes over. Try again shows loading. Only the Puzzle corpus progress poll keeps its last data on a failed read (`keepDataOnError`), as it did before.
 - `src/queryKeys.ts` names the keys that several pages share (Training List counts, ladders, Own Puzzles overview, Puzzle categories, Thinking Guide counts), so they share one cached answer.
 
+An action that changes what a read shows (Check again, Start import, saving the Chess.com username, deleting a playthrough or a kept line, a lost session) stores its result with `storeResult` (`src/queryClient.ts`). That first cancels any read of the same key still under way, so an older answer cannot overwrite the new one. A failure is reported to the shell only once its read has finished, so a page opened again does not report its old cached failure a second time.
+
 Effects that only reset state when what they show changed were replaced in two ways. Some now use React's "adjust state during render" pattern: the Game Review's first position, the note editor when the position changes, and the Own Puzzles page that a change emptied. Others store what the owner picked together with the item it belongs to: the study and repertoire cursors, and the Guided Game step.
 
 ## Converted
@@ -25,7 +27,7 @@ The Admin panels (engine, Chess.com username, Puzzle corpus with its progress po
 Behaviour the owner may notice:
 
 - **Shared reads.** The Chess.com username is read once for both Admin panels, and saving it updates both. A page opened again shows its last data at once and refreshes it in the background.
-- **Related reads refresh together.** Saving a note refreshes every note read, so My Openings shows it. Restarting an Openings Puzzles package refreshes the overview's percentages. Removing a kept Thinking Guide line refreshes the Training counts.
+- **Related reads refresh together.** Saving a note refreshes the note at every position read so far (My Openings still loads its own list each time it opens). Restarting an Openings Puzzles package refreshes the overview's percentages. Removing a kept Thinking Guide line refreshes the Training counts.
 - **Logging out clears cached reads.** Logging out removes every cached read except the session, so nothing read for the account stays in memory.
 
 ## Not converted yet
@@ -37,4 +39,5 @@ Behaviour the owner may notice:
 
 - `src/test/render.tsx` wraps every test render in a fresh query client, so no test sees another's server data. The 28 test files that render import `render` from there instead of `@testing-library/react`.
 - One test changed: "opens from Games with Open Game…" in `GameReview.test.tsx` now waits for the review's opening line (`findByText`) before checking the rest, because query results reach React in a separate task. No assertion was removed or weakened.
-- All 375 frontend tests and 760 backend tests pass.
+- `src/useReadFailure.test.ts` (4 tests) covers reporting a failure once, and not reporting a cached failure while its page reads again.
+- All 379 frontend tests and 760 backend tests pass.

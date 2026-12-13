@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './GameRetrievalPanel.module.css'
 import { CHESSCOM_USERNAME_QUERY, ChessComPlayerError, requestChessComUsername } from './chessComPlayer'
@@ -66,7 +67,7 @@ export function GameRetrievalPanel({
     queryFn: ({ signal }) => requestChessComUsername(signal),
     enabled: site === 'chesscom',
   })
-  const lostSession = useReadFailure(stored.error, sessionFailure, onSessionFailure, ignoreFailure)
+  const lostSession = useReadFailure(stored, sessionFailure, onSessionFailure, ignoreFailure)
   const storedView = queryView(stored, lostSession === true)
   const player: PlayerState = site === 'lichess'
     ? { kind: 'ready', username: lichessUsername }
@@ -111,7 +112,7 @@ export function GameRetrievalPanel({
         if (error.failure === 'not_connected') onSessionFailure(error.failure)
         if (error.failure === 'username_missing') {
           focusAdminLink.current = true
-          queryClient.setQueryData(CHESSCOM_USERNAME_QUERY, null)
+          await storeResult(queryClient, CHESSCOM_USERNAME_QUERY, null)
         }
         setSubmission({
           kind: 'error',

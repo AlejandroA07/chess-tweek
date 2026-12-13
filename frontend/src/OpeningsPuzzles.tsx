@@ -60,7 +60,7 @@ function useLoad<T>(
 ) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey, queryFn: ({ signal }) => request(signal) })
-  useReadFailure(query.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(query, false)
   const state: Load<T> = view.kind === 'error' ? { kind: 'failed' } : view
   const reload = () => void queryClient.invalidateQueries({ queryKey: OPENINGS_PUZZLES_QUERY })

@@ -265,7 +265,7 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
     queryKey: ['studies', 'at', fen],
     queryFn: fen === null ? skipToken : ({ signal }) => fetchStudiesAt(fen, signal),
   })
-  const failure = useReadFailure(matches.error, studyFailure, onSessionFailure, ignoreFailure)
+  const failure = useReadFailure(matches, studyFailure, onSessionFailure, ignoreFailure)
   const state: Load<StudyMatch[]> = failureView(matches, failure)
 
   return <section className={styles.panel} aria-labelledby="study-sources-title">

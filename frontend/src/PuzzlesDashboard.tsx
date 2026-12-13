@@ -87,9 +87,9 @@ export function PuzzlesDashboard({
     queryFn: ({ signal }) => loadOverview(signal),
     enabled: connected,
   })
-  useReadFailure(listsQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
-  useReadFailure(laddersQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
-  useReadFailure(ownQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(listsQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(laddersQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(ownQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const listsView = queryView(listsQuery, false)
   const laddersView = queryView(laddersQuery, false)
   const ownView = queryView(ownQuery, false)

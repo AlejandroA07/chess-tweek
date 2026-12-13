@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
@@ -39,7 +40,7 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const opened = useQuery({ queryKey: ['playthroughs', id], queryFn: ({ signal }) => openPlaythrough(id, signal) })
-  const failure = useReadFailure(opened.error, studyFailure, onSessionFailure, ignoreFailure)
+  const failure = useReadFailure(opened, studyFailure, onSessionFailure, ignoreFailure)
   const state: Load<OpenedPlaythrough> = failureView(opened, failure)
 
   return <div className={styles.explorer}>
@@ -74,7 +75,7 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
 export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const queryClient = useQueryClient()
   const list = useQuery({ queryKey: LIST_QUERY, queryFn: ({ signal }) => listPlaythroughs(signal) })
-  const listFailure = useReadFailure(list.error, studyFailure, onSessionFailure, ignoreFailure)
+  const listFailure = useReadFailure(list, studyFailure, onSessionFailure, ignoreFailure)
   const state: Load<SavedPlaythroughSummary[]> = failureView(list, listFailure)
   const [confirming, setConfirming] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -91,7 +92,7 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
     setError(null)
     try {
       await deletePlaythrough(id)
-      queryClient.setQueryData<SavedPlaythroughSummary[]>(LIST_QUERY, (current) =>
+      await storeResult<SavedPlaythroughSummary[]>(queryClient, LIST_QUERY, (current) =>
         current?.filter((item) => item.id !== id))
       setConfirming(null)
       panel.current?.focus()

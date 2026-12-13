@@ -185,7 +185,7 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
           : fetchMyGames(at, mineFilter, signal).then((data): ReadyStats => ({ kind: 'mine', data }))
     },
   })
-  const statsFailure = useReadFailure(statsQuery.error, otherFailure, onSessionFailure, ignoreFailure)
+  const statsFailure = useReadFailure(statsQuery, otherFailure, onSessionFailure, ignoreFailure)
   const statsView = failureView(statsQuery, statsFailure)
   const stats: StatsState = statsView.kind === 'ready' ? statsView.data : statsView
 
@@ -430,7 +430,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
     queryKey: [...NOTES_QUERY, 'at', fen],
     queryFn: fen === null ? skipToken : ({ signal }) => fetchNote(fen, signal),
   })
-  const noteFailure = useReadFailure(noteQuery.error, otherFailure, onSessionFailure, ignoreFailure)
+  const noteFailure = useReadFailure(noteQuery, otherFailure, onSessionFailure, ignoreFailure)
   const noteView = failureView(noteQuery, noteFailure)
   const state: NoteState = noteView.kind === 'ready'
     ? { kind: 'ready', note: noteView.data }

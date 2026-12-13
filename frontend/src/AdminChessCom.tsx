@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminChessCom.module.css'
 import {
@@ -36,7 +37,7 @@ export function AdminChessCom({
 }) {
   const queryClient = useQueryClient()
   const stored = useQuery({ queryKey: USERNAME_QUERY, queryFn: ({ signal }) => requestChessComUsername(signal) })
-  const lostSession = useReadFailure(stored.error, sessionFailure, onSessionFailure, ignoreFailure)
+  const lostSession = useReadFailure(stored, sessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(stored, lostSession === true)
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', username: view.data } : view
   // What the owner typed; null until they type, so the field shows the saved username.
@@ -60,7 +61,7 @@ export function AdminChessCom({
     setMessage(null)
     try {
       const username = await saveChessComUsername(trimmed)
-      queryClient.setQueryData(USERNAME_QUERY, username)
+      await storeResult(queryClient, USERNAME_QUERY, username)
       setTyped(null)
       setMessage({ kind: 'success', text: `Saved. Get Chess.com Games now uses ${username}.` })
     } catch (error: unknown) {
@@ -79,7 +80,7 @@ export function AdminChessCom({
     setMessage(null)
     try {
       await removeChessComUsername()
-      queryClient.setQueryData(USERNAME_QUERY, null)
+      await storeResult(queryClient, USERNAME_QUERY, null)
       setTyped(null)
       setMessage({ kind: 'success', text: 'Username removed. Stored chess.com games were kept.' })
       // The Remove button disappears with the saved username; continue from the empty field.

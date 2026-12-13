@@ -4,14 +4,18 @@ Platform upgrade plan Part 1.1 (`docs/planning/16-platform-upgrade-plan.md`), 20
 
 ## What runs
 
-`.github/workflows/verify.yml` runs `node scripts/verify.mjs`, the same gate the owner runs locally, on every pull request and on every push to `main`. It runs twice, side by side:
+`.github/workflows/verify.yml` runs on every pull request and on every push to `main`, with two jobs side by side:
 
-| Job | Runner | Blocks a merge |
+| Job | Runner | What it runs |
 |---|---|---|
-| Verify (macOS) | `macos-15` (Apple silicon, Homebrew at `/opt/homebrew`) | Yes, once branch protection requires it |
-| Verify (Windows) | `windows-2025` | No: the job may fail without failing the run (`continue-on-error`) until Phase 3 makes the app run on Windows (Part 3.5) |
+| Verify (macOS) | `macos-15` (Apple silicon, Homebrew at `/opt/homebrew`) | `node scripts/verify.mjs`, the same gate the owner runs locally |
+| Verify (Windows, frontend) | `windows-2025` | The steps of the gate that work on Windows today, in the gate's order: the locked install, the course puzzle selector tests, the frontend tests, the production build, and the whitespace check. The backend tests and package are left out until Phase 3. |
 
-Each job sets up pnpm from `package.json`'s `packageManager`, Node from `.node-version`, and Temurin Java from `.java-version`, so CI uses the same versions the gate enforces. The macOS job installs `zstd` with Homebrew because the Puzzle corpus tests call `/opt/homebrew/bin/zstd`. Git is told not to convert line endings, so `git diff --check` sees the files as committed.
+Both jobs must pass, and neither may fail quietly: a red check always means something broke. (Owner decision, 2026-12-13. The first version let the Windows job run the whole gate and fail on every pull request without blocking. The owner did not want a check that is always red, because it would hide a new failure.)
+
+Both jobs set up pnpm from `package.json`'s `packageManager` and Node from `.node-version`. The macOS job also sets up Temurin Java from `.java-version`, so CI uses the same versions the gate enforces, and it installs `zstd` with Homebrew because the Puzzle corpus tests call `/opt/homebrew/bin/zstd`. The Windows job tells Git not to convert line endings, so `git diff --check` and the tests see the files as committed.
+
+The first Windows run found one frontend test that fails only sometimes: "loads the next page by itself when the end of the list scrolls into view" in `App.test.tsx` took 1,031 ms against Testing Library's default 1,000 ms wait, and passed on a rerun. `frontend/src/test/setup.ts` now gives every `findBy…` and `waitFor` 3 seconds (`asyncUtilTimeout`), the value some tests already passed one by one. No assertion changed.
 
 ## Security
 
@@ -22,13 +26,11 @@ Each job sets up pnpm from `package.json`'s `packageManager`, Node from `.node-v
 
 ## Owner step after merging
 
-Turn on branch protection for `main` (GitHub, Settings, Branches) requiring the status check "Verify (macOS)". Windows is added as a required check when Part 3.5 ends.
-
-The Windows check still shows as failed (a red X) on a pull request while Windows is unsupported; `continue-on-error` only keeps the workflow run green. It does not block a merge because it is not a required check. When Part 3.5 ends, the workflow sets `blocking: true` for Windows and branch protection adds "Verify (Windows)".
+Branch protection on `main` requires "Verify (macOS)" (set 2026-12-13). After this change merges, it also requires "Verify (Windows, frontend)". When Part 3.5 ends, the Windows job runs `node scripts/verify.mjs` and is renamed "Verify (Windows)", and branch protection changes to match.
 
 ## Known Windows failures (to fix in Phase 3)
 
-Expected from reading `scripts/verify.mjs` and the code. The gate stops at the first one, so a run confirms only the first; each later item shows up once the one before it is fixed:
+Expected from reading `scripts/verify.mjs` and the code; the first CI run confirmed the first one ("Java 25 was not found"). The gate stops at the first one, so a run confirms only the first; each later item shows up once the one before it is fixed:
 
 - `scripts/verify.mjs` looks for `bin/java` (Windows has `bin\java.exe`), so it stops before any test runs.
 - It then runs `./mvnw` (Windows needs `mvnw.cmd`, which the repository does not have), runs `pnpm` without a shell (Windows installs `pnpm.cmd`), and joins `PATH` with `:` instead of `;`.

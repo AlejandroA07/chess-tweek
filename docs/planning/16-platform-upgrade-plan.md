@@ -101,7 +101,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 ### Phase 1 — Foundations that make everything else safe
 
-**1.1 Continuous integration on Mac and Windows.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on both a macOS and a Windows runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it. Windows failures that exist on day one are listed and fixed in Phase 3; until then the Windows job reports without blocking, and it becomes required when Phase 3 ends.
+**1.1 Continuous integration on Mac and Windows.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on both a macOS and a Windows runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it. Windows failures that exist on day one are listed and fixed in Phase 3. Until then the Windows job runs only the gate's frontend steps, which already work there, and must pass; it runs the whole gate when Phase 3 ends (owner decision 2026-12-13: no check may stay red, so a new failure is never hidden).
 
 **1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Stored in `docs/dev/` and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number.
 

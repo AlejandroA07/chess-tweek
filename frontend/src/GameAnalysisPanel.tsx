@@ -73,7 +73,7 @@ export function GameAnalysisPanel({
   onRetry: () => void
   onDismiss: () => void
 }) {
-  const now = useNow(job !== null)
+  const now = useNow(job?.state === 'running')
   return (
     <>
       <p className={styles.announcement} aria-live="polite">{announcement(job, starting)}</p>

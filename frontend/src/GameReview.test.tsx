@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { App } from './App'
 import { formatVariation, moveLabel } from './GameReview'
 import { openingAt, parseLeftTheory, parseReview } from './reviewData'
+import { requestUrl, settle } from './test/fetchStub'
 
 const GAME_ID = 'game0001'
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -194,8 +195,8 @@ describe('Game review', () => {
         },
       },
     }
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       requests.push({ url, init })
       if (url === '/api/health') return json(200, { status: 'ok' })
       if (url === '/api/lichess/session') return json(200, connectedSession())
@@ -214,22 +215,22 @@ describe('Game review', () => {
         return json(200, { total: 1, offset: 0, limit: 50, games: [card({ my: true, opponent: false })] })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
   })
 
   afterEach(() => vi.unstubAllGlobals())
 
   it('opens a chess.com game by its site and ID', async () => {
     const chessComReview = { ...review(), game: card({ my: true, opponent: false }, { id: '145200000001', source: 'chesscom' }) }
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       requests.push({ url, init })
       if (url === '/api/health') return json(200, { status: 'ok' })
       if (url === '/api/lichess/session') return json(200, connectedSession())
       if (url === '/api/analysis') return json(200, { job: null })
       if (url === '/api/games/chesscom/145200000001/review') return json(200, chessComReview)
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     window.history.replaceState(null, '', '/#/games/chesscom/145200000001')
     render(<App />)
 
@@ -669,7 +670,7 @@ describe('Game review', () => {
         ok: false,
         status: 429,
         headers: new Headers({ 'Retry-After': '30' }),
-        json: async () => ({ error: 'lichess_rate_limited' }),
+        json: () => Promise.resolve({ error: 'lichess_rate_limited' }),
       } as Response,
       json(200, { status: 'in_theory', checkedPlies: 7, stale: false, move: null }),
     ]
@@ -843,7 +844,7 @@ describe('Review formatting and parsing', () => {
 })
 
 function json(status: number, body: unknown) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+  return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response
 }
 
 function connectedSession() {

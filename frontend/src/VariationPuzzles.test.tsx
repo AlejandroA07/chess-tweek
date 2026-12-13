@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from './OpeningStudy'
 import { VariationPuzzlesPanel } from './VariationPuzzles'
+import { requestUrl, settle } from './test/fetchStub'
 
 const FEN = '5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27'
 const ROUTE = { from: null, moves: ['e2e4', 'c7c6', 'd2d4', 'd7d5', 'e4e5'], puzzles: null }
@@ -11,13 +12,13 @@ type Handler = (url: string, init?: RequestInit) => Response | undefined
 
 function stub(handler: Handler) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
     requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url)}`)
     const result = handler(url, init)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
-  }))
+  })))
   return requests
 }
 

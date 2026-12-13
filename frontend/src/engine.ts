@@ -111,8 +111,8 @@ export function parseEngineStatus(value: unknown): EngineStatus {
   }
   return {
     state: record.state as EngineState,
-    path: record.path as string | null,
-    engineName: record.engineName as string | null,
+    path: record.path,
+    engineName: record.engineName,
     profile: record.profile === null || record.profile === undefined ? null : parseProfile(record.profile),
   }
 }

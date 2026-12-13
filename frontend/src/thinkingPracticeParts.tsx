@@ -1,6 +1,6 @@
 import styles from './ThinkingPractice.module.css'
 import type { Answer, HelpLevel, RoutineStep } from './thinkingPracticeApi'
-import { TrainingRequestError } from './trainingRequestError'
+import { isTrainingRequestError } from './trainingRequestError'
 
 /** Shared parts of the Thinking Practice modes: Guided Reasoning and Puzzle Loop. */
 
@@ -128,7 +128,7 @@ export function squaresText(move: string) {
 
 /** Hands a session failure to the shell; true when it did. */
 export function reportSessionFailure(error: unknown, onSessionFailure: SessionFailure) {
-  if (error instanceof TrainingRequestError &&
+  if (isTrainingRequestError(error) &&
       (error.code === 'not_connected' || error.code === 'session_unavailable')) {
     onSessionFailure(error.code)
     return true

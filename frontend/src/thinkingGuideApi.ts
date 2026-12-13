@@ -3,6 +3,7 @@ import type { GuideCardKey } from './guideCards'
 import { isCount, isFen, isOneOf, isRecord, isText, isUci } from './jsonChecks'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
+import { errorCode } from './responseErrorCode'
 
 /**
  * The Thinking Guide's kept lines (docs/planning/15-thinking-guide.md, Part 2): a line finished in
@@ -78,13 +79,7 @@ async function request(method: 'GET' | 'POST' | 'DELETE', url: string, body?: un
   })
   if (response.status === 401) throw new TrainingRequestError<GuideFailure>('not_connected')
   if (!response.ok) {
-    let code: unknown = null
-    try {
-      const value: unknown = await response.json()
-      code = isRecord(value) ? value.error : null
-    } catch {
-      code = null
-    }
+    const code = await errorCode(response)
     throw new TrainingRequestError<GuideFailure>(
       code === SERVER_ERROR.sessionUnavailable ? 'session_unavailable'
         : code === SERVER_ERROR.guideLineNotFound ? 'line_not_found'

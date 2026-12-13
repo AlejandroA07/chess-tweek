@@ -12,7 +12,7 @@ export default defineConfig({
       '/api': {
         target: APP_ORIGIN,
         // Runs before each request is forwarded; returning nothing lets it through.
-        bypass: (request) => {
+        bypass: (request: { headers: { origin?: string } }) => {
           const origin = proxiedOrigin(request.headers.origin)
           if (origin !== undefined) request.headers.origin = origin
         },

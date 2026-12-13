@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUESTION_COUNT } from './guidedReasoningQuestions'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+import { requestUrl, settle } from './test/fetchStub'
 
 const ITALIAN = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'
 const OWN = '/api/training/own-puzzles'
@@ -42,8 +43,8 @@ describe('ThinkingPractice', () => {
   })
 
   it('shows saved progress on each dashboard card', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url === `${OWN}/repetition`) return response({ lists: lists(3) })
       if (url === '/api/training/guided-game/games') {
         return response({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: [] })
@@ -68,7 +69,7 @@ describe('ThinkingPractice', () => {
         return response({ counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
@@ -82,10 +83,10 @@ describe('ThinkingPractice', () => {
 
   it('asks for the Lichess connection instead of loading progress while disconnected', async () => {
     const requests: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      requests.push(input.toString())
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      requests.push(requestUrl(input))
       return response({})
-    }))
+    })))
     render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
@@ -94,7 +95,7 @@ describe('ThinkingPractice', () => {
   })
 
   it('waits instead of asking for a connection while the connection is being checked', () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({})))
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
     render(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
@@ -103,13 +104,13 @@ describe('ThinkingPractice', () => {
 
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url === '/api/training/openings-puzzles') {
         return response({ code: 'not_connected' }, 401)
       }
       return response({}, 500)
-    }))
+    })))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
 
     const openings = screen.getByRole('heading', { name: 'Openings Puzzles' }).closest('li')!
@@ -118,7 +119,7 @@ describe('ThinkingPractice', () => {
   })
 
   it('is the Training dashboard: one card per destination, with no heading or introduction', () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({})))
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     // The page title, "Training Dashboard", is the only heading above the cards.
@@ -144,8 +145,8 @@ describe('ThinkingPractice', () => {
   })
 
   it('says when no Own Puzzle is in Hard to Solve on the dashboard card', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
-      input.toString() === `${OWN}/repetition` ? response({ lists: lists(0) }) : response({}, 500)))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      settle(() => requestUrl(input) === `${OWN}/repetition` ? response({ lists: lists(0) }) : response({}, 500))))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     const card = screen.getByRole('heading', { name: 'Guided Reasoning' }).closest('li')!
@@ -154,10 +155,10 @@ describe('ThinkingPractice', () => {
 
   it('asks for the Lichess connection before Guided Reasoning starts anything', async () => {
     const requests: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      requests.push(input.toString())
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      requests.push(requestUrl(input))
       return response({})
-    }))
+    })))
     render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Connect Lichess to use Guided Reasoning' })).toBeInTheDocument()
@@ -242,8 +243,8 @@ type Call = { method: string; url: string }
 /** Answers the Hard to Solve Practice Session requests unless {@code answer} overrides one. */
 function stubOwnSession(answer: (call: Call, moves: number) => { status?: number; body: unknown } | null) {
   const calls: Call[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const call = { method: init?.method ?? 'GET', url: input.toString() }
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const call = { method: init?.method ?? 'GET', url: requestUrl(input) }
     calls.push(call)
     const custom = answer(call, calls.filter((entry) => entry.url.endsWith('/moves')).length)
     if (custom !== null) return response(custom.body, custom.status ?? 200)
@@ -255,7 +256,7 @@ function stubOwnSession(answer: (call: Call, moves: number) => { status?: number
       return response({ attempt: { ...attempt(), attemptId: 8 + position }, position, total: 2 }, 201)
     }
     throw new Error(`Unexpected request: ${call.method} ${call.url}`)
-  }))
+  })))
   return calls
 }
 

@@ -239,7 +239,7 @@ function parseImport(value: unknown): CorpusImport {
   const parsed: CorpusImport = {
     id: count(record, 'id'),
     phase: phase as CorpusPhase,
-    failureCode: record.failureCode as string | null,
+    failureCode: record.failureCode,
     snapshotDate: text(record, 'snapshotDate', DATE),
     sourceBytes: count(record, 'sourceBytes'),
     downloadedBytes: count(record, 'downloadedBytes'),
@@ -271,7 +271,7 @@ function parseIssue(value: unknown): CorpusIssue {
   return {
     recordNumber: count(record, 'recordNumber'),
     kind: record.kind,
-    externalId: record.externalId as string | null,
+    externalId: record.externalId,
     reason: text(record, 'reason', CODE),
   }
 }

@@ -1,4 +1,5 @@
 import styles from './GameAnalysisPanel.module.css'
+import { useNow } from './useNow'
 import type {
   AnalysisJob,
   AnalysisJobFailure,
@@ -59,7 +60,6 @@ export function GameAnalysisPanel({
   starting,
   canceling,
   startFailure,
-  now,
   onCancel,
   onRetry,
   onDismiss,
@@ -69,11 +69,11 @@ export function GameAnalysisPanel({
   starting: boolean
   canceling: boolean
   startFailure: AnalysisRequestFailure | null
-  now: number
   onCancel: () => void
   onRetry: () => void
   onDismiss: () => void
 }) {
+  const now = useNow(job !== null)
   return (
     <>
       <p className={styles.announcement} aria-live="polite">{announcement(job, starting)}</p>

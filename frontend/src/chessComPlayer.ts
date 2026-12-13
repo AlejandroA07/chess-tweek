@@ -1,3 +1,4 @@
+import { errorCode } from './responseErrorCode'
 /** The chess.com username stored for the connected account. */
 
 export type ChessComPlayerFailure = 'not_connected' | 'invalid_username' | 'unavailable'
@@ -53,13 +54,7 @@ async function readPlayer(response: Response): Promise<string | null> {
 }
 
 async function failure(response: Response): Promise<ChessComPlayerError> {
-  let code: unknown = null
-  try {
-    const body: unknown = await response.json()
-    code = typeof body === 'object' && body !== null && 'error' in body ? body.error : null
-  } catch {
-    code = null
-  }
+  const code = await errorCode(response)
   if (response.status === 401 || code === 'not_connected') return new ChessComPlayerError('not_connected')
   if (code === 'invalid_chesscom_username') return new ChessComPlayerError('invalid_username')
   return new ChessComPlayerError('unavailable')

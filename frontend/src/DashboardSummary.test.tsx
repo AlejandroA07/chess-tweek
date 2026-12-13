@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSummary } from './DashboardSummary'
+import { requestUrl, settle } from './test/fetchStub'
 
 const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered']
 
@@ -9,10 +10,10 @@ describe('DashboardSummary', () => {
 
   it('shows both Rapid ratings in one Ratings box, then the stored numbers', async () => {
     const urls: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      urls.push(input.toString())
-      return respond(input.toString(), {})
-    }))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      urls.push(requestUrl(input))
+      return respond(requestUrl(input), {})
+    })))
     render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={vi.fn()} />)
 
     const ratings = screen.getByRole('group', { name: 'Ratings' })
@@ -30,10 +31,10 @@ describe('DashboardSummary', () => {
   })
 
   it('says Not rated and None yet when there is nothing stored', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {
       '/api/dashboard/rating-context?source=chesscom': json(ratingContext([])),
       '/api/admin/puzzle-corpus': json(corpus(null)),
-    })))
+    }))))
     render(<DashboardSummary connectionState="connected" lichessRapid={null} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent('Not rated')
@@ -44,9 +45,9 @@ describe('DashboardSummary', () => {
 
   it('marks only the failed number and reports a lost session', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {
       '/api/admin/puzzle-corpus': json({}, 401),
-    })))
+    }))))
     render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={onSessionFailure} />)
 
     await waitFor(() => expect(screen.getByText('Lichess puzzles imported').parentElement)

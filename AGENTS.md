@@ -28,6 +28,7 @@ The approved foundation stack is Java 25, Spring Boot 4.1, Maven, SQLite/JDBC/Fl
 - Frontend development server with live refresh: `pnpm frontend:dev`, alongside `./scripts/start.sh`; open `http://127.0.0.1:5173`
 - Frontend tests: `pnpm frontend:test`
 - Frontend production build: `pnpm frontend:build`
+- Frontend lint: `pnpm frontend:lint` (ESLint; fails on any warning, and disable comments have no effect). Not yet in the gate: it joins `scripts/verify.mjs` when its 26 remaining findings are fixed (`docs/dev/2026-12-13-eslint.md`).
 - Backend tests and package: `./mvnw clean verify`
 
 Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the Homebrew `zstd` binary (`brew install zstd`); Stockfish analysis uses Homebrew Stockfish. `scripts/verify.mjs` enforces the required runtime versions and is the only definition of done.

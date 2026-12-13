@@ -4,6 +4,7 @@ import { Repertoires } from './Repertoires'
 import { problemText, scoreText } from './RepertoireTrainer'
 import { parseRepertoireRoute } from './repertoireApi'
 import { START_FEN } from './openingExplorer'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const AFTER_D4_D5 = 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2'
 const AFTER_BF4_NF6 = 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3'
@@ -12,13 +13,13 @@ type Handler = (url: string, init?: RequestInit) => Response | undefined
 
 function stub(handler: Handler) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input)
-    requests.push(`${init?.method ?? 'GET'} ${url}${init?.body === undefined ? '' : ` ${String(init.body)}`}`)
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
+    requests.push(`${init?.method ?? 'GET'} ${url}${init?.body === undefined ? '' : ` ${requestBody(init)}`}`)
     const answer = handler(url, init)
     if (answer === undefined) throw new Error(`Unexpected request ${url}`)
     return answer
-  }))
+  })))
   return requests
 }
 

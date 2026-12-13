@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from './OpeningStudy'
 import { StudySourcesPanel } from './OpeningStudySources'
 import { START_FEN } from './openingExplorer'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1' }
 const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
@@ -18,13 +19,13 @@ type Handler = (url: string, init?: RequestInit) => Response | undefined
 
 function stub(handler: Handler) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
-    requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url)}${init?.body ? ` ${String(init.body)}` : ''}`)
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
+    requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url)}${init?.body ? ` ${requestBody(init)}` : ''}`)
     const result = handler(url, init)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
-  }))
+  })))
   return requests
 }
 
@@ -82,7 +83,7 @@ describe('StudySourcesPanel', () => {
         starters: [starter('KjivNw7F', 'London System', 'Ideas'), starter('8isfzJc8', 'London System', 'Second')],
         studies: [SAVED], limit: 40,
       })
-      if (url === '/api/study/sources' && String(init?.body).includes('KjivNw7F')) {
+      if (url === '/api/study/sources' && requestBody(init).includes('KjivNw7F')) {
         return response({ error: 'study_not_shareable' }, 409)
       }
       if (url === '/api/study/sources') return response({ error: 'study_not_found' }, 404)
@@ -223,7 +224,7 @@ describe('Adding many studies', () => {
         studies: [], limit: 40,
       })
       if (url === '/api/study/sources') {
-        const id = String(init?.body).includes('KjivNw7F') ? 'KjivNw7F' : '8isfzJc8'
+        const id = requestBody(init).includes('KjivNw7F') ? 'KjivNw7F' : '8isfzJc8'
         if (alwaysLimited || (limitedOnce && id === '8isfzJc8' && !limited)) {
           limited = true
           return response({ error: 'lichess_rate_limited' }, 429, { 'Retry-After': '2' })

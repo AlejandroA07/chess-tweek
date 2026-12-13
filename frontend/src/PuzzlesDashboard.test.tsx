@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining } from './PuzzleTraining'
 import { completedText, newOwnText, repetitionText } from './PuzzlesDashboard'
+import { requestUrl, settle } from './test/fetchStub'
 
 const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered']
 
@@ -9,7 +10,7 @@ describe('PuzzlesDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows six equal cards, three across, each opening its Puzzles area with a status line', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => respond(input.toString(), {})))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
 
     const cards = screen.getByRole('list', { name: 'Puzzles areas' })
@@ -60,8 +61,8 @@ describe('PuzzlesDashboard', () => {
 
   it('marks only the card whose request failed, and reports a lost session', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
-      respond(input.toString(), { '/api/training/puzzles/ladders': json({ code: 'not_connected' }, 401) })))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      settle(() => respond(requestUrl(input), { '/api/training/puzzles/ladders': json({ code: 'not_connected' }, 401) }))))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()

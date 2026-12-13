@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BUSY_RETRY_MILLIS, Playthrough } from './Playthrough'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const BF4 = 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2'
 const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
@@ -12,14 +13,14 @@ type Handler = (url: string, body: Record<string, unknown>) => Response | undefi
 
 function stub(handler: Handler) {
   const requests: Record<string, unknown>[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
-    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
+    const body = JSON.parse(requestBody(init, '{}')) as Record<string, unknown>
     requests.push({ url, ...body })
     const result = handler(url, body)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
-  }))
+  })))
   return requests
 }
 

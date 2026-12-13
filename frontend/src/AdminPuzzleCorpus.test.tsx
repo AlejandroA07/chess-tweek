@@ -4,11 +4,11 @@ import { AdminPuzzleCorpus } from './AdminPuzzleCorpus'
 import { parseCorpusStatus, type CorpusImport, type CorpusStatus } from './puzzleCorpus'
 
 function ok(body: unknown): Partial<Response> {
-  return { ok: true, status: 200, json: async () => body }
+  return { ok: true, status: 200, json: () => Promise.resolve(body) }
 }
 
 function failed(status: number, error: string): Partial<Response> {
-  return { ok: false, status, json: async () => ({ error }) }
+  return { ok: false, status, json: () => Promise.resolve({ error }) }
 }
 
 function stubFetch(...responses: Array<Partial<Response>>) {
@@ -180,7 +180,7 @@ describe('AdminPuzzleCorpus', () => {
   })
 
   it('hands session failures to the shell', async () => {
-    stubFetch({ ok: false, status: 401, json: async () => ({ error: 'not_connected' }) })
+    stubFetch({ ok: false, status: 401, json: () => Promise.resolve({ error: 'not_connected' }) })
     const onSessionFailure = vi.fn()
 
     render(<AdminPuzzleCorpus onSessionFailure={onSessionFailure} />)

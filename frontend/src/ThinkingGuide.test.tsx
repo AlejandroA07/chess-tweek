@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GUIDE_CARDS } from './guideCards'
 import { START_FEN } from './openingExplorer'
 import { GuideCardScreen, ThinkingGuideHome } from './ThinkingGuide'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 type Step = { uci: string; san: string; fen: string }
 const NF3 = { uci: 'g1f3', san: 'Nf3', fen: 'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1' }
@@ -16,7 +17,6 @@ const D6 = { uci: 'd7d6', san: 'd6', fen: 'rnbqk2r/ppp1ppbp/3p1np1/8/8/5NP1/PPPP
 const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1' }
 const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
 const E4 = { uci: 'e2e4', san: 'e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' }
-const C6 = { uci: 'c7c6', san: 'c6', fen: 'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2' }
 
 const KEPT = {
   id: 7, card: 'opening-readiness', side: 'white', cardStartPly: 0, fen: CASTLE.fen, keptAt: '2026-12-10T10:00:00Z',
@@ -70,10 +70,10 @@ const NO_CONTENT = Symbol('no content')
 
 function stub(answers: Record<string, unknown>) {
   const requests: Record<string, unknown>[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
-    requests.push({ url: input.toString(), ...body })
-    const url = input.toString()
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const body = JSON.parse(requestBody(init, '{}')) as Record<string, unknown>
+    requests.push({ url: requestUrl(input), ...body })
+    const url = requestUrl(input)
     const key = url === '/api/study/playthrough/reply' ? 'reply'
       : url === '/api/training/thinking-guide/counts' ? 'counts'
         : url.startsWith('/api/training/thinking-guide/lines?') ? 'lines'
@@ -82,7 +82,7 @@ function stub(answers: Record<string, unknown>) {
               : String(body.move)
     if (!(key in answers)) throw new Error(`Unexpected request: ${key}`)
     return answers[key] === NO_CONTENT ? new Response(null, { status: 204 }) : response(answers[key])
-  }))
+  })))
   return requests
 }
 

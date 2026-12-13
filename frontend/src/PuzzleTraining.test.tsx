@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining, puzzleRoute } from './PuzzleTraining'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 const FEN = '5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27'
 const LONG_OPENING = 'Sicilian Defense Accelerated Dragon, Maróczy Bind, Gurgenidze Variation'
@@ -40,7 +41,7 @@ describe('PuzzleTraining', () => {
   })
 
   it('lists themes in Lichess order with counts, descriptions, and a By openings section', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({ categories: categories() })))
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => response({ categories: categories() }))))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'themes' }} onSessionFailure={vi.fn()} />)
 
     const fork = await screen.findByRole('link', { name: /^Fork 1,234,567/ })
@@ -62,7 +63,7 @@ describe('PuzzleTraining', () => {
   })
 
   it('expands opening families and keeps sorting and filtering', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({ categories: categories() })))
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => response({ categories: categories() }))))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'openings' }} onSessionFailure={vi.fn()} />)
 
     const families = async () => (await screen.findAllByRole('heading', { level: 3 })).map((heading) => heading.textContent)
@@ -95,7 +96,7 @@ describe('PuzzleTraining', () => {
 
   it('offers a retry when categories cannot load and reports a revoked session', async () => {
     const onSessionFailure = vi.fn()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => new Response('{}', { status: 401 }))))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'themes' }} onSessionFailure={onSessionFailure} />)
     expect(await screen.findByText(/categories could not be loaded/)).toBeInTheDocument()
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
@@ -103,13 +104,13 @@ describe('PuzzleTraining', () => {
 
   it('plays a Random puzzle with a Wrong Move, an opponent reply, and a classified completion', async () => {
     const requests: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
-      requests.push(`${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`.trim())
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
+      requests.push(`${init?.method ?? 'GET'} ${url} ${requestBody(init)}`.trim())
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/random/attempts')) return response(attempt(), 201)
       if (url.endsWith('/attempts/7/moves')) {
-        const move = JSON.parse(String(init?.body)).move
+        const move = (JSON.parse(requestBody(init)) as { move: string }).move
         if (move === 'a6b7') return response({ outcome: 'wrong', opponentReply: null, wrongMoves: 1, completion: null })
         if (move === 'b2g7') return response({ outcome: 'correct', opponentReply: 'g8g7', wrongMoves: 1, completion: null })
         if (move === 'g2f3') {
@@ -117,7 +118,7 @@ describe('PuzzleTraining', () => {
         }
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Random puzzle' })).toBeInTheDocument()
@@ -157,8 +158,8 @@ describe('PuzzleTraining', () => {
   })
 
   it('highlights the hint square and plays out Show solution as Hard to Solve', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/categories/theme/fork/attempts')) return response(attempt('retiring'), 201)
       if (url.endsWith('/attempts/7/hint')) return response({ fromSquare: 'b2' })
@@ -169,7 +170,7 @@ describe('PuzzleTraining', () => {
         })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -196,8 +197,8 @@ describe('PuzzleTraining', () => {
 
   it('explains an exhausted pool and an attempt that ended elsewhere', async () => {
     let started = false
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/random/attempts')) {
         if (!started) {
@@ -208,7 +209,7 @@ describe('PuzzleTraining', () => {
       }
       if (url.endsWith('/attempts/7/hint')) return response({ error: 'attempt_finished' }, 409)
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -223,15 +224,15 @@ describe('PuzzleTraining', () => {
 
   it('starts exactly one attempt when a puzzle route opens, even under StrictMode', async () => {
     const starts: string[] = []
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/random/attempts')) {
         starts.push(url)
         return response(attempt(), 201)
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <StrictMode>
         <PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />
@@ -242,30 +243,30 @@ describe('PuzzleTraining', () => {
   })
 
   it('never rounds a time under the limit up to the limit', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/random/attempts')) return response(attempt(), 201)
       if (url.endsWith('/attempts/7/reveal')) {
         return response({ remainingMoves: ['b2g7', 'g8g7', 'g2f3'], completion: completion({ elapsedMillis: 10_960 }) })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Show solution' }))
     expect(await screen.findByText('10.9 s, solution shown')).toBeInTheDocument()
   })
 
   it('rejects a move result whose outcome and fields disagree', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/random/attempts')) return response(attempt(), 201)
       if (url.endsWith('/attempts/7/moves')) {
         return response({ outcome: 'correct', opponentReply: null, wrongMoves: 0, completion: null })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     await screen.findByRole('heading', { name: 'White to move' })
     play('b2', 'g7')
@@ -274,12 +275,12 @@ describe('PuzzleTraining', () => {
   })
 
   it('shows each Training List with its size, rule, and a Practice Session link', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/repetition')) return response({ lists: listCounts() })
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'repetition' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('link', { name: 'Practice Hard to Solve' }))
@@ -299,8 +300,8 @@ describe('PuzzleTraining', () => {
     const requests: string[] = []
     let sessions = 0
     let presented = 0
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       requests.push(`${init?.method ?? 'GET'} ${url}`)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/repetition/worth_repeating/sessions')) {
@@ -320,7 +321,7 @@ describe('PuzzleTraining', () => {
         })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -355,8 +356,8 @@ describe('PuzzleTraining', () => {
 
   it('explains an empty list and a session replaced by a newer one', async () => {
     let replaced = false
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/repetition/retiring/sessions')) {
         return replaced
@@ -365,7 +366,7 @@ describe('PuzzleTraining', () => {
       }
       if (url.endsWith('/sessions/9/attempts')) return response({ error: 'session_not_found' }, 404)
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining connectionState="connected" route={{ kind: 'session', list: 'retiring' }} onSessionFailure={vi.fn()} />,
     )
@@ -378,8 +379,8 @@ describe('PuzzleTraining', () => {
   })
 
   it('groups Mastered puzzles by theme and opening, linking to practice', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/repetition/mastered')) {
         return response({
@@ -401,7 +402,7 @@ describe('PuzzleTraining', () => {
         })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'mastered' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('4 Mastered puzzles.')).toBeInTheDocument()
@@ -417,19 +418,19 @@ describe('PuzzleTraining', () => {
   })
 
   it('says when no puzzle is Mastered yet', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/repetition/mastered')) return response({ total: 0, categories: [] })
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'mastered' }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText(/No Mastered puzzles yet/)).toBeInTheDocument()
   })
 
   it('practices a Mastered category without changing its status', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/repetition/mastered/theme/fork/sessions')) {
         return response({ sessionId: 3, list: 'mastered', total: 1 }, 201)
@@ -445,7 +446,7 @@ describe('PuzzleTraining', () => {
         })
       }
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(
       <PuzzleTraining
         connectionState="connected"
@@ -465,12 +466,12 @@ describe('PuzzleTraining', () => {
   })
 
   it('rejects a response that would reveal an unexpected shape', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
       if (url.endsWith('/categories')) return response({ categories: categories() })
       if (url.endsWith('/random/attempts')) return response({ ...attempt(), solutionMoves: ['b2g7'], rating: 99_999 }, 201)
       throw new Error(`Unexpected request: ${url}`)
-    }))
+    })))
     render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('A puzzle could not be started')
     expect(screen.queryByRole('heading', { name: 'White to move' })).not.toBeInTheDocument()

@@ -128,7 +128,7 @@ export async function loadListCounts(signal?: AbortSignal): Promise<ListCount[]>
   const value = await read(`${base}/repetition`, signal)
   if (
     !isRecord(value) || !Array.isArray(value.lists) || value.lists.length !== LISTS.length ||
-    !value.lists.every((entry, index) =>
+    !value.lists.every((entry: unknown, index): entry is ListCount =>
       isRecord(entry) && entry.list === LISTS[index] && isInteger(entry.puzzles, 0, 100_000_000))
   ) throw new PuzzleRequestError('unavailable')
   return value.lists.map((entry) => ({ list: entry.list, puzzles: entry.puzzles }))
@@ -565,7 +565,7 @@ export async function loadVariationPackages(
     if (entry.progress !== null && progress === null) throw new PuzzleRequestError('unavailable')
     return { phase: entry.phase as VariationPhase, low: entry.low, high: entry.high, puzzles: entry.puzzles, progress }
   })
-  return { opening: value.opening as string | null, source, packages }
+  return { opening: value.opening, source, packages }
 }
 
 function variationPath(source: VariationSource, phase: VariationPhase) {

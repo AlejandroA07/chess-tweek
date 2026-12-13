@@ -1,6 +1,7 @@
 import { isCount, isFen, isOneOf, isRecord, isText, isUci } from './jsonChecks'
 import { SERVER_ERROR } from './trainingErrorCodes'
 import { TrainingRequestError } from './trainingRequestError'
+import { errorCode } from './responseErrorCode'
 
 export type TrainerStage = 'your_move' | 'replay' | 'pending' | 'finished'
 
@@ -161,13 +162,7 @@ const ERRORS: Record<string, TrainerFailure> = {
 async function requireResponse(response: Response) {
   if (response.ok) return
   if (response.status === 401) throw new TrainerRequestError('not_connected')
-  let code: unknown = null
-  try {
-    const body: unknown = await response.json()
-    code = isRecord(body) ? body.error : null
-  } catch {
-    code = null
-  }
+  const code = await errorCode(response)
   const known = typeof code === 'string' ? ERRORS[code] : undefined
   if (known !== undefined) throw new TrainerRequestError(known)
   if (code === SERVER_ERROR.sessionUnavailable) throw new TrainerRequestError('session_unavailable')
@@ -252,7 +247,7 @@ export function parseDrill(value: unknown): Drill {
     color: value.color,
     stage: value.stage,
     startFen: value.startFen,
-    line: value.line as string[],
+    line: value.line,
     fen: value.fen,
     newLine: value.newLine,
     answered: value.answered,
@@ -271,5 +266,5 @@ function parseWeak(value: unknown): WeakPosition {
   ) {
     throw malformedResponse()
   }
-  return { fen: value.fen, line: value.line as string[], wrong: value.wrong, right: value.right }
+  return { fen: value.fen, line: value.line, wrong: value.wrong, right: value.right }
 }

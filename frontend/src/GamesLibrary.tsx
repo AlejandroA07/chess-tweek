@@ -66,7 +66,7 @@ export function GamesLibrary({
   const libraryRef = useRef<HTMLElement | null>(null)
   const countRef = useRef<HTMLParagraphElement | null>(null)
   const focusTarget = useRef<'library' | 'count' | null>(null)
-  const lastAnalysisRequest = useRef<{
+  const [lastAnalysisRequest, setLastAnalysisRequest] = useState<{
     gameKey: string
     perspective: AnalysisPerspective
     opponentName: string
@@ -172,11 +172,11 @@ export function GamesLibrary({
   const analysisLocked = analysis.starting || analysis.job?.state === 'running'
 
   const startGameAnalysis = (game: CatalogGame, perspective: AnalysisPerspective) => {
-    lastAnalysisRequest.current = {
+    setLastAnalysisRequest({
       gameKey: gameKey(game),
       perspective,
       opponentName: game.opponent.name,
-    }
+    })
     analysis.start(game, perspective)
   }
 
@@ -191,7 +191,7 @@ export function GamesLibrary({
       ? catalog.games.find((game) => gameKey(game) === gameKey(jobGame(job)))
       : undefined
     if (shown) return shown.opponent.name
-    const last = lastAnalysisRequest.current
+    const last = lastAnalysisRequest
     return last !== null && last.gameKey === gameKey(jobGame(job)) ? last.opponentName : null
   }
 
@@ -532,7 +532,6 @@ export function GamesLibrary({
         starting={analysis.starting}
         canceling={analysis.canceling}
         startFailure={analysis.startFailure}
-        now={Date.now()}
         onCancel={analysis.cancel}
         onRetry={retryAnalysis}
         onDismiss={analysis.dismiss}

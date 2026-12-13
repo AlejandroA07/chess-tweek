@@ -3,20 +3,21 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AdminChessCom } from './AdminChessCom'
 import { GameRetrievalPanel } from './GameRetrievalPanel'
 import { openingLabel, parseGame } from './gameCatalog'
+import { requestUrl, settle } from './test/fetchStub'
 
 type Call = { url: string; method: string; body: unknown }
 
 function server(handler: (call: Call) => Partial<Response>) {
   const calls: Call[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
     const call = {
-      url: String(input),
+      url: requestUrl(input),
       method: init?.method ?? 'GET',
       body: typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : null,
     }
     calls.push(call)
     return handler(call) as Response
-  }))
+  })))
   return calls
 }
 
@@ -24,7 +25,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
   return {
     ok: status >= 200 && status < 300,
     status,
-    json: async () => body,
+    json: () => Promise.resolve(body),
     headers: new Headers(headers),
   }
 }

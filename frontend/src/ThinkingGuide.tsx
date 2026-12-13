@@ -319,14 +319,14 @@ function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
   const [keeping, setKeeping] = useState<Keeping[]>([])
 
   /** Stockfish's first move, when the card starts with Stockfish to move. */
-  const requestReply = useCallback((parent: PlaythroughNode) => {
+  const requestReply = useCallback(function reply(parent: PlaythroughNode) {
     const controller = begin('reply')
     fetchPlaythroughReply(parent.fen, 'quick', false, controller.signal).then((played) => {
       setTree((current) => addReply(current, parent.id, played))
       done()
     }, (error: unknown) => {
       if (controller.signal.aborted) return
-      fail(error, 'reply', () => requestReply(parent))
+      fail(error, 'reply', () => reply(parent))
     })
   }, [begin, done, fail])
 

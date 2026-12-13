@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestReview, type GameReview } from './reviewData'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 vi.mock('./reviewData', async (original) => ({
   ...await original<typeof import('./reviewData')>(),
@@ -504,11 +505,11 @@ function renderGame(gameId: number | null = null) {
 
 function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown = { recent: [], favorites: [] }) {
   const requests: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input.toString()
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
     const method = init?.method ?? 'GET'
-    requests.push(`${method} ${url} ${init?.body ?? ''}`.trim())
-    const handled = handler(method, url, init?.body === undefined ? undefined : JSON.parse(String(init.body)))
+    requests.push(`${method} ${url} ${requestBody(init)}`.trim())
+    const handled = handler(method, url, init?.body === undefined ? undefined : JSON.parse(requestBody(init)))
     if (handled !== undefined) return handled
     if (url === PRACTICE) return json(catalog())
     if (url === `${PRACTICE}/progress`) return json({ contentVersion: 1, positions: {} })
@@ -520,7 +521,7 @@ function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown 
       return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: savedGames })
     }
     throw new Error(`Unexpected request: ${method} ${url}`)
-  }))
+  })))
   return requests
 }
 

@@ -24,7 +24,7 @@ function readPreferences(storageKey: string): { value: Preferences; error: strin
     const entries = Object.entries(data.variationOrder)
     if (entries.length > 1000 || entries.some(([key, list]) => !keyPattern.test(key) || !validList(list))) throw new Error('Invalid')
     return { value: { openings: data.openings, favorites: data.favorites, variationFavorites: data.variationFavorites,
-      variationOrder: Object.fromEntries(entries) as Record<string, string[]> }, error: null }
+      variationOrder: Object.fromEntries(entries) }, error: null }
   } catch {
     return { value: defaults(), error: 'Saved opening preferences could not be read. Changes will replace them.' }
   }

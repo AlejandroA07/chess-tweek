@@ -13,7 +13,7 @@ import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { EvaluationBar, formatEngineScore, type BarEvaluation } from './EvaluationBar'
 import { CoachPanel } from './CoachPanel'
 import { playUci } from './boardPosition'
-import { coachCard, tacticLabel, type CoachCard } from './coach'
+import { coachCard, tacticLabel } from './coach'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { jobGame, type AnalysisPerspective } from './analysis'
 import { gameKey, type GameRef } from './gameRef'
@@ -159,7 +159,6 @@ export function GameReview({
           starting={analysis.starting}
           canceling={analysis.canceling}
           startFailure={analysis.startFailure}
-          now={Date.now()}
           onCancel={analysis.cancel}
           onRetry={() => analysis.start(review.game, lastPerspective.current)}
           onDismiss={analysis.dismiss}

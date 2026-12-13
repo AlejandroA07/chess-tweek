@@ -1,31 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from './App'
+import { requestUrl, settle } from './test/fetchStub'
 
 describe('App', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = input.toString()
+      vi.fn((input: RequestInfo | URL) => settle(() => {
+        const url = requestUrl(input)
 
         if (url === '/api/health') {
-          return { ok: true, json: async () => ({ status: 'ok' }) }
+          return { ok: true, json: () => Promise.resolve({ status: 'ok' }) }
         }
 
         if (url === '/api/lichess/session') {
-          return { ok: true, json: async () => ({ connected: false, account: null }) }
+          return { ok: true, json: () => Promise.resolve({ connected: false, account: null }) }
         }
 
         throw new Error(`Unexpected request: ${url}`)
-      }),
+      })),
     )
   })
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the approved shell with Dashboard selected', async () => {
+  it('shows the approved shell with Dashboard selected', () => {
     render(<App />)
 
     const navigation = screen.getByRole('navigation', { name: 'Primary' })
@@ -128,10 +129,10 @@ describe('App', () => {
 
   it('renders stored games as safe catalog cards for the connected account', async () => {
     const favoriteRequests: string[] = []
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
       if (url === '/api/games/favorites') {
-        return { ok: true, json: async () => ({ games: [{ source: 'lichess', id: 'game0002' }] }) } as Response
+        return { ok: true, json: () => Promise.resolve({ games: [{ source: 'lichess', id: 'game0002' }] }) } as Response
       }
       if (url.endsWith('/favorite')) {
         favoriteRequests.push(`${init?.method} ${url}`)
@@ -139,12 +140,12 @@ describe('App', () => {
       }
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             connected: true,
             account: {
               id: 'owner-id',
@@ -163,7 +164,7 @@ describe('App', () => {
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             total: 2,
             offset: 0,
             limit: 50,
@@ -230,7 +231,7 @@ describe('App', () => {
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -303,30 +304,30 @@ describe('App', () => {
       variant: 'crazyhouse',
       analysis: { eligible: false, status: 'unsupported_variant' as const, myMoves: null, opponentMoves: null },
     }
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({ total: 75, offset: 0, limit: 50, games: [eligible, unsupported] }),
+          json: () => Promise.resolve({ total: 75, offset: 0, limit: 50, games: [eligible, unsupported] }),
         } as Response
       }
       if (url === '/api/games?offset=0&limit=1&analysis=eligible') {
         return {
           ok: true,
-          json: async () => ({ total: 61, offset: 0, limit: 1, games: [eligible] }),
+          json: () => Promise.resolve({ total: 61, offset: 0, limit: 1, games: [eligible] }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -365,30 +366,30 @@ describe('App', () => {
       variant: 'crazyhouse',
       analysis: { eligible: false, status: 'unsupported_variant' as const, myMoves: null, opponentMoves: null },
     }
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50' || url === '/api/games?offset=0&limit=50&color=white') {
         return {
           ok: true,
-          json: async () => ({ total: 1, offset: 0, limit: 50, games: [unsupported] }),
+          json: () => Promise.resolve({ total: 1, offset: 0, limit: 50, games: [unsupported] }),
         } as Response
       }
       if (url === '/api/games?offset=0&limit=1&color=white&analysis=eligible') {
         return {
           ok: true,
-          json: async () => ({ total: 0, offset: 0, limit: 1, games: [] }),
+          json: () => Promise.resolve({ total: 0, offset: 0, limit: 1, games: [] }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -407,14 +408,14 @@ describe('App', () => {
 
   it('combines the full catalog filters and changes its sort order', async () => {
     const catalogUrls: string[] = []
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url.startsWith('/api/games?')) {
         catalogUrls.push(url)
@@ -434,7 +435,7 @@ describe('App', () => {
         }
         return {
           ok: true,
-          json: async () => filtered
+          json: () => Promise.resolve(filtered
             ? {
                 total: 1,
                 offset: 0,
@@ -449,12 +450,12 @@ describe('App', () => {
                   catalogCard('game0001', 'RecentPlayer', '2026-11-11T00:00:00Z'),
                   loss,
                 ],
-              },
+              }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -534,20 +535,20 @@ describe('App', () => {
   it('gets an older Lichess batch on Admin, and the game then appears under All Games', async () => {
     let catalogRequests = 0
     let retrievalRequest: RequestInit | undefined
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         catalogRequests += 1
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             total: 1,
             offset: 0,
             limit: 50,
@@ -559,7 +560,7 @@ describe('App', () => {
         retrievalRequest = init
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             requested: 5,
             received: 1,
             rejected: 0,
@@ -572,7 +573,7 @@ describe('App', () => {
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     window.history.replaceState(null, '', '/#/admin')
     render(<App />)
@@ -607,22 +608,22 @@ describe('App', () => {
   })
 
   it('shows the safe retry time when Lichess rate-limits manual retrieval', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/playthroughs') {
-        return { ok: true, json: async () => ({ playthroughs: [] }) } as Response
+        return { ok: true, json: () => Promise.resolve({ playthroughs: [] }) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({ total: 0, offset: 0, limit: 50, games: [] }),
+          json: () => Promise.resolve({ total: 0, offset: 0, limit: 50, games: [] }),
         } as Response
       }
       if (url === '/api/lichess/games/retrievals') {
@@ -630,12 +631,12 @@ describe('App', () => {
           ok: false,
           status: 429,
           headers: new Headers({ 'Retry-After': '73' }),
-          json: async () => ({ error: 'lichess_rate_limited' }),
+          json: () => Promise.resolve({ error: 'lichess_rate_limited' }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     window.history.replaceState(null, '', '/#/admin')
     render(<App />)
@@ -651,22 +652,22 @@ describe('App', () => {
 
   it('lists one site\'s games, without a Site field, and sends an empty list to Admin', async () => {
     const catalogUrls: string[] = []
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       if (url.startsWith('/api/games?')) {
         catalogUrls.push(url)
         const lichess = url.includes('source=lichess')
         return {
           ok: true,
-          json: async () => lichess
+          json: () => Promise.resolve(lichess
             ? { total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'SitePlayer', '2026-11-01T00:00:00Z')] }
-            : { total: 0, offset: 0, limit: 50, games: [] },
+            : { total: 0, offset: 0, limit: 50, games: [] }),
         } as Response
       }
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     window.history.replaceState(null, '', '/#/games/lichess')
     render(<App />)
@@ -695,19 +696,19 @@ describe('App', () => {
 
   it('lists only analyzed games, without the Analysis field or the Analyzed only toggle', async () => {
     const catalogUrls: string[] = []
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       if (url.startsWith('/api/games?')) {
         catalogUrls.push(url)
         return {
           ok: true,
-          json: async () => ({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'Analyzed', '2026-11-01T00:00:00Z')] }),
+          json: () => Promise.resolve({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'Analyzed', '2026-11-01T00:00:00Z')] }),
         } as Response
       }
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     window.history.replaceState(null, '', '/#/games/analyzed')
     render(<App />)
@@ -721,26 +722,26 @@ describe('App', () => {
 
   it('lists only starred games under Favorite Games, and saved playthroughs on their own page', async () => {
     const catalogUrls: string[] = []
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       if (url === '/api/games/favorites') {
-        return { ok: true, json: async () => ({ games: [{ source: 'lichess', id: 'game0001' }] }) } as Response
+        return { ok: true, json: () => Promise.resolve({ games: [{ source: 'lichess', id: 'game0001' }] }) } as Response
       }
       if (url === '/api/games/lichess/game0001/favorite') return { ok: true, status: 204 } as Response
       if (url === '/api/playthroughs') {
-        return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
+        return { ok: true, status: 200, json: () => Promise.resolve({ playthroughs: [] }) } as Response
       }
       if (url.startsWith('/api/games?')) {
         catalogUrls.push(url)
         return {
           ok: true,
-          json: async () => ({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'StarredRival', '2026-11-01T00:00:00Z')] }),
+          json: () => Promise.resolve({ total: 1, offset: 0, limit: 50, games: [catalogCard('game0001', 'StarredRival', '2026-11-01T00:00:00Z')] }),
         } as Response
       }
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     window.history.replaceState(null, '', '/#/games/favorites')
     render(<App />)
@@ -772,16 +773,16 @@ describe('App', () => {
       '/api/games?offset=0&limit=1&analysis=analyzed': 1,
       '/api/games?offset=0&limit=1&favorite=true': 3,
     }
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
-      if (url === '/api/playthroughs') return { ok: true, status: 200, json: async () => ({ playthroughs: [] }) } as Response
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
+      if (url === '/api/playthroughs') return { ok: true, status: 200, json: () => Promise.resolve({ playthroughs: [] }) } as Response
       if (url in totals) {
-        return { ok: true, json: async () => ({ total: totals[url], offset: 0, limit: 1, games: [] }) } as Response
+        return { ok: true, json: () => Promise.resolve({ total: totals[url], offset: 0, limit: 1, games: [] }) } as Response
       }
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     window.history.replaceState(null, '', '/#/games')
     render(<App />)
@@ -807,19 +808,19 @@ describe('App', () => {
   })
 
   it('loads older catalog pages without discarding visible games', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             total: 2,
             offset: 0,
             limit: 50,
@@ -830,7 +831,7 @@ describe('App', () => {
       if (url === '/api/games?offset=1&limit=50') {
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             total: 2,
             offset: 1,
             limit: 50,
@@ -840,7 +841,7 @@ describe('App', () => {
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -875,16 +876,16 @@ describe('App', () => {
         }
       }
     }
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       const page = url.match(/^\/api\/games\?offset=(\d+)&limit=50$/)
       if (page !== null) {
         const offset = Number(page[1])
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             total: 3,
             offset,
             limit: 50,
@@ -893,7 +894,7 @@ describe('App', () => {
         } as Response
       }
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -923,22 +924,22 @@ describe('App', () => {
       disconnect() { this.entry.targets = [] }
     })
     const olderRequests: string[] = []
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
-      if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
-      if (url === '/api/lichess/session') return { ok: true, json: async () => connectedSession() } as Response
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({ total: 3, offset: 0, limit: 50, games: [catalogCard('game0001', 'Player1', '2026-11-15T00:00:00Z')] }),
+          json: () => Promise.resolve({ total: 3, offset: 0, limit: 50, games: [catalogCard('game0001', 'Player1', '2026-11-15T00:00:00Z')] }),
         } as Response
       }
       if (url === '/api/games?offset=1&limit=50') {
         olderRequests.push(url)
-        return { ok: true, json: async () => ({ total: 3, offset: 1, limit: 50, games: [] }) } as Response
+        return { ok: true, json: () => Promise.resolve({ total: 3, offset: 1, limit: 50, games: [] }) } as Response
       }
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -961,26 +962,26 @@ describe('App', () => {
 
   it('shows a safe catalog failure and retries without losing the app shell', async () => {
     let catalogRequests = 0
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         catalogRequests += 1
         if (catalogRequests === 1) return { ok: false, status: 503 } as Response
         return {
           ok: true,
-          json: async () => ({ total: 0, offset: 0, limit: 50, games: [] }),
+          json: () => Promise.resolve({ total: 0, offset: 0, limit: 50, games: [] }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -1008,24 +1009,24 @@ describe('App', () => {
       result: 'draw',
       ownerRatingChange: 0,
     }
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({ total: 2, offset: 0, limit: 50, games: [loss, unchanged] }),
+          json: () => Promise.resolve({ total: 2, offset: 0, limit: 50, games: [loss, unchanged] }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -1042,24 +1043,24 @@ describe('App', () => {
       ...catalogCard('game0001', 'InvalidPlayer', '2026-11-11T00:00:00Z'),
       ownerRatingChange: 2.5,
     }
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
-          json: async () => ({ total: 1, offset: 0, limit: 50, games: [invalid] }),
+          json: () => Promise.resolve({ total: 1, offset: 0, limit: 50, games: [invalid] }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -1071,25 +1072,25 @@ describe('App', () => {
   })
 
   it('updates the shared session when the catalog discovers revoked access', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
-        return { ok: true, json: async () => connectedSession() } as Response
+        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: false,
           status: 401,
-          json: async () => ({ error: 'not_connected' }),
+          json: () => Promise.resolve({ error: 'not_connected' }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
@@ -1221,7 +1222,7 @@ describe('App', () => {
       .toHaveAttribute('aria-current', 'page')
   })
 
-  it('opens a header sub-menu from the keyboard and closes it with Escape', async () => {
+  it('opens a header sub-menu from the keyboard and closes it with Escape', () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })
 
@@ -1264,7 +1265,7 @@ describe('App', () => {
     expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
   })
 
-  it('marks the current Training section in its sub-menu', async () => {
+  it('marks the current Training section in its sub-menu', () => {
     window.location.hash = '#/training/thinking'
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })
@@ -1345,7 +1346,7 @@ describe('App', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
   })
 
-  it('lists sub-menus in place inside the compact navigation', async () => {
+  it('lists sub-menus in place inside the compact navigation', () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
 
@@ -1385,17 +1386,17 @@ describe('App', () => {
 
   it('shows the connected Lichess account and ratings without exposing a token', async () => {
     const consoleError = vi.spyOn(console, 'error')
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
 
       if (url === '/api/lichess/session') {
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             connected: true,
             account: {
               id: 'owner-id',
@@ -1413,7 +1414,7 @@ describe('App', () => {
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
 
@@ -1435,16 +1436,16 @@ describe('App', () => {
   })
 
   it('logs out through the protected endpoint and returns to the disconnected state', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
         return {
           ok: true,
-          json: async () => ({
+          json: () => Promise.resolve({
             connected: true,
             account: {
               id: 'owner-id',
@@ -1463,7 +1464,7 @@ describe('App', () => {
       if (url === '/api/lichess/logout') return { ok: true } as Response
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
     fireEvent.click(screen.getByRole('link', { name: 'Admin' }))
@@ -1478,11 +1479,11 @@ describe('App', () => {
 
   it('shows an actionable upstream failure and can retry the session check', async () => {
     let sessionRequests = 0
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
         sessionRequests += 1
@@ -1490,12 +1491,12 @@ describe('App', () => {
         return {
           ok: true,
           status: 200,
-          json: async () => ({ connected: false, account: null }),
+          json: () => Promise.resolve({ connected: false, account: null }),
         } as Response
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
 
@@ -1524,17 +1525,17 @@ describe('App', () => {
   })
 
   it('rejects malformed account data instead of rendering it', async () => {
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
-      const url = input.toString()
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
 
       if (url === '/api/health') {
-        return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       }
       if (url === '/api/lichess/session') {
         return {
           ok: true,
           status: 200,
-          json: async () => ({
+          json: () => Promise.resolve({
             connected: true,
             account: {
               id: 'owner-id',
@@ -1546,7 +1547,7 @@ describe('App', () => {
       }
 
       throw new Error(`Unexpected request: ${url}`)
-    })
+    }))
 
     render(<App />)
 

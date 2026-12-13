@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { BoardSteps, boardStepForKey, ChessBoard, type BoardOrientation, type StepTo } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
@@ -99,8 +99,7 @@ function StudyPage({ route, onSessionFailure }: {
 
   const engineQuery = useQuery({
     queryKey: ['study', 'engine', theoryEnd],
-    queryFn: ({ signal }) => fetchEngineLine(theoryEnd ?? '', signal),
-    enabled: theoryEnd !== null,
+    queryFn: theoryEnd === null ? skipToken : ({ signal }) => fetchEngineLine(theoryEnd, signal),
   })
   const engineFailure = useReadFailure(engineQuery.error, studyFailure, onSessionFailure, ignoreFailure)
   const engine: Load<EngineLine> | null = theoryEnd === null ? null : failureView(engineQuery, engineFailure)

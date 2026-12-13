@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { gameReviewHref } from './gameRef'
 import { newRepertoireHref } from './repertoireApi'
@@ -174,8 +174,8 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
 
   const statsQuery = useQuery({
     queryKey: ['explorer', 'stats', fen, database, speedKey, ratingKey, mineFilter],
-    queryFn: ({ signal }): Promise<ReadyStats> => {
-      const at = fen ?? ''
+    queryFn: fen === null ? skipToken : ({ signal }): Promise<ReadyStats> => {
+      const at = fen
       return database === 'masters'
         ? fetchMasters(at, signal).then((data): ReadyStats => ({ kind: 'lichess', data }))
         : database === 'lichess'
@@ -184,7 +184,6 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
             .then((data): ReadyStats => ({ kind: 'lichess', data }))
           : fetchMyGames(at, mineFilter, signal).then((data): ReadyStats => ({ kind: 'mine', data }))
     },
-    enabled: fen !== null,
   })
   const statsFailure = useReadFailure(statsQuery.error, otherFailure, onSessionFailure, ignoreFailure)
   const statsView = failureView(statsQuery, statsFailure)
@@ -429,8 +428,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
   const queryClient = useQueryClient()
   const noteQuery = useQuery({
     queryKey: [...NOTES_QUERY, 'at', fen],
-    queryFn: ({ signal }) => fetchNote(fen ?? '', signal),
-    enabled: fen !== null,
+    queryFn: fen === null ? skipToken : ({ signal }) => fetchNote(fen, signal),
   })
   const noteFailure = useReadFailure(noteQuery.error, otherFailure, onSessionFailure, ignoreFailure)
   const noteView = failureView(noteQuery, noteFailure)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import styles from './Openings.module.css'
 import { failureView } from './queryView'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
@@ -263,8 +263,7 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
 }) {
   const matches = useQuery({
     queryKey: ['studies', 'at', fen],
-    queryFn: ({ signal }) => fetchStudiesAt(fen ?? '', signal),
-    enabled: fen !== null,
+    queryFn: fen === null ? skipToken : ({ signal }) => fetchStudiesAt(fen, signal),
   })
   const failure = useReadFailure(matches.error, studyFailure, onSessionFailure, ignoreFailure)
   const state: Load<StudyMatch[]> = failureView(matches, failure)

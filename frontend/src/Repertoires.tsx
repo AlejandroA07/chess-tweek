@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 import { positionKey } from './boardPosition'
 import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
@@ -238,8 +238,9 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
   // While a new line loads, the previous one stays on the board.
   const lineQuery = useQuery({
     queryKey: ['repertoire', 'line', startFen, movesKey],
-    queryFn: ({ signal }) => fetchLine(startFen ?? '', movesKey === '' ? [] : movesKey.split(','), signal),
-    enabled: startFen !== null,
+    queryFn: startFen === null
+      ? skipToken
+      : ({ signal }) => fetchLine(startFen, movesKey === '' ? [] : movesKey.split(','), signal),
     placeholderData: keepPreviousData,
   })
   const lineFailure = useReadFailure(lineQuery.error, otherFailure, onSessionFailure, ignoreFailure)
@@ -255,8 +256,7 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
 
   const statsQuery = useQuery({
     queryKey: ['repertoire', 'lichess', fen],
-    queryFn: ({ signal }) => fetchLichess(fen ?? '', [...COVERAGE_SPEEDS], [...COVERAGE_RATINGS], signal),
-    enabled: fen !== null,
+    queryFn: fen === null ? skipToken : ({ signal }) => fetchLichess(fen, [...COVERAGE_SPEEDS], [...COVERAGE_RATINGS], signal),
   })
   const statsCode = useReadFailure(statsQuery.error, otherFailure, onSessionFailure, ignoreFailure)
   const statsView = failureView(statsQuery, statsCode)

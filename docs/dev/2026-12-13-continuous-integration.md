@@ -15,6 +15,8 @@ Both jobs must pass, and neither may fail quietly: a red check always means some
 
 Both jobs set up pnpm from `package.json`'s `packageManager` and Node from `.node-version`. The macOS job also sets up Temurin Java from `.java-version`, so CI uses the same versions the gate enforces, and it installs `zstd` with Homebrew because the Puzzle corpus tests call `/opt/homebrew/bin/zstd`. The Windows job tells Git not to convert line endings, so `git diff --check` and the tests see the files as committed.
 
+The first Windows run found one frontend test that fails only sometimes: "loads the next page by itself when the end of the list scrolls into view" in `App.test.tsx` took 1,031 ms against Testing Library's default 1,000 ms wait, and passed on a rerun. `frontend/src/test/setup.ts` now gives every `findBy…` and `waitFor` 3 seconds (`asyncUtilTimeout`), the value some tests already passed one by one. No assertion changed.
+
 ## Security
 
 - The workflow token can only read the repository (`permissions: contents: read`), and the checkout does not keep it (`persist-credentials: false`).

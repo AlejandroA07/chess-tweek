@@ -1,6 +1,8 @@
-# Runs the repository verification gate (node scripts/verify.mjs) on macOS and Windows.
-# Plan: docs/planning/16-platform-upgrade-plan.md, Part 1.1.
-# The Windows job reports without blocking until Phase 3 makes the app run on Windows.
+# Runs the repository verification gate (node scripts/verify.mjs) on macOS, and the parts of it
+# that already work on Windows (the frontend install, tests, and build) on Windows.
+# Plan: docs/planning/16-platform-upgrade-plan.md, Part 1.1. Phase 3 makes the whole gate run on
+# Windows; then the Windows job runs node scripts/verify.mjs as well.
+# Both jobs must pass: a red check always means something broke.
 name: Verify
 
 on:
@@ -16,25 +18,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: Verify (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ !matrix.blocking }}
+  macos:
+    name: Verify (macOS)
+    runs-on: macos-15
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macOS
-            os: macos-15
-            blocking: true
-          - name: Windows
-            os: windows-2025
-            blocking: false
     steps:
-      - name: Keep line endings as committed
-        run: git config --global core.autocrlf false
-
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,8 +44,45 @@ jobs:
           java-version-file: .java-version
 
       - name: Install zstd (Puzzle corpus tests)
-        if: runner.os == 'macOS'
         run: brew install zstd
 
       - name: Verify
         run: node scripts/verify.mjs
+
+  windows:
+    name: Verify (Windows, frontend)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      # The same commands scripts/verify.mjs runs before the backend, in the same order.
+      - name: Locked frontend install
+        run: pnpm install --frozen-lockfile
+
+      - name: Course puzzle selector tests
+        run: node --test scripts/select-course-puzzles.test.mjs
+
+      - name: Frontend tests
+        run: pnpm frontend:test
+
+      - name: Frontend production build
+        run: pnpm frontend:build
+
+      - name: Git whitespace check
+        run: git diff --check

@@ -84,7 +84,7 @@ export function AdminPuzzleCorpus({
     },
   })
   const lostSession = useReadFailure(corpus.error, sessionFailure, onSessionFailure, ignoreFailure)
-  const view = queryView(corpus, lostSession === true)
+  const view = queryView(corpus, lostSession === true, { keepDataOnError: true })
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', status: view.data } : view
   const [action, setAction] = useState<Action>('idle')
   const [actionError, setActionError] = useState<string | null>(null)

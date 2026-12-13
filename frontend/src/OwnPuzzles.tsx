@@ -130,7 +130,7 @@ export function OwnPuzzles({
 }
 
 function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: overview, state, reload } = useLoaded<OwnOverview>(loadOverview, onSessionFailure)
+  const { value: overview, state, reload } = useLoaded<OwnOverview>(['own-puzzles', 'overview'], loadOverview, onSessionFailure)
   const empty = overview !== null && overview.newPuzzles === 0 && overview.discarded === 0 && overview.groups.total === 0
   return (
     <div className={shared.page}>
@@ -366,7 +366,7 @@ function NewOwnPuzzles({
   order: NewOrder
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const { value: overview, reload: reloadOverview } = useLoaded<OwnOverview>(loadOverview, onSessionFailure)
+  const { value: overview, reload: reloadOverview } = useLoaded<OwnOverview>(['own-puzzles', 'overview'], loadOverview, onSessionFailure)
   const load = useCallback((offset: number, signal: AbortSignal) => loadNew(site, offset, signal), [site])
   const { page, state, offset, setOffset, reload } = usePaged(load, onSessionFailure)
   const [status, setStatus] = useState<string | null>(null)
@@ -704,7 +704,7 @@ function OwnPuzzleRow({ puzzle, actions }: { puzzle: OwnPuzzle; actions: ReactNo
 }
 
 function OwnRepetition({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: counts, state, reload } = useLoaded<ListCount[]>(loadOwnListCounts, onSessionFailure)
+  const { value: counts, state, reload } = useLoaded<ListCount[]>(['own-puzzles', 'lists'], loadOwnListCounts, onSessionFailure)
   const count = (list: TrainingList) => counts?.find((entry) => entry.list === list)?.puzzles ?? 0
   return (
     <div className={shared.page}>
@@ -749,7 +749,7 @@ function OwnRepetition({ onSessionFailure }: { onSessionFailure: (failure: Sessi
 }
 
 function OwnMastered({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: groups, state, reload } = useLoaded<OwnGroups>(loadOwnMastered, onSessionFailure)
+  const { value: groups, state, reload } = useLoaded<OwnGroups>(['own-puzzles', 'mastered'], loadOwnMastered, onSessionFailure)
   return (
     <div className={shared.page}>
       <a className={shared.backLink} href="#/puzzles/own/repetition">← Own Repetition</a>

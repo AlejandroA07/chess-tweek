@@ -90,7 +90,7 @@ export function PatternLadders({
 type PatternRow = ThemeEntry & { name: string; puzzles: number }
 
 function LadderList({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: patterns, state, reload } = useLoaded<LadderPattern[]>(loadLadderPatterns, onSessionFailure)
+  const { value: patterns, state, reload } = useLoaded<LadderPattern[]>(['puzzles', 'ladders'], loadLadderPatterns, onSessionFailure)
   const sections = useMemo(() => patternSections(patterns ?? []), [patterns])
   return (
     <div className={styles.page}>
@@ -180,7 +180,7 @@ function LadderView({
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const load = useCallback((signal: AbortSignal) => loadLadder(pattern, signal), [pattern])
-  const { value: ladder, state, reload } = useLoaded<Ladder>(load, onSessionFailure)
+  const { value: ladder, state, reload } = useLoaded<Ladder>(['puzzles', 'ladders', pattern], load, onSessionFailure)
   const description = THEME_SECTIONS.flatMap((section) => section.themes)
     .find((entry) => entry.key === pattern)?.description
   return (

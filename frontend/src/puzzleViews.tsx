@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import styles from './PuzzleTraining.module.css'
 import type { ActiveList } from './puzzles'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 
 /** Views shared by the normal-Puzzle and Own Puzzle screens. */
 
@@ -27,28 +28,21 @@ export const LIST_RULES: Record<ActiveList, string> = {
     'Five clean solutions within the fast-solve limit move a puzzle to Mastered. The second slow solve moves it back to Worth Repeating. One Wrong Move moves it to Wrong Moves; two Wrong Moves or a hint move it to Hard to Solve.',
 }
 
-/** Loads one read-only view, reporting a revoked session; {@code reload} retries it. */
+/**
+ * Loads one read-only view under `queryKey`, reporting a revoked session; `reload` reads it
+ * again. While a read is under way the state is loading and the last value stays available.
+ */
 export function useLoaded<T>(
+  queryKey: readonly unknown[],
   load: (signal: AbortSignal) => Promise<T>,
   onSessionFailure: (failure: SessionFailure) => void,
 ) {
-  const [value, setValue] = useState<T | null>(null)
-  const [state, setState] = useState<LoadState>('loading')
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    setState('loading')
-    load(controller.signal).then((loaded) => {
-      setValue(loaded)
-      setState('ready')
-    }, (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setState('failed')
-    })
-    return () => controller.abort()
-  }, [load, onSessionFailure, attempt])
-  return { value, state, reload: () => setAttempt((current) => current + 1) }
+  const query = useQuery({ queryKey, queryFn: ({ signal }) => load(signal) })
+  useReadFailure(query.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const state: LoadState = query.isFetching || query.isPending
+    ? 'loading'
+    : query.isError ? 'failed' : 'ready'
+  return { value: query.data ?? null, state, reload: () => void query.refetch() }
 }
 
 export function ListCard({

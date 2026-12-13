@@ -194,7 +194,7 @@ export function PuzzleTraining({
 }
 
 function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: counts, state, reload } = useLoaded<ListCount[]>(loadListCounts, onSessionFailure)
+  const { value: counts, state, reload } = useLoaded<ListCount[]>(['puzzles', 'lists'], loadListCounts, onSessionFailure)
   const count = (list: ListCount['list']) => counts?.find((entry) => entry.list === list)?.puzzles ?? 0
   return (
     <div className={styles.page}>
@@ -244,7 +244,7 @@ function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure:
 }
 
 function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: summary, state, reload } = useLoaded<MasteredSummary>(loadMastered, onSessionFailure)
+  const { value: summary, state, reload } = useLoaded<MasteredSummary>(['puzzles', 'mastered'], loadMastered, onSessionFailure)
   const themes = useMemo(
     () => (summary?.categories ?? [])
       .filter((category) => category.kind === 'theme' && !HIDDEN_THEMES.has(category.key))

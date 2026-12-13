@@ -172,8 +172,15 @@ function GuidedBoard({
   const [side, setSide] = useState<Side>('white')
   const [chosen, setChosen] = useState<CatalogGame | null>(null)
   const chosenGame = useChosenGame(game === null ? chosen : null, onSessionFailure)
-  const [savedGames, setSavedGames] = useState<SavedGames | null>(null)
-  const [savedState, setSavedState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const savedQuery = useQuery({ queryKey: ['guided-game', 'saved'], queryFn: ({ signal }) => loadSavedGames(signal) })
+  const savedLost = useReadFailure(savedQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const savedView = queryView(savedQuery, savedLost === true)
+  const savedGames: SavedGames | null = savedView.kind === 'ready' ? savedView.data : null
+  const savedState: 'loading' | 'ready' | 'failed' = savedView.kind === 'error' ? 'failed' : savedView.kind
+  const { refetch: refetchSaved } = savedQuery
+  const loadSaved = useCallback(async () => {
+    await refetchSaved()
+  }, [refetchSaved])
   const [startGames, setStartGames] = useState<StartGames | 'loading' | 'failed'>('loading')
   const [starring, setStarring] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
@@ -184,7 +191,9 @@ function GuidedBoard({
     if (opponent?.kind !== 'common_replies') return { mode: 'rank', rank: 1, from: 1, to: 2 }
     return { mode: opponent.from === opponent.to ? 'rank' : 'range', rank: opponent.from, from: opponent.from, to: opponent.to }
   })
-  const [rating, setRating] = useState(initialGame === null ? '' : String(initialGame.rating))
+  // What the owner typed; until they type, the rating of a reopened game or the standard rating.
+  const [typedRating, setRating] = useState<string | null>(initialGame === null ? null : String(initialGame.rating))
+  const rating = typedRating ?? (savedGames === null ? '' : String(savedGames.ratings.standard))
   const [busy, setBusy] = useState<'starting' | 'move' | 'reply' | 'flip' | 'takeBack' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
@@ -196,22 +205,6 @@ function GuidedBoard({
   const [showSettings, setShowSettings] = useState(false)
   const [showReplyList, setShowReplyList] = useState(false)
   const [showMoveChoices, setShowMoveChoices] = useState(false)
-
-  const loadSaved = useCallback(async () => {
-    try {
-      const loaded = await loadSavedGames()
-      setSavedGames(loaded)
-      setRating((current) => current === '' ? String(loaded.ratings.standard) : current)
-      setSavedState('ready')
-    } catch (error) {
-      if (reportSessionFailure(error, onSessionFailure)) return
-      setSavedState('failed')
-    }
-  }, [onSessionFailure])
-
-  useEffect(() => {
-    void loadSaved()
-  }, [loadSaved])
 
   useEffect(() => {
     let active = true

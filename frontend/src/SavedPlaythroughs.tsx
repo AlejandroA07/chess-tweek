@@ -9,7 +9,7 @@ import {
   deletePlaythrough,
   listPlaythroughs,
   openPlaythrough,
-  StudyRequestError,
+  studyFailure,
   type OpenedPlaythrough,
   type SavedPlaythroughSummary,
   type StudyFailure,
@@ -29,17 +29,6 @@ export function parseSavedPlaythroughRoute(hash: string): number | null {
   if (match === null) return null
   const id = Number(match[1])
   return Number.isSafeInteger(id) ? id : null
-}
-
-/** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
-function studyFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): StudyFailure | null {
-  if (error instanceof DOMException && error.name === 'AbortError') return null
-  const failure: StudyFailure = error instanceof StudyRequestError ? error.failure : { kind: 'unavailable' }
-  if (failure.kind === 'not_connected' || failure.kind === 'session_unavailable') {
-    onSessionFailure(failure.kind)
-    return null
-  }
-  return failure
 }
 
 const LIST_QUERY = ['playthroughs', 'list'] as const

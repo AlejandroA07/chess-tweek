@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import styles from './Openings.module.css'
+import { failureView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import studyStyles from './OpeningStudy.module.css'
 import {
   addStudy,
@@ -7,7 +10,7 @@ import {
   fetchStudiesAt,
   fetchWikibooks,
   removeStudy,
-  StudyRequestError,
+  studyFailure,
   type ExplorerRoute,
   type SavedStudy,
   type StudyFailure,
@@ -20,15 +23,7 @@ type SessionFailure = 'not_connected' | 'session_unavailable'
 
 /** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
 function useFailure(onSessionFailure: (failure: SessionFailure) => void) {
-  return useCallback((error: unknown): StudyFailure | null => {
-    if (error instanceof DOMException && error.name === 'AbortError') return null
-    const failure: StudyFailure = error instanceof StudyRequestError ? error.failure : { kind: 'unavailable' }
-    if (failure.kind === 'not_connected' || failure.kind === 'session_unavailable') {
-      onSessionFailure(failure.kind)
-      return null
-    }
-    return failure
-  }, [onSessionFailure])
+  return useCallback((error: unknown) => studyFailure(error, onSessionFailure), [onSessionFailure])
 }
 
 export function studyFailureText(failure: StudyFailure): string {
@@ -266,19 +261,13 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
   onOpenChapter: (match: StudyMatch) => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [state, setState] = useState<Load<StudyMatch[]>>({ kind: 'loading' })
-  const failed = useFailure(onSessionFailure)
-
-  useEffect(() => {
-    if (fen === null) return
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    fetchStudiesAt(fen, controller.signal).then((data) => setState({ kind: 'ready', data }), (error: unknown) => {
-      const failure = failed(error)
-      if (failure !== null) setState({ kind: 'failed', failure })
-    })
-    return () => controller.abort()
-  }, [fen, failed])
+  const matches = useQuery({
+    queryKey: ['studies', 'at', fen],
+    queryFn: ({ signal }) => fetchStudiesAt(fen ?? '', signal),
+    enabled: fen !== null,
+  })
+  const failure = useReadFailure(matches.error, studyFailure, onSessionFailure, ignoreFailure)
+  const state: Load<StudyMatch[]> = failureView(matches, failure)
 
   return <section className={styles.panel} aria-labelledby="study-sources-title">
     <h2 id="study-sources-title">Studies at this position</h2>

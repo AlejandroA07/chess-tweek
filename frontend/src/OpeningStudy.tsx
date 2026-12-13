@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { BoardSteps, boardStepForKey, ChessBoard, type BoardOrientation, type StepTo } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
@@ -6,6 +7,8 @@ import { engineFailureText, failureText, numberedLabel } from './studyText'
 import { VariationPuzzlePlayer, VariationPuzzlesPanel } from './VariationPuzzles'
 import { Playthrough } from './Playthrough'
 import { positionKey } from './boardPosition'
+import { failureView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import styles from './Openings.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
@@ -16,7 +19,7 @@ import {
   fetchVariation,
   scoreText,
   START_FEN,
-  StudyRequestError,
+  studyFailure,
   type EngineLine,
   type StudyRoute,
   type GameSummary,
@@ -56,16 +59,13 @@ function StudyPage({ route, onSessionFailure }: {
   route: StudyRoute
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [variation, setVariation] = useState<Load<Variation>>({ kind: 'loading' })
-  const [engine, setEngine] = useState<Load<EngineLine> | null>(null)
   const [game, setGame] = useState<Load<MastersGame> | null>(null)
   const [chapter, setChapter] = useState<Load<StudyChapter> | null>(null)
   const [shown, setShown] = useState<Shown>({ kind: 'main' })
-  const [cursor, setCursor] = useState(route.moves.length)
+  // The move the owner stepped to; until they step, the end of the loaded line.
+  const [picked, setCursor] = useState<number | null>(null)
   const [orientation, setOrientation] = useState<BoardOrientation>('white')
   const [noteEditing, setNoteEditing] = useState(false)
-  const [retry, setRetry] = useState(0)
-  const [engineRetry, setEngineRetry] = useState(0)
   /** The playthrough in progress: its start position and the side the owner plays. */
   const [playing, setPlaying] = useState<{ fen: string; side: BoardOrientation } | null>(null)
   const playButton = useRef<HTMLButtonElement>(null)
@@ -82,47 +82,28 @@ function StudyPage({ route, onSessionFailure }: {
   useEffect(() => () => sideRequest.current?.abort(), [])
 
   /** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
-  const failed = useCallback((error: unknown): StudyFailure | null => {
-    if (error instanceof DOMException && error.name === 'AbortError') return null
-    const failure: StudyFailure = error instanceof StudyRequestError ? error.failure : { kind: 'unavailable' }
-    if (failure.kind === 'not_connected' || failure.kind === 'session_unavailable') {
-      onSessionFailure(failure.kind)
-      return null
-    }
-    return failure
-  }, [onSessionFailure])
+  const failed = useCallback((error: unknown) => studyFailure(error, onSessionFailure), [onSessionFailure])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setVariation({ kind: 'loading' })
-    fetchVariation(route, controller.signal).then((data) => {
-      setVariation({ kind: 'ready', data })
-      setCursor(data.variation.length)
-    }, (error: unknown) => {
-      const failure = failed(error)
-      if (failure !== null) setVariation({ kind: 'failed', failure })
-    })
-    return () => controller.abort()
-  }, [route, retry, failed])
+  const variationQuery = useQuery({
+    queryKey: ['study', 'variation', route],
+    queryFn: ({ signal }) => fetchVariation(route, signal),
+  })
+  const variationFailure = useReadFailure(variationQuery.error, studyFailure, onSessionFailure, ignoreFailure)
+  const variation: Load<Variation> = failureView(variationQuery, variationFailure)
 
   const data = variation.kind === 'ready' ? variation.data : null
+  const cursor = picked ?? data?.variation.length ?? route.moves.length
   const theoryEnd = data === null || data.ending !== 'left_theory'
     ? null
     : data.mainLine.at(-1)?.fen ?? data.fen
 
-  useEffect(() => {
-    if (theoryEnd === null) {
-      setEngine(null)
-      return
-    }
-    const controller = new AbortController()
-    setEngine({ kind: 'loading' })
-    fetchEngineLine(theoryEnd, controller.signal).then((line) => setEngine({ kind: 'ready', data: line }), (error: unknown) => {
-      const failure = failed(error)
-      if (failure !== null) setEngine({ kind: 'failed', failure })
-    })
-    return () => controller.abort()
-  }, [theoryEnd, engineRetry, failed])
+  const engineQuery = useQuery({
+    queryKey: ['study', 'engine', theoryEnd],
+    queryFn: ({ signal }) => fetchEngineLine(theoryEnd ?? '', signal),
+    enabled: theoryEnd !== null,
+  })
+  const engineFailure = useReadFailure(engineQuery.error, studyFailure, onSessionFailure, ignoreFailure)
+  const engine: Load<EngineLine> | null = theoryEnd === null ? null : failureView(engineQuery, engineFailure)
 
   const openGame = (summary: GameSummary) => {
     sideRequest.current?.abort()
@@ -211,7 +192,7 @@ function StudyPage({ route, onSessionFailure }: {
       {variation.kind === 'loading' && <p role="status">Following the most played Masters moves…</p>}
       {variation.kind === 'failed' && <div className={styles.notice} role="alert">
         <p>{failureText(variation.failure, 'The variation could not be studied.')}</p>
-        <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button>
+        <button type="button" onClick={() => void variationQuery.refetch()}>Try again</button>
       </div>}
     </section>
     {data !== null && playing !== null && <Playthrough
@@ -266,8 +247,8 @@ function StudyPage({ route, onSessionFailure }: {
             whiteFirst={whiteFirst}
             firstMove={firstMove}
             onSelect={setCursor}
-            onRetry={() => setRetry(retry + 1)}
-            onEngineRetry={() => setEngineRetry(engineRetry + 1)}
+            onRetry={() => void variationQuery.refetch()}
+            onEngineRetry={() => void engineQuery.refetch()}
           />
           : shown.kind === 'chapter'
             ? <ChapterPanel

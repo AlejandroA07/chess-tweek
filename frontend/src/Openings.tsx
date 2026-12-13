@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { gameReviewHref } from './gameRef'
 import { newRepertoireHref } from './repertoireApi'
 import styles from './Openings.module.css'
+import { failureView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
   explorerHref,
   ExplorerRequestError,
@@ -138,11 +141,14 @@ function movesText(moves: readonly string[]) {
   return moves.map((move, index) => moveLabel(index, move, true)).join(' ')
 }
 
-type StatsState =
-  | { kind: 'loading' }
+type ReadyStats =
   | { kind: 'lichess'; data: LichessStatistics }
   | { kind: 'mine'; data: MyGamesStatistics }
-  | { kind: 'failed'; failure: ExplorerFailure }
+
+type StatsState = { kind: 'loading' } | ReadyStats | { kind: 'failed'; failure: ExplorerFailure }
+
+/** Every read of the owner's notes starts with this key, so saving a note refreshes them all. */
+const NOTES_QUERY = ['notes'] as const
 
 function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSessionFailure: (failure: SessionFailure) => void }) {
   const [line, setLine] = useState<Line | null>(null)
@@ -153,8 +159,6 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
   const [speeds, setSpeeds] = useState<Speed[]>(DEFAULT_SPEEDS)
   const [ratings, setRatings] = useState<RatingGroup[]>(DEFAULT_RATINGS)
   const [mineFilter, setMineFilter] = useState<MyGamesFilter>({ color: '', speed: '', source: '' })
-  const [stats, setStats] = useState<StatsState>({ kind: 'loading' })
-  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -168,23 +172,23 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
   const speedKey = speeds.join(',')
   const ratingKey = ratings.join(',')
 
-  useEffect(() => {
-    if (fen === null) return
-    const controller = new AbortController()
-    setStats({ kind: 'loading' })
-    const request = database === 'masters'
-      ? fetchMasters(fen, controller.signal).then((data): StatsState => ({ kind: 'lichess', data }))
-      : database === 'lichess'
-        ? fetchLichess(fen, speedKey === '' ? [] : speedKey.split(',') as Speed[],
-          ratingKey === '' ? [] : ratingKey.split(',').map(Number) as RatingGroup[], controller.signal)
-          .then((data): StatsState => ({ kind: 'lichess', data }))
-        : fetchMyGames(fen, mineFilter, controller.signal).then((data): StatsState => ({ kind: 'mine', data }))
-    request.then(setStats, (error: unknown) => {
-      const failure = otherFailure(error, onSessionFailure)
-      if (failure !== null) setStats({ kind: 'failed', failure })
-    })
-    return () => controller.abort()
-  }, [fen, database, speedKey, ratingKey, mineFilter, retry, onSessionFailure])
+  const statsQuery = useQuery({
+    queryKey: ['explorer', 'stats', fen, database, speedKey, ratingKey, mineFilter],
+    queryFn: ({ signal }): Promise<ReadyStats> => {
+      const at = fen ?? ''
+      return database === 'masters'
+        ? fetchMasters(at, signal).then((data): ReadyStats => ({ kind: 'lichess', data }))
+        : database === 'lichess'
+          ? fetchLichess(at, speedKey === '' ? [] : speedKey.split(',') as Speed[],
+            ratingKey === '' ? [] : ratingKey.split(',').map(Number) as RatingGroup[], signal)
+            .then((data): ReadyStats => ({ kind: 'lichess', data }))
+          : fetchMyGames(at, mineFilter, signal).then((data): ReadyStats => ({ kind: 'mine', data }))
+    },
+    enabled: fen !== null,
+  })
+  const statsFailure = useReadFailure(statsQuery.error, otherFailure, onSessionFailure, ignoreFailure)
+  const statsView = failureView(statsQuery, statsFailure)
+  const stats: StatsState = statsView.kind === 'ready' ? statsView.data : statsView
 
   const play = (uci: string) => {
     if (line === null) return
@@ -293,7 +297,7 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
               </select>
             </label>
           </div>}
-          <Statistics database={database} state={stats} canPlay={moving} onPlay={play} onRetry={() => setRetry(retry + 1)} />
+          <Statistics database={database} state={stats} canPlay={moving} onPlay={play} onRetry={() => void statsQuery.refetch()} />
         </section>
       </div>
     </div>
@@ -422,27 +426,24 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
   onEditingChange: (editing: boolean) => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [state, setState] = useState<NoteState>({ kind: 'loading' })
+  const queryClient = useQueryClient()
+  const noteQuery = useQuery({
+    queryKey: [...NOTES_QUERY, 'at', fen],
+    queryFn: ({ signal }) => fetchNote(fen ?? '', signal),
+    enabled: fen !== null,
+  })
+  const noteFailure = useReadFailure(noteQuery.error, otherFailure, onSessionFailure, ignoreFailure)
+  const noteView = failureView(noteQuery, noteFailure)
+  const state: NoteState = noteView.kind === 'ready'
+    ? { kind: 'ready', note: noteView.data }
+    : noteView.kind === 'failed' ? { kind: 'failed' } : noteView
   const [editing, setEditing] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<'delete' | 'restore' | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [reload, setReload] = useState(0)
   const textId = useId()
   const editRef = useRef<HTMLTextAreaElement>(null)
-
-  useEffect(() => {
-    if (fen === null) return
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    setEditing(null)
-    setConfirming(null)
-    fetchNote(fen, controller.signal).then((note) => setState({ kind: 'ready', note }), (error: unknown) => {
-      if (otherFailure(error, onSessionFailure) !== null) setState({ kind: 'failed' })
-    })
-    return () => controller.abort()
-  }, [fen, reload, onSessionFailure])
 
   const isEditing = editing !== null
   useEffect(() => {
@@ -452,9 +453,12 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
 
   const [shownFor, setShownFor] = useState(fen)
   if (shownFor !== fen) {
-    // A status line belongs to the position it was written for.
+    // A status line, an open editor, and a pending confirmation belong to the position they
+    // were opened for.
     setShownFor(fen)
     setMessage(null)
+    setEditing(null)
+    setConfirming(null)
   }
 
   const run = async (action: () => Promise<void>, success: string, failure: string) => {
@@ -465,7 +469,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
       setEditing(null)
       setConfirming(null)
       setMessage(success)
-      setReload((value) => value + 1)
+      void queryClient.invalidateQueries({ queryKey: NOTES_QUERY })
       headingRef.current?.focus()
     } catch (error: unknown) {
       if (otherFailure(error, onSessionFailure) !== null) setMessage(failure)

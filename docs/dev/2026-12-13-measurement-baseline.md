@@ -5,7 +5,7 @@ Platform upgrade plan Part 1.2 (`docs/planning/16-platform-upgrade-plan.md`), me
 ## Setup
 
 - Machine: Apple M4, 10 cores, 16 GB, macOS 26.7.3. Java 25 (Homebrew), the packaged jar from `node scripts/verify.mjs`.
-- Data: a copy of the owner's real database (2.8 GB) in a scratch folder, so the measurements, which start Puzzles, never touch the owner's training history. The copy had its own Lichess login, made once by the owner.
+- Data: a copy of the owner's real database (2.8 GB), taken while the app was stopped and with no pending `-wal` file, in a scratch folder, so the measurements, which start Puzzles, never touch the owner's training history. The copy had its own Lichess login, made once by the owner.
 - Browser: Chromium through the Playwright MCP, on `127.0.0.1`, so network transfer time is close to zero. Times below are what the app itself costs.
 
 ## Results
@@ -16,6 +16,8 @@ Platform upgrade plan Part 1.2 (`docs/planning/16-platform-upgrade-plan.md`), me
 |---|---|
 | Launch to the first `200` on `/` | 2.08 s, 2.08 s, 1.96 s (3 runs) |
 | Spring Boot "Started ... in" | 1.78 s, 1.83 s, 1.70 s |
+
+The three launches ran back to back, so the operating system's file cache was warm. A first start after a reboot was not measured and may be slower.
 
 The Openings Puzzles index rebuild (3–6 s) does **not** run on a normal start: `OpeningsPuzzleIndexRefresh` checks with one query and rebuilds only after a Puzzle import or a change to its rules, rating range, or catalogue. Phase 4's "Startup" item therefore matters only for those starts.
 
@@ -29,6 +31,8 @@ The Openings Puzzles index rebuild (3–6 s) does **not** run on a normal start:
 | Empty cache, logged out | DOM ready 130 ms, first paint 196 ms |
 | Cached, logged in, Dashboard | first paint 56 ms, largest paint 72 ms, all 11 Dashboard requests answered by 30 ms |
 
+Time to interactive has no standard browser measure. Here, the largest paint and the moment the page's data requests finish stand in for it.
+
 The server sends every file uncompressed (no `Content-Encoding`, 718,663 bytes on the wire). Built files are cached for a year (`immutable`), so only the first visit after a new build pays for the 702 KB. Phase 4's target is under 200 KB of JavaScript on first load.
 
 ### Moving between pages
@@ -37,7 +41,7 @@ All 28 main pages were opened in turn without reloading the app. Every page fini
 
 ### Slowest 20 API endpoints
 
-Server time from the Tomcat access log (`%{ms}T`) over the session above (120 requests). Ids and keys in paths are grouped.
+Server time from the Tomcat access log (`%{ms}T`) over the session above (120 requests: login, opening every main page, and the idle check below), ranked per endpoint, with ids and keys in paths grouped. Heavier work was not run in this session (fetching games on Admin, PGN export, filling a repertoire, engine analysis, the Puzzle import), so this ranks a browsing session, not every endpoint the app has. The Puzzle start requests were timed in the browser (next section) and are not in this log.
 
 | Endpoint | Slowest ms | Average ms | Calls |
 |---|---:|---:|---:|
@@ -62,7 +66,7 @@ Server time from the Tomcat access log (`%{ms}T`) over the session above (120 re
 | GET `/api/training/guided-game/games` | 13 | 13 | 1 |
 | GET `/api/engine` | 13 | 13 | 1 |
 
-Every endpoint above 34 ms was waiting on Lichess: the login itself, the Lichess explorer, or the session check. The session check is visible directly. After 65 seconds without a request, the same `GET /api/games?limit=50` took **167 ms** (the app asked Lichess again, ADR-004's 60-second reuse); right after, it took **6 ms**. Local data is already fast. The largest per-request cost is the Lichess check, which Phase 2 removes.
+Every endpoint above 34 ms was waiting on Lichess: the login itself, the Lichess explorer, or the session check. The `/api/games` maximum of 163 ms is that session check: it is the request made after the idle wait. Its other 21 calls averaged under 10 ms. The session check is visible directly. After 65 seconds without a request, the same `GET /api/games?limit=50` took **167 ms** (the app asked Lichess again, ADR-004's 60-second reuse); right after, it took **6 ms**. Local data is already fast. The largest per-request cost is the Lichess check, which Phase 2 removes.
 
 ### Puzzle start
 
@@ -93,7 +97,7 @@ From the stored analyses (`game_review_analysis_version`, `completed_at_ms - sta
 
 | Measure | Result |
 |---|---|
-| File | 2,823,610,368 bytes (2.8 GB), 689,358 pages of 4 KB, no free pages, rollback journal (`delete` mode) |
+| File | 2,823,610,368 bytes (2.8 GB), 689,358 pages of 4 KB, no free pages, WAL journal mode |
 | Puzzle Library (`training_puzzle` and its unique index) | 1,529 MB + 258 MB |
 | `training_puzzle_current` | 425 MB |
 | `training_puzzle_category_member` | 331 MB |
@@ -106,17 +110,17 @@ The Puzzle Library and its indexes are about 99% of the file.
 ## What this means for Phase 4
 
 - **Frontend:** the 702 KB bundle and uncompressed responses are the clearest wins: code splitting toward the 200 KB target, plus response compression. On loopback the transfer is quick, so measure parse time and first paint, not only bytes.
-- **Backend:** no local endpoint is slow today (34 ms at most). Indexes and caches should wait until data grows or a page measures slow. Paginating growing lists still matters for the future.
+- **Backend:** no local endpoint measured here is slow (34 ms at most, leaving out the Lichess waits). Indexes and caches should wait until data grows or a page measures slow. Paginating growing lists still matters for the future.
 - **Lichess:** the 60-second session check adds about 160 ms to the first request after each idle minute and fails the app when Lichess is unreachable. Phase 2 removes it.
 - **Analysis:** about 72 s per game by hand and 2.5 minutes in the background are the numbers the browser engine (Phase 4) has to be compared with.
 
 ## How to measure again
 
 1. Build: `node scripts/verify.mjs`.
-2. Copy the database to a scratch folder `S` with an owner-only `var` folder (the app refuses others): `mkdir -p S/var && chmod 700 S/var && cp var/chess-tweek.db S/var/`.
+2. With the app stopped, copy the database to a scratch folder `S`, given as an absolute path, with an owner-only `var` folder (the app refuses others): `mkdir -p S/var && chmod 700 S/var && sqlite3 var/chess-tweek.db ".backup 'S/var/chess-tweek.db'"`. The `.backup` command includes any changes still in the `-wal` file.
 3. Start: wait for `http://127.0.0.1:8080/` to answer `200`, and read "Started ChessTweekApplication in" from the log. Run it from `S` so it makes its own login key: `cd S && java -jar <repo>/target/chess-tweek-0.1.0-SNAPSHOT.jar --chess-tweek.database.path=S/var/chess-tweek.db`. Repeat 3 times.
 4. Request times: add `--server.tomcat.accesslog.enabled=true --server.tomcat.accesslog.directory=S/access --server.tomcat.accesslog.buffered=false "--server.tomcat.accesslog.pattern=%m %U %s %b %{ms}T"`, log in once, open each main page, then rank the log by its last column.
 5. Page load and Puzzle start: in the browser, read `performance.getEntriesByType('navigation')`, `first-contentful-paint`, and the resource timings, and time `POST` requests to the `attempts` endpoints with `fetch`.
 6. Analysis and database: query the copy read-only with `sqlite3 "file:S/var/chess-tweek.db?immutable=1"`. Use `game_review_analysis_version` for analysis times and `dbstat` for table sizes.
 7. Bundle: list `frontend/dist/assets` with raw and `gzip -9` sizes.
-8. Delete the copy when done.
+8. Delete the whole of `S` when done. Its `var` folder holds a full copy of the owner's data and the copy's own Lichess login key.

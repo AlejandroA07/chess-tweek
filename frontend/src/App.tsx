@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createQueryClient } from './queryClient'
 import styles from './App.module.css'
 import { AdminAutomaticAnalysis } from './AdminAutomaticAnalysis'
@@ -36,6 +36,8 @@ type LichessAccount = {
   username: string
   ratings: Record<RatingSpeed, number | null>
 }
+const SESSION_QUERY = ['session'] as const
+
 type SessionState =
   | { kind: 'checking' }
   | { kind: 'disconnected' }
@@ -192,41 +194,30 @@ function AppShell() {
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [openMenu])
-  const [session, setSession] = useState<SessionState>({ kind: 'checking' })
+  const queryClient = useQueryClient()
+  const sessionQuery = useQuery({ queryKey: SESSION_QUERY, queryFn: ({ signal }) => readSession(signal) })
+  // Checking while the session is read, also again after Retry; unavailable when it cannot be read.
+  const session: SessionState = sessionQuery.isFetching || sessionQuery.isPending
+    ? { kind: 'checking' }
+    : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
+  const setSession = useCallback((next: SessionState) => {
+    queryClient.setQueryData(SESSION_QUERY, next)
+  }, [queryClient])
   const [accountAction, setAccountAction] = useState<'idle' | 'connecting' | 'logging-out'>('idle')
   const [accountError, setAccountError] = useState<string | null>(null)
   const [callbackNotice, setCallbackNotice] = useState<CallbackNotice | null>(readCallbackNotice)
 
-  const refreshSession = useCallback(async (signal?: AbortSignal) => {
-    setSession({ kind: 'checking' })
+  const retrySession = () => {
     setAccountError(null)
-
-    try {
-      const response = await fetch('/api/lichess/session', {
-        credentials: 'same-origin',
-        signal,
-      })
-
-      if (response.status === 503) {
-        setSession({ kind: 'unavailable' })
-        return
-      }
-      if (!response.ok) throw new Error('Session request failed')
-
-      const body: unknown = await response.json()
-      setSession(parseSession(body))
-    } catch (error: unknown) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setSession({ kind: 'unavailable' })
-    }
-  }, [])
+    void sessionQuery.refetch()
+  }
 
   const handleCatalogSessionFailure = useCallback(
     (failure: 'not_connected' | 'session_unavailable') => {
       setAccountError(null)
       setSession(failure === 'not_connected' ? { kind: 'disconnected' } : { kind: 'unavailable' })
     },
-    [],
+    [setSession],
   )
 
   // The routes already read a retired address as its replacement; this rewrites the address shown.
@@ -255,12 +246,6 @@ function AppShell() {
   }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
-    void refreshSession(controller.signal)
-    return () => controller.abort()
-  }, [refreshSession])
-
-  useEffect(() => {
     if (!callbackNotice) return
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`)
   }, [callbackNotice])
@@ -276,6 +261,8 @@ function AppShell() {
         headers: { Accept: 'application/json' },
       })
       if (!response.ok) throw new Error('Logout request failed')
+      // Nothing read for the account stays in memory once it has logged out.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_QUERY[0] })
       setSession({ kind: 'disconnected' })
     } catch {
       setAccountError('Logout did not complete. Check the local backend and try again.')
@@ -468,7 +455,7 @@ function AppShell() {
                 error={accountError}
                 onConnect={() => setAccountAction('connecting')}
                 onLogout={logout}
-                onRetry={() => void refreshSession()}
+                onRetry={retrySession}
               />
             )}
             {route.href === '#/dashboard' && session.kind === 'connected' && (
@@ -688,6 +675,15 @@ function ConnectionPanel({
 }
 
 const ratingSpeeds: RatingSpeed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence']
+/** Reads who is connected; a 503 means the session store cannot be read. */
+async function readSession(signal: AbortSignal): Promise<SessionState> {
+  const response = await fetch('/api/lichess/session', { credentials: 'same-origin', signal })
+  if (response.status === 503) return { kind: 'unavailable' }
+  if (!response.ok) throw new Error('Session request failed')
+  const body: unknown = await response.json()
+  return parseSession(body)
+}
+
 function parseSession(value: unknown): SessionState {
   if (!isRecord(value) || typeof value.connected !== 'boolean') {
     throw new Error('Invalid session response')

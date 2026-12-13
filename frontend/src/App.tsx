@@ -537,7 +537,8 @@ function AppShell() {
             ) : gameListView !== null || reviewGame !== null || playthroughsPage ? (
               // Without a connection these show the library's connection prompt.
               <GamesLibrary
-                key={gameListView ?? 'all'}
+                // A new account or list starts a fresh library: its own list, filters, and selection.
+                key={`${session.kind === 'connected' ? session.account.id : session.kind} ${gameListView ?? 'all'}`}
                 list={gameListView ?? 'all'}
                 accountId={session.kind === 'connected' ? session.account.id : null}
                 connectionState={session.kind}

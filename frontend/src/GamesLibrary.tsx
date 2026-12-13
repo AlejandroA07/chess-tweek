@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import styles from './GamesLibrary.module.css'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { GameCatalogFilters } from './GameCatalogFilters'
@@ -49,13 +49,28 @@ export function GamesLibrary({
   connectionState: ConnectionState
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
-  const [catalog, setCatalog] = useState<CatalogState>({ kind: 'idle' })
+  // The list as last loaded, and the request it was loaded for.
+  const [stored, setCatalog] = useState<CatalogState>({ kind: 'idle' })
+  const [storedFor, setStoredFor] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [olderError, setOlderError] = useState(false)
   const list = gameList(listKey)
   const baseline = list.baseline
   const [filters, setFilters] = useState<CatalogFilters>(baseline)
+  // The request the shown list belongs to: the account, the filters, and the refresh count.
+  // A list loaded for an earlier request shows as loading until the current one answers.
+  const catalogRequest = accountId === null ? null : JSON.stringify([accountId, filters, refreshKey])
+  const catalog = useMemo<CatalogState>(() => catalogRequest === null
+    ? { kind: 'idle' }
+    : storedFor === catalogRequest ? stored : { kind: 'loading' }, [catalogRequest, storedFor, stored])
+  const [olderFor, setOlderFor] = useState(catalogRequest)
+  if (olderFor !== catalogRequest) {
+    // Loading an older page belongs to the list it was asked for.
+    setOlderFor(catalogRequest)
+    setLoadingOlder(false)
+    setOlderError(false)
+  }
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selection, setSelection] = useState<GameSelection>(emptySelection)
   const [selectionLoading, setSelectionLoading] = useState(false)
@@ -305,22 +320,17 @@ export function GamesLibrary({
   }
 
   useEffect(() => {
-    if (accountId === null) {
-      setCatalog({ kind: 'idle' })
-      return
-    }
+    if (catalogRequest === null) return
 
     const controller = new AbortController()
     let ignore = false
     olderRequest.current?.abort()
     refreshRequest.current?.abort()
-    setCatalog({ kind: 'loading' })
-    setLoadingOlder(false)
-    setOlderError(false)
 
     void requestCatalog(0, controller.signal, filters)
       .then((response) => {
         if (!ignore) {
+          setStoredFor(catalogRequest)
           setCatalog({
             kind: 'ready',
             total: response.total,
@@ -331,6 +341,7 @@ export function GamesLibrary({
       })
       .catch((error: unknown) => {
         if (ignore || (error instanceof DOMException && error.name === 'AbortError')) return
+        setStoredFor(catalogRequest)
         if (error instanceof CatalogRequestError && error.failure === 'not_connected') {
           onSessionFailure(error.failure)
           setCatalog({ kind: 'not-connected' })
@@ -346,21 +357,13 @@ export function GamesLibrary({
       ignore = true
       controller.abort()
     }
-  }, [accountId, filters, onSessionFailure, refreshKey])
+  }, [catalogRequest, filters, onSessionFailure])
 
   useEffect(() => () => {
     olderRequest.current?.abort()
     selectionRequest.current?.abort()
     refreshRequest.current?.abort()
   }, [])
-
-  useEffect(() => {
-    selectionRequest.current?.abort()
-    setSelection(emptySelection())
-    setSelectionLoading(false)
-    setSelectionError(false)
-    setSelectionEmpty(false)
-  }, [accountId])
 
   // Layout effect: move focus in the same commit that shows the new content.
   useLayoutEffect(() => {

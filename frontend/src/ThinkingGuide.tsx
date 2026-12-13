@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from './queryKeys'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { CoachPanel } from './CoachPanel'
 import { coachCardAfter } from './coach'
@@ -83,18 +87,16 @@ export function ThinkingGuideHome({ connectionState, onSessionFailure }: {
   connectionState: ConnectionState
   onSessionFailure: SessionFailure
 }) {
-  const [counts, setCounts] = useState<GuideCounts | 'loading' | 'failed'>('loading')
-  useEffect(() => {
-    if (connectionState !== 'connected') return
-    const controller = new AbortController()
-    setCounts('loading')
-    loadGuideCounts(controller.signal).then(setCounts, (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setCounts('failed')
-    })
-    return () => controller.abort()
-  }, [connectionState, onSessionFailure])
+  const countsQuery = useQuery({
+    queryKey: queryKeys.thinkingGuideCounts,
+    queryFn: ({ signal }) => loadGuideCounts(signal),
+    enabled: connectionState === 'connected',
+  })
+  useReadFailure(countsQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const countsView = queryView(countsQuery, false)
+  const counts: GuideCounts | 'loading' | 'failed' = countsView.kind === 'ready'
+    ? countsView.data
+    : countsView.kind === 'error' ? 'failed' : 'loading'
 
   return (
     <DashboardCards

@@ -1,4 +1,5 @@
 import { MyOpenings } from './MyOpenings'
+import { queryKeys } from './queryKeys'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { OwnPuzzles, ownPuzzleRoute, type OwnRoute } from './OwnPuzzles'
 import { ladderRoute, PatternLadders, type LadderRoute } from './PatternLadders'
@@ -194,7 +195,7 @@ export function PuzzleTraining({
 }
 
 function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: counts, state, reload } = useLoaded<ListCount[]>(['puzzles', 'lists'], loadListCounts, onSessionFailure)
+  const { value: counts, state, reload } = useLoaded<ListCount[]>(queryKeys.puzzleLists, loadListCounts, onSessionFailure)
   const count = (list: ListCount['list']) => counts?.find((entry) => entry.list === list)?.puzzles ?? 0
   return (
     <div className={styles.page}>
@@ -244,7 +245,7 @@ function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure:
 }
 
 function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: summary, state, reload } = useLoaded<MasteredSummary>(['puzzles', 'mastered'], loadMastered, onSessionFailure)
+  const { value: summary, state, reload } = useLoaded<MasteredSummary>(queryKeys.puzzleMastered, loadMastered, onSessionFailure)
   const themes = useMemo(
     () => (summary?.categories ?? [])
       .filter((category) => category.kind === 'theme' && !HIDDEN_THEMES.has(category.key))

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from './queryKeys'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { DashboardCards, connectedStatus, type CardStatus } from './DashboardCards'
 import { loadOverview } from './ownPuzzleApi'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
@@ -68,35 +71,37 @@ export function PuzzlesDashboard({
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
-  const [lists, setLists] = useState<ListCount[] | 'loading' | 'failed'>('loading')
-  const [ladders, setLadders] = useState<CardStatus>(LOADING)
-  const [own, setOwn] = useState<CardStatus>(LOADING)
-
-  useEffect(() => {
-    if (!connected) return
-    const controller = new AbortController()
-    /** False for a cancelled request; otherwise reports a lost session and returns true. */
-    const shouldMarkFailed = (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return false
-      reportSessionFailure(error, onSessionFailure)
-      return true
-    }
-    setLists('loading')
-    setLadders(LOADING)
-    setOwn(LOADING)
-    loadListCounts(controller.signal).then(setLists, (error: unknown) => {
-      if (shouldMarkFailed(error)) setLists('failed')
-    })
-    loadLadderPatterns(controller.signal).then(
-      (patterns) => setLadders({ kind: 'ready', text: countText(patterns.length, 'pattern', 'patterns') }),
-      (error: unknown) => { if (shouldMarkFailed(error)) setLadders(FAILED) },
-    )
-    loadOverview(controller.signal).then(
-      (overview) => setOwn({ kind: 'ready', text: newOwnText(overview.newPuzzles) }),
-      (error: unknown) => { if (shouldMarkFailed(error)) setOwn(FAILED) },
-    )
-    return () => controller.abort()
-  }, [connected, onSessionFailure])
+  // A failed read shows as failed on its card, after a lost session is handed to the shell.
+  const listsQuery = useQuery({
+    queryKey: queryKeys.puzzleLists,
+    queryFn: ({ signal }) => loadListCounts(signal),
+    enabled: connected,
+  })
+  const laddersQuery = useQuery({
+    queryKey: queryKeys.puzzleLadders,
+    queryFn: ({ signal }) => loadLadderPatterns(signal),
+    enabled: connected,
+  })
+  const ownQuery = useQuery({
+    queryKey: queryKeys.ownOverview,
+    queryFn: ({ signal }) => loadOverview(signal),
+    enabled: connected,
+  })
+  useReadFailure(listsQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(laddersQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  useReadFailure(ownQuery.error, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const listsView = queryView(listsQuery, false)
+  const laddersView = queryView(laddersQuery, false)
+  const ownView = queryView(ownQuery, false)
+  const lists: ListCount[] | 'loading' | 'failed' = listsView.kind === 'ready'
+    ? listsView.data
+    : listsView.kind === 'error' ? 'failed' : 'loading'
+  const ladders: CardStatus = laddersView.kind === 'ready'
+    ? { kind: 'ready', text: countText(laddersView.data.length, 'pattern', 'patterns') }
+    : laddersView.kind === 'error' ? FAILED : LOADING
+  const own: CardStatus = ownView.kind === 'ready'
+    ? { kind: 'ready', text: newOwnText(ownView.data.newPuzzles) }
+    : ownView.kind === 'error' ? FAILED : LOADING
 
   const statuses: Record<StatusKey, CardStatus> = {
     random: fromLists(lists, (counts) => completedText(total(counts))),

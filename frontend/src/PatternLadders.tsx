@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { queryKeys } from './queryKeys'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import { PuzzleThemeIcon } from './PuzzleThemeIcon'
 import { formatCount, useLoaded } from './puzzleViews'
@@ -90,7 +91,7 @@ export function PatternLadders({
 type PatternRow = ThemeEntry & { name: string; puzzles: number }
 
 function LadderList({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: patterns, state, reload } = useLoaded<LadderPattern[]>(['puzzles', 'ladders'], loadLadderPatterns, onSessionFailure)
+  const { value: patterns, state, reload } = useLoaded<LadderPattern[]>(queryKeys.puzzleLadders, loadLadderPatterns, onSessionFailure)
   const sections = useMemo(() => patternSections(patterns ?? []), [patterns])
   return (
     <div className={styles.page}>
@@ -180,7 +181,7 @@ function LadderView({
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const load = useCallback((signal: AbortSignal) => loadLadder(pattern, signal), [pattern])
-  const { value: ladder, state, reload } = useLoaded<Ladder>(['puzzles', 'ladders', pattern], load, onSessionFailure)
+  const { value: ladder, state, reload } = useLoaded<Ladder>([...queryKeys.puzzleLadders, pattern], load, onSessionFailure)
   const description = THEME_SECTIONS.flatMap((section) => section.themes)
     .find((entry) => entry.key === pattern)?.description
   return (

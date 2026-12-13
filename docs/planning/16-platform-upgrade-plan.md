@@ -22,9 +22,9 @@ Status: owner decisions recorded 2026-12-12 and 2026-12-13 (see "Owner decisions
 
 | What the person has set up | What works |
 |---|---|
-| Nothing | The app opens and works offline: the board, the Puzzle Library and Training Lists (after the Puzzle download), Openings Puzzles, repertoires, notes, saved studies, and every interactive Stockfish feature through the browser engine (Guided Game, the Thinking Guide, playthroughs, the evaluation bar). |
+| Nothing | The app opens and works offline: the board, the Masters explorer (online, no login needed), the Puzzle Library and Training Lists (after the Puzzle download), Openings Puzzles, repertoires, notes, saved studies, and every interactive Stockfish feature through the browser engine (Guided Game, the Thinking Guide, playthroughs, the evaluation bar). |
 | + Internet only | The full Puzzle download from `database.lichess.org`. It needs no Lichess account. |
-| + Lichess (recommended by the app) | Lichess game import, ratings, the Lichess explorer, and Lichess studies. |
+| + Lichess (recommended by the app) | Lichess game import, ratings, Lichess studies, and everything built on the Lichess games explorer, which requires a logged-in token: the explorer's Lichess statistics, repertoire coverage and gaps, the repertoire trainer's most played replies, and Guided Game's most played replies (Guided Game falls back to Stockfish replies without it). |
 | + Chess.com | Chess.com game import and rating. |
 | + Native Stockfish | Full-speed game analysis and Game Review, automatic analysis of every game, and Own Puzzles built from the findings. Without it, game analysis runs more slowly with the browser engine while the app's tab is open. |
 
@@ -86,7 +86,7 @@ frontend/src/
     api/          the generated API types and fetch setup
 ```
 
-A feature folder may import `shared` and its own files, never another feature's internals. An ESLint import-boundary rule enforces it.
+A feature folder may import `shared` and its own files, never another feature's internals. Oxlint's `no-restricted-imports` rule, set per feature folder, enforces it.
 
 ### How we get there without a big-bang rewrite
 
@@ -108,7 +108,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 **1.3 Frontend toolkit (approved 2026-12-13).**
 - *Routing:* React Router, with nested routes and per-route code splitting. Replaces the hash routing in `App.tsx`, so each page loads only its own code.
 - *Server data:* TanStack Query for fetching, caching, retries, and showing saved data when a live source is unreachable. Replaces the hand-written loading and error state in each page.
-- *Linting:* ESLint with its recommended rules, the React hooks rules, and the module import-boundary rule, in `scripts/verify.mjs`. **Every warning is fixed; none is silenced** (no disable comments, no turning a rule off or down to pass). First step: confirm that `typescript-eslint` supports the project's TypeScript 7; if it does not yet, a small import-boundary check in `scripts/verify.mjs` stands in until it does, and ESLint lands then.
+- *Linting:* Oxlint, in `scripts/verify.mjs`, with its default rules, the React rules (including `rules-of-hooks` and `exhaustive-deps`), and the module import-boundary rule (`no-restricted-imports` per feature folder). **Every warning is fixed; none is silenced** (no disable comments, no turning a rule off or down to pass). Why not ESLint: ESLint reads TypeScript through `typescript-eslint`, whose latest release (8.75.0) and canary both require TypeScript below 6.1, while the project uses TypeScript 7.0.2 (checked 2026-12-13). Oxlint parses TypeScript itself. Checked 2026-12-13 with Oxlint 1.97.0 on sample code: the boundary rule blocked a cross-feature import, `exhaustive-deps` caught a missing dependency, and newer TypeScript syntax parsed. A read-only run on `frontend/src` with the React rules found about 39 warnings to fix in the part that adds it: 26 `set-state-in-effect`, 4 `refs`, 4 `no-unused-vars`, 2 `purity`, 2 `immutability`, and 1 `exhaustive-deps`.
 - *Browser tests:* Playwright Test (development only) for the main journeys, run in CI on Mac and Windows. It complements the Playwright MCP that agents use: an agent explores with the MCP once, then writes a Playwright test that repeats the check on every PR at no token cost.
 - *Not adopted:* Zod. Response shapes will instead be generated from the Java DTOs (Part 5.4), so each shape has one source.
 
@@ -122,7 +122,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 **2.3 Data migration.** One migration maps the existing Lichess account ID to the new profile ID across the 25 account-scoped tables, so the owner keeps every game, analysis, Puzzle history, repertoire, and note. Tested on a copy of the real database first, as earlier migrations were.
 
-**2.4 Linked accounts.** A Settings page: link Lichess (OAuth, used only for import, ratings, the explorer, and studies; recommended by the app), and set a Chess.com username. The Lichess token stays out of the database (ADR-004's rule) and is sent only to Lichess. Unlinking keeps imported games. Ratings show their last-updated time. Check in this part: whether Lichess's opening explorer now requires a logged-in token (the app already sends one); if it does, the explorer's Lichess tab joins the "needs Lichess" list.
+**2.4 Linked accounts.** A Settings page: link Lichess (OAuth, used only for import, ratings, the explorer, and studies; recommended by the app), and set a Chess.com username. The Lichess token stays out of the database (ADR-004's rule) and is sent only to Lichess. Unlinking keeps imported games. Ratings show their last-updated time. Checked 2026-12-13 with one unauthenticated request each: the Lichess games explorer (`explorer.lichess.org/lichess`) answers 401 Authorization Required, so it needs the linked Lichess token; the Masters explorer (`explorer.lichess.org/masters`) answers without a login. Every feature built on the Lichess games explorer therefore needs a linked Lichess account (see "What the app becomes").
 
 **2.5 Each feature says what it needs.** Every feature is classified as *local* (always works), *cached* (shows saved data with its date when the source is unreachable), or *needs a piece* (Lichess, Chess.com, or native Stockfish), and the latter shows one short message with how to set the piece up. A single status panel lists which pieces are set up.
 
@@ -172,7 +172,7 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 2 | How a friend uses the app | A desktop app on Mac and Windows, cloned from GitHub and run like the owner runs it; no server or installer. Lichess, Chess.com, and native Stockfish are each optional; the app recommends Lichess. | 2026-12-12 |
 | 3 | Login method | No longer applies: each copy has one local profile. | 2026-12-12 |
 | 4 | Who can sign up | No longer applies: there is no sign-up. | 2026-12-12 |
-| 5 | New dependencies | Approved: React Router, TanStack Query, `zstd-jni`, Playwright Test (development only), ESLint with React hooks and import-boundary rules (every warning fixed, never silenced). Not approved: Zod. To be proposed later: the API type generator (Part 5.4). | 2026-12-13 |
+| 5 | New dependencies | Approved: React Router, TanStack Query, `zstd-jni`, Playwright Test (development only), and Oxlint with React hooks and import-boundary rules (every warning fixed, never silenced); Oxlint replaced the approved ESLint because `typescript-eslint` does not support TypeScript 7. Not approved: Zod. To be proposed later: the API type generator (Part 5.4). | 2026-12-13 |
 | 6 | Stockfish in the browser | Both (option C): the browser engine for interactive features, native Stockfish for full and automatic game analysis when installed, browser analysis otherwise. Approves the Stockfish WebAssembly build as a dependency. | 2026-12-13 |
 | 7 | Visual direction | Deferred until the owner brings reference images. Fixed now: one dark theme, no board animation, animation allowed off the board. | 2026-12-13 |
 | 8 | Hosting budget | No longer applies: there is no server. | 2026-12-12 |

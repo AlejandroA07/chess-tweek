@@ -2,7 +2,7 @@ import styles from './ThinkingPractice.module.css'
 import type { Answer, HelpLevel, RoutineStep } from './thinkingPracticeApi'
 import { isTrainingRequestError } from './trainingRequestError'
 
-/** Shared parts of the Thinking Practice modes: Guided Reasoning and Puzzle Loop. */
+/** Shared parts of the Training pages: connection state, session failures, and the routine's answers. */
 
 export type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 export type SessionFailure = (failure: 'not_connected' | 'session_unavailable') => void

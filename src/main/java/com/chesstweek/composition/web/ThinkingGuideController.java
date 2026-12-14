@@ -27,7 +27,7 @@ import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.training.ThinkingGuideLines;
 
 /**
- * The Thinking Guide's kept lines (docs/planning/15-thinking-guide.md, Part 2): the lines kept from
+ * The Thinking Guide's kept lines (docs/specs/thinking-guide.md, Part 2): the lines kept from
  * each card, keeping one, and removing one. Writes are same-origin only, and every request is
  * validated before the session is checked.
  */

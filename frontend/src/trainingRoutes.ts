@@ -17,9 +17,9 @@ export type ThinkingRoute =
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
 export { THINKING_GUIDE }
-/** Puzzle Loop's old address; Openings Puzzles replaced it (docs/planning/14-openings-puzzles.md). */
+/** Puzzle Loop's old address; Openings Puzzles replaced it (docs/specs/openings-puzzles.md). */
 export const PUZZLE_LOOP = '#/training/thinking/loop'
-/** The Grandmaster Thinking Method's old address; the Thinking Guide replaced it (docs/planning/15-thinking-guide.md). */
+/** The Grandmaster Thinking Method's old address; the Thinking Guide replaced it (docs/specs/thinking-guide.md). */
 export const OLD_COURSE = '#/training'
 const OLD_LESSON = /^#\/training\/lessons\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 

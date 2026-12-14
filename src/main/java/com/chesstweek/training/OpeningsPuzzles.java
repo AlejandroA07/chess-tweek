@@ -7,7 +7,7 @@ import java.util.Optional;
 import com.chesstweek.training.VariationPuzzles.Phase;
 
 /**
- * Openings Puzzles (docs/planning/14-openings-puzzles.md, owner decisions 2026-12-10): Lichess
+ * Openings Puzzles (docs/specs/openings-puzzles.md, owner decisions 2026-12-10): Lichess
  * library Puzzles from the owner's two openings, the London System as White and the Caro-Kann
  * Defense as Black, split by variation into an Opening and a Middlegame package ({@link Phase},
  * shared with the Study this variation packages, whose rows and progress stay separate).

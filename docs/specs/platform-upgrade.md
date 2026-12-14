@@ -1,0 +1,194 @@
+# Platform upgrade plan: a desktop app anyone can clone, offline-capable, well structured
+
+Status: owner decisions recorded 2026-12-12 and 2026-12-13 (see "Owner decisions"). The visual rework is deliberately deferred until the owner brings reference images. Each part becomes its own `feature/<topic>` branch and PR, in the order given, and every part keeps `node scripts/verify.mjs` green.
+
+## Where the app stands today (measured on `main`, 2026-12-11)
+
+| Area | Fact | Consequence |
+|---|---|---|
+| Size | About 38,000 lines of Java in 261 files, 33,000 lines of TypeScript in 147 files, 42 migrations, 760 backend tests. | A real product, not a prototype. The test suite is a strong base to refactor safely. |
+| Login | The only way in is Lichess OAuth. Every API request re-checks the token with Lichess; a successful check is reused for only 60 seconds (`LichessSessionService.VALIDATION_REUSE`). | **This is why the app stops working without a Lichess connection.** Within a minute of Lichess being unreachable, every page that needs your data fails, even though the data lives on your own disk. |
+| Accounts | 25 migrations already scope rows by `account_id` (the Lichess account ID). | Data is already separated per account; only the identity behind the ID has to change. |
+| Platform | Mac only: `scripts/start.sh` is a shell script, Stockfish is found only at Homebrew's `/opt/homebrew/bin/stockfish`, the Puzzle import needs the `zstd` program, and private files are locked with POSIX permissions. | A friend on Windows cannot run it, and a Mac friend without Homebrew Stockfish loses every engine feature. |
+| Frontend | One 719 KB JavaScript bundle (no code splitting), hash-based routing in an 816-line `App.tsx`, large page files (`GuidedGame.tsx` 1,399 lines), hand-written fetch and validation repeated per feature (`puzzles.ts` and `ownPuzzleApi.ts` validate the same attempt shape twice), and no linter. | Slow first load and growing cost to change any page. |
+| Structure | Five top-level packages (`identity`, `gamereview`, `training`, `shared`, `composition`), with ArchUnit stopping modules from importing each other's internals. Inside them there is no consistent layering: all 41 controllers share one flat `composition/web` folder, `training/internal/persistence` holds 30 database classes for every training feature, `identity` is flat, `training` has 101 files spanning puzzles, openings, and guided play, and retired Puzzle Loop code remains (`composition/puzzleloop`, `training/internal/loop`). The frontend keeps all 147 files in one flat `src/` folder. | Finding, changing, or removing one feature means searching several unrelated folders. |
+| Delivery | No GitHub Actions workflow; verification runs only on the owner's Mac. | A PR can be merged without the gate having run anywhere visible, and Windows is never checked. |
+
+## What the app becomes
+
+**A desktop app on Mac and Windows that a friend gets by cloning the GitHub repository and running it the way the owner does.** No server, no installer, no sign-up. Each copy holds one person's data on their own computer and listens only on `127.0.0.1`.
+
+**Nothing outside the app is required to open and use it.** Each outside piece adds features, and a missing piece is explained where it matters instead of breaking the app:
+
+| What the person has set up | What works |
+|---|---|
+| Nothing | The app opens and works offline: the board, the Masters explorer (online, no login needed), the Puzzle Library and Training Lists (after the Puzzle download), Openings Puzzles, repertoires, notes, saved studies, and every interactive Stockfish feature through the browser engine (Guided Game, the Thinking Guide, playthroughs, the evaluation bar). |
+| + Internet only | The full Puzzle download from `database.lichess.org`. It needs no Lichess account. |
+| + Lichess (recommended by the app) | Lichess game import, ratings, Lichess studies, and everything built on the Lichess games explorer, which requires a logged-in token: the explorer's Lichess statistics, repertoire coverage and gaps, the repertoire trainer's most played replies, and Guided Game's most played replies (Guided Game falls back to Stockfish replies without it). |
+| + Chess.com | Chess.com game import and rating. |
+| + Native Stockfish | Full-speed game analysis and Game Review, automatic analysis of every game, and Own Puzzles built from the findings. Without it, game analysis runs more slowly with the browser engine while the app's tab is open. |
+
+### Answer to "why is the app always connected to Lichess?"
+
+The app has no identity of its own, so "who you are" is answered by asking Lichess, and it asks again every minute (ADR 0004). That joins three unrelated things: **who you are**, **where your games come from**, and **live Lichess data**. Only the last needs the network. The fix is to separate them: the app has its own local profile; Lichess and Chess.com become linked accounts used only to import games, show ratings, and query live Lichess data. A Lichess outage then affects only those live features, which show saved data and its date.
+
+## Target code structure: layered business modules
+
+Accepted as [ADR 0011](../adr/0011-layered-business-modules.md). The app stays **one program**; the structure only changes how the code is organised and which code may call which.
+
+### Two rules
+
+1. **Business modules on the outside.** A module is a business area that holds many features, not one module per feature. Chess Tweek needs five, and should stay near that number as it grows.
+2. **Layers on the inside.** Every module has the same layers, and calls only go downward.
+
+### The five modules
+
+| Module | Owns | Moves from today |
+|---|---|---|
+| `accounts` | The local profile, linked Lichess and Chess.com accounts, settings (including the native Stockfish location), and which outside pieces are set up. | `identity`; session, authorization, and Chess.com username controllers. |
+| `games` | Game import from Lichess and Chess.com, the game library, favorites, Stockfish analysis (manual and automatic), Game Review, tactic findings, and the My games position index. | `gamereview`; game catalog, retrieval, analysis, review, engine, and favorites controllers. |
+| `puzzles` | The Puzzle Library and full corpus import, Training Lists and attempts, Own Puzzles (built from `games`' public findings), Openings Puzzles, variation packages, pattern ladders, Guided Reasoning. | `training/internal/{corpus,library,performance,ownpuzzles}`, their stores in `training/internal/persistence`, and the puzzle controllers. Puzzle Loop code is deleted, not moved. |
+| `openings` | The explorer (with its Lichess cache), My Openings notes, studies and Wikibooks pages, repertoires, the repertoire trainer, PGN export, playthroughs. | `training/internal/{explorer,notes,studies,repertoire,pgn}`, their stores, and the openings controllers. |
+| `practice` | Guided Game and the Thinking Guide. | `training/internal/{guidedgame,guide,thinking}`, their stores, and their controllers. |
+
+`shared` stays for narrow technical pieces only (database connection, error format, clock, chess primitives) and must not gain business rules. The thin application root keeps startup, request filters, and serving the frontend.
+
+### The layers inside every module
+
+```
+puzzles/
+  api/             the module's public interface and its data types; the only package other modules may import
+  web/             controllers, request and response shapes (DTOs), input validation
+  application/     use cases ("start an attempt", "import the corpus"), transactions, ownership checks
+  domain/          pure rules (for example PerformanceRules): no Spring, no SQL, no network
+  infrastructure/  JDBC stores, Lichess and Chess.com HTTP clients, the Stockfish adapter, file access
+```
+
+Allowed calls: `web` → `application` → `domain`; `application` → `infrastructure` through interfaces it defines; `infrastructure` → `domain`. `domain` depends on nothing. Another module is used only through its `api`.
+
+### Why this shape (owner discussion, 2026-12-11)
+
+- **Layers** give one fixed place for each kind of code, fast tests for the rules, technology swaps contained in `infrastructure`, and security checkpoints: input checked in `web`, ownership checked in `application`, SQL only in `infrastructure`, so each concern is audited in one layer. Layers do not make the app secure by themselves; enforced rules and denied-path tests do.
+- **Modules** stop the "everything depends on everything" decay of a large layered-only app. Corporations also use them to give each team its own area; for a single owner working with coding agents, they keep each change inside one small area, make retiring a feature one deleted folder, and leave a clean seam to run heavy analysis as a separate process later if measurements ever require it.
+- Deployment is unchanged: modules and layers are folder organisation and compile into the same single program at the same cost. Only microservices would cost more.
+- This is the mainstream industry shape: the Spring Modulith project for Spring Boot applications, Shopify's componentised monolith, and domain-driven design's bounded contexts with layers inside.
+
+### The frontend mirrors it
+
+```
+frontend/src/
+  app/            router, layout shell, providers
+  features/
+    accounts/  games/  puzzles/  openings/  practice/  admin/
+  shared/
+    ui/           design-system components (buttons, cards, DashboardCards)
+    chess/        ChessBoard, EvaluationBar, PuzzlePlayer, the browser engine
+    api/          the generated API types and fetch setup
+```
+
+A feature folder may import `shared` and its own files, never another feature's internals. ESLint's built-in `no-restricted-imports` rule, set per feature folder, enforces it.
+
+### How we get there without a big-bang rewrite
+
+- **Part 1.4** adds the rules first: ArchUnit's `layeredArchitecture()` and module rules, written as frozen rules. Existing violations are recorded in a baseline file and allowed, but no new violation can be added, and the baseline may only shrink.
+- **One module per PR after that**, smallest risk first: delete Puzzle Loop leftovers; `practice`; `openings`; `puzzles`; `games`. `accounts` is built directly in the new shape in Part 2.1. Each PR moves code without changing behaviour, so the existing tests prove it, and removes its entries from the baseline.
+- Database tables keep their names; only Java and TypeScript files move. Table ownership is updated in ADR 0002.
+- Done when the baseline file is empty and deleted.
+
+## The plan, in five phases and ordered parts
+
+Each part is shippable on its own. Parts in the same phase can run in parallel branches.
+
+### Phase 1 — Foundations that make everything else safe
+
+**1.1 Continuous integration on Mac and Windows.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on both a macOS and a Windows runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it. Windows failures that exist on day one are listed and fixed in Phase 3. Until then the Windows job runs only the gate's frontend steps, which already work there, and must pass; it runs the whole gate when Phase 3 ends (owner decision 2026-12-13: no check may stay red, so a new failure is never hidden). A PR that changes only Markdown files runs only the whitespace check on its change, and both checks still report (owner decision 2026-12-14).
+
+**1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Recorded in `docs/research/measurement-baseline.md` and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number. Recorded on 2026-12-13 in [`docs/research/measurement-baseline.md`](../research/measurement-baseline.md), with its setup and method.
+
+**1.3 Frontend toolkit (approved 2026-12-13).**
+- *Routing:* React Router, with nested routes and per-route code splitting. Replaces the hash routing in `App.tsx`, so each page loads only its own code.
+- *Server data:* TanStack Query for fetching, caching, retries, and showing saved data when a live source is unreachable. Replaces the hand-written loading and error state in each page.
+- *Linting:* ESLint, in `scripts/verify.mjs`, with its recommended rules, `typescript-eslint`'s type-aware rules (including `no-floating-promises`, which catches a failed request nobody handles), the React hooks rules (`rules-of-hooks`, `exhaustive-deps`), and the module import-boundary rule (`no-restricted-imports` per feature folder). **Every warning is fixed; none is silenced** (no disable comments, no turning a rule off or down to pass).
+- *TypeScript 6 for now:* `typescript-eslint` (latest 8.75.0, and its canary) requires TypeScript below 6.1, so this part first moves the frontend from TypeScript 7.0.2 to 6.0.3, a one-line change. Checked 2026-12-13: the whole frontend type-checks with 6.0.3 with no errors and no settings changes; type-checking takes about 3.0 s instead of about 0.4 s. The project uses no TypeScript 7 feature. Move back to TypeScript 7 in its own small PR once `typescript-eslint` supports it.
+- *Expected work:* a trial run of Oxlint's React rules on `frontend/src` (2026-12-13) found about 39 warnings (mostly state set inside effects, plus refs read during render, unused variables, and one missed effect dependency); ESLint's type-aware rules will likely add more. All are fixed in the part that adds ESLint, before it joins the gate.
+- *Order (2026-12-13):* (1) TypeScript 6.0.3 and ESLint, fixing every finding except the 26 `set-state-in-effect` data-loading effects; (2) TanStack Query, which replaces those effects, and ESLint joins `scripts/verify.mjs` at zero findings (the games lists and about a dozen other reads move with their pages later); (3) per-route code splitting: done with React's `lazy` after the route parsers moved out of the page files, first load 751,461 to 375,015 bytes raw and 211,560 to 114,133 compressed; React Router is deferred to Part 5.2 (owner decision 9); (4) Playwright Test, in the gate and both CI jobs. The first run found 367 findings, not 39: most were the type-aware rules on test files.
+- *Browser tests:* Playwright Test (development only) for the main journeys, run in CI on Mac and Windows. It complements the Playwright MCP that agents use: an agent explores with the MCP once, then writes a Playwright test that repeats the check on every PR at no token cost.
+- *Not adopted:* Zod. Response shapes will instead be generated from the Java DTOs (Part 5.4), so each shape has one source.
+
+**1.4 Structure rules and the first moves.** Add the module and layer rules as frozen ArchUnit rules with a baseline, delete the Puzzle Loop leftovers, and move `practice` into the new shape as the pattern for the rest.
+
+### Phase 2 — Local profile and independence from Lichess
+
+**2.1 `identity` becomes the `accounts` module, built in the layered shape.** A local profile with an internal ID and display name replaces the Lichess account as the app's identity. Requests are no longer authorized by calling Lichess.
+
+**2.2 Request security without a login.** The app listens only on `127.0.0.1`, but a website open in the same browser can still try to send requests to it. Keep and test every existing guard: the `Host` header must be the app's own loopback address (stops DNS rebinding), the `Origin` must be the app itself on every change (stops cross-site requests), and a per-install secret cookie, created on first start and stored with owner-only file access on Mac and Windows, is required on every API call. Each guard gets a denied-path test.
+
+**2.3 Data migration.** One migration maps the existing Lichess account ID to the new profile ID across the 25 account-scoped tables, so the owner keeps every game, analysis, Puzzle history, repertoire, and note. Tested on a copy of the real database first, as earlier migrations were.
+
+**2.4 Linked accounts.** A Settings page: link Lichess (OAuth, used only for import, ratings, the explorer, and studies; recommended by the app), and set a Chess.com username. The Lichess token stays out of the database (ADR 0004's rule) and is sent only to Lichess. Unlinking keeps imported games. Ratings show their last-updated time. Checked 2026-12-13 with one unauthenticated request each: the Lichess games explorer (`explorer.lichess.org/lichess`) answers 401 Authorization Required, so it needs the linked Lichess token; the Masters explorer (`explorer.lichess.org/masters`) answers without a login. Every feature built on the Lichess games explorer therefore needs a linked Lichess account (see "What the app becomes").
+
+**2.5 Each feature says what it needs.** Every feature is classified as *local* (always works), *cached* (shows saved data with its date when the source is unreachable), or *needs a piece* (Lichess, Chess.com, or native Stockfish), and the latter shows one short message with how to set the piece up. A single status panel lists which pieces are set up.
+
+### Phase 3 — Mac and Windows from a clone
+
+**3.1 Cross-platform start.** `scripts/start.sh` becomes `node scripts/start.mjs` (Node is already required), and the README gains a setup guide per system: what is required (Java 25, Node 24, pnpm) and what is optional (Lichess, Chess.com, native Stockfish through Homebrew or `winget`).
+
+**3.2 Native Stockfish anywhere.** Find Stockfish on the system path or at a location chosen in Settings, on both systems, instead of only Homebrew's path. Verify the chosen file is a real Stockfish by its UCI answer before using it.
+
+**3.3 Puzzle download without the `zstd` program.** Decompress with the approved `zstd-jni` library, removing the `zstd` install step on both systems. Keep the existing integrity and SHA-256 checks.
+
+**3.4 Private files on Windows.** Files that are owner-only on Mac (the database, the session secret, the Lichess key) get the equivalent owner-only access on Windows, with a test on each system.
+
+**3.5 Windows in CI becomes required**, with the Playwright journeys running on both systems: first start with nothing set up, Puzzle download and solving, game import, game analysis (browser and native), and repertoire training.
+
+### Phase 4 — Speed and efficiency (measured against 1.2)
+
+- **Stockfish in the browser and natively (decision 6, option C).** Interactive features (Guided Game, the Thinking Guide, playthroughs, the evaluation bar) use Stockfish compiled to WebAssembly in the browser, so they work right after cloning with nothing installed. Full game analysis and automatic analysis use native Stockfish when it is set up; without it, game analysis runs in the browser while the tab is open. Every stored analysis records which engine, version, and settings produced it, and a browser-made review says so and can be redone natively. The app's own server sends the browser headers that allow multi-threaded WebAssembly. Stockfish is GPL-3.0; the public repository satisfies its source requirement. This amends ADR 0003.
+- **Frontend:** per-route code splitting (target: first load under 200 KB of JavaScript), lazy-loading of the board and the browser engine, and preloaded fonts.
+- **Backend:** add missing indexes found by the slow-query log, cache read-mostly shared data (Puzzle categories, opening catalogue) in memory, paginate every list that can grow, stream large exports, and use Java virtual threads for outbound Lichess and Chess.com calls.
+- **Startup:** move index rebuilds that run at boot (for example the Openings Puzzles index, about 3–6 s) to a background task with a "preparing" state. The baseline found that this rebuild runs only after a Puzzle import or a change to its rules; a normal start takes about 2 s.
+
+### Phase 5 — Code quality and structure (interleaved with the phases above, one area per PR)
+
+- **5.1 Finish the module moves** (`openings`, `puzzles`, `games`), one PR each, until the ArchUnit baseline is empty, and reorganise the frontend into `features/` folders alongside each backend move.
+- **5.2 Split the large files by responsibility** (and decide there whether React Router should take over the hash routing in `App.tsx`, owner decision 9), starting with `GuidedGame.tsx` (1,399 lines), `App.tsx` (816), `GamesLibrary.tsx`, `GameReview.tsx`, `ChessBoard.tsx`, and on the backend `PuzzleCorpusService`, `JdbcPuzzleCorpusStore`, and `RepertoireTrainerService`. Use the `codebase-design` skill's "deep module" vocabulary: small interfaces, behaviour hidden behind them.
+- **5.3 One Puzzle attempt contract.** Library Puzzles and Own Puzzles share the same rules but have two response types, two controllers' mappers, and two frontend validators. Unify the shape while keeping their storage separate (as `puzzle-training-lists.md` requires).
+- **5.4 Generated API types.** TypeScript types are generated from the Java DTOs at build time, so the frontend stops compiling when a response changes. The hand-written runtime checks in `puzzles.ts`, `ownPuzzleApi.ts`, and similar files are then removed, because the frontend and backend always ship together from one clone. The generator tool is a dependency that needs owner approval when this part starts.
+- **5.5 Consistent error model:** one problem-details JSON shape for every error, with stable codes the frontend maps to messages.
+- **5.6 Docs:** done on 2026-12-14. `AGENTS.md` holds only commands, rules, and pointers; decisions are ADRs in `docs/adr/`; work still to do is in GitHub issues.
+
+## Visual rework: deferred, with fixed constraints
+
+The owner will explore designs in other tools and return with reference images; the visual rework is planned then, and its result is written down as a new, short design document in `docs/design/` (the earlier `DESIGN.md` was removed on 2026-12-14; until then the tokens in `frontend/src/styles/tokens.css` are the visual source). Constraints already decided (2026-12-13):
+
+- **One dark theme.** A dark background; no light theme and no theme switch.
+- **No animation on the board while playing:** no sliding pieces, no shake on a Wrong Move.
+- **Animation is welcome off the board:** cards, dashboards, panels, and other places outside the board.
+
+Ideas kept for that discussion: live board diagrams on dashboard cards (the next Puzzle, the critical moment of the last game, the repertoire line most in need of review), board and piece themes in Settings, and visible progress (a calendar of training days, rating over time, and Puzzles moving from Hard to Solve to Mastered).
+
+## Owner decisions
+
+| # | Question | Decision | Date |
+|---|---|---|---|
+| 1 | Code structure | Five layered business modules: `accounts`, `games`, `puzzles`, `openings`, `practice` (ADR 0011). | 2026-12-12 |
+| 2 | How a friend uses the app | A desktop app on Mac and Windows, cloned from GitHub and run like the owner runs it; no server or installer. Lichess, Chess.com, and native Stockfish are each optional; the app recommends Lichess. | 2026-12-12 |
+| 3 | Login method | No longer applies: each copy has one local profile. | 2026-12-12 |
+| 4 | Who can sign up | No longer applies: there is no sign-up. | 2026-12-12 |
+| 5 | New dependencies | Approved: React Router, TanStack Query, `zstd-jni`, Playwright Test (development only), and ESLint with `typescript-eslint` type-aware rules, React hooks rules, and the import-boundary rule (every warning fixed, never silenced). Because `typescript-eslint` does not yet support TypeScript 7, the frontend moves to TypeScript 6.0.3 until it does (owner choice over keeping TypeScript 7 with Oxlint). Not approved: Zod. To be proposed later: the API type generator (Part 5.4). | 2026-12-13 |
+| 6 | Stockfish in the browser | Both (option C): the browser engine for interactive features, native Stockfish for full and automatic game analysis when installed, browser analysis otherwise. Approves the Stockfish WebAssembly build as a dependency. | 2026-12-13 |
+| 7 | Visual direction | Deferred until the owner brings reference images. Fixed now: one dark theme, no board animation, animation allowed off the board. | 2026-12-13 |
+| 8 | Hosting budget | No longer applies: there is no server. | 2026-12-12 |
+| 9 | React Router | Deferred to Part 5.2. Page-by-page loading did not need it, and adopting it now would rewrite `App.tsx`'s routing for structure only. It stays an approved dependency, to be weighed when `App.tsx` is split. | 2026-12-14 |
+
+## Architecture decisions this plan changes
+
+| ADR | Change |
+|---|---|
+| ADR 0001 Local modular monolith | Stays local and a modular monolith. "One owner, one Mac" becomes "one person per copy, on Mac or Windows". Its module list is replaced by ADR 0011. |
+| ADR 0003 Native Stockfish | Amended by decision 6: interactive analysis runs in the browser; native Stockfish remains for full and automatic game analysis and becomes optional. |
+| ADR 0004 Sealed cookie for the Lichess token | The token's storage rule stays (never in the database), but it is no longer the app's login: it is only a linked-account credential used to call Lichess. |
+
+## Honest expectations
+
+"100 times better" will not come from one rewrite. It comes from removing the Lichess dependency, making every outside piece optional, running on Windows as well as Mac, making first load and engine feedback feel instant, and making the code small enough per area that each change is quick and safe. The largest risks are the profile migration (protected by testing on a copy of the real database) and Windows support (protected by CI on a Windows runner from Phase 1). A rough guess, not a measured estimate: about 2–3 months of part-time work at the pace of the last month, with something visible after every part.

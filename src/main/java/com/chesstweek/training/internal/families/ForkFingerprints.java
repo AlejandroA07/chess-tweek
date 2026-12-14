@@ -18,7 +18,7 @@ import io.github.wolfraam.chessgame.notation.NotationType;
 import com.chesstweek.training.PatternFamilies;
 
 /**
- * The fork family of a Puzzle (Stage 9B, {@code docs/planning/17-pattern-families.md}): the
+ * The fork family of a Puzzle (Stage 9B, {@code docs/specs/pattern-families.md}): the
  * solution's moves before the fork, the forking piece, and what it forks, without squares, so the
  * same pattern anywhere on the board and for either colour is one family.
  *

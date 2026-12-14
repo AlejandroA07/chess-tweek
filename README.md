@@ -2,6 +2,8 @@
 
 Chess Tweek is a local-first chess analysis and training application for macOS. It imports completed Lichess and Chess.com games, analyzes them with native Stockfish, and turns the findings into focused practice: Puzzles, Own Puzzles from the owner's mistakes, opening study and repertoires, and guided thinking practice.
 
+The owner's goal is to go from about 1300 to 2000 rapid on Chess.com while also playing on Lichess.
+
 ## Status
 
 Open pull requests and [GitHub issues](https://github.com/AlejandroA07/chess-tweek/issues) are the record of what is in review and what is left to do. The app is not deployed and does not provide live-game assistance or in-app online play.

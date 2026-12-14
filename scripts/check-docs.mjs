@@ -3,8 +3,11 @@
 // Keeps the documentation small and its links alive (AGENTS.md, "Documentation rules"):
 // - AGENTS.md stays short, since every agent session loads it;
 // - documents live only in the agreed folders, and ADRs are numbered;
-// - every relative Markdown link and every doc path cited in the repository resolves.
+// - every relative Markdown link and every doc path cited in the repository resolves, with its
+//   exact letter case (checked against Git's file list, since macOS ignores case but GitHub does not).
+// Untracked, non-ignored files count too, so a new document is checked before it is committed.
 // Flyway migrations are skipped: they are never edited, so their old citations stay as written.
+// This script is the authority on the allowed folders; AGENTS.md describes them.
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -20,7 +23,7 @@ const textExtensions = new Set([
   '.ts', '.tsx', '.xml', '.yaml', '.yml',
 ])
 const skippedPrefixes = ['src/main/resources/db/migration/']
-const citedDocPath = /(?<![\w/.-])(?:docs\/[\w./-]+\.(?:md|png|jpe?g)|GLOSSARY\.md|AGENTS\.md)/g
+const citedDocPath = /(?<![\w/-])(?:\.\/)?(?:docs\/[\w./-]+\.(?:md|png|jpe?g)|GLOSSARY\.md|AGENTS\.md)/g
 const markdownLink = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 
 function repositoryFiles() {
@@ -43,6 +46,13 @@ function lineOf(text, index) {
 
 const problems = []
 const files = repositoryFiles()
+// Every existing path and every folder above one, spelled as Git spells it.
+const knownPaths = new Set(files.flatMap((file) => file.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/'))))
+
+function exists(relativePath) {
+  const normalized = path.posix.normalize(relativePath).replace(/\/$/, '')
+  return normalized === '.' || knownPaths.has(normalized)
+}
 
 const agentsLines = readFileSync(path.join(projectRoot, 'AGENTS.md'), 'utf8').trimEnd().split('\n').length
 if (agentsLines > agentsLineLimit) {
@@ -65,7 +75,7 @@ for (const file of files) {
   const text = readFileSync(absolute, 'utf8')
 
   for (const match of text.matchAll(citedDocPath)) {
-    if (!existsSync(path.join(projectRoot, match[0]))) {
+    if (!exists(match[0])) {
       problems.push(`${file}:${lineOf(text, match.index)}: cites ${match[0]}, which does not exist`)
     }
   }
@@ -75,7 +85,15 @@ for (const file of files) {
   for (const match of prose.matchAll(markdownLink)) {
     const target = match[1].split('#')[0]
     if (target === '' || /^[a-z][a-z0-9+.-]*:/i.test(target)) continue
-    if (!existsSync(path.resolve(path.dirname(absolute), decodeURIComponent(target)))) {
+    let decoded
+    try {
+      decoded = decodeURIComponent(target)
+    } catch {
+      problems.push(`${file}:${lineOf(prose, match.index)}: links to ${match[1]}, which is not a valid address`)
+      continue
+    }
+    const resolved = path.posix.join(path.posix.dirname(file), decoded)
+    if (resolved.startsWith('../') || !exists(resolved)) {
       problems.push(`${file}:${lineOf(prose, match.index)}: links to ${match[1]}, which does not exist`)
     }
   }

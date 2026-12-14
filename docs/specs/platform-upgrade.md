@@ -30,7 +30,7 @@ Status: owner decisions recorded 2026-12-12 and 2026-12-13 (see "Owner decisions
 
 ### Answer to "why is the app always connected to Lichess?"
 
-The app has no identity of its own, so "who you are" is answered by asking Lichess, and it asks again every minute (ADR-004). That joins three unrelated things: **who you are**, **where your games come from**, and **live Lichess data**. Only the last needs the network. The fix is to separate them: the app has its own local profile; Lichess and Chess.com become linked accounts used only to import games, show ratings, and query live Lichess data. A Lichess outage then affects only those live features, which show saved data and its date.
+The app has no identity of its own, so "who you are" is answered by asking Lichess, and it asks again every minute (ADR 0004). That joins three unrelated things: **who you are**, **where your games come from**, and **live Lichess data**. Only the last needs the network. The fix is to separate them: the app has its own local profile; Lichess and Chess.com become linked accounts used only to import games, show ratings, and query live Lichess data. A Lichess outage then affects only those live features, which show saved data and its date.
 
 ## Target code structure: layered business modules
 
@@ -103,7 +103,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 **1.1 Continuous integration on Mac and Windows.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on both a macOS and a Windows runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it. Windows failures that exist on day one are listed and fixed in Phase 3. Until then the Windows job runs only the gate's frontend steps, which already work there, and must pass; it runs the whole gate when Phase 3 ends (owner decision 2026-12-13: no check may stay red, so a new failure is never hidden). A PR that changes only Markdown files runs only the whitespace check on its change, and both checks still report (owner decision 2026-12-14).
 
-**1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Recorded in the PR and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number. Recorded on 2026-12-13 in PR #142: start about 2 s, first load 702 KB uncompressed, every endpoint 34 ms or less unless it waits on Lichess.
+**1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Recorded in `docs/research/measurement-baseline.md` and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number. Recorded on 2026-12-13 in [`docs/research/measurement-baseline.md`](../research/measurement-baseline.md), with its setup and method.
 
 **1.3 Frontend toolkit (approved 2026-12-13).**
 - *Routing:* React Router, with nested routes and per-route code splitting. Replaces the hash routing in `App.tsx`, so each page loads only its own code.
@@ -125,7 +125,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 **2.3 Data migration.** One migration maps the existing Lichess account ID to the new profile ID across the 25 account-scoped tables, so the owner keeps every game, analysis, Puzzle history, repertoire, and note. Tested on a copy of the real database first, as earlier migrations were.
 
-**2.4 Linked accounts.** A Settings page: link Lichess (OAuth, used only for import, ratings, the explorer, and studies; recommended by the app), and set a Chess.com username. The Lichess token stays out of the database (ADR-004's rule) and is sent only to Lichess. Unlinking keeps imported games. Ratings show their last-updated time. Checked 2026-12-13 with one unauthenticated request each: the Lichess games explorer (`explorer.lichess.org/lichess`) answers 401 Authorization Required, so it needs the linked Lichess token; the Masters explorer (`explorer.lichess.org/masters`) answers without a login. Every feature built on the Lichess games explorer therefore needs a linked Lichess account (see "What the app becomes").
+**2.4 Linked accounts.** A Settings page: link Lichess (OAuth, used only for import, ratings, the explorer, and studies; recommended by the app), and set a Chess.com username. The Lichess token stays out of the database (ADR 0004's rule) and is sent only to Lichess. Unlinking keeps imported games. Ratings show their last-updated time. Checked 2026-12-13 with one unauthenticated request each: the Lichess games explorer (`explorer.lichess.org/lichess`) answers 401 Authorization Required, so it needs the linked Lichess token; the Masters explorer (`explorer.lichess.org/masters`) answers without a login. Every feature built on the Lichess games explorer therefore needs a linked Lichess account (see "What the app becomes").
 
 **2.5 Each feature says what it needs.** Every feature is classified as *local* (always works), *cached* (shows saved data with its date when the source is unreachable), or *needs a piece* (Lichess, Chess.com, or native Stockfish), and the latter shows one short message with how to set the piece up. A single status panel lists which pieces are set up.
 
@@ -143,7 +143,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 ### Phase 4 — Speed and efficiency (measured against 1.2)
 
-- **Stockfish in the browser and natively (decision 6, option C).** Interactive features (Guided Game, the Thinking Guide, playthroughs, the evaluation bar) use Stockfish compiled to WebAssembly in the browser, so they work right after cloning with nothing installed. Full game analysis and automatic analysis use native Stockfish when it is set up; without it, game analysis runs in the browser while the tab is open. Every stored analysis records which engine, version, and settings produced it, and a browser-made review says so and can be redone natively. The app's own server sends the browser headers that allow multi-threaded WebAssembly. Stockfish is GPL-3.0; the public repository satisfies its source requirement. This amends ADR-003.
+- **Stockfish in the browser and natively (decision 6, option C).** Interactive features (Guided Game, the Thinking Guide, playthroughs, the evaluation bar) use Stockfish compiled to WebAssembly in the browser, so they work right after cloning with nothing installed. Full game analysis and automatic analysis use native Stockfish when it is set up; without it, game analysis runs in the browser while the tab is open. Every stored analysis records which engine, version, and settings produced it, and a browser-made review says so and can be redone natively. The app's own server sends the browser headers that allow multi-threaded WebAssembly. Stockfish is GPL-3.0; the public repository satisfies its source requirement. This amends ADR 0003.
 - **Frontend:** per-route code splitting (target: first load under 200 KB of JavaScript), lazy-loading of the board and the browser engine, and preloaded fonts.
 - **Backend:** add missing indexes found by the slow-query log, cache read-mostly shared data (Puzzle categories, opening catalogue) in memory, paginate every list that can grow, stream large exports, and use Java virtual threads for outbound Lichess and Chess.com calls.
 - **Startup:** move index rebuilds that run at boot (for example the Openings Puzzles index, about 3–6 s) to a background task with a "preparing" state. The baseline found that this rebuild runs only after a Puzzle import or a change to its rules; a normal start takes about 2 s.
@@ -171,7 +171,7 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 
 | # | Question | Decision | Date |
 |---|---|---|---|
-| 1 | Code structure | Five layered business modules: `accounts`, `games`, `puzzles`, `openings`, `practice` (ADR-011). | 2026-12-12 |
+| 1 | Code structure | Five layered business modules: `accounts`, `games`, `puzzles`, `openings`, `practice` (ADR 0011). | 2026-12-12 |
 | 2 | How a friend uses the app | A desktop app on Mac and Windows, cloned from GitHub and run like the owner runs it; no server or installer. Lichess, Chess.com, and native Stockfish are each optional; the app recommends Lichess. | 2026-12-12 |
 | 3 | Login method | No longer applies: each copy has one local profile. | 2026-12-12 |
 | 4 | Who can sign up | No longer applies: there is no sign-up. | 2026-12-12 |
@@ -185,9 +185,9 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 
 | ADR | Change |
 |---|---|
-| ADR-001 Local modular monolith | Stays local and a modular monolith. "One owner, one Mac" becomes "one person per copy, on Mac or Windows". Its module list is replaced by ADR-011. |
-| ADR-003 Native Stockfish | Amended by decision 6: interactive analysis runs in the browser; native Stockfish remains for full and automatic game analysis and becomes optional. |
-| ADR-004 Sealed cookie for the Lichess token | The token's storage rule stays (never in the database), but it is no longer the app's login: it is only a linked-account credential used to call Lichess. |
+| ADR 0001 Local modular monolith | Stays local and a modular monolith. "One owner, one Mac" becomes "one person per copy, on Mac or Windows". Its module list is replaced by ADR 0011. |
+| ADR 0003 Native Stockfish | Amended by decision 6: interactive analysis runs in the browser; native Stockfish remains for full and automatic game analysis and becomes optional. |
+| ADR 0004 Sealed cookie for the Lichess token | The token's storage rule stays (never in the database), but it is no longer the app's login: it is only a linked-account credential used to call Lichess. |
 
 ## Honest expectations
 

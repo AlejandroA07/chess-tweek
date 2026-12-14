@@ -129,7 +129,7 @@ Each part is its own `feature/<topic>` branch passing `node scripts/verify.mjs`.
 
 1. **Part 1, index and progress (backend):** catalogue, migration, index rebuild, progress, API, tests (`OpeningsPuzzlesTest` on a real database with re-tagged built-in Puzzles: tags, phases, range and gates, order, percentage, restart, refusals; controller tests for validation, same-origin, and disconnected). Measure the 1600–1999 package sizes on a copy of the owner's library and record them, then confirm the Caro-Kann list with the owner.
 2. **Part 2, the pages:** the three routes, the reference board, the renames, the old-route redirect, the layout, and frontend tests (`OpeningsPuzzles.test.tsx`: lists with percentages, the variation page, playing a package to its end, reference board orientation, empty package, failed load with retry, disconnected).
-3. **Part 3, retire Puzzle Loop:** remove the API and collection listener (the old frontend page was already removed in Part 2, once the redirect made it unreachable), drop the V28/V29 tables with a new migration, and update `AGENTS.md`.
+3. **Part 3, retire Puzzle Loop:** remove the API and collection listener (the old frontend page was already removed in Part 2, once the redirect made it unreachable), drop the V28/V29 tables with a new migration. Tracked in issue #158.
 
 ## Owner decisions (2026-12-10)
 

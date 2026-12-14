@@ -116,7 +116,7 @@ Routes, replacing `#/training/thinking/loop` (the old route redirects to the new
 2. `#/training/openings-puzzles/{variation}`: the variation's name, its starting position on a small board, and two package cards (Opening and Middlegame), each with size, percentage done, solved-clean percentage, Start or Continue, and Restart with an inline confirmation. An empty package says so and offers no Start.
 3. `#/training/openings-puzzles/{variation}/{phase}`: the shared `PuzzlePlayer` on the left. On the right, a read-only `ChessBoard` titled "Variation starting position", oriented to the owner's side (White for London, Black for Caro-Kann), with the variation's moves listed underneath. On narrow windows the reference board moves below the Puzzle board. After each Puzzle: **Next puzzle** and **Back to the variation**, and the percentage updates.
 
-Renames: the Training sub-menu item, the Training Dashboard card and its status line (`trainingDashboardStatus.ts`), `MainDashboard`, and the `AGENTS.md` architecture paragraph. Visual rules are added to `docs/design/DESIGN.md` under a new "Openings Puzzles" section (layout with two boards).
+Renames: the Training sub-menu item, the Training Dashboard card and its status line (`trainingDashboardStatus.ts`), `MainDashboard`, and the `AGENTS.md` architecture paragraph. The layout has two boards.
 
 ### What is removed
 
@@ -128,7 +128,7 @@ Renames: the Training sub-menu item, the Training Dashboard card and its status 
 Each part is its own `feature/<topic>` branch passing `node scripts/verify.mjs`.
 
 1. **Part 1, index and progress (backend):** catalogue, migration, index rebuild, progress, API, tests (`OpeningsPuzzlesTest` on a real database with re-tagged built-in Puzzles: tags, phases, range and gates, order, percentage, restart, refusals; controller tests for validation, same-origin, and disconnected). Measure the 1600–1999 package sizes on a copy of the owner's library and record them, then confirm the Caro-Kann list with the owner.
-2. **Part 2, the pages:** the three routes, the reference board, the renames, the old-route redirect, `DESIGN.md` rules, and frontend tests (`OpeningsPuzzles.test.tsx`: lists with percentages, the variation page, playing a package to its end, reference board orientation, empty package, failed load with retry, disconnected).
+2. **Part 2, the pages:** the three routes, the reference board, the renames, the old-route redirect, the layout, and frontend tests (`OpeningsPuzzles.test.tsx`: lists with percentages, the variation page, playing a package to its end, reference board orientation, empty package, failed load with retry, disconnected).
 3. **Part 3, retire Puzzle Loop:** remove the API and collection listener (the old frontend page was already removed in Part 2, once the redirect made it unreachable), drop the V28/V29 tables with a new migration, and update `AGENTS.md`.
 
 ## Owner decisions (2026-12-10)

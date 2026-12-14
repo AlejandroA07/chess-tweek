@@ -159,7 +159,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 ## Visual rework: deferred, with fixed constraints
 
-The owner will explore designs in other tools and return with reference images; the visual rework is planned then, and its result replaces `DESIGN.md` in one deliberate update. Constraints already decided (2026-12-13):
+The owner will explore designs in other tools and return with reference images; the visual rework is planned then, and its result is written down as a new, short design document in `docs/design/` (the earlier `DESIGN.md` was removed on 2026-12-14; until then the tokens in `frontend/src/styles/tokens.css` are the visual source). Constraints already decided (2026-12-13):
 
 - **One dark theme.** A dark background; no light theme and no theme switch.
 - **No animation on the board while playing:** no sliding pieces, no shake on a Wrong Move.

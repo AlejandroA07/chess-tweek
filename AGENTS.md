@@ -7,10 +7,10 @@ Chess Tweek is a local-first chess training app for one owner on macOS: a Spring
 | Need | Source |
 |---|---|
 | What is in review, left to do, or waiting for an owner check | `gh pr list`, `gh issue list` (rules: `docs/agents/issue-tracker.md`) |
-| Domain words (Puzzle, Own Puzzle, Training List, …) | `CONTEXT.md` (rules: `docs/agents/domain.md`) |
+| Domain words (Puzzle, Own Puzzle, Training List, …) | `GLOSSARY.md` (rules: `docs/agents/domain.md`) |
 | Why the architecture and scope are as they are | `docs/adr/` |
 | A feature's owner-decided rules | `docs/specs/<feature>.md`, cited from the code that implements it |
-| Any user-facing view | `docs/design/DESIGN.md`, the only visual source of truth |
+| Any user-facing view | the tokens in `frontend/src/styles/tokens.css` and existing CSS Modules; a new design document comes with the visual rework (`docs/specs/platform-upgrade.md`) |
 | How a feature behaves today | the code and its tests; module boundaries are enforced by `ArchitectureTest` |
 
 ## Commands
@@ -44,7 +44,7 @@ A change made only to Markdown needs only `node scripts/check-docs.mjs` and `git
 - Work only on branches named `feature/<topic>`, never directly on `main`.
 - After verification, commit coherent work on the current `feature/<topic>` branch. When the task calls for remote publication, push only that explicit branch to `origin`. The owner alone merges.
 - Never add application code on a planning, documentation, or wording branch.
-- Never introduce a second visual system or copy generated UI code; implement `docs/design/DESIGN.md` with project tokens and CSS Modules.
+- Never introduce a second visual system or copy generated UI code; style views with the tokens in `frontend/src/styles/tokens.css` and CSS Modules.
 - Never add a dependency without first proposing it to the owner.
 - Never weaken or remove a test to make a gate pass.
 - Never silence a lint or compiler warning: no disable comments or `@SuppressWarnings`, and no turning a rule off or down. Fix the code.

@@ -20,7 +20,7 @@ const textExtensions = new Set([
   '.ts', '.tsx', '.xml', '.yaml', '.yml',
 ])
 const skippedPrefixes = ['src/main/resources/db/migration/']
-const citedDocPath = /(?<![\w/.-])(?:docs\/[\w./-]+\.(?:md|png|jpe?g)|CONTEXT\.md|AGENTS\.md)/g
+const citedDocPath = /(?<![\w/.-])(?:docs\/[\w./-]+\.(?:md|png|jpe?g)|GLOSSARY\.md|AGENTS\.md)/g
 const markdownLink = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 
 function repositoryFiles() {

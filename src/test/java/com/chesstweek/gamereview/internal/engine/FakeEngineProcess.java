@@ -31,7 +31,18 @@ final class FakeEngineProcess implements EngineProcess {
     }
 
     static FakeEngineProcess stockfish(String name) {
-        return new FakeEngineProcess(command -> switch (command) {
+        return new FakeEngineProcess(command -> handshake(name, command));
+    }
+
+    /** Like {@link #stockfish}, and a search ends only when told to stop, as {@code go infinite}. */
+    static FakeEngineProcess searchingStockfish(String name) {
+        return new FakeEngineProcess(command -> "stop".equals(command)
+                ? List.of("bestmove e2e4")
+                : handshake(name, command));
+    }
+
+    private static List<String> handshake(String name, String command) {
+        return switch (command) {
             case "uci" -> List.of(
                     "id name " + name,
                     "id author the Stockfish developers",
@@ -39,7 +50,7 @@ final class FakeEngineProcess implements EngineProcess {
                     "uciok");
             case "isready" -> List.of("readyok");
             default -> List.of();
-        });
+        };
     }
 
     /** Writes raw bytes to the application, for malformed-output scenarios. */

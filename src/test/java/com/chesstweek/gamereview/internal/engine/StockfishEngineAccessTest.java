@@ -70,25 +70,32 @@ class StockfishEngineAccessTest {
 
             @Override
             public EngineProcess launchInBackground(Path executable) {
-                background.set(FakeEngineProcess.stockfish("Stockfish 19"));
+                background.set(FakeEngineProcess.searchingStockfish("Stockfish 19"));
                 return background.get();
             }
         };
         var access = new StockfishEngineAccess(
                 StockfishHealthServiceTest.locator(directory), launcher, Duration.ofMillis(300));
-        var holding = new CountDownLatch(1);
-        var yielded = new CountDownLatch(1);
+        var searching = new CountDownLatch(1);
+        var searchResult = new AtomicReference<String>();
 
+        // Like a real search, the background work holds the engine until the engine answers
+        // "stop"; so the owner gets the engine only by stopping the search.
         Thread worker = Thread.ofVirtual().start(() ->
-                access.withReadyEngineInBackground(yielded::countDown, (connection, name) -> {
-                    holding.countDown();
-                    return await(yielded);
+                access.withReadyEngineInBackground(() -> {}, (connection, name) -> {
+                    connection.send("go infinite");
+                    searching.countDown();
+                    searchResult.set(connection.awaitLine(
+                            line -> line.startsWith("bestmove"), line -> {}, Duration.ofSeconds(5)));
+                    return null;
                 }));
-        assertThat(holding.await(5, TimeUnit.SECONDS)).isTrue();
-        access.withReadyEngine((connection, name) -> "owner");
+        assertThat(searching.await(5, TimeUnit.SECONDS)).isTrue();
+        var owner = access.withReadyEngine((connection, name) -> "owner");
         worker.join(Duration.ofSeconds(5));
 
-        assertThat(background.get().received()).contains("stop");
+        assertThat(owner.value()).isEqualTo("owner");
+        assertThat(background.get().received()).contains("go infinite", "stop");
+        assertThat(searchResult.get()).isEqualTo("bestmove e2e4");
     }
 
     @Test

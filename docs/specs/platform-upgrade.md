@@ -90,7 +90,7 @@ A feature folder may import `shared` and its own files, never another feature's 
 
 ### How we get there without a big-bang rewrite
 
-- **Part 1.4** adds the rules first: ArchUnit's `layeredArchitecture()` and module rules, written as frozen rules. Existing violations are recorded in a baseline file and allowed, but no new violation can be added, and the baseline may only shrink.
+- **Part 1.4** adds the rules first: ArchUnit's `layeredArchitecture()` and module rules, and a frozen rule that every class lives in the application root, `shared`, or a layer of a business module. Existing violations (every class in today's packages) are recorded in a baseline file, `src/test/archunit-baseline`, and allowed, but no new violation can be added, and the baseline may only shrink: a test run never changes it, and a stale entry fails the test until the move removes it. The layer and module rules have no baseline, since nothing breaks them today.
 - **One module per PR after that**, smallest risk first: delete Puzzle Loop leftovers; `practice`; `openings`; `puzzles`; `games`. `accounts` is built directly in the new shape in Part 2.1. Each PR moves code without changing behaviour, so the existing tests prove it, and removes its entries from the baseline.
 - Database tables keep their names; only Java and TypeScript files move. Table ownership is updated in ADR 0002.
 - Done when the baseline file is empty and deleted.

@@ -19,6 +19,11 @@ export default defineConfig({
       },
     },
   },
+  // The browser tests serve the build with `vite preview`, which would otherwise forward /api to
+  // the real local app like the development server does. They answer /api themselves.
+  preview: {
+    proxy: {},
+  },
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',

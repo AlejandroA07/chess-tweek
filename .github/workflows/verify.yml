@@ -1,5 +1,5 @@
 # Runs the repository verification gate (node scripts/verify.mjs) on macOS, and the parts of it
-# that already work on Windows (the frontend install, tests, lint, and build) on Windows.
+# that already work on Windows (the frontend install, tests, lint, build, and browser tests) on Windows.
 # Plan: docs/planning/16-platform-upgrade-plan.md, Part 1.1. Phase 3 makes the whole gate run on
 # Windows; then the Windows job runs node scripts/verify.mjs as well.
 # Both jobs must pass: a red check always means something broke.
@@ -86,6 +86,12 @@ jobs:
 
       - name: Frontend production build
         run: pnpm frontend:build
+
+      - name: Browser for browser tests
+        run: pnpm --dir frontend exec playwright install chromium
+
+      - name: Frontend browser tests
+        run: pnpm frontend:e2e
 
       - name: Git whitespace check
         run: git diff --check

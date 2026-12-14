@@ -15,7 +15,7 @@ This file is the source of truth for coding agents. Keep it aligned with the rep
 | `src/` | Spring Boot application and backend tests. |
 | `frontend/` | React interface and frontend tests. |
 | `scripts/verify.mjs` | Complete repository verification gate. |
-| `.github/workflows/verify.yml` | Runs the gate on every PR and push to `main` on macOS, and its frontend steps (install, tests, lint, build) on Windows until Phase 3 of `16-platform-upgrade-plan.md` makes the whole gate run there. Both checks must pass. |
+| `.github/workflows/verify.yml` | Runs the gate on every PR and push to `main` on macOS, and its frontend steps (install, tests, lint, build, browser tests) on Windows until Phase 3 of `16-platform-upgrade-plan.md` makes the whole gate run there. Both checks must pass. |
 
 The application foundation is a Spring Boot process that serves the built React interface and a local API on `127.0.0.1`. SQLite persistence, Flyway migrations, and executable module boundaries are implemented under `shared.database` and `ArchitectureTest`. Every user-facing view must use `docs/app-material/DESIGN.md` as its only visual source of truth.
 
@@ -29,6 +29,7 @@ The approved foundation stack is Java 25, Spring Boot 4.1, Maven, SQLite/JDBC/Fl
 - Frontend tests: `pnpm frontend:test`
 - Frontend production build: `pnpm frontend:build`
 - Frontend lint: `pnpm frontend:lint` (ESLint; part of the gate; fails on any warning, and disable comments have no effect).
+- Frontend browser tests: `pnpm frontend:e2e` (Playwright Test on the built interface with every `/api` request answered in the test; run `pnpm frontend:build` first; part of the gate).
 - Backend tests and package: `./mvnw clean verify`
 
 Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the Homebrew `zstd` binary (`brew install zstd`); Stockfish analysis uses Homebrew Stockfish. `scripts/verify.mjs` enforces the required runtime versions and is the only definition of done.

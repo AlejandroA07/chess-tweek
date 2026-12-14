@@ -9,6 +9,7 @@
     "frontend:dev": "pnpm --dir frontend dev",
     "frontend:build": "pnpm --dir frontend build",
     "frontend:test": "pnpm --dir frontend test",
-    "frontend:lint": "pnpm --dir frontend lint"
+    "frontend:lint": "pnpm --dir frontend lint",
+    "frontend:e2e": "pnpm --dir frontend e2e"
   }
 }

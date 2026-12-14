@@ -9,7 +9,7 @@ Platform upgrade plan Part 1.1 (`docs/planning/16-platform-upgrade-plan.md`), 20
 | Job | Runner | What it runs |
 |---|---|---|
 | Verify (macOS) | `macos-15` (Apple silicon, Homebrew at `/opt/homebrew`) | `node scripts/verify.mjs`, the same gate the owner runs locally |
-| Verify (Windows, frontend) | `windows-2025` | The steps of the gate that work on Windows today, in the gate's order: the locked install, the course puzzle selector tests, the frontend tests, the frontend lint (from 2026-12-14), the production build, and the whitespace check. The backend tests and package are left out until Phase 3. |
+| Verify (Windows, frontend) | `windows-2025` | The steps of the gate that work on Windows today, in the gate's order: the locked install, the course puzzle selector tests, the frontend tests, the frontend lint (from 2026-12-14), the production build, the browser tests (from 2026-12-14, `docs/dev/2026-12-14-playwright.md`), and the whitespace check. The backend tests and package are left out until Phase 3. |
 
 Both jobs must pass, and neither may fail quietly: a red check always means something broke. (Owner decision, 2026-12-13. The first version let the Windows job run the whole gate and fail on every pull request without blocking. The owner did not want a check that is always red, because it would hide a new failure.)
 

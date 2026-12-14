@@ -32,4 +32,4 @@ Three tests in `App.test.tsx` read a page's content synchronously, right after t
 
 ## React Router
 
-The plan pairs this step with React Router. Splitting the pages turned out not to need the router: React's `lazy` does it, once the route parsers no longer live in the page files. Adopting React Router now would mean rewriting most of `App.tsx` (routes, titles, menus, retired-address redirects) and the tests' navigation, for structure rather than speed. That decision is open for the owner (see the plan).
+The plan pairs this step with React Router. Splitting the pages turned out not to need the router: React's `lazy` does it, once the route parsers no longer live in the page files. Adopting React Router now would mean rewriting most of `App.tsx` (routes, titles, menus, retired-address redirects) and the tests' navigation, for structure rather than speed. The owner deferred it to Part 5.2 on 2026-12-14 (decision 9 in the plan).

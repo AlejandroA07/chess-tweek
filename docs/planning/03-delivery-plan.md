@@ -150,8 +150,8 @@ The Themes page from Stage 7 Part 3b already lists these themes and plays puzzle
 
 **Branch:** `feature/<topic>` per part · **Needs:** Stage 9. Owner request, 2026-12-13; decisions 2026-12-14. The plan, findings, and acceptance are in `17-pattern-families.md`.
 
-- Look-alike puzzles back to back: within a motif, a family is the puzzles whose solution has the same lead-in moves and the same pattern (for Fork, the forking piece and what it forks), wherever it stands on the board. Each family is split into rating packages of 1500–1699, 1700–1899, 1900–2099, and 2100–2299; a package with fewer than 10 puzzles is not shown. Inside a package, the fewest pieces on the board come first.
-- Parts: 1, Fork families, backend, with wider fork rules; 2, Fork families, page; 3, Pin, Skewer, and Discovered attack, one part each.
+- Look-alike puzzles back to back. As built (owner decision 7, 2026-12-14), a Fork family is the puzzles whose forking piece is the same; each puzzle's full pattern is stored for finer families later. Each family is split into rating packages of 1500–1699, 1700–1899, 1900–2099, and 2100–2299; a package with fewer than 10 puzzles is not shown. Inside a package, the fewest pieces on the board come first.
+- Parts: 1, Fork families, backend, with wider fork rules; 2, families by forking piece and the Fork families pages under Training; 3, Pin, Skewer, and Discovered attack, one part each.
 
 ### Stage 10 — Opening explorer
 
@@ -692,7 +692,7 @@ Acceptance:
 - Platform upgrade Part 1.3, step 2, TanStack Query, with ESLint joining the gate at zero findings, merged in PR #145 on 2026-12-14 (`docs/dev/2026-12-14-tanstack-query.md`). The owner checked on 2026-12-14 that the Admin panels load, that a saved Chess.com username reaches the Get games panel at once, that a game review switches between My Moves and Opponent Moves, that the Explorer steps through a line and switches between Masters, Lichess, and My Games, that a note saves, and that logging out and back in works.
 - Platform upgrade Part 1.3, step 3, each page's code loaded when it opens, merged in PR #146 on 2026-12-14 (`docs/dev/2026-12-14-code-splitting.md`). First load 375,015 bytes raw (was 751,461), 114,133 compressed (was 211,560). React Router is deferred to Part 5.2 (owner decision, 2026-12-14). Owner check: open the app on the Dashboard, then open each menu destination once and confirm it appears after at most a brief "Opening the page…".
 - Platform upgrade Part 1.3, step 4, browser tests with Playwright Test in the gate and both CI jobs, on `feature/playwright` for the owner's review (`docs/dev/2026-12-14-playwright.md`). With it, Part 1.3 is complete. Owner check: run `node scripts/verify.mjs` once and confirm it downloads Chromium the first time and the browser tests pass.
-- Stage 9B, pattern families (`17-pattern-families.md`): the plan merged in PR #149 on 2026-12-14. Part 1, the Fork families backend (migration V43, the API, and the fingerprints filled inside each import and once at startup), is on `feature/fork-families` for the owner's review (`docs/dev/2026-12-14-fork-families-backend.md`). It changes nothing on screen; Part 2 is the page.
+- Stage 9B, pattern families (`17-pattern-families.md`): the plan merged in PR #149 on 2026-12-14. Part 1, the Fork families backend (migration V43, the API, and the fingerprints filled inside each import and once at startup), merged in PR #153 on 2026-12-14 (`docs/dev/2026-12-14-fork-families-backend.md`). Part 2, one family per forking piece and the Fork families pages under Training, is on `feature/fork-families-page` for the owner's review (`docs/dev/2026-12-14-fork-families-page.md`).
 
 This section is the only record of delivery status. Update it here when a stage or part completes.
 

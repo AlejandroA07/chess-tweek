@@ -11,7 +11,7 @@ import { PUZZLE_SECTIONS, puzzleRoute } from './puzzleRoutes'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
 import { parseRepertoireRoute, REPERTOIRES } from './repertoireApi'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, thinkingRoute, trainingRedirect, type ThinkingRoute } from './trainingRoutes'
+import { FORK_FAMILIES, GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, thinkingRoute, trainingRedirect, type ThinkingRoute } from './trainingRoutes'
 
 // Every page but the Dashboard loads its code when it is first opened, so the first load carries
 // only the shell and the Dashboard. The route helpers above are small modules without screens.
@@ -138,6 +138,7 @@ const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   game: 'Guided Game',
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
+  families: 'Fork families',
   guide: 'Thinking Guide',
 }
 
@@ -150,6 +151,7 @@ const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['ki
   { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
+  { label: 'Fork families', href: FORK_FAMILIES, kinds: ['families'] },
   { label: 'Thinking Guide', href: THINKING_GUIDE, kinds: ['guide'] },
 ]
 

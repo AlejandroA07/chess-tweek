@@ -43,8 +43,12 @@ import com.chesstweek.training.PatternFamilies;
  */
 public final class ForkFingerprints {
 
-    /** The version of these rules; stored fingerprints of an older version are computed again. */
-    public static final int RULES_VERSION = 1;
+    /**
+     * The version of these rules; stored fingerprints of an older version are computed again, and
+     * the packages rebuilt. 2: the same keys, raised so that families built as exact patterns are
+     * rebuilt once as one family per forking piece.
+     */
+    public static final int RULES_VERSION = 2;
 
     /** The longest key stored; a longer lead-in (far beyond any measured Puzzle) has no family. */
     public static final int MAX_KEY_LENGTH = PatternFamilies.MAX_FAMILY_KEY_LENGTH;

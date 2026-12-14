@@ -1,6 +1,6 @@
 # Pattern families: look-alike puzzles back to back
 
-Status: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example families on Lichess, the owner chose decisions 1 and 2 and took the recommendations that became decisions 3 to 6. Scheduled as Stage 9B in `03-delivery-plan.md`. Part 1, the backend, is on `feature/fork-families` (`docs/dev/2026-12-14-fork-families-backend.md`).
+Status: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example families on Lichess, the owner chose decisions 1 and 2 and took the recommendations that became decisions 3 to 6. Scheduled as Stage 9B in `03-delivery-plan.md`. Part 1, the backend, merged in PR #153 on 2026-12-14 (`docs/dev/2026-12-14-fork-families-backend.md`). Seeing 701 families, the owner then chose decision 7: a Fork family is the forking piece. Part 2 is on `feature/fork-families-page`.
 
 ## What the owner asked for
 
@@ -16,6 +16,7 @@ Pattern ladders (Stage 9) do not do this. A ladder holds every puzzle of one Lic
   - "queen takes with check, king takes, then knight forks king and queen";
   - "queen checks, rook interposes, queen takes with check, king takes, then knight forks king and queen".
 - **Package:** one family within one rating band.
+- **Fork family as built (decision 7):** the forking piece only: Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, and King forks. The fingerprint above is still computed and stored for every Puzzle, so finer families can be offered later without fingerprinting again.
 
 ## Owner decisions
 
@@ -24,7 +25,10 @@ Pattern ladders (Stage 9) do not do this. A ladder holds every puzzle of one Lic
 3. **Smallest package (2026-12-14):** a package with fewer than 10 puzzles is not shown.
 4. **Motifs (2026-12-14):** Fork first. Then Pin, Skewer, and Discovered attack, each with its own fingerprint rules, which name the pieces involved in the same way. Themes without clear piece roles, such as Deflection or Quiet move, are not planned.
 5. **Order inside a package (2026-12-14):** fewest pieces on the board first, then the shorter solution, then the lower rating.
-6. **Wider fork rules (2026-12-14):** the rules that find the fork are widened in the first part, so that fewer fork-tagged puzzles are left without a family (see "Findings"). As built in Part 1, a fork also counts when the forking piece is taken and the recapture on its square wins more, when the fork gives check and the solution ends in mate (a family of its own), and when the solution ends on the fork. Measured over all Fork puzzles, the share without a family fell from 23.5% to 7.8%.
+6. **Wider fork rules (2026-12-14):** the rules that find the fork are widened in the first part, so that fewer fork-tagged puzzles are left without a family (see "Findings"). As built in Part 1, a fork also counts when the forking piece is taken and the recapture on its square wins more, when the fork gives check and the solution ends in mate (a family of its own), and when the solution ends on the fork. Measured over all Fork puzzles, the share without a family fell from 23.5% to 7.8%. The owner confirmed after Part 1 that a capturing fork move and a fork that wins by mate may be told apart in the fingerprint.
+7. **A Fork family is the forking piece (2026-12-14, after Part 1):** with the full fingerprint, Fork alone had 701 families (61 kinds of fork, multiplied by the moves before them), too many to browse. The owner chose to group by the piece that forks, not by what it forks or the moves before it, and to change this later if the puzzles feel too different. On the owner's library this gives six families and 24 packages holding 151,986 Puzzles, 87% of the fork Puzzles rated 1500–2299 (Knight forks 59,193; Queen forks 52,949; Rook forks 14,687; Bishop forks 14,046; Pawn forks 10,780; King forks 331).
+8. **Placement (2026-12-14):** Fork families is under Training, with its own card on the Training Dashboard.
+9. **Place in a package (2026-12-14):** as in pattern ladders, the place moves when a Puzzle is started, so an unfinished Puzzle is skipped until the package is restarted (owner confirmed).
 
 ## Carried over from pattern ladders
 
@@ -49,7 +53,7 @@ From the owner's library, 2026-11-01 snapshot: 456,127 quality-gated Fork puzzle
 ## Parts
 
 1. **Fork families, backend.** The fork fingerprint with the wider rules, the derived family and package tables (a migration), the rebuild after import, the account's place per package, and the API. The handoff reports the share of Fork puzzles still without a family.
-2. **Fork families, page.** Under Puzzles: the Fork families with their four rating bands and sizes, a package's player with resume and restart, and a card on the Puzzles Dashboard. Each family is named in words from its fingerprint.
+2. **Fork families, page.** Under Training (decision 8): the six families by forking piece (decision 7), each with its four rating bands and sizes, a package's player with resume and restart, and a card on the Training Dashboard. The backend groups the packages by forking piece in the same part.
 3. **Pin, Skewer, and Discovered attack.** One part each: the motif's fingerprint rules and a check of its family sizes, reported to the owner before the motif is shown.
 
 ## Acceptance
@@ -61,5 +65,7 @@ From the owner's library, 2026-11-01 snapshot: 456,127 quality-gated Fork puzzle
 - Attempts use the existing Puzzle state. No Puzzle record is copied or altered. Families are rebuilt after an import and match the imported snapshot.
 
 ## Maybe later
+
+- **Choose how alike (owner idea, 2026-12-14).** Let the owner pick how finely a motif is split: by forking piece (as built), by forking piece and what it forks (61 kinds of fork), or by the full fingerprint (701 families). The stored fingerprints already hold all three, so this is a grouping choice, not new chess logic. Next after Part 2.
 
 - **Strict layout families.** Also fix where every piece of the solution, and every forked piece, stands relative to the fork square (mirrored left to right, and from the solver's side). The families felt very alike when tried on 2026-12-14, but 42% of found forks were alone in their family. Loosening the rule for less important pieces, for example where a sacrificing piece started, could bring many of them into families.

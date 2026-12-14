@@ -5,9 +5,9 @@ import java.util.Optional;
 
 /**
  * Pattern families (Stage 9B, {@code docs/planning/17-pattern-families.md}): look-alike Puzzles back
- * to back. A family is the quality-gated Puzzles of one motif whose solution has the same moves
- * before the pattern and the same pattern, wherever it stands on the board; its key is documented
- * on {@code training.internal.families.ForkFingerprints}. A package is a family within one
+ * to back. A Fork family is the quality-gated fork Puzzles whose forking piece is the same; its key
+ * is the piece as a word ({@code knight}, {@code queen}, {@code rook}, {@code bishop}, {@code pawn},
+ * {@code king}; owner decision, 2026-12-14). A package is a family within one
  * {@link Band}, shown only with at least {@link #MIN_PACKAGE_SIZE} Puzzles, and played from the
  * fewest pieces on the board, then the shorter solution, then the lower rating, skipping Mastered
  * Puzzles. Each package remembers where the account stopped. Attempts are ordinary Puzzle attempts.

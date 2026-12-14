@@ -2,10 +2,14 @@
 // so the shell can read routes without loading the screens' code.
 import { GUIDED_GAME } from './guidedGameRoute'
 import { guideCard, THINKING_GUIDE, type GuideCardKey } from './guideCards'
+import { isForkBandKey, isForkFamilyKey, type ForkBandKey, type ForkFamilyKey } from './forkFamiliesApi'
 import { isVariationKey, type OpeningsPuzzlePhase } from './openingsPuzzlesApi'
 
 /** The Openings Puzzles page, which replaced Puzzle Loop. */
 export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
+
+/** The Fork families page: one family per forking piece (docs/planning/17-pattern-families.md). */
+export const FORK_FAMILIES = '#/training/fork-families'
 
 export type ThinkingRoute =
   | { kind: 'home' }
@@ -13,6 +17,7 @@ export type ThinkingRoute =
   | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
   | { kind: 'guide'; card: GuideCardKey | null }
+  | { kind: 'families'; family: ForkFamilyKey | null; band: ForkBandKey | null }
 
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
@@ -38,6 +43,9 @@ function literal(text: string) {
 /** A variation's page or one of its packages, below the Openings Puzzles page. */
 const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})(?:/(opening|middlegame))?$`)
 
+/** A family's page or one of its packages, below the Fork families page. */
+const FORK_FAMILY_PAGE = new RegExp(`^${literal(FORK_FAMILIES)}/([a-z]{1,10})(?:/([0-9]{4}-[0-9]{4}))?$`)
+
 /** The Thinking Practice route for a hash, or null when the hash is not one. A retired address reads as its replacement. */
 export function thinkingRoute(address: string): ThinkingRoute | null {
   const hash = trainingRedirect(address) ?? address
@@ -46,6 +54,13 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
   if (hash === THINKING_GUIDE) return { kind: 'guide', card: null }
+  if (hash === FORK_FAMILIES) return { kind: 'families', family: null, band: null }
+  const family = FORK_FAMILY_PAGE.exec(hash)
+  if (family !== null) {
+    if (!isForkFamilyKey(family[1])) return null
+    if (family[2] === undefined) return { kind: 'families', family: family[1], band: null }
+    return isForkBandKey(family[2]) ? { kind: 'families', family: family[1], band: family[2] } : null
+  }
   if (hash.startsWith(`${THINKING_GUIDE}/`)) {
     const card = guideCard(hash.slice(THINKING_GUIDE.length + 1))
     return card === null ? null : { kind: 'guide', card: card.key }

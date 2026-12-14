@@ -40,7 +40,7 @@ test('a retired Training address opens its replacement', async ({ page }) => {
 })
 
 test('the Dashboard loads without the code of the other pages', async ({ page }) => {
-  // Each page's code arrives the first time it opens (docs/dev/2026-12-14-code-splitting.md).
+  // Each page's code arrives the first time it opens, loaded with React.lazy.
   const scripts: string[] = []
   page.on('request', (request) => {
     if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname)

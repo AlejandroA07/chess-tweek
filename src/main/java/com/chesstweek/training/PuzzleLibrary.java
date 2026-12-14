@@ -27,7 +27,7 @@ public interface PuzzleLibrary {
 
     /**
      * The same seek within one exact Theme or opening classification. Selection weight follows the
-     * spacing of the category's members in ID order (see ADR-010).
+     * spacing of the category's members in ID order (see docs/adr/0010-one-current-observation-per-puzzle.md).
      */
     Optional<Puzzle> randomPuzzle(Category category);
 

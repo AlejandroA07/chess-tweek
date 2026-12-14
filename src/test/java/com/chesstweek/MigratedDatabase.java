@@ -15,7 +15,7 @@ import org.sqlite.SQLiteDataSource;
 
 /**
  * A test database that already holds every migration, so an application started on it skips
- * them (docs/dev/2026-12-14-faster-backend-tests.md). Flyway migrates one template per test JVM
+ * them. Flyway migrates one template per test JVM
  * with the application's SQLite settings; each test gets its own copy. Startup work beyond the
  * migrations still runs as on a first start, since the template holds only the migrations.
  * {@code MigratedDatabaseTest} proves a copy matches a database the application migrated itself.

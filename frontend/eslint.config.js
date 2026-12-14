@@ -1,4 +1,4 @@
-// Frontend lint rules (docs/planning/16-platform-upgrade-plan.md, Part 1.3).
+// Frontend lint rules (docs/specs/platform-upgrade.md, Part 1.3).
 // Every warning is fixed, never silenced: comments in the code cannot turn a rule off
 // (noInlineConfig), and `pnpm lint` fails on any warning (--max-warnings 0).
 import js from '@eslint/js'

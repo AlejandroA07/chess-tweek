@@ -1,6 +1,6 @@
 # Chess Tweek Training
 
-Chess Tweek organizes reusable chess material separately from the authored methods and sessions that use it. These terms keep course content, pattern practice, and future training modes interoperable.
+Chess Tweek organizes reusable chess material separately from the authored methods and sessions that use it. These terms keep pattern practice and the training modes interoperable.
 
 ## Language
 
@@ -13,7 +13,7 @@ An immutable chess position and validated solution line with provenance, rating,
 _Avoid_: Exercise, lesson position
 
 **Normal Puzzle**:
-A Puzzle imported from the canonical Lichess Puzzle Library and trained through Random, By Category, a Training Method, or the Normal Puzzles repetition dashboard.
+A Puzzle imported from the canonical Lichess Puzzle Library and trained through Random, By Category, ladders, families, Openings Puzzles, or the Normal Puzzles repetition dashboard.
 _Avoid_: Course puzzle, copied puzzle
 
 **Own Puzzle**:
@@ -48,16 +48,8 @@ _Avoid_: Ladder, rating package (the Pattern Ladder term)
 A training presentation that references one Puzzle and supplies context-specific instructions, hints, and explanation.
 _Avoid_: Puzzle copy
 
-**Practice Set**:
-A named, ordered collection of Exercises assembled for a teaching purpose.
-_Avoid_: Puzzle Library, Puzzle Collection, random list
-
-**Training Method**:
-Authored instruction that uses one or more Practice Sets but does not own or duplicate their referenced Puzzles.
-_Avoid_: Puzzle course
-
 **Practice Session**:
-An account-scoped run through a selected Practice Set, category, or Training List, with its own order and attempt progress.
+An account-scoped run through a selected category or Training List, with its own order and attempt progress.
 _Avoid_: Lesson, deck
 
 **Wrong Move**:

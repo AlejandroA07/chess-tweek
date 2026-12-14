@@ -6,7 +6,7 @@ import { TrainingRequestError } from './trainingRequestError'
 import { errorCode } from './responseErrorCode'
 
 /**
- * The Thinking Guide's kept lines (docs/planning/15-thinking-guide.md, Part 2): a line finished in
+ * The Thinking Guide's kept lines (docs/specs/thinking-guide.md, Part 2): a line finished in
  * one card and kept is where the next card starts. Every line is the whole game from the starting
  * position; the card's own moves start at {@code cardStartPly}.
  */

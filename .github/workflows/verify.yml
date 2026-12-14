@@ -1,11 +1,11 @@
 # Runs the repository verification gate (node scripts/verify.mjs) on macOS, and the parts of it
 # that already work on Windows (the frontend install, tests, lint, build, and browser tests) on Windows.
-# Plan: docs/planning/16-platform-upgrade-plan.md, Part 1.1. Phase 3 makes the whole gate run on
+# Plan: docs/specs/platform-upgrade.md, Part 1.1. Phase 3 makes the whole gate run on
 # Windows; then the Windows job runs node scripts/verify.mjs as well.
 # Both jobs must pass: a red check always means something broke.
 # Every run checks the change itself for whitespace errors. A pull request that changes only
-# Markdown files (no test or build reads one) runs only that; both jobs still report, as branch
-# protection requires.
+# Markdown files (no test or build reads one) runs only that and, on macOS, the docs check
+# (scripts/check-docs.mjs); both jobs still report, as branch protection requires.
 name: Verify
 
 on:
@@ -56,6 +56,11 @@ jobs:
       - name: Whitespace check of the change
         shell: bash
         run: git diff --check HEAD^1 HEAD
+
+      # The full gate runs the docs check itself; a Markdown-only change runs it here.
+      - name: Docs check
+        if: steps.scope.outputs.docs_only == 'true'
+        run: node scripts/check-docs.mjs
 
       - name: Set up pnpm
         if: steps.scope.outputs.docs_only != 'true'

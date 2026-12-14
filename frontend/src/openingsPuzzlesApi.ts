@@ -3,7 +3,7 @@ import { isCount as isWholeNumber, isFen, isOneOf, isRecord, isText, isUci } fro
 import { parseAttempt, PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 
 /**
- * The Openings Puzzles client (docs/planning/14-openings-puzzles.md): the London System and
+ * The Openings Puzzles client (docs/specs/openings-puzzles.md): the London System and
  * Caro-Kann Defense variations, each with an Opening and a Middlegame package of library Puzzles.
  * Requests go through the Puzzle client, so a lost session is reported the same way.
  */

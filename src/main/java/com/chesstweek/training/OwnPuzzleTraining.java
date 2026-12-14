@@ -16,7 +16,7 @@ import com.chesstweek.training.PuzzleTraining.TrainingList;
 /**
  * Account-scoped performance training over the owner's game-derived Own Puzzles. It applies the
  * same rules as {@link PuzzleTraining} to completely separate attempts, Training List state, and
- * sessions (docs/planning/07-performance-training-lists.md). A New Own Puzzle has never completed
+ * sessions (docs/specs/puzzle-training-lists.md). A New Own Puzzle has never completed
  * an attempt and is not discarded; Discard is allowed only before classification, and Restore
  * returns a discarded puzzle to New.
  */

@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PuzzleLibraryPersistenceTest {
 
-    /** The retired course's key; the Puzzle Library keeps its exercise references (docs/planning/15-thinking-guide.md, Part 4). */
+    /** The retired course's key; the Puzzle Library keeps its exercise references (docs/specs/thinking-guide.md, Part 4). */
     private static final String METHOD_KEY = "grandmaster-thinking-method";
 
     private static final String HEADER =

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Pattern families (Stage 9B, {@code docs/planning/17-pattern-families.md}): look-alike Puzzles back
+ * Pattern families (Stage 9B, {@code docs/specs/pattern-families.md}): look-alike Puzzles back
  * to back. A family is the quality-gated Puzzles of one motif whose solution has the same moves
  * before the pattern and the same pattern, wherever it stands on the board; its key is documented
  * on {@code training.internal.families.ForkFingerprints}. A package is a family within one

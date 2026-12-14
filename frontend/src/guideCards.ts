@@ -1,7 +1,7 @@
 import type { PlaythroughNode, PlaythroughTree } from './playthroughTree'
 
 /**
- * The Thinking Guide (docs/planning/15-thinking-guide.md): four cards played against Stockfish's
+ * The Thinking Guide (docs/specs/thinking-guide.md): four cards played against Stockfish's
  * best moves, each continuing from the games finished in the card before it.
  */
 export const THINKING_GUIDE = '#/training/thinking-guide'
@@ -10,7 +10,7 @@ export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculat
 
 /**
  * Part of a card's guiding text: a heading and its points. A card with one part has no heading;
- * card 3 keeps the old course's module names as its headings (docs/planning/15-thinking-guide.md, decision 14).
+ * card 3 keeps the old course's module names as its headings (docs/specs/thinking-guide.md, decision 14).
  */
 export type GuidancePart = { heading: string | null; points: string[] }
 
@@ -21,7 +21,7 @@ export type GuideCard = {
   detail: string
   /**
    * What to think about in this phase, shown left of the board: the old course's rules of thumb,
-   * from the research in docs/gm-igor-system.md, in original words.
+   * from the research into GM Igor Smirnov's public method, in original words.
    */
   guidance: GuidancePart[]
 }

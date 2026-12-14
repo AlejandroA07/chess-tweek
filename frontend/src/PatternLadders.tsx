@@ -3,10 +3,12 @@ import { queryKeys } from './queryKeys'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import { PuzzleThemeIcon } from './PuzzleThemeIcon'
 import { formatCount, useLoaded } from './puzzleViews'
+import type { LadderRoute } from './puzzleRoutes'
+
+export { ladderRoute, type LadderRoute } from './puzzleRoutes'
 import styles from './PuzzleTraining.module.css'
 import { THEME_SECTIONS, type ThemeEntry } from './puzzleThemes'
 import {
-  isPackageKey,
   jumpInLadder,
   loadLadder,
   loadLadderPatterns,
@@ -29,30 +31,8 @@ import {
 
 /** Pattern ladders (Stage 9): one pattern Theme climbed by fixed rating packages. */
 
-export type LadderRoute =
-  | { kind: 'ladders' }
-  | { kind: 'ladder'; pattern: string }
-  | { kind: 'ladder-play'; pattern: string; ratingPackage: RatingPackageKey }
-  | { kind: 'ladder-fast'; pattern: string }
-
 /** The Themes page sections whose themes are pattern ladders (owner decision, 2026-11-26). */
 const LADDER_SECTIONS = ['Motifs', 'Advanced', 'Mate themes']
-
-const PATTERN = '([A-Za-z0-9_-]{1,120})'
-
-/** The pattern-ladder route for a hash, or null when the hash is not one. */
-export function ladderRoute(hash: string): LadderRoute | null {
-  if (hash === '#/puzzles/ladders') return { kind: 'ladders' }
-  const ladder = new RegExp(`^#/puzzles/ladders/${PATTERN}$`).exec(hash)
-  if (ladder !== null) return { kind: 'ladder', pattern: ladder[1] }
-  const fast = new RegExp(`^#/puzzles/ladders/${PATTERN}/fast$`).exec(hash)
-  if (fast !== null) return { kind: 'ladder-fast', pattern: fast[1] }
-  const play = new RegExp(`^#/puzzles/ladders/${PATTERN}/([a-z0-9-]{1,20})$`).exec(hash)
-  if (play !== null && isPackageKey(play[2])) {
-    return { kind: 'ladder-play', pattern: play[1], ratingPackage: play[2] }
-  }
-  return null
-}
 
 export function PatternLadders({
   route,

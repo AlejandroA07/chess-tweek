@@ -1,30 +1,13 @@
 import { useEffect, useState } from 'react'
 import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from './DashboardCards'
-import { ExplorerRequestError, StudyRequestError, fetchNoteIndex, fetchSources, type NoteEntry } from './openingExplorer'
+import { ExplorerRequestError, StudyRequestError, fetchNoteIndex, fetchSources } from './openingExplorer'
 import { loadRepertoires, REPERTOIRES, RepertoireRequestError, type RepertoireList } from './repertoireApi'
 import type { ConnectionState } from './thinkingPracticeParts'
+import { EXPLORER, MY_OPENINGS, STUDIES } from './openingsRoutes'
 
-export const OPENINGS_HOME = '#/openings'
-export const EXPLORER = '#/openings/explore'
-export const MY_OPENINGS = '#/openings/mine'
-export const STUDIES = '#/openings/studies'
-
-/** The Openings sub-menu, in the dashboard's card order. */
-export const OPENINGS_SECTIONS: { label: string; href: string }[] = [
-  { label: 'Openings Dashboard', href: OPENINGS_HOME },
-  { label: 'Explorer', href: EXPLORER },
-  { label: 'My Openings', href: MY_OPENINGS },
-  { label: 'Studies', href: STUDIES },
-  { label: 'Repertoires', href: REPERTOIRES },
-]
-
-/** The Openings page of a hash that is not an explorer, study, or playthrough route, or null. */
-export function openingsPage(hash: string): 'home' | 'mine' | 'studies' | null {
-  if (hash === OPENINGS_HOME) return 'home'
-  if (hash === MY_OPENINGS) return 'mine'
-  if (hash === STUDIES) return 'studies'
-  return null
-}
+export { notesText } from './dashboardText'
+import { notesText } from './dashboardText'
+export { EXPLORER, MY_OPENINGS, OPENINGS_HOME, OPENINGS_SECTIONS, openingsPage, STUDIES } from './openingsRoutes'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -100,14 +83,6 @@ function sessionFailure(error: unknown): SessionFailure | null {
   return failure !== null && (failure.kind === 'not_connected' || failure.kind === 'session_unavailable')
     ? failure.kind
     : null
-}
-
-export function notesText(entries: readonly NoteEntry[]) {
-  if (entries.length === 0) return 'No notes yet'
-  const positions = entries.length === 1 ? '1 position with notes' : `${entries.length} positions with notes`
-  const openings = new Set(entries.flatMap((entry) => entry.opening === null ? [] : [entry.opening])).size
-  if (openings === 0) return positions
-  return `${positions} in ${openings === 1 ? '1 opening' : `${openings} openings`}`
 }
 
 export function studiesText(saved: number, limit: number) {

@@ -7,6 +7,9 @@ import { loadOverview } from './ownPuzzleApi'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import { HIDDEN_THEMES } from './puzzleThemes'
 import { formatCount, type LoadState } from './puzzleViews'
+import { completedText, countText } from './dashboardText'
+
+export { completedText } from './dashboardText'
 import { ACTIVE_LISTS, loadLadderPatterns, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
 import type { ConnectionState } from './thinkingPracticeParts'
 
@@ -146,15 +149,6 @@ function fromCategories(
 
 function total(counts: ListCount[]) {
   return counts.reduce((sum, count) => sum + count.puzzles, 0)
-}
-
-function countText(count: number, one: string, many: string) {
-  return count === 1 ? `1 ${one}` : `${formatCount(count)} ${many}`
-}
-
-/** Every completed puzzle sits in exactly one Training List, Mastered included. */
-export function completedText(completed: number) {
-  return completed === 0 ? 'No puzzles completed yet' : `${countText(completed, 'puzzle', 'puzzles')} completed`
 }
 
 export function repetitionText(active: number, mastered: number) {

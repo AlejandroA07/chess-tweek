@@ -3,18 +3,13 @@ import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import styles from './PuzzleTraining.module.css'
 import type { ActiveList } from './puzzles'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
+export { LIST_SLUGS } from './puzzleRoutes'
+export { formatCount } from './dashboardText'
+import { formatCount } from './dashboardText'
 
 /** Views shared by the normal-Puzzle and Own Puzzle screens. */
 
 export type LoadState = 'loading' | 'ready' | 'failed'
-
-/** The hash segment of each list a Practice Session covers. */
-export const LIST_SLUGS: Record<ActiveList, string> = {
-  hard_to_solve: 'hard-to-solve',
-  wrong_moves: 'wrong-moves',
-  worth_repeating: 'worth-repeating',
-  retiring: 'retiring',
-}
 
 /** What it takes to leave each active list, in the owner-approved rules' terms. */
 export const LIST_RULES: Record<ActiveList, string> = {
@@ -72,8 +67,4 @@ export function ListCard({
       {puzzles === 0 ? <p className={styles.muted}>{empty}</p> : <a className={styles.primaryLink} href={href}>{action}</a>}
     </section>
   )
-}
-
-export function formatCount(value: number) {
-  return value.toLocaleString('en-US')
 }

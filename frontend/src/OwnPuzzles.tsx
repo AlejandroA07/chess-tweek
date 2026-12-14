@@ -7,9 +7,6 @@ import styles from './OwnPuzzles.module.css'
 import {
   discardOwnPuzzle,
   groupText,
-  isGroupKey,
-  isNewOrder,
-  isSiteFilter,
   LABEL_TEXT,
   loadDiscarded,
   loadInList,
@@ -50,62 +47,14 @@ import {
   type SessionFailure,
 } from './PuzzlePlayer'
 import shared from './PuzzleTraining.module.css'
-import { ACTIVE_LISTS, LIST_LABELS, PuzzleRequestError, type ActiveList, type ListCount, type TrainingList } from './puzzles'
+import { ACTIVE_LISTS, LIST_LABELS, PuzzleRequestError, type ListCount, type TrainingList } from './puzzles'
 import { formatCount, LIST_RULES, LIST_SLUGS, ListCard, useLoaded } from './puzzleViews'
+import { LIST_SLUG_OR_MASTERED, type OwnRoute } from './puzzleRoutes'
 
-export type OwnRoute =
-  | { kind: 'own-dashboard' }
-  | { kind: 'own-new'; site: SiteFilter; order: NewOrder }
-  | { kind: 'own-discarded' }
-  | { kind: 'own-list'; list: TrainingList }
-  | { kind: 'own-solve'; site: SiteFilter; order: NewOrder; first: number | null }
-  | { kind: 'own-repetition' }
-  | { kind: 'own-session'; list: ActiveList }
-  | { kind: 'own-mastered' }
-  | { kind: 'own-mastered-practice'; group: GroupKind; key: string }
+export { ownPuzzleRoute, type OwnRoute } from './puzzleRoutes'
 
-const LIST_SLUG_OR_MASTERED: Record<TrainingList, string> = { ...LIST_SLUGS, mastered: 'mastered' }
 const ORDER_TEXT: Record<NewOrder, string> = { newest: 'Newest first', random: 'Random order' }
 const GROUP_KIND_TEXT: Record<GroupKind, string> = { opening: 'Opening', phase: 'Game phase', tactic: 'Tactic' }
-const MAX_PUZZLE_ID = Number.MAX_SAFE_INTEGER
-
-/** The Own Puzzles route for a `#/puzzles/own…` hash, or null when it is not one. */
-export function ownPuzzleRoute(hash: string): OwnRoute | null {
-  if (hash === '#/puzzles/own') return { kind: 'own-dashboard' }
-  if (hash === '#/puzzles/own/new') return { kind: 'own-new', site: 'all', order: 'newest' }
-  if (hash === '#/puzzles/own/discarded') return { kind: 'own-discarded' }
-  if (hash === '#/puzzles/own/repetition') return { kind: 'own-repetition' }
-  if (hash === '#/puzzles/own/repetition/mastered') return { kind: 'own-mastered' }
-  const newList = /^#\/puzzles\/own\/new\/([a-z]+)\/([a-z]+)$/.exec(hash)
-  if (newList !== null) {
-    return isSiteFilter(newList[1]) && isNewOrder(newList[2])
-      ? { kind: 'own-new', site: newList[1], order: newList[2] }
-      : null
-  }
-  const solve = /^#\/puzzles\/own\/solve\/([a-z]+)\/([a-z]+)(?:\/([1-9][0-9]{0,15}))?$/.exec(hash)
-  if (solve !== null) {
-    const first = solve[3] === undefined ? null : Number(solve[3])
-    if (!isSiteFilter(solve[1]) || !isNewOrder(solve[2]) || (first !== null && first > MAX_PUZZLE_ID)) return null
-    return { kind: 'own-solve', site: solve[1], order: solve[2], first }
-  }
-  const list = (Object.keys(LIST_SLUG_OR_MASTERED) as TrainingList[])
-    .find((candidate) => hash === `#/puzzles/own/lists/${LIST_SLUG_OR_MASTERED[candidate]}`)
-  if (list !== undefined) return { kind: 'own-list', list }
-  const session = ACTIVE_LISTS.find((candidate) => hash === `#/puzzles/own/repetition/${LIST_SLUGS[candidate]}`)
-  if (session !== undefined) return { kind: 'own-session', list: session }
-  const mastered = /^#\/puzzles\/own\/repetition\/mastered\/(opening|phase|tactic)\/([^/]{1,600})$/.exec(hash)
-  if (mastered !== null) {
-    const group = mastered[1] as GroupKind
-    let key: string
-    try {
-      key = decodeURIComponent(mastered[2])
-    } catch {
-      return null
-    }
-    return isGroupKey(group, key) ? { kind: 'own-mastered-practice', group, key } : null
-  }
-  return null
-}
 
 export function OwnPuzzles({
   route,

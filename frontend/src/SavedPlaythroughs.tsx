@@ -4,6 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
 import { SAVED_PLAYTHROUGHS } from './gameLists'
+import { savedPlaythroughHref } from './openingsRoutes'
+
+export { parseSavedPlaythroughRoute, savedPlaythroughHref } from './openingsRoutes'
 import { failureView } from './queryView'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
@@ -18,19 +21,6 @@ import {
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed'; failure: StudyFailure }
-
-/** The route of a saved playthrough, `#/openings/playthrough/{id}`. */
-export function savedPlaythroughHref(id: number) {
-  return `#/openings/playthrough/${id}`
-}
-
-/** The saved playthrough's id in `#/openings/playthrough/{id}`, or null for any other route. */
-export function parseSavedPlaythroughRoute(hash: string): number | null {
-  const match = /^#\/openings\/playthrough\/([1-9][0-9]{0,15})$/.exec(hash)
-  if (match === null) return null
-  const id = Number(match[1])
-  return Number.isSafeInteger(id) ? id : null
-}
 
 const LIST_QUERY = ['playthroughs', 'list'] as const
 

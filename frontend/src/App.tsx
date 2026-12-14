@@ -1,30 +1,38 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createQueryClient, storeResult } from './queryClient'
 import styles from './App.module.css'
-import { AdminAutomaticAnalysis } from './AdminAutomaticAnalysis'
-import { AdminChessCom } from './AdminChessCom'
-import { AdminEngine } from './AdminEngine'
-import { AdminGames } from './AdminGames'
-import { AdminPuzzleCorpus } from './AdminPuzzleCorpus'
 import { DashboardSummary } from './DashboardSummary'
-import { GameReview } from './GameReview'
 import { gameKey, parseGameKey } from './gameRef'
-import { GamesDashboard } from './GamesDashboard'
 import { MainDashboard } from './MainDashboard'
-import { GamesLibrary } from './GamesLibrary'
 import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from './gameLists'
-import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel } from './SavedPlaythroughs'
-import { PUZZLE_SECTIONS, PuzzleTraining, puzzleRoute } from './PuzzleTraining'
-import { OpeningStudy } from './OpeningStudy'
-import { OpeningNotes, Openings } from './Openings'
-import { OPENINGS_SECTIONS, OpeningsDashboard, openingsPage } from './OpeningsDashboard'
-import { StudySourcesPanel } from './OpeningStudySources'
+import { OPENINGS_SECTIONS, openingsPage, parseSavedPlaythroughRoute } from './openingsRoutes'
+import { PUZZLE_SECTIONS, puzzleRoute } from './puzzleRoutes'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
-import { Repertoires } from './Repertoires'
 import { parseRepertoireRoute, REPERTOIRES } from './repertoireApi'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, ThinkingPractice, thinkingRoute, trainingRedirect, type ThinkingRoute } from './ThinkingPractice'
+import { GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, thinkingRoute, trainingRedirect, type ThinkingRoute } from './trainingRoutes'
+
+// Every page but the Dashboard loads its code when it is first opened, so the first load carries
+// only the shell and the Dashboard. The route helpers above are small modules without screens.
+const AdminAutomaticAnalysis = lazy(() => import('./AdminAutomaticAnalysis').then((m) => ({ default: m.AdminAutomaticAnalysis })))
+const AdminChessCom = lazy(() => import('./AdminChessCom').then((m) => ({ default: m.AdminChessCom })))
+const AdminEngine = lazy(() => import('./AdminEngine').then((m) => ({ default: m.AdminEngine })))
+const AdminGames = lazy(() => import('./AdminGames').then((m) => ({ default: m.AdminGames })))
+const AdminPuzzleCorpus = lazy(() => import('./AdminPuzzleCorpus').then((m) => ({ default: m.AdminPuzzleCorpus })))
+const GameReview = lazy(() => import('./GameReview').then((m) => ({ default: m.GameReview })))
+const GamesDashboard = lazy(() => import('./GamesDashboard').then((m) => ({ default: m.GamesDashboard })))
+const GamesLibrary = lazy(() => import('./GamesLibrary').then((m) => ({ default: m.GamesLibrary })))
+const SavedPlaythroughPage = lazy(() => import('./SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughPage })))
+const SavedPlaythroughsPanel = lazy(() => import('./SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughsPanel })))
+const PuzzleTraining = lazy(() => import('./PuzzleTraining').then((m) => ({ default: m.PuzzleTraining })))
+const OpeningStudy = lazy(() => import('./OpeningStudy').then((m) => ({ default: m.OpeningStudy })))
+const OpeningNotes = lazy(() => import('./Openings').then((m) => ({ default: m.OpeningNotes })))
+const Openings = lazy(() => import('./Openings').then((m) => ({ default: m.Openings })))
+const OpeningsDashboard = lazy(() => import('./OpeningsDashboard').then((m) => ({ default: m.OpeningsDashboard })))
+const StudySourcesPanel = lazy(() => import('./OpeningStudySources').then((m) => ({ default: m.StudySourcesPanel })))
+const Repertoires = lazy(() => import('./Repertoires').then((m) => ({ default: m.Repertoires })))
+const ThinkingPractice = lazy(() => import('./ThinkingPractice').then((m) => ({ default: m.ThinkingPractice })))
 
 type IconName = 'dashboard' | 'training' | 'games' | 'reports' | 'puzzles' | 'openings' | 'admin'
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -464,6 +472,7 @@ function AppShell() {
                 <p>Lichess · Connected as <strong>{session.account.username}</strong></p>
               </section>
             )}
+            <Suspense fallback={<p className={styles.pageLoading} role="status">Opening the page…</p>}>
             {reviewGame !== null && session.kind === 'connected' ? (
               <GameReview
                 key={`${session.account.id}:${gameKey(reviewGame)}:${reviewGame.ply ?? ''}`}
@@ -573,6 +582,7 @@ function AppShell() {
                 <p>{route.emptyState.description}</p>
               </section>
             )}
+            </Suspense>
           </div>
         </main>
       </div>

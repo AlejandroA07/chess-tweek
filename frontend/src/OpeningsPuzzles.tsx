@@ -20,7 +20,8 @@ import {
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 
-export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
+export { OPENINGS_PUZZLES } from './trainingRoutes'
+import { OPENINGS_PUZZLES } from './trainingRoutes'
 const TRAINING_DASHBOARD = '#/training/thinking'
 
 const PHASE_LABELS: Record<OpeningsPuzzlePhase, string> = { opening: 'Opening', middlegame: 'Middlegame' }

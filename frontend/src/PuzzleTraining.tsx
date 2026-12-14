@@ -3,9 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { queryView } from './queryView'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { queryKeys } from './queryKeys'
+import type { PuzzleRoute } from './puzzleRoutes'
+
+export { PUZZLE_SECTIONS, puzzleRoute, type PuzzleRoute } from './puzzleRoutes'
 import { useMemo, useState } from 'react'
-import { OwnPuzzles, ownPuzzleRoute, type OwnRoute } from './OwnPuzzles'
-import { ladderRoute, PatternLadders, type LadderRoute } from './PatternLadders'
+import { OwnPuzzles, type OwnRoute } from './OwnPuzzles'
+import { PatternLadders } from './PatternLadders'
 import {
   PuzzlePlayer,
   reportSessionFailure,
@@ -38,7 +41,6 @@ import {
   startMasteredSession,
   startRandomPuzzle,
   submitPuzzleMove,
-  type ActiveList,
   type CategoryKind,
   type ListCount,
   type MasteredSummary,
@@ -49,62 +51,12 @@ import {
 
 type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 
-export type PuzzleRoute =
-  | { kind: 'dashboard' }
-  | { kind: 'themes' }
-  | { kind: 'openings' }
-  | { kind: 'my-openings' }
-  | { kind: 'random' }
-  | { kind: 'category'; category: CategoryKind; key: string }
-  | { kind: 'repetition' }
-  | { kind: 'mastered' }
-  | { kind: 'session'; list: ActiveList }
-  | { kind: 'mastered-practice'; category: CategoryKind; key: string }
-  | LadderRoute
-  | OwnRoute
-
 type PlayerRoute = Extract<PuzzleRoute, { kind: 'random' | 'category' | 'session' | 'mastered-practice' }>
 
 const KIND_LABELS: Record<CategoryKind, string> = {
   theme: 'Theme',
   'opening-family': 'Opening',
   'opening-variation': 'Opening variation',
-}
-
-/** The Puzzles sub-navigation; Planned entries are listed but not linked until they exist. */
-export const PUZZLE_SECTIONS: { label: string; href: string | null }[] = [
-  { label: 'Puzzles Dashboard', href: '#/puzzles' },
-  { label: 'Themes', href: '#/puzzles/themes' },
-  { label: 'Openings', href: '#/puzzles/openings' },
-  { label: 'Pattern ladders', href: '#/puzzles/ladders' },
-  { label: 'Own Puzzles', href: '#/puzzles/own' },
-  { label: 'Repetition: normal puzzles', href: '#/puzzles/repetition' },
-  { label: 'Repetition: own puzzles', href: '#/puzzles/own/repetition' },
-]
-
-/** The Puzzles route for a hash, or null when the hash is not a Puzzles route. */
-export function puzzleRoute(hash: string): PuzzleRoute | null {
-  if (hash === '#/puzzles/own' || hash.startsWith('#/puzzles/own/')) return ownPuzzleRoute(hash)
-  if (hash === '#/puzzles/ladders' || hash.startsWith('#/puzzles/ladders/')) return ladderRoute(hash)
-  if (hash === '#/puzzles') return { kind: 'dashboard' }
-  if (hash === '#/puzzles/themes') return { kind: 'themes' }
-  if (hash === '#/puzzles/openings') return { kind: 'openings' }
-  if (hash === '#/puzzles/openings/mine') return { kind: 'my-openings' }
-  if (hash === '#/puzzles/random') return { kind: 'random' }
-  if (hash === '#/puzzles/repetition') return { kind: 'repetition' }
-  if (hash === '#/puzzles/repetition/mastered') return { kind: 'mastered' }
-  const list = ACTIVE_LISTS.find((candidate) => hash === `#/puzzles/repetition/${LIST_SLUGS[candidate]}`)
-  if (list !== undefined) return { kind: 'session', list }
-  const mastered = /^#\/puzzles\/repetition\/mastered\/(theme|opening-family|opening-variation)\/([A-Za-z0-9_-]{1,120})$/
-    .exec(hash)
-  if (mastered !== null) {
-    return { kind: 'mastered-practice', category: mastered[1] as CategoryKind, key: mastered[2] }
-  }
-  const match = /^#\/puzzles\/category\/(theme|opening-family|opening-variation)\/([A-Za-z0-9_-]{1,120})$/
-    .exec(hash)
-  return match === null
-    ? null
-    : { kind: 'category', category: match[1] as CategoryKind, key: match[2] }
 }
 
 export function PuzzleTraining({

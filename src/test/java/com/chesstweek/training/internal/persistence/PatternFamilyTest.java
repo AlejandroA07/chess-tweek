@@ -12,6 +12,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.training.PatternFamilies;
 import com.chesstweek.training.PatternFamilies.Band;
 import com.chesstweek.training.PatternFamilies.NextOutcome;
@@ -281,7 +282,7 @@ class PatternFamilyTest {
     private ConfigurableApplicationContext start() {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + directory.resolve("runtime/chess-tweek.db"),
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("runtime/chess-tweek.db")),
                         "--logging.level.root=OFF");
     }
 }

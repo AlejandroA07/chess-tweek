@@ -9,7 +9,6 @@ vi.mock('./reviewData', async (original) => ({
   requestReview: vi.fn(),
 }))
 
-const PRACTICE = '/api/training/thinking-practice'
 const GAMES = '/api/training/guided-game/games'
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
@@ -511,8 +510,6 @@ function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown 
     requests.push(`${method} ${url} ${requestBody(init)}`.trim())
     const handled = handler(method, url, init?.body === undefined ? undefined : JSON.parse(requestBody(init)))
     if (handled !== undefined) return handled
-    if (url === PRACTICE) return json(catalog())
-    if (url === `${PRACTICE}/progress`) return json({ contentVersion: 1, positions: {} })
     if (method === 'GET' && url === '/api/training/guided-game/start-games') return json(startGames)
     if (method === 'GET' && url.startsWith('/api/explorer/lichess?')) {
       return json(explorer(decodeURIComponent(url.slice(url.indexOf('fen=') + 4).split('&')[0]).replace(/\+/g, ' ')))
@@ -643,28 +640,6 @@ function saved() {
     id: 4, title: 'Italian try', ownerSide: 'white', rating: 1700, opponent: { kind: 'stockfish', from: null, to: null },
     plies: 12, phase: 'owner_to_move',
     result: null, inaccuracies: 1, mistakes: 0, blunders: 0, retries: 1, savedAtMs: 1_765_000_000_000,
-  }
-}
-
-function catalog() {
-  return {
-    key: 'thinking-practice',
-    version: 1,
-    title: 'Thinking Practice',
-    attribution: 'Positions from Lichess, released under CC0.',
-    routine: [
-      { key: 'read', title: 'Read', cue: 'What changed?', questions: ['What changed after the move?'] },
-      { key: 'choose', title: 'Choose', cue: 'Which move, and why?', questions: ['Which useful move?'] },
-      { key: 'test', title: 'Test', cue: 'Their best reply?', questions: ['What is their best reply?'] },
-      { key: 'verify', title: 'Verify', cue: 'Is it safe?', questions: ['Is the square safe?'] },
-    ],
-    themes: [{ key: 'threat', title: 'Answer a threat', description: 'Deal with it first.' }],
-    positions: [{
-      key: 'threat-full-routine', theme: 'threat', stage: 'full_routine',
-      source: { kind: 'lichess-game', gameId: 'abcdEFGH', puzzleId: null, ply: 58 },
-      previousFen: 'r3k3/r7/8/8/8/8/8/3QK3 b - - 1 29', lastMove: 'a8a7', lastMoveSan: 'Ra7',
-      fen: 'r3k3/8/8/8/8/8/8/3QK3 w - - 2 30', orientation: 'white', givenSteps: {}, workedReference: null,
-    }],
   }
 }
 

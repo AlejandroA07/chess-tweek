@@ -7,11 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-import com.chesstweek.training.ThinkingPractice.Answer;
-import com.chesstweek.training.ThinkingPractice.HelpLevel;
-import com.chesstweek.training.ThinkingPractice.Response;
-import com.chesstweek.training.ThinkingPractice.Step;
-
 /**
  * Thinking Practice, Guided Game: an untimed game from the standard starting position or from a
  * position reached by earlier moves, such as one of the owner's own games, with the routine's
@@ -53,6 +48,29 @@ public interface GuidedGames {
     /** ...between players rated 1400 and 1999: the owner's level up to their first milestone. */
     Set<OpeningExplorer.RatingGroup> COMMON_REPLY_RATINGS = Set.of(
             OpeningExplorer.RatingGroup.R1400, OpeningExplorer.RatingGroup.R1600, OpeningExplorer.RatingGroup.R1800);
+    /** The longest routine answer kept for one step. */
+    int MAX_ANSWER_LENGTH = 1000;
+
+    /** The routine's four steps, answered before every owner move. */
+    enum Step {
+        READ,
+        CHOOSE,
+        TEST,
+        VERIFY
+    }
+
+    /** How much of the routine's prompting the owner used for a move, from most to least. */
+    enum HelpLevel {
+        FULL,
+        CUES,
+        NONE
+    }
+
+    /** One step's answer: free text, or an explicit Not sure (text then optional). */
+    record Answer(String text, boolean notSure) {}
+
+    /** The committed response; {@code move} is null exactly when {@code moveNotSure}. */
+    record Response(Map<Step, Answer> answers, String move, boolean moveNotSure) {}
 
     /**
      * Starts a game, deleting the account's unsaved games. {@code startFen} is a legal standard

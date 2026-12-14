@@ -32,7 +32,6 @@ import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.GuidedGames;
-import com.chesstweek.training.ThinkingPractice;
 
 import static com.chesstweek.composition.web.ThinkingRequests.lower;
 import static com.chesstweek.composition.web.TrainingRequests.created;
@@ -163,9 +162,9 @@ public final class GuidedGameController {
             @PathVariable("gameId") long gameId,
             @PathVariable("ply") int ply,
             @RequestBody(required = false) CommitRequest body) {
-        ThinkingPractice.HelpLevel helpLevel = body == null
-                ? null : ThinkingRequests.parse(ThinkingPractice.HelpLevel.class, body.helpLevel());
-        ThinkingPractice.Response response = body == null
+        GuidedGames.HelpLevel helpLevel = body == null
+                ? null : ThinkingRequests.parse(GuidedGames.HelpLevel.class, body.helpLevel());
+        GuidedGames.Response response = body == null
                 ? null : ThinkingRequests.response(body.answers(), body.move(), false);
         boolean valid = gameId > 0 && validPly(ply) && helpLevel != null && response != null;
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
@@ -331,8 +330,8 @@ public final class GuidedGameController {
     private static AttemptResponse attempt(GuidedGames.Attempt attempt) {
         GuidedGames.ReviewView view = attempt.review();
         Map<String, AnswerResponse> answers = new LinkedHashMap<>();
-        for (ThinkingPractice.Step step : ThinkingPractice.Step.values()) {
-            ThinkingPractice.Answer answer = attempt.answers().get(step);
+        for (GuidedGames.Step step : GuidedGames.Step.values()) {
+            GuidedGames.Answer answer = attempt.answers().get(step);
             if (answer != null) {
                 answers.put(lower(step), new AnswerResponse(answer.text(), answer.notSure()));
             }

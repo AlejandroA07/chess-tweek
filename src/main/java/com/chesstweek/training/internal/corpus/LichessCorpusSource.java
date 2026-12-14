@@ -71,6 +71,8 @@ class LichessCorpusSource {
     record Download(InputStream body, long offset) {}
 
     static final class SourceException extends Exception {
+        private static final long serialVersionUID = 1L;
+
         private final String code;
 
         SourceException(String code) {

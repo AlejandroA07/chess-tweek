@@ -671,6 +671,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     /** Stops the worker. A terminal stop fails the import; otherwise it pauses for resume. */
     private static final class Stop extends Exception {
+        private static final long serialVersionUID = 1L;
+
         private final String code;
         private final boolean terminal;
 

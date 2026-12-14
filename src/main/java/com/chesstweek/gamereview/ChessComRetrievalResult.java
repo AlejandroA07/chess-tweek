@@ -8,7 +8,7 @@ public record ChessComRetrievalResult(
         int updated,
         int unchanged,
         Long retryAfterSeconds,
-        /** A new-games retrieval stopped at its limit; running it again continues from there. */
+        // A new-games retrieval stopped at its limit; running it again continues from there.
         boolean moreAvailable) {
 
     public ChessComRetrievalResult(

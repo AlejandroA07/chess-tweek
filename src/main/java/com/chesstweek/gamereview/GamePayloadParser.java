@@ -326,6 +326,8 @@ final class GamePayloadParser {
     }
 
     static final class GamePayloadException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
 
         private GamePayloadException(Throwable cause) {
             super(cause);

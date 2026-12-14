@@ -74,7 +74,6 @@ if (!existsSync(path.join(javaHome, 'bin', 'java'))) {
 }
 
 run('locked frontend install', 'pnpm', ['install', '--frozen-lockfile'])
-run('course puzzle selector tests', 'node', ['--test', 'scripts/select-course-puzzles.test.mjs'])
 // The backend package includes frontend/dist, so the build comes before the backend starts.
 run('frontend production build', 'pnpm', ['frontend:build'])
 

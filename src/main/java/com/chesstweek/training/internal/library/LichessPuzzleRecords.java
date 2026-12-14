@@ -54,6 +54,8 @@ public final class LichessPuzzleRecords {
 
     /** A rejected source record. The reason is a stable, non-sensitive code shown in Admin. */
     public static final class RecordRejected extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
         private final String reason;
 
         RecordRejected(String reason, String message) {

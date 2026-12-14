@@ -2,6 +2,8 @@ package com.chesstweek.training.internal.studies;
 
 /** Why a study or Wikibooks request failed. Messages never contain an upstream body. */
 final class SourceClientException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
 
     enum Reason {
         NOT_FOUND,

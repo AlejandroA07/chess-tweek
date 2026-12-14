@@ -62,7 +62,6 @@ public final class TacticDetector {
 
     private TacticDetector() {}
 
-    /** The opponent's move into the judged position and the position it was played from. */
     /** The opponent's move into the judged position, from the position before it. */
     public record Previous(String fenBefore, String uci) {}
 

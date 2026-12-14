@@ -2,6 +2,8 @@ package com.chesstweek.training.internal.explorer;
 
 /** Why an explorer request failed. Messages never contain the token or upstream body. */
 public final class ExplorerClientException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
 
     public enum Reason {
         UNAUTHORIZED,

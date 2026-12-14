@@ -79,11 +79,8 @@ class DatabaseFoundationTest {
         var linkedDatabase = java.nio.file.Files.createSymbolicLink(
                 runtimeDirectory.resolve("chess-tweek.db"), externalFile);
 
-        assertThatThrownBy(() -> {
-            try (var ignored = start(linkedDatabase)) {
-                // Startup must fail before a context is returned.
-            }
-        }).hasRootCauseMessage("Database path must not be a symbolic link");
+        // Startup must fail before a context is returned; one that starts is closed again.
+        assertThatThrownBy(() -> start(linkedDatabase).close()).hasRootCauseMessage("Database path must not be a symbolic link");
     }
 
     @Test
@@ -94,20 +91,16 @@ class DatabaseFoundationTest {
                 temporaryDirectory.resolve("existing"));
         java.nio.file.Files.setPosixFilePermissions(existingDirectory, unsafePermissions);
 
-        assertThatThrownBy(() -> {
-            try (var ignored = start(existingDirectory.resolve("chess-tweek.db"))) {
-                // Startup must fail before a context is returned.
-            }
-        }).hasRootCauseMessage("Database directory must be owner-only");
+        // Startup must fail before a context is returned; one that starts is closed again.
+        assertThatThrownBy(() -> start(existingDirectory.resolve("chess-tweek.db")).close()).hasRootCauseMessage("Database directory must be owner-only");
 
         assertThat(java.nio.file.Files.getPosixFilePermissions(existingDirectory))
                 .containsExactlyInAnyOrderElementsOf(unsafePermissions);
     }
 
     private void startAndStop(Path databasePath) {
-        try (var ignored = start(databasePath)) {
-            // Closing the context simulates the application being stopped normally.
-        }
+        // Closing the context simulates the application being stopped normally.
+        start(databasePath).close();
     }
 
     private ConfigurableApplicationContext start(Path databasePath) {

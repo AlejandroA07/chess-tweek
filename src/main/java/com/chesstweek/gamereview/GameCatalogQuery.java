@@ -17,7 +17,7 @@ public record GameCatalogQuery(
         AnalysisState analysisState,
         Sort sort,
         GameRef.Source source,
-        /** Only the owner's favorite (starred) games. */
+        // Only the owner's favorite (starred) games.
         boolean favoritesOnly) {
 
     public GameCatalogQuery {

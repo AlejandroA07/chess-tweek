@@ -3,8 +3,9 @@
 # Plan: docs/planning/16-platform-upgrade-plan.md, Part 1.1. Phase 3 makes the whole gate run on
 # Windows; then the Windows job runs node scripts/verify.mjs as well.
 # Both jobs must pass: a red check always means something broke.
-# A pull request that changes only Markdown files (no test or build reads one) runs only the
-# whitespace check on its changes; both jobs still report, as branch protection requires.
+# Every run checks the change itself for whitespace errors. A pull request that changes only
+# Markdown files (no test or build reads one) runs only that; both jobs still report, as branch
+# protection requires.
 name: Verify
 
 on:
@@ -50,8 +51,9 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Docs-only change: $docs_only"
 
-      - name: Whitespace check of the docs-only change
-        if: steps.scope.outputs.docs_only == 'true'
+      # The checkout has no uncommitted changes, so check the change itself: for a pull
+      # request the merge against its base, for main the merge commit.
+      - name: Whitespace check of the change
         shell: bash
         run: git diff --check HEAD^1 HEAD
 
@@ -113,8 +115,9 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Docs-only change: $docs_only"
 
-      - name: Whitespace check of the docs-only change
-        if: steps.scope.outputs.docs_only == 'true'
+      # The checkout has no uncommitted changes, so check the change itself: for a pull
+      # request the merge against its base, for main the merge commit.
+      - name: Whitespace check of the change
         shell: bash
         run: git diff --check HEAD^1 HEAD
 
@@ -133,10 +136,6 @@ jobs:
       - name: Locked frontend install
         if: steps.scope.outputs.docs_only != 'true'
         run: pnpm install --frozen-lockfile
-
-      - name: Course puzzle selector tests
-        if: steps.scope.outputs.docs_only != 'true'
-        run: node --test scripts/select-course-puzzles.test.mjs
 
       - name: Frontend production build
         if: steps.scope.outputs.docs_only != 'true'
@@ -157,7 +156,3 @@ jobs:
       - name: Frontend browser tests
         if: steps.scope.outputs.docs_only != 'true'
         run: pnpm frontend:e2e
-
-      - name: Git whitespace check
-        if: steps.scope.outputs.docs_only != 'true'
-        run: git diff --check

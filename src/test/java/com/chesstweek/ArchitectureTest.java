@@ -6,18 +6,91 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.library.freeze.FreezingArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
 @AnalyzeClasses(packages = "com.chesstweek", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
+
+    // Target shape: layered business modules (ADR 0011, docs/specs/platform-upgrade.md).
+    private static final String MODULES = "com.chesstweek.[accounts|games|puzzles|openings|practice]";
+    private static final String LAYERS = "[api|web|application|domain|infrastructure]";
+
+    // Classes still in today's packages are listed in src/test/archunit-baseline and allowed; a new
+    // class there fails. An ordinary run never changes the baseline, and a listed class that has
+    // moved fails it too, so each module move shrinks the baseline in the same change with:
+    //   ./mvnw test -Dtest=ArchitectureTest -Darchunit.freeze.store.default.allowStoreUpdate=true
+    // The baseline and this rule's freeze are deleted when it is empty. The other rules below have
+    // no baseline: nothing breaks them today, so they hold strictly.
+    @ArchTest
+    static final ArchRule code_lives_in_the_target_modules = FreezingArchRule.freeze(classes()
+            .that().areTopLevelClasses()
+            .should().resideInAnyPackage(
+                    "com.chesstweek",
+                    "com.chesstweek.shared..",
+                    MODULES + "." + LAYERS + "..")
+            .as("Production code lives in the application root, shared, or a layer of a business module"));
+
+    @ArchTest
+    static final ArchRule module_layers_call_only_downward = layeredArchitecture()
+            .consideringOnlyDependenciesInLayers()
+            .withOptionalLayers(true)
+            .layer("Api").definedBy(MODULES + ".api..")
+            .layer("Web").definedBy(MODULES + ".web..")
+            .layer("Application").definedBy(MODULES + ".application..")
+            .layer("Domain").definedBy(MODULES + ".domain..")
+            .layer("Infrastructure").definedBy(MODULES + ".infrastructure..")
+            .whereLayer("Web").mayNotBeAccessedByAnyLayer()
+            .whereLayer("Application").mayOnlyBeAccessedByLayers("Web", "Infrastructure")
+            .whereLayer("Domain").mayOnlyBeAccessedByLayers("Application", "Infrastructure")
+            .whereLayer("Infrastructure").mayNotBeAccessedByAnyLayer();
+
+    @ArchTest
+    static final ArchRule domain_is_plain_java = noClasses()
+            .that().resideInAPackage(MODULES + ".domain..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "org.springframework..",
+                    "java.sql..",
+                    "javax.sql..",
+                    "java.net..",
+                    "com.zaxxer.hikari..")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule accounts_is_used_only_through_its_api = usedOnlyThroughItsApi("accounts");
+
+    @ArchTest
+    static final ArchRule games_is_used_only_through_its_api = usedOnlyThroughItsApi("games");
+
+    @ArchTest
+    static final ArchRule puzzles_is_used_only_through_its_api = usedOnlyThroughItsApi("puzzles");
+
+    @ArchTest
+    static final ArchRule openings_is_used_only_through_its_api = usedOnlyThroughItsApi("openings");
+
+    @ArchTest
+    static final ArchRule practice_is_used_only_through_its_api = usedOnlyThroughItsApi("practice");
+
+    @ArchTest
+    static final ArchRule business_modules_use_old_packages_only_through_their_public_classes = noClasses()
+            .that().resideInAPackage(MODULES + "..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "..identity.internal..",
+                    "..gamereview.internal..",
+                    "..training.internal..",
+                    "..composition..")
+            .allowEmptyShould(true);
+
+    // Today's packages, until each moves into a business module.
 
     @ArchTest
     static final ArchRule shared_does_not_depend_on_features_or_composition = noClasses()
             .that().resideInAPackage("..shared..")
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "..identity..", "..gamereview..", "..training..", "..composition..");
+                    "..identity..", "..gamereview..", "..training..", "..composition..", MODULES + "..");
 
     @ArchTest
     static final ArchRule identity_does_not_reach_other_modules = noClasses()
@@ -46,13 +119,16 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage(
                     "..identity.internal..", "..gamereview.internal..", "..training.internal..");
 
+    // Both shapes.
+
     @ArchTest
     static final ArchRule database_access_stays_in_owned_persistence_packages = noClasses()
             .that().resideOutsideOfPackages(
                     "..shared.database..",
                     "..identity.internal.persistence..",
                     "..gamereview.internal.persistence..",
-                    "..training.internal.persistence..")
+                    "..training.internal.persistence..",
+                    MODULES + ".infrastructure..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "java.sql..",
                     "javax.sql..",
@@ -71,7 +147,17 @@ class ArchitectureTest {
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Runtime");
 
     @ArchTest
-    static final ArchRule web_controllers_stay_in_composition = classes()
+    static final ArchRule web_controllers_stay_in_web_packages = classes()
             .that().areAnnotatedWith(RestController.class)
-            .should().resideInAPackage("..composition.web..");
+            .should().resideInAnyPackage("..composition.web..", MODULES + ".web..");
+
+    private static ArchRule usedOnlyThroughItsApi(String module) {
+        String root = "com.chesstweek." + module;
+        return noClasses()
+                .that().resideOutsideOfPackage(root + "..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        root + ".[web|application|domain|infrastructure]..")
+                .because("other code uses a business module only through its api package (ADR 0011)")
+                .allowEmptyShould(true);
+    }
 }

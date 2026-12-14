@@ -1,6 +1,6 @@
 # Pattern families: look-alike puzzles back to back
 
-Status: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example families on Lichess, the owner chose decisions 1 and 2 and took the recommendations that became decisions 3 to 6. Scheduled as Stage 9B in `03-delivery-plan.md`; not yet built.
+Status: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example families on Lichess, the owner chose decisions 1 and 2 and took the recommendations that became decisions 3 to 6. Scheduled as Stage 9B in `03-delivery-plan.md`. Part 1, the backend, is on `feature/fork-families` (`docs/dev/2026-12-14-fork-families-backend.md`).
 
 ## What the owner asked for
 
@@ -24,7 +24,7 @@ Pattern ladders (Stage 9) do not do this. A ladder holds every puzzle of one Lic
 3. **Smallest package (2026-12-14):** a package with fewer than 10 puzzles is not shown.
 4. **Motifs (2026-12-14):** Fork first. Then Pin, Skewer, and Discovered attack, each with its own fingerprint rules, which name the pieces involved in the same way. Themes without clear piece roles, such as Deflection or Quiet move, are not planned.
 5. **Order inside a package (2026-12-14):** fewest pieces on the board first, then the shorter solution, then the lower rating.
-6. **Wider fork rules (2026-12-14):** the rules that find the fork are widened in the first part, so that fewer fork-tagged puzzles are left without a family (see "Findings").
+6. **Wider fork rules (2026-12-14):** the rules that find the fork are widened in the first part, so that fewer fork-tagged puzzles are left without a family (see "Findings"). As built in Part 1, a fork also counts when the forking piece is taken and the recapture on its square wins more, when the fork gives check and the solution ends in mate (a family of its own), and when the solution ends on the fork. Measured over all Fork puzzles, the share without a family fell from 23.5% to 7.8%.
 
 ## Carried over from pattern ladders
 

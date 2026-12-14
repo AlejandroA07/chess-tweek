@@ -1,0 +1,288 @@
+package com.chesstweek.training.internal.persistence;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
+import com.chesstweek.training.PatternFamilies;
+import com.chesstweek.training.PatternFamilies.Band;
+import com.chesstweek.training.PatternFamilies.NextOutcome;
+import com.chesstweek.training.PuzzleTraining;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Fork families (Stage 9B) over real fork positions inserted per test: the families and their
+ * shown packages, the order inside a package, resume and restart, the Mastered skip, and the
+ * fingerprints filled by every import and, when missing, at startup.
+ */
+class PatternFamilyTest {
+
+    private static final String OWNER = "owner-id";
+    private static final String OTHER = "other-id";
+
+    /** 4p7AO, 14 pieces: 1.Ne7+ forks king and bishop; family n-kb. */
+    private static final String KNIGHT_14 = "2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30";
+    /** The same without the a2 pawn: 13 pieces. */
+    private static final String KNIGHT_13 = "2N3k1/p5pp/1p3p2/4pb2/8/8/1P4PP/6K1 w - - 0 30";
+    /** The same without the a2 and a7 pawns: 12 pieces. */
+    private static final String KNIGHT_12 = "2N3k1/6pp/1p3p2/4pb2/8/8/1P4PP/6K1 w - - 0 30";
+    private static final List<String> KNIGHT_SOLUTION = List.of("c8e7", "g8f7", "e7f5");
+    /** 4p7AO for Black on a turned board: the same family. */
+    private static final String KNIGHT_MIRRORED = "6k1/pp4pp/8/8/4PB2/1P3P2/P5PP/2n3K1 b - - 0 30";
+    private static final List<String> KNIGHT_MIRRORED_SOLUTION = List.of("c1e2", "g1f2", "e2f4");
+    /** aIyXQ: 1.Ra7+ Kf6 2.Nh5+ forks king and rook; family rc.k_n-kr. */
+    private static final String ROOK_CHECK = "8/4k1r1/8/8/2r2N2/6PK/R7/8 w - - 3 52";
+    private static final List<String> ROOK_CHECK_SOLUTION = List.of("a2a7", "e7f6", "f4h5", "f6g6", "h5g7");
+    /** lDWH9: no fork. */
+    private static final String NO_FORK = "5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27";
+    private static final List<String> NO_FORK_SOLUTION = List.of("b2g7", "g8g7", "g2f3");
+
+    @TempDir
+    Path directory;
+
+    @Test
+    void familiesShowOnlyPackagesOfAtLeastTenQualityPuzzles() {
+        try (var application = start()) {
+            fixture(application);
+            PatternFamilies families = families(application);
+
+            PatternFamilies.FamilyList fork = ready(families);
+            assertThat(fork.families()).containsExactly(
+                    new PatternFamilies.FamilySummary("n-kb", 11,
+                            List.of(new PatternFamilies.BandSize(Band.FROM_1500, 11))),
+                    new PatternFamilies.FamilySummary("rc.k_n-kr", 10,
+                            List.of(new PatternFamilies.BandSize(Band.FROM_1900, 10))));
+
+            PatternFamilies.Family knight = families.family(OWNER, "fork", "n-kb").orElseThrow();
+            assertThat(knight.packages()).containsExactly(
+                    new PatternFamilies.PackageEntry(Band.FROM_1500, 11, null));
+
+            assertThat(families.families("pin")).isEmpty();
+            assertThat(families.family(OWNER, "fork", "q-kr")).isEmpty();
+            assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
+        }
+    }
+
+    @Test
+    void aPackageStartsWithTheFewestPiecesAndResumesWhereTheOwnerStopped() {
+        try (var application = start()) {
+            Fixture fixture = fixture(application);
+            PatternFamilies families = families(application);
+            ready(families);
+
+            List<Long> served = new ArrayList<>();
+            PatternFamilies.Next first = families.next(OWNER, "fork", "n-kb", Band.FROM_1500);
+            assertThat(first.outcome()).isEqualTo(NextOutcome.STARTED);
+            assertThat(first.progress()).isEqualTo(new PatternFamilies.Progress(1, 1650));
+            served.add(first.attempt().puzzleId());
+            for (int count = 2; count <= 11; count++) {
+                PatternFamilies.Next next = families.next(OWNER, "fork", "n-kb", Band.FROM_1500);
+                assertThat(next.progress().presented()).isEqualTo(count);
+                served.add(next.attempt().puzzleId());
+            }
+            assertThat(served).containsExactlyElementsOf(fixture.knightOrder());
+            assertThat(families.next(OWNER, "fork", "n-kb", Band.FROM_1500).outcome())
+                    .isEqualTo(NextOutcome.COMPLETE);
+            assertThat(families.family(OWNER, "fork", "n-kb").orElseThrow().packages().getFirst().progress())
+                    .isEqualTo(new PatternFamilies.Progress(11, 1570));
+
+            // Another account keeps its own place.
+            assertThat(families.next(OTHER, "fork", "n-kb", Band.FROM_1500).attempt().puzzleId())
+                    .isEqualTo(fixture.knightOrder().getFirst());
+
+            assertThat(families.restart(OWNER, "fork", "n-kb", Band.FROM_1500)).isTrue();
+            assertThat(families.family(OWNER, "fork", "n-kb").orElseThrow().packages().getFirst().progress())
+                    .isNull();
+            assertThat(families.next(OWNER, "fork", "n-kb", Band.FROM_1500).attempt().puzzleId())
+                    .isEqualTo(fixture.knightOrder().getFirst());
+
+            // A hidden package and an unknown family serve nothing.
+            assertThat(families.next(OWNER, "fork", "rc.k_n-kr", Band.FROM_1500).outcome())
+                    .isEqualTo(NextOutcome.NOT_FOUND);
+            assertThat(families.next(OWNER, "fork", "q-kr", Band.FROM_1500).outcome())
+                    .isEqualTo(NextOutcome.NOT_FOUND);
+            assertThat(families.restart(OWNER, "pin", "n-kb", Band.FROM_1500)).isFalse();
+        }
+    }
+
+    @Test
+    void masteredPuzzlesAreSkippedAndAttemptsAreOrdinaryPuzzleAttempts() {
+        try (var application = start()) {
+            Fixture fixture = fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            jdbc.update("""
+                    INSERT INTO training_puzzle_performance (
+                        account_id, puzzle_id, list, successes, strikes, classified_at_ms, updated_at_ms
+                    ) VALUES (?, ?, 'mastered', 0, 0, 0, 0)
+                    """, OWNER, fixture.knightOrder().getFirst());
+            PatternFamilies families = families(application);
+            ready(families);
+
+            PatternFamilies.Next next = families.next(OWNER, "fork", "n-kb", Band.FROM_1500);
+            assertThat(next.attempt().puzzleId()).isEqualTo(fixture.knightOrder().get(1));
+            // The place counts the skipped Puzzle.
+            assertThat(next.progress().presented()).isEqualTo(2);
+
+            // Solving it updates the same Training List state as any other Puzzle.
+            PuzzleTraining training = application.getBean(PuzzleTraining.class);
+            PuzzleTraining.MoveResult result = null;
+            for (int index = 0; index < KNIGHT_SOLUTION.size(); index += 2) {
+                result = training.move(OWNER, next.attempt().attemptId(), KNIGHT_SOLUTION.get(index));
+            }
+            assertThat(result.outcome()).isEqualTo(PuzzleTraining.MoveOutcome.SOLVED);
+            assertThat(training.performance(OWNER, next.attempt().puzzleId())).contains(
+                    new PuzzleTraining.Performance(PuzzleTraining.TrainingList.RETIRING, 0, 0));
+        }
+    }
+
+    @Test
+    void fingerprintsMissingOrFromOlderRulesAreFilledOnTheNextStart() {
+        Path database = directory.resolve("runtime/chess-tweek.db");
+        try (var application = start()) {
+            fixture(application);
+            ready(families(application));
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            jdbc.update("DELETE FROM training_puzzle_family_package");
+            jdbc.update("DELETE FROM training_puzzle_family_member");
+            jdbc.update("DELETE FROM training_puzzle_family_fingerprint WHERE family_key = 'rc.k_n-kr'");
+            jdbc.update("UPDATE training_puzzle_family_fingerprint SET rules_version = 0, family_key = 'q-kr'");
+        }
+        assertThat(database).exists();
+        try (var application = start()) {
+            PatternFamilies.FamilyList fork = ready(families(application));
+            assertThat(fork.families()).extracting(PatternFamilies.FamilySummary::key)
+                    .containsExactly("n-kb", "rc.k_n-kr");
+        }
+    }
+
+    @Test
+    void aSnapshotImportAddsItsForkPuzzles() throws Exception {
+        // 4p7AO as Lichess publishes it: the opponent's setup move b1f5 comes first.
+        Path imports = java.nio.file.Files.createDirectory(directory.resolve("imports"));
+        StringBuilder csv = new StringBuilder(
+                "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags,DailyDate\n");
+        for (int index = 0; index < 12; index++) {
+            csv.append("F%04d,2N3k1/p5pp/1p3p2/4pP2/8/8/PP4PP/1b4K1 b - - 3 29,b1f5 c8e7 g8f7 e7f5,1600,70,95,500,fork short,https://lichess.org/game%04d,,%n"
+                    .formatted(index, index));
+        }
+        java.nio.file.Files.writeString(imports.resolve("lichess.csv"), csv);
+
+        try (var application = start()) {
+            ready(families(application));
+            application.getBean(com.chesstweek.training.PuzzleLibrary.class).importSnapshot(
+                    new com.chesstweek.training.PuzzleLibrary.ImportRequest(imports, "lichess.csv",
+                            java.time.LocalDate.of(2026, 12, 1), null, 1500, 2300, 20));
+
+            assertThat(ready(families(application)).families()).contains(
+                    new PatternFamilies.FamilySummary("n-kb", 12,
+                            List.of(new PatternFamilies.BandSize(Band.FROM_1500, 12))));
+        }
+    }
+
+    /** The fork families; every fill has finished by the time the application or an import returns. */
+    private static PatternFamilies.FamilyList ready(PatternFamilies families) {
+        return families.families("fork").orElseThrow();
+    }
+
+    /** The n-kb 1500-1699 Puzzles in the order the package serves them. */
+    private record Fixture(List<Long> knightOrder) {}
+
+    /**
+     * Replaces the fork ladder with inserted Puzzles. n-kb at 1500-1699: one 12-piece Puzzle
+     * (1650), two 13-piece (1550 and 1600), and eight 14-piece (1500 to 1570, two of them
+     * mirrored), plus one below the popularity gate; n-kb at 1700-1899: three (hidden). rc.k_n-kr:
+     * ten at 1950, one at 1400 and one at 2300 (outside every band). One fork-tagged Puzzle without
+     * a fork at 1600.
+     */
+    private static Fixture fixture(ConfigurableApplicationContext application) {
+        JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+        jdbc.update("DELETE FROM training_puzzle_category_member");
+        Inserter insert = new Inserter(jdbc);
+        List<Long> order = new ArrayList<>();
+        order.add(insert.puzzle(KNIGHT_12, KNIGHT_SOLUTION, 1650, 90));
+        order.add(insert.puzzle(KNIGHT_13, KNIGHT_SOLUTION, 1550, 90));
+        order.add(insert.puzzle(KNIGHT_13, KNIGHT_SOLUTION, 1600, 90));
+        order.add(insert.puzzle(KNIGHT_14, KNIGHT_SOLUTION, 1500, 90));
+        for (int rating = 1510; rating <= 1570; rating += 10) {
+            order.add(rating == 1520 || rating == 1550
+                    ? insert.puzzle(KNIGHT_MIRRORED, KNIGHT_MIRRORED_SOLUTION, rating, 90)
+                    : insert.puzzle(KNIGHT_14, KNIGHT_SOLUTION, rating, 90));
+        }
+        insert.puzzle(KNIGHT_14, KNIGHT_SOLUTION, 1580, 50);
+        for (int index = 0; index < 3; index++) {
+            insert.puzzle(KNIGHT_14, KNIGHT_SOLUTION, 1750, 90);
+        }
+        for (int index = 0; index < 10; index++) {
+            insert.puzzle(ROOK_CHECK, ROOK_CHECK_SOLUTION, 1950, 90);
+        }
+        insert.puzzle(ROOK_CHECK, ROOK_CHECK_SOLUTION, 1400, 90);
+        insert.puzzle(ROOK_CHECK, ROOK_CHECK_SOLUTION, 2300, 90);
+        insert.puzzle(NO_FORK, NO_FORK_SOLUTION, 1600, 90);
+        application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+        return new Fixture(List.copyOf(order));
+    }
+
+    /** Inserts current, fork-tagged Puzzles with distinct external IDs. */
+    private static final class Inserter {
+
+        private final JdbcTemplate jdbc;
+        private int next = 1;
+
+        Inserter(JdbcTemplate jdbc) {
+            this.jdbc = jdbc;
+        }
+
+        long puzzle(String fen, List<String> solution, int rating, int popularity) {
+            String externalId = "family" + next++;
+            jdbc.update("""
+                    INSERT INTO training_puzzle (
+                        provider, external_id, source_fen, source_moves_uci, setup_move_uci,
+                        position_fen, solution_uci, game_url, license, created_at_ms
+                    ) VALUES ('lichess-puzzle-database', ?, ?, ?, 'a1a2', ?, ?, ?, 'CC0-1.0', 0)
+                    """, externalId, fen, "a1a2 " + String.join(" ", solution), fen,
+                    String.join(" ", solution), "https://lichess.org/training/" + externalId);
+            long id = jdbc.queryForObject("SELECT last_insert_rowid()", Long.class);
+            jdbc.update("""
+                    INSERT INTO training_puzzle_current (
+                        puzzle_id, rating, rating_deviation, popularity, play_count,
+                        source_themes, source_opening_tags
+                    ) VALUES (?, ?, 80, ?, 500, 'fork', '')
+                    """, id, rating, popularity);
+            // Like every library Puzzle, it was observed in a snapshot: the built-in one.
+            jdbc.update("""
+                    INSERT INTO training_puzzle_observation (
+                        puzzle_id, snapshot_id, rating, rating_deviation, popularity, play_count,
+                        source_themes, source_opening_tags
+                    ) SELECT ?, id, ?, 80, ?, 500, 'fork', '' FROM training_puzzle_snapshot
+                    ORDER BY id LIMIT 1
+                    """, id, rating, popularity);
+            jdbc.update("""
+                    INSERT INTO training_puzzle_category_member (category_id, puzzle_id)
+                    SELECT id, ? FROM training_puzzle_category
+                    WHERE kind = 'theme' AND classification_key = 'fork'
+                    """, id);
+            return id;
+        }
+    }
+
+    private static PatternFamilies families(ConfigurableApplicationContext application) {
+        return application.getBean(PatternFamilies.class);
+    }
+
+    private ConfigurableApplicationContext start() {
+        return new SpringApplicationBuilder(ChessTweekApplication.class)
+                .web(WebApplicationType.NONE)
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("runtime/chess-tweek.db")),
+                        "--logging.level.root=OFF");
+    }
+}

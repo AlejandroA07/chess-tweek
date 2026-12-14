@@ -1,0 +1,86 @@
+package com.chesstweek.training;
+
+import java.nio.file.Path;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * V43 adds the pattern-family tables to an existing library. They start empty: fingerprints need
+ * the chess rules, so the application fills them in the background after starting.
+ */
+class PatternFamilyMigrationTest {
+
+    private static final String FEN = "2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30";
+
+    @Test
+    void addsEmptyFamilyTablesThatRefuseRowsOutsideTheRules(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "42");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("""
+                INSERT INTO training_puzzle (
+                    provider, external_id, source_fen, source_moves_uci, setup_move_uci,
+                    position_fen, solution_uci, game_url, license, created_at_ms
+                ) VALUES ('lichess-puzzle-database', '4p7AO', ?, 'b1f5 c8e7 g8f7 e7f5', 'b1f5',
+                          ?, 'c8e7 g8f7 e7f5', 'https://lichess.org/game4p7AO', 'CC0-1.0', 0)
+                """, FEN, FEN);
+
+        migrate(dataSource, null);
+
+        for (String table : new String[] {
+                "training_puzzle_family_fingerprint", "training_puzzle_family_member",
+                "training_puzzle_family_package", "training_puzzle_family_progress"}) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class)).isZero();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle", Integer.class)).isEqualTo(1);
+
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_fingerprint (motif, puzzle_id, rules_version, family_key, pieces, plies)
+                VALUES ('fork', 1, 1, 'n-kb', 14, 3), ('fork', 2, 1, NULL, 20, 5)
+                """);
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
+                VALUES ('fork', 'n-kb', 1500, 10)
+                """);
+        // Only Fork has families, only the four bands exist, and no package holds fewer than 10.
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO training_puzzle_family_fingerprint (motif, puzzle_id, rules_version, family_key, pieces, plies)
+                VALUES ('pin', 3, 1, 'b-qr', 14, 3)
+                """)).isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
+                VALUES ('fork', 'n-kb', 1600, 12)
+                """)).isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
+                VALUES ('fork', 'n-kq', 1700, 9)
+                """)).isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+    }
+
+    private static SQLiteDataSource dataSource(Path directory) {
+        var config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        var dataSource = new SQLiteDataSource(config);
+        dataSource.setUrl("jdbc:sqlite:" + directory.resolve("migration.db"));
+        return dataSource;
+    }
+
+    private static void migrate(SQLiteDataSource dataSource, String target) {
+        var configuration = Flyway.configure()
+                .dataSource(dataSource)
+                .locations("classpath:db/migration");
+        if (target != null) {
+            configuration.target(target);
+        }
+        configuration.load().migrate();
+    }
+}

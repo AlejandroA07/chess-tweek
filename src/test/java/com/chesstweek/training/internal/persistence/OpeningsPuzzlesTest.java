@@ -14,6 +14,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.training.OpeningsPuzzles;
 import com.chesstweek.training.OpeningsPuzzles.NextOutcome;
 import com.chesstweek.training.VariationPuzzles.Phase;
@@ -323,7 +324,7 @@ class OpeningsPuzzlesTest {
     private ConfigurableApplicationContext start() {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + directory.resolve("runtime/chess-tweek.db"),
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("runtime/chess-tweek.db")),
                         "--logging.level.root=OFF");
     }
 }

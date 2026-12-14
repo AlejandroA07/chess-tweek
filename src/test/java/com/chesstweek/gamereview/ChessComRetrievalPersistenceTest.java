@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.gamereview.internal.persistence.GameLookup;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,7 +80,7 @@ class ChessComRetrievalPersistenceTest {
     private ConfigurableApplicationContext start(Path databasePath) {
         return new SpringApplicationBuilder(ChessTweekApplication.class, FakeChessComConfiguration.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + databasePath, "--logging.level.root=OFF");
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(databasePath), "--logging.level.root=OFF");
     }
 
     @TestConfiguration(proxyBeanMethods = false)

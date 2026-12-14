@@ -15,6 +15,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.training.GuidedGames.AttemptState;
 import com.chesstweek.training.GuidedGames.Ending;
 import com.chesstweek.training.GuidedGames.Game;
@@ -520,6 +521,6 @@ class GuidedGamePersistenceTest {
     private static ConfigurableApplicationContext start(Path database) {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + database, "--logging.level.root=OFF");
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(database), "--logging.level.root=OFF");
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.gamereview.internal.persistence.AutomaticAnalysisQueue;
 import com.chesstweek.gamereview.internal.persistence.EngineProfileStore;
 import com.chesstweek.gamereview.internal.persistence.GameCatalogStore;
@@ -133,6 +134,6 @@ class AutomaticAnalysisQueuePersistenceTest {
     private static ConfigurableApplicationContext start(Path database) {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + database, "--logging.level.root=OFF");
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(database), "--logging.level.root=OFF");
     }
 }

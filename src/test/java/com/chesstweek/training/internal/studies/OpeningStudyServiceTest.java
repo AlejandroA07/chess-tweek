@@ -13,6 +13,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningStudies;
 import com.chesstweek.training.OpeningStudies.AddResult;
@@ -145,6 +146,6 @@ class OpeningStudyServiceTest {
     private static ConfigurableApplicationContext start(Path directory) {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + directory.resolve("chess-tweek.db"), "--logging.level.root=OFF");
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("chess-tweek.db")), "--logging.level.root=OFF");
     }
 }

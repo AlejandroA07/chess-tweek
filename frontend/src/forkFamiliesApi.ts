@@ -2,7 +2,7 @@ import { isCount as isWholeNumber, isOneOf, isRecord } from './jsonChecks'
 import { parseAttempt, PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 
 /**
- * The Fork families client (docs/planning/17-pattern-families.md, Stage 9B): one family per forking
+ * The Fork families client (docs/specs/pattern-families.md, Stage 9B): one family per forking
  * piece, each with a package per rating band. Requests go through the Puzzle client, so a lost
  * session and a finished package (`ladder_complete`) are reported the same way.
  */

@@ -17,7 +17,7 @@ import static com.chesstweek.training.PuzzleTraining.TrainingList.WRONG_MOVES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The decision table in docs/planning/07-performance-training-lists.md. */
+/** The decision table in docs/specs/puzzle-training-lists.md. */
 class PerformanceRulesTest {
 
     private static final long LIMIT = 30_000;

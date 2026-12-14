@@ -73,6 +73,7 @@ if (!existsSync(path.join(javaHome, 'bin', 'java'))) {
   fail(`Java 25 was not found at ${javaHome}`)
 }
 
+run('docs check', process.execPath, ['scripts/check-docs.mjs'])
 run('locked frontend install', 'pnpm', ['install', '--frozen-lockfile'])
 // The backend package includes frontend/dist, so the build comes before the backend starts.
 run('frontend production build', 'pnpm', ['frontend:build'])

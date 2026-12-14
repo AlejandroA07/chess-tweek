@@ -8,7 +8,7 @@ import { isVariationKey, type OpeningsPuzzlePhase } from './openingsPuzzlesApi'
 /** The Openings Puzzles page, which replaced Puzzle Loop. */
 export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
 
-/** The Fork families page: one family per forking piece (docs/planning/17-pattern-families.md). */
+/** The Fork families page: one family per forking piece (docs/specs/pattern-families.md). */
 export const FORK_FAMILIES = '#/training/fork-families'
 
 export type ThinkingRoute =
@@ -22,9 +22,9 @@ export type ThinkingRoute =
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
 export { THINKING_GUIDE }
-/** Puzzle Loop's old address; Openings Puzzles replaced it (docs/planning/14-openings-puzzles.md). */
+/** Puzzle Loop's old address; Openings Puzzles replaced it (docs/specs/openings-puzzles.md). */
 export const PUZZLE_LOOP = '#/training/thinking/loop'
-/** The Grandmaster Thinking Method's old address; the Thinking Guide replaced it (docs/planning/15-thinking-guide.md). */
+/** The Grandmaster Thinking Method's old address; the Thinking Guide replaced it (docs/specs/thinking-guide.md). */
 export const OLD_COURSE = '#/training'
 const OLD_LESSON = /^#\/training\/lessons\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 

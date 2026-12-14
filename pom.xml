@@ -83,7 +83,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <!-- Every javac warning fails the build, like the frontend lint: fix the code, never turn
-             a warning off (docs/dev/2026-12-14-gate-cleanup.md). -->
+             a warning off. -->
         <configuration>
           <showWarnings>true</showWarnings>
           <failOnWarning>true</failOnWarning>
@@ -97,7 +97,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <!-- Two test JVMs at once: as fast as more on a 10-core Mac, and CI's 3-core macOS
-               runner also runs the frontend checks (docs/dev/2026-12-14-faster-backend-tests.md). -->
+               runner also runs the frontend checks. -->
           <forkCount>2</forkCount>
           <reuseForks>true</reuseForks>
           <argLine>--enable-native-access=ALL-UNNAMED</argLine>

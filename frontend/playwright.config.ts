@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Browser tests of the built interface (docs/dev/2026-12-14-playwright.md). They run the
+// Browser tests of the built interface. They run the
 // production build with `vite preview` and answer every /api request inside the test, so they
 // need no backend, no Lichess account, and no network, on Mac and Windows alike.
 // Run `pnpm frontend:build` first; `node scripts/verify.mjs` does.

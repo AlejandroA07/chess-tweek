@@ -13,7 +13,7 @@ import static com.chesstweek.training.PuzzleTraining.TrainingList.WRONG_MOVES;
 
 /**
  * The owner-approved performance list rules, as pure functions of the current list state and one
- * attempt. See docs/planning/07-performance-training-lists.md.
+ * attempt. See docs/specs/puzzle-training-lists.md.
  */
 public final class PerformanceRules {
 

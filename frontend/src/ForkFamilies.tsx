@@ -21,7 +21,7 @@ import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { FORK_FAMILIES, THINKING_HOME } from './trainingRoutes'
 
-/** Fork families (Stage 9B, docs/planning/17-pattern-families.md): one family per forking piece. */
+/** Fork families (Stage 9B, docs/specs/pattern-families.md): one family per forking piece. */
 
 /** Each family's name, and its piece in a sentence ("Every fork by a knight…"). */
 const FAMILIES: Record<ForkFamilyKey, { name: string; piece: string }> = {

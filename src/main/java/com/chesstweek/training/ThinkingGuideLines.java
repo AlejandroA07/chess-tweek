@@ -9,7 +9,7 @@ import java.util.Optional;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * The Thinking Guide's kept lines (docs/planning/15-thinking-guide.md, Part 2). A line the owner
+ * The Thinking Guide's kept lines (docs/specs/thinking-guide.md, Part 2). A line the owner
  * finished in one card and kept is where the next card starts. Each line is the whole game from the
  * starting position, so the next card continues it; the service plays every move to check it is
  * legal and checks that the line ended by its card's rule. Stockfish's verdicts are not stored.

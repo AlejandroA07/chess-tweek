@@ -22,7 +22,7 @@ import com.chesstweek.training.OpeningsPuzzles;
 import com.chesstweek.training.VariationPuzzles;
 
 /**
- * Openings Puzzles (docs/planning/14-openings-puzzles.md): the London System and Caro-Kann Defense
+ * Openings Puzzles (docs/specs/openings-puzzles.md): the London System and Caro-Kann Defense
  * variations with their Opening and Middlegame packages from the local Puzzle Library.
  * The variation key and the phase are validated before the session is checked; starting and
  * restarting are same-origin POSTs for the connected account.

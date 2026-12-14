@@ -7,7 +7,7 @@ import java.util.Optional;
  * Account-scoped performance training over normal Lichess Puzzles. Solutions stay server-side:
  * an attempt exposes only its position until moves, a hint, or Show solution reveal more. The
  * first completed attempt classifies a Puzzle into a Training List; later completions apply the
- * rules of its current list (docs/planning/07-performance-training-lists.md).
+ * rules of its current list (docs/specs/puzzle-training-lists.md).
  */
 public interface PuzzleTraining {
 

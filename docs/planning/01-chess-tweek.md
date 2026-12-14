@@ -393,7 +393,7 @@ Admin exposes every project operation that exists in v1:
 
 ### Future product gate
 
-- `node scripts/verify.mjs` is the only definition of done after Stage 1 and runs locked backend and frontend dependency checks, Java and TypeScript compilation, lint and format checks, JUnit/Spring tests, Vitest tests, ArchUnit architecture tests, the production build, and Playwright tests.
+- `node scripts/verify.mjs` is the only definition of done after Stage 1 for any change beyond documentation (see `AGENTS.md`), and runs locked backend and frontend dependency checks, Java and TypeScript compilation, lint and format checks, JUnit/Spring tests, Vitest tests, ArchUnit architecture tests, the production build, and Playwright tests.
 - OAuth tokens never appear in Git, SQLite, logs, client JavaScript, or backups.
 - Getting 50 games is bounded, idempotent, and safe across Lichess 401/429 and malformed-stream failures.
 - Single analysis supports owner, opponent, and both; bulk rejects opponent/both.
@@ -434,6 +434,6 @@ Maybe later (postponed by owner decision on 2026-11-14, not scheduled): bulk ana
 - One slice equals one `feature/<topic>` branch and one coherent outcome.
 - Do not start a slice until its prerequisite is reviewed.
 - Tests ship with behavior, never in a later cleanup branch.
-- Run `node scripts/verify.mjs` before every handoff after Stage 1.
+- Run `node scripts/verify.mjs` before every handoff after Stage 1. A handoff that changes only Markdown documentation, which no test or build reads, runs `git diff --check` instead; pull-request CI still runs the full gate.
 - Handoffs list changed files, commands run, manual checks, known limitations, and the created commit.
 - After verification, the agent commits coherent work and may push only the explicit current feature branch to `origin` when publication is requested. The owner alone merges.

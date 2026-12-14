@@ -32,7 +32,7 @@ The approved foundation stack is Java 25, Spring Boot 4.1, Maven, SQLite/JDBC/Fl
 - Frontend browser tests: `pnpm frontend:e2e` (Playwright Test on the built interface with every `/api` request answered in the test; run `pnpm frontend:build` first; part of the gate).
 - Backend tests and package: `./mvnw clean verify`
 
-Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the Homebrew `zstd` binary (`brew install zstd`); Stockfish analysis uses Homebrew Stockfish. `scripts/verify.mjs` enforces the required runtime versions and is the only definition of done.
+Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the Homebrew `zstd` binary (`brew install zstd`); Stockfish analysis uses Homebrew Stockfish. `scripts/verify.mjs` enforces the required runtime versions and is the only definition of done for any change beyond documentation. A change made only to Markdown documentation that no test or build reads needs only `git diff --check`; pull-request CI still runs the full gate.
 
 ## Secrets and security
 

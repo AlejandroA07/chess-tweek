@@ -56,7 +56,6 @@ export { ownPuzzleRoute, type OwnRoute } from './puzzleRoutes'
 const ORDER_TEXT: Record<NewOrder, string> = { newest: 'Newest first', random: 'Random order' }
 const GROUP_KIND_TEXT: Record<GroupKind, string> = { opening: 'Opening', phase: 'Game phase', tactic: 'Tactic' }
 
-
 export function OwnPuzzles({
   route,
   onSessionFailure,

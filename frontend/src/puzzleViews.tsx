@@ -11,7 +11,6 @@ import { formatCount } from './dashboardText'
 
 export type LoadState = 'loading' | 'ready' | 'failed'
 
-
 /** What it takes to leave each active list, in the owner-approved rules' terms. */
 export const LIST_RULES: Record<ActiveList, string> = {
   hard_to_solve:

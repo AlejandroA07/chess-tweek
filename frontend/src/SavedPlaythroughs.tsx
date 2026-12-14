@@ -22,8 +22,6 @@ import {
 type SessionFailure = 'not_connected' | 'session_unavailable'
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed'; failure: StudyFailure }
 
-
-
 const LIST_QUERY = ['playthroughs', 'list'] as const
 
 /** A playthrough saved to Games, opened again where it ended, to look through or to continue. */

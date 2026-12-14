@@ -85,7 +85,6 @@ export function savedGamesText(count: number) {
   return count === 1 ? '1 saved game' : `${count} saved games`
 }
 
-
 /** Puzzle requests have their own error type; every kind reports a lost session the same way. */
 function reportFailure(error: unknown, onSessionFailure: SessionFailure) {
   if (error instanceof PuzzleRequestError) {

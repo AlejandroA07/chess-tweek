@@ -12,7 +12,7 @@ Platform upgrade plan Part 1.3, third step (`docs/planning/16-platform-upgrade-p
 | Before this step (after TanStack Query) | 1 | 751,461 | 211,560 |
 | After this step | 9 | 375,015 | 114,133 |
 
-The first load is 50% smaller raw and 46% smaller compressed than before this step, and 48% and 43% smaller than the baseline. The rest of the app's code is in 32 more files, each loaded the first time its page opens. The largest are the Training pages (65,702 raw), Puzzles (36,777), and Repertoires (35,843).
+The first load is 50% smaller raw and 46% smaller compressed than before this step, and 48% and 43% smaller than the baseline. The rest of the app's code is in 27 more files (36 JavaScript files in all), each loaded the first time its page opens. The largest are the Training pages (77,317 raw), Puzzles (47,067), and Repertoires (35,806).
 
 **The 200 KB target.** The plan's Phase 4 target is "first load under 200 KB of JavaScript". React DOM alone is about 190 KB raw when minified, so under 200 KB raw cannot be reached with React 19. Read as compressed transfer, which is what travels to the browser, the first load is now 114 KB. The main file (350,605 raw, 104,466 compressed) is now mostly React, React DOM, TanStack Query, the shell, and the Dashboard.
 

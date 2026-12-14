@@ -151,8 +151,6 @@ function total(counts: ListCount[]) {
   return counts.reduce((sum, count) => sum + count.puzzles, 0)
 }
 
-
-
 export function repetitionText(active: number, mastered: number) {
   const repeat = active === 0 ? 'No puzzles to repeat' : `${countText(active, 'puzzle', 'puzzles')} to repeat`
   return mastered === 0 ? repeat : `${repeat}; ${formatCount(mastered)} Mastered`

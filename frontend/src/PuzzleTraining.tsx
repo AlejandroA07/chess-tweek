@@ -59,8 +59,6 @@ const KIND_LABELS: Record<CategoryKind, string> = {
   'opening-variation': 'Opening variation',
 }
 
-
-
 export function PuzzleTraining({
   connectionState,
   route,

@@ -9,9 +9,6 @@ export { notesText } from './dashboardText'
 import { notesText } from './dashboardText'
 export { EXPLORER, MY_OPENINGS, OPENINGS_HOME, OPENINGS_SECTIONS, openingsPage, STUDIES } from './openingsRoutes'
 
-
-
-
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
 const LOADING: CardStatus = { kind: 'loading' }
@@ -87,7 +84,6 @@ function sessionFailure(error: unknown): SessionFailure | null {
     ? failure.kind
     : null
 }
-
 
 export function studiesText(saved: number, limit: number) {
   return saved === 0 ? 'No studies saved yet' : `${saved} of ${limit} studies saved`

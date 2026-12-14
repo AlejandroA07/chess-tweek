@@ -34,7 +34,6 @@ import {
 /** The Themes page sections whose themes are pattern ladders (owner decision, 2026-11-26). */
 const LADDER_SECTIONS = ['Motifs', 'Advanced', 'Mate themes']
 
-
 export function PatternLadders({
   route,
   categories,

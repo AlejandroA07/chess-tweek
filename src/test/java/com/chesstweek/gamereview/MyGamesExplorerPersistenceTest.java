@@ -12,6 +12,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -161,7 +162,7 @@ class MyGamesExplorerPersistenceTest {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
                 .run(
-                        "--chess-tweek.database.path=" + directory.resolve("runtime/chess-tweek.db"),
+                        "--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("runtime/chess-tweek.db")),
                         "--logging.level.root=OFF");
     }
 }

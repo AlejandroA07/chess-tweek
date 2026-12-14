@@ -21,6 +21,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningExplorer;
 import com.chesstweek.training.OpeningNotes;
@@ -47,7 +48,7 @@ class RepertoireServiceTest {
     void start() {
         application = new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + directory.resolve("runtime/chess-tweek.db"), "--logging.level.root=OFF");
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("runtime/chess-tweek.db")), "--logging.level.root=OFF");
         explorer = new FakeExplorer();
         notes = application.getBean(OpeningNotes.class);
         repertoires = new RepertoireService(

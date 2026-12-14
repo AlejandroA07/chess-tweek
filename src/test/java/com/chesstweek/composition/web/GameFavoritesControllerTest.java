@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.gamereview.CatalogGame;
 import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameShortlists;
@@ -125,7 +126,7 @@ class GameFavoritesControllerTest {
     private ConfigurableApplicationContext start() {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)
-                .run("--chess-tweek.database.path=" + directory.resolve("runtime/chess-tweek.db"),
+                .run("--chess-tweek.database.path=" + MigratedDatabase.at(directory.resolve("runtime/chess-tweek.db")),
                         "--logging.level.root=OFF");
     }
 }

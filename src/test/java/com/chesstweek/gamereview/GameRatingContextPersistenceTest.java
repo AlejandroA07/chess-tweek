@@ -12,6 +12,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 import com.chesstweek.gamereview.RatingContext.BotGroup;
 import com.chesstweek.gamereview.RatingContext.RatingPoint;
 import com.chesstweek.gamereview.RatingContext.SpeedHistory;
@@ -296,7 +297,7 @@ class GameRatingContextPersistenceTest {
                 .web(WebApplicationType.NONE)
                 .run(
                         "--chess-tweek.database.path="
-                                + temporaryDirectory.resolve("runtime/chess-tweek.db"),
+                                + MigratedDatabase.at(temporaryDirectory.resolve("runtime/chess-tweek.db")),
                         "--logging.level.root=OFF");
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,7 +32,7 @@ class StaticResourceCachingTest {
                 .run(
                         "--server.port=0",
                         "--chess-tweek.database.path="
-                                + temporaryDirectory.resolve("runtime/chess-tweek.db"),
+                                + MigratedDatabase.at(temporaryDirectory.resolve("runtime/chess-tweek.db")),
                         "--logging.level.root=OFF")) {
             String base = "http://127.0.0.1:"
                     + application.getEnvironment().getProperty("local.server.port");

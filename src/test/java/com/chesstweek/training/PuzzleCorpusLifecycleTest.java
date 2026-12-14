@@ -31,6 +31,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -467,7 +468,7 @@ class PuzzleCorpusLifecycleTest {
 
     private ConfigurableApplicationContext start(Path database, List<String> extra) {
         List<String> arguments = new ArrayList<>(List.of(
-                "--chess-tweek.database.path=" + database,
+                "--chess-tweek.database.path=" + MigratedDatabase.at(database),
                 "--chess-tweek.puzzle-corpus.source-url=" + lichess.url(),
                 "--chess-tweek.puzzle-corpus.directory=" + directory.resolve("corpus"),
                 "--chess-tweek.puzzle-corpus.required-free-bytes=0",

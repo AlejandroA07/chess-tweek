@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 import com.chesstweek.ChessTweekApplication;
+import com.chesstweek.MigratedDatabase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -224,7 +225,7 @@ class GameCatalogPersistenceTest {
                         ChessTweekApplication.class, FakeLichessConfiguration.class)
                 .web(WebApplicationType.NONE)
                 .run(
-                        "--chess-tweek.database.path=" + databasePath,
+                        "--chess-tweek.database.path=" + MigratedDatabase.at(databasePath),
                         "--logging.level.root=OFF");
     }
 

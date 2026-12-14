@@ -32,6 +32,14 @@ _Avoid_: Opening Theme
 A user-visible selection of Puzzle references organized by a Theme, Opening Tag, or another reusable training purpose.
 _Avoid_: Puzzle copy, method library
 
+**Pattern Family**:
+The quality-gated Puzzles of one motif whose solutions share the same moves before the pattern and the same pattern (for Fork: the forking piece and what it forks), wherever it stands on the board and for either colour. It is derived from the Puzzles, never curated.
+_Avoid_: Cluster, similar puzzles, motif group
+
+**Family Package**:
+A Pattern Family within one 200-point rating band from 1500 to 2299, shown only with at least 10 Puzzles and played from the fewest pieces on the board.
+_Avoid_: Ladder, rating package (the Pattern Ladder term)
+
 **Exercise**:
 A training presentation that references one Puzzle and supplies context-specific instructions, hints, and explanation.
 _Avoid_: Puzzle copy

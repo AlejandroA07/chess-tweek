@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -24,13 +25,16 @@ class PuzzleCategoryIndex {
 
     private final JdbcTemplate jdbc;
     private final JdbcOpeningsPuzzleStore openingsPuzzles;
+    private final ApplicationEventPublisher events;
     private final Map<String, Integer> themes = new ConcurrentHashMap<>();
     private final Map<String, Integer> openings = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
-    PuzzleCategoryIndex(JdbcTemplate jdbc, JdbcOpeningsPuzzleStore openingsPuzzles) {
+    PuzzleCategoryIndex(
+            JdbcTemplate jdbc, JdbcOpeningsPuzzleStore openingsPuzzles, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.openingsPuzzles = openingsPuzzles;
+        this.events = events;
     }
 
     /** Clears cached IDs; call after a rolled-back transaction may have registered openings. */
@@ -89,7 +93,9 @@ class PuzzleCategoryIndex {
     /**
      * Recounts every category's Puzzles in one pass over the membership primary key, then rebuilds
      * the pattern-ladder index and its rating-band counts, the variation packages, and the Openings
-     * Puzzles index. Call once after an import changes membership, never on a request.
+     * Puzzles index, and announces the change so the pattern families, which need the chess rules
+     * and live in another package, are rebuilt in the same transaction ({@link PuzzleLibraryChanged}).
+     * Call once after an import changes membership, never on a request.
      */
     void refreshCounts() {
         jdbc.update("""
@@ -101,6 +107,7 @@ class PuzzleCategoryIndex {
         refreshLadders();
         refreshVariationPackages();
         openingsPuzzles.rebuild();
+        events.publishEvent(new PuzzleLibraryChanged());
     }
 
     /**

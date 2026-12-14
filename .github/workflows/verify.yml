@@ -3,6 +3,8 @@
 # Plan: docs/planning/16-platform-upgrade-plan.md, Part 1.1. Phase 3 makes the whole gate run on
 # Windows; then the Windows job runs node scripts/verify.mjs as well.
 # Both jobs must pass: a red check always means something broke.
+# A pull request that changes only Markdown files (no test or build reads one) runs only the
+# whitespace check on its changes; both jobs still report, as branch protection requires.
 name: Verify
 
 on:
@@ -15,7 +17,8 @@ permissions:
 
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Only the newest commit of a branch matters, on main as well.
+  cancel-in-progress: true
 
 jobs:
   macos:
@@ -27,26 +30,55 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Docs-only change check
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # The checkout is the pull request merged into its base; its first parent is the base.
+          # Anything but a non-empty, Markdown-only pull request runs the full gate.
+          docs_only=false
+          if [ "$EVENT_NAME" = pull_request ]; then
+            changed="$(git diff --name-only HEAD^1 HEAD)"
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '\.md$'; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "Docs-only change: $docs_only"
+
+      - name: Whitespace check of the docs-only change
+        if: steps.scope.outputs.docs_only == 'true'
+        shell: bash
+        run: git diff --check HEAD^1 HEAD
 
       - name: Set up pnpm
+        if: steps.scope.outputs.docs_only != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node
+        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
 
       - name: Set up Java
+        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version-file: .java-version
 
       - name: Install zstd (Puzzle corpus tests)
+        if: steps.scope.outputs.docs_only != 'true'
         run: brew install zstd
 
       - name: Verify
+        if: steps.scope.outputs.docs_only != 'true'
         run: node scripts/verify.mjs
 
   windows:
@@ -61,37 +93,71 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Docs-only change check
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # The checkout is the pull request merged into its base; its first parent is the base.
+          # Anything but a non-empty, Markdown-only pull request runs the full gate.
+          docs_only=false
+          if [ "$EVENT_NAME" = pull_request ]; then
+            changed="$(git diff --name-only HEAD^1 HEAD)"
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '\.md$'; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "Docs-only change: $docs_only"
+
+      - name: Whitespace check of the docs-only change
+        if: steps.scope.outputs.docs_only == 'true'
+        shell: bash
+        run: git diff --check HEAD^1 HEAD
 
       - name: Set up pnpm
+        if: steps.scope.outputs.docs_only != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node
+        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: pnpm
 
-      # The same commands scripts/verify.mjs runs before the backend, in the same order.
+      # The frontend commands scripts/verify.mjs runs, in the same order.
       - name: Locked frontend install
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Course puzzle selector tests
+        if: steps.scope.outputs.docs_only != 'true'
         run: node --test scripts/select-course-puzzles.test.mjs
 
+      - name: Frontend production build
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm frontend:build
+
       - name: Frontend tests
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm frontend:test
 
       - name: Frontend lint
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm frontend:lint
 
-      - name: Frontend production build
-        run: pnpm frontend:build
-
       - name: Browser for browser tests
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --dir frontend exec playwright install chromium
 
       - name: Frontend browser tests
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm frontend:e2e
 
       - name: Git whitespace check
+        if: steps.scope.outputs.docs_only != 'true'
         run: git diff --check

@@ -4,9 +4,10 @@
 -- the same pattern, without squares (training.internal.families.ForkFingerprints). A package is a
 -- family within one 200-point rating band from 1500 to 2299, shown only with at least 10 Puzzles.
 --
--- Fingerprints need the chess rules, so they are computed in Java, not here: in the background on
--- the first start after this migration, and for new Puzzles after every import. Like the ladder
--- index, these tables are derived data without foreign keys to the Puzzle tables.
+-- Fingerprints need the chess rules, so they are computed in Java, not here: once at the first
+-- start after this migration, before the web server accepts requests, and for new Puzzles inside
+-- every import. Like the ladder index, these tables are derived data without foreign keys to the
+-- Puzzle tables.
 
 -- One motif's fingerprint of one Puzzle under one rules version. family_key is NULL when the
 -- Puzzle shows no such pattern. A fingerprint of an older rules version is computed again.

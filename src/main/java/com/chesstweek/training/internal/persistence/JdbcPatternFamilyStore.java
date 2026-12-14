@@ -16,7 +16,8 @@ import com.chesstweek.training.PatternFamilies.Progress;
 
 /**
  * Pattern-family fingerprints, packages, and each account's place (migration V43). Fingerprints are
- * written by the background fill; the packages are rebuilt from them and the pattern ladder index,
+ * written inside every import and, when missing, at startup; the packages are rebuilt from them and
+ * the pattern ladder index,
  * so a package holds only current, quality-gated Puzzles of the motif's Theme. Requests only seek
  * the member primary key and read stored package sizes.
  */
@@ -163,10 +164,8 @@ public class JdbcPatternFamilyStore {
                 SELECT band, presented, last_rating FROM training_puzzle_family_progress
                 WHERE account_id = ? AND motif = ? AND family_key = ?
                 """, row -> {
-                    Band band = Band.fromLow(row.getInt(1)).orElse(null);
-                    if (band != null) {
-                        progress.put(band, new Progress(row.getInt(2), row.getInt(3)));
-                    }
+                    progress.put(Band.fromLow(row.getInt(1)).orElseThrow(),
+                            new Progress(row.getInt(2), row.getInt(3)));
                 }, accountId, motif, familyKey);
         return progress;
     }

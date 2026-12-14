@@ -36,8 +36,12 @@ _Avoid_: Puzzle copy, method library
 The quality-gated Puzzles of one motif whose solutions share the same moves before the pattern and the same pattern (for Fork: the forking piece and what it forks), wherever it stands on the board and for either colour. It is derived from the Puzzles, never curated.
 _Avoid_: Cluster, similar puzzles, motif group
 
+**Motif**:
+A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork is the first; Pin, Skewer, and Discovered attack are planned.
+_Avoid_: Pattern (the Pattern Ladder term)
+
 **Family Package**:
-A Pattern Family within one 200-point rating band from 1500 to 2299, shown only with at least 10 Puzzles and played from the fewest pieces on the board.
+A Pattern Family within one band: a 200-point rating range from 1500 to 2299 (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
 _Avoid_: Ladder, rating package (the Pattern Ladder term)
 
 **Exercise**:

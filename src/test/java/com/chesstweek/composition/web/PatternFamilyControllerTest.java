@@ -42,7 +42,7 @@ class PatternFamilyControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.motif").value("fork"))
-                .andExpect(jsonPath("$.preparing").value(true))
+                .andExpect(jsonPath("$.preparing").doesNotExist())
                 .andExpect(jsonPath("$.families[0].key").value(FAMILY))
                 .andExpect(jsonPath("$.families[0].puzzles").value(1_814))
                 .andExpect(jsonPath("$.families[0].packages[0].key").value("1500-1700"))
@@ -184,7 +184,7 @@ class PatternFamilyControllerTest {
             if (missing) {
                 return Optional.empty();
             }
-            return Optional.of(new FamilyList(motif, true, List.of(new FamilySummary(FAMILY, 1_814,
+            return Optional.of(new FamilyList(motif, List.of(new FamilySummary(FAMILY, 1_814,
                     List.of(new BandSize(Band.FROM_1500, 892), new BandSize(Band.FROM_1900, 922))))));
         }
 

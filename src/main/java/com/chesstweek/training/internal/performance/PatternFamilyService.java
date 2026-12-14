@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 
 import com.chesstweek.training.PatternFamilies;
 import com.chesstweek.training.PuzzleTraining;
-import com.chesstweek.training.internal.families.PatternFamilyRefresher;
 import com.chesstweek.training.internal.persistence.JdbcPatternFamilyStore;
 
 /**
@@ -26,26 +25,20 @@ import com.chesstweek.training.internal.persistence.JdbcPatternFamilyStore;
 public class PatternFamilyService implements PatternFamilies {
 
     private static final Pattern ACCOUNT_ID = Pattern.compile("[A-Za-z0-9_-]{1,32}");
-    /** The characters a family key can hold (see {@code ForkFingerprints}). */
-    private static final Pattern FAMILY_KEY = Pattern.compile("[a-z.=_-]{3,400}");
+    private static final Pattern FAMILY_KEY = Pattern.compile(FAMILY_KEY_PATTERN);
 
     private final JdbcPatternFamilyStore store;
     private final PuzzleTrainingService training;
-    private final PatternFamilyRefresher refresher;
     private final Clock clock;
 
     @Autowired
-    public PatternFamilyService(
-            JdbcPatternFamilyStore store, PuzzleTrainingService training, PatternFamilyRefresher refresher) {
-        this(store, training, refresher, Clock.systemUTC());
+    public PatternFamilyService(JdbcPatternFamilyStore store, PuzzleTrainingService training) {
+        this(store, training, Clock.systemUTC());
     }
 
-    PatternFamilyService(
-            JdbcPatternFamilyStore store, PuzzleTrainingService training, PatternFamilyRefresher refresher,
-            Clock clock) {
+    PatternFamilyService(JdbcPatternFamilyStore store, PuzzleTrainingService training, Clock clock) {
         this.store = store;
         this.training = training;
-        this.refresher = refresher;
         this.clock = clock;
     }
 
@@ -68,7 +61,7 @@ public class PatternFamilyService implements PatternFamilies {
         }
         families.sort(Comparator.comparingInt(FamilySummary::puzzles).reversed()
                 .thenComparing(FamilySummary::key));
-        return Optional.of(new FamilyList(motif, refresher.preparing(), List.copyOf(families)));
+        return Optional.of(new FamilyList(motif, List.copyOf(families)));
     }
 
     @Override

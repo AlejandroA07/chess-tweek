@@ -30,8 +30,7 @@ import com.chesstweek.training.PatternFamilies;
 public final class PatternFamilyController {
 
     private static final Pattern MOTIF = Pattern.compile("[a-z]{1,20}");
-    /** The characters a family key can hold. */
-    private static final Pattern FAMILY_KEY = Pattern.compile("[a-z.=_-]{3,400}");
+    private static final Pattern FAMILY_KEY = Pattern.compile(PatternFamilies.FAMILY_KEY_PATTERN);
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final PatternFamilies families;
@@ -52,7 +51,7 @@ public final class PatternFamilyController {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, account ->
                 families.families(motif)
                         .<ResponseEntity<?>>map(list -> TrainingRequests.ok(new FamiliesResponse(
-                                list.motif(), list.preparing(),
+                                list.motif(),
                                 list.families().stream().map(PatternFamilyController::summary).toList())))
                         .orElseGet(() -> TrainingRequests.error(
                                 HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND)));
@@ -85,8 +84,7 @@ public final class PatternFamilyController {
             @PathVariable("family") String family,
             @PathVariable("band") String bandKey) {
         PatternFamilies.Band band = PatternFamilies.Band.fromKey(bandKey).orElse(null);
-        boolean valid = valid(MOTIF, motif) && valid(FAMILY_KEY, family) && band != null;
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, validPackage(motif, family, band), account -> {
             PatternFamilies.Next next = families.next(account, motif, family, band);
             return switch (next.outcome()) {
                 case STARTED -> ResponseEntity.status(HttpStatus.CREATED)
@@ -108,11 +106,14 @@ public final class PatternFamilyController {
             @PathVariable("family") String family,
             @PathVariable("band") String bandKey) {
         PatternFamilies.Band band = PatternFamilies.Band.fromKey(bandKey).orElse(null);
-        boolean valid = valid(MOTIF, motif) && valid(FAMILY_KEY, family) && band != null;
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account ->
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, validPackage(motif, family, band), account ->
                 families.restart(account, motif, family, band)
                         ? ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
                         : TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND));
+    }
+
+    private static boolean validPackage(String motif, String family, PatternFamilies.Band band) {
+        return valid(MOTIF, motif) && valid(FAMILY_KEY, family) && band != null;
     }
 
     private static boolean valid(Pattern pattern, String value) {
@@ -135,8 +136,7 @@ public final class PatternFamilyController {
         return progress == null ? null : new ProgressResponse(progress.presented(), progress.lastRating());
     }
 
-    /** {@code preparing} is true while fingerprints are still being computed. */
-    public record FamiliesResponse(String motif, boolean preparing, List<FamilySummaryResponse> families) {}
+    public record FamiliesResponse(String motif, List<FamilySummaryResponse> families) {}
 
     public record FamilySummaryResponse(String key, int puzzles, List<PackageResponse> packages) {}
 

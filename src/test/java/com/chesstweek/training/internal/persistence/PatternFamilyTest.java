@@ -188,11 +188,9 @@ class PatternFamilyTest {
         }
     }
 
-    /** The fork families, checking that no startup fill is still running. */
+    /** The fork families; every fill has finished by the time the application or an import returns. */
     private static PatternFamilies.FamilyList ready(PatternFamilies families) {
-        PatternFamilies.FamilyList list = families.families("fork").orElseThrow();
-        assertThat(list.preparing()).isFalse();
-        return list;
+        return families.families("fork").orElseThrow();
     }
 
     /** The n-kb 1500-1699 Puzzles in the order the package serves them. */

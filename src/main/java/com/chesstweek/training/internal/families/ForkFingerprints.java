@@ -15,6 +15,8 @@ import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 import io.github.wolfraam.chessgame.notation.NotationType;
 
+import com.chesstweek.training.PatternFamilies;
+
 /**
  * The fork family of a Puzzle (Stage 9B, {@code docs/planning/17-pattern-families.md}): the
  * solution's moves before the fork, the forking piece, and what it forks, without squares, so the
@@ -45,7 +47,7 @@ public final class ForkFingerprints {
     public static final int RULES_VERSION = 1;
 
     /** The longest key stored; a longer lead-in (far beyond any measured Puzzle) has no family. */
-    public static final int MAX_KEY_LENGTH = 400;
+    public static final int MAX_KEY_LENGTH = PatternFamilies.MAX_FAMILY_KEY_LENGTH;
 
     private static final String TARGET_ORDER = "kqrbn";
 

@@ -20,10 +20,13 @@ public interface PatternFamilies {
     /** The smallest package that is shown (owner decision, 2026-12-14). */
     int MIN_PACKAGE_SIZE = 10;
 
-    /**
-     * The motif's families with their shown packages, the largest first. Empty for a motif without
-     * families. {@code preparing} is true while fingerprints are still being computed.
-     */
+    /** The longest family key; migration V43 stores keys of 3 to this many characters. */
+    int MAX_FAMILY_KEY_LENGTH = 400;
+
+    /** The characters and length a family key can have, for checking keys at the boundary. */
+    String FAMILY_KEY_PATTERN = "[a-z.=_-]{3," + MAX_FAMILY_KEY_LENGTH + "}";
+
+    /** The motif's families with their shown packages, the largest first; empty for a motif without families. */
     Optional<FamilyList> families(String motif);
 
     /** One family's shown packages with the account's place, or empty for an unknown family. */
@@ -84,7 +87,7 @@ public interface PatternFamilies {
         }
     }
 
-    record FamilyList(String motif, boolean preparing, List<FamilySummary> families) {}
+    record FamilyList(String motif, List<FamilySummary> families) {}
 
     /** A family, the Puzzles in its shown packages, and each shown package's size, by band. */
     record FamilySummary(String key, int puzzles, List<BandSize> packages) {}

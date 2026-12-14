@@ -19,11 +19,12 @@ import com.chesstweek.training.internal.persistence.PuzzleLibraryChanged;
  * <ul>
  *   <li>after every import, inside the import, like the ladder index, so no second writer ever
  *       races a request; only the import's new Puzzles need fingerprints;
- *   <li>at startup only when fingerprints are missing: once after migration V43 (about 10 seconds
- *       on the full library) and after a rules change. It runs after the migrations and before
- *       the web server accepts requests, so no request can race it. Otherwise startup writes
- *       nothing. A failure there is logged and never stops the application; the next start tries
- *       again.
+ *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
+ *       V43, about 10 seconds on the full library, and after a rules change), and the packages are
+ *       rebuilt after a fill or when they are stale (built under an older grouping, or never built
+ *       after a fill). It runs after the migrations and before the web server accepts requests, so
+ *       no request can race it. Otherwise startup writes nothing. A failure there is logged and
+ *       never stops the application; the next start tries again.
  * </ul>
  */
 @Component
@@ -45,12 +46,12 @@ public class PatternFamilyRefresher implements SmartInitializingSingleton {
     public void afterSingletonsInstantiated() {
         try {
             List<Long> pending = store.pendingFingerprints(MOTIF, ForkFingerprints.RULES_VERSION);
-            if (pending.isEmpty()) {
+            if (pending.isEmpty() && !store.packagesStale(MOTIF)) {
                 return;
             }
             fill(pending);
             store.rebuildPackages(MOTIF, ForkFingerprints.RULES_VERSION);
-            LOGGER.info("Fingerprinted {} fork Puzzles for rules version {}",
+            LOGGER.info("Fingerprinted {} fork Puzzles for rules version {} and rebuilt the fork families",
                     pending.size(), ForkFingerprints.RULES_VERSION);
         } catch (RuntimeException exception) {
             // Missing families only hide packages; they must never stop the application starting.

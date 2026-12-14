@@ -7,6 +7,7 @@ import puzzleStyles from './PuzzleTraining.module.css'
 import { queryView } from './queryView'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
+  forkBandRange,
   loadForkFamilies,
   loadForkFamily,
   nextForkPuzzle,
@@ -18,29 +19,18 @@ import {
 } from './forkFamiliesApi'
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
-import { FORK_FAMILIES } from './trainingRoutes'
+import { FORK_FAMILIES, THINKING_HOME } from './trainingRoutes'
 
 /** Fork families (Stage 9B, docs/planning/17-pattern-families.md): one family per forking piece. */
 
-const TRAINING_DASHBOARD = '#/training/thinking'
-
-const FAMILY_NAMES: Record<ForkFamilyKey, string> = {
-  knight: 'Knight forks',
-  queen: 'Queen forks',
-  rook: 'Rook forks',
-  bishop: 'Bishop forks',
-  pawn: 'Pawn forks',
-  king: 'King forks',
-}
-
-/** The piece in a sentence: "Every fork by a knight…". */
-const PIECES: Record<ForkFamilyKey, string> = {
-  knight: 'a knight',
-  queen: 'a queen',
-  rook: 'a rook',
-  bishop: 'a bishop',
-  pawn: 'a pawn',
-  king: 'the king',
+/** Each family's name, and its piece in a sentence ("Every fork by a knight…"). */
+const FAMILIES: Record<ForkFamilyKey, { name: string; piece: string }> = {
+  knight: { name: 'Knight forks', piece: 'a knight' },
+  queen: { name: 'Queen forks', piece: 'a queen' },
+  rook: { name: 'Rook forks', piece: 'a rook' },
+  bishop: { name: 'Bishop forks', piece: 'a bishop' },
+  pawn: { name: 'Pawn forks', piece: 'a pawn' },
+  king: { name: 'King forks', piece: 'the king' },
 }
 
 /** The page of one family, or of one of its packages. */
@@ -105,7 +95,7 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
 /** The Fork families page: one card per forking piece, largest first. */
 export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const { state, reload } = useLoad<ForkFamily[]>([...FORK_FAMILIES_QUERY, 'list'], loadForkFamilies, onSessionFailure)
-  const back = { href: TRAINING_DASHBOARD, label: 'Back to Training dashboard' }
+  const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }
   return <div className={styles.page}>
     <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
     {state.kind === 'loading' && <p role="status">Loading the fork families…</p>}
@@ -117,7 +107,7 @@ export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (fail
       label="Fork families"
       disconnectedText="Connect Lichess to see your progress"
       cards={state.data.map((family) => ({
-        title: FAMILY_NAMES[family.key],
+        title: FAMILIES[family.key].name,
         detail: family.packages.map((entry) => `${bandText(entry)} ${formatCount(entry.puzzles)}`).join(' · '),
         href: forkFamilyHref(family.key),
         status: { kind: 'ready', text: `${formatCount(family.puzzles)} puzzles` },
@@ -138,9 +128,9 @@ export function ForkFamilyPage({ family, onSessionFailure }: {
   return <div className={styles.page}>
     <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
     <section className={styles.family} aria-labelledby="fork-family-title">
-      <h2 id="fork-family-title">{FAMILY_NAMES[family]}</h2>
+      <h2 id="fork-family-title">{FAMILIES[family].name}</h2>
       <p className={puzzleStyles.muted}>
-        Every fork by {PIECES[family]}, whatever it hits and whatever comes before it. Each package starts with the
+        Every fork by {FAMILIES[family].piece}, whatever it hits and whatever comes before it. Each package starts with the
         fewest pieces on the board.
       </p>
     </section>
@@ -158,7 +148,7 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const band = bandText(entry)
-  const name = `${band} ${FAMILY_NAMES[family].toLowerCase()}`
+  const name = `${band} ${FAMILIES[family].name.toLowerCase()}`
   const id = `fork-package-${entry.key}`
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -247,12 +237,12 @@ export function ForkFamilyPlayer({ family, band, onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const { state, reload } = useFamily(family, onSessionFailure)
-  const name = FAMILY_NAMES[family]
+  const name = FAMILIES[family].name
   const back = { href: forkFamilyHref(family), label: `Back to ${name}` }
   if (state.kind === 'loading') return <Loading text="Loading the puzzles…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The puzzles" onRetry={reload} back={back} />
   const entry = state.data.packages.find((candidate) => candidate.key === band)
-  const range = entry === undefined ? band.replace('-', '–') : bandText(entry)
+  const range = bandText(forkBandRange(band))
   const ended = `No puzzle is left after your place in this package. Restart it from ${name} to play it again.`
   const player: PlayerSource<PuzzleCompletion> = {
     key: `fork-families/${family}/${band}`,

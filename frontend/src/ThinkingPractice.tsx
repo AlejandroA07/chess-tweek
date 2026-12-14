@@ -148,7 +148,7 @@ function PracticeHome({
   return (
     <DashboardCards
       label="Training destinations"
-      columns={DASHBOARD_CARDS.length === 5 ? 3 : undefined}
+      columns={3}
       disconnectedText="Connect Lichess to see your progress"
       cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
         ...card,

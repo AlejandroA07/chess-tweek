@@ -173,6 +173,51 @@ class PatternFamilyTest {
     }
 
     @Test
+    void stalePackagesAreRegroupedOnTheNextStartWithoutFingerprintingAgain() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            // Packages built as exact patterns before families were by forking piece, with a place in one.
+            jdbc.update("UPDATE training_puzzle_family_member SET family_key = 'n-kb' WHERE family_key = 'knight'");
+            jdbc.update("UPDATE training_puzzle_family_package SET family_key = 'n-kb' WHERE family_key = 'knight'");
+            jdbc.update("""
+                    INSERT INTO training_puzzle_family_progress (
+                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                        last_puzzle_id, presented, updated_at_ms
+                    ) VALUES (?, 'fork', 'n-kb', 1500, 12, 3, 1650, 1, 1, 0)
+                    """, OWNER);
+            // A marker that a fingerprint is recomputed: none should be.
+            jdbc.update("UPDATE training_puzzle_family_fingerprint SET pieces = 31 WHERE family_key = 'p-rb'");
+        }
+        try (var application = start()) {
+            assertThat(ready(families(application)).families()).extracting(PatternFamilies.FamilySummary::key)
+                    .containsExactly("knight", "pawn");
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM training_puzzle_family_fingerprint WHERE family_key = 'p-rb' AND pieces = 31
+                    """, Integer.class)).isEqualTo(10);
+            // The place in a family that no longer exists is gone.
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM training_puzzle_family_progress", Integer.class)).isZero();
+        }
+    }
+
+    @Test
+    void fingerprintsWithoutPackagesAreGroupedOnTheNextStart() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            // The fill finished but the rebuild never ran.
+            jdbc.update("DELETE FROM training_puzzle_family_package");
+            jdbc.update("DELETE FROM training_puzzle_family_member");
+        }
+        try (var application = start()) {
+            assertThat(ready(families(application)).families()).extracting(PatternFamilies.FamilySummary::key)
+                    .containsExactly("knight", "pawn");
+        }
+    }
+
+    @Test
     void aSnapshotImportAddsItsForkPuzzles() throws Exception {
         // 4p7AO as Lichess publishes it: the opponent's setup move b1f5 comes first.
         Path imports = java.nio.file.Files.createDirectory(directory.resolve("imports"));

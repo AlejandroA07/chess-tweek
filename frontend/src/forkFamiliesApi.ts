@@ -34,6 +34,12 @@ export function isForkBandKey(value: unknown): value is ForkBandKey {
   return isOneOf(value, FORK_BAND_KEYS)
 }
 
+/** A band's ratings: `low` inclusive and `high` exclusive, read from its key. */
+export function forkBandRange(key: ForkBandKey): { low: number; high: number } {
+  const [low, high] = key.split('-').map(Number)
+  return { low, high }
+}
+
 /** Every family, largest first, as the server orders them. */
 export async function loadForkFamilies(signal?: AbortSignal): Promise<ForkFamily[]> {
   const value = await read(BASE, signal)
@@ -89,10 +95,11 @@ function parsePackages(value: unknown): ForkPackage[] {
 
 function parsePackage(value: unknown): ForkPackage {
   if (!isRecord(value) || !isForkBandKey(value.key) || !isCount(value.puzzles) || value.puzzles < 1) throw unavailable()
-  const [low, high] = value.key.split('-').map(Number)
+  const { low, high } = forkBandRange(value.key)
   if (value.low !== low || value.high !== high) throw unavailable()
-  const place = value.progress === null || value.progress === undefined ? null : parsePlace(value.progress)
-  if (value.progress !== null && value.progress !== undefined && place === null) throw unavailable()
+  const started = value.progress !== null && value.progress !== undefined
+  const place = started ? parsePlace(value.progress) : null
+  if (started && place === null) throw unavailable()
   return { key: value.key, low, high, puzzles: value.puzzles, place }
 }
 

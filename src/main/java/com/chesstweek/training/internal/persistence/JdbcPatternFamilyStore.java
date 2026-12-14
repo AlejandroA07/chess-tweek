@@ -32,13 +32,19 @@ public class JdbcPatternFamilyStore {
     /**
      * A family is the forking piece (owner decision, 2026-12-14): the piece letter after the moves
      * before the fork in a fingerprint, as a word. The fingerprint keeps the full pattern, so a finer
-     * family can later be derived here without fingerprinting again.
+     * family can later be derived here without fingerprinting again. In the fingerprint table
+     * {@code family_key} is that full pattern; in the member, package, and progress tables (named in
+     * migration V43, before families were by piece) it is the family, one of {@link #FAMILIES}.
      */
     private static final String FAMILY = """
             CASE substr(f.family_key, instr(f.family_key, '_') + 1, 1)
                 WHEN 'p' THEN 'pawn' WHEN 'n' THEN 'knight' WHEN 'b' THEN 'bishop'
                 WHEN 'r' THEN 'rook' WHEN 'q' THEN 'queen' WHEN 'k' THEN 'king'
             END""";
+
+    /** Every Fork family, in the order of {@link #FAMILY}. */
+    static final List<String> FAMILIES = List.of("pawn", "knight", "bishop", "rook", "queen", "king");
+    private static final String FAMILY_PLACEHOLDERS = String.join(", ", Collections.nCopies(FAMILIES.size(), "?"));
 
     private final JdbcTemplate jdbc;
 
@@ -145,6 +151,37 @@ public class JdbcPatternFamilyStore {
                 WHERE motif = ?
                 GROUP BY family_key, band
                 """, motif);
+        // A place in a family that is no longer one (an exact pattern from before) can never be used.
+        jdbc.update("""
+                DELETE FROM training_puzzle_family_progress
+                WHERE motif = ? AND family_key NOT IN (%s)
+                """.formatted(FAMILY_PLACEHOLDERS), withFamilies(motif));
+    }
+
+    /**
+     * Whether the motif's packages need a rebuild without any new fingerprint: a stored family is
+     * not one of {@link #FAMILIES}, or fingerprints with a pattern exist but no package was built.
+     */
+    public boolean packagesStale(String motif) {
+        Boolean stale = jdbc.queryForObject("""
+                SELECT EXISTS (
+                           SELECT 1 FROM training_puzzle_family_package
+                           WHERE motif = ? AND family_key NOT IN (%s))
+                    OR (NOT EXISTS (SELECT 1 FROM training_puzzle_family_package WHERE motif = ?)
+                        AND EXISTS (
+                            SELECT 1 FROM training_puzzle_family_fingerprint
+                            WHERE motif = ? AND family_key IS NOT NULL))
+                """.formatted(FAMILY_PLACEHOLDERS), Boolean.class, withFamilies(motif, motif, motif));
+        return Boolean.TRUE.equals(stale);
+    }
+
+    /** The first argument, then every family, then the rest, for a query with one family list. */
+    private static Object[] withFamilies(String first, Object... rest) {
+        List<Object> arguments = new java.util.ArrayList<>();
+        arguments.add(first);
+        arguments.addAll(FAMILIES);
+        arguments.addAll(List.of(rest));
+        return arguments.toArray();
     }
 
     /** Every shown package of the motif. */

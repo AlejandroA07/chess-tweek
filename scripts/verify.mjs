@@ -38,6 +38,8 @@ run('course puzzle selector tests', 'node', ['--test', 'scripts/select-course-pu
 run('frontend tests', 'pnpm', ['frontend:test'])
 run('frontend lint', 'pnpm', ['frontend:lint'])
 run('frontend production build', 'pnpm', ['frontend:build'])
+run('browser for browser tests', 'pnpm', ['--dir', 'frontend', 'exec', 'playwright', 'install', 'chromium'])
+run('frontend browser tests', 'pnpm', ['frontend:e2e'])
 run('backend tests and package', './mvnw', ['clean', 'verify'], {
   JAVA_HOME: javaHome,
   PATH: `${path.join(javaHome, 'bin')}:${process.env.PATH ?? ''}`,

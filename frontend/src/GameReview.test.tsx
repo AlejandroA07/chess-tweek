@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from './test/render'
 import { App } from './App'
 import { formatVariation, moveLabel } from './GameReview'
 import { openingAt, parseLeftTheory, parseReview } from './reviewData'
@@ -254,7 +254,7 @@ describe('Game review', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Game Review' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('link', { name: 'Back to Games' })).toHaveAttribute('href', '#/games')
-    expect(screen.getByText('C23 · Bishop\'s Opening')).toBeInTheDocument()
+    expect(await screen.findByText('C23 · Bishop\'s Opening')).toBeInTheDocument()
     expect(screen.getByText('Loss', { selector: 'p' })).toBeInTheDocument()
 
     const analysisRegion = screen.getByRole('region', { name: 'Analysis' })

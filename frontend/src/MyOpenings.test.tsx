@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from './test/render'
 import { MyOpenings } from './MyOpenings'
 import type { PuzzleCategory } from './puzzles'
 

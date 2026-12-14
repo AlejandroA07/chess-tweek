@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import openingStyles from './Openings.module.css'
 import styles from './PuzzleTraining.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import { studyHref, type StudyRoute } from './openingExplorer'
 import { formatCount } from './puzzleViews'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
   loadVariationPackages,
   nextVariationPuzzle,
@@ -29,22 +32,19 @@ function rangeText(packages: readonly VariationPackage[]) {
 
 type Load = { kind: 'loading' } | { kind: 'ready'; data: VariationPackages } | { kind: 'failed' }
 
-/** Loads the variation's packages; `reload` asks again, keeping the shown packages meanwhile. */
+/**
+ * Loads the variation's packages; `reload` asks again, keeping the shown packages meanwhile, so
+ * the cards stay mounted and focus stays where the owner left it.
+ */
 function usePackages(route: StudyRoute, onSessionFailure: (failure: SessionFailure) => void) {
-  const [state, setState] = useState<Load>({ kind: 'loading' })
-  const [reload, setReload] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    // A reload keeps the cards mounted, so focus stays where the owner left it.
-    setState((current) => current.kind === 'ready' ? current : { kind: 'loading' })
-    loadVariationPackages(route, controller.signal).then((data) => setState({ kind: 'ready', data }), (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setState({ kind: 'failed' })
-    })
-    return () => controller.abort()
-  }, [route, reload, onSessionFailure])
-  return { state, reload: () => setReload((value) => value + 1) }
+  const query = useQuery({
+    queryKey: ['variation-puzzles', route],
+    queryFn: ({ signal }) => loadVariationPackages(route, signal),
+  })
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const view = queryView(query, false)
+  const state: Load = view.kind === 'error' ? { kind: 'failed' } : view
+  return { state, reload: () => void query.refetch() }
 }
 
 /**

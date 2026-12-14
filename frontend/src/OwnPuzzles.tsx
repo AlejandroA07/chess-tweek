@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
+import { queryKeys } from './queryKeys'
 import { gameReviewHref } from './gameRef'
 import styles from './OwnPuzzles.module.css'
 import {
@@ -130,7 +133,7 @@ export function OwnPuzzles({
 }
 
 function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: overview, state, reload } = useLoaded<OwnOverview>(loadOverview, onSessionFailure)
+  const { value: overview, state, reload } = useLoaded<OwnOverview>(queryKeys.ownOverview, loadOverview, onSessionFailure)
   const empty = overview !== null && overview.newPuzzles === 0 && overview.discarded === 0 && overview.groups.total === 0
   return (
     <div className={shared.page}>
@@ -285,39 +288,38 @@ function LoadNotice({ state, what, onRetry }: { state: string; what: string; onR
   )
 }
 
-/** One page of Own Puzzles, with previous and next paging and a status line for changes. */
+/**
+ * One page of Own Puzzles under `queryKey`, with previous and next paging and a status line for
+ * changes. The shown page stays while the next one loads.
+ */
 function usePaged(
+  queryKey: readonly unknown[],
   load: (offset: number, signal: AbortSignal) => Promise<OwnPage>,
   onSessionFailure: (failure: SessionFailure) => void,
 ) {
   const [offset, setOffset] = useState(0)
-  const [page, setPage] = useState<OwnPage | null>(null)
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    setState('loading')
-    load(offset, controller.signal).then((loaded) => {
-      // A change can empty the last page; step back to the page that now holds the end.
-      if (loaded.puzzles.length === 0 && offset > 0 && loaded.total > 0) {
-        setOffset(Math.max(0, Math.floor((loaded.total - 1) / PAGE_SIZE) * PAGE_SIZE))
-        return
-      }
-      setPage(loaded)
-      setState('ready')
-    }, (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setState('failed')
-    })
-    return () => controller.abort()
-  }, [load, offset, tick, onSessionFailure])
+  const query = useQuery({
+    queryKey: [...queryKey, offset],
+    queryFn: ({ signal }) => load(offset, signal),
+    placeholderData: keepPreviousData,
+  })
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const loaded = query.isPlaceholderData ? undefined : query.data
+  // A change can empty the last page; step back to the page that now holds the end.
+  const endPage = loaded === undefined ? offset : Math.max(0, Math.floor((loaded.total - 1) / PAGE_SIZE) * PAGE_SIZE)
+  const emptied = loaded !== undefined && loaded.puzzles.length === 0 && offset > 0 && loaded.total > 0 &&
+    endPage !== offset
+  if (emptied) setOffset(endPage)
+  const state: 'loading' | 'ready' | 'failed' = query.isFetching || query.isPending || emptied
+    ? 'loading'
+    : query.isError ? 'failed' : 'ready'
+  const { refetch } = query
   return {
-    page,
+    page: emptied ? null : query.data ?? null,
     state,
     offset,
     setOffset,
-    reload: useCallback(() => setTick((current) => current + 1), []),
+    reload: useCallback(() => void refetch(), [refetch]),
   }
 }
 
@@ -366,9 +368,9 @@ function NewOwnPuzzles({
   order: NewOrder
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const { value: overview, reload: reloadOverview } = useLoaded<OwnOverview>(loadOverview, onSessionFailure)
+  const { value: overview, reload: reloadOverview } = useLoaded<OwnOverview>(queryKeys.ownOverview, loadOverview, onSessionFailure)
   const load = useCallback((offset: number, signal: AbortSignal) => loadNew(site, offset, signal), [site])
-  const { page, state, offset, setOffset, reload } = usePaged(load, onSessionFailure)
+  const { page, state, offset, setOffset, reload } = usePaged(['own-puzzles', 'new', site], load, onSessionFailure)
   const [status, setStatus] = useState<string | null>(null)
   // A new site filter remounts this view (see its key), so it starts at the first page.
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -559,7 +561,7 @@ function NewRowActions({
 }
 
 function DiscardedOwnPuzzles({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { page, state, offset, setOffset, reload } = usePaged(loadDiscarded, onSessionFailure)
+  const { page, state, offset, setOffset, reload } = usePaged(['own-puzzles', 'discarded'], loadDiscarded, onSessionFailure)
   const [status, setStatus] = useState<string | null>(null)
   const [failure, setFailure] = useState<{ id: number; text: string } | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
@@ -637,7 +639,7 @@ function OwnListPuzzles({
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const load = useCallback((offset: number, signal: AbortSignal) => loadInList(list, offset, signal), [list])
-  const { page, state, offset, setOffset, reload } = usePaged(load, onSessionFailure)
+  const { page, state, offset, setOffset, reload } = usePaged(['own-puzzles', 'list', list], load, onSessionFailure)
   return (
     <div className={shared.page}>
       <a className={shared.backLink} href="#/puzzles/own">← Own Puzzles</a>
@@ -704,7 +706,7 @@ function OwnPuzzleRow({ puzzle, actions }: { puzzle: OwnPuzzle; actions: ReactNo
 }
 
 function OwnRepetition({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: counts, state, reload } = useLoaded<ListCount[]>(loadOwnListCounts, onSessionFailure)
+  const { value: counts, state, reload } = useLoaded<ListCount[]>(queryKeys.ownLists, loadOwnListCounts, onSessionFailure)
   const count = (list: TrainingList) => counts?.find((entry) => entry.list === list)?.puzzles ?? 0
   return (
     <div className={shared.page}>
@@ -749,7 +751,7 @@ function OwnRepetition({ onSessionFailure }: { onSessionFailure: (failure: Sessi
 }
 
 function OwnMastered({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: groups, state, reload } = useLoaded<OwnGroups>(loadOwnMastered, onSessionFailure)
+  const { value: groups, state, reload } = useLoaded<OwnGroups>(queryKeys.ownMastered, loadOwnMastered, onSessionFailure)
   return (
     <div className={shared.page}>
       <a className={shared.backLink} href="#/puzzles/own/repetition">← Own Repetition</a>

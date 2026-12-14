@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -8,7 +7,10 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import styles from './GameReview.module.css'
+import { failureView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { ChessBoard, type BoardOrientation } from './ChessBoard'
 import { EvaluationBar, formatEngineScore, type BarEvaluation } from './EvaluationBar'
 import { CoachPanel } from './CoachPanel'
@@ -63,6 +65,19 @@ const SIDE_TEXT: Record<ReviewSide, string> = {
  * {@code initialPly}, from an Own Puzzle's source link, opens My Moves at that move with its
  * finding in view.
  */
+/** Hands a lost session to the shell and returns null; returns any other failure. */
+function reviewFailure(
+  error: unknown,
+  onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void,
+): Exclude<ReviewFailure, 'not_connected'> | null {
+  const failure = error instanceof ReviewRequestError ? error.failure : 'review_unavailable'
+  if (failure === 'not_connected') {
+    onSessionFailure('not_connected')
+    return null
+  }
+  return failure
+}
+
 export function GameReview({
   game,
   initialPly = null,
@@ -75,46 +90,42 @@ export function GameReview({
   const { source, id } = game
   const [side, setSide] = useState<ReviewSide | null>(initialPly === null ? null : 'my_moves')
   // Applied once, when the first review arrives; later reloads keep the owner's position.
-  const pendingPly = useRef<number | null>(initialPly)
-  const [state, setState] = useState<LoadState>({ kind: 'loading' })
-  const [reloadTick, setReloadTick] = useState(0)
+  const [pendingPly, setPendingPly] = useState<number | null>(initialPly)
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [focusedPly, setFocusedPly] = useState<number | null>(null)
   const boardPanel = useRef<HTMLDivElement | null>(null)
   const lastPerspective = useRef<AnalysisPerspective>('my_moves')
 
-  const reload = useCallback(() => setReloadTick((tick) => tick + 1), [])
+  // Another side keeps the shown review until its own arrives.
+  const reviewQuery = useQuery({
+    queryKey: ['review', source, id, side],
+    queryFn: ({ signal }) => requestReview({ source, id }, side, signal),
+    placeholderData: keepPreviousData,
+  })
+  const failure = useReadFailure(reviewQuery, reviewFailure, onSessionFailure, ignoreFailure)
+  const view = failureView(reviewQuery, failure)
+  const state: LoadState = view.kind === 'ready' ? { kind: 'ready', review: view.data } : view
+  const { refetch } = reviewQuery
+  const reload = useCallback(() => void refetch(), [refetch])
   const analysis = useGameAnalysis({ enabled: true, onCompleted: reload, onSessionFailure })
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setState((current) => current.kind === 'ready' ? current : { kind: 'loading' })
-    requestReview({ source, id }, side, controller.signal)
-      .then((review) => {
-        setState({ kind: 'ready', review })
-        const ply = pendingPly.current
-        pendingPly.current = null
-        if (ply !== null && ply <= review.plies.length) {
-          // As when a finding is chosen: the position after the move, with the move marked.
-          const finding = review.selected?.moves.some((move) => move.ply === ply && move.label !== 'none')
-          setIndex(ply)
-          setFocusedPly(finding ? ply : null)
-        } else {
-          setIndex((current) => Math.min(current, review.plies.length))
-        }
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        const failure = error instanceof ReviewRequestError ? error.failure : 'review_unavailable'
-        if (failure === 'not_connected') {
-          onSessionFailure('not_connected')
-          return
-        }
-        setState({ kind: 'failed', failure })
-      })
-    return () => controller.abort()
-  }, [source, id, side, reloadTick, onSessionFailure])
+  // Each review that arrives places the board: at the pending move the first time, and
+  // otherwise kept within the game.
+  const arrived = reviewQuery.isPlaceholderData ? undefined : reviewQuery.data
+  const [placedFor, setPlacedFor] = useState<Review | undefined>(undefined)
+  if (arrived !== undefined && arrived !== placedFor) {
+    setPlacedFor(arrived)
+    if (pendingPly !== null) setPendingPly(null)
+    if (pendingPly !== null && pendingPly <= arrived.plies.length) {
+      // As when a finding is chosen: the position after the move, with the move marked.
+      const finding = arrived.selected?.moves.some((move) => move.ply === pendingPly && move.label !== 'none')
+      setIndex(pendingPly)
+      setFocusedPly(finding ? pendingPly : null)
+    } else if (index > arrived.plies.length) {
+      setIndex(arrived.plies.length)
+    }
+  }
 
   if (state.kind === 'loading') {
     return (

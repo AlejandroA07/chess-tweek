@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { storeResult } from './queryClient'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminPuzzleCorpus.module.css'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
   CorpusRequestError,
   cancelCorpusImport,
@@ -47,61 +51,44 @@ const issueReasons: Record<string, string> = {
   invalid_identity: 'Invalid ID, position, or game link',
 }
 
+const CORPUS_QUERY = ['puzzle-corpus'] as const
+
+/** Hands a lost session to the shell; true when the error was one. */
+function sessionFailure(
+  error: unknown,
+  onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void,
+) {
+  if (
+    error instanceof CorpusRequestError &&
+    (error.failure === 'not_connected' || error.failure === 'session_unavailable')
+  ) {
+    onSessionFailure(error.failure)
+    return true
+  }
+  return false
+}
+
 export function AdminPuzzleCorpus({
   onSessionFailure,
 }: {
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
-  const [state, setState] = useState<LoadState>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const queryClient = useQueryClient()
+  const corpus = useQuery({
+    queryKey: CORPUS_QUERY,
+    queryFn: ({ signal }) => requestCorpusStatus(signal),
+    // While an import runs, its progress is read again every POLL_MS. A failed read keeps the
+    // last known progress on screen and is tried again on the next tick.
+    refetchInterval: (query) => {
+      const latest = query.state.data?.latestImport ?? null
+      return latest !== null && isActive(latest.phase) ? POLL_MS : false
+    },
+  })
+  const lostSession = useReadFailure(corpus, sessionFailure, onSessionFailure, ignoreFailure)
+  const view = queryView(corpus, lostSession === true, { keepDataOnError: true })
+  const state: LoadState = view.kind === 'ready' ? { kind: 'ready', status: view.data } : view
   const [action, setAction] = useState<Action>('idle')
   const [actionError, setActionError] = useState<string | null>(null)
-
-  const handleFailure = useCallback((error: unknown) => {
-    if (
-      error instanceof CorpusRequestError &&
-      (error.failure === 'not_connected' || error.failure === 'session_unavailable')
-    ) {
-      onSessionFailure(error.failure)
-      return true
-    }
-    return false
-  }, [onSessionFailure])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    requestCorpusStatus(controller.signal)
-      .then((status) => setState({ kind: 'ready', status }))
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        if (handleFailure(error)) return
-        setState({ kind: 'error' })
-      })
-    return () => controller.abort()
-  }, [attempt, handleFailure])
-
-  const running = state.kind === 'ready' && state.status.latestImport !== null &&
-    isActive(state.status.latestImport.phase)
-
-  useEffect(() => {
-    if (!running) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => {
-      requestCorpusStatus(controller.signal)
-        .then((status) => setState({ kind: 'ready', status }))
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return
-          if (handleFailure(error)) return
-          // Keep the last known progress on screen and try again on the next tick.
-          setState((current) => (current.kind === 'ready' ? { ...current } : current))
-        })
-    }, POLL_MS)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [running, state, handleFailure])
 
   const runAction = async (kind: Exclude<Action, 'idle'>) => {
     setAction(kind)
@@ -112,12 +99,12 @@ export function AdminPuzzleCorpus({
         : kind === 'starting'
           ? await startCorpusImport()
           : await cancelCorpusImport()
-      setState({ kind: 'ready', status })
+      await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
-      if (handleFailure(error)) return
+      if (sessionFailure(error, onSessionFailure)) return
       setActionError(actionFailure(error, state.kind === 'ready' ? state.status : null))
       if (error instanceof CorpusRequestError && error.failure === 'no_active_import') {
-        setAttempt((value) => value + 1)
+        void corpus.refetch()
       }
     } finally {
       setAction('idle')
@@ -139,7 +126,7 @@ export function AdminPuzzleCorpus({
         <div role="alert">
           <h3 className={styles.subheading}>Puzzle Library status could not be loaded</h3>
           <p className={styles.muted}>Check the local backend and try again.</p>
-          <button className={styles.secondaryButton} type="button" onClick={() => setAttempt((value) => value + 1)}>
+          <button className={styles.secondaryButton} type="button" onClick={() => void corpus.refetch()}>
             Retry
           </button>
         </div>

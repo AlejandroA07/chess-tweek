@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChessBoard } from './ChessBoard'
 import { DashboardCards } from './DashboardCards'
 import styles from './OpeningsPuzzles.module.css'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import puzzleStyles from './PuzzleTraining.module.css'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
   loadOpeningsPuzzles,
   loadOpeningsPuzzleVariation,
@@ -42,30 +45,35 @@ function lineText(detail: OpeningsPuzzleVariationDetail) {
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed' }
 
-/** Loads with `request`; `reload` asks again and keeps what is shown meanwhile. */
+/** Every Openings Puzzles read starts with this key, so a reload refreshes them all. */
+const OPENINGS_PUZZLES_QUERY = ['openings-puzzles'] as const
+
+/**
+ * Loads with `request` under `queryKey`; `reload` asks again for every Openings Puzzles read
+ * and keeps what is shown meanwhile. A failure shows as failed, after a lost session is handed
+ * to the shell.
+ */
 function useLoad<T>(
+  queryKey: readonly unknown[],
   request: (signal: AbortSignal) => Promise<T>,
   onSessionFailure: (failure: SessionFailure) => void,
 ) {
-  const [state, setState] = useState<Load<T>>({ kind: 'loading' })
-  const [reload, setReload] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    setState((current) => current.kind === 'ready' ? current : { kind: 'loading' })
-    request(controller.signal).then((data) => setState({ kind: 'ready', data }), (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setState({ kind: 'failed' })
-    })
-    return () => controller.abort()
-  }, [request, reload, onSessionFailure])
-  return { state, reload: () => setReload((value) => value + 1) }
+  const queryClient = useQueryClient()
+  const query = useQuery({ queryKey, queryFn: ({ signal }) => request(signal) })
+  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const view = queryView(query, false)
+  const state: Load<T> = view.kind === 'error' ? { kind: 'failed' } : view
+  const reload = () => void queryClient.invalidateQueries({ queryKey: OPENINGS_PUZZLES_QUERY })
+  return { state, reload }
 }
 
 /** Loads one variation, for its page and for its packages. */
 function useVariationDetail(variationKey: string, onSessionFailure: (failure: SessionFailure) => void) {
-  const request = useCallback((signal: AbortSignal) => loadOpeningsPuzzleVariation(variationKey, signal), [variationKey])
-  return useLoad<OpeningsPuzzleVariationDetail>(request, onSessionFailure)
+  return useLoad<OpeningsPuzzleVariationDetail>(
+    [...OPENINGS_PUZZLES_QUERY, 'variation', variationKey],
+    (signal) => loadOpeningsPuzzleVariation(variationKey, signal),
+    onSessionFailure,
+  )
 }
 
 /** A loading line that keeps the way back. */
@@ -88,7 +96,7 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
 
 /** The Openings Puzzles page: both openings, each with a card per variation and its percentage done. */
 export function OpeningsPuzzlesHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { state, reload } = useLoad<OpeningsPuzzleOverview>(loadOpeningsPuzzles, onSessionFailure)
+  const { state, reload } = useLoad<OpeningsPuzzleOverview>([...OPENINGS_PUZZLES_QUERY, 'overview'], loadOpeningsPuzzles, onSessionFailure)
   return <div className={styles.page}>
     <a className={puzzleStyles.backLink} href={TRAINING_DASHBOARD}>← Back to Training dashboard</a>
     {state.kind === 'loading' && <p role="status">Loading your openings…</p>}

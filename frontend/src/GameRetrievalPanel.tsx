@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { storeResult } from './queryClient'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './GameRetrievalPanel.module.css'
-import { ChessComPlayerError, requestChessComUsername } from './chessComPlayer'
+import { CHESSCOM_USERNAME_QUERY, ChessComPlayerError, requestChessComUsername } from './chessComPlayer'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { sourceLabel } from './gameCatalog'
 import {
   GameRetrievalError,
@@ -27,6 +31,15 @@ type PlayerState =
  * Manual retrieval of finished games from one site. Lichess uses the connected account; chess.com
  * uses the username saved on Admin.
  */
+/** Hands a lost Lichess session to the shell; true when the error was one. */
+function sessionFailure(error: unknown, onSessionFailure: (failure: 'not_connected') => void) {
+  if (error instanceof ChessComPlayerError && error.failure === 'not_connected') {
+    onSessionFailure('not_connected')
+    return true
+  }
+  return false
+}
+
 export function GameRetrievalPanel({
   site,
   lichessUsername,
@@ -48,10 +61,19 @@ export function GameRetrievalPanel({
   const [count, setCount] = useState('20')
   const [before, setBefore] = useState('')
   const [submission, setSubmission] = useState<SubmissionState>({ kind: 'idle' })
-  const [player, setPlayer] = useState<PlayerState>(site === 'lichess'
+  const queryClient = useQueryClient()
+  const stored = useQuery({
+    queryKey: CHESSCOM_USERNAME_QUERY,
+    queryFn: ({ signal }) => requestChessComUsername(signal),
+    enabled: site === 'chesscom',
+  })
+  const lostSession = useReadFailure(stored, sessionFailure, onSessionFailure, ignoreFailure)
+  const storedView = queryView(stored, lostSession === true)
+  const player: PlayerState = site === 'lichess'
     ? { kind: 'ready', username: lichessUsername }
-    : { kind: 'loading' })
-  const [playerAttempt, setPlayerAttempt] = useState(0)
+    : storedView.kind === 'ready'
+      ? storedView.data === null ? { kind: 'missing' } : { kind: 'ready', username: storedView.data }
+      : storedView.kind === 'error' ? { kind: 'unavailable' } : { kind: 'loading' }
   const request = useRef<AbortController | null>(null)
   const adminLink = useRef<HTMLAnchorElement | null>(null)
   const focusAdminLink = useRef(false)
@@ -59,29 +81,13 @@ export function GameRetrievalPanel({
   useEffect(() => () => request.current?.abort(), [])
 
   // The form disappears when the username turns out to be missing; keep focus on the next step.
+  const playerKind = player.kind
   useEffect(() => {
-    if (player.kind === 'missing' && focusAdminLink.current) {
+    if (playerKind === 'missing' && focusAdminLink.current) {
       focusAdminLink.current = false
       adminLink.current?.focus()
     }
-  }, [player])
-
-  useEffect(() => {
-    if (site !== 'chesscom') return
-    const controller = new AbortController()
-    setPlayer({ kind: 'loading' })
-    requestChessComUsername(controller.signal)
-      .then((username) => setPlayer(username === null ? { kind: 'missing' } : { kind: 'ready', username }))
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        if (error instanceof ChessComPlayerError && error.failure === 'not_connected') {
-          onSessionFailure('not_connected')
-          return
-        }
-        setPlayer({ kind: 'unavailable' })
-      })
-    return () => controller.abort()
-  }, [site, onSessionFailure, playerAttempt])
+  }, [playerKind])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -106,7 +112,7 @@ export function GameRetrievalPanel({
         if (error.failure === 'not_connected') onSessionFailure(error.failure)
         if (error.failure === 'username_missing') {
           focusAdminLink.current = true
-          setPlayer({ kind: 'missing' })
+          await storeResult(queryClient, CHESSCOM_USERNAME_QUERY, null)
         }
         setSubmission({
           kind: 'error',
@@ -145,7 +151,7 @@ export function GameRetrievalPanel({
         <div className={styles.account} role="alert">
           <p>Your chess.com username could not be read. Nothing was changed.</p>
           <div className={styles.actions}>
-            <button type="button" onClick={() => setPlayerAttempt((value) => value + 1)}>Retry</button>
+            <button type="button" onClick={() => void stored.refetch()}>Retry</button>
           </div>
         </div>
       )}

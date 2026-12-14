@@ -1,5 +1,9 @@
 import { MyOpenings } from './MyOpenings'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
+import { queryKeys } from './queryKeys'
+import { useMemo, useState } from 'react'
 import { OwnPuzzles, ownPuzzleRoute, type OwnRoute } from './OwnPuzzles'
 import { ladderRoute, PatternLadders, type LadderRoute } from './PatternLadders'
 import {
@@ -114,27 +118,15 @@ export function PuzzleTraining({
   route: PuzzleRoute
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [categories, setCategories] = useState<PuzzleCategory[] | null>(null)
-  const [categoriesState, setCategoriesState] = useState<LoadState>('loading')
-
-  const load = useCallback(async (signal?: AbortSignal) => {
-    if (connectionState !== 'connected') return
-    setCategoriesState('loading')
-    try {
-      setCategories(await loadCategories(signal))
-      setCategoriesState('ready')
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setCategoriesState('failed')
-    }
-  }, [connectionState, onSessionFailure])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.puzzleCategories,
+    queryFn: ({ signal }) => loadCategories(signal),
+    enabled: connectionState === 'connected',
+  })
+  useReadFailure(categoriesQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const categoriesView = queryView(categoriesQuery, false)
+  const categories: PuzzleCategory[] | null = categoriesView.kind === 'ready' ? categoriesView.data : null
+  const categoriesState: LoadState = categoriesView.kind === 'error' ? 'failed' : categoriesView.kind
 
   if (route.kind === 'dashboard') {
     return (
@@ -179,7 +171,7 @@ export function PuzzleTraining({
         accountId={accountId}
         categories={categories}
         state={categoriesState}
-        onRetry={() => void load()}
+        onRetry={() => void categoriesQuery.refetch()}
       />
     )
   }
@@ -194,7 +186,7 @@ export function PuzzleTraining({
 }
 
 function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: counts, state, reload } = useLoaded<ListCount[]>(loadListCounts, onSessionFailure)
+  const { value: counts, state, reload } = useLoaded<ListCount[]>(queryKeys.puzzleLists, loadListCounts, onSessionFailure)
   const count = (list: ListCount['list']) => counts?.find((entry) => entry.list === list)?.puzzles ?? 0
   return (
     <div className={styles.page}>
@@ -244,7 +236,7 @@ function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure:
 }
 
 function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { value: summary, state, reload } = useLoaded<MasteredSummary>(loadMastered, onSessionFailure)
+  const { value: summary, state, reload } = useLoaded<MasteredSummary>(queryKeys.puzzleMastered, loadMastered, onSessionFailure)
   const themes = useMemo(
     () => (summary?.categories ?? [])
       .filter((category) => category.kind === 'theme' && !HIDDEN_THEMES.has(category.key))

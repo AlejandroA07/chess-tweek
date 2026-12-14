@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { storeResult } from './queryClient'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from './queryKeys'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { CoachPanel } from './CoachPanel'
 import { coachCardAfter } from './coach'
@@ -83,18 +88,16 @@ export function ThinkingGuideHome({ connectionState, onSessionFailure }: {
   connectionState: ConnectionState
   onSessionFailure: SessionFailure
 }) {
-  const [counts, setCounts] = useState<GuideCounts | 'loading' | 'failed'>('loading')
-  useEffect(() => {
-    if (connectionState !== 'connected') return
-    const controller = new AbortController()
-    setCounts('loading')
-    loadGuideCounts(controller.signal).then(setCounts, (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setCounts('failed')
-    })
-    return () => controller.abort()
-  }, [connectionState, onSessionFailure])
+  const countsQuery = useQuery({
+    queryKey: queryKeys.thinkingGuideCounts,
+    queryFn: ({ signal }) => loadGuideCounts(signal),
+    enabled: connectionState === 'connected',
+  })
+  useReadFailure(countsQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const countsView = queryView(countsQuery, false)
+  const counts: GuideCounts | 'loading' | 'failed' = countsView.kind === 'ready'
+    ? countsView.data
+    : countsView.kind === 'error' ? 'failed' : 'loading'
 
   return (
     <DashboardCards
@@ -222,22 +225,19 @@ function LineChoice({ previous, onChoose, onSessionFailure }: {
   onChoose: (line: KeptLine) => void
   onSessionFailure: SessionFailure
 }) {
-  const [lines, setLines] = useState<KeptLine[] | 'loading' | 'failed'>('loading')
+  const queryClient = useQueryClient()
+  const linesKey = ['thinking-guide', 'lines', previous.key] as const
+  const linesQuery = useQuery({
+    queryKey: linesKey,
+    queryFn: ({ signal }) => loadGuideLines(previous.key as KeepingCard, signal),
+  })
+  useReadFailure(linesQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const linesView = queryView(linesQuery, false)
+  const lines: KeptLine[] | 'loading' | 'failed' = linesView.kind === 'ready'
+    ? linesView.data
+    : linesView.kind === 'error' ? 'failed' : 'loading'
   const [confirming, setConfirming] = useState<number | null>(null)
   const [removeFailed, setRemoveFailed] = useState(false)
-  const load = useCallback((signal?: AbortSignal) => {
-    setLines('loading')
-    loadGuideLines(previous.key as KeepingCard, signal).then(setLines, (error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      reportSessionFailure(error, onSessionFailure)
-      setLines('failed')
-    })
-  }, [previous.key, onSessionFailure])
-  useEffect(() => {
-    const controller = new AbortController()
-    load(controller.signal)
-    return () => controller.abort()
-  }, [load])
 
   const remove = async (id: number) => {
     setRemoveFailed(false)
@@ -251,14 +251,15 @@ function LineChoice({ previous, onChoose, onSessionFailure }: {
       }
     }
     setConfirming(null)
-    setLines((current) => typeof current === 'string' ? current : current.filter((line) => line.id !== id))
+    await storeResult<KeptLine[]>(queryClient, linesKey, (current) => current?.filter((line) => line.id !== id))
+    void queryClient.invalidateQueries({ queryKey: queryKeys.thinkingGuideCounts })
   }
 
   if (lines === 'loading') return <div className={styles.waiting} aria-live="polite"><p>Loading your kept lines…</p></div>
   if (lines === 'failed') {
     return <div className={styles.waiting}>
       <p role="alert">Your kept lines could not be loaded.</p>
-      <button type="button" className={layout.secondaryButton} onClick={() => load()}>Try again</button>
+      <button type="button" className={layout.secondaryButton} onClick={() => void linesQuery.refetch()}>Try again</button>
     </div>
   }
   if (lines.length === 0) {

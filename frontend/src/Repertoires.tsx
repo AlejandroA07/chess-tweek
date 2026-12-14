@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 import { positionKey } from './boardPosition'
 import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
 import { InteractiveChessBoard, type BoardOrientation } from './ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import styles from './Openings.module.css'
+import { failureView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import own from './Repertoires.module.css'
 import {
   explorerHref,
@@ -220,11 +223,6 @@ type CoverageState =
 function useBuilderData(id: number, moves: string[], onSessionFailure: Props['onSessionFailure']) {
   const [repertoire, setRepertoire] = useState<Repertoire | null>(null)
   const [loadFailure, setLoadFailure] = useState<Failure | null>(null)
-  const [line, setLine] = useState<Line | null>(null)
-  const [lineFailed, setLineFailed] = useState(false)
-  const [cursor, setCursor] = useState(moves.length)
-  const [stats, setStats] = useState<StatsState>({ kind: 'loading' })
-  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -237,40 +235,40 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
 
   const startFen = repertoire?.startFen ?? null
   const movesKey = moves.join(',')
-  useEffect(() => {
-    if (startFen === null) return
-    const controller = new AbortController()
-    setLineFailed(false)
-    fetchLine(startFen, movesKey === '' ? [] : movesKey.split(','), controller.signal).then((value) => {
-      setLine(value)
-      setCursor(value.moves.length)
-    }, (error: unknown) => {
-      if (otherFailure(error, onSessionFailure) !== null) setLineFailed(true)
-    })
-    return () => controller.abort()
-  }, [startFen, movesKey, onSessionFailure])
+  // While a new line loads, the previous one stays on the board.
+  const lineQuery = useQuery({
+    queryKey: ['repertoire', 'line', startFen, movesKey],
+    queryFn: startFen === null
+      ? skipToken
+      : ({ signal }) => fetchLine(startFen, movesKey === '' ? [] : movesKey.split(','), signal),
+    placeholderData: keepPreviousData,
+  })
+  const lineFailure = useReadFailure(lineQuery, otherFailure, onSessionFailure, ignoreFailure)
+  const line = lineQuery.data ?? null
+  const lineFailed = lineQuery.isError && !lineQuery.isFetching && lineFailure !== null
+
+  // The move the owner stepped to in this line; until they step, the end of the line.
+  const [picked, setPicked] = useState<{ line: string; at: number } | null>(null)
+  const cursor = picked !== null && picked.line === movesKey ? picked.at : line?.moves.length ?? moves.length
+  const setCursor = (at: number) => setPicked({ line: movesKey, at })
 
   const fen = line === null ? null : cursor === 0 ? line.start : line.moves[cursor - 1]?.fen ?? line.fen
 
-  useEffect(() => {
-    if (fen === null) return
-    const controller = new AbortController()
-    setStats({ kind: 'loading' })
-    fetchLichess(fen, [...COVERAGE_SPEEDS], [...COVERAGE_RATINGS], controller.signal).then(
-      (data) => setStats({ kind: 'ready', data }),
-      (error: unknown) => {
-        const code = otherFailure(error, onSessionFailure)
-        if (code !== null) {
-          setStats({
-            kind: 'failed',
-            code,
-            retryAfterSeconds: error instanceof ExplorerRequestError && error.failure.kind === 'rate_limited'
-              ? error.failure.retryAfterSeconds : null,
-          })
-        }
-      })
-    return () => controller.abort()
-  }, [fen, retry, onSessionFailure])
+  const statsQuery = useQuery({
+    queryKey: ['repertoire', 'lichess', fen],
+    queryFn: fen === null ? skipToken : ({ signal }) => fetchLichess(fen, [...COVERAGE_SPEEDS], [...COVERAGE_RATINGS], signal),
+  })
+  const statsCode = useReadFailure(statsQuery, otherFailure, onSessionFailure, ignoreFailure)
+  const statsView = failureView(statsQuery, statsCode)
+  const statsError = statsQuery.error
+  const stats: StatsState = statsView.kind === 'failed'
+    ? {
+        kind: 'failed',
+        code: statsView.failure,
+        retryAfterSeconds: statsError instanceof ExplorerRequestError && statsError.failure.kind === 'rate_limited'
+          ? statsError.failure.retryAfterSeconds : null,
+      }
+    : statsView
 
   return {
     repertoire,
@@ -282,7 +280,7 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
     setCursor,
     fen,
     stats,
-    retryStats: () => setRetry((value) => value + 1),
+    retryStats: () => void statsQuery.refetch(),
   }
 }
 

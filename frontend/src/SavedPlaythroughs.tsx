@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { storeResult } from './queryClient'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
 import { SAVED_PLAYTHROUGHS } from './gameLists'
+import { failureView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
   deletePlaythrough,
   listPlaythroughs,
   openPlaythrough,
-  StudyRequestError,
+  studyFailure,
   type OpenedPlaythrough,
   type SavedPlaythroughSummary,
   type StudyFailure,
@@ -28,36 +32,16 @@ export function parseSavedPlaythroughRoute(hash: string): number | null {
   return Number.isSafeInteger(id) ? id : null
 }
 
-/** Hands a lost session to the app; returns any other failure, or null for a cancelled request. */
-function useFailure(onSessionFailure: (failure: SessionFailure) => void) {
-  return useCallback((error: unknown): StudyFailure | null => {
-    if (error instanceof DOMException && error.name === 'AbortError') return null
-    const failure: StudyFailure = error instanceof StudyRequestError ? error.failure : { kind: 'unavailable' }
-    if (failure.kind === 'not_connected' || failure.kind === 'session_unavailable') {
-      onSessionFailure(failure.kind)
-      return null
-    }
-    return failure
-  }, [onSessionFailure])
-}
+const LIST_QUERY = ['playthroughs', 'list'] as const
 
 /** A playthrough saved to Games, opened again where it ended, to look through or to continue. */
 export function SavedPlaythroughPage({ id, onSessionFailure }: {
   id: number
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [state, setState] = useState<Load<OpenedPlaythrough>>({ kind: 'loading' })
-  const [retry, setRetry] = useState(0)
-  const failed = useFailure(onSessionFailure)
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    openPlaythrough(id, controller.signal).then((data) => setState({ kind: 'ready', data }), (error: unknown) => {
-      const failure = failed(error)
-      if (failure !== null) setState({ kind: 'failed', failure })
-    })
-    return () => controller.abort()
-  }, [id, retry, failed])
+  const opened = useQuery({ queryKey: ['playthroughs', id], queryFn: ({ signal }) => openPlaythrough(id, signal) })
+  const failure = useReadFailure(opened, studyFailure, onSessionFailure, ignoreFailure)
+  const state: Load<OpenedPlaythrough> = failureView(opened, failure)
 
   return <div className={styles.explorer}>
     <a className={styles.backLink} href={SAVED_PLAYTHROUGHS}>Back to Saved Playthroughs</a>
@@ -66,7 +50,7 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
       <p>{state.failure.kind === 'playthrough_not_found'
         ? 'This playthrough is no longer saved in Games.'
         : 'The saved playthrough could not be opened.'}</p>
-      {state.failure.kind !== 'playthrough_not_found' && <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button>}
+      {state.failure.kind !== 'playthrough_not_found' && <button type="button" onClick={() => void opened.refetch()}>Try again</button>}
     </div>}
     {state.kind === 'ready' && <>
       <section className={styles.intro} aria-labelledby="saved-playthrough-title">
@@ -89,23 +73,15 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
 
 /** The Saved Playthroughs page's list, each to open again or delete. The page title names it. */
 export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const [state, setState] = useState<Load<SavedPlaythroughSummary[]>>({ kind: 'loading' })
-  const [retry, setRetry] = useState(0)
+  const queryClient = useQueryClient()
+  const list = useQuery({ queryKey: LIST_QUERY, queryFn: ({ signal }) => listPlaythroughs(signal) })
+  const listFailure = useReadFailure(list, studyFailure, onSessionFailure, ignoreFailure)
+  const state: Load<SavedPlaythroughSummary[]> = failureView(list, listFailure)
   const [confirming, setConfirming] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const panel = useRef<HTMLElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
-  const failed = useFailure(onSessionFailure)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listPlaythroughs(controller.signal).then((data) => setState({ kind: 'ready', data }), (failure: unknown) => {
-      const known = failed(failure)
-      if (known !== null) setState({ kind: 'failed', failure: known })
-    })
-    return () => controller.abort()
-  }, [retry, failed])
 
   useEffect(() => {
     if (confirming !== null) keepRef.current?.focus()
@@ -116,13 +92,12 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
     setError(null)
     try {
       await deletePlaythrough(id)
-      setState((current) => current.kind === 'ready'
-        ? { kind: 'ready', data: current.data.filter((item) => item.id !== id) }
-        : current)
+      await storeResult<SavedPlaythroughSummary[]>(queryClient, LIST_QUERY, (current) =>
+        current?.filter((item) => item.id !== id))
       setConfirming(null)
       panel.current?.focus()
     } catch (failure: unknown) {
-      if (failed(failure) !== null) setError('The playthrough could not be deleted. Try again.')
+      if (studyFailure(failure, onSessionFailure) !== null) setError('The playthrough could not be deleted. Try again.')
       setConfirming(null)
     } finally {
       setBusy(false)
@@ -133,7 +108,7 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
     {state.kind === 'loading' && <p role="status">Loading saved playthroughs…</p>}
     {state.kind === 'failed' && <div className={styles.notice} role="alert">
       <p>The saved playthroughs could not be loaded.</p>
-      <button type="button" onClick={() => setRetry(retry + 1)}>Try again</button>
+      <button type="button" onClick={() => void list.refetch()}>Try again</button>
     </div>}
     {state.kind === 'ready' && state.data.length === 0 && <p className={styles.muted}>
       No saved playthroughs yet. On a study page, press "Play from here", then "Save to Games".

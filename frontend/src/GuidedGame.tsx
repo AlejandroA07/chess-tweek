@@ -4,7 +4,10 @@ import { EvaluationBar, type BarEvaluation } from './EvaluationBar'
 import { FavoriteStar } from './FavoriteStar'
 import { FavoriteRequestError, favoriteFailureText, setFavorite } from './favoriteGames'
 import type { CatalogGame } from './gameCatalog'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { gameKey } from './gameRef'
+import { queryView } from './queryView'
+import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
   chooseReply,
   commitMove,
@@ -169,8 +172,15 @@ function GuidedBoard({
   const [side, setSide] = useState<Side>('white')
   const [chosen, setChosen] = useState<CatalogGame | null>(null)
   const chosenGame = useChosenGame(game === null ? chosen : null, onSessionFailure)
-  const [savedGames, setSavedGames] = useState<SavedGames | null>(null)
-  const [savedState, setSavedState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const savedQuery = useQuery({ queryKey: ['guided-game', 'saved'], queryFn: ({ signal }) => loadSavedGames(signal) })
+  const savedLost = useReadFailure(savedQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
+  const savedView = queryView(savedQuery, savedLost === true)
+  const savedGames: SavedGames | null = savedView.kind === 'ready' ? savedView.data : null
+  const savedState: 'loading' | 'ready' | 'failed' = savedView.kind === 'error' ? 'failed' : savedView.kind
+  const { refetch: refetchSaved } = savedQuery
+  const loadSaved = useCallback(async () => {
+    await refetchSaved()
+  }, [refetchSaved])
   const [startGames, setStartGames] = useState<StartGames | 'loading' | 'failed'>('loading')
   const [starring, setStarring] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
@@ -181,7 +191,9 @@ function GuidedBoard({
     if (opponent?.kind !== 'common_replies') return { mode: 'rank', rank: 1, from: 1, to: 2 }
     return { mode: opponent.from === opponent.to ? 'rank' : 'range', rank: opponent.from, from: opponent.from, to: opponent.to }
   })
-  const [rating, setRating] = useState(initialGame === null ? '' : String(initialGame.rating))
+  // What the owner typed; until they type, the rating of a reopened game or the standard rating.
+  const [typedRating, setRating] = useState<string | null>(initialGame === null ? null : String(initialGame.rating))
+  const rating = typedRating ?? (savedGames === null ? '' : String(savedGames.ratings.standard))
   const [busy, setBusy] = useState<'starting' | 'move' | 'reply' | 'flip' | 'takeBack' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
@@ -193,22 +205,6 @@ function GuidedBoard({
   const [showSettings, setShowSettings] = useState(false)
   const [showReplyList, setShowReplyList] = useState(false)
   const [showMoveChoices, setShowMoveChoices] = useState(false)
-
-  const loadSaved = useCallback(async () => {
-    try {
-      const loaded = await loadSavedGames()
-      setSavedGames(loaded)
-      setRating((current) => current === '' ? String(loaded.ratings.standard) : current)
-      setSavedState('ready')
-    } catch (error) {
-      if (reportSessionFailure(error, onSessionFailure)) return
-      setSavedState('failed')
-    }
-  }, [onSessionFailure])
-
-  useEffect(() => {
-    void loadSaved()
-  }, [loadSaved])
 
   useEffect(() => {
     let active = true
@@ -1021,36 +1017,39 @@ function StartGameGrid({
  * before the owner's first mistake when it opens.
  */
 function useChosenGame(game: CatalogGame | null, onSessionFailure: SessionFailure) {
-  const [review, setReview] = useState<GameReview | 'loading' | 'failed' | null>(null)
-  const [index, setIndex] = useState(0)
+  // The same read as the game's Game Review page opened without a chosen side.
+  const query = useQuery({
+    queryKey: ['review', game?.source ?? null, game?.id ?? null, null],
+    queryFn: game === null ? skipToken : ({ signal }) => requestReview(game, null, signal),
+  })
+  const lostSession = useReadFailure(query, reviewSessionFailure, onSessionFailure, ignoreFailure)
+  const view = queryView(query, lostSession === true)
+  const review: GameReview | 'loading' | 'failed' | null = game === null
+    ? null
+    : view.kind === 'ready' ? view.data : view.kind === 'error' ? 'failed' : 'loading'
 
-  useEffect(() => {
-    if (game === null) {
-      setReview(null)
-      return
-    }
-    setReview('loading')
-    const controller = new AbortController()
-    requestReview(game, null, controller.signal)
-      .then((loaded) => {
-        setReview(loaded)
-        const first = firstMistake(loaded)
-        // A game can start after at most MAX_START_PLY plies, so a later mistake opens there.
-        setIndex(first === null ? 0 : Math.min(first.ply - 1, MAX_START_PLY))
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        if (error instanceof ReviewRequestError &&
-            (error.failure === 'not_connected' || error.failure === 'session_unavailable')) {
-          onSessionFailure(error.failure)
-          return
-        }
-        setReview('failed')
-      })
-    return () => controller.abort()
-  }, [game, onSessionFailure])
-
+  // The move the owner stepped to in this game; until they step, just before their first
+  // mistake. A game can start after at most MAX_START_PLY plies, so a later mistake opens there.
+  const key = game === null ? null : gameKey(game)
+  const [picked, setPicked] = useState<{ game: string; index: number } | null>(null)
+  const first = typeof review === 'object' && review !== null ? firstMistake(review) : null
+  const index = picked !== null && picked.game === key
+    ? picked.index
+    : first === null ? 0 : Math.min(first.ply - 1, MAX_START_PLY)
+  const setIndex = (next: number) => {
+    if (key !== null) setPicked({ game: key, index: next })
+  }
   return { review, index, setIndex }
+}
+
+/** Hands a lost session to the shell; true when the error was one. */
+function reviewSessionFailure(error: unknown, onSessionFailure: SessionFailure) {
+  if (error instanceof ReviewRequestError &&
+      (error.failure === 'not_connected' || error.failure === 'session_unavailable')) {
+    onSessionFailure(error.failure)
+    return true
+  }
+  return false
 }
 
 /**

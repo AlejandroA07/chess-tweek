@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from './test/render'
 import { AdminChessCom } from './AdminChessCom'
 import { GameRetrievalPanel } from './GameRetrievalPanel'
 import { openingLabel, parseGame } from './gameCatalog'

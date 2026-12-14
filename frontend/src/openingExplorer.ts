@@ -437,6 +437,23 @@ export class StudyRequestError extends Error {
   }
 }
 
+/**
+ * Hands a lost session to the app and returns any other study failure, or null for a lost
+ * session or a cancelled request.
+ */
+export function studyFailure(
+  error: unknown,
+  onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void,
+): StudyFailure | null {
+  if (error instanceof DOMException && error.name === 'AbortError') return null
+  const failure: StudyFailure = error instanceof StudyRequestError ? error.failure : { kind: 'unavailable' }
+  if (failure.kind === 'not_connected' || failure.kind === 'session_unavailable') {
+    onSessionFailure(failure.kind)
+    return null
+  }
+  return failure
+}
+
 export async function fetchVariation(route: ExplorerRoute, signal?: AbortSignal): Promise<Variation> {
   return parseVariation(await post('/api/study/variation', { from: route.from, moves: route.moves }, signal))
 }

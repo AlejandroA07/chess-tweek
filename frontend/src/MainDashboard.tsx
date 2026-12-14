@@ -4,12 +4,10 @@ import styles from './MainDashboard.module.css'
 import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from './gameCatalog'
 import { gameCountText } from './gameLists'
 import { ExplorerRequestError, fetchNoteIndex } from './openingExplorer'
-import { notesText } from './OpeningsDashboard'
-import { completedText } from './PuzzlesDashboard'
+import { completedText, notesText, openingsText } from './dashboardText'
 import { loadListCounts, PuzzleRequestError } from './puzzles'
 import type { ConnectionState } from './thinkingPracticeParts'
 import { loadOpeningsPuzzles } from './openingsPuzzlesApi'
-import { openingsText } from './trainingDashboardStatus'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 

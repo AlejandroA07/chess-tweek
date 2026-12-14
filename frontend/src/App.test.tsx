@@ -60,7 +60,7 @@ describe('App', () => {
     ))
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: /^Open / }).map((link) => link.getAttribute('aria-label')))
+    expect((await screen.findAllByRole('link', { name: /^Open / })).map((link) => link.getAttribute('aria-label')))
       .toEqual([
         'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Analyzed Games',
         'Open Favorite Games', 'Open Saved Playthroughs',
@@ -108,7 +108,7 @@ describe('App', () => {
     expect(title).toHaveTextContent(/^Thinking Guide$/)
     // Its cards page is a dashboard, centred, with the four cards in order and nothing of the old course.
     expect(title.parentElement).toHaveAttribute('data-centered', 'true')
-    expect(within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('heading')
+    expect(within(await screen.findByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('heading')
       .map((heading) => heading.textContent)).toEqual([
       'Opening Readiness', 'Active Middlegame Play', 'Calculation, Attack and Defense, and Plans',
       'Conversion and Endgame',
@@ -1186,13 +1186,13 @@ describe('App', () => {
     expect(within(sections).getByRole('link', { name: 'Puzzles Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('titles and centres the Openings Dashboard and lists its pages in the sub-menu', () => {
+  it('titles and centres the Openings Dashboard and lists its pages in the sub-menu', async () => {
     window.location.hash = '#/openings'
     render(<App />)
     const title = screen.getByRole('heading', { level: 1 })
     expect(title).toHaveTextContent(/^Openings Dashboard$/)
     expect(title.parentElement).toHaveAttribute('data-centered', 'true')
-    expect(screen.getByRole('link', { name: 'Open My Openings' })).toHaveAttribute('href', '#/openings/mine')
+    expect(await screen.findByRole('link', { name: 'Open My Openings' })).toHaveAttribute('href', '#/openings/mine')
 
     const openings = screen.getByRole('link', { name: 'Openings' })
     expect(openings).toHaveAttribute('aria-current', 'true')

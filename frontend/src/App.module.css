@@ -609,3 +609,9 @@
 .shell:has([data-active-board]) .workspaceStack {
   width: 100%;
 }
+
+/* Shown for the moment a page's code loads, the first time it is opened. */
+.pageLoading {
+  margin: 0;
+  color: var(--color-text-muted);
+}

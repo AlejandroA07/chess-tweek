@@ -4,9 +4,12 @@ import { loadSavedGames } from './guidedGameApi'
 import { loadOwnListCounts } from './ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from './PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from './puzzles'
-import { loadOpeningsPuzzles, type OpeningsPuzzleOverview } from './openingsPuzzlesApi'
+import { loadOpeningsPuzzles } from './openingsPuzzlesApi'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
 import { KEEPING_CARDS, loadGuideCounts, type GuideCounts } from './thinkingGuideApi'
+import { openingsText } from './dashboardText'
+
+export { openingsText } from './dashboardText'
 
 export type DashboardStatus = {
   game: CardStatus
@@ -82,13 +85,6 @@ export function savedGamesText(count: number) {
   return count === 1 ? '1 saved game' : `${count} saved games`
 }
 
-/** The Openings Puzzles status: each opening's percentage done, for example "London System 12% · Caro-Kann Defense 3% done". */
-export function openingsText(overview: OpeningsPuzzleOverview) {
-  if (overview.openings.every((opening) => opening.variations.every((variation) => variation.puzzles === 0))) {
-    return 'No puzzles yet: import the Lichess puzzles in Admin'
-  }
-  return `${overview.openings.map((opening) => `${opening.name} ${opening.percentDone}%`).join(' · ')} done`
-}
 
 /** Puzzle requests have their own error type; every kind reports a lost session the same way. */
 function reportFailure(error: unknown, onSessionFailure: SessionFailure) {

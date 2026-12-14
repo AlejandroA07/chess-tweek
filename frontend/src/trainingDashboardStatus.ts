@@ -5,6 +5,7 @@ import { loadOwnListCounts } from './ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from './PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from './puzzles'
 import { loadOpeningsPuzzles } from './openingsPuzzlesApi'
+import { loadForkFamilies, type ForkFamily } from './forkFamiliesApi'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
 import { KEEPING_CARDS, loadGuideCounts, type GuideCounts } from './thinkingGuideApi'
 import { openingsText } from './dashboardText'
@@ -15,6 +16,7 @@ export type DashboardStatus = {
   game: CardStatus
   reasoning: CardStatus
   openings: CardStatus
+  families: CardStatus
   guide: CardStatus
 }
 
@@ -36,6 +38,7 @@ export function useDashboardStatus({
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [openings, setOpenings] = useState<CardStatus>(LOADING)
+  const [families, setFamilies] = useState<CardStatus>(LOADING)
   const [guide, setGuide] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
@@ -58,12 +61,13 @@ export function useDashboardStatus({
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
+    settle(loadForkFamilies(controller.signal), setFamilies, familiesText)
     settle(loadGuideCounts(controller.signal), setGuide, guideText)
     return () => controller.abort()
   }, [connected, onSessionFailure])
 
   if (!connected) return null
-  return { game, reasoning, openings, guide }
+  return { game, reasoning, openings, families, guide }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
@@ -71,6 +75,12 @@ function hardToSolveText(counts: ListCount[]) {
   const count = counts.find((entry) => entry.list === 'hard_to_solve')?.puzzles ?? 0
   if (count === 0) return 'No Own Puzzles in Hard to Solve yet'
   return count === 1 ? '1 Own Puzzle in Hard to Solve' : `${count} Own Puzzles in Hard to Solve`
+}
+
+/** The Fork families status: how many families there are to play. */
+export function familiesText(families: ForkFamily[]) {
+  if (families.length === 0) return 'No fork families yet'
+  return families.length === 1 ? '1 family by forking piece' : `${families.length} families by forking piece`
 }
 
 /** The Thinking Guide status: how many lines are kept across its cards. */

@@ -21,7 +21,8 @@ import com.chesstweek.training.PuzzleTraining;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Fork families (Stage 9B) over real fork positions inserted per test: the families and their
+ * Fork families (Stage 9B), one per forking piece, over real fork positions inserted per test: the
+ * families and their
  * shown packages, the order inside a package, resume and restart, the Mastered skip, and the
  * fingerprints filled by every import and, when missing, at startup.
  */
@@ -30,7 +31,7 @@ class PatternFamilyTest {
     private static final String OWNER = "owner-id";
     private static final String OTHER = "other-id";
 
-    /** 4p7AO, 14 pieces: 1.Ne7+ forks king and bishop; family n-kb. */
+    /** 4p7AO, 14 pieces: 1.Ne7+ forks king and bishop; a knight fork. */
     private static final String KNIGHT_14 = "2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30";
     /** The same without the a2 pawn: 13 pieces. */
     private static final String KNIGHT_13 = "2N3k1/p5pp/1p3p2/4pb2/8/8/1P4PP/6K1 w - - 0 30";
@@ -40,9 +41,12 @@ class PatternFamilyTest {
     /** 4p7AO for Black on a turned board: the same family. */
     private static final String KNIGHT_MIRRORED = "6k1/pp4pp/8/8/4PB2/1P3P2/P5PP/2n3K1 b - - 0 30";
     private static final List<String> KNIGHT_MIRRORED_SOLUTION = List.of("c1e2", "g1f2", "e2f4");
-    /** aIyXQ: 1.Ra7+ Kf6 2.Nh5+ forks king and rook; family rc.k_n-kr. */
+    /** aIyXQ: 1.Ra7+ Kf6 2.Nh5+ forks king and rook; also a knight fork, after a check. */
     private static final String ROOK_CHECK = "8/4k1r1/8/8/2r2N2/6PK/R7/8 w - - 3 52";
     private static final List<String> ROOK_CHECK_SOLUTION = List.of("a2a7", "e7f6", "f4h5", "f6g6", "h5g7");
+    /** P2udC: 1...c4 forks rook and bishop; a pawn fork. */
+    private static final String PAWN = "3r4/3r1pk1/3p2p1/1ppQ3p/4P2q/1BPR2R1/PP6/6K1 b - - 3 31";
+    private static final List<String> PAWN_SOLUTION = List.of("c5c4", "b3c4", "b5c4");
     /** lDWH9: no fork. */
     private static final String NO_FORK = "5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27";
     private static final List<String> NO_FORK_SOLUTION = List.of("b2g7", "g8g7", "g2f3");
@@ -57,18 +61,21 @@ class PatternFamilyTest {
             PatternFamilies families = families(application);
 
             PatternFamilies.FamilyList fork = ready(families);
+            // Knight forks with and without a check before them are one family; 1700-1899 has only three.
             assertThat(fork.families()).containsExactly(
-                    new PatternFamilies.FamilySummary("n-kb", 11,
-                            List.of(new PatternFamilies.BandSize(Band.FROM_1500, 11))),
-                    new PatternFamilies.FamilySummary("rc.k_n-kr", 10,
-                            List.of(new PatternFamilies.BandSize(Band.FROM_1900, 10))));
+                    new PatternFamilies.FamilySummary("knight", 21, List.of(
+                            new PatternFamilies.BandSize(Band.FROM_1500, 11),
+                            new PatternFamilies.BandSize(Band.FROM_1900, 10))),
+                    new PatternFamilies.FamilySummary("pawn", 10,
+                            List.of(new PatternFamilies.BandSize(Band.FROM_1500, 10))));
 
-            PatternFamilies.Family knight = families.family(OWNER, "fork", "n-kb").orElseThrow();
+            PatternFamilies.Family knight = families.family(OWNER, "fork", "knight").orElseThrow();
             assertThat(knight.packages()).containsExactly(
-                    new PatternFamilies.PackageEntry(Band.FROM_1500, 11, null));
+                    new PatternFamilies.PackageEntry(Band.FROM_1500, 11, null),
+                    new PatternFamilies.PackageEntry(Band.FROM_1900, 10, null));
 
             assertThat(families.families("pin")).isEmpty();
-            assertThat(families.family(OWNER, "fork", "q-kr")).isEmpty();
+            assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
             assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
         }
     }
@@ -81,37 +88,37 @@ class PatternFamilyTest {
             ready(families);
 
             List<Long> served = new ArrayList<>();
-            PatternFamilies.Next first = families.next(OWNER, "fork", "n-kb", Band.FROM_1500);
+            PatternFamilies.Next first = families.next(OWNER, "fork", "knight", Band.FROM_1500);
             assertThat(first.outcome()).isEqualTo(NextOutcome.STARTED);
             assertThat(first.progress()).isEqualTo(new PatternFamilies.Progress(1, 1650));
             served.add(first.attempt().puzzleId());
             for (int count = 2; count <= 11; count++) {
-                PatternFamilies.Next next = families.next(OWNER, "fork", "n-kb", Band.FROM_1500);
+                PatternFamilies.Next next = families.next(OWNER, "fork", "knight", Band.FROM_1500);
                 assertThat(next.progress().presented()).isEqualTo(count);
                 served.add(next.attempt().puzzleId());
             }
             assertThat(served).containsExactlyElementsOf(fixture.knightOrder());
-            assertThat(families.next(OWNER, "fork", "n-kb", Band.FROM_1500).outcome())
+            assertThat(families.next(OWNER, "fork", "knight", Band.FROM_1500).outcome())
                     .isEqualTo(NextOutcome.COMPLETE);
-            assertThat(families.family(OWNER, "fork", "n-kb").orElseThrow().packages().getFirst().progress())
+            assertThat(families.family(OWNER, "fork", "knight").orElseThrow().packages().getFirst().progress())
                     .isEqualTo(new PatternFamilies.Progress(11, 1570));
 
             // Another account keeps its own place.
-            assertThat(families.next(OTHER, "fork", "n-kb", Band.FROM_1500).attempt().puzzleId())
+            assertThat(families.next(OTHER, "fork", "knight", Band.FROM_1500).attempt().puzzleId())
                     .isEqualTo(fixture.knightOrder().getFirst());
 
-            assertThat(families.restart(OWNER, "fork", "n-kb", Band.FROM_1500)).isTrue();
-            assertThat(families.family(OWNER, "fork", "n-kb").orElseThrow().packages().getFirst().progress())
+            assertThat(families.restart(OWNER, "fork", "knight", Band.FROM_1500)).isTrue();
+            assertThat(families.family(OWNER, "fork", "knight").orElseThrow().packages().getFirst().progress())
                     .isNull();
-            assertThat(families.next(OWNER, "fork", "n-kb", Band.FROM_1500).attempt().puzzleId())
+            assertThat(families.next(OWNER, "fork", "knight", Band.FROM_1500).attempt().puzzleId())
                     .isEqualTo(fixture.knightOrder().getFirst());
 
             // A hidden package and an unknown family serve nothing.
-            assertThat(families.next(OWNER, "fork", "rc.k_n-kr", Band.FROM_1500).outcome())
+            assertThat(families.next(OWNER, "fork", "knight", Band.FROM_1700).outcome())
                     .isEqualTo(NextOutcome.NOT_FOUND);
-            assertThat(families.next(OWNER, "fork", "q-kr", Band.FROM_1500).outcome())
+            assertThat(families.next(OWNER, "fork", "queen", Band.FROM_1500).outcome())
                     .isEqualTo(NextOutcome.NOT_FOUND);
-            assertThat(families.restart(OWNER, "pin", "n-kb", Band.FROM_1500)).isFalse();
+            assertThat(families.restart(OWNER, "pin", "knight", Band.FROM_1500)).isFalse();
         }
     }
 
@@ -128,7 +135,7 @@ class PatternFamilyTest {
             PatternFamilies families = families(application);
             ready(families);
 
-            PatternFamilies.Next next = families.next(OWNER, "fork", "n-kb", Band.FROM_1500);
+            PatternFamilies.Next next = families.next(OWNER, "fork", "knight", Band.FROM_1500);
             assertThat(next.attempt().puzzleId()).isEqualTo(fixture.knightOrder().get(1));
             // The place counts the skipped Puzzle.
             assertThat(next.progress().presented()).isEqualTo(2);
@@ -154,14 +161,59 @@ class PatternFamilyTest {
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
             jdbc.update("DELETE FROM training_puzzle_family_package");
             jdbc.update("DELETE FROM training_puzzle_family_member");
-            jdbc.update("DELETE FROM training_puzzle_family_fingerprint WHERE family_key = 'rc.k_n-kr'");
+            jdbc.update("DELETE FROM training_puzzle_family_fingerprint WHERE family_key = 'p-rb'");
             jdbc.update("UPDATE training_puzzle_family_fingerprint SET rules_version = 0, family_key = 'q-kr'");
         }
         assertThat(database).exists();
         try (var application = start()) {
             PatternFamilies.FamilyList fork = ready(families(application));
             assertThat(fork.families()).extracting(PatternFamilies.FamilySummary::key)
-                    .containsExactly("n-kb", "rc.k_n-kr");
+                    .containsExactly("knight", "pawn");
+        }
+    }
+
+    @Test
+    void stalePackagesAreRegroupedOnTheNextStartWithoutFingerprintingAgain() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            // Packages built as exact patterns before families were by forking piece, with a place in one.
+            jdbc.update("UPDATE training_puzzle_family_member SET family_key = 'n-kb' WHERE family_key = 'knight'");
+            jdbc.update("UPDATE training_puzzle_family_package SET family_key = 'n-kb' WHERE family_key = 'knight'");
+            jdbc.update("""
+                    INSERT INTO training_puzzle_family_progress (
+                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                        last_puzzle_id, presented, updated_at_ms
+                    ) VALUES (?, 'fork', 'n-kb', 1500, 12, 3, 1650, 1, 1, 0)
+                    """, OWNER);
+            // A marker that a fingerprint is recomputed: none should be.
+            jdbc.update("UPDATE training_puzzle_family_fingerprint SET pieces = 31 WHERE family_key = 'p-rb'");
+        }
+        try (var application = start()) {
+            assertThat(ready(families(application)).families()).extracting(PatternFamilies.FamilySummary::key)
+                    .containsExactly("knight", "pawn");
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM training_puzzle_family_fingerprint WHERE family_key = 'p-rb' AND pieces = 31
+                    """, Integer.class)).isEqualTo(10);
+            // The place in a family that no longer exists is gone.
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM training_puzzle_family_progress", Integer.class)).isZero();
+        }
+    }
+
+    @Test
+    void fingerprintsWithoutPackagesAreGroupedOnTheNextStart() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            // The fill finished but the rebuild never ran.
+            jdbc.update("DELETE FROM training_puzzle_family_package");
+            jdbc.update("DELETE FROM training_puzzle_family_member");
+        }
+        try (var application = start()) {
+            assertThat(ready(families(application)).families()).extracting(PatternFamilies.FamilySummary::key)
+                    .containsExactly("knight", "pawn");
         }
     }
 
@@ -178,15 +230,23 @@ class PatternFamilyTest {
         java.nio.file.Files.writeString(imports.resolve("lichess.csv"), csv);
 
         try (var application = start()) {
-            ready(families(application));
+            int before = knightsFrom1500(families(application));
             application.getBean(com.chesstweek.training.PuzzleLibrary.class).importSnapshot(
                     new com.chesstweek.training.PuzzleLibrary.ImportRequest(imports, "lichess.csv",
                             java.time.LocalDate.of(2026, 12, 1), null, 1500, 2300, 20));
 
-            assertThat(ready(families(application)).families()).contains(
-                    new PatternFamilies.FamilySummary("n-kb", 12,
-                            List.of(new PatternFamilies.BandSize(Band.FROM_1500, 12))));
+            assertThat(knightsFrom1500(families(application))).isEqualTo(before + 12);
         }
+    }
+
+    /** The knight family's 1500-1699 package size, 0 when it is not shown. */
+    private static int knightsFrom1500(PatternFamilies families) {
+        return ready(families).families().stream()
+                .filter(family -> family.key().equals("knight"))
+                .flatMap(family -> family.packages().stream())
+                .filter(size -> size.band() == Band.FROM_1500)
+                .mapToInt(PatternFamilies.BandSize::puzzles)
+                .sum();
     }
 
     /** The fork families; every fill has finished by the time the application or an import returns. */
@@ -194,15 +254,15 @@ class PatternFamilyTest {
         return families.families("fork").orElseThrow();
     }
 
-    /** The n-kb 1500-1699 Puzzles in the order the package serves them. */
+    /** The knight 1500-1699 Puzzles in the order the package serves them. */
     private record Fixture(List<Long> knightOrder) {}
 
     /**
-     * Replaces the fork ladder with inserted Puzzles. n-kb at 1500-1699: one 12-piece Puzzle
+     * Replaces the fork ladder with inserted Puzzles. Knight forks at 1500-1699: one 12-piece Puzzle
      * (1650), two 13-piece (1550 and 1600), and eight 14-piece (1500 to 1570, two of them
-     * mirrored), plus one below the popularity gate; n-kb at 1700-1899: three (hidden). rc.k_n-kr:
-     * ten at 1950, one at 1400 and one at 2300 (outside every band). One fork-tagged Puzzle without
-     * a fork at 1600.
+     * mirrored), plus one below the popularity gate; at 1700-1899: three (hidden); after a check
+     * (aIyXQ): ten at 1950, one at 1400 and one at 2300 (outside every band). Pawn forks: ten at
+     * 1600. One fork-tagged Puzzle without a fork at 1600.
      */
     private static Fixture fixture(ConfigurableApplicationContext application) {
         JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
@@ -227,6 +287,9 @@ class PatternFamilyTest {
         }
         insert.puzzle(ROOK_CHECK, ROOK_CHECK_SOLUTION, 1400, 90);
         insert.puzzle(ROOK_CHECK, ROOK_CHECK_SOLUTION, 2300, 90);
+        for (int index = 0; index < 10; index++) {
+            insert.puzzle(PAWN, PAWN_SOLUTION, 1600, 90);
+        }
         insert.puzzle(NO_FORK, NO_FORK_SOLUTION, 1600, 90);
         application.getBean(PuzzleCategoryIndex.class).refreshCounts();
         return new Fixture(List.copyOf(order));

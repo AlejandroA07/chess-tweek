@@ -29,6 +29,23 @@ public class JdbcPatternFamilyStore {
     private static final int HIGH = Band.FROM_2100.high();
     private static final int BAND_WIDTH = 200;
 
+    /**
+     * A family is the forking piece (owner decision, 2026-12-14): the piece letter after the moves
+     * before the fork in a fingerprint, as a word. The fingerprint keeps the full pattern, so a finer
+     * family can later be derived here without fingerprinting again. In the fingerprint table
+     * {@code family_key} is that full pattern; in the member, package, and progress tables (named in
+     * migration V43, before families were by piece) it is the family, one of {@link #FAMILIES}.
+     */
+    private static final String FAMILY = """
+            CASE substr(f.family_key, instr(f.family_key, '_') + 1, 1)
+                WHEN 'p' THEN 'pawn' WHEN 'n' THEN 'knight' WHEN 'b' THEN 'bishop'
+                WHEN 'r' THEN 'rook' WHEN 'q' THEN 'queen' WHEN 'k' THEN 'king'
+            END""";
+
+    /** Every Fork family, in the order of {@link #FAMILY}. */
+    static final List<String> FAMILIES = List.of("pawn", "knight", "bishop", "rook", "queen", "king");
+    private static final String FAMILY_PLACEHOLDERS = String.join(", ", Collections.nCopies(FAMILIES.size(), "?"));
+
     private final JdbcTemplate jdbc;
 
     JdbcPatternFamilyStore(JdbcTemplate jdbc) {
@@ -102,7 +119,8 @@ public class JdbcPatternFamilyStore {
 
     /**
      * Rebuilds the motif's packages from its ladder Puzzles and their fingerprints of
-     * {@code rulesVersion}, keeping only packages of at least {@link PatternFamilies#MIN_PACKAGE_SIZE}.
+     * {@code rulesVersion}, one family per forking piece, keeping only packages of at least
+     * {@link PatternFamilies#MIN_PACKAGE_SIZE}.
      */
     @Transactional
     public void rebuildPackages(String motif, int rulesVersion) {
@@ -112,10 +130,10 @@ public class JdbcPatternFamilyStore {
                 INSERT INTO training_puzzle_family_member (
                     motif, family_key, band, pieces, plies, rating, puzzle_id
                 )
-                SELECT ?, family_key, band, pieces, plies, rating, puzzle_id FROM (
-                    SELECT f.family_key, (l.rating - ?) / ? * ? + ? AS band, f.pieces, f.plies,
+                SELECT ?, family, band, pieces, plies, rating, puzzle_id FROM (
+                    SELECT %1$s AS family, (l.rating - ?) / ? * ? + ? AS band, f.pieces, f.plies,
                            l.rating, l.puzzle_id,
-                           COUNT(*) OVER (PARTITION BY f.family_key, (l.rating - ?) / ?) AS size
+                           COUNT(*) OVER (PARTITION BY %1$s, (l.rating - ?) / ?) AS size
                     FROM training_puzzle_category category
                     JOIN training_puzzle_ladder_member l ON l.category_id = category.id
                     JOIN training_puzzle_family_fingerprint f
@@ -124,7 +142,7 @@ public class JdbcPatternFamilyStore {
                       AND l.rating >= ? AND l.rating < ?
                       AND f.family_key IS NOT NULL)
                 WHERE size >= ?
-                """, motif, LOW, BAND_WIDTH, BAND_WIDTH, LOW, LOW, BAND_WIDTH, motif, rulesVersion,
+                """.formatted(FAMILY), motif, LOW, BAND_WIDTH, BAND_WIDTH, LOW, LOW, BAND_WIDTH, motif, rulesVersion,
                 motif, LOW, HIGH, PatternFamilies.MIN_PACKAGE_SIZE);
         jdbc.update("""
                 INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
@@ -133,6 +151,37 @@ public class JdbcPatternFamilyStore {
                 WHERE motif = ?
                 GROUP BY family_key, band
                 """, motif);
+        // A place in a family that is no longer one (an exact pattern from before) can never be used.
+        jdbc.update("""
+                DELETE FROM training_puzzle_family_progress
+                WHERE motif = ? AND family_key NOT IN (%s)
+                """.formatted(FAMILY_PLACEHOLDERS), withFamilies(motif));
+    }
+
+    /**
+     * Whether the motif's packages need a rebuild without any new fingerprint: a stored family is
+     * not one of {@link #FAMILIES}, or fingerprints with a pattern exist but no package was built.
+     */
+    public boolean packagesStale(String motif) {
+        Boolean stale = jdbc.queryForObject("""
+                SELECT EXISTS (
+                           SELECT 1 FROM training_puzzle_family_package
+                           WHERE motif = ? AND family_key NOT IN (%s))
+                    OR (NOT EXISTS (SELECT 1 FROM training_puzzle_family_package WHERE motif = ?)
+                        AND EXISTS (
+                            SELECT 1 FROM training_puzzle_family_fingerprint
+                            WHERE motif = ? AND family_key IS NOT NULL))
+                """.formatted(FAMILY_PLACEHOLDERS), Boolean.class, withFamilies(motif, motif, motif));
+        return Boolean.TRUE.equals(stale);
+    }
+
+    /** The first argument, then every family, then the rest, for a query with one family list. */
+    private static Object[] withFamilies(String first, Object... rest) {
+        List<Object> arguments = new java.util.ArrayList<>();
+        arguments.add(first);
+        arguments.addAll(FAMILIES);
+        arguments.addAll(List.of(rest));
+        return arguments.toArray();
     }
 
     /** Every shown package of the motif. */

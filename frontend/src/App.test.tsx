@@ -1230,11 +1230,11 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Thinking Guide',
+      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families', 'Thinking Guide',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
-      '#/training/openings-puzzles', '#/training/thinking-guide',
+      '#/training/openings-puzzles', '#/training/fork-families', '#/training/thinking-guide',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
@@ -1288,6 +1288,9 @@ describe('App', () => {
     ['#/training/openings-puzzles', 'Openings Puzzles'],
     ['#/training/openings-puzzles/London_System', 'Openings Puzzles'],
     ['#/training/openings-puzzles/London_System/opening', 'Openings Puzzles'],
+    ['#/training/fork-families', 'Fork families'],
+    ['#/training/fork-families/knight', 'Fork families'],
+    ['#/training/fork-families/knight/1500-1700', 'Fork families'],
     ['#/training/thinking-guide', 'Thinking Guide'],
     ['#/training/thinking-guide/opening-readiness', 'Thinking Guide'],
     ['#/training/thinking-guide/active-middlegame', 'Thinking Guide'],

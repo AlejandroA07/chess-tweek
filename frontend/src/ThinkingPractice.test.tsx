@@ -40,6 +40,13 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/openings-puzzles/London_System/endgame')).toBeNull()
     expect(thinkingRoute('#/training/openings-puzzles/bad%20key')).toBeNull()
     expect(thinkingRoute('#/training/openings-puzzles/%E0%A4%A')).toBeNull()
+    // Fork families: the page, a family, and one of its packages.
+    expect(thinkingRoute('#/training/fork-families')).toEqual({ kind: 'families', family: null, band: null })
+    expect(thinkingRoute('#/training/fork-families/knight')).toEqual({ kind: 'families', family: 'knight', band: null })
+    expect(thinkingRoute('#/training/fork-families/pawn/2100-2300'))
+      .toEqual({ kind: 'families', family: 'pawn', band: '2100-2300' })
+    expect(thinkingRoute('#/training/fork-families/dragon')).toBeNull()
+    expect(thinkingRoute('#/training/fork-families/knight/1500-1600')).toBeNull()
   })
 
   it('shows saved progress on each dashboard card', async () => {
@@ -68,6 +75,11 @@ describe('ThinkingPractice', () => {
       if (url === '/api/training/thinking-guide/counts') {
         return response({ counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } })
       }
+      if (url === '/api/training/puzzles/families/fork') {
+        return response({ motif: 'fork', families: ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'].map((key) => ({
+          key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
+        })) })
+      }
       throw new Error(`Unexpected request: ${url}`)
     })))
     render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
@@ -77,6 +89,7 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
+    expect(await within(card('Fork families')).findByText('6 families by forking piece')).toBeInTheDocument()
     // The Thinking Guide counts the lines kept across its cards.
     expect(await within(card('Thinking Guide')).findByText('3 lines kept')).toBeInTheDocument()
   })
@@ -89,7 +102,7 @@ describe('ThinkingPractice', () => {
     })))
     render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
+    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
   })
@@ -99,7 +112,7 @@ describe('ThinkingPractice', () => {
     render(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Loading…')).toHaveLength(4)
+    expect(screen.getAllByText('Loading…')).toHaveLength(5)
   })
 
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
@@ -126,11 +139,11 @@ describe('ThinkingPractice', () => {
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
-    // Four cards sit two across.
-    expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
+    // Five cards sit in a row of three and a centred row of two.
+    expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '3')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Thinking Guide'])
+      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families', 'Thinking Guide'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Thinking Guide' }))
@@ -139,6 +152,8 @@ describe('ThinkingPractice', () => {
       .toHaveAttribute('href', '#/training/thinking/guided')
     expect(screen.getByRole('link', { name: 'Open Openings Puzzles' }))
       .toHaveAttribute('href', '#/training/openings-puzzles')
+    expect(screen.getByRole('link', { name: 'Open Fork families' }))
+      .toHaveAttribute('href', '#/training/fork-families')
     expect(screen.getByRole('link', { name: 'Open Guided Game' }))
       .toHaveAttribute('href', '#/training/thinking/game')
     expect(screen.queryByText('Planned')).not.toBeInTheDocument()

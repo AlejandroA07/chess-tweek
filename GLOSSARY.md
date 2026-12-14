@@ -33,7 +33,7 @@ A user-visible selection of Puzzle references organized by a Theme, Opening Tag,
 _Avoid_: Puzzle copy, method library
 
 **Pattern Family**:
-The quality-gated Puzzles of one motif whose solutions share the same moves before the pattern and the same pattern (for Fork: the forking piece and what it forks), wherever it stands on the board and for either colour. It is derived from the Puzzles, never curated.
+The quality-gated Puzzles of one Motif that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it. Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint, so finer families can be offered later. Families are derived from the Puzzles, never curated.
 _Avoid_: Cluster, similar puzzles, motif group
 
 **Motif**:

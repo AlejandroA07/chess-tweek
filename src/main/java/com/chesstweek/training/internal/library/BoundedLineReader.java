@@ -22,6 +22,8 @@ public final class BoundedLineReader {
 
     /** The input expanded beyond its total-size bound. */
     public static final class TotalSizeExceeded extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
         TotalSizeExceeded() {
             super("Puzzle snapshot expands beyond the allowed size");
         }

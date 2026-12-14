@@ -83,7 +83,7 @@ The count is a quality decision, not a storage limit.
 
 For the 2000-strength goal, use the same source bands already accepted for the guided course where appropriate: Foundation 1500–1700, Development 1750–1950, and Stretch 2000–2200. A general pattern deck can interleave those tiers rather than silently reverting to the older 1200–1700 proposal. Retain the quality gates used to source the guided course: prefer rating deviation at most 90, popularity at least 80, and at least 200 plays, then manually review authored-course picks.
 
-The current [`scripts/select-course-puzzles.mjs`](../../scripts/select-course-puzzles.mjs) already does the difficult safe-input work: it streams `.csv` or `.csv.zst`, validates the official columns and URLs, bounds decompression and record size, applies the opponent's setup move, and keeps deterministic candidates. A later implementation should extract its parser/normalizer into a shared importer and add catalog/deck selection modes. The current lesson-specific selection rules and prose should not become the global library schema.
+The one-off `scripts/select-course-puzzles.mjs`, which picked the guided course's candidates, was removed on 2026-12-14 after the course was retired. The app's own safe import of the Lichess file (streaming `.csv` or `.zst`, checking the official header, and bounding file, decompression, and record size) is the Java importer, `training.internal.library.LichessPuzzleImporter`.
 
 ## Proposed ownership and references
 

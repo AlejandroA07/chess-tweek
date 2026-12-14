@@ -121,6 +121,8 @@ final class UciConnection implements AutoCloseable {
     }
 
     static final class UciException extends Exception {
+        private static final long serialVersionUID = 1L;
+
 
         UciException(String message, Throwable cause) {
             super(message, cause);

@@ -1,6 +1,8 @@
 package com.chesstweek.identity;
 
 final class LichessAccountException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
 
     enum Reason {
         UNAUTHORIZED,

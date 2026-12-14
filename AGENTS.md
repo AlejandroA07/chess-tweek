@@ -30,7 +30,7 @@ The approved foundation stack is Java 25, Spring Boot 4.1, Maven, SQLite/JDBC/Fl
 - Frontend production build: `pnpm frontend:build`
 - Frontend lint: `pnpm frontend:lint` (ESLint; part of the gate; fails on any warning, and disable comments have no effect).
 - Frontend browser tests: `pnpm frontend:e2e` (Playwright Test on the built interface with every `/api` request answered in the test; run `pnpm frontend:build` first; part of the gate).
-- Backend tests and package: `./mvnw clean verify`
+- Backend tests and package: `./mvnw clean verify` (every Java compiler warning fails the build).
 
 Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the Homebrew `zstd` binary (`brew install zstd`); Stockfish analysis uses Homebrew Stockfish. `scripts/verify.mjs` enforces the required runtime versions and is the only definition of done for any change beyond documentation. A change made only to Markdown documentation that no test or build reads needs only `git diff --check`; pull-request CI then runs only that check on the change too, while pushes to `main` always run the full gate.
 
@@ -49,4 +49,4 @@ Use Java 25, Node 24, and pnpm. The Puzzle corpus import and its tests use the H
 - Never introduce a second visual system or copy generated UI code; implement `docs/app-material/DESIGN.md` with project tokens and CSS Modules.
 - Never add a dependency without first proposing it to the owner.
 - Never weaken or remove a test to make a gate pass.
-- Never silence a lint warning: no disable comments and no turning a rule off or down. Fix the code.
+- Never silence a lint or compiler warning: no disable comments or `@SuppressWarnings`, and no turning a rule off or down. Fix the code.

@@ -130,6 +130,8 @@ public final class TwoPassAnalysis {
     }
 
     public static final class SearchFailedException extends Exception {
+        private static final long serialVersionUID = 1L;
+
 
         public SearchFailedException(String message) {
             super(message);

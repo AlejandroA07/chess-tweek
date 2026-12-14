@@ -1,6 +1,8 @@
 package com.chesstweek.identity;
 
 final class LichessTokenExchangeException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
 
     private final boolean authorizationRejected;
 

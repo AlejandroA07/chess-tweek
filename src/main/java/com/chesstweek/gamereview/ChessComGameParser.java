@@ -314,6 +314,8 @@ final class ChessComGameParser {
     private record Finish(CatalogGame.Status status, CatalogGame.Result result) {}
 
     static final class InvalidGameException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
 
         private InvalidGameException(Throwable cause) {
             super("Invalid chess.com game", cause);

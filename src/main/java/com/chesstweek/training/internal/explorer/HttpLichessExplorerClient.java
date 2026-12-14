@@ -362,6 +362,8 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
     }
 
     static final class InvalidAnswerException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
 
         InvalidAnswerException(String message) {
             super(message);

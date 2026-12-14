@@ -265,6 +265,8 @@ final class HttpLichessGameClient implements LichessGameClient {
     }
 
     private static final class InvalidGameExportException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
 
         private InvalidGameExportException(String message) {
             super(message);

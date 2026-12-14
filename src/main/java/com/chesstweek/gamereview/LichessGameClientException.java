@@ -1,6 +1,8 @@
 package com.chesstweek.gamereview;
 
 final class LichessGameClientException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
 
     enum Reason {
         UNAUTHORIZED,

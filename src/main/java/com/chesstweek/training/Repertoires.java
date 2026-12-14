@@ -177,6 +177,8 @@ public interface Repertoires {
 
     /** A request the repertoire rules refuse; the controller names the reason to the page. */
     final class RepertoireException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
 
         public enum Reason {
             NOT_FOUND,

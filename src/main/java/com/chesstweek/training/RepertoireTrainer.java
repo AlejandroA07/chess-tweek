@@ -219,6 +219,8 @@ public interface RepertoireTrainer {
 
     /** A request the trainer refuses. */
     final class TrainerException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
 
         public enum Reason {
             NOT_FOUND,

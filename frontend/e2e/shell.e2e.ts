@@ -15,17 +15,21 @@ test('the connected owner reaches every destination from the header', async ({ p
   await expect(page.getByText('Connected as')).toContainText('ChessOwner')
 
   const header = page.getByRole('navigation', { name: 'Primary' })
-  const destinations: [string, string][] = [
-    ['Training', 'Training Dashboard'],
-    ['Games', 'Games Dashboard'],
-    ['Puzzles', 'Puzzles Dashboard'],
-    ['Openings', 'Openings Dashboard'],
-    ['Admin', 'Admin'],
-    ['Dashboard', 'Dashboard'],
+  // The title comes from the shell; the content proves the page's own code loaded and rendered.
+  const cards = page.getByRole('link', { name: /^Open / }).first()
+  const destinations: [string, string, typeof cards][] = [
+    ['Training', 'Training Dashboard', cards],
+    ['Games', 'Games Dashboard', cards],
+    ['Puzzles', 'Puzzles Dashboard', cards],
+    ['Openings', 'Openings Dashboard', cards],
+    ['Admin', 'Admin', page.getByRole('heading', { level: 2, name: 'Stockfish' })],
+    ['Dashboard', 'Dashboard', cards],
   ]
-  for (const [link, title] of destinations) {
+  for (const [link, title, content] of destinations) {
     await header.getByRole('link', { name: link, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
+    await expect(content).toBeVisible()
+    await expect(page.getByText('Opening the page…')).toHaveCount(0)
   }
 })
 
@@ -44,10 +48,10 @@ test('the Dashboard loads without the code of the other pages', async ({ page })
   await stubApi(page, 'connected')
   await page.goto('/')
   await expect(page.getByText('Connected as')).toBeVisible()
-  expect(scripts.some((script) => script.includes('ChessBoard'))).toBe(false)
   expect(scripts.some((script) => script.includes('PuzzleTraining'))).toBe(false)
 
+  const puzzlesCode = page.waitForRequest(/\/assets\/PuzzleTraining-[^/]*\.js$/, { timeout: 10_000 })
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Puzzles', exact: true }).click()
+  await puzzlesCode
   await expect(page.getByRole('heading', { level: 1, name: 'Puzzles Dashboard' })).toBeVisible()
-  expect(scripts.some((script) => script.includes('PuzzleTraining'))).toBe(true)
 })

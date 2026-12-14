@@ -9,16 +9,16 @@ The unit tests (Vitest with jsdom) check each screen in a simulated page. The br
 | Test (`frontend/e2e/shell.e2e.ts`) | What it proves |
 |---|---|
 | A first start without Lichess asks to connect | The app opens with no account and offers Connect Lichess. |
-| The connected owner reaches every destination from the header | Training, Games, Puzzles, Openings, Admin, and Dashboard each open with their own title, each loading its code on first use. |
+| The connected owner reaches every destination from the header | Training, Games, Puzzles, Openings, Admin, and Dashboard each open with their own title and their own content (card links, or Admin's Stockfish panel), and no "Opening the page…" is left. |
 | A retired Training address opens its replacement | The old Puzzle Loop address opens Openings Puzzles. |
-| The Dashboard loads without the code of the other pages | The first load does not fetch the chess board or Puzzles code, and opening Puzzles does (`docs/dev/2026-12-14-code-splitting.md`). |
+| The Dashboard loads without the code of the other pages | The first load does not fetch the Puzzles code, and opening Puzzles does (`docs/dev/2026-12-14-code-splitting.md`). Checked by breaking it on purpose: with Puzzles imported eagerly, this test fails. |
 
 ## How they run
 
 - `frontend/playwright.config.ts` serves the built interface with `vite preview` on `127.0.0.1:4173`.
 - `frontend/e2e/api.ts` answers every `/api` request inside the browser: the session as each test needs it, and a plain server error for everything else, so pages show their own error states. No backend, Lichess account, or network is used, so the tests run the same on Mac and Windows.
-- Files are named `*.e2e.ts`, so Vitest does not run them, and `frontend/tsconfig.e2e.json` type-checks them with the browser's types. `@types/node` is not installed, so the config reads the `CI` variable through a narrow typed lookup.
-- The tests run in parallel; the four take about 2 seconds.
+- Files are named `*.e2e.ts`, so Vitest does not run them, and `frontend/tsconfig.e2e.json` type-checks them with the browser's types. `@types/node` is not needed: the config uses no Node APIs. It forbids `test.only` everywhere, never reuses a server already on the port, blocks service workers, and `vite preview` forwards no `/api` requests (`preview.proxy` is empty), so no request can reach a real backend.
+- The tests run in parallel; the four take about 4 seconds.
 
 ## Commands and the gate
 

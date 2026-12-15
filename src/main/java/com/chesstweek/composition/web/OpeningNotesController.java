@@ -22,6 +22,8 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningNotes;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Opening notes for the explorer: the starter notes and the owner's own notes, one per position.

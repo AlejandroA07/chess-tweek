@@ -21,6 +21,8 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.RepertoireTrainer;
 import com.chesstweek.training.RepertoireTrainer.TrainerException;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * The repertoire trainer (Stage 12): start a session on a repertoire, answer the owner's moves,

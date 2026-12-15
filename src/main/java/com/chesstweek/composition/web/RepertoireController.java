@@ -28,6 +28,8 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.Repertoires;
 import com.chesstweek.training.Repertoires.RepertoireException;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Opening repertoires (Stage 11), as a viewer: the list, creating, renaming, and deleting a

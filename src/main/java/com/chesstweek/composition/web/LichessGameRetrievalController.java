@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.LichessSessionCookies;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 @RestController
 public final class LichessGameRetrievalController {

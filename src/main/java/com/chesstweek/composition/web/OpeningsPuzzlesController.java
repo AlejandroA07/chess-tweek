@@ -20,6 +20,8 @@ import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningsPuzzles;
 import com.chesstweek.training.VariationPuzzles;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Openings Puzzles (docs/specs/openings-puzzles.md): the London System and Caro-Kann Defense

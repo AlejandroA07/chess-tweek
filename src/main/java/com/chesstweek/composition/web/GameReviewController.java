@@ -22,6 +22,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.shared.chess.OpeningTable;
+import com.chesstweek.web.LichessSessionCookies;
 
 /** Reads one stored game and the newest analysis of one side for review. */
 @RestController

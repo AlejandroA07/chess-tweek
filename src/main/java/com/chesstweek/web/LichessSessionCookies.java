@@ -1,14 +1,14 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.web;
 
 import org.springframework.http.ResponseCookie;
 
 import com.chesstweek.identity.LichessSessionService;
 
-final class LichessSessionCookies {
+public final class LichessSessionCookies {
 
     private LichessSessionCookies() {}
 
-    static ResponseCookie cleared() {
+    public static ResponseCookie cleared() {
         return ResponseCookie.from(LichessSessionService.COOKIE_NAME, "")
                 .path("/")
                 .maxAge(0)

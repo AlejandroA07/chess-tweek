@@ -26,6 +26,8 @@ import com.chesstweek.gamereview.ChessComRetrievalResult;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.LichessSessionCookies;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 /**
  * The account's chess.com username and manual chess.com game retrieval. Every request needs the

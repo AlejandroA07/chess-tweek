@@ -32,11 +32,13 @@ import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.GuidedGames;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 import static com.chesstweek.composition.web.ThinkingRequests.lower;
-import static com.chesstweek.composition.web.TrainingRequests.created;
-import static com.chesstweek.composition.web.TrainingRequests.error;
-import static com.chesstweek.composition.web.TrainingRequests.ok;
+import static com.chesstweek.web.TrainingRequests.created;
+import static com.chesstweek.web.TrainingRequests.error;
+import static com.chesstweek.web.TrainingRequests.ok;
 
 /**
  * Thinking Practice, Guided Game. Every endpoint is scoped to the authorized account, and every

@@ -22,6 +22,8 @@ import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.shared.chess.OpeningTable;
 import com.chesstweek.training.VariationPuzzles;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * The two puzzle packages of a variation on the study page (Stage 10 Part 4c). The variation is

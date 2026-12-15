@@ -2,12 +2,18 @@ package com.chesstweek;
 
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.freeze.FreezingArchRule;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
@@ -19,19 +25,24 @@ class ArchitectureTest {
     private static final String MODULES = "com.chesstweek.[accounts|games|puzzles|openings|practice]";
     private static final String LAYERS = "[api|web|application|domain|infrastructure]";
 
+    // The application root: startup, plus the request guard every controller uses (web).
+    private static final DescribedPredicate<JavaClass> IN_TARGET_STRUCTURE = resideInAnyPackage(
+            "com.chesstweek",
+            "com.chesstweek.web..",
+            "com.chesstweek.shared..",
+            MODULES + "." + LAYERS + "..");
+
     // Classes still in today's packages are listed in src/test/archunit-baseline and allowed; a new
     // class there fails. An ordinary run never changes the baseline, and a listed class that has
     // moved fails it too, so each module move shrinks the baseline in the same change with:
     //   ./mvnw test -Dtest=ArchitectureTest -Darchunit.freeze.store.default.allowStoreUpdate=true
+    // A violation names only the class, so a change to the allowed packages keeps the baseline.
     // The baseline and this rule's freeze are deleted when it is empty. The other rules below have
     // no baseline: nothing breaks them today, so they hold strictly.
     @ArchTest
     static final ArchRule code_lives_in_the_target_modules = FreezingArchRule.freeze(classes()
             .that().areTopLevelClasses()
-            .should().resideInAnyPackage(
-                    "com.chesstweek",
-                    "com.chesstweek.shared..",
-                    MODULES + "." + LAYERS + "..")
+            .should(liveInTheTargetStructure())
             .as("Production code lives in the application root, shared, or a layer of a business module"));
 
     @ArchTest
@@ -150,6 +161,24 @@ class ArchitectureTest {
     static final ArchRule web_controllers_stay_in_web_packages = classes()
             .that().areAnnotatedWith(RestController.class)
             .should().resideInAnyPackage("..composition.web..", MODULES + ".web..");
+
+    @ArchTest
+    static final ArchRule the_request_guard_depends_on_no_feature_code = noClasses()
+            .that().resideInAPackage("com.chesstweek.web..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "..composition..", "..gamereview..", "..training..", MODULES + "..");
+
+    private static ArchCondition<JavaClass> liveInTheTargetStructure() {
+        return new ArchCondition<>("live in the application root, shared, or a layer of a business module") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (!IN_TARGET_STRUCTURE.test(javaClass)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, "Class <" + javaClass.getName() + "> is outside the target structure"));
+                }
+            }
+        };
+    }
 
     private static ArchRule usedOnlyThroughItsApi(String module) {
         String root = "com.chesstweek." + module;

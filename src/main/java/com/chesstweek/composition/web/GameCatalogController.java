@@ -22,6 +22,7 @@ import com.chesstweek.gamereview.GameCatalogQuery;
 import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.LichessSessionCookies;
 
 @RestController
 public final class GameCatalogController {

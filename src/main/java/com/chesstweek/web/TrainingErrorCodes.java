@@ -1,0 +1,52 @@
+package com.chesstweek.web;
+
+/**
+ * The error codes the Puzzle, Own Puzzle, and guided-course endpoints return in {@code {"error": ...}}. The
+ * interface reads them from {@code frontend/src/trainingErrorCodes.ts};
+ * {@code TrainingErrorCodesTest} keeps both lists aligned.
+ */
+public final class TrainingErrorCodes {
+
+    public static final String NOT_CONNECTED = "not_connected";
+    public static final String SESSION_UNAVAILABLE = "session_unavailable";
+    public static final String TRAINING_UNAVAILABLE = "training_unavailable";
+    public static final String INVALID_REQUEST = "invalid_training_request";
+    public static final String ILLEGAL_MOVE = "illegal_training_move";
+    public static final String ATTEMPT_NOT_FOUND = "attempt_not_found";
+    public static final String ATTEMPT_FINISHED = "attempt_finished";
+    public static final String NO_PUZZLE_AVAILABLE = "no_puzzle_available";
+    public static final String SESSION_COMPLETE = "session_complete";
+    public static final String SESSION_NOT_FOUND = "session_not_found";
+    public static final String OWN_PUZZLE_NOT_FOUND = "own_puzzle_not_found";
+    public static final String OWN_PUZZLE_CLASSIFIED = "own_puzzle_classified";
+    public static final String OWN_PUZZLE_NOT_DISCARDED = "own_puzzle_not_discarded";
+    public static final String NO_NEW_OWN_PUZZLES = "no_new_own_puzzles";
+    public static final String PATTERN_NOT_FOUND = "pattern_not_found";
+    public static final String LADDER_COMPLETE = "ladder_complete";
+    public static final String PLAYTHROUGH_NOT_FOUND = "playthrough_not_found";
+    public static final String TOO_MANY_PLAYTHROUGHS = "too_many_playthroughs";
+    public static final String GUIDED_GAME_NOT_FOUND = "guided_game_not_found";
+    public static final String GUIDED_GAME_STALE = "guided_game_stale";
+    public static final String TOO_MANY_GUIDED_GAMES = "too_many_guided_games";
+    public static final String GAME_NOT_FOUND = "game_not_found";
+    public static final String TOO_MANY_FAVORITES = "too_many_favorite_games";
+    public static final String ENGINE_PROFILE_MISSING = "engine_profile_missing";
+    public static final String ENGINE_PROFILE_OUTDATED = "engine_profile_outdated";
+    public static final String ENGINE_BUSY = "engine_busy";
+    public static final String ENGINE_UNAVAILABLE = "engine_unavailable";
+    public static final String ENGINE_FAILED = "engine_failed";
+    public static final String LICHESS_RATE_LIMITED = "lichess_rate_limited";
+    public static final String LICHESS_UNAVAILABLE = "lichess_unavailable";
+    public static final String REPERTOIRE_NOT_FOUND = "repertoire_not_found";
+    public static final String REPERTOIRE_NAME_TAKEN = "repertoire_name_taken";
+    public static final String TOO_MANY_REPERTOIRES = "too_many_repertoires";
+    public static final String REPERTOIRE_SESSION_NOT_FOUND = "repertoire_session_not_found";
+    public static final String REPERTOIRE_SESSION_FINISHED = "repertoire_session_finished";
+    public static final String REPERTOIRE_SESSION_STALE = "repertoire_session_stale";
+    public static final String NO_BETTER_MOVE = "no_better_move";
+    public static final String GUIDE_LINE_NOT_FOUND = "guide_line_not_found";
+    public static final String GUIDE_LINE_NOT_ENDED = "guide_line_not_ended";
+    public static final String TOO_MANY_GUIDE_LINES = "too_many_guide_lines";
+
+    private TrainingErrorCodes() {}
+}

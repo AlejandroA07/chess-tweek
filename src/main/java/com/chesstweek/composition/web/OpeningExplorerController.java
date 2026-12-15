@@ -26,6 +26,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningExplorer;
+import com.chesstweek.web.LichessSessionCookies;
 
 /**
  * Opening explorer statistics for one position: Lichess Masters, Lichess games by speed and rating

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessAuthorizationService;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 @RestController
 public final class LichessAuthorizationController {

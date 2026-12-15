@@ -23,6 +23,8 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.PuzzleLibrary;
 import com.chesstweek.training.PuzzleTraining;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Normal-Puzzle performance training for the connected owner. Every action changes account state,

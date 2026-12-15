@@ -48,10 +48,14 @@ class DatabaseFoundationTest {
                             PosixFilePermission.OWNER_WRITE);
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                    Integer.class)).isEqualTo(43);
+                    Integer.class)).isEqualTo(44);
             // V42 retired the Grandmaster Thinking Method's progress tables.
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'training_course_%'",
+                    Integer.class)).isZero();
+            // V44 retired Puzzle Loop's tables.
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'training_loop_%'",
                     Integer.class)).isZero();
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master "

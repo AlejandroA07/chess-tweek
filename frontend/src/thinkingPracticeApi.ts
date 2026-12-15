@@ -1,7 +1,7 @@
 import { TrainingRequestError } from './trainingRequestError'
 
 /**
- * The Thinking Practice routine shared by Puzzle Loop and Guided Game: Read, Choose, Test, Verify,
+ * The Thinking Practice routine used by Guided Game: Read, Choose, Test, Verify,
  * with each step's cue and questions, from the bundled catalog.
  */
 export const STEPS = ['read', 'choose', 'test', 'verify'] as const

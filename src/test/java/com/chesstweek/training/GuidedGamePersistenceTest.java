@@ -463,8 +463,7 @@ class GuidedGamePersistenceTest {
                     "training_puzzle_attempt",
                     "training_own_puzzle",
                     "training_own_puzzle_attempt",
-                    "training_thinking_attempt",
-                    "training_loop_exercise"};
+                    "training_thinking_attempt"};
             Map<String, Integer> before = counts(jdbc, untouched);
 
             GuidedGames games = games(application);

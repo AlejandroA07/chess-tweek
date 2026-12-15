@@ -15,7 +15,6 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.chesstweek.training.GuidedGames;
-import com.chesstweek.training.ThinkingPractice;
 
 /**
  * Guided Game storage. Every read and write of a game is scoped by its account; every change of
@@ -128,15 +127,15 @@ public class JdbcGuidedGameStore {
     }
 
     public List<AttemptRow> attempts(long gameId) {
-        Map<AttemptKey, Map<ThinkingPractice.Step, ThinkingPractice.Answer>> answers = new HashMap<>();
+        Map<AttemptKey, Map<GuidedGames.Step, GuidedGames.Answer>> answers = new HashMap<>();
         jdbc.query("""
                 SELECT ply, attempt_no, step, answer_text, not_sure FROM training_guided_game_answer
                 WHERE game_id = :gameId
                 """, new MapSqlParameterSource("gameId", gameId), result -> {
                     answers.computeIfAbsent(new AttemptKey(result.getInt("ply"), result.getInt("attempt_no")),
-                                    ignored -> new EnumMap<>(ThinkingPractice.Step.class))
-                            .put(ThinkingPractice.Step.valueOf(upper(result.getString("step"))),
-                                    new ThinkingPractice.Answer(
+                                    ignored -> new EnumMap<>(GuidedGames.Step.class))
+                            .put(GuidedGames.Step.valueOf(upper(result.getString("step"))),
+                                    new GuidedGames.Answer(
                                             result.getString("answer_text"), result.getInt("not_sure") == 1));
                 });
         return jdbc.query("""
@@ -149,7 +148,7 @@ public class JdbcGuidedGameStore {
                         result.getInt("ply"),
                         result.getInt("attempt_no"),
                         result.getString("move_uci"),
-                        ThinkingPractice.HelpLevel.valueOf(upper(result.getString("help_level"))),
+                        GuidedGames.HelpLevel.valueOf(upper(result.getString("help_level"))),
                         GuidedGames.AttemptState.valueOf(upper(result.getString("state"))),
                         new GuidedGames.Review(
                                 result.getString("label"),
@@ -181,8 +180,8 @@ public class JdbcGuidedGameStore {
     }
 
     public void insertAttempt(long gameId, int ply, int attemptNumber, String move,
-            GuidedGames.AttemptState state, ThinkingPractice.HelpLevel helpLevel, GuidedGames.Review review,
-            Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers, long timestamp) {
+            GuidedGames.AttemptState state, GuidedGames.HelpLevel helpLevel, GuidedGames.Review review,
+            Map<GuidedGames.Step, GuidedGames.Answer> answers, long timestamp) {
         jdbc.update("""
                 INSERT INTO training_guided_game_attempt (
                     game_id, ply, attempt_no, move_uci, help_level, state, label, mate_event, loss_tenths,
@@ -431,8 +430,8 @@ public class JdbcGuidedGameStore {
             int ply,
             int attemptNumber,
             String move,
-            ThinkingPractice.HelpLevel helpLevel,
+            GuidedGames.HelpLevel helpLevel,
             GuidedGames.AttemptState state,
             GuidedGames.Review review,
-            Map<ThinkingPractice.Step, ThinkingPractice.Answer> answers) {}
+            Map<GuidedGames.Step, GuidedGames.Answer> answers) {}
 }

@@ -49,7 +49,7 @@ Accepted as [ADR 0011](../adr/0011-layered-business-modules.md). The app stays *
 | `games` | Game import from Lichess and Chess.com, the game library, favorites, Stockfish analysis (manual and automatic), Game Review, tactic findings, and the My games position index. | `gamereview`; game catalog, retrieval, analysis, review, engine, and favorites controllers. |
 | `puzzles` | The Puzzle Library and full corpus import, Training Lists and attempts, Own Puzzles (built from `games`' public findings), Openings Puzzles, variation packages, pattern ladders, Guided Reasoning. | `training/internal/{corpus,library,performance,ownpuzzles}`, their stores in `training/internal/persistence`, and the puzzle controllers. Puzzle Loop code is deleted, not moved. |
 | `openings` | The explorer (with its Lichess cache), My Openings notes, studies and Wikibooks pages, repertoires, the repertoire trainer, PGN export, playthroughs. | `training/internal/{explorer,notes,studies,repertoire,pgn}`, their stores, and the openings controllers. |
-| `practice` | Guided Game and the Thinking Guide. | `training/internal/{guidedgame,guide,thinking}`, their stores, and their controllers. |
+| `practice` | Guided Game and the Thinking Guide. | `training/internal/{guidedgame,guide}`, their stores, and their controllers. The old Guided Reasoning (`training/internal/thinking`) is deleted, not moved. |
 
 `shared` stays for narrow technical pieces only (database connection, error format, clock, chess primitives) and must not gain business rules. The thin application root keeps startup, request filters, and serving the frontend.
 

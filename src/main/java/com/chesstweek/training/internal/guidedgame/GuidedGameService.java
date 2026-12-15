@@ -15,16 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.training.GuidedGames.Answer;
+import com.chesstweek.training.GuidedGames.HelpLevel;
+import com.chesstweek.training.GuidedGames.Response;
+import com.chesstweek.training.GuidedGames.Step;
 import com.chesstweek.training.GuidedGames;
-import com.chesstweek.training.ThinkingPractice;
-import com.chesstweek.training.ThinkingPractice.Answer;
-import com.chesstweek.training.ThinkingPractice.HelpLevel;
-import com.chesstweek.training.ThinkingPractice.Response;
-import com.chesstweek.training.ThinkingPractice.Step;
-import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore;
 import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.AttemptRow;
 import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.GameRow;
 import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.MoveRow;
+import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore;
 
 import io.github.wolfraam.chessgame.ChessGame;
 import io.github.wolfraam.chessgame.notation.NotationType;
@@ -374,7 +373,7 @@ public class GuidedGameService implements GuidedGames {
                 return false;
             }
             String text = answer.text() == null ? "" : answer.text().strip();
-            if (text.length() > ThinkingPractice.MAX_ANSWER_LENGTH || (!answer.notSure() && text.isEmpty())) {
+            if (text.length() > GuidedGames.MAX_ANSWER_LENGTH || (!answer.notSure() && text.isEmpty())) {
                 return false;
             }
         }

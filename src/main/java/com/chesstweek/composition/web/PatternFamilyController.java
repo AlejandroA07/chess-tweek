@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.PatternFamilies;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Pattern families for the connected owner (Stage 9B). Reads need the session; starting the next

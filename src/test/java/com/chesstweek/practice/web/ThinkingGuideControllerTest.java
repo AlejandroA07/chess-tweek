@@ -1,4 +1,4 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.practice.web;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,8 +15,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.practice.api.ThinkingGuideLines;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.ThinkingGuideLines;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;

@@ -1,4 +1,4 @@
-package com.chesstweek.training;
+package com.chesstweek.practice.application;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -11,8 +11,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.training.ThinkingGuideLines.Card;
-import com.chesstweek.training.ThinkingGuideLines.Side;
+import com.chesstweek.practice.api.ThinkingGuideLines.Card;
+import com.chesstweek.practice.api.ThinkingGuideLines.Side;
+import com.chesstweek.practice.api.ThinkingGuideLines;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

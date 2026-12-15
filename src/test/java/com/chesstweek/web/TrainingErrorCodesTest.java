@@ -1,4 +1,4 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.web;
 
 import java.io.IOException;
 import java.lang.reflect.Field;

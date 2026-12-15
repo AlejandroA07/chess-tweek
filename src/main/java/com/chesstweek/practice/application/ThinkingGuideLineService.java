@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.guide;
+package com.chesstweek.practice.application;
 
 import java.time.Clock;
 import java.util.ArrayList;
@@ -13,10 +13,10 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.chesstweek.practice.api.ThinkingGuideLines;
+import com.chesstweek.practice.application.ThinkingGuideLineStore;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.ThinkingGuideLines;
-import com.chesstweek.training.internal.persistence.ThinkingGuideLineStore;
 
 /**
  * Keeps the Thinking Guide's finished lines. Every move is played from the starting position, and

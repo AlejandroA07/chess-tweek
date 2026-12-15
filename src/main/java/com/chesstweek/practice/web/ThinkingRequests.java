@@ -1,11 +1,11 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.practice.web;
 
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import com.chesstweek.training.GuidedGames;
+import com.chesstweek.practice.api.GuidedGames;
 
 /**
  * Reads Guided Game's routine response (the four steps, each text or Not sure, and a move or Not

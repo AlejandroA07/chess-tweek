@@ -25,6 +25,8 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningExplorer;
+import com.chesstweek.web.LichessSessionCookies;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 /**
  * "Study this variation" (Stage 10 Part 4): the variation's main line from Lichess Masters, the

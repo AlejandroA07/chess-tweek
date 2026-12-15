@@ -12,11 +12,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameAnalysisSummaries;
 import com.chesstweek.gamereview.GameCatalog;
 import com.chesstweek.gamereview.GameCatalogPage;
 import com.chesstweek.gamereview.GameCatalogQuery;
+import com.chesstweek.gamereview.GameRef;
+import com.chesstweek.games.api.GameCard;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 
@@ -33,10 +34,10 @@ class GameCatalogControllerTest {
 
     @Test
     void countsFullMovesWithAnUnansweredLastMoveAsAMove() {
-        assertThat(GameCatalogController.moveCount("")).isZero();
-        assertThat(GameCatalogController.moveCount("e4")).isEqualTo(1);
-        assertThat(GameCatalogController.moveCount("e4 e5 Nf3")).isEqualTo(2);
-        assertThat(GameCatalogController.moveCount(" e4  e5 Nf3 Nc6 ")).isEqualTo(2);
+        assertThat(GameCard.moveCount("")).isZero();
+        assertThat(GameCard.moveCount("e4")).isEqualTo(1);
+        assertThat(GameCard.moveCount("e4 e5 Nf3")).isEqualTo(2);
+        assertThat(GameCard.moveCount(" e4  e5 Nf3 Nc6 ")).isEqualTo(2);
     }
 
     private static final GameAnalysisSummaries NO_ANALYSES = (accountId, gameIds) -> java.util.Map.of();

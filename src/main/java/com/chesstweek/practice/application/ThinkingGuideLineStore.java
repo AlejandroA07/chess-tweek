@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.persistence;
+package com.chesstweek.practice.application;
 
 import java.time.Instant;
 import java.util.List;

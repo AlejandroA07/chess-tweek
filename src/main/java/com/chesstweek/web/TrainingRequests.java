@@ -1,4 +1,4 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.web;
 
 import java.util.function.Function;
 
@@ -19,11 +19,11 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
  * session. A storage or rule failure becomes {@code 503 training_unavailable}. Every response is
  * {@code no-store}.
  */
-final class TrainingRequests {
+public final class TrainingRequests {
 
     private TrainingRequests() {}
 
-    static ResponseEntity<?> read(
+    public static ResponseEntity<?> read(
             LichessSessionAuthorizer authorizer,
             String sealedSession,
             Function<String, ResponseEntity<?>> action) {
@@ -36,7 +36,7 @@ final class TrainingRequests {
     }
 
     /** A read that needs the connected session itself, such as its Lichess token. */
-    static ResponseEntity<?> readConnected(
+    public static ResponseEntity<?> readConnected(
             LichessSessionAuthorizer authorizer,
             String sealedSession,
             Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
@@ -52,7 +52,7 @@ final class TrainingRequests {
         }
     }
 
-    static ResponseEntity<?> write(
+    public static ResponseEntity<?> write(
             HttpServletRequest request,
             LichessSessionAuthorizer authorizer,
             String sealedSession,
@@ -68,7 +68,7 @@ final class TrainingRequests {
     }
 
     /** A write that needs the connected session itself, such as its Lichess token. */
-    static ResponseEntity<?> writeConnected(
+    public static ResponseEntity<?> writeConnected(
             HttpServletRequest request,
             LichessSessionAuthorizer authorizer,
             String sealedSession,
@@ -83,15 +83,15 @@ final class TrainingRequests {
         return readConnected(authorizer, sealedSession, action);
     }
 
-    static <T> ResponseEntity<T> ok(T body) {
+    public static <T> ResponseEntity<T> ok(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
-    static <T> ResponseEntity<T> created(T body) {
+    public static <T> ResponseEntity<T> created(T body) {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(body);
     }
 
-    static ResponseEntity<TrainingError> error(HttpStatus status, String code) {
+    public static ResponseEntity<TrainingError> error(HttpStatus status, String code) {
         return ResponseEntity.status(status)
                 .cacheControl(CacheControl.noStore())
                 .body(new TrainingError(code));

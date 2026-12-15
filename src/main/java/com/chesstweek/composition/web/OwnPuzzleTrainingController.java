@@ -24,6 +24,8 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.OwnPuzzleTraining;
 import com.chesstweek.training.PuzzleTraining;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Own Puzzle training for the connected owner: New and Discarded Own Puzzles, attempts, and the

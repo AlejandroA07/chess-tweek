@@ -1,4 +1,4 @@
-package com.chesstweek.training;
+package com.chesstweek.practice.application;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,18 +16,19 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.training.GuidedGames.Answer;
-import com.chesstweek.training.GuidedGames.AttemptState;
-import com.chesstweek.training.GuidedGames.Ending;
-import com.chesstweek.training.GuidedGames.Game;
-import com.chesstweek.training.GuidedGames.HelpLevel;
-import com.chesstweek.training.GuidedGames.Outcome;
-import com.chesstweek.training.GuidedGames.Phase;
-import com.chesstweek.training.GuidedGames.Response;
-import com.chesstweek.training.GuidedGames.Result;
-import com.chesstweek.training.GuidedGames.Review;
-import com.chesstweek.training.GuidedGames.Side;
-import com.chesstweek.training.GuidedGames.Step;
+import com.chesstweek.practice.api.GuidedGames.Answer;
+import com.chesstweek.practice.api.GuidedGames.AttemptState;
+import com.chesstweek.practice.api.GuidedGames.Ending;
+import com.chesstweek.practice.api.GuidedGames.Game;
+import com.chesstweek.practice.api.GuidedGames.HelpLevel;
+import com.chesstweek.practice.api.GuidedGames.Outcome;
+import com.chesstweek.practice.api.GuidedGames.Phase;
+import com.chesstweek.practice.api.GuidedGames.Response;
+import com.chesstweek.practice.api.GuidedGames.Result;
+import com.chesstweek.practice.api.GuidedGames.Review;
+import com.chesstweek.practice.api.GuidedGames.Side;
+import com.chesstweek.practice.api.GuidedGames.Step;
+import com.chesstweek.practice.api.GuidedGames;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

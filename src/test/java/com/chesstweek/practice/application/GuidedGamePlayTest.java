@@ -1,4 +1,4 @@
-package com.chesstweek.composition.guidedgame;
+package com.chesstweek.practice.application;
 
 import java.util.HashSet;
 import java.util.List;
@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
+import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.GuidedGames;
 import com.chesstweek.training.OpeningExplorer;
 
 import static org.assertj.core.api.Assertions.assertThat;

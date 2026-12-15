@@ -28,6 +28,8 @@ import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.OpeningStudies;
 import com.chesstweek.training.OpeningTheoryPages;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Study sources for "Study this variation" (Stage 10 Part 4b): the owner's Lichess studies, added

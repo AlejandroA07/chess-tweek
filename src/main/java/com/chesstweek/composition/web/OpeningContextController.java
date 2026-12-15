@@ -20,6 +20,8 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.OpeningExplorer;
+import com.chesstweek.web.LichessSessionCookies;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 /**
  * The opening context of a stored game that needs Lichess: the first move, by either side, that

@@ -22,6 +22,8 @@ import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.LichessSessionCookies;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 /**
  * Starts, reports, and cancels the single running game analysis. Every request needs the

@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.PatternLadders;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Pattern ladders for the connected owner (Stage 9). Reads need the session; starting the next

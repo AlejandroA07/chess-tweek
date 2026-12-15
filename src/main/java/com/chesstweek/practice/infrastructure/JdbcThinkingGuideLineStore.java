@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.persistence;
+package com.chesstweek.practice.infrastructure;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.chesstweek.practice.application.ThinkingGuideLineStore;
 
 @Repository
 public class JdbcThinkingGuideLineStore implements ThinkingGuideLineStore {

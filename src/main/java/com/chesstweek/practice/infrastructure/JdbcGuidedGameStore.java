@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.persistence;
+package com.chesstweek.practice.infrastructure;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,14 +14,15 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import com.chesstweek.training.GuidedGames;
+import com.chesstweek.practice.api.GuidedGames;
+import com.chesstweek.practice.application.GuidedGameStore;
 
 /**
  * Guided Game storage. Every read and write of a game is scoped by its account; every change of
  * phase names the phase and ply it expects, so a stale or repeated request changes nothing.
  */
 @Repository
-public class JdbcGuidedGameStore {
+public class JdbcGuidedGameStore implements GuidedGameStore {
 
     private static final String GAME_COLUMNS = """
             SELECT id, owner_side, rating, saved, title, phase, result, ending, started_at_ms, saved_at_ms,
@@ -61,6 +62,7 @@ public class JdbcGuidedGameStore {
      * Deletes the account's unsaved games, then stores a new one from {@code startFen} with its
      * opening moves as the first moves; returns its ID.
      */
+    @Override
     public long start(String accountId, GuidedGames.Side side, int rating, GuidedGames.Opponent opponent,
             GuidedGames.Phase phase, String startFen, List<String> openingMoves, long timestamp) {
         boolean common = opponent.kind() == GuidedGames.Opponent.Kind.COMMON_REPLIES;
@@ -93,6 +95,7 @@ public class JdbcGuidedGameStore {
         return id;
     }
 
+    @Override
     public Optional<GameRow> game(String accountId, long gameId) {
         return jdbc.query(GAME_COLUMNS + "WHERE id = :gameId AND account_id = :accountId",
                 new MapSqlParameterSource().addValue("accountId", accountId).addValue("gameId", gameId),
@@ -113,6 +116,7 @@ public class JdbcGuidedGameStore {
                 .stream().findFirst();
     }
 
+    @Override
     public List<MoveRow> moves(long gameId) {
         return jdbc.query("""
                 SELECT ply, move_uci, by_owner, reply_rank, reply_listed, reply_games, reply_manual FROM training_guided_game_move
@@ -126,6 +130,7 @@ public class JdbcGuidedGameStore {
                 });
     }
 
+    @Override
     public List<AttemptRow> attempts(long gameId) {
         Map<AttemptKey, Map<GuidedGames.Step, GuidedGames.Answer>> answers = new HashMap<>();
         jdbc.query("""
@@ -169,6 +174,7 @@ public class JdbcGuidedGameStore {
      * Moves the game from {@code from} to {@code to} when it has exactly {@code ply} moves;
      * false, changing nothing, otherwise.
      */
+    @Override
     public boolean movePhase(
             String accountId, long gameId, int ply, GuidedGames.Phase from, GuidedGames.Phase to) {
         return jdbc.update(MOVE_PHASE, new MapSqlParameterSource()
@@ -179,6 +185,7 @@ public class JdbcGuidedGameStore {
                 .addValue("to", lower(to))) == 1;
     }
 
+    @Override
     public void insertAttempt(long gameId, int ply, int attemptNumber, String move,
             GuidedGames.AttemptState state, GuidedGames.HelpLevel helpLevel, GuidedGames.Review review,
             Map<GuidedGames.Step, GuidedGames.Answer> answers, long timestamp) {
@@ -227,6 +234,7 @@ public class JdbcGuidedGameStore {
      * later moves and attempts are deleted, and the owner is to move in an unfinished game. False,
      * changing nothing, when the game has moved on.
      */
+    @Override
     public boolean takeBack(String accountId, long gameId, int ply, GuidedGames.Phase phase, int plies) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
                 .addValue("accountId", accountId)
@@ -252,6 +260,7 @@ public class JdbcGuidedGameStore {
         return true;
     }
 
+    @Override
     public void insertMove(long gameId, int ply, String move, boolean byOwner) {
         insertMove(gameId, ply, move, byOwner, null, false);
     }
@@ -260,6 +269,7 @@ public class JdbcGuidedGameStore {
      * Stores a move; {@code reply} says how a common reply was chosen, null for any other move, and
      * {@code manual} marks an opponent move the owner chose.
      */
+    @Override
     public void insertMove(
             long gameId, int ply, String move, boolean byOwner, GuidedGames.ReplyChoice reply, boolean manual) {
         jdbc.update("""
@@ -281,6 +291,7 @@ public class JdbcGuidedGameStore {
      * Gives the owner {@code side} in an unfinished game with exactly {@code plies} moves, waiting in
      * {@code phase}; false, changing nothing, when the game has moved on or is finished.
      */
+    @Override
     public boolean switchSide(String accountId, long gameId, int plies, GuidedGames.Side side, GuidedGames.Phase phase) {
         return jdbc.update("""
                 UPDATE training_guided_game SET owner_side = :side, phase = :phase
@@ -295,6 +306,7 @@ public class JdbcGuidedGameStore {
     }
 
     /** Sets the opponent and Stockfish's rating; false when the game is not the account's. */
+    @Override
     public boolean setOpponent(String accountId, long gameId, GuidedGames.Opponent opponent, int rating) {
         boolean common = opponent.kind() == GuidedGames.Opponent.Kind.COMMON_REPLIES;
         return jdbc.update("""
@@ -311,6 +323,7 @@ public class JdbcGuidedGameStore {
     }
 
     /** Finishes the game; the phase must already be {@code finished}. */
+    @Override
     public void finish(long gameId, GuidedGames.Result result, GuidedGames.Ending ending) {
         jdbc.update("""
                 UPDATE training_guided_game SET result = :result, ending = :ending, phase = 'finished'
@@ -322,6 +335,7 @@ public class JdbcGuidedGameStore {
     }
 
     /** Ends an unfinished game as stopped; false when it is finished or not the account's. */
+    @Override
     public boolean stop(String accountId, long gameId) {
         return jdbc.update("""
                 UPDATE training_guided_game SET phase = 'finished', result = 'stopped', ending = 'stopped'
@@ -331,6 +345,7 @@ public class JdbcGuidedGameStore {
                 .addValue("gameId", gameId)) == 1;
     }
 
+    @Override
     public int savedCount(String accountId) {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM training_guided_game WHERE account_id = :accountId AND saved = 1",
@@ -339,6 +354,7 @@ public class JdbcGuidedGameStore {
     }
 
     /** Saves the game with its title; false when it is not the account's. */
+    @Override
     public boolean save(String accountId, long gameId, String title, long timestamp) {
         return jdbc.update("""
                 UPDATE training_guided_game
@@ -351,10 +367,12 @@ public class JdbcGuidedGameStore {
                 .addValue("timestamp", timestamp)) == 1;
     }
 
+    @Override
     public int deleteAllUnsaved() {
         return jdbc.getJdbcTemplate().update("DELETE FROM training_guided_game WHERE saved = 0");
     }
 
+    @Override
     public boolean delete(String accountId, long gameId) {
         return jdbc.update("DELETE FROM training_guided_game WHERE id = :gameId AND account_id = :accountId",
                 new MapSqlParameterSource()
@@ -362,6 +380,7 @@ public class JdbcGuidedGameStore {
                         .addValue("gameId", gameId)) == 1;
     }
 
+    @Override
     public List<GuidedGames.Summary> saved(String accountId) {
         return jdbc.query(SUMMARIES, new MapSqlParameterSource("accountId", accountId),
                 (result, row) -> new GuidedGames.Summary(
@@ -407,31 +426,5 @@ public class JdbcGuidedGameStore {
         return value.toUpperCase(Locale.ROOT);
     }
 
-    public record GameRow(
-            long id,
-            GuidedGames.Side ownerSide,
-            int rating,
-            boolean saved,
-            String title,
-            GuidedGames.Phase phase,
-            GuidedGames.Result result,
-            GuidedGames.Ending ending,
-            Instant startedAt,
-            String startFen,
-            int openingPlies,
-            GuidedGames.Opponent opponent) {}
-
-    /** {@code reply} says how a common reply was chosen, null for any other move; {@code manual} marks an owner-chosen reply. */
-    public record MoveRow(int ply, String move, boolean byOwner, GuidedGames.ReplyChoice reply, boolean manual) {}
-
     private record AttemptKey(int ply, int attemptNumber) {}
-
-    public record AttemptRow(
-            int ply,
-            int attemptNumber,
-            String move,
-            GuidedGames.HelpLevel helpLevel,
-            GuidedGames.AttemptState state,
-            GuidedGames.Review review,
-            Map<GuidedGames.Step, GuidedGames.Answer> answers) {}
 }

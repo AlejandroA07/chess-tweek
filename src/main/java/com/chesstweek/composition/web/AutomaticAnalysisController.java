@@ -18,6 +18,8 @@ import com.chesstweek.gamereview.AutomaticAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.LichessSessionCookies;
+import com.chesstweek.web.LoopbackRequestPolicy;
 
 /**
  * Turns the automatic analysis of the owner's Chess.com games on and off, and reports it. Every

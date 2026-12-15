@@ -20,6 +20,8 @@ import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * Favorite games (owner request, 2026-12-04): starred in Games or in Guided Game, kept to play

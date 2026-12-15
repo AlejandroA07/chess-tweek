@@ -1,4 +1,4 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.practice.web;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -23,8 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.practice.api.ThinkingGuideLines;
 import com.chesstweek.shared.chess.ExplorerLine;
-import com.chesstweek.training.ThinkingGuideLines;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
 /**
  * The Thinking Guide's kept lines (docs/specs/thinking-guide.md, Part 2): the lines kept from

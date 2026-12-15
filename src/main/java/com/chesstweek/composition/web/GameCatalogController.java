@@ -20,8 +20,10 @@ import com.chesstweek.gamereview.GameAnalysisSummaries;
 import com.chesstweek.gamereview.GameCatalog;
 import com.chesstweek.gamereview.GameCatalogQuery;
 import com.chesstweek.gamereview.GameRef;
+import com.chesstweek.games.api.GameCard;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.LichessSessionCookies;
 
 @RestController
 public final class GameCatalogController {
@@ -196,8 +198,8 @@ public final class GameCatalogController {
             var page = gameCatalog.games(accountId, query);
             Map<GameRef, GameAnalysisSummaries.Summary> analyses = analysisSummaries.latest(
                     accountId, page.games().stream().map(CatalogGame::ref).toList());
-            List<GameCardResponse> games = page.games().stream()
-                    .map(game -> toCard(game, analyses.get(game.ref())))
+            List<GameCard> games = page.games().stream()
+                    .map(game -> GameCard.of(game, analyses.get(game.ref())))
                     .toList();
             return ResponseEntity.ok()
                     .cacheControl(CacheControl.noStore())
@@ -222,99 +224,6 @@ public final class GameCatalogController {
         }
     }
 
-    static GameCardResponse toCard(
-            CatalogGame game, GameAnalysisSummaries.Summary summary) {
-        return new GameCardResponse(
-                game.ref().id(),
-                game.ref().source().value(),
-                game.playedAt().toString(),
-                game.ownerResult().value(),
-                game.ownerColor().value(),
-                game.ownerRating(),
-                game.ownerRatingChange(),
-                opponent(game.opponent()),
-                game.speed().value(),
-                game.rated(),
-                game.variant().value(),
-                timeControl(game.timeControl()),
-                opening(game.opening()),
-                moveCount(game.movesSan()),
-                analysis(game, summary));
-    }
-
-    /** Full moves played: a game of 2n - 1 or 2n half-moves has n moves. */
-    static int moveCount(String movesSan) {
-        String trimmed = movesSan.strip();
-        int plies = trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
-        return (plies + 1) / 2;
-    }
-
-    private static AnalysisResponse analysis(
-            CatalogGame game, GameAnalysisSummaries.Summary summary) {
-        if (!game.analysisEligible()) {
-            return new AnalysisResponse(false, "unsupported_variant", null, null);
-        }
-        if (summary == null) {
-            return new AnalysisResponse(true, "not_analyzed", null, null);
-        }
-        return new AnalysisResponse(
-                true, "analyzed", version(summary.myMoves()), version(summary.opponentMoves()));
-    }
-
-    private static VersionResponse version(GameAnalysisSummaries.Version version) {
-        return version == null ? null : new VersionResponse(
-                version.id(),
-                version.completedAt().toString(),
-                version.currentProfile(),
-                version.moves(),
-                version.inaccuracies(),
-                version.mistakes(),
-                version.blunders());
-    }
-
-    private static OpponentResponse opponent(CatalogGame.Opponent opponent) {
-        String type = switch (opponent.kind()) {
-            case AI -> "lichess_ai";
-            case ANONYMOUS -> "anonymous";
-            case USER -> "BOT".equals(opponent.title()) ? "bot" : "human";
-        };
-        return new OpponentResponse(
-                type,
-                opponent.name(),
-                opponent.rating(),
-                opponent.title(),
-                opponent.aiLevel());
-    }
-
-    private static TimeControlResponse timeControl(CatalogGame.TimeControl timeControl) {
-        if (timeControl == null) {
-            return new TimeControlResponse(null, null, null, "No clock");
-        }
-        String label = timeControl.daysPerTurn() == null
-                ? clockLabel(timeControl.initialSeconds(), timeControl.incrementSeconds())
-                : timeControl.daysPerTurn() + " day"
-                        + (timeControl.daysPerTurn() == 1 ? "" : "s") + "/turn";
-        return new TimeControlResponse(
-                timeControl.initialSeconds(),
-                timeControl.incrementSeconds(),
-                timeControl.daysPerTurn(),
-                label);
-    }
-
-    private static String clockLabel(Integer initialSeconds, Integer incrementSeconds) {
-        if (initialSeconds == null || incrementSeconds == null) {
-            return "No clock";
-        }
-        String initial = initialSeconds % 60 == 0
-                ? Integer.toString(initialSeconds / 60)
-                : (initialSeconds / 60) + ":" + String.format("%02d", initialSeconds % 60);
-        return initial + "+" + incrementSeconds;
-    }
-
-    private static OpeningResponse opening(CatalogGame.Opening opening) {
-        return opening == null ? null : new OpeningResponse(opening.eco(), opening.name());
-    }
-
     private static ResponseEntity<CatalogError> disconnected(boolean clearCookie) {
         var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .cacheControl(CacheControl.noStore());
@@ -328,54 +237,7 @@ public final class GameCatalogController {
             int total,
             int offset,
             int limit,
-            List<GameCardResponse> games) {}
-
-    public record GameCardResponse(
-            String id,
-            String source,
-            String playedAt,
-            String result,
-            String ownerColor,
-            Integer ownerRating,
-            Integer ownerRatingChange,
-            OpponentResponse opponent,
-            String speed,
-            boolean rated,
-            String variant,
-            TimeControlResponse timeControl,
-            OpeningResponse opening,
-            int moves,
-            AnalysisResponse analysis) {}
-
-    public record OpponentResponse(
-            String type,
-            String name,
-            Integer rating,
-            String title,
-            Integer aiLevel) {}
-
-    public record TimeControlResponse(
-            Integer initialSeconds,
-            Integer incrementSeconds,
-            Integer daysPerTurn,
-            String label) {}
-
-    public record OpeningResponse(String eco, String name) {}
-
-    public record AnalysisResponse(
-            boolean eligible,
-            String status,
-            VersionResponse myMoves,
-            VersionResponse opponentMoves) {}
-
-    public record VersionResponse(
-            long id,
-            String completedAt,
-            boolean currentProfile,
-            int moves,
-            int inaccuracies,
-            int mistakes,
-            int blunders) {}
+            List<GameCard> games) {}
 
     public record CatalogError(String error) {}
 }

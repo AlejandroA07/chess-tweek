@@ -1,4 +1,4 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.practice.web;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -24,19 +24,22 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.chesstweek.composition.guidedgame.GuidedGamePlay;
 import com.chesstweek.gamereview.CatalogGame;
 import com.chesstweek.gamereview.GameAnalysisSummaries;
 import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameShortlists;
+import com.chesstweek.games.api.GameCard;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
-import com.chesstweek.training.GuidedGames;
+import com.chesstweek.practice.api.GuidedGames;
+import com.chesstweek.practice.application.GuidedGamePlay;
+import com.chesstweek.web.TrainingErrorCodes;
+import com.chesstweek.web.TrainingRequests;
 
-import static com.chesstweek.composition.web.ThinkingRequests.lower;
-import static com.chesstweek.composition.web.TrainingRequests.created;
-import static com.chesstweek.composition.web.TrainingRequests.error;
-import static com.chesstweek.composition.web.TrainingRequests.ok;
+import static com.chesstweek.practice.web.ThinkingRequests.lower;
+import static com.chesstweek.web.TrainingRequests.created;
+import static com.chesstweek.web.TrainingRequests.error;
+import static com.chesstweek.web.TrainingRequests.ok;
 
 /**
  * Thinking Practice, Guided Game. Every endpoint is scoped to the authorized account, and every
@@ -142,7 +145,7 @@ public final class GuidedGameController {
     private static StartGameResponse startGame(
             CatalogGame game, Map<GameRef, GameAnalysisSummaries.Summary> analyses, Set<GameRef> starred) {
         return new StartGameResponse(
-                GameCatalogController.toCard(game, analyses.get(game.ref())), starred.contains(game.ref()));
+                GameCard.of(game, analyses.get(game.ref())), starred.contains(game.ref()));
     }
 
     @GetMapping("/games/{gameId}")
@@ -396,7 +399,7 @@ public final class GuidedGameController {
 
     public record GameRequest(String source, String id) {}
 
-    public record StartGameResponse(GameCatalogController.GameCardResponse game, boolean favorite) {}
+    public record StartGameResponse(GameCard game, boolean favorite) {}
 
     public record StartGamesResponse(List<StartGameResponse> recent, List<StartGameResponse> favorites) {}
 

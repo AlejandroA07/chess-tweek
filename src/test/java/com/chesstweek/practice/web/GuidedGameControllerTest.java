@@ -1,4 +1,4 @@
-package com.chesstweek.composition.web;
+package com.chesstweek.practice.web;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -22,7 +22,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.composition.guidedgame.GuidedGamePlay;
 import com.chesstweek.gamereview.CatalogGame;
 import com.chesstweek.gamereview.EnginePlayer;
 import com.chesstweek.gamereview.GameRef;
@@ -31,9 +30,10 @@ import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.practice.api.GuidedGames;
+import com.chesstweek.practice.application.GuidedGamePlay;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.GuidedGames;
 import com.chesstweek.training.OpeningExplorer;
 
 import static org.assertj.core.api.Assertions.assertThat;

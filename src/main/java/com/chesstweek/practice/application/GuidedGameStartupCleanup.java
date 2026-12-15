@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.guidedgame;
+package com.chesstweek.practice.application;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -6,7 +6,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-import com.chesstweek.training.GuidedGames;
+import com.chesstweek.practice.api.GuidedGames;
 
 /**
  * A Guided Game is discarded unless the owner saves it (owner decision, 2026-12-03). The page

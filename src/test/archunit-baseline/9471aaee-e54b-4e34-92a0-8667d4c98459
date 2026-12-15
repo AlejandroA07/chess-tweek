@@ -1,245 +1,229 @@
-Class <com.chesstweek.composition.guidedgame.GuidedGamePlay> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GuidedGamePlay.java:0)
-Class <com.chesstweek.composition.ownpuzzles.OwnPuzzleCreation> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzleCreation.java:0)
-Class <com.chesstweek.composition.ownpuzzles.OwnPuzzleTacticRefresh> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzleTacticRefresh.java:0)
-Class <com.chesstweek.composition.repertoire.TrainerEngine> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (TrainerEngine.java:0)
-Class <com.chesstweek.composition.web.AutomaticAnalysisController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AutomaticAnalysisController.java:0)
-Class <com.chesstweek.composition.web.ChessComController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComController.java:0)
-Class <com.chesstweek.composition.web.DashboardRatingContextController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (DashboardRatingContextController.java:0)
-Class <com.chesstweek.composition.web.EngineController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineController.java:0)
-Class <com.chesstweek.composition.web.GameAnalysisController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameAnalysisController.java:0)
-Class <com.chesstweek.composition.web.GameCatalogController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameCatalogController.java:0)
-Class <com.chesstweek.composition.web.GameFavoritesController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameFavoritesController.java:0)
-Class <com.chesstweek.composition.web.GameReviewController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameReviewController.java:0)
-Class <com.chesstweek.composition.web.GuidedGameController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GuidedGameController.java:0)
-Class <com.chesstweek.composition.web.HealthController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HealthController.java:0)
-Class <com.chesstweek.composition.web.LeftTheory> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LeftTheory.java:0)
-Class <com.chesstweek.composition.web.LichessAuthorizationController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessAuthorizationController.java:0)
-Class <com.chesstweek.composition.web.LichessGameRetrievalController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessGameRetrievalController.java:0)
-Class <com.chesstweek.composition.web.LichessGameRetrievalFacade> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessGameRetrievalFacade.java:0)
-Class <com.chesstweek.composition.web.LichessSessionController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessSessionController.java:0)
-Class <com.chesstweek.composition.web.LichessSessionCookies> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessSessionCookies.java:0)
-Class <com.chesstweek.composition.web.LoopbackRequestPolicy> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LoopbackRequestPolicy.java:0)
-Class <com.chesstweek.composition.web.OpeningContextController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningContextController.java:0)
-Class <com.chesstweek.composition.web.OpeningExplorerController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningExplorerController.java:0)
-Class <com.chesstweek.composition.web.OpeningNotesController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningNotesController.java:0)
-Class <com.chesstweek.composition.web.OpeningsPuzzlesController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningsPuzzlesController.java:0)
-Class <com.chesstweek.composition.web.OwnPuzzleTrainingController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzleTrainingController.java:0)
-Class <com.chesstweek.composition.web.PatternFamilyController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternFamilyController.java:0)
-Class <com.chesstweek.composition.web.PatternLadderController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternLadderController.java:0)
-Class <com.chesstweek.composition.web.PlaythroughController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PlaythroughController.java:0)
-Class <com.chesstweek.composition.web.PuzzleAttemptResponses> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleAttemptResponses.java:0)
-Class <com.chesstweek.composition.web.PuzzleCorpusController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleCorpusController.java:0)
-Class <com.chesstweek.composition.web.PuzzleTrainingController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleTrainingController.java:0)
-Class <com.chesstweek.composition.web.RepertoireController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireController.java:0)
-Class <com.chesstweek.composition.web.RepertoireTrainerController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireTrainerController.java:0)
-Class <com.chesstweek.composition.web.SavedPlaythroughsController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (SavedPlaythroughsController.java:0)
-Class <com.chesstweek.composition.web.StaticResourceCaching> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StaticResourceCaching.java:0)
-Class <com.chesstweek.composition.web.StudyController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StudyController.java:0)
-Class <com.chesstweek.composition.web.StudyMainLine> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StudyMainLine.java:0)
-Class <com.chesstweek.composition.web.StudySourcesController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StudySourcesController.java:0)
-Class <com.chesstweek.composition.web.ThinkingGuideController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ThinkingGuideController.java:0)
-Class <com.chesstweek.composition.web.ThinkingRequests> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ThinkingRequests.java:0)
-Class <com.chesstweek.composition.web.TrainingErrorCodes> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (TrainingErrorCodes.java:0)
-Class <com.chesstweek.composition.web.TrainingRequests> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (TrainingRequests.java:0)
-Class <com.chesstweek.composition.web.VariationPuzzlesController> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (VariationPuzzlesController.java:0)
-Class <com.chesstweek.gamereview.AnalysisCompletionListener> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AnalysisCompletionListener.java:0)
-Class <com.chesstweek.gamereview.AnalyzedGames> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AnalyzedGames.java:0)
-Class <com.chesstweek.gamereview.AutomaticAnalysis> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AutomaticAnalysis.java:0)
-Class <com.chesstweek.gamereview.CatalogGame> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (CatalogGame.java:0)
-Class <com.chesstweek.gamereview.ChessComClientException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComClientException.java:0)
-Class <com.chesstweek.gamereview.ChessComGameClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComGameClient.java:0)
-Class <com.chesstweek.gamereview.ChessComGameParser> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComGameParser.java:0)
-Class <com.chesstweek.gamereview.ChessComPlayers> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComPlayers.java:0)
-Class <com.chesstweek.gamereview.ChessComRetrieval> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComRetrieval.java:0)
-Class <com.chesstweek.gamereview.ChessComRetrievalResult> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComRetrievalResult.java:0)
-Class <com.chesstweek.gamereview.ChessComRetrievalService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ChessComRetrievalService.java:0)
-Class <com.chesstweek.gamereview.EngineBenchmark> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineBenchmark.java:0)
-Class <com.chesstweek.gamereview.EngineHealth> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineHealth.java:0)
-Class <com.chesstweek.gamereview.EnginePlayer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EnginePlayer.java:0)
-Class <com.chesstweek.gamereview.EngineProfile> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineProfile.java:0)
-Class <com.chesstweek.gamereview.EngineStatus> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineStatus.java:0)
-Class <com.chesstweek.gamereview.ExportedGame> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ExportedGame.java:0)
-Class <com.chesstweek.gamereview.GameAnalysis> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameAnalysis.java:0)
-Class <com.chesstweek.gamereview.GameAnalysisSummaries> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameAnalysisSummaries.java:0)
-Class <com.chesstweek.gamereview.GameCatalog> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameCatalog.java:0)
-Class <com.chesstweek.gamereview.GameCatalogPage> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameCatalogPage.java:0)
-Class <com.chesstweek.gamereview.GameCatalogQuery> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameCatalogQuery.java:0)
-Class <com.chesstweek.gamereview.GameCatalogWriteResult> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameCatalogWriteResult.java:0)
-Class <com.chesstweek.gamereview.GameExportBatch> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameExportBatch.java:0)
-Class <com.chesstweek.gamereview.GamePayloadParser> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GamePayloadParser.java:0)
-Class <com.chesstweek.gamereview.GameRatingContext> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameRatingContext.java:0)
-Class <com.chesstweek.gamereview.GameRef> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameRef.java:0)
-Class <com.chesstweek.gamereview.GameRetrieval> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameRetrieval.java:0)
-Class <com.chesstweek.gamereview.GameRetrievalResult> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameRetrievalResult.java:0)
-Class <com.chesstweek.gamereview.GameRetrievalService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameRetrievalService.java:0)
-Class <com.chesstweek.gamereview.GameReviews> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameReviews.java:0)
-Class <com.chesstweek.gamereview.GameShortlists> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameShortlists.java:0)
-Class <com.chesstweek.gamereview.HttpChessComGameClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpChessComGameClient.java:0)
-Class <com.chesstweek.gamereview.HttpLichessGameClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpLichessGameClient.java:0)
-Class <com.chesstweek.gamereview.LichessGameClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessGameClient.java:0)
-Class <com.chesstweek.gamereview.LichessGameClientException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessGameClientException.java:0)
-Class <com.chesstweek.gamereview.MoveJudge> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (MoveJudge.java:0)
-Class <com.chesstweek.gamereview.MyGamesExplorer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (MyGamesExplorer.java:0)
-Class <com.chesstweek.gamereview.PositionAnalysis> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PositionAnalysis.java:0)
-Class <com.chesstweek.gamereview.RatingContext> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RatingContext.java:0)
-Class <com.chesstweek.gamereview.SavedPlaythroughs> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (SavedPlaythroughs.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.Evaluation> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (Evaluation.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.ExpectedScore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ExpectedScore.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.GamePhases> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GamePhases.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.MoveRules> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (MoveRules.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.ReplayedGame> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ReplayedGame.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.Score> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (Score.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.TwoPassAnalysis> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (TwoPassAnalysis.java:0)
-Class <com.chesstweek.gamereview.internal.analysis.Wdl> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (Wdl.java:0)
-Class <com.chesstweek.gamereview.internal.engine.AutomaticAnalysisRunner> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AutomaticAnalysisRunner.java:0)
-Class <com.chesstweek.gamereview.internal.engine.AutomaticJobs> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AutomaticJobs.java:0)
-Class <com.chesstweek.gamereview.internal.engine.EngineProcess> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineProcess.java:0)
-Class <com.chesstweek.gamereview.internal.engine.EngineProcessLauncher> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineProcessLauncher.java:0)
-Class <com.chesstweek.gamereview.internal.engine.EngineTimeouts> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineTimeouts.java:0)
-Class <com.chesstweek.gamereview.internal.engine.NativeEngineProcessLauncher> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (NativeEngineProcessLauncher.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishBenchmarkService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishBenchmarkService.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishConfiguration> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishConfiguration.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishEngineAccess> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishEngineAccess.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishEnginePlayerService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishEnginePlayerService.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishGameAnalysisService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishGameAnalysisService.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishHealthService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishHealthService.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishLocator> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishLocator.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishMoveJudgeService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishMoveJudgeService.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishPositionAnalysisService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishPositionAnalysisService.java:0)
-Class <com.chesstweek.gamereview.internal.engine.StockfishProperties> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StockfishProperties.java:0)
-Class <com.chesstweek.gamereview.internal.engine.UciConnection> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (UciConnection.java:0)
-Class <com.chesstweek.gamereview.internal.engine.UciSearchOutput> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (UciSearchOutput.java:0)
-Class <com.chesstweek.gamereview.internal.explorer.OpeningPositions> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningPositions.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.AnalysisVersionReader> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AnalysisVersionReader.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.AnalysisVersionStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AnalysisVersionStore.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.AutomaticAnalysisQueue> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AutomaticAnalysisQueue.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.EngineProfileStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (EngineProfileStore.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.GameCatalogStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameCatalogStore.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.GameLookup> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameLookup.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcAnalysisVersionStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcAnalysisVersionStore.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcAnalyzedGames> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcAnalyzedGames.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcAutomaticAnalysisQueue> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcAutomaticAnalysisQueue.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcChessComPlayers> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcChessComPlayers.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcEngineProfileStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcEngineProfileStore.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcGameCatalog> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcGameCatalog.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcGameRatingContext> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcGameRatingContext.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcMyGamesExplorer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcMyGamesExplorer.java:0)
-Class <com.chesstweek.gamereview.internal.persistence.JdbcSavedPlaythroughs> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcSavedPlaythroughs.java:0)
-Class <com.chesstweek.gamereview.internal.review.GameReviewService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GameReviewService.java:0)
-Class <com.chesstweek.gamereview.internal.review.LineMotifs> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LineMotifs.java:0)
-Class <com.chesstweek.gamereview.internal.review.PositionalObservations> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PositionalObservations.java:0)
-Class <com.chesstweek.gamereview.internal.review.ReplayedLine> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ReplayedLine.java:0)
-Class <com.chesstweek.gamereview.internal.review.TacticDetector> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (TacticDetector.java:0)
-Class <com.chesstweek.identity.HttpLichessAccountClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpLichessAccountClient.java:0)
-Class <com.chesstweek.identity.HttpLichessTokenClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpLichessTokenClient.java:0)
-Class <com.chesstweek.identity.HttpLichessTokenRevoker> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpLichessTokenRevoker.java:0)
-Class <com.chesstweek.identity.LichessAccount> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessAccount.java:0)
-Class <com.chesstweek.identity.LichessAccountClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessAccountClient.java:0)
-Class <com.chesstweek.identity.LichessAccountException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessAccountException.java:0)
-Class <com.chesstweek.identity.LichessAuthorizationService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessAuthorizationService.java:0)
-Class <com.chesstweek.identity.LichessHttpClientFactory> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessHttpClientFactory.java:0)
-Class <com.chesstweek.identity.LichessRatings> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessRatings.java:0)
-Class <com.chesstweek.identity.LichessRevocationException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessRevocationException.java:0)
-Class <com.chesstweek.identity.LichessSessionAuthorization> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessSessionAuthorization.java:0)
-Class <com.chesstweek.identity.LichessSessionAuthorizer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessSessionAuthorizer.java:0)
-Class <com.chesstweek.identity.LichessSessionService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessSessionService.java:0)
-Class <com.chesstweek.identity.LichessToken> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessToken.java:0)
-Class <com.chesstweek.identity.LichessTokenClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessTokenClient.java:0)
-Class <com.chesstweek.identity.LichessTokenExchangeException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessTokenExchangeException.java:0)
-Class <com.chesstweek.identity.LichessTokenRevoker> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessTokenRevoker.java:0)
-Class <com.chesstweek.identity.SessionCookieSealer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (SessionCookieSealer.java:0)
-Class <com.chesstweek.identity.SessionSealingException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (SessionSealingException.java:0)
-Class <com.chesstweek.training.GuidedGames> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GuidedGames.java:0)
-Class <com.chesstweek.training.OpeningExplorer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningExplorer.java:0)
-Class <com.chesstweek.training.OpeningNotes> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningNotes.java:0)
-Class <com.chesstweek.training.OpeningStudies> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningStudies.java:0)
-Class <com.chesstweek.training.OpeningTheoryPages> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningTheoryPages.java:0)
-Class <com.chesstweek.training.OpeningsPuzzles> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningsPuzzles.java:0)
-Class <com.chesstweek.training.OwnPuzzleTraining> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzleTraining.java:0)
-Class <com.chesstweek.training.OwnPuzzles> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzles.java:0)
-Class <com.chesstweek.training.PatternFamilies> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternFamilies.java:0)
-Class <com.chesstweek.training.PatternLadders> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternLadders.java:0)
-Class <com.chesstweek.training.PuzzleCorpus> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleCorpus.java:0)
-Class <com.chesstweek.training.PuzzleLibrary> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleLibrary.java:0)
-Class <com.chesstweek.training.PuzzleTraining> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleTraining.java:0)
-Class <com.chesstweek.training.RepertoireTrainer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireTrainer.java:0)
-Class <com.chesstweek.training.Repertoires> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (Repertoires.java:0)
-Class <com.chesstweek.training.ThinkingGuideLines> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ThinkingGuideLines.java:0)
-Class <com.chesstweek.training.VariationPuzzles> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (VariationPuzzles.java:0)
-Class <com.chesstweek.training.internal.corpus.LichessCorpusSource> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessCorpusSource.java:0)
-Class <com.chesstweek.training.internal.corpus.PuzzleCorpusService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleCorpusService.java:0)
-Class <com.chesstweek.training.internal.explorer.ExplorerAnswer> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ExplorerAnswer.java:0)
-Class <com.chesstweek.training.internal.explorer.ExplorerClientException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ExplorerClientException.java:0)
-Class <com.chesstweek.training.internal.explorer.HttpLichessExplorerClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpLichessExplorerClient.java:0)
-Class <com.chesstweek.training.internal.explorer.LichessExplorerClient> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessExplorerClient.java:0)
-Class <com.chesstweek.training.internal.explorer.MastersPgn> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (MastersPgn.java:0)
-Class <com.chesstweek.training.internal.explorer.OpeningExplorerService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningExplorerService.java:0)
-Class <com.chesstweek.training.internal.families.ForkFingerprints> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ForkFingerprints.java:0)
-Class <com.chesstweek.training.internal.families.PatternFamilyRefresher> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternFamilyRefresher.java:0)
-Class <com.chesstweek.training.internal.guide.ThinkingGuideLineService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ThinkingGuideLineService.java:0)
-Class <com.chesstweek.training.internal.guidedgame.GuidedGameService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GuidedGameService.java:0)
-Class <com.chesstweek.training.internal.guidedgame.GuidedGameStartupCleanup> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (GuidedGameStartupCleanup.java:0)
-Class <com.chesstweek.training.internal.library.BoundedLineReader> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (BoundedLineReader.java:0)
-Class <com.chesstweek.training.internal.library.BuiltInPuzzleLibraryLoader> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (BuiltInPuzzleLibraryLoader.java:0)
-Class <com.chesstweek.training.internal.library.LichessPuzzleImporter> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessPuzzleImporter.java:0)
-Class <com.chesstweek.training.internal.library.LichessPuzzleRecords> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (LichessPuzzleRecords.java:0)
-Class <com.chesstweek.training.internal.library.PuzzleImportBatch> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleImportBatch.java:0)
-Class <com.chesstweek.training.internal.library.PuzzleImportRunner> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleImportRunner.java:0)
-Class <com.chesstweek.training.internal.library.PuzzleLibraryService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleLibraryService.java:0)
-Class <com.chesstweek.training.internal.library.process.ZstdInput> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ZstdInput.java:0)
-Class <com.chesstweek.training.internal.library.process.ZstdLocator> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ZstdLocator.java:0)
-Class <com.chesstweek.training.internal.notes.OpeningNoteService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningNoteService.java:0)
-Class <com.chesstweek.training.internal.notes.StarterNotesLoader> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StarterNotesLoader.java:0)
-Class <com.chesstweek.training.internal.ownpuzzles.OpeningFamily> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningFamily.java:0)
-Class <com.chesstweek.training.internal.ownpuzzles.OwnPuzzleService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzleService.java:0)
-Class <com.chesstweek.training.internal.ownpuzzles.OwnPuzzleTrainingService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OwnPuzzleTrainingService.java:0)
-Class <com.chesstweek.training.internal.performance.AttemptSolver> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (AttemptSolver.java:0)
-Class <com.chesstweek.training.internal.performance.OpeningsPuzzleIndexRefresh> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningsPuzzleIndexRefresh.java:0)
-Class <com.chesstweek.training.internal.performance.OpeningsPuzzleService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningsPuzzleService.java:0)
-Class <com.chesstweek.training.internal.performance.PatternFamilyService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternFamilyService.java:0)
-Class <com.chesstweek.training.internal.performance.PatternLadderService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PatternLadderService.java:0)
-Class <com.chesstweek.training.internal.performance.PerformanceRules> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PerformanceRules.java:0)
-Class <com.chesstweek.training.internal.performance.PuzzleTrainingService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleTrainingService.java:0)
-Class <com.chesstweek.training.internal.performance.VariationPuzzleService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (VariationPuzzleService.java:0)
-Class <com.chesstweek.training.internal.persistence.ExplorerCacheStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ExplorerCacheStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcExplorerCacheStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcExplorerCacheStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcGuidedGameStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcGuidedGameStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcMastersGameStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcMastersGameStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcOpeningNoteStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcOpeningNoteStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcOpeningsPuzzleStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcOpeningsPuzzleStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcOwnPuzzleStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcOwnPuzzleStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcOwnPuzzleTrainingStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcOwnPuzzleTrainingStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcPatternFamilyStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcPatternFamilyStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcPatternLadderStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcPatternLadderStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcPerformanceState> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcPerformanceState.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcPuzzleCorpusStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcPuzzleCorpusStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcPuzzleLibraryStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcPuzzleLibraryStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcPuzzlePerformanceStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcPuzzlePerformanceStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcRepertoireStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcRepertoireStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcRepertoireTrainerStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcRepertoireTrainerStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcStudyStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcStudyStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcThinkingGuideLineStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcThinkingGuideLineStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcVariationPuzzleStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcVariationPuzzleStore.java:0)
-Class <com.chesstweek.training.internal.persistence.JdbcWikibooksPageStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (JdbcWikibooksPageStore.java:0)
-Class <com.chesstweek.training.internal.persistence.MastersGameStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (MastersGameStore.java:0)
-Class <com.chesstweek.training.internal.persistence.OpeningNoteStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningNoteStore.java:0)
-Class <com.chesstweek.training.internal.persistence.PuzzleCategoryIndex> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleCategoryIndex.java:0)
-Class <com.chesstweek.training.internal.persistence.PuzzleLibraryChanged> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PuzzleLibraryChanged.java:0)
-Class <com.chesstweek.training.internal.persistence.RepertoireStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireStore.java:0)
-Class <com.chesstweek.training.internal.persistence.RepertoireTrainerStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireTrainerStore.java:0)
-Class <com.chesstweek.training.internal.persistence.StudyStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StudyStore.java:0)
-Class <com.chesstweek.training.internal.persistence.ThinkingGuideLineStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (ThinkingGuideLineStore.java:0)
-Class <com.chesstweek.training.internal.persistence.WikibooksPageStore> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (WikibooksPageStore.java:0)
-Class <com.chesstweek.training.internal.pgn.PgnComments> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PgnComments.java:0)
-Class <com.chesstweek.training.internal.pgn.PgnGames> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PgnGames.java:0)
-Class <com.chesstweek.training.internal.pgn.PgnTokens> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (PgnTokens.java:0)
-Class <com.chesstweek.training.internal.repertoire.RepertoireGraph> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireGraph.java:0)
-Class <com.chesstweek.training.internal.repertoire.RepertoirePgn> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoirePgn.java:0)
-Class <com.chesstweek.training.internal.repertoire.RepertoireService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireService.java:0)
-Class <com.chesstweek.training.internal.repertoire.RepertoireTrainerService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (RepertoireTrainerService.java:0)
-Class <com.chesstweek.training.internal.studies.HttpSourceClients> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (HttpSourceClients.java:0)
-Class <com.chesstweek.training.internal.studies.OpeningStudyService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (OpeningStudyService.java:0)
-Class <com.chesstweek.training.internal.studies.SourceClientException> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (SourceClientException.java:0)
-Class <com.chesstweek.training.internal.studies.SourceClients> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (SourceClients.java:0)
-Class <com.chesstweek.training.internal.studies.StudyPgn> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (StudyPgn.java:0)
-Class <com.chesstweek.training.internal.studies.WikibooksService> does not reside in any package ['com.chesstweek', 'com.chesstweek.shared..', 'com.chesstweek.[accounts|games|puzzles|openings|practice].[api|web|application|domain|infrastructure]..'] in (WikibooksService.java:0)
+Class <com.chesstweek.composition.ownpuzzles.OwnPuzzleCreation> is outside the target structure
+Class <com.chesstweek.composition.ownpuzzles.OwnPuzzleTacticRefresh> is outside the target structure
+Class <com.chesstweek.composition.repertoire.TrainerEngine> is outside the target structure
+Class <com.chesstweek.composition.web.AutomaticAnalysisController> is outside the target structure
+Class <com.chesstweek.composition.web.ChessComController> is outside the target structure
+Class <com.chesstweek.composition.web.DashboardRatingContextController> is outside the target structure
+Class <com.chesstweek.composition.web.EngineController> is outside the target structure
+Class <com.chesstweek.composition.web.GameAnalysisController> is outside the target structure
+Class <com.chesstweek.composition.web.GameCatalogController> is outside the target structure
+Class <com.chesstweek.composition.web.GameFavoritesController> is outside the target structure
+Class <com.chesstweek.composition.web.GameReviewController> is outside the target structure
+Class <com.chesstweek.composition.web.HealthController> is outside the target structure
+Class <com.chesstweek.composition.web.LeftTheory> is outside the target structure
+Class <com.chesstweek.composition.web.LichessAuthorizationController> is outside the target structure
+Class <com.chesstweek.composition.web.LichessGameRetrievalController> is outside the target structure
+Class <com.chesstweek.composition.web.LichessGameRetrievalFacade> is outside the target structure
+Class <com.chesstweek.composition.web.LichessSessionController> is outside the target structure
+Class <com.chesstweek.composition.web.OpeningContextController> is outside the target structure
+Class <com.chesstweek.composition.web.OpeningExplorerController> is outside the target structure
+Class <com.chesstweek.composition.web.OpeningNotesController> is outside the target structure
+Class <com.chesstweek.composition.web.OpeningsPuzzlesController> is outside the target structure
+Class <com.chesstweek.composition.web.OwnPuzzleTrainingController> is outside the target structure
+Class <com.chesstweek.composition.web.PatternFamilyController> is outside the target structure
+Class <com.chesstweek.composition.web.PatternLadderController> is outside the target structure
+Class <com.chesstweek.composition.web.PlaythroughController> is outside the target structure
+Class <com.chesstweek.composition.web.PuzzleAttemptResponses> is outside the target structure
+Class <com.chesstweek.composition.web.PuzzleCorpusController> is outside the target structure
+Class <com.chesstweek.composition.web.PuzzleTrainingController> is outside the target structure
+Class <com.chesstweek.composition.web.RepertoireController> is outside the target structure
+Class <com.chesstweek.composition.web.RepertoireTrainerController> is outside the target structure
+Class <com.chesstweek.composition.web.SavedPlaythroughsController> is outside the target structure
+Class <com.chesstweek.composition.web.StaticResourceCaching> is outside the target structure
+Class <com.chesstweek.composition.web.StudyController> is outside the target structure
+Class <com.chesstweek.composition.web.StudyMainLine> is outside the target structure
+Class <com.chesstweek.composition.web.StudySourcesController> is outside the target structure
+Class <com.chesstweek.composition.web.VariationPuzzlesController> is outside the target structure
+Class <com.chesstweek.gamereview.AnalysisCompletionListener> is outside the target structure
+Class <com.chesstweek.gamereview.AnalyzedGames> is outside the target structure
+Class <com.chesstweek.gamereview.AutomaticAnalysis> is outside the target structure
+Class <com.chesstweek.gamereview.CatalogGame> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComClientException> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComGameClient> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComGameParser> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComPlayers> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComRetrieval> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComRetrievalResult> is outside the target structure
+Class <com.chesstweek.gamereview.ChessComRetrievalService> is outside the target structure
+Class <com.chesstweek.gamereview.EngineBenchmark> is outside the target structure
+Class <com.chesstweek.gamereview.EngineHealth> is outside the target structure
+Class <com.chesstweek.gamereview.EnginePlayer> is outside the target structure
+Class <com.chesstweek.gamereview.EngineProfile> is outside the target structure
+Class <com.chesstweek.gamereview.EngineStatus> is outside the target structure
+Class <com.chesstweek.gamereview.ExportedGame> is outside the target structure
+Class <com.chesstweek.gamereview.GameAnalysis> is outside the target structure
+Class <com.chesstweek.gamereview.GameAnalysisSummaries> is outside the target structure
+Class <com.chesstweek.gamereview.GameCatalog> is outside the target structure
+Class <com.chesstweek.gamereview.GameCatalogPage> is outside the target structure
+Class <com.chesstweek.gamereview.GameCatalogQuery> is outside the target structure
+Class <com.chesstweek.gamereview.GameCatalogWriteResult> is outside the target structure
+Class <com.chesstweek.gamereview.GameExportBatch> is outside the target structure
+Class <com.chesstweek.gamereview.GamePayloadParser> is outside the target structure
+Class <com.chesstweek.gamereview.GameRatingContext> is outside the target structure
+Class <com.chesstweek.gamereview.GameRef> is outside the target structure
+Class <com.chesstweek.gamereview.GameRetrieval> is outside the target structure
+Class <com.chesstweek.gamereview.GameRetrievalResult> is outside the target structure
+Class <com.chesstweek.gamereview.GameRetrievalService> is outside the target structure
+Class <com.chesstweek.gamereview.GameReviews> is outside the target structure
+Class <com.chesstweek.gamereview.GameShortlists> is outside the target structure
+Class <com.chesstweek.gamereview.HttpChessComGameClient> is outside the target structure
+Class <com.chesstweek.gamereview.HttpLichessGameClient> is outside the target structure
+Class <com.chesstweek.gamereview.LichessGameClient> is outside the target structure
+Class <com.chesstweek.gamereview.LichessGameClientException> is outside the target structure
+Class <com.chesstweek.gamereview.MoveJudge> is outside the target structure
+Class <com.chesstweek.gamereview.MyGamesExplorer> is outside the target structure
+Class <com.chesstweek.gamereview.PositionAnalysis> is outside the target structure
+Class <com.chesstweek.gamereview.RatingContext> is outside the target structure
+Class <com.chesstweek.gamereview.SavedPlaythroughs> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.Evaluation> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.ExpectedScore> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.GamePhases> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.MoveRules> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.ReplayedGame> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.Score> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.TwoPassAnalysis> is outside the target structure
+Class <com.chesstweek.gamereview.internal.analysis.Wdl> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.AutomaticAnalysisRunner> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.AutomaticJobs> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.EngineProcess> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.EngineProcessLauncher> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.EngineTimeouts> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.NativeEngineProcessLauncher> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishBenchmarkService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishConfiguration> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishEngineAccess> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishEnginePlayerService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishGameAnalysisService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishHealthService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishLocator> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishMoveJudgeService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishPositionAnalysisService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.StockfishProperties> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.UciConnection> is outside the target structure
+Class <com.chesstweek.gamereview.internal.engine.UciSearchOutput> is outside the target structure
+Class <com.chesstweek.gamereview.internal.explorer.OpeningPositions> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.AnalysisVersionReader> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.AnalysisVersionStore> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.AutomaticAnalysisQueue> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.EngineProfileStore> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.GameCatalogStore> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.GameLookup> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcAnalysisVersionStore> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcAnalyzedGames> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcAutomaticAnalysisQueue> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcChessComPlayers> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcEngineProfileStore> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcGameCatalog> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcGameRatingContext> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcMyGamesExplorer> is outside the target structure
+Class <com.chesstweek.gamereview.internal.persistence.JdbcSavedPlaythroughs> is outside the target structure
+Class <com.chesstweek.gamereview.internal.review.GameReviewService> is outside the target structure
+Class <com.chesstweek.gamereview.internal.review.LineMotifs> is outside the target structure
+Class <com.chesstweek.gamereview.internal.review.PositionalObservations> is outside the target structure
+Class <com.chesstweek.gamereview.internal.review.ReplayedLine> is outside the target structure
+Class <com.chesstweek.gamereview.internal.review.TacticDetector> is outside the target structure
+Class <com.chesstweek.identity.HttpLichessAccountClient> is outside the target structure
+Class <com.chesstweek.identity.HttpLichessTokenClient> is outside the target structure
+Class <com.chesstweek.identity.HttpLichessTokenRevoker> is outside the target structure
+Class <com.chesstweek.identity.LichessAccount> is outside the target structure
+Class <com.chesstweek.identity.LichessAccountClient> is outside the target structure
+Class <com.chesstweek.identity.LichessAccountException> is outside the target structure
+Class <com.chesstweek.identity.LichessAuthorizationService> is outside the target structure
+Class <com.chesstweek.identity.LichessHttpClientFactory> is outside the target structure
+Class <com.chesstweek.identity.LichessRatings> is outside the target structure
+Class <com.chesstweek.identity.LichessRevocationException> is outside the target structure
+Class <com.chesstweek.identity.LichessSessionAuthorization> is outside the target structure
+Class <com.chesstweek.identity.LichessSessionAuthorizer> is outside the target structure
+Class <com.chesstweek.identity.LichessSessionService> is outside the target structure
+Class <com.chesstweek.identity.LichessToken> is outside the target structure
+Class <com.chesstweek.identity.LichessTokenClient> is outside the target structure
+Class <com.chesstweek.identity.LichessTokenExchangeException> is outside the target structure
+Class <com.chesstweek.identity.LichessTokenRevoker> is outside the target structure
+Class <com.chesstweek.identity.SessionCookieSealer> is outside the target structure
+Class <com.chesstweek.identity.SessionSealingException> is outside the target structure
+Class <com.chesstweek.training.OpeningExplorer> is outside the target structure
+Class <com.chesstweek.training.OpeningNotes> is outside the target structure
+Class <com.chesstweek.training.OpeningStudies> is outside the target structure
+Class <com.chesstweek.training.OpeningTheoryPages> is outside the target structure
+Class <com.chesstweek.training.OpeningsPuzzles> is outside the target structure
+Class <com.chesstweek.training.OwnPuzzleTraining> is outside the target structure
+Class <com.chesstweek.training.OwnPuzzles> is outside the target structure
+Class <com.chesstweek.training.PatternFamilies> is outside the target structure
+Class <com.chesstweek.training.PatternLadders> is outside the target structure
+Class <com.chesstweek.training.PuzzleCorpus> is outside the target structure
+Class <com.chesstweek.training.PuzzleLibrary> is outside the target structure
+Class <com.chesstweek.training.PuzzleTraining> is outside the target structure
+Class <com.chesstweek.training.RepertoireTrainer> is outside the target structure
+Class <com.chesstweek.training.Repertoires> is outside the target structure
+Class <com.chesstweek.training.VariationPuzzles> is outside the target structure
+Class <com.chesstweek.training.internal.corpus.LichessCorpusSource> is outside the target structure
+Class <com.chesstweek.training.internal.corpus.PuzzleCorpusService> is outside the target structure
+Class <com.chesstweek.training.internal.explorer.ExplorerAnswer> is outside the target structure
+Class <com.chesstweek.training.internal.explorer.ExplorerClientException> is outside the target structure
+Class <com.chesstweek.training.internal.explorer.HttpLichessExplorerClient> is outside the target structure
+Class <com.chesstweek.training.internal.explorer.LichessExplorerClient> is outside the target structure
+Class <com.chesstweek.training.internal.explorer.MastersPgn> is outside the target structure
+Class <com.chesstweek.training.internal.explorer.OpeningExplorerService> is outside the target structure
+Class <com.chesstweek.training.internal.families.ForkFingerprints> is outside the target structure
+Class <com.chesstweek.training.internal.families.PatternFamilyRefresher> is outside the target structure
+Class <com.chesstweek.training.internal.library.BoundedLineReader> is outside the target structure
+Class <com.chesstweek.training.internal.library.BuiltInPuzzleLibraryLoader> is outside the target structure
+Class <com.chesstweek.training.internal.library.LichessPuzzleImporter> is outside the target structure
+Class <com.chesstweek.training.internal.library.LichessPuzzleRecords> is outside the target structure
+Class <com.chesstweek.training.internal.library.PuzzleImportBatch> is outside the target structure
+Class <com.chesstweek.training.internal.library.PuzzleImportRunner> is outside the target structure
+Class <com.chesstweek.training.internal.library.PuzzleLibraryService> is outside the target structure
+Class <com.chesstweek.training.internal.library.process.ZstdInput> is outside the target structure
+Class <com.chesstweek.training.internal.library.process.ZstdLocator> is outside the target structure
+Class <com.chesstweek.training.internal.notes.OpeningNoteService> is outside the target structure
+Class <com.chesstweek.training.internal.notes.StarterNotesLoader> is outside the target structure
+Class <com.chesstweek.training.internal.ownpuzzles.OpeningFamily> is outside the target structure
+Class <com.chesstweek.training.internal.ownpuzzles.OwnPuzzleService> is outside the target structure
+Class <com.chesstweek.training.internal.ownpuzzles.OwnPuzzleTrainingService> is outside the target structure
+Class <com.chesstweek.training.internal.performance.AttemptSolver> is outside the target structure
+Class <com.chesstweek.training.internal.performance.OpeningsPuzzleIndexRefresh> is outside the target structure
+Class <com.chesstweek.training.internal.performance.OpeningsPuzzleService> is outside the target structure
+Class <com.chesstweek.training.internal.performance.PatternFamilyService> is outside the target structure
+Class <com.chesstweek.training.internal.performance.PatternLadderService> is outside the target structure
+Class <com.chesstweek.training.internal.performance.PerformanceRules> is outside the target structure
+Class <com.chesstweek.training.internal.performance.PuzzleTrainingService> is outside the target structure
+Class <com.chesstweek.training.internal.performance.VariationPuzzleService> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.ExplorerCacheStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcExplorerCacheStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcMastersGameStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcOpeningNoteStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcOpeningsPuzzleStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcOwnPuzzleStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcOwnPuzzleTrainingStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcPatternFamilyStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcPatternLadderStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcPerformanceState> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcPuzzleCorpusStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcPuzzleLibraryStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcPuzzlePerformanceStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcRepertoireStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcRepertoireTrainerStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcStudyStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcVariationPuzzleStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.JdbcWikibooksPageStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.MastersGameStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.OpeningNoteStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.PuzzleCategoryIndex> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.PuzzleLibraryChanged> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.RepertoireStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.RepertoireTrainerStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.StudyStore> is outside the target structure
+Class <com.chesstweek.training.internal.persistence.WikibooksPageStore> is outside the target structure
+Class <com.chesstweek.training.internal.pgn.PgnComments> is outside the target structure
+Class <com.chesstweek.training.internal.pgn.PgnGames> is outside the target structure
+Class <com.chesstweek.training.internal.pgn.PgnTokens> is outside the target structure
+Class <com.chesstweek.training.internal.repertoire.RepertoireGraph> is outside the target structure
+Class <com.chesstweek.training.internal.repertoire.RepertoirePgn> is outside the target structure
+Class <com.chesstweek.training.internal.repertoire.RepertoireService> is outside the target structure
+Class <com.chesstweek.training.internal.repertoire.RepertoireTrainerService> is outside the target structure
+Class <com.chesstweek.training.internal.studies.HttpSourceClients> is outside the target structure
+Class <com.chesstweek.training.internal.studies.OpeningStudyService> is outside the target structure
+Class <com.chesstweek.training.internal.studies.SourceClientException> is outside the target structure
+Class <com.chesstweek.training.internal.studies.SourceClients> is outside the target structure
+Class <com.chesstweek.training.internal.studies.StudyPgn> is outside the target structure
+Class <com.chesstweek.training.internal.studies.WikibooksService> is outside the target structure

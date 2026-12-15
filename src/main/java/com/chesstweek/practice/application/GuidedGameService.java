@@ -1,4 +1,4 @@
-package com.chesstweek.training.internal.guidedgame;
+package com.chesstweek.practice.application;
 
 import java.time.Clock;
 import java.util.ArrayList;
@@ -13,17 +13,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.practice.api.GuidedGames.Answer;
+import com.chesstweek.practice.api.GuidedGames.HelpLevel;
+import com.chesstweek.practice.api.GuidedGames.Response;
+import com.chesstweek.practice.api.GuidedGames.Step;
+import com.chesstweek.practice.api.GuidedGames;
+import com.chesstweek.practice.application.GuidedGameStore.AttemptRow;
+import com.chesstweek.practice.application.GuidedGameStore.GameRow;
+import com.chesstweek.practice.application.GuidedGameStore.MoveRow;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.GuidedGames.Answer;
-import com.chesstweek.training.GuidedGames.HelpLevel;
-import com.chesstweek.training.GuidedGames.Response;
-import com.chesstweek.training.GuidedGames.Step;
-import com.chesstweek.training.GuidedGames;
-import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.AttemptRow;
-import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.GameRow;
-import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore.MoveRow;
-import com.chesstweek.training.internal.persistence.JdbcGuidedGameStore;
 
 import io.github.wolfraam.chessgame.ChessGame;
 import io.github.wolfraam.chessgame.notation.NotationType;
@@ -38,15 +37,15 @@ public class GuidedGameService implements GuidedGames {
     private static final Set<String> MATE_EVENTS = Set.of("none", "missed_mate", "allowed_mate");
     private static final String START_FEN = ChessGame.STANDARD_INITIAL_FEN;
 
-    private final JdbcGuidedGameStore store;
+    private final GuidedGameStore store;
     private final Clock clock;
 
     @Autowired
-    public GuidedGameService(JdbcGuidedGameStore store) {
+    public GuidedGameService(GuidedGameStore store) {
         this(store, Clock.systemUTC());
     }
 
-    GuidedGameService(JdbcGuidedGameStore store, Clock clock) {
+    GuidedGameService(GuidedGameStore store, Clock clock) {
         this.store = store;
         this.clock = clock;
     }

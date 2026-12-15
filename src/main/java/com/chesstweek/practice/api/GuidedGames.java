@@ -1,4 +1,4 @@
-package com.chesstweek.training;
+package com.chesstweek.practice.api;
 
 import java.time.Instant;
 import java.util.List;
@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import com.chesstweek.training.OpeningExplorer;
 
 /**
  * Thinking Practice, Guided Game: an untimed game from the standard starting position or from a

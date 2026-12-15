@@ -1,4 +1,4 @@
-package com.chesstweek.training;
+package com.chesstweek.practice.api;
 
 import java.time.Instant;
 import java.util.List;

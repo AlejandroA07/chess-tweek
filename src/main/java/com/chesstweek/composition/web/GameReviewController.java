@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.chesstweek.gamereview.GameAnalysisSummaries;
 import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.api.GameCard;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
@@ -96,7 +97,7 @@ public final class GameReviewController {
                 : new GameAnalysisSummaries.Summary(
                         summaryVersion(review.myMoves()), summaryVersion(review.opponentMoves()));
         return new ReviewResponse(
-                GameCatalogController.toCard(review.game(), summary),
+                GameCard.of(review.game(), summary),
                 review.initialFen(),
                 review.plies(),
                 openings(review),
@@ -166,7 +167,7 @@ public final class GameReviewController {
     public record OpeningResponse(int ply, String eco, String name) {}
 
     public record ReviewResponse(
-            GameCatalogController.GameCardResponse game,
+            GameCard game,
             String initialFen,
             List<GameReviews.Ply> plies,
             List<OpeningResponse> openings,

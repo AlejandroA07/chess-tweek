@@ -221,25 +221,6 @@
   outline-offset: 2px;
 }
 
-.questions {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding-left: var(--space-4);
-}
-
-.compactPrompt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.compactPrompt p {
-  margin: 0;
-}
-
-.helpControl,
 .field {
   display: grid;
   gap: var(--space-1);
@@ -247,16 +228,11 @@
   font-weight: 600;
 }
 
-.helpControl {
-  justify-self: start;
-}
-
 .field small {
   color: var(--color-text-muted);
   font-weight: 400;
 }
 
-.helpControl select,
 .field select,
 .field input,
 .field textarea {
@@ -274,7 +250,6 @@
   resize: vertical;
 }
 
-.helpControl select:focus-visible,
 .field select:focus-visible,
 .field input:focus-visible,
 .field textarea:focus-visible,
@@ -295,27 +270,6 @@
   width: 1.25rem;
   height: 1.25rem;
   accent-color: var(--color-primary);
-}
-
-.moveChoice,
-.assessment {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-}
-
-.moveChoice legend,
-.assessment legend {
-  padding: 0 var(--space-1);
-  font-weight: 700;
-}
-
-.moveChoice p,
-.assessment p {
-  margin: 0;
 }
 
 .actions {

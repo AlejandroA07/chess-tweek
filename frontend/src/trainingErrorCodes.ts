@@ -18,7 +18,6 @@ export const SERVER_ERROR = {
   noNewOwnPuzzles: 'no_new_own_puzzles',
   patternNotFound: 'pattern_not_found',
   ladderComplete: 'ladder_complete',
-  practiceReferenceWithheld: 'practice_reference_withheld',
   guidedGameNotFound: 'guided_game_not_found',
   guidedGameStale: 'guided_game_stale',
   tooManyGuidedGames: 'too_many_guided_games',

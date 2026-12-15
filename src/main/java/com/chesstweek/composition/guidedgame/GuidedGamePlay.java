@@ -19,7 +19,6 @@ import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.training.GuidedGames;
 import com.chesstweek.training.OpeningExplorer;
-import com.chesstweek.training.ThinkingPractice;
 
 /**
  * Plays a Guided Game with the engine and the Lichess explorer: each committed owner move is
@@ -119,8 +118,8 @@ public class GuidedGamePlay {
 
     /** Judges the owner's move at {@code ply} and keeps it with the judgement. */
     public Played commit(
-            String accountId, long gameId, int ply, ThinkingPractice.HelpLevel helpLevel,
-            ThinkingPractice.Response response) {
+            String accountId, long gameId, int ply, GuidedGames.HelpLevel helpLevel,
+            GuidedGames.Response response) {
         GuidedGames.Game game = games.game(accountId, gameId).orElse(null);
         if (game == null) {
             return Played.game(GuidedGames.Outcome.NOT_FOUND);

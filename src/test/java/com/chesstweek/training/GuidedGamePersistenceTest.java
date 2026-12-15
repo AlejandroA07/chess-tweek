@@ -16,18 +16,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
+import com.chesstweek.training.GuidedGames.Answer;
 import com.chesstweek.training.GuidedGames.AttemptState;
 import com.chesstweek.training.GuidedGames.Ending;
 import com.chesstweek.training.GuidedGames.Game;
+import com.chesstweek.training.GuidedGames.HelpLevel;
 import com.chesstweek.training.GuidedGames.Outcome;
 import com.chesstweek.training.GuidedGames.Phase;
+import com.chesstweek.training.GuidedGames.Response;
 import com.chesstweek.training.GuidedGames.Result;
 import com.chesstweek.training.GuidedGames.Review;
 import com.chesstweek.training.GuidedGames.Side;
-import com.chesstweek.training.ThinkingPractice.Answer;
-import com.chesstweek.training.ThinkingPractice.HelpLevel;
-import com.chesstweek.training.ThinkingPractice.Response;
-import com.chesstweek.training.ThinkingPractice.Step;
+import com.chesstweek.training.GuidedGames.Step;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -462,8 +462,7 @@ class GuidedGamePersistenceTest {
                     "game_saved_playthrough",
                     "training_puzzle_attempt",
                     "training_own_puzzle",
-                    "training_own_puzzle_attempt",
-                    "training_thinking_attempt"};
+                    "training_own_puzzle_attempt"};
             Map<String, Integer> before = counts(jdbc, untouched);
 
             GuidedGames games = games(application);

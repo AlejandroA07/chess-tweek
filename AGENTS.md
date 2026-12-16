@@ -24,7 +24,7 @@ Chess Tweek is a local-first chess training app for one owner on macOS: a Spring
 
 Use Java 25, Node 24, and pnpm; `scripts/verify.mjs` enforces the versions. The Puzzle corpus import and its tests need Homebrew `zstd`; analysis needs Homebrew Stockfish.
 
-A change made only to Markdown needs only `node scripts/check-docs.mjs` and `git diff --check`; pull-request CI runs only those on such a change, while pushes to `main` always run the full gate. CI (`.github/workflows/verify.yml`) runs on macOS and, for the frontend steps, Windows; both checks must pass.
+A change made only to Markdown needs only `node scripts/check-docs.mjs` and `git diff --check`; pull-request CI runs only those on such a change, while pushes to `main` always run the full gate. CI (`.github/workflows/verify.yml`) runs on macOS only, and its check must pass.
 
 ## Documentation rules
 

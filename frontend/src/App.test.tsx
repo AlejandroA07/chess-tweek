@@ -1008,11 +1008,17 @@ describe('App', () => {
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
 
+    // The page starts watching the end of the list in an effect after the count shows; scrolling
+    // before then would reach no observer.
+    await waitFor(() => expect(observers.some(({ targets }) => targets.length > 0)).toBe(true))
     act(() => scrollIntoView())
     expect(await screen.findByRole('article', { name: 'Win against Player2' })).toBeInTheDocument()
     // Scrolling never moves focus, so the page does not jump back to the count.
     expect(screen.getByText('2 of 3 stored games loaded')).not.toHaveFocus()
 
+    // The page starts watching the end of the list in an effect after the count shows; scrolling
+    // before then would reach no observer.
+    await waitFor(() => expect(observers.some(({ targets }) => targets.length > 0)).toBe(true))
     act(() => scrollIntoView())
     expect(await screen.findByRole('article', { name: 'Win against Player3' })).toBeInTheDocument()
     expect(screen.getByText('3 stored games')).toBeInTheDocument()
@@ -1052,6 +1058,9 @@ describe('App', () => {
     window.history.replaceState(null, '', '/#/games/all')
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
+    // The page starts watching the end of the list in an effect after the count shows; scrolling
+    // before then would reach no observer.
+    await waitFor(() => expect(observers.some(({ targets }) => targets.length > 0)).toBe(true))
 
     const scrollIntoView = () => {
       for (const { callback, targets } of [...observers]) {

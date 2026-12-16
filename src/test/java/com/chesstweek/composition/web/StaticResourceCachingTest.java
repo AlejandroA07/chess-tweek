@@ -69,6 +69,15 @@ class StaticResourceCachingTest {
 
             // The API answers only a browser that opened the start link (platform upgrade Part 2.2).
             assertThat(get(client, base + "/api/health").statusCode()).isEqualTo(401);
+            // An encoded or padded path reaches the same controller, so it meets the same guard.
+            for (String path : new String[] {"/%61pi/health", "/api;x/health", "/api/./health"}) {
+                assertThat(get(client, base + path).statusCode()).as(path).isNotEqualTo(200);
+            }
+            HttpResponse<String> head = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/health"))
+                            .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(head.statusCode()).isEqualTo(401);
             String key = Files.readString(temporaryDirectory.resolve("keys/install.key"));
             HttpResponse<String> open = get(client, base + "/open?key=" + key);
             assertThat(open.statusCode()).isEqualTo(303);

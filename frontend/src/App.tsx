@@ -728,8 +728,8 @@ function StartLinkNeeded() {
         <h2>Open Chess Tweek with its start link</h2>
         <p>
           This copy opens only from the private link its start command prints in the terminal, so other
-          programs and websites cannot read your data. Find the line that starts with
-          {' '}<code>http://127.0.0.1:8080/open?key=</code>{' '}and open it in this browser.
+          programs and websites cannot read your data. Find the link that contains
+          {' '}<code>/open?key=</code>{' '}and open it in this browser.
         </p>
       </section>
     </main>

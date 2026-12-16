@@ -36,7 +36,6 @@ public class RequestGuardConfiguration {
     }
 
     static String startLink(InstallKey key, int port) {
-        return "http://127.0.0.1:" + port + RequestGuardFilter.OPEN_PATH
-                + "?" + RequestGuardFilter.KEY_PARAMETER + "=" + key.value();
+        return LoopbackRequestPolicy.startLink(port, key.value());
     }
 }

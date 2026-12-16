@@ -113,6 +113,23 @@ class RequestGuardFilterTest {
     }
 
     @Test
+    void aCrossSiteChangeIsRefusedEvenWhenItClaimsTheAppOrigin() throws Exception {
+        var forged = withCookie(request("POST", "/api/games/favorites"), key.value());
+        forged.addHeader("Origin", "http://127.0.0.1:8080");
+        forged.addHeader("Sec-Fetch-Site", "cross-site");
+
+        assertThat(run(forged).response().getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void anApiChangeFromTheDevelopmentPageIsRefusedUntilTheProxyPresentsTheAppOrigin() throws Exception {
+        var otherPort = withCookie(request("POST", "/api/games/favorites"), key.value());
+        otherPort.addHeader("Origin", "http://127.0.0.1:5173");
+
+        assertThat(run(otherPort).response().getStatus()).isEqualTo(403);
+    }
+
+    @Test
     void anApiChangeFromTheAppWithTheInstallCookieReachesTheController() throws Exception {
         var change = withCookie(request("POST", "/api/games/favorites"), key.value());
         change.addHeader("Origin", "http://127.0.0.1:8080");

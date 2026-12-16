@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -50,8 +51,16 @@ public final class InstallKey {
                 byte[] bytes = new byte[KEY_BYTES];
                 random.nextBytes(bytes);
                 String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-                Files.createFile(keyPath, PosixFilePermissions.asFileAttribute(FILE_PERMISSIONS));
-                Files.writeString(keyPath, encoded, StandardCharsets.US_ASCII, StandardOpenOption.WRITE);
+                // Written whole beside the key, then moved into place, so a crash never leaves a
+                // partial key that would stop the next start.
+                Path pending = Files.createTempFile(keyPath.getParent(), "install-key", ".tmp",
+                        PosixFilePermissions.asFileAttribute(FILE_PERMISSIONS));
+                try {
+                    Files.writeString(pending, encoded, StandardCharsets.US_ASCII, StandardOpenOption.WRITE);
+                    Files.move(pending, keyPath, StandardCopyOption.ATOMIC_MOVE);
+                } finally {
+                    Files.deleteIfExists(pending);
+                }
             }
             if (!Files.isRegularFile(keyPath, LinkOption.NOFOLLOW_LINKS)
                     || !Files.getPosixFilePermissions(keyPath, LinkOption.NOFOLLOW_LINKS)

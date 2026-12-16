@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { stubApi } from './api'
 
+test('the very first start asks for a name, then opens the app', async ({ page }) => {
+  await stubApi(page, 'disconnected', 'missing')
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await page.getByLabel('Your name').fill('Manuel')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+})
+
 test('a first start without Lichess asks to connect', async ({ page }) => {
   await stubApi(page, 'disconnected')
   await page.goto('/')

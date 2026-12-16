@@ -121,6 +121,8 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 **2.1 `identity` becomes the `accounts` module, built in the layered shape.** A local profile with an internal ID and display name replaces the Lichess account as the app's identity. Requests are no longer authorized by calling Lichess.
 
+Built in two PRs (owner decision 13). First the profile alone: the `accounts` module with one `accounts_profile` row (an internal ID, `profile-` and 22 random characters, never sent to the browser; the name; when it was made), `GET` and `POST /api/profile`, and a first start that asks "What should we call you?", filled in with the connected Lichess username. Nothing yet reads the profile to authorize a request. Then the switch: every request takes its account from the profile instead of Lichess, in the same PR as Part 2.3's data migration, since data stored under the Lichess account ID would otherwise look empty.
+
 **2.2 Request security without a login.** The app listens only on `127.0.0.1`, but a website open in the same browser can still try to send requests to it. Keep and test every existing guard: the `Host` header must be the app's own loopback address (stops DNS rebinding), the `Origin` must be the app itself on every change (stops cross-site requests), and a per-install secret cookie, created on first start and stored with owner-only file access on Mac and Windows, is required on every API call. Each guard gets a denied-path test.
 
 Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1 then removes. The per-install secret is 32 random bytes in `var/install.key`, created owner-only on first start. Loading the app's page or its files from the app's own `Host` sets the install cookie (`__Host-`, `HttpOnly`, `SameSite=Strict`, 400 days) when the browser lacks it (owner decision 11). Every `/api` request needs the cookie, except the Lichess OAuth callback, which Lichess reaches from another site (so a `SameSite=Strict` cookie is not sent) and which its OAuth state already guards. A page that loses the cookie while open shows only a notice asking for a reload. The page and its assets need no cookie. The guards live in one request filter in the application root, `com.chesstweek.web.RequestGuardFilter`, ahead of every controller.
@@ -184,7 +186,9 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 9 | React Router | Deferred to Part 5.2. Page-by-page loading did not need it, and adopting it now would rewrite `App.tsx`'s routing for structure only. It stays an approved dependency, to be weighed when `App.tsx` is split. | 2026-12-14 |
 | 10 | Phase 2 order | Part 2.2 first, so the Lichess check is removed (2.1) only after the guards that replace it exist. | 2026-12-16 |
 | 11 | How the browser gets the per-install secret | Set when the app's own page loads, with no step for the person. A start link printed by the app (as Jupyter does) was built first and dropped as a hassle: it kept out other programs and users on the same computer, which this choice accepts; websites stay blocked by the `Host`, `Origin`, and `SameSite` checks. | 2026-12-16 |
-| 12 | Local profile name | Asked on first start; the owner's copy takes the Lichess username in the 2.3 migration. | 2026-12-16 |
+| 12 | Local profile name | Asked on first start; the field is filled in with the connected Lichess username, so the owner's copy only confirms it. | 2026-12-16 |
+| 13 | Order of 2.1 and 2.3 | The profile is added first on its own; the switch to it ships with the data migration. | 2026-12-16 |
+| 14 | Data under another Lichess account | Kept and never mixed: the migration moves only the current Lichess account's rows to the profile; rows under any other Lichess account stay under that account's ID. | 2026-12-16 |
 
 ## Architecture decisions this plan changes
 

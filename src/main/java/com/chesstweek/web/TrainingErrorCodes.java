@@ -48,6 +48,7 @@ public final class TrainingErrorCodes {
     public static final String GUIDE_LINE_NOT_FOUND = "guide_line_not_found";
     public static final String GUIDE_LINE_NOT_ENDED = "guide_line_not_ended";
     public static final String TOO_MANY_GUIDE_LINES = "too_many_guide_lines";
+    public static final String PROFILE_EXISTS = "profile_exists";
 
     private TrainingErrorCodes() {}
 }

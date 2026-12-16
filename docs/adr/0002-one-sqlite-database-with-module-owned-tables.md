@@ -2,7 +2,7 @@
 
 One SQLite file with Flyway migrations. Each module owns its tables and reaches them only through its own repositories with parameterized Spring JDBC. Information crosses modules through public query and command contracts assembled at the composition root, never by importing another module's repository. External Lichess IDs and account IDs may be copied as scoped values; there is no foreign key across module ownership. OAuth tokens are never database data.
 
-Tables keep their names when their code moves into a business module (ADR 0011), so a prefix names the module that first created a table, not its owner. Moved so far: `practice` owns `training_guided_game`, `training_guided_game_move`, `training_guided_game_attempt`, `training_guided_game_answer`, and `training_guide_line`.
+Tables keep their names when their code moves into a business module (ADR 0011), so a prefix names the module that first created a table, not its owner. Moved so far: `practice` owns `training_guided_game`, `training_guided_game_move`, `training_guided_game_attempt`, `training_guided_game_answer`, and `training_guide_line`. `accounts` owns `accounts_profile`, created in its own name.
 
 ## Considered options
 

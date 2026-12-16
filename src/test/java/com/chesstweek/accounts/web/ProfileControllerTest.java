@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -97,11 +98,36 @@ class ProfileControllerTest {
                 .andExpect(jsonPath("$.error").value("profile_exists"));
     }
 
+    @Test
+    void reportsAStorageFailureWithoutItsDetail() throws Exception {
+        Profiles broken = new FakeProfiles(null) {
+            @Override
+            public Optional<Profile> current() {
+                throw new DataAccessResourceFailureException("database is locked at /secret/path");
+            }
+
+            @Override
+            public Creation create(String displayName) {
+                throw new DataAccessResourceFailureException("database is locked at /secret/path");
+            }
+        };
+
+        for (var request : List.of(get("/api/profile"), post("/api/profile").header("Origin", ORIGIN)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Manuel\"}"))) {
+            String body = mvc(broken).perform(request)
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.error").value("training_unavailable"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(body).doesNotContain("secret");
+        }
+    }
+
     private static MockMvc mvc(Profiles profiles) {
         return MockMvcBuilders.standaloneSetup(new ProfileController(profiles)).build();
     }
 
-    private static final class FakeProfiles implements Profiles {
+    private static class FakeProfiles implements Profiles {
 
         private Profile profile;
         private final List<String> created = new ArrayList<>();

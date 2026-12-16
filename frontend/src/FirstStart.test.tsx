@@ -18,7 +18,7 @@ describe('FirstStart', () => {
     vi.stubGlobal('fetch', fetchMock)
     const onCreated = vi.fn()
 
-    render(<FirstStart suggestedName="" onCreated={onCreated} />)
+    render(<FirstStart suggestedName="" onCreated={onCreated} onExists={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'What should we call you?' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: '  Manuel ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -28,7 +28,7 @@ describe('FirstStart', () => {
   })
 
   it('fills in the suggested name', () => {
-    render(<FirstStart suggestedName="ChessOwner" onCreated={vi.fn()} />)
+    render(<FirstStart suggestedName="ChessOwner" onCreated={vi.fn()} onExists={vi.fn()} />)
 
     expect(screen.getByLabelText('Your name')).toHaveValue('ChessOwner')
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
@@ -37,7 +37,7 @@ describe('FirstStart', () => {
   it('keeps Continue disabled for an empty, blank, or overlong name and sends nothing', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    render(<FirstStart suggestedName="" onCreated={vi.fn()} />)
+    render(<FirstStart suggestedName="" onCreated={vi.fn()} onExists={vi.fn()} />)
     const field = screen.getByLabelText('Your name')
     const button = screen.getByRole('button', { name: 'Continue' })
 
@@ -53,7 +53,7 @@ describe('FirstStart', () => {
   it('says so when the name cannot be saved and lets the person try again', async () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => ({ ok: false, status: 503, json: () => Promise.resolve({}) }))))
     const onCreated = vi.fn()
-    render(<FirstStart suggestedName="Manuel" onCreated={onCreated} />)
+    render(<FirstStart suggestedName="Manuel" onCreated={onCreated} onExists={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
@@ -62,9 +62,19 @@ describe('FirstStart', () => {
     expect(onCreated).not.toHaveBeenCalled()
   })
 
+  it('reads the profile again when another tab created it first', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => ({ ok: false, status: 409, json: () => Promise.resolve({}) }))))
+    const onExists = vi.fn()
+    render(<FirstStart suggestedName="Manuel" onCreated={vi.fn()} onExists={onExists} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    await waitFor(() => expect(onExists).toHaveBeenCalledTimes(1))
+  })
+
   it('explains a name the server refuses', async () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => ({ ok: false, status: 400, json: () => Promise.resolve({}) }))))
-    render(<FirstStart suggestedName="Manuel" onCreated={vi.fn()} />)
+    render(<FirstStart suggestedName="Manuel" onCreated={vi.fn()} onExists={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 

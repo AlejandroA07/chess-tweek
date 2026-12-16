@@ -7,11 +7,16 @@ import { createProfile, isValidName, MAX_NAME_LENGTH, ProfileRequestError, type 
  * the person and creates this copy's profile. `suggestedName` fills the field, such as the
  * connected Lichess username.
  */
-export function FirstStart({ suggestedName, onCreated }: {
+/** The field takes more than the rule allows, so surrounding spaces and long characters fit; the rule decides. */
+const FIELD_LIMIT = MAX_NAME_LENGTH * 2
+
+export function FirstStart({ suggestedName, onCreated, onExists }: {
   suggestedName: string
   onCreated: (profile: Profile) => void
+  /** Another tab created the profile first: read it again. */
+  onExists: () => void
 }) {
-  const [name, setName] = useState(suggestedName.slice(0, MAX_NAME_LENGTH))
+  const [name, setName] = useState([...suggestedName].slice(0, MAX_NAME_LENGTH).join(''))
   const [state, setState] = useState<'idle' | 'saving'>('idle')
   const [error, setError] = useState<string | null>(null)
   const valid = isValidName(name)
@@ -26,7 +31,7 @@ export function FirstStart({ suggestedName, onCreated }: {
       if (failure instanceof ProfileRequestError && failure.kind === 'invalid_name') {
         setError(`Use 1 to ${MAX_NAME_LENGTH} characters, without line breaks.`)
       } else if (failure instanceof ProfileRequestError && failure.kind === 'exists') {
-        window.location.reload()
+        onExists()
       } else {
         setError('Your name could not be saved. Please try again.')
       }
@@ -45,7 +50,7 @@ export function FirstStart({ suggestedName, onCreated }: {
             id="first-start-name"
             type="text"
             value={name}
-            maxLength={MAX_NAME_LENGTH * 2}
+            maxLength={FIELD_LIMIT}
             autoComplete="nickname"
             autoFocus
             onChange={(event) => setName(event.target.value)}

@@ -336,6 +336,7 @@ function AppShell() {
       <FirstStart
         suggestedName={sessionQuery.data?.kind === 'connected' ? sessionQuery.data.account.username : ''}
         onCreated={(profile) => void storeResult(queryClient, PROFILE_QUERY, profile)}
+        onExists={() => void profileQuery.refetch()}
       />
     )
   }

@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +35,11 @@ public final class ProfileController {
 
     @GetMapping("/api/profile")
     public ResponseEntity<?> profile() {
-        return TrainingRequests.ok(new ProfileResponse(profiles.current().map(ProfileBody::from).orElse(null)));
+        try {
+            return TrainingRequests.ok(new ProfileResponse(profiles.current().map(ProfileBody::from).orElse(null)));
+        } catch (DataAccessException exception) {
+            return unavailable();
+        }
     }
 
     @PostMapping("/api/profile")
@@ -45,11 +50,21 @@ public final class ProfileController {
         if (body == null || !profiles.isValidName(body.displayName())) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         }
-        return switch (profiles.create(body.displayName())) {
-            case Profiles.Created created -> TrainingRequests.created(new ProfileResponse(ProfileBody.from(created.profile())));
-            case Profiles.AlreadyExists ignored ->
-                    TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.PROFILE_EXISTS);
-        };
+        try {
+            return switch (profiles.create(body.displayName())) {
+                case Profiles.Created created ->
+                        TrainingRequests.created(new ProfileResponse(ProfileBody.from(created.profile())));
+                case Profiles.AlreadyExists ignored ->
+                        TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.PROFILE_EXISTS);
+            };
+        } catch (DataAccessException exception) {
+            return unavailable();
+        }
+    }
+
+    /** A storage failure, reported without its detail. */
+    private static ResponseEntity<?> unavailable() {
+        return TrainingRequests.error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.TRAINING_UNAVAILABLE);
     }
 
     public record CreateRequest(String displayName) {}

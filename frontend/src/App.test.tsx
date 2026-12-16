@@ -37,7 +37,7 @@ describe('App', () => {
       'Reports',
       'Puzzles',
       'Openings',
-      'Admin',
+      'Settings',
     ])
     expect(within(navigation).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
@@ -798,7 +798,7 @@ describe('App', () => {
     window.history.replaceState(null, '', '/#/games/chesscom')
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(await screen.findByRole('heading', { name: 'No Chess.com games yet' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Get games on Admin' })).toHaveAttribute('href', '#/admin')
+    expect(screen.getByRole('link', { name: 'Get games in Settings' })).toHaveAttribute('href', '#/settings')
   })
 
   it('lists only analyzed games, without the Analysis field or the Analyzed only toggle', async () => {
@@ -1242,7 +1242,7 @@ describe('App', () => {
       ['Games', 'Games Dashboard'],
       ['Reports', 'No saved reports yet'],
       ['Puzzles', 'Puzzles Dashboard'],
-      ['Admin', 'No local controls available yet'],
+      ['Settings', 'Connect Lichess to change your settings'],
     ] as const
 
     for (const [destination, emptyStateHeading] of destinations) {
@@ -1539,7 +1539,7 @@ describe('App', () => {
 
     expect(await screen.findByText('ChessOwner')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'ChessOwner' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Admin' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
     expect(await screen.findByRole('heading', { name: 'ChessOwner' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     // Only the Rapid rating of each site, both in the one Ratings box.
@@ -1586,7 +1586,7 @@ describe('App', () => {
     }))
 
     render(<App />)
-    fireEvent.click(screen.getByRole('link', { name: 'Admin' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' })).toBeInTheDocument()

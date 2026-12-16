@@ -26,13 +26,13 @@ export function failureText(failure: StudyFailure, fallback: string) {
 export function engineFailureText(failure: StudyFailure) {
   switch (failure.kind) {
     case 'engine_profile_missing':
-      return 'Run the Stockfish benchmark in Admin first, so Stockfish knows how long to think.'
+      return 'Run the Stockfish benchmark in Settings first, so Stockfish knows how long to think.'
     case 'engine_profile_outdated':
-      return 'Stockfish was updated since its benchmark. Run the benchmark again in Admin.'
+      return 'Stockfish was updated since its benchmark. Run the benchmark again in Settings.'
     case 'engine_busy':
       return 'Stockfish is busy with a game analysis. Try again when it finishes.'
     case 'engine_unavailable':
-      return 'Stockfish could not be started. Check it in Admin.'
+      return 'Stockfish could not be started. Check it in Settings.'
     default:
       return 'Stockfish could not finish looking at this position.'
   }

@@ -50,10 +50,10 @@ export function failureText(code: TrainerFailure): string {
 
 export function problemText(problem: TrainerProblem, retryAfterSeconds: number | null): string {
   switch (problem) {
-    case 'engine_no_profile': return 'Run the Stockfish benchmark in Admin first, so Stockfish knows how long to think.'
-    case 'engine_profile_outdated': return 'Stockfish was updated since its benchmark. Run the benchmark again in Admin.'
+    case 'engine_no_profile': return 'Run the Stockfish benchmark in Settings first, so Stockfish knows how long to think.'
+    case 'engine_profile_outdated': return 'Stockfish was updated since its benchmark. Run the benchmark again in Settings.'
     case 'engine_busy': return 'Stockfish is busy with a game analysis. Try again when it finishes.'
-    case 'engine_unavailable': return 'Stockfish could not be started. Check it in Admin.'
+    case 'engine_unavailable': return 'Stockfish could not be started. Check it in Settings.'
     case 'engine_failed': return 'Stockfish could not find a move for this position. Try again.'
     case 'lichess_rate_limited': return `Lichess asked Chess Tweek to slow down. Try again in ${retryAfterSeconds ?? 60} seconds.`
     case 'lichess_unavailable': return 'The Lichess explorer could not be reached. Try again.'

@@ -61,6 +61,24 @@ class ProfilePersistenceTest {
         assertThat(one).isNotEqualTo(other);
     }
 
+    @Test
+    void aRenameAndAChosenLichessAccountAreKeptAcrossRestarts(@TempDir Path directory) {
+        Path database = directory.resolve("runtime/chess-tweek.db");
+        try (var application = start(database)) {
+            Profiles profiles = application.getBean(Profiles.class);
+            profiles.create("Player");
+            assertThat(profiles.lichessAccount()).isEmpty();
+
+            assertThat(profiles.rename("  Alejandro ")).map(Profile::displayName).contains("Alejandro");
+            profiles.useLichessAccount("alestream");
+        }
+        try (var application = start(database)) {
+            Profiles profiles = application.getBean(Profiles.class);
+            assertThat(profiles.current()).map(Profile::displayName).contains("Alejandro");
+            assertThat(profiles.lichessAccount()).contains("alestream");
+        }
+    }
+
     private static ConfigurableApplicationContext start(Path database) {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)

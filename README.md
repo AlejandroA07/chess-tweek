@@ -13,6 +13,6 @@ Start the local application with `./scripts/start.sh`, open `http://127.0.0.1:80
 ## Product principles
 
 - Game data, analysis results, training history, and backups stay on the local computer.
-- Lichess retrieval and Stockfish analysis happen only when explicitly requested; the one exception is the Admin switch for automatic analysis of Chess.com games, off at every start.
+- Lichess retrieval and Stockfish analysis happen only when explicitly requested; the one exception is the Settings switch for automatic analysis of Chess.com games, off at every start.
 - Analysis findings remain reproducible through versioned engine settings and immutable analysis versions.
 - Features are delivered as small, testable vertical slices.

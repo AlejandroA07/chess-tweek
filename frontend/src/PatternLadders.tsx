@@ -96,7 +96,7 @@ function LadderList({ onSessionFailure }: { onSessionFailure: (failure: SessionF
         )}
         {state === 'ready' && sections.length === 0 && (
           <p className={styles.muted}>
-            No pattern ladders yet. Import the Lichess Puzzle database from Admin to fill them.
+            No pattern ladders yet. Import the Lichess Puzzle database in Settings to fill them.
           </p>
         )}
         {state === 'ready' && sections.length > 0 && (

@@ -51,6 +51,21 @@ public class ProfileService implements Profiles {
     }
 
     @Override
+    public Optional<Profile> rename(String displayName) {
+        return store.rename(DisplayNames.normalize(displayName)) ? store.find() : Optional.empty();
+    }
+
+    @Override
+    public Optional<String> lichessAccount() {
+        return store.lichessAccountId();
+    }
+
+    @Override
+    public void useLichessAccount(String lichessAccountId) {
+        store.replaceLichess(lichessAccountId);
+    }
+
+    @Override
     public boolean isValidName(String displayName) {
         return DisplayNames.isValid(displayName);
     }

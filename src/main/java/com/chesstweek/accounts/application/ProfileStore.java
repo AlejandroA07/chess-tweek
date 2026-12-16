@@ -31,4 +31,10 @@ public interface ProfileStore {
      * returns the profile's Lichess account.
      */
     String linkLichess(String lichessAccountId);
+
+    /** Makes {@code lichessAccountId} the profile's Lichess account, replacing any other. */
+    void replaceLichess(String lichessAccountId);
+
+    /** Renames the profile; returns whether there was one. */
+    boolean rename(String displayName);
 }

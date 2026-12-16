@@ -38,7 +38,6 @@ public class ProfileAuthorizer implements LichessSessionAuthorizer {
     private final LichessSessionAuthorizer lichess;
     private final Clock clock;
     private volatile String settledId;
-    private volatile String lichessAccountId;
 
     @Autowired
     public ProfileAuthorizer(ProfileStore profiles, AccountDataStore data, LichessSessionService lichess) {
@@ -83,22 +82,16 @@ public class ProfileAuthorizer implements LichessSessionAuthorizer {
                 : answer;
     }
 
-    /** The profile's Lichess account, linking {@code connected} if it has none yet. */
+    /**
+     * The profile's Lichess account, linking {@code connected} if it has none yet. Read on every
+     * request that needs Lichess, so switching it in Settings applies at once.
+     */
     private String profileLichessAccount(String connected) {
-        String known = lichessAccountId;
-        if (known != null) {
-            return known;
-        }
-        synchronized (this) {
-            if (lichessAccountId == null) {
-                try {
-                    lichessAccountId = profiles.lichessAccountId().orElseGet(() -> profiles.linkLichess(connected));
-                } catch (DataAccessException exception) {
-                    // Unknown for now: the connected account keeps its own ID until it can be read.
-                    return null;
-                }
-            }
-            return lichessAccountId;
+        try {
+            return profiles.lichessAccountId().orElseGet(() -> profiles.linkLichess(connected));
+        } catch (DataAccessException exception) {
+            // Unknown for now: the connected account keeps its own ID until it can be read.
+            return null;
         }
     }
 

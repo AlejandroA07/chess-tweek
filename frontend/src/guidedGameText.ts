@@ -174,11 +174,11 @@ export function failureText(failure: unknown, fallback: string) {
     case 'engine_busy':
       return 'Stockfish is busy with another task, such as a game analysis. Nothing has changed; try again in a moment.'
     case 'engine_unavailable':
-      return 'Stockfish could not be started. Check it under Admin; nothing has changed.'
+      return 'Stockfish could not be started. Check it in Settings; nothing has changed.'
     case 'engine_profile_missing':
-      return 'Stockfish has not been benchmarked yet. Run the benchmark under Admin first.'
+      return 'Stockfish has not been benchmarked yet. Run the benchmark in Settings first.'
     case 'engine_profile_outdated':
-      return 'The installed Stockfish changed since its benchmark. Run the benchmark again under Admin.'
+      return 'The installed Stockfish changed since its benchmark. Run the benchmark again in Settings.'
     case 'engine_failed':
       return 'Stockfish did not give a usable result. Nothing has changed; try again.'
     case 'too_many':

@@ -140,7 +140,8 @@ describe('PuzzleTraining', () => {
     play('g2', 'f3')
     expect(await screen.findByText('Placed in Wrong Moves.')).toBeInTheDocument()
     expect(screen.getByText('4.2 s of 30 s')).toBeInTheDocument()
-    expect(screen.getByText('Placed in Wrong Moves.').closest('[tabindex="-1"]')).toHaveFocus()
+    // The player moves focus to the result in an effect after it renders.
+    await waitFor(() => expect(screen.getByText('Placed in Wrong Moves.').closest('[tabindex="-1"]')).toHaveFocus())
     expect(screen.getByText('Themes: Fork, short')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the source game on Lichess' })).toHaveAttribute(
       'rel', 'noreferrer',

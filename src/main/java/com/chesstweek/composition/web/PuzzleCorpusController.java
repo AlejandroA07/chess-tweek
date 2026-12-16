@@ -185,7 +185,7 @@ public final class PuzzleCorpusController {
 
     private static ResponseEntity<CorpusError> deny(LichessSessionAuthorization authorization) {
         return switch (authorization.type()) {
-            case CONNECTED -> null;
+            case CONNECTED, LOCAL -> null;
             case DISCONNECTED -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .cacheControl(CacheControl.noStore());

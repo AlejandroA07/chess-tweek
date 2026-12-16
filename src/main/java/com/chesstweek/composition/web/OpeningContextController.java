@@ -58,12 +58,12 @@ public final class OpeningContextController {
         if (game == null) {
             return error(HttpStatus.BAD_REQUEST, "invalid_review_request");
         }
-        LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
+        LichessSessionAuthorization authorization = sessionAuthorizer.authorizeConnected(sealedSession);
         switch (authorization.type()) {
             case CONNECTED -> {
                 // Continue below.
             }
-            case DISCONNECTED -> {
+            case DISCONNECTED, LOCAL -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .cacheControl(CacheControl.noStore());
                 if (authorization.clearCookie()) {

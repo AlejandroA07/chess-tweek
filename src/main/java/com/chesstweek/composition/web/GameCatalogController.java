@@ -130,7 +130,7 @@ public final class GameCatalogController {
                 "true".equals(favorite));
         var authorization = sessionAuthorizer.authorize(sealedSession);
         return switch (authorization.type()) {
-            case CONNECTED -> connected(authorization.accountId(), query);
+            case CONNECTED, LOCAL -> connected(authorization.accountId(), query);
             case DISCONNECTED -> disconnected(authorization.clearCookie());
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> ResponseEntity
                     .status(HttpStatus.SERVICE_UNAVAILABLE)

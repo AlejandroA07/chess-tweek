@@ -72,7 +72,7 @@ public final class OpeningExplorerController {
         if (line.isEmpty()) {
             return invalidRequest();
         }
-        return withSession(sealedSession, authorization -> ResponseEntity.ok()
+        return withAccount(sealedSession, authorization -> ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(LineResponse.from(line.get())));
     }
@@ -127,7 +127,7 @@ public final class OpeningExplorerController {
         }
         var filter = new MyGamesExplorer.Filter(
                 ownerColor.get().orElse(null), gameSpeed.get().orElse(null), gameSource.get().orElse(null));
-        return withSession(sealedSession, authorization -> {
+        return withAccount(sealedSession, authorization -> {
             try {
                 var statistics = myGamesExplorer.statistics(
                         authorization.accountId(), position.get(), filter);
@@ -140,12 +140,24 @@ public final class OpeningExplorerController {
         });
     }
 
+    /** For a request that uses Lichess itself, such as its token. */
     private ResponseEntity<?> withSession(
-            String sealedSession,
-            Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
-        var authorization = sessionAuthorizer.authorize(sealedSession);
+            String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
+        return answer(sessionAuthorizer.authorizeConnected(sealedSession), true, connected);
+    }
+
+    /** For a request that needs only the account, which the local profile names without Lichess. */
+    private ResponseEntity<?> withAccount(
+            String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
+        return answer(sessionAuthorizer.authorize(sealedSession), false, action);
+    }
+
+    private ResponseEntity<?> answer(
+            LichessSessionAuthorization authorization,
+            boolean needsLichess, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
         return switch (authorization.type()) {
             case CONNECTED -> connected.apply(authorization);
+            case LOCAL -> needsLichess ? notConnected(false) : connected.apply(authorization);
             case DISCONNECTED -> notConnected(authorization.clearCookie());
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
                     HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");

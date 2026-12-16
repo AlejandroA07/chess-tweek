@@ -84,12 +84,15 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'Reload Chess Tweek' })).not.toBeInTheDocument()
   })
 
-  function profileStub(session: unknown, profileRead: 'none' | 'fails') {
+  function profileStub(session: unknown, profileRead: 'none' | 'fails', chessCom?: string | null) {
     const created: string[] = []
     let profile: unknown = null
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
       const url = requestUrl(input)
       if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(session) }
+      if (url === '/api/chesscom/player' && chessCom !== undefined) {
+        return { ok: true, status: 200, json: () => Promise.resolve({ username: chessCom }) }
+      }
       if (url === '/api/profile' && init?.method === 'POST') {
         const name = (JSON.parse(requestBody(init)) as { displayName: string }).displayName
         created.push(name)
@@ -107,7 +110,24 @@ describe('App', () => {
     return created
   }
 
-  it('creates the profile without asking, named after the connected Lichess account', async () => {
+  it('creates the profile without asking, named after the Chess.com username set in Admin', async () => {
+    const created = profileStub(connectedSession(), 'none', 'ChessComOwner')
+
+    render(<App />)
+
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
+    await waitFor(() => expect(created).toEqual(['ChessComOwner']))
+  })
+
+  it('names the profile after the Lichess account when no Chess.com username is set', async () => {
+    const created = profileStub(connectedSession(), 'none', null)
+
+    render(<App />)
+
+    await waitFor(() => expect(created).toEqual(['ChessOwner']))
+  })
+
+  it('names the profile after the Lichess account when the Chess.com username cannot be read', async () => {
     const created = profileStub(connectedSession(), 'none')
 
     render(<App />)

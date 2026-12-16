@@ -246,6 +246,36 @@ class OpeningExplorerControllerTest {
                 .andExpect(content().string(not(containsString("/Users"))));
     }
 
+    @Test
+    void theProfilesOwnGamesAndLinesNeedNoLichessButTheLichessExplorersDo() throws Exception {
+        LichessSessionAuthorizer localOnly = new LichessSessionAuthorizer() {
+            @Override
+            public LichessSessionAuthorization authorize(String sealedSession) {
+                return LichessSessionAuthorization.local("owner-id");
+            }
+
+            @Override
+            public LichessSessionAuthorization authorizeConnected(String sealedSession) {
+                return LichessSessionAuthorization.disconnected(false);
+            }
+        };
+        var askedFor = new java.util.ArrayList<String>();
+        MyGamesExplorer myGames = (accountId, position, filter) -> {
+            askedFor.add(accountId);
+            return new MyGamesExplorer.PositionStatistics(new MyGamesExplorer.Results(0, 0, 0), List.of(), List.of());
+        };
+        MockMvc mvc = mvc(localOnly, new FakeExplorer(), myGames);
+
+        mvc.perform(get("/api/explorer/my-games").param("fen", START)).andExpect(status().isOk());
+        mvc.perform(get("/api/explorer/line").param("moves", "e2e4,c7c6")).andExpect(status().isOk());
+        for (String path : List.of("/api/explorer/masters", "/api/explorer/lichess")) {
+            mvc.perform(get(path).param("fen", START))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error").value("not_connected"));
+        }
+        assertThat(askedFor).containsExactly("owner-id");
+    }
+
     private static MockMvc mvc(
             LichessSessionAuthorizer authorizer, OpeningExplorer explorer, MyGamesExplorer myGames) {
         return MockMvcBuilders

@@ -15,8 +15,10 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 
 /**
  * The request checks every Puzzle training endpoint applies, in one order: a write checks the
- * same-origin request, then its validated input, then the connected session; a read checks the
- * session. A storage or rule failure becomes {@code 503 training_unavailable}. Every response is
+ * same-origin request, then its validated input, then the account; a read checks the account.
+ * The account is the local profile once it is settled, known without asking Lichess (platform
+ * upgrade Part 2.1); a request that needs Lichess itself uses {@code readConnected} or
+ * {@code writeConnected}. A storage or rule failure becomes {@code 503 training_unavailable}. Every response is
  * {@code no-store}.
  */
 public final class TrainingRequests {
@@ -35,13 +37,15 @@ public final class TrainingRequests {
         return run(authorization.accountId(), action);
     }
 
-    /** A read that needs the connected session itself, such as its Lichess token. */
+    /** A read that needs Lichess itself, such as its token: it asks Lichess on every call. */
     public static ResponseEntity<?> readConnected(
             LichessSessionAuthorizer authorizer,
             String sealedSession,
             Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
-        LichessSessionAuthorization authorization = authorizer.authorize(sealedSession);
-        ResponseEntity<TrainingError> denied = deny(authorization);
+        LichessSessionAuthorization authorization = authorizer.authorizeConnected(sealedSession);
+        ResponseEntity<TrainingError> denied = authorization.type() == LichessSessionAuthorization.Type.LOCAL
+                ? notConnected(false)
+                : deny(authorization);
         if (denied != null) {
             return denied;
         }
@@ -67,7 +71,7 @@ public final class TrainingRequests {
         return read(authorizer, sealedSession, action);
     }
 
-    /** A write that needs the connected session itself, such as its Lichess token. */
+    /** A write that needs Lichess itself, such as its token: it asks Lichess on every call. */
     public static ResponseEntity<?> writeConnected(
             HttpServletRequest request,
             LichessSessionAuthorizer authorizer,
@@ -108,19 +112,20 @@ public final class TrainingRequests {
 
     private static ResponseEntity<TrainingError> deny(LichessSessionAuthorization authorization) {
         return switch (authorization.type()) {
-            case CONNECTED -> null;
-            case DISCONNECTED -> {
-                var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .cacheControl(CacheControl.noStore());
-                if (authorization.clearCookie()) {
-                    response.header(
-                            HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
-                }
-                yield response.body(new TrainingError(TrainingErrorCodes.NOT_CONNECTED));
-            }
+            // A read or write needs only a known account; readConnected refuses LOCAL before this.
+            case CONNECTED, LOCAL -> null;
+            case DISCONNECTED -> notConnected(authorization.clearCookie());
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
                     HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.SESSION_UNAVAILABLE);
         };
+    }
+
+    private static ResponseEntity<TrainingError> notConnected(boolean clearCookie) {
+        var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore());
+        if (clearCookie) {
+            response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
+        }
+        return response.body(new TrainingError(TrainingErrorCodes.NOT_CONNECTED));
     }
 
     public record TrainingError(String error) {}

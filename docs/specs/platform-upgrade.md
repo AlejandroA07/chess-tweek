@@ -16,7 +16,7 @@ Status: owner decisions recorded 2026-12-12 and 2026-12-13 (see "Owner decisions
 
 ## What the app becomes
 
-**A desktop app on Mac and Windows that a friend gets by cloning the GitHub repository and running it the way the owner does.** No server, no installer, no sign-up. Each copy holds one person's data on their own computer and listens only on `127.0.0.1`.
+**A desktop app on Mac that a friend gets by cloning the GitHub repository and running it the way the owner does.** No server, no installer, no sign-up. Each copy holds one person's data on their own computer and listens only on `127.0.0.1`.
 
 **Nothing outside the app is required to open and use it.** Each outside piece adds features, and a missing piece is explained where it matters instead of breaking the app:
 
@@ -101,7 +101,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 ### Phase 1 — Foundations that make everything else safe
 
-**1.1 Continuous integration on Mac and Windows.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on both a macOS and a Windows runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it. Windows failures that exist on day one are listed and fixed in Phase 3. Until then the Windows job runs only the gate's frontend steps, which already work there, and must pass; it runs the whole gate when Phase 3 ends (owner decision 2026-12-13: no check may stay red, so a new failure is never hidden). A PR that changes only Markdown files runs only the whitespace check on its change, and both checks still report (owner decision 2026-12-14).
+**1.1 Continuous integration on Mac.** A GitHub Actions workflow runs `node scripts/verify.mjs` on every PR on a macOS runner, with pinned action versions and least-privilege permissions. Branch protection on `main` requires it, and no check may stay red, so a new failure is never hidden (owner decision 2026-12-13). A PR that changes only Markdown files runs only the whitespace and docs checks on its change, and the check still reports (owner decision 2026-12-14). A Windows job that ran the frontend steps was removed with Windows support (decision 16).
 
 **1.2 Measurement baseline.** Before optimizing, record numbers to beat: cold start time, first page load (bundle size, time to interactive), the slowest 20 API calls, Puzzle start latency, game-analysis time per game, and database size. Recorded in `docs/research/measurement-baseline.md` and rechecked at the end of each phase. *Rule:* no performance change is merged without a before-and-after number. Recorded on 2026-12-13 in [`docs/research/measurement-baseline.md`](../research/measurement-baseline.md), with its setup and method.
 
@@ -112,7 +112,7 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 - *TypeScript 6 for now:* `typescript-eslint` (latest 8.75.0, and its canary) requires TypeScript below 6.1, so this part first moves the frontend from TypeScript 7.0.2 to 6.0.3, a one-line change. Checked 2026-12-13: the whole frontend type-checks with 6.0.3 with no errors and no settings changes; type-checking takes about 3.0 s instead of about 0.4 s. The project uses no TypeScript 7 feature. Move back to TypeScript 7 in its own small PR once `typescript-eslint` supports it.
 - *Expected work:* a trial run of Oxlint's React rules on `frontend/src` (2026-12-13) found about 39 warnings (mostly state set inside effects, plus refs read during render, unused variables, and one missed effect dependency); ESLint's type-aware rules will likely add more. All are fixed in the part that adds ESLint, before it joins the gate.
 - *Order (2026-12-13):* (1) TypeScript 6.0.3 and ESLint, fixing every finding except the 26 `set-state-in-effect` data-loading effects; (2) TanStack Query, which replaces those effects, and ESLint joins `scripts/verify.mjs` at zero findings (the games lists and about a dozen other reads move with their pages later); (3) per-route code splitting: done with React's `lazy` after the route parsers moved out of the page files, first load 751,461 to 375,015 bytes raw and 211,560 to 114,133 compressed; React Router is deferred to Part 5.2 (owner decision 9); (4) Playwright Test, in the gate and both CI jobs. The first run found 367 findings, not 39: most were the type-aware rules on test files.
-- *Browser tests:* Playwright Test (development only) for the main journeys, run in CI on Mac and Windows. It complements the Playwright MCP that agents use: an agent explores with the MCP once, then writes a Playwright test that repeats the check on every PR at no token cost.
+- *Browser tests:* Playwright Test (development only) for the main journeys, run in CI. It complements the Playwright MCP that agents use: an agent explores with the MCP once, then writes a Playwright test that repeats the check on every PR at no token cost.
 - *Not adopted:* Zod. Response shapes will instead be generated from the Java DTOs (Part 5.4), so each shape has one source.
 
 **1.4 Structure rules and the first moves.** Add the module and layer rules as frozen ArchUnit rules with a baseline, delete the Puzzle Loop leftovers, and move `practice` into the new shape as the pattern for the rest.
@@ -125,7 +125,7 @@ Built in two PRs (owner decision 13). First the profile alone: the `accounts` mo
 
 The switch, as built: once the profile's account ID is settled, a request is identified by it without asking Lichess, so local features keep working when Lichess is down or not connected. A request that uses Lichess itself (game import, the Masters and Lichess explorers, a study's Masters games and variations, a playthrough's theory replies, the repertoire trainer's and Guided Game's most played replies) still asks Lichess and needs a working connection; My games in the explorer, the explorer's line, a study's engine line, and a playthrough out of theory do not. The profile belongs to one Lichess account, the first one connected once it exists, which need not be the one whose data it adopted; that account's Lichess requests, such as game import, go into the profile. While another Lichess account is connected, a request that needs Lichess stays under that account's own ID, so its data is never mixed in (decision 14). The pages still show "Connect your Lichess account" until the frontend part that follows.
 
-**2.2 Request security without a login.** The app listens only on `127.0.0.1`, but a website open in the same browser can still try to send requests to it. Keep and test every existing guard: the `Host` header must be the app's own loopback address (stops DNS rebinding), the `Origin` must be the app itself on every change (stops cross-site requests), and a per-install secret cookie, created on first start and stored with owner-only file access on Mac and Windows, is required on every API call. Each guard gets a denied-path test.
+**2.2 Request security without a login.** The app listens only on `127.0.0.1`, but a website open in the same browser can still try to send requests to it. Keep and test every existing guard: the `Host` header must be the app's own loopback address (stops DNS rebinding), the `Origin` must be the app itself on every change (stops cross-site requests), and a per-install secret cookie, created on first start and stored with owner-only file access, is required on every API call. Each guard gets a denied-path test.
 
 Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1 then removes. The per-install secret is 32 random bytes in `var/install.key`, created owner-only on first start. Loading the app's page or its files from the app's own `Host` sets the install cookie (`__Host-`, `HttpOnly`, `SameSite=Strict`, 400 days) when the browser lacks it (owner decision 11). Every `/api` request needs the cookie, except the Lichess OAuth callback, which Lichess reaches from another site (so a `SameSite=Strict` cookie is not sent) and which its OAuth state already guards. A page that loses the cookie while open shows only a notice asking for a reload. The page and its assets need no cookie. The guards live in one request filter in the application root, `com.chesstweek.web.RequestGuardFilter`, ahead of every controller.
 
@@ -135,17 +135,15 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 
 **2.5 Each feature says what it needs.** Every feature is classified as *local* (always works), *cached* (shows saved data with its date when the source is unreachable), or *needs a piece* (Lichess, Chess.com, or native Stockfish), and the latter shows one short message with how to set the piece up. A single status panel lists which pieces are set up.
 
-### Phase 3 — Mac and Windows from a clone
+### Phase 3 — Mac from a clone, with nothing but Java, Node, and pnpm
 
-**3.1 Cross-platform start.** `scripts/start.sh` becomes `node scripts/start.mjs` (Node is already required), and the README gains a setup guide per system: what is required (Java 25, Node 24, pnpm) and what is optional (Lichess, Chess.com, native Stockfish through Homebrew or `winget`).
+Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-platform start script), 3.4 (owner-only files on Windows), and 3.5 (the whole gate on a Windows runner) are dropped.
 
-**3.2 Native Stockfish anywhere.** Find Stockfish on the system path or at a location chosen in Settings, on both systems, instead of only Homebrew's path. Verify the chosen file is a real Stockfish by its UCI answer before using it.
+**3.1 Setup guide.** The README gains a setup guide: what is required (Java 25, Node 24, pnpm) and what is optional (Lichess, Chess.com, native Stockfish through Homebrew). `scripts/start.sh` stays the way to start.
 
-**3.3 Puzzle download without the `zstd` program.** Decompress with the approved `zstd-jni` library, removing the `zstd` install step on both systems. Keep the existing integrity and SHA-256 checks.
+**3.2 Native Stockfish anywhere.** Find Stockfish on the system path or at a location chosen in Settings, instead of only Homebrew's path. Verify the chosen file is a real Stockfish by its UCI answer before using it.
 
-**3.4 Private files on Windows.** Files that are owner-only on Mac (the database, the session secret, the Lichess key) get the equivalent owner-only access on Windows, with a test on each system.
-
-**3.5 Windows in CI becomes required**, with the Playwright journeys running on both systems: first start with nothing set up, Puzzle download and solving, game import, game analysis (browser and native), and repertoire training.
+**3.3 Puzzle download without the `zstd` program.** Decompress with the approved `zstd-jni` library, removing the `zstd` install step. Keep the existing integrity and SHA-256 checks.
 
 ### Phase 4 — Speed and efficiency (measured against 1.2)
 
@@ -178,7 +176,7 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | # | Question | Decision | Date |
 |---|---|---|---|
 | 1 | Code structure | Five layered business modules: `accounts`, `games`, `puzzles`, `openings`, `practice` (ADR 0011). | 2026-12-12 |
-| 2 | How a friend uses the app | A desktop app on Mac and Windows, cloned from GitHub and run like the owner runs it; no server or installer. Lichess, Chess.com, and native Stockfish are each optional; the app recommends Lichess. | 2026-12-12 |
+| 2 | How a friend uses the app | A desktop app on Mac (Windows dropped, decision 16), cloned from GitHub and run like the owner runs it; no server or installer. Lichess, Chess.com, and native Stockfish are each optional; the app recommends Lichess. | 2026-12-12 |
 | 3 | Login method | No longer applies: each copy has one local profile. | 2026-12-12 |
 | 4 | Who can sign up | No longer applies: there is no sign-up. | 2026-12-12 |
 | 5 | New dependencies | Approved: React Router, TanStack Query, `zstd-jni`, Playwright Test (development only), and ESLint with `typescript-eslint` type-aware rules, React hooks rules, and the import-boundary rule (every warning fixed, never silenced). Because `typescript-eslint` does not yet support TypeScript 7, the frontend moves to TypeScript 6.0.3 until it does (owner choice over keeping TypeScript 7 with Oxlint). Not approved: Zod. To be proposed later: the API type generator (Part 5.4). | 2026-12-13 |
@@ -192,15 +190,16 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 13 | Order of 2.1 and 2.3 | The profile is added first on its own; the switch to it ships with the data migration. | 2026-12-16 |
 | 14 | Data under another Lichess account | The profile takes the data of the account holding the most (the owner's main account) and belongs to the first Lichess account connected afterwards (the owner's preferred login, whose new imports go into the profile; its 50 earlier games stay out). Data under any other account stays under its own ID, kept, never shown, not deleted, and never mixed in. | 2026-12-16 |
 | 15 | How existing data joins the profile | The profile adopts the account ID the data is under; no stored row is rewritten. Chosen over re-filing every row, which would have to lift the analyses' immutability and the tables' links. | 2026-12-16 |
+| 16 | Windows | Not supported. The owner runs the app only on a Mac, so Windows work would cost effort for no use: the Windows CI job and its required check are removed, and the Windows parts of Phase 3 are dropped. | 2026-12-16 |
 
 ## Architecture decisions this plan changes
 
 | ADR | Change |
 |---|---|
-| ADR 0001 Local modular monolith | Stays local and a modular monolith. "One owner, one Mac" becomes "one person per copy, on Mac or Windows". Its module list is replaced by ADR 0011. |
+| ADR 0001 Local modular monolith | Stays local and a modular monolith. "One owner, one Mac" becomes "one person per copy, on a Mac". Its module list is replaced by ADR 0011. |
 | ADR 0003 Native Stockfish | Amended by decision 6: interactive analysis runs in the browser; native Stockfish remains for full and automatic game analysis and becomes optional. |
 | ADR 0004 Sealed cookie for the Lichess token | The token's storage rule stays (never in the database), but it is no longer the app's login: it is only a linked-account credential used to call Lichess. |
 
 ## Honest expectations
 
-"100 times better" will not come from one rewrite. It comes from removing the Lichess dependency, making every outside piece optional, running on Windows as well as Mac, making first load and engine feedback feel instant, and making the code small enough per area that each change is quick and safe. The largest risks are the profile migration (protected by testing on a copy of the real database) and Windows support (protected by CI on a Windows runner from Phase 1). A rough guess, not a measured estimate: about 2–3 months of part-time work at the pace of the last month, with something visible after every part.
+"100 times better" will not come from one rewrite. It comes from removing the Lichess dependency, making every outside piece optional, making first load and engine feedback feel instant, and making the code small enough per area that each change is quick and safe. The largest risk is the profile migration (protected by testing on a copy of the real database). A rough guess, not a measured estimate: about 2–3 months of part-time work at the pace of the last month, with something visible after every part.

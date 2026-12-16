@@ -11,6 +11,8 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: APP_ORIGIN,
+        // The app refuses any Host but its own address, so the forwarded request names it.
+        changeOrigin: true,
         // Runs before each request is forwarded; returning nothing lets it through.
         bypass: (request: { headers: { origin?: string } }) => {
           const origin = proxiedOrigin(request.headers.origin)

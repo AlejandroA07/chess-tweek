@@ -6,7 +6,13 @@ import org.springframework.http.HttpHeaders;
 
 public final class LoopbackRequestPolicy {
 
-    private static final String LOCAL_ORIGIN = "http://127.0.0.1:8080";
+    /** The app listens only here ({@code server.address}). */
+    private static final String LOCAL_ADDRESS = "127.0.0.1";
+    /**
+     * The app's own origin. Its port is fixed at 8080, as the Lichess OAuth redirect address is;
+     * a change from any other origin is refused.
+     */
+    private static final String LOCAL_ORIGIN = "http://" + LOCAL_ADDRESS + ":8080";
 
     private LoopbackRequestPolicy() {}
 
@@ -16,5 +22,18 @@ public final class LoopbackRequestPolicy {
             return false;
         }
         return LOCAL_ORIGIN.equals(request.getHeader(HttpHeaders.ORIGIN));
+    }
+
+    /**
+     * Whether the request names the address and port it arrived on, 127.0.0.1. Any other
+     * {@code Host}, such as a website's name resolved to 127.0.0.1 (DNS rebinding), is refused.
+     */
+    static boolean isLocalHost(HttpServletRequest request) {
+        return localHost(request).equals(request.getHeader(HttpHeaders.HOST));
+    }
+
+    /** The app's own address with the port the request arrived on. */
+    private static String localHost(HttpServletRequest request) {
+        return LOCAL_ADDRESS + ":" + request.getLocalPort();
     }
 }

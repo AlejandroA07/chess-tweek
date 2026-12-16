@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createQueryClient, storeResult } from './queryClient'
+import { SERVER_ERROR } from './trainingErrorCodes'
 import styles from './App.module.css'
 import { DashboardSummary } from './DashboardSummary'
 import { gameKey, parseGameKey } from './gameRef'
@@ -323,6 +324,8 @@ function AppShell() {
               : gameListView !== null ? gameList(gameListView).title
                 : playthroughsPage ? 'Saved Playthroughs'
                   : route.label
+
+  if (sessionQuery.error instanceof InstallKeyRequiredError) return <ReloadNeeded />
 
   return (
     <div className={styles.shell}>
@@ -687,13 +690,52 @@ function ConnectionPanel({
 }
 
 const ratingSpeeds: RatingSpeed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence']
+
+/** The browser has no install cookie, which loading the page sets. */
+class InstallKeyRequiredError extends Error {
+  constructor() {
+    super('Reload Chess Tweek')
+  }
+}
+
 /** Reads who is connected; a 503 means the session store cannot be read. */
 async function readSession(signal: AbortSignal): Promise<SessionState> {
   const response = await fetch('/api/lichess/session', { credentials: 'same-origin', signal })
   if (response.status === 503) return { kind: 'unavailable' }
+  if (response.status === 401 && await errorCode(response) === SERVER_ERROR.installKeyRequired) {
+    throw new InstallKeyRequiredError()
+  }
   if (!response.ok) throw new Error('Session request failed')
   const body: unknown = await response.json()
   return parseSession(body)
+}
+
+async function errorCode(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json()
+    return isRecord(body) && typeof body.error === 'string' ? body.error : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Shown instead of the app when the browser lacks the install cookie (platform upgrade Part 2.2).
+ * Loading the page sets it, so this appears only if cookies were cleared while the app was open.
+ */
+function ReloadNeeded() {
+  return (
+    <main className={styles.reloadPage}>
+      <section className={styles.connectionPanel} role="alert">
+        <p className={styles.eyebrow}>Chess Tweek</p>
+        <h2>Reload Chess Tweek</h2>
+        <p>This page lost the cookie that lets it read your data. Reloading the page restores it.</p>
+        <button className={styles.primaryButton} type="button" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </section>
+    </main>
+  )
 }
 
 function parseSession(value: unknown): SessionState {

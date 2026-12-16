@@ -33,6 +33,7 @@ class StaticResourceCachingTest {
                         "--server.port=0",
                         "--chess-tweek.database.path="
                                 + MigratedDatabase.at(temporaryDirectory.resolve("runtime/chess-tweek.db")),
+                        "--chess-tweek.install-key.path=" + temporaryDirectory.resolve("keys/install.key"),
                         "--logging.level.root=OFF")) {
             String base = "http://127.0.0.1:"
                     + application.getEnvironment().getProperty("local.server.port");
@@ -65,7 +66,23 @@ class StaticResourceCachingTest {
                     .hasValueSatisfying(value -> assertThat(value).startsWith("image/svg+xml"));
             assertThat(favicon.body()).contains("<svg");
 
-            HttpResponse<String> api = get(client, base + "/api/health");
+            // The API answers only a browser that loaded the page, which sets the install cookie
+            // (platform upgrade Part 2.2).
+            assertThat(get(client, base + "/api/health").statusCode()).isEqualTo(401);
+            // An encoded or padded path reaches the same controller, so it meets the same guard.
+            for (String path : new String[] {"/%61pi/health", "/api;x/health", "/api/./health"}) {
+                assertThat(get(client, base + path).statusCode()).as(path).isNotEqualTo(200);
+            }
+            HttpResponse<String> head = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/health"))
+                            .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(head.statusCode()).isEqualTo(401);
+            String cookie = get(client, base + "/").headers().firstValue("Set-Cookie").orElseThrow()
+                    .split(";", 2)[0];
+            HttpResponse<String> api = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/health")).header("Cookie", cookie).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
             assertThat(api.statusCode()).isEqualTo(200);
         }
     }

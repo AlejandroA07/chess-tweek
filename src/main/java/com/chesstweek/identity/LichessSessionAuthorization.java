@@ -6,7 +6,13 @@ import java.util.function.Function;
 public final class LichessSessionAuthorization {
 
     public enum Type {
+        /** Lichess is connected: the account and its Lichess token. */
         CONNECTED,
+        /**
+         * The account is this copy's local profile, known without asking Lichess (platform upgrade
+         * Part 2.1); there is no Lichess token, so a request that needs Lichess is not connected.
+         */
+        LOCAL,
         DISCONNECTED,
         RATE_LIMITED,
         UPSTREAM_UNAVAILABLE
@@ -43,6 +49,23 @@ public final class LichessSessionAuthorization {
                 Objects.requireNonNull(accessToken),
                 false,
                 null);
+    }
+
+    public static LichessSessionAuthorization local(String accountId) {
+        return new LichessSessionAuthorization(Type.LOCAL, Objects.requireNonNull(accountId), null, null, false, null);
+    }
+
+    /** Whether the account is known, with or without Lichess. */
+    public boolean knowsAccount() {
+        return type == Type.CONNECTED || type == Type.LOCAL;
+    }
+
+    /** The same Lichess connection, for the local profile's {@code accountId}. */
+    public LichessSessionAuthorization forAccount(String accountId) {
+        if (type != Type.CONNECTED) {
+            throw new IllegalStateException("Lichess session is not connected");
+        }
+        return connected(accountId, username, accessToken);
     }
 
     public static LichessSessionAuthorization disconnected(boolean clearCookie) {

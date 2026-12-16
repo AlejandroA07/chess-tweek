@@ -1,0 +1,206 @@
+package com.chesstweek.accounts.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.Test;
+
+import com.chesstweek.accounts.api.Profile;
+import com.chesstweek.identity.LichessSessionAuthorization;
+import com.chesstweek.identity.LichessSessionAuthorization.Type;
+import com.chesstweek.identity.LichessSessionAuthorizer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ProfileAuthorizerTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-16T10:00:00Z");
+    private static final String OWN_ID = "profile-AAAAAAAAAAAAAAAAAAAAAA";
+
+    @Test
+    void withoutAProfileEveryRequestIsIdentifiedThroughLichessAsBefore() {
+        var store = new FakeProfiles(null);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("owner", "Owner", "token"));
+        var authorizer = authorizer(store, Set.of("owner"), lichess);
+
+        assertThat(authorizer.authorize("sealed").accountId()).isEqualTo("owner");
+        lichess.answer = LichessSessionAuthorization.disconnected(false);
+        assertThat(authorizer.authorize("sealed").type()).isEqualTo(Type.DISCONNECTED);
+        assertThat(store.settled).isNull();
+    }
+
+    @Test
+    void aCopyWithNoDataKeepsItsOwnIdAndStopsAskingLichess() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.disconnected(false));
+        var authorizer = authorizer(store, Set.of(), lichess);
+
+        var answer = authorizer.authorize("sealed");
+
+        assertThat(answer.type()).isEqualTo(Type.LOCAL);
+        assertThat(answer.accountId()).isEqualTo(OWN_ID);
+        assertThat(store.settled).isEqualTo(OWN_ID);
+        assertThat(lichess.calls).hasValue(0);
+    }
+
+    @Test
+    void dataUnderOneAccountIsAdoptedSoItStaysWhereItIsWithoutAskingLichess() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.unavailable());
+        var authorizer = authorizer(store, Set.of("owner"), lichess);
+
+        var answer = authorizer.authorize("sealed");
+
+        assertThat(answer.type()).isEqualTo(Type.LOCAL);
+        assertThat(answer.accountId()).isEqualTo("owner");
+        assertThat(store.settled).isEqualTo("owner");
+        assertThat(lichess.calls).hasValue(0);
+        // Lichess being unavailable no longer matters to a request that does not need it.
+        assertThat(authorizer.authorize("sealed").knowsAccount()).isTrue();
+    }
+
+    @Test
+    void dataUnderSeveralAccountsWaitsForTheConnectedOneAndLeavesTheOthersApart() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.disconnected(false));
+        var authorizer = authorizer(store, Set.of("old-account", "owner"), lichess);
+
+        assertThat(authorizer.authorize("sealed").type()).isEqualTo(Type.DISCONNECTED);
+        assertThat(store.settled).isNull();
+
+        lichess.answer = LichessSessionAuthorization.connected("owner", "Owner", "token");
+        var connected = authorizer.authorize("sealed");
+        assertThat(connected.type()).isEqualTo(Type.CONNECTED);
+        assertThat(connected.accountId()).isEqualTo("owner");
+        assertThat(store.settled).isEqualTo("owner");
+
+        lichess.answer = LichessSessionAuthorization.disconnected(false);
+        int calls = lichess.calls.get();
+        var later = authorizer.authorize("sealed");
+        assertThat(later.type()).isEqualTo(Type.LOCAL);
+        assertThat(later.accountId()).isEqualTo("owner");
+        assertThat(lichess.calls).hasValue(calls);
+    }
+
+    @Test
+    void aLichessAccountWithNoStoredDataStartsFreshInsteadOfJoiningAnother() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("new-account", "New", "token"));
+        var authorizer = authorizer(store, Set.of("one", "two"), lichess);
+
+        assertThat(authorizer.authorize("sealed").accountId()).isEqualTo(OWN_ID);
+        assertThat(store.settled).isEqualTo(OWN_ID);
+    }
+
+    @Test
+    void aRequestThatNeedsLichessGetsTheSessionForTheProfilesAccount() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("owner", "Owner", "token"));
+        var authorizer = authorizer(store, Set.of("owner"), lichess);
+        authorizer.authorize("sealed");
+
+        var connected = authorizer.authorizeConnected("sealed");
+
+        assertThat(connected.type()).isEqualTo(Type.CONNECTED);
+        assertThat(connected.accountId()).isEqualTo("owner");
+        assertThat(connected.<String>useAccessToken(token -> token)).isEqualTo("token");
+    }
+
+    @Test
+    void aRequestThatNeedsLichessIsNotConnectedWithoutIt() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.disconnected(true));
+        var authorizer = authorizer(store, Set.of(), lichess);
+        assertThat(authorizer.authorize("sealed").type()).isEqualTo(Type.LOCAL);
+
+        var connected = authorizer.authorizeConnected("sealed");
+
+        assertThat(connected.type()).isEqualTo(Type.DISCONNECTED);
+        assertThat(connected.clearCookie()).isTrue();
+    }
+
+    @Test
+    void aProfileSettledEarlierIsNotDecidedAgain() {
+        var store = new FakeProfiles(OWN_ID);
+        store.settled = "owner";
+        var data = new CountingData(Set.of("someone-else"));
+        var authorizer = new ProfileAuthorizer(store, data,
+                new FakeLichess(LichessSessionAuthorization.disconnected(false)), Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(authorizer.authorize("sealed").accountId()).isEqualTo("owner");
+        assertThat(data.calls).hasValue(0);
+    }
+
+    private static ProfileAuthorizer authorizer(FakeProfiles store, Set<String> ids, LichessSessionAuthorizer lichess) {
+        return new ProfileAuthorizer(store, new CountingData(ids), lichess, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static final class FakeLichess implements LichessSessionAuthorizer {
+
+        private LichessSessionAuthorization answer;
+        private final AtomicInteger calls = new AtomicInteger();
+
+        FakeLichess(LichessSessionAuthorization answer) {
+            this.answer = answer;
+        }
+
+        @Override
+        public LichessSessionAuthorization authorize(String sealedSession) {
+            calls.incrementAndGet();
+            return answer;
+        }
+    }
+
+    private static final class CountingData implements AccountDataStore {
+
+        private final Set<String> ids;
+        private final AtomicInteger calls = new AtomicInteger();
+
+        CountingData(Set<String> ids) {
+            this.ids = ids;
+        }
+
+        @Override
+        public Set<String> accountIds() {
+            calls.incrementAndGet();
+            return ids;
+        }
+    }
+
+    private static final class FakeProfiles implements ProfileStore {
+
+        private final String id;
+        private String settled;
+
+        FakeProfiles(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public Optional<Profile> find() {
+            return Optional.ofNullable(id).map(value -> new Profile(settled == null ? value : settled, "Owner", NOW));
+        }
+
+        @Override
+        public boolean insertIfAbsent(Profile profile) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<String> settledId() {
+            return Optional.ofNullable(settled);
+        }
+
+        @Override
+        public String settle(String accountId, Instant at) {
+            if (settled == null) {
+                settled = accountId;
+            }
+            return settled;
+        }
+    }
+}

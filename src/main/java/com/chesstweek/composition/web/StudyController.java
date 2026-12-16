@@ -178,10 +178,10 @@ public final class StudyController {
 
     private ResponseEntity<?> withSession(
             String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
-        var authorization = sessionAuthorizer.authorize(sealedSession);
+        var authorization = sessionAuthorizer.authorizeConnected(sealedSession);
         return switch (authorization.type()) {
             case CONNECTED -> connected.apply(authorization);
-            case DISCONNECTED -> {
+            case DISCONNECTED, LOCAL -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore());
                 if (authorization.clearCookie()) {
                     response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());

@@ -54,9 +54,9 @@ final class LichessGameRetrievalFacade {
             if (retryAfterSeconds != null) {
                 return Outcome.failed(Status.RATE_LIMITED, retryAfterSeconds);
             }
-            var authorization = sessionAuthorizer.authorize(sealedSession);
+            var authorization = sessionAuthorizer.authorizeConnected(sealedSession);
             return switch (authorization.type()) {
-                case DISCONNECTED -> Outcome.notConnected(authorization.clearCookie());
+                case DISCONNECTED, LOCAL -> Outcome.notConnected(authorization.clearCookie());
                 case RATE_LIMITED -> rateLimited(authorization.retryAfterSeconds());
                 case UPSTREAM_UNAVAILABLE -> Outcome.failed(Status.UPSTREAM_UNAVAILABLE, null);
                 case CONNECTED -> authorization.useAccessToken(accessToken -> mapResult(

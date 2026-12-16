@@ -59,7 +59,7 @@ public final class GameReviewController {
         }
         LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
         switch (authorization.type()) {
-            case CONNECTED -> {
+            case CONNECTED, LOCAL -> {
                 // Continue below.
             }
             case DISCONNECTED -> {

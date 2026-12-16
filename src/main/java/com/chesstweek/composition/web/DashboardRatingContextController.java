@@ -43,7 +43,7 @@ public final class DashboardRatingContextController {
         }
         var authorization = sessionAuthorizer.authorize(sealedSession);
         return switch (authorization.type()) {
-            case CONNECTED -> connected(authorization.accountId(), source);
+            case CONNECTED, LOCAL -> connected(authorization.accountId(), source);
             case DISCONNECTED -> disconnected(authorization.clearCookie());
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
                     HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");

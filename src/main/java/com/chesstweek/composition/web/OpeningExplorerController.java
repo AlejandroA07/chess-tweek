@@ -143,10 +143,10 @@ public final class OpeningExplorerController {
     private ResponseEntity<?> withSession(
             String sealedSession,
             Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
-        var authorization = sessionAuthorizer.authorize(sealedSession);
+        var authorization = sessionAuthorizer.authorizeConnected(sealedSession);
         return switch (authorization.type()) {
             case CONNECTED -> connected.apply(authorization);
-            case DISCONNECTED -> notConnected(authorization.clearCookie());
+            case DISCONNECTED, LOCAL -> notConnected(authorization.clearCookie());
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
                     HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
         };

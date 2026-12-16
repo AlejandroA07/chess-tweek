@@ -42,4 +42,22 @@ public class JdbcProfileStore implements ProfileStore {
                 """,
                 profile.id(), profile.displayName(), profile.createdAt().toEpochMilli()) == 1;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> settledId() {
+        return jdbc.queryForList(
+                        "SELECT id FROM accounts_profile WHERE singleton = 1 AND settled_at_ms IS NOT NULL", String.class)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    @Transactional
+    public String settle(String accountId, Instant at) {
+        jdbc.update(
+                "UPDATE accounts_profile SET id = ?, settled_at_ms = ? WHERE singleton = 1 AND settled_at_ms IS NULL",
+                accountId, at.toEpochMilli());
+        return settledId().orElseThrow(() -> new IllegalStateException("The profile was not settled"));
+    }
 }

@@ -147,7 +147,7 @@ public final class GameAnalysisController {
 
     private static ResponseEntity<AnalysisError> deny(LichessSessionAuthorization authorization) {
         return switch (authorization.type()) {
-            case CONNECTED -> null;
+            case CONNECTED, LOCAL -> null;
             case DISCONNECTED -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .cacheControl(CacheControl.noStore());

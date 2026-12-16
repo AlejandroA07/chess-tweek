@@ -48,7 +48,11 @@ class DatabaseFoundationTest {
                             PosixFilePermission.OWNER_WRITE);
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                    Integer.class)).isEqualTo(45);
+                    Integer.class)).isEqualTo(46);
+            // V46 added the local profile's table.
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'accounts_profile'",
+                    Integer.class)).isOne();
             // V42 retired the Grandmaster Thinking Method's progress tables.
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'training_course_%'",

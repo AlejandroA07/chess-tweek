@@ -1,0 +1,159 @@
+package com.chesstweek.accounts.web;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import com.chesstweek.accounts.api.Profile;
+import com.chesstweek.accounts.api.Profiles;
+import com.chesstweek.accounts.domain.DisplayNames;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ProfileControllerTest {
+
+    private static final String ORIGIN = "http://127.0.0.1:8080";
+    private static final Profile MANUEL = new Profile(
+            "profile-AAAAAAAAAAAAAAAAAAAAAA", "Manuel", Instant.parse("2026-12-16T09:00:00Z"));
+
+    @Test
+    void readsNoProfileBeforeTheFirstStart() throws Exception {
+        mvc(new FakeProfiles(null)).perform(get("/api/profile"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("{\"profile\":null}"));
+    }
+
+    @Test
+    void readsTheProfileWithoutItsInternalId() throws Exception {
+        String body = mvc(new FakeProfiles(MANUEL)).perform(get("/api/profile"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.displayName").value("Manuel"))
+                .andExpect(jsonPath("$.profile.createdAt").value("2026-12-16T09:00:00Z"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain(MANUEL.id()).doesNotContain("\"id\"");
+    }
+
+    @Test
+    void createsTheProfileFromTheApp() throws Exception {
+        var profiles = new FakeProfiles(null);
+
+        mvc(profiles).perform(post("/api/profile").header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\" Manuel \"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.profile.displayName").value("Manuel"));
+
+        assertThat(profiles.created).containsExactly(" Manuel ");
+    }
+
+    @Test
+    void refusesACreationFromAnotherOriginWithoutCreating() throws Exception {
+        var profiles = new FakeProfiles(null);
+
+        mvc(profiles).perform(post("/api/profile").header("Origin", "https://attacker.example")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Manuel\"}"))
+                .andExpect(status().isForbidden());
+        mvc(profiles).perform(post("/api/profile")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Manuel\"}"))
+                .andExpect(status().isForbidden());
+
+        assertThat(profiles.created).isEmpty();
+    }
+
+    @Test
+    void refusesAnInvalidNameWithoutCreating() throws Exception {
+        var profiles = new FakeProfiles(null);
+
+        for (String body : List.of("{\"displayName\":\"\"}", "{\"displayName\":\"a\\nb\"}",
+                "{\"displayName\":\"" + "a".repeat(41) + "\"}", "{}", "{\"displayName\":null}")) {
+            mvc(profiles).perform(post("/api/profile").header("Origin", ORIGIN)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc(profiles).perform(post("/api/profile").header("Origin", ORIGIN))
+                .andExpect(status().isBadRequest());
+
+        assertThat(profiles.created).isEmpty();
+    }
+
+    @Test
+    void refusesASecondProfile() throws Exception {
+        mvc(new FakeProfiles(MANUEL)).perform(post("/api/profile").header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Someone\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("profile_exists"));
+    }
+
+    @Test
+    void reportsAStorageFailureWithoutItsDetail() throws Exception {
+        Profiles broken = new FakeProfiles(null) {
+            @Override
+            public Optional<Profile> current() {
+                throw new DataAccessResourceFailureException("database is locked at /secret/path");
+            }
+
+            @Override
+            public Creation create(String displayName) {
+                throw new DataAccessResourceFailureException("database is locked at /secret/path");
+            }
+        };
+
+        for (var request : List.of(get("/api/profile"), post("/api/profile").header("Origin", ORIGIN)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Manuel\"}"))) {
+            String body = mvc(broken).perform(request)
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.error").value("training_unavailable"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(body).doesNotContain("secret");
+        }
+    }
+
+    private static MockMvc mvc(Profiles profiles) {
+        return MockMvcBuilders.standaloneSetup(new ProfileController(profiles)).build();
+    }
+
+    private static class FakeProfiles implements Profiles {
+
+        private Profile profile;
+        private final List<String> created = new ArrayList<>();
+
+        FakeProfiles(Profile profile) {
+            this.profile = profile;
+        }
+
+        @Override
+        public Optional<Profile> current() {
+            return Optional.ofNullable(profile);
+        }
+
+        @Override
+        public Creation create(String displayName) {
+            if (profile != null) {
+                return new AlreadyExists(profile);
+            }
+            created.add(displayName);
+            profile = new Profile(MANUEL.id(), DisplayNames.normalize(displayName), MANUEL.createdAt());
+            return new Created(profile);
+        }
+
+        @Override
+        public boolean isValidName(String displayName) {
+            return DisplayNames.isValid(displayName);
+        }
+    }
+}

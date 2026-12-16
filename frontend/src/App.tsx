@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createQueryClient, storeResult } from './queryClient'
 import { SERVER_ERROR } from './trainingErrorCodes'
+import { useLocalProfile } from './useLocalProfile'
 import styles from './App.module.css'
 import { DashboardSummary } from './DashboardSummary'
 import { gameKey, parseGameKey } from './gameRef'
@@ -211,6 +212,10 @@ function AppShell() {
   const session: SessionState = sessionQuery.isFetching || sessionQuery.isPending
     ? { kind: 'checking' }
     : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
+  // Created without asking the first time, named after the Chess.com or Lichess account if any.
+  useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
+    : sessionQuery.data?.kind === 'connected' ? { kind: 'connected', username: sessionQuery.data.account.username }
+      : { kind: 'none' })
   const setSession = useCallback((next: SessionState) => {
     void storeResult(queryClient, SESSION_QUERY, next)
   }, [queryClient])
@@ -326,7 +331,6 @@ function AppShell() {
                   : route.label
 
   if (sessionQuery.error instanceof InstallKeyRequiredError) return <ReloadNeeded />
-
   return (
     <div className={styles.shell}>
       <header className={styles.appHeader}>

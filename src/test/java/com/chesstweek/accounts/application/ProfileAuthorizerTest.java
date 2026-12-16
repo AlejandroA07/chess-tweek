@@ -67,22 +67,28 @@ class ProfileAuthorizerTest {
     }
 
     @Test
-    void dataUnderSeveralAccountsGoesToTheLargestEvenWhenTheSmallerOneIsConnected() {
+    void dataUnderSeveralAccountsGoesToTheLargestAndTheConnectedAccountImportsIntoIt() {
         var store = new FakeProfiles(OWN_ID);
-        var lichess = new FakeLichess(LichessSessionAuthorization.connected("alestream", "Alestream", "token"));
+        var lichess = new FakeLichess(LichessSessionAuthorization.disconnected(false));
         var authorizer = authorizer(store, Map.of("main-account", 12_108L, "alestream", 53L), lichess);
 
         var local = authorizer.authorize("sealed");
         assertThat(local.type()).isEqualTo(Type.LOCAL);
         assertThat(local.accountId()).isEqualTo("main-account");
         assertThat(store.settled).isEqualTo("main-account");
-        assertThat(store.lichess).isEqualTo("main-account");
         assertThat(lichess.calls).hasValue(0);
 
-        // The smaller account's Lichess requests stay under its own ID, never mixed in.
+        // The owner logs in with the smaller account: its Lichess requests go into the profile.
+        lichess.answer = LichessSessionAuthorization.connected("alestream", "Alestream", "token");
         var connected = authorizer.authorizeConnected("sealed");
         assertThat(connected.type()).isEqualTo(Type.CONNECTED);
-        assertThat(connected.accountId()).isEqualTo("alestream");
+        assertThat(connected.accountId()).isEqualTo("main-account");
+        assertThat(connected.<String>useAccessToken(token -> token)).isEqualTo("token");
+        assertThat(store.lichess).isEqualTo("alestream");
+
+        // A third account connected later stays apart.
+        lichess.answer = LichessSessionAuthorization.connected("third", "Third", "token-3");
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo("third");
     }
 
     @Test

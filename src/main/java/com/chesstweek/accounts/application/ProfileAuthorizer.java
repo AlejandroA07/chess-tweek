@@ -24,9 +24,10 @@ import com.chesstweek.identity.LichessSessionService;
  * decision 14). Until it settles, or when the profile cannot be read, requests are identified
  * through Lichess, as before.
  *
- * <p>The profile belongs to one Lichess account: the one whose data it adopted, or the first one
- * connected. A request that needs Lichess while another Lichess account is connected stays under
- * that account's own ID, so its data is never mixed into the profile's (decision 14).
+ * <p>The profile belongs to one Lichess account: the first one connected once it exists, which
+ * need not be the one whose data it adopted. That account's Lichess requests, such as game
+ * import, go into the profile; a request that needs Lichess while another Lichess account is
+ * connected stays under that account's own ID, so its data is never mixed in (decision 14).
  */
 @Service
 @Primary
@@ -128,10 +129,9 @@ public class ProfileAuthorizer implements LichessSessionAuthorizer {
             Optional<String> largest = data.rowsByAccount().entrySet().stream()
                     .max(Map.Entry.<String, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
                     .map(Map.Entry::getKey);
-            // Stored data was always under a Lichess account, so the adopted ID is that account's.
-            return largest.isPresent()
-                    ? profiles.settle(largest.get(), largest.get(), clock.instant())
-                    : profiles.settle(profile.id(), connectedLichessId, clock.instant());
+            // The profile's Lichess account is the first one connected, not necessarily the one
+            // whose data it adopted: the owner logs in with another account (decision 14).
+            return profiles.settle(largest.orElse(profile.id()), connectedLichessId, clock.instant());
         });
     }
 }

@@ -32,7 +32,7 @@ class ProfileSettlementPersistenceTest {
         try (var application = start(database)) {
             application.getBean(ThinkingGuideLines.class)
                     .keep("lichess-owner", Card.OPENING_READINESS, Side.WHITE, null, WHITE_CASTLES);
-            assertThat(application.getBean(AccountDataStore.class).accountIds()).containsExactly("lichess-owner");
+            assertThat(application.getBean(AccountDataStore.class).rowsByAccount()).containsOnlyKeys("lichess-owner");
             application.getBean(Profiles.class).create("Owner");
 
             // No Lichess session at all: the request is still for the owner's data.

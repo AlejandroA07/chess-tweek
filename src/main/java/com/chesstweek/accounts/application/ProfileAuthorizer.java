@@ -1,8 +1,8 @@
 package com.chesstweek.accounts.application;
 
 import java.time.Clock;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
@@ -18,11 +18,11 @@ import com.chesstweek.identity.LichessSessionService;
  * owner decisions 13 to 15). Once the profile's account ID is settled, {@link #authorize} names
  * it without asking Lichess, and {@link #authorizeConnected} asks Lichess only for its session.
  *
- * <p>The profile settles once, without moving any stored row: with no data, it keeps its own ID;
- * with data under one account ID, it adopts that ID, so the data stays where it is; with data
- * under several (more than one Lichess account was used), it adopts the ID of the Lichess account
- * connected at the next request, and the other accounts' data stays under their own IDs. Until it
- * settles, or when the profile cannot be read, requests are identified through Lichess, as before.
+ * <p>The profile settles once, at its first request, without moving any stored row: with no data,
+ * it keeps its own ID; with data, it adopts the account ID holding the most rows, so that data
+ * stays where it is, and any other account's data stays under its own ID, never shown (owner
+ * decision 14). Until it settles, or when the profile cannot be read, requests are identified
+ * through Lichess, as before.
  *
  * <p>The profile belongs to one Lichess account: the one whose data it adopted, or the first one
  * connected. A request that needs Lichess while another Lichess account is connected stays under
@@ -124,21 +124,14 @@ public class ProfileAuthorizer implements LichessSessionAuthorizer {
     }
 
     private Optional<String> settle(String connectedLichessId) {
-        return profiles.find().flatMap(profile -> {
-            Set<String> stored = data.accountIds();
-            if (stored.isEmpty()) {
-                return Optional.of(profiles.settle(profile.id(), connectedLichessId, clock.instant()));
-            }
-            if (stored.size() == 1) {
-                String only = stored.iterator().next();
-                return Optional.of(profiles.settle(only, only, clock.instant()));
-            }
-            if (connectedLichessId == null) {
-                return Optional.empty();
-            }
-            // A Lichess account with no stored data starts fresh rather than joining another's.
-            String chosen = stored.contains(connectedLichessId) ? connectedLichessId : profile.id();
-            return Optional.of(profiles.settle(chosen, connectedLichessId, clock.instant()));
+        return profiles.find().map(profile -> {
+            Optional<String> largest = data.rowsByAccount().entrySet().stream()
+                    .max(Map.Entry.<String, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+                    .map(Map.Entry::getKey);
+            // Stored data was always under a Lichess account, so the adopted ID is that account's.
+            return largest.isPresent()
+                    ? profiles.settle(largest.get(), largest.get(), clock.instant())
+                    : profiles.settle(profile.id(), connectedLichessId, clock.instant());
         });
     }
 }

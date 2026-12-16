@@ -3,8 +3,10 @@ package com.chesstweek.accounts.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -65,36 +67,34 @@ class ProfileAuthorizerTest {
     }
 
     @Test
-    void dataUnderSeveralAccountsWaitsForTheConnectedOneAndLeavesTheOthersApart() {
+    void dataUnderSeveralAccountsGoesToTheLargestEvenWhenTheSmallerOneIsConnected() {
         var store = new FakeProfiles(OWN_ID);
-        var lichess = new FakeLichess(LichessSessionAuthorization.disconnected(false));
-        var authorizer = authorizer(store, Set.of("old-account", "owner"), lichess);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("alestream", "Alestream", "token"));
+        var authorizer = authorizer(store, Map.of("main-account", 12_108L, "alestream", 53L), lichess);
 
-        assertThat(authorizer.authorize("sealed").type()).isEqualTo(Type.DISCONNECTED);
-        assertThat(store.settled).isNull();
+        var local = authorizer.authorize("sealed");
+        assertThat(local.type()).isEqualTo(Type.LOCAL);
+        assertThat(local.accountId()).isEqualTo("main-account");
+        assertThat(store.settled).isEqualTo("main-account");
+        assertThat(store.lichess).isEqualTo("main-account");
+        assertThat(lichess.calls).hasValue(0);
 
-        lichess.answer = LichessSessionAuthorization.connected("owner", "Owner", "token");
-        var connected = authorizer.authorize("sealed");
+        // The smaller account's Lichess requests stay under its own ID, never mixed in.
+        var connected = authorizer.authorizeConnected("sealed");
         assertThat(connected.type()).isEqualTo(Type.CONNECTED);
-        assertThat(connected.accountId()).isEqualTo("owner");
-        assertThat(store.settled).isEqualTo("owner");
-
-        lichess.answer = LichessSessionAuthorization.disconnected(false);
-        int calls = lichess.calls.get();
-        var later = authorizer.authorize("sealed");
-        assertThat(later.type()).isEqualTo(Type.LOCAL);
-        assertThat(later.accountId()).isEqualTo("owner");
-        assertThat(lichess.calls).hasValue(calls);
+        assertThat(connected.accountId()).isEqualTo("alestream");
     }
 
     @Test
-    void aLichessAccountWithNoStoredDataStartsFreshInsteadOfJoiningAnother() {
+    void theMainAccountConnectedGetsItsSessionForTheProfile() {
         var store = new FakeProfiles(OWN_ID);
-        var lichess = new FakeLichess(LichessSessionAuthorization.connected("new-account", "New", "token"));
-        var authorizer = authorizer(store, Set.of("one", "two"), lichess);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("main-account", "Main", "token"));
+        var authorizer = authorizer(store, Map.of("main-account", 12_108L, "alestream", 53L), lichess);
 
-        assertThat(authorizer.authorize("sealed").accountId()).isEqualTo(OWN_ID);
-        assertThat(store.settled).isEqualTo(OWN_ID);
+        var connected = authorizer.authorizeConnected("sealed");
+
+        assertThat(connected.accountId()).isEqualTo("main-account");
+        assertThat(connected.<String>useAccessToken(token -> token)).isEqualTo("token");
     }
 
     @Test
@@ -128,7 +128,7 @@ class ProfileAuthorizerTest {
     void aProfileSettledEarlierIsNotDecidedAgain() {
         var store = new FakeProfiles(OWN_ID);
         store.settled = "owner";
-        var data = new CountingData(Set.of("someone-else"));
+        var data = new CountingData(Map.of("someone-else", 5L));
         var authorizer = new ProfileAuthorizer(store, data,
                 new FakeLichess(LichessSessionAuthorization.disconnected(false)), Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -193,7 +193,14 @@ class ProfileAuthorizerTest {
     }
 
     private static ProfileAuthorizer authorizer(FakeProfiles store, Set<String> ids, LichessSessionAuthorizer lichess) {
-        return new ProfileAuthorizer(store, new CountingData(ids), lichess, Clock.fixed(NOW, ZoneOffset.UTC));
+        Map<String, Long> rows = new TreeMap<>();
+        ids.forEach(id -> rows.put(id, 1L));
+        return authorizer(store, rows, lichess);
+    }
+
+    private static ProfileAuthorizer authorizer(
+            FakeProfiles store, Map<String, Long> rows, LichessSessionAuthorizer lichess) {
+        return new ProfileAuthorizer(store, new CountingData(rows), lichess, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static final class FakeLichess implements LichessSessionAuthorizer {
@@ -214,17 +221,17 @@ class ProfileAuthorizerTest {
 
     private static final class CountingData implements AccountDataStore {
 
-        private final Set<String> ids;
+        private final Map<String, Long> rows;
         private final AtomicInteger calls = new AtomicInteger();
 
-        CountingData(Set<String> ids) {
-            this.ids = ids;
+        CountingData(Map<String, Long> rows) {
+            this.rows = rows;
         }
 
         @Override
-        public Set<String> accountIds() {
+        public Map<String, Long> rowsByAccount() {
             calls.incrementAndGet();
-            return ids;
+            return rows;
         }
     }
 

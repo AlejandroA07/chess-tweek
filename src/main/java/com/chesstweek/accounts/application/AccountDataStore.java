@@ -1,10 +1,10 @@
 package com.chesstweek.accounts.application;
 
-import java.util.Set;
+import java.util.Map;
 
 /** The account IDs this copy's data is stored under. */
 public interface AccountDataStore {
 
-    /** Every distinct account ID any stored row carries. */
-    Set<String> accountIds();
+    /** How many stored rows carry each account ID. */
+    Map<String, Long> rowsByAccount();
 }

@@ -41,6 +41,31 @@ test('the connected owner reaches every destination from the header', async ({ p
   }
 })
 
+test('without Lichess, every destination opens with the local profile', async ({ page }) => {
+  await stubApi(page, 'disconnected')
+  await page.goto('/')
+  // Lichess is offered, not required.
+  await expect(page.getByRole('heading', { name: 'Connect your Lichess account' })).toBeVisible()
+
+  const header = page.getByRole('navigation', { name: 'Primary' })
+  const cards = page.getByRole('link', { name: /^Open / }).first()
+  for (const [link, title] of [
+    ['Training', 'Training Dashboard'],
+    ['Games', 'Games Dashboard'],
+    ['Puzzles', 'Puzzles Dashboard'],
+    ['Openings', 'Openings Dashboard'],
+  ] as const) {
+    await header.getByRole('link', { name: link, exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
+    await expect(cards).toBeVisible()
+  }
+
+  // Admin's local sections open; getting Lichess games needs Lichess.
+  await header.getByRole('link', { name: 'Admin', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Stockfish' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Get games' })).toHaveCount(0)
+})
+
 test('a retired Training address opens its replacement', async ({ page }) => {
   await stubApi(page, 'connected')
   await page.goto('/#/training/thinking/loop')

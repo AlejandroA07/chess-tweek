@@ -213,9 +213,13 @@ function AppShell() {
     ? { kind: 'checking' }
     : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
   // Created without asking the first time, named after the Chess.com or Lichess account if any.
-  useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
+  const profile = useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
     : sessionQuery.data?.kind === 'connected' ? { kind: 'connected', username: sessionQuery.data.account.username }
       : { kind: 'none' })
+  // Pages open with the local profile, without Lichess (platform upgrade Part 2.1); without a
+  // profile they follow the Lichess session as before. Lichess itself is only the session's.
+  const access: SessionState['kind'] = profile !== null ? 'connected' : session.kind
+  const accountKey = profile !== null ? 'profile' : session.kind === 'connected' ? session.account.id : session.kind
   const setSession = useCallback((next: SessionState) => {
     void storeResult(queryClient, SESSION_QUERY, next)
   }, [queryClient])
@@ -482,85 +486,87 @@ function AppShell() {
               </section>
             )}
             <Suspense fallback={<p className={styles.pageLoading} role="status">Opening the page…</p>}>
-            {reviewGame !== null && session.kind === 'connected' ? (
+            {reviewGame !== null && access === 'connected' ? (
               <GameReview
-                key={`${session.account.id}:${gameKey(reviewGame)}:${reviewGame.ply ?? ''}`}
+                key={`${accountKey}:${gameKey(reviewGame)}:${reviewGame.ply ?? ''}`}
                 game={reviewGame}
                 initialPly={reviewGame.ply}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : thinkingView !== null ? (
               <ThinkingPractice
-                key={session.kind === 'connected' ? session.account.id : session.kind}
-                connectionState={session.kind}
+                key={accountKey}
+                connectionState={access}
                 route={thinkingView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : puzzleView !== null ? (
               <PuzzleTraining
-                accountId={session.kind === 'connected' ? session.account.id : null}
-                connectionState={session.kind}
+                accountId={access === 'connected' ? accountKey : null}
+                connectionState={access}
                 route={puzzleView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : route.href === '#/openings' && session.kind === 'connected' && savedPlaythrough !== null ? (
+            ) : route.href === '#/openings' && access === 'connected' && savedPlaythrough !== null ? (
               <SavedPlaythroughPage
-                key={`${session.account.id} ${savedPlaythrough}`}
+                key={`${accountKey} ${savedPlaythrough}`}
                 id={savedPlaythrough}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : route.href === '#/openings' && session.kind === 'connected' && studyView !== null ? (
+            ) : route.href === '#/openings' && access === 'connected' && studyView !== null ? (
               <OpeningStudy
-                key={`${session.account.id} ${studyHref(studyView)}`}
+                key={`${accountKey} ${studyHref(studyView)}`}
                 route={studyView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : openingsView === 'home' ? (
               <OpeningsDashboard
-                key={session.kind === 'connected' ? session.account.id : session.kind}
-                connectionState={session.kind}
+                key={accountKey}
+                connectionState={access}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : openingsView === 'mine' && session.kind === 'connected' ? (
-              <OpeningNotes key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
-            ) : openingsView === 'studies' && session.kind === 'connected' ? (
-              <StudySourcesPanel key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
-            ) : repertoireView !== null && session.kind === 'connected' ? (
+            ) : openingsView === 'mine' && access === 'connected' ? (
+              <OpeningNotes key={accountKey} onSessionFailure={handleCatalogSessionFailure} />
+            ) : openingsView === 'studies' && access === 'connected' ? (
+              <StudySourcesPanel key={accountKey} onSessionFailure={handleCatalogSessionFailure} />
+            ) : repertoireView !== null && access === 'connected' ? (
               <Repertoires
-                key={session.account.id}
+                key={accountKey}
                 route={repertoireView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : explorerView !== null && session.kind === 'connected' ? (
+            ) : explorerView !== null && access === 'connected' ? (
               <Openings
-                key={session.account.id}
+                key={accountKey}
                 explore={explorerView}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : playthroughsPage && session.kind === 'connected' ? (
-              <SavedPlaythroughsPanel key={session.account.id} onSessionFailure={handleCatalogSessionFailure} />
+            ) : playthroughsPage && access === 'connected' ? (
+              <SavedPlaythroughsPanel key={accountKey} onSessionFailure={handleCatalogSessionFailure} />
             ) : gameListView !== null || reviewGame !== null || playthroughsPage ? (
               // Without a connection these show the library's connection prompt.
               <GamesLibrary
                 // A new account or list starts a fresh library: its own list, filters, and selection.
-                key={`${session.kind === 'connected' ? session.account.id : session.kind} ${gameListView ?? 'all'}`}
+                key={`${accountKey} ${gameListView ?? 'all'}`}
                 list={gameListView ?? 'all'}
-                accountId={session.kind === 'connected' ? session.account.id : null}
-                connectionState={session.kind}
+                accountId={access === 'connected' ? accountKey : null}
+                connectionState={access}
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : route.href === '#/games' ? (
               <GamesDashboard
-                key={session.kind === 'connected' ? session.account.id : session.kind}
-                connectionState={session.kind}
+                key={accountKey}
+                connectionState={access}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : route.href === '#/admin' && session.kind === 'connected' ? (
+            ) : route.href === '#/admin' && access === 'connected' ? (
               <>
-                <AdminGames
-                  lichessUsername={session.account.username}
-                  onSessionFailure={handleCatalogSessionFailure}
-                />
+                {session.kind === 'connected' && (
+                  <AdminGames
+                    lichessUsername={session.account.username}
+                    onSessionFailure={handleCatalogSessionFailure}
+                  />
+                )}
                 <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
                 <AdminAutomaticAnalysis onSessionFailure={handleCatalogSessionFailure} />
                 <AdminEngine onSessionFailure={handleCatalogSessionFailure} />
@@ -570,14 +576,14 @@ function AppShell() {
               // The summary card on the left, the destination cards on the right.
               <div className={styles.dashboardLayout}>
                 <DashboardSummary
-                  key={`${session.kind === 'connected' ? session.account.id : session.kind}:summary`}
-                  connectionState={session.kind}
+                  key={`${accountKey}:summary`}
+                  connectionState={access}
                   lichessRapid={session.kind === 'connected' ? session.account.ratings.rapid : null}
                   onSessionFailure={handleCatalogSessionFailure}
                 />
                 <MainDashboard
-                  key={session.kind === 'connected' ? session.account.id : session.kind}
-                  connectionState={session.kind}
+                  key={accountKey}
+                  connectionState={access}
                   onSessionFailure={handleCatalogSessionFailure}
                 />
               </div>
@@ -660,7 +666,7 @@ function ConnectionPanel({
       <section className={styles.connectionPanel}>
         <p className={styles.eyebrow}>Lichess account</p>
         <h2>Connect your Lichess account</h2>
-        <p>Authorize read-only access to your account and puzzles. Chess Tweek keeps the credential out of browser code and local data.</p>
+        <p>Optional: your puzzles, games, and openings work without it. Connecting adds Lichess game import, your ratings, the Masters and Lichess explorers, and studies. Chess Tweek keeps the credential out of browser code and local data.</p>
         <form method="post" action="/api/lichess/authorize" onSubmit={onConnect}>
           <button className={styles.primaryButton} type="submit" disabled={action === 'connecting'}>
             {action === 'connecting' ? 'Opening Lichess…' : 'Connect Lichess'}

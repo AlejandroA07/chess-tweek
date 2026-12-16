@@ -4,7 +4,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -67,7 +66,8 @@ class StaticResourceCachingTest {
                     .hasValueSatisfying(value -> assertThat(value).startsWith("image/svg+xml"));
             assertThat(favicon.body()).contains("<svg");
 
-            // The API answers only a browser that opened the start link (platform upgrade Part 2.2).
+            // The API answers only a browser that loaded the page, which sets the install cookie
+            // (platform upgrade Part 2.2).
             assertThat(get(client, base + "/api/health").statusCode()).isEqualTo(401);
             // An encoded or padded path reaches the same controller, so it meets the same guard.
             for (String path : new String[] {"/%61pi/health", "/api;x/health", "/api/./health"}) {
@@ -78,10 +78,8 @@ class StaticResourceCachingTest {
                             .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(head.statusCode()).isEqualTo(401);
-            String key = Files.readString(temporaryDirectory.resolve("keys/install.key"));
-            HttpResponse<String> open = get(client, base + "/open?key=" + key);
-            assertThat(open.statusCode()).isEqualTo(303);
-            String cookie = open.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+            String cookie = get(client, base + "/").headers().firstValue("Set-Cookie").orElseThrow()
+                    .split(";", 2)[0];
             HttpResponse<String> api = client.send(
                     HttpRequest.newBuilder(URI.create(base + "/api/health")).header("Cookie", cookie).GET().build(),
                     HttpResponse.BodyHandlers.ofString());

@@ -47,7 +47,7 @@ describe('App', () => {
     expect(screen.queryByText('Backend ready')).not.toBeInTheDocument()
   })
 
-  it('asks for the start link instead of showing the app when the install cookie is missing', async () => {
+  it('asks for a reload instead of showing the app when the install cookie is missing', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => settle(() => {
@@ -61,11 +61,12 @@ describe('App', () => {
 
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'Open Chess Tweek with its start link' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Reload Chess Tweek' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument()
   })
 
-  it('treats any other refused session read as unavailable, not as a missing start link', async () => {
+  it('treats any other refused session read as unavailable, not as a missing install cookie', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => settle(() => {
@@ -80,7 +81,7 @@ describe('App', () => {
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Open Chess Tweek with its start link' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Reload Chess Tweek' })).not.toBeInTheDocument()
   })
 
   it('updates the route and selected navigation item', async () => {

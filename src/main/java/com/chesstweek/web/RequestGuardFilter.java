@@ -26,7 +26,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * The guards every request passes before any controller (platform upgrade Part 2.2), in order:
  * <ol>
  *   <li>The {@code Host} must be the app's own loopback address, which stops DNS rebinding.</li>
- *   <li>{@code GET /open?key=...}, the start link, trades the install key for the install cookie.</li>
+ *   <li>Loading the app's page or its files sets the install cookie when the browser lacks it
+ *       (owner decision 11). Only the app's own Host gets this far, so another website cannot.</li>
  *   <li>Every API request must carry the install cookie. The Lichess OAuth callback is the one
  *       exception: Lichess redirects the browser there from another site, so the SameSite=Strict
  *       cookie is not sent, and the callback is guarded by its OAuth state instead.</li>
@@ -40,8 +41,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public final class RequestGuardFilter extends OncePerRequestFilter {
 
     static final String COOKIE_NAME = "__Host-chess_tweek_install";
-    static final String OPEN_PATH = "/open";
-    static final String KEY_PARAMETER = "key";
     private static final String LICHESS_CALLBACK_PATH = "/api/lichess/callback";
     /** The longest lifetime browsers accept for a cookie. */
     private static final Duration COOKIE_AGE = Duration.ofDays(400);
@@ -63,10 +62,6 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
         }
         // The servlet path is decoded and normalized, as the controllers' mappings see it.
         String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
-        if (path.equals(OPEN_PATH)) {
-            open(request, response);
-            return;
-        }
         if (path.equals("/api") || path.startsWith("/api/")) {
             boolean lichessCallback = path.equals(LICHESS_CALLBACK_PATH) && request.getMethod().equals("GET");
             if (!lichessCallback && !carriesInstallKey(request)) {
@@ -77,31 +72,20 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
                 refuse(response, HttpStatus.FORBIDDEN);
                 return;
             }
+        } else if (!carriesInstallKey(request)) {
+            response.addHeader(HttpHeaders.SET_COOKIE, installCookie().toString());
         }
         chain.doFilter(request, response);
     }
 
-    private void open(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
-        response.setHeader("Referrer-Policy", "no-referrer");
-        if (!request.getMethod().equals("GET") || !installKey.matches(request.getParameter(KEY_PARAMETER))) {
-            response.setStatus(HttpStatus.FORBIDDEN.value());
-            response.setContentType(MediaType.TEXT_PLAIN_VALUE);
-            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            response.getWriter().write(
-                    "This link is not valid. Open Chess Tweek with the link its start command printed.");
-            return;
-        }
-        ResponseCookie cookie = ResponseCookie.from(COOKIE_NAME, installKey.value())
+    private ResponseCookie installCookie() {
+        return ResponseCookie.from(COOKIE_NAME, installKey.value())
                 .path("/")
                 .maxAge(COOKIE_AGE)
                 .secure(true)
                 .httpOnly(true)
                 .sameSite("Strict")
                 .build();
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-        response.setStatus(HttpStatus.SEE_OTHER.value());
-        response.setHeader(HttpHeaders.LOCATION, "/");
     }
 
     private boolean carriesInstallKey(HttpServletRequest request) {

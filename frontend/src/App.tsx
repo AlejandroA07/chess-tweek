@@ -325,7 +325,7 @@ function AppShell() {
                 : playthroughsPage ? 'Saved Playthroughs'
                   : route.label
 
-  if (sessionQuery.error instanceof InstallKeyRequiredError) return <StartLinkNeeded />
+  if (sessionQuery.error instanceof InstallKeyRequiredError) return <ReloadNeeded />
 
   return (
     <div className={styles.shell}>
@@ -691,10 +691,10 @@ function ConnectionPanel({
 
 const ratingSpeeds: RatingSpeed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence']
 
-/** The browser has no install cookie: the app was opened without its start link. */
+/** The browser has no install cookie, which loading the page sets. */
 class InstallKeyRequiredError extends Error {
   constructor() {
-    super('Open Chess Tweek with its start link')
+    super('Reload Chess Tweek')
   }
 }
 
@@ -719,18 +719,20 @@ async function errorCode(response: Response): Promise<string | null> {
   }
 }
 
-/** Shown instead of the app when the browser lacks the install cookie (platform upgrade Part 2.2). */
-function StartLinkNeeded() {
+/**
+ * Shown instead of the app when the browser lacks the install cookie (platform upgrade Part 2.2).
+ * Loading the page sets it, so this appears only if cookies were cleared while the app was open.
+ */
+function ReloadNeeded() {
   return (
-    <main className={styles.startLinkPage}>
+    <main className={styles.reloadPage}>
       <section className={styles.connectionPanel} role="alert">
         <p className={styles.eyebrow}>Chess Tweek</p>
-        <h2>Open Chess Tweek with its start link</h2>
-        <p>
-          This copy opens only from the private link its start command prints in the terminal, so other
-          programs and websites cannot read your data. Find the link that contains
-          {' '}<code>/open?key=</code>{' '}and open it in this browser.
-        </p>
+        <h2>Reload Chess Tweek</h2>
+        <p>This page lost the cookie that lets it read your data. Reloading the page restores it.</p>
+        <button className={styles.primaryButton} type="button" onClick={() => window.location.reload()}>
+          Reload
+        </button>
       </section>
     </main>
   )

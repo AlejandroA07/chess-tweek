@@ -36,10 +36,4 @@ public final class LoopbackRequestPolicy {
     private static String localHost(HttpServletRequest request) {
         return LOCAL_ADDRESS + ":" + request.getLocalPort();
     }
-
-    /** The start link for an app listening on {@code port}. */
-    static String startLink(int port, String key) {
-        return "http://" + LOCAL_ADDRESS + ":" + port + RequestGuardFilter.OPEN_PATH
-                + "?" + RequestGuardFilter.KEY_PARAMETER + "=" + key;
-    }
 }

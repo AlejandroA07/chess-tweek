@@ -164,53 +164,42 @@ class RequestGuardFilterTest {
     }
 
     @Test
-    void theStartLinkSetsTheInstallCookieAndLeavesTheKeyOutOfTheAddress() throws Exception {
-        var open = request("GET", "/open");
-        open.setParameter("key", key.value());
+    void loadingThePageSetsTheInstallCookie() throws Exception {
+        Result result = run(request("GET", "/"));
 
-        Result result = run(open);
-
-        assertThat(result.passed()).isFalse();
-        assertThat(result.response().getStatus()).isEqualTo(303);
-        assertThat(result.response().getHeader("Location")).isEqualTo("/");
-        assertThat(result.response().getHeader("Referrer-Policy")).isEqualTo("no-referrer");
-        assertThat(result.response().getHeader("Cache-Control")).isEqualTo("no-store");
-        String cookie = result.response().getHeader("Set-Cookie");
-        assertThat(cookie)
+        assertThat(result.passed()).isTrue();
+        assertThat(result.response().getHeader("Set-Cookie"))
                 .startsWith("__Host-chess_tweek_install=" + key.value() + ";")
                 .contains("Path=/", "Secure", "HttpOnly", "SameSite=Strict", "Max-Age=34560000");
     }
 
     @Test
-    void aWrongOrMissingStartKeySetsNoCookie() throws Exception {
-        var wrong = request("GET", "/open");
-        wrong.setParameter("key", WRONG_KEY);
-        var missing = request("GET", "/open");
+    void aPageLoadThatAlreadyCarriesTheCookieIsNotSentItAgain() throws Exception {
+        Result result = run(withCookie(request("GET", "/"), key.value()));
 
-        for (var open : new MockHttpServletRequest[] {wrong, missing}) {
-            Result result = run(open);
-            assertThat(result.passed()).isFalse();
-            assertThat(result.response().getStatus()).isEqualTo(403);
-            assertThat(result.response().getHeader("Set-Cookie")).isNull();
-            assertThat(result.response().getContentAsString()).doesNotContain(key.value());
-        }
+        assertThat(result.passed()).isTrue();
+        assertThat(result.response().getHeader("Set-Cookie")).isNull();
     }
 
     @Test
-    void theStartLinkOnlyOpensWithAGet() throws Exception {
-        var post = request("POST", "/open");
-        post.setParameter("key", key.value());
+    void anotherHostNeverReceivesTheInstallCookie() throws Exception {
+        var rebound = request("GET", "/");
+        rebound.removeHeader("Host");
+        rebound.addHeader("Host", "attacker.example:8080");
 
-        Result result = run(post);
+        Result result = run(rebound);
 
         assertThat(result.response().getStatus()).isEqualTo(403);
         assertThat(result.response().getHeader("Set-Cookie")).isNull();
     }
 
     @Test
-    void theStartLinkIsTheAppAddressWithTheKey() {
-        assertThat(RequestGuardConfiguration.startLink(key, 8080))
-                .isEqualTo("http://127.0.0.1:8080/open?key=" + key.value());
+    void aRefusedApiRequestIsNotSentTheInstallCookie() throws Exception {
+        Result result = run(request("GET", "/api/games"));
+
+        assertThat(result.response().getStatus()).isEqualTo(401);
+        assertThat(result.response().getHeader("Set-Cookie")).isNull();
+        assertThat(result.response().getContentAsString()).doesNotContain(key.value());
     }
 
     private Result run(MockHttpServletRequest request) throws Exception {

@@ -30,7 +30,7 @@ if [ "$needs_build" = true ]; then
   printf '%s\n' "$CURRENT_REVISION" > "$BUILD_MARKER"
 fi
 
-echo "Starting Chess Tweek. Once it is ready, open the start link it prints (http://127.0.0.1:8080/open?key=...)."
+echo "Starting Chess Tweek at http://127.0.0.1:8080"
 echo "Press Ctrl+C to stop."
 cd "$PROJECT_ROOT"
 exec "$JAVA_BINARY" -jar "$APP_JAR"

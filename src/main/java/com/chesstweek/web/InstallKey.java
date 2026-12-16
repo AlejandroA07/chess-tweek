@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 /**
  * This copy's per-install secret (platform upgrade Part 2.2): 32 random bytes, created on first
  * start in an owner-only file and reused afterwards. The browser holds it in the install cookie,
- * received through the start link, and every API request must carry it.
+ * set when it loads the app's page, and every API request must carry it.
  */
 public final class InstallKey {
 
@@ -85,7 +85,7 @@ public final class InstallKey {
         return MessageDigest.isEqual(value, candidate.getBytes(StandardCharsets.US_ASCII));
     }
 
-    /** The key's text, for the install cookie and the start link only. */
+    /** The key's text, for the install cookie only. */
     String value() {
         return new String(value, StandardCharsets.US_ASCII);
     }

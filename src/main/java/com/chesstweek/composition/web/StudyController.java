@@ -97,7 +97,7 @@ public final class StudyController {
         if (position.isEmpty()) {
             return error(HttpStatus.BAD_REQUEST, "invalid_study_request");
         }
-        return withSession(sealedSession, authorization -> {
+        return withAccount(sealedSession, authorization -> {
             PositionAnalysis.Result result = positionAnalysis.bestLine(position.get());
             return switch (result.status()) {
                 case READY -> {
@@ -176,12 +176,25 @@ public final class StudyController {
         return legal;
     }
 
+    /** For a request that uses Lichess itself, such as its token. */
     private ResponseEntity<?> withSession(
             String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
-        var authorization = sessionAuthorizer.authorizeConnected(sealedSession);
+        return answer(sessionAuthorizer.authorizeConnected(sealedSession), true, connected);
+    }
+
+    /** For a request that needs only the account, which the local profile names without Lichess. */
+    private ResponseEntity<?> withAccount(
+            String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
+        return answer(sessionAuthorizer.authorize(sealedSession), false, action);
+    }
+
+    private ResponseEntity<?> answer(
+            LichessSessionAuthorization authorization,
+            boolean needsLichess, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
         return switch (authorization.type()) {
             case CONNECTED -> connected.apply(authorization);
-            case DISCONNECTED, LOCAL -> {
+            case LOCAL -> needsLichess ? notConnectedLocal() : connected.apply(authorization);
+            case DISCONNECTED -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore());
                 if (authorization.clearCookie()) {
                     response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
@@ -202,6 +215,12 @@ public final class StudyController {
             case INVALID_RESPONSE -> error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
             case UNAVAILABLE, SUCCESS -> error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
         };
+    }
+
+    /** The account is known, but Lichess is not connected for a request that needs it. */
+    private static ResponseEntity<?> notConnectedLocal() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
+                .body(new ErrorResponse("not_connected"));
     }
 
     private static ResponseEntity<?> ok(Object body) {

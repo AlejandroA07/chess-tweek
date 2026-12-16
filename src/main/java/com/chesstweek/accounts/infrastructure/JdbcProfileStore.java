@@ -54,10 +54,30 @@ public class JdbcProfileStore implements ProfileStore {
 
     @Override
     @Transactional
-    public String settle(String accountId, Instant at) {
-        jdbc.update(
-                "UPDATE accounts_profile SET id = ?, settled_at_ms = ? WHERE singleton = 1 AND settled_at_ms IS NULL",
-                accountId, at.toEpochMilli());
+    public String settle(String accountId, String lichessAccountId, Instant at) {
+        jdbc.update("""
+                UPDATE accounts_profile SET id = ?, lichess_account_id = ?, settled_at_ms = ?
+                WHERE singleton = 1 AND settled_at_ms IS NULL
+                """, accountId, lichessAccountId, at.toEpochMilli());
         return settledId().orElseThrow(() -> new IllegalStateException("The profile was not settled"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> lichessAccountId() {
+        return jdbc.queryForList(
+                        "SELECT lichess_account_id FROM accounts_profile WHERE singleton = 1 AND lichess_account_id IS NOT NULL",
+                        String.class)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    @Transactional
+    public String linkLichess(String lichessAccountId) {
+        jdbc.update(
+                "UPDATE accounts_profile SET lichess_account_id = ? WHERE singleton = 1 AND lichess_account_id IS NULL",
+                lichessAccountId);
+        return lichessAccountId().orElseThrow(() -> new IllegalStateException("The profile has no Lichess account"));
     }
 }

@@ -17,8 +17,18 @@ public interface ProfileStore {
     Optional<String> settledId();
 
     /**
-     * Makes {@code accountId} the profile's final account ID, unless it is already final; returns
+     * Makes {@code accountId} the profile's final account ID, belonging to the Lichess account
+     * {@code lichessAccountId} (null when none is known yet), unless it is already final; returns
      * the final ID.
      */
-    String settle(String accountId, Instant at);
+    String settle(String accountId, String lichessAccountId, Instant at);
+
+    /** The Lichess account the profile belongs to, or empty before one is known. */
+    Optional<String> lichessAccountId();
+
+    /**
+     * Makes {@code lichessAccountId} the profile's Lichess account unless it already has one;
+     * returns the profile's Lichess account.
+     */
+    String linkLichess(String lichessAccountId);
 }

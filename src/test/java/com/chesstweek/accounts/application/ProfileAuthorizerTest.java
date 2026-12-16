@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 import com.chesstweek.accounts.api.Profile;
 import com.chesstweek.identity.LichessSessionAuthorization;
@@ -135,6 +136,62 @@ class ProfileAuthorizerTest {
         assertThat(data.calls).hasValue(0);
     }
 
+    @Test
+    void anotherLichessAccountConnectedLaterKeepsItsOwnIdAndIsNeverMixedIn() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("owner", "Owner", "token"));
+        var authorizer = authorizer(store, Set.of("owner"), lichess);
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo("owner");
+
+        lichess.answer = LichessSessionAuthorization.connected("second-account", "Second", "token-2");
+        var second = authorizer.authorizeConnected("sealed");
+
+        assertThat(second.type()).isEqualTo(Type.CONNECTED);
+        assertThat(second.accountId()).isEqualTo("second-account");
+        // Local features still show the profile's own data.
+        assertThat(authorizer.authorize("sealed").accountId()).isEqualTo("owner");
+    }
+
+    @Test
+    void aNewCopyBelongsToTheFirstLichessAccountConnected() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.disconnected(false));
+        var authorizer = authorizer(store, Set.of(), lichess);
+        assertThat(authorizer.authorize("sealed").accountId()).isEqualTo(OWN_ID);
+
+        lichess.answer = LichessSessionAuthorization.connected("first", "First", "token");
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo(OWN_ID);
+        lichess.answer = LichessSessionAuthorization.connected("other", "Other", "token");
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo("other");
+        assertThat(store.lichess).isEqualTo("first");
+    }
+
+    @Test
+    void aProfileThatCannotBeReadFallsBackToLichessAndSettlesLater() {
+        var store = new FakeProfiles(OWN_ID) {
+            private boolean broken = true;
+
+            @Override
+            public Optional<String> settledId() {
+                if (broken) {
+                    broken = false;
+                    throw new DataAccessResourceFailureException("database is locked");
+                }
+                return super.settledId();
+            }
+        };
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("owner", "Owner", "token"));
+        var authorizer = authorizer(store, Set.of("owner"), lichess);
+
+        var first = authorizer.authorize("sealed");
+        assertThat(first.type()).isEqualTo(Type.CONNECTED);
+        assertThat(first.accountId()).isEqualTo("owner");
+
+        var later = authorizer.authorize("sealed");
+        assertThat(later.type()).isEqualTo(Type.LOCAL);
+        assertThat(later.accountId()).isEqualTo("owner");
+    }
+
     private static ProfileAuthorizer authorizer(FakeProfiles store, Set<String> ids, LichessSessionAuthorizer lichess) {
         return new ProfileAuthorizer(store, new CountingData(ids), lichess, Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -171,10 +228,11 @@ class ProfileAuthorizerTest {
         }
     }
 
-    private static final class FakeProfiles implements ProfileStore {
+    private static class FakeProfiles implements ProfileStore {
 
         private final String id;
         private String settled;
+        private String lichess;
 
         FakeProfiles(String id) {
             this.id = id;
@@ -196,11 +254,25 @@ class ProfileAuthorizerTest {
         }
 
         @Override
-        public String settle(String accountId, Instant at) {
+        public String settle(String accountId, String lichessAccountId, Instant at) {
             if (settled == null) {
                 settled = accountId;
+                lichess = lichessAccountId;
             }
             return settled;
+        }
+
+        @Override
+        public Optional<String> lichessAccountId() {
+            return Optional.ofNullable(lichess);
+        }
+
+        @Override
+        public String linkLichess(String lichessAccountId) {
+            if (lichess == null) {
+                lichess = lichessAccountId;
+            }
+            return lichess;
         }
     }
 }

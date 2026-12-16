@@ -50,6 +50,15 @@ class RequestGuardFilterTest {
     }
 
     @Test
+    void theAppAddressWithAnotherPortIsRefused() throws Exception {
+        var otherPort = withCookie(request("GET", "/api/games"), key.value());
+        otherPort.removeHeader("Host");
+        otherPort.addHeader("Host", "127.0.0.1:9090");
+
+        assertThat(run(otherPort).response().getStatus()).isEqualTo(403);
+    }
+
+    @Test
     void localhostByNameAndAMissingHostAreRefused() throws Exception {
         var byName = request("GET", "/");
         byName.removeHeader("Host");
@@ -183,7 +192,7 @@ class RequestGuardFilterTest {
 
     @Test
     void theStartLinkIsTheAppAddressWithTheKey() {
-        assertThat(RequestGuardConfiguration.startLink(key))
+        assertThat(RequestGuardConfiguration.startLink(key, 8080))
                 .isEqualTo("http://127.0.0.1:8080/open?key=" + key.value());
     }
 
@@ -197,6 +206,7 @@ class RequestGuardFilterTest {
     private static MockHttpServletRequest request(String method, String path) {
         var request = new MockHttpServletRequest(method, path);
         request.setServletPath(path);
+        request.setLocalPort(8080);
         request.addHeader("Host", "127.0.0.1:8080");
         return request;
     }

@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +34,7 @@ class StaticResourceCachingTest {
                         "--server.port=0",
                         "--chess-tweek.database.path="
                                 + MigratedDatabase.at(temporaryDirectory.resolve("runtime/chess-tweek.db")),
+                        "--chess-tweek.install-key.path=" + temporaryDirectory.resolve("keys/install.key"),
                         "--logging.level.root=OFF")) {
             String base = "http://127.0.0.1:"
                     + application.getEnvironment().getProperty("local.server.port");
@@ -65,7 +67,15 @@ class StaticResourceCachingTest {
                     .hasValueSatisfying(value -> assertThat(value).startsWith("image/svg+xml"));
             assertThat(favicon.body()).contains("<svg");
 
-            HttpResponse<String> api = get(client, base + "/api/health");
+            // The API answers only a browser that opened the start link (platform upgrade Part 2.2).
+            assertThat(get(client, base + "/api/health").statusCode()).isEqualTo(401);
+            String key = Files.readString(temporaryDirectory.resolve("keys/install.key"));
+            HttpResponse<String> open = get(client, base + "/open?key=" + key);
+            assertThat(open.statusCode()).isEqualTo(303);
+            String cookie = open.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
+            HttpResponse<String> api = client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/api/health")).header("Cookie", cookie).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
             assertThat(api.statusCode()).isEqualTo(200);
         }
     }

@@ -123,6 +123,8 @@ Each part is shippable on its own. Parts in the same phase can run in parallel b
 
 **2.2 Request security without a login.** The app listens only on `127.0.0.1`, but a website open in the same browser can still try to send requests to it. Keep and test every existing guard: the `Host` header must be the app's own loopback address (stops DNS rebinding), the `Origin` must be the app itself on every change (stops cross-site requests), and a per-install secret cookie, created on first start and stored with owner-only file access on Mac and Windows, is required on every API call. Each guard gets a denied-path test.
 
+Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1 then removes. The browser receives the per-install secret through a start link (owner decision 11): the secret is 32 random bytes in `var/install.key`, created owner-only on first start; when the app is ready it prints `http://127.0.0.1:8080/open?key=...`, and opening that link sets the install cookie (`__Host-`, `HttpOnly`, `SameSite=Strict`, 400 days) and redirects to `/` without the key. Every `/api` request needs the cookie, except the Lichess OAuth callback, which Lichess reaches from another site (so a `SameSite=Strict` cookie is not sent) and which its OAuth state already guards. A browser without the cookie shows only a notice asking for the start link. The page and its assets need no cookie. The guards live in one request filter in the application root, `com.chesstweek.web.RequestGuardFilter`, ahead of every controller.
+
 **2.3 Data migration.** One migration maps the existing Lichess account ID to the new profile ID across the 25 account-scoped tables, so the owner keeps every game, analysis, Puzzle history, repertoire, and note. Tested on a copy of the real database first, as earlier migrations were.
 
 **2.4 Linked accounts.** A Settings page: link Lichess (OAuth, used only for import, ratings, the explorer, and studies; recommended by the app), and set a Chess.com username. The Lichess token stays out of the database (ADR 0004's rule) and is sent only to Lichess. Unlinking keeps imported games. Ratings show their last-updated time. Checked 2026-12-13 with one unauthenticated request each: the Lichess games explorer (`explorer.lichess.org/lichess`) answers 401 Authorization Required, so it needs the linked Lichess token; the Masters explorer (`explorer.lichess.org/masters`) answers without a login. Every feature built on the Lichess games explorer therefore needs a linked Lichess account (see "What the app becomes").
@@ -180,6 +182,9 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 7 | Visual direction | Deferred until the owner brings reference images. Fixed now: one dark theme, no board animation, animation allowed off the board. | 2026-12-13 |
 | 8 | Hosting budget | No longer applies: there is no server. | 2026-12-12 |
 | 9 | React Router | Deferred to Part 5.2. Page-by-page loading did not need it, and adopting it now would rewrite `App.tsx`'s routing for structure only. It stays an approved dependency, to be weighed when `App.tsx` is split. | 2026-12-14 |
+| 10 | Phase 2 order | Part 2.2 first, so the Lichess check is removed (2.1) only after the guards that replace it exist. | 2026-12-16 |
+| 11 | How the browser gets the per-install secret | A start link printed by the app (as Jupyter does), not a cookie set on every page load, so other programs and users on the computer cannot get in. A new browser or cleared cookies needs the printed link again. | 2026-12-16 |
+| 12 | Local profile name | Asked on first start; the owner's copy takes the Lichess username in the 2.3 migration. | 2026-12-16 |
 
 ## Architecture decisions this plan changes
 

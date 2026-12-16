@@ -615,3 +615,15 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* The start-link notice stands alone, without the shell (platform upgrade Part 2.2). */
+.startLinkPage {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: var(--space-5);
+}
+
+.startLinkPage .connectionPanel {
+  max-width: 40rem;
+}

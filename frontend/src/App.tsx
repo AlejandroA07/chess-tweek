@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createQueryClient, storeResult } from './queryClient'
+import { SERVER_ERROR } from './trainingErrorCodes'
 import styles from './App.module.css'
 import { DashboardSummary } from './DashboardSummary'
 import { gameKey, parseGameKey } from './gameRef'
@@ -323,6 +324,8 @@ function AppShell() {
               : gameListView !== null ? gameList(gameListView).title
                 : playthroughsPage ? 'Saved Playthroughs'
                   : route.label
+
+  if (sessionQuery.error instanceof InstallKeyRequiredError) return <StartLinkNeeded />
 
   return (
     <div className={styles.shell}>
@@ -687,13 +690,50 @@ function ConnectionPanel({
 }
 
 const ratingSpeeds: RatingSpeed[] = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence']
+
+/** The browser has no install cookie: the app was opened without its start link. */
+class InstallKeyRequiredError extends Error {
+  constructor() {
+    super('Open Chess Tweek with its start link')
+  }
+}
+
 /** Reads who is connected; a 503 means the session store cannot be read. */
 async function readSession(signal: AbortSignal): Promise<SessionState> {
   const response = await fetch('/api/lichess/session', { credentials: 'same-origin', signal })
   if (response.status === 503) return { kind: 'unavailable' }
+  if (response.status === 401 && await errorCode(response) === SERVER_ERROR.installKeyRequired) {
+    throw new InstallKeyRequiredError()
+  }
   if (!response.ok) throw new Error('Session request failed')
   const body: unknown = await response.json()
   return parseSession(body)
+}
+
+async function errorCode(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json()
+    return isRecord(body) && typeof body.error === 'string' ? body.error : null
+  } catch {
+    return null
+  }
+}
+
+/** Shown instead of the app when the browser lacks the install cookie (platform upgrade Part 2.2). */
+function StartLinkNeeded() {
+  return (
+    <main className={styles.startLinkPage}>
+      <section className={styles.connectionPanel} role="alert">
+        <p className={styles.eyebrow}>Chess Tweek</p>
+        <h2>Open Chess Tweek with its start link</h2>
+        <p>
+          This copy opens only from the private link its start command prints in the terminal, so other
+          programs and websites cannot read your data. Find the line that starts with
+          {' '}<code>http://127.0.0.1:8080/open?key=</code>{' '}and open it in this browser.
+        </p>
+      </section>
+    </main>
+  )
 }
 
 function parseSession(value: unknown): SessionState {

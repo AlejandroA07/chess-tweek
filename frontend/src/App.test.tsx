@@ -47,6 +47,42 @@ describe('App', () => {
     expect(screen.queryByText('Backend ready')).not.toBeInTheDocument()
   })
 
+  it('asks for the start link instead of showing the app when the install cookie is missing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => settle(() => {
+        const url = requestUrl(input)
+        if (url === '/api/lichess/session') {
+          return { ok: false, status: 401, json: () => Promise.resolve({ error: 'install_key_required' }) }
+        }
+        throw new Error(`Unexpected request: ${url}`)
+      })),
+    )
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Open Chess Tweek with its start link' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument()
+  })
+
+  it('treats any other refused session read as unavailable, not as a missing start link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => settle(() => {
+        const url = requestUrl(input)
+        if (url === '/api/lichess/session') {
+          return { ok: false, status: 401, json: () => Promise.resolve({ error: 'not_connected' }) }
+        }
+        throw new Error(`Unexpected request: ${url}`)
+      })),
+    )
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Open Chess Tweek with its start link' })).not.toBeInTheDocument()
+  })
+
   it('updates the route and selected navigation item', async () => {
     render(<App />)
 

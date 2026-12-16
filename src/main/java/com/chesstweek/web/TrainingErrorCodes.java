@@ -7,6 +7,7 @@ package com.chesstweek.web;
  */
 public final class TrainingErrorCodes {
 
+    public static final String INSTALL_KEY_REQUIRED = "install_key_required";
     public static final String NOT_CONNECTED = "not_connected";
     public static final String SESSION_UNAVAILABLE = "session_unavailable";
     public static final String TRAINING_UNAVAILABLE = "training_unavailable";

@@ -4,6 +4,7 @@
  * the server does not define.
  */
 export const SERVER_ERROR = {
+  installKeyRequired: 'install_key_required',
   sessionUnavailable: 'session_unavailable',
   trainingUnavailable: 'training_unavailable',
   illegalMove: 'illegal_training_move',

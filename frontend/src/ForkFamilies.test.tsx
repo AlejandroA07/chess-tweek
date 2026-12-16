@@ -91,7 +91,7 @@ describe('Fork families', () => {
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByText(
-      'No fork families yet. They appear after the Lichess Puzzle database is imported from Admin.',
+      'No fork families yet. They appear after the Lichess Puzzle database is imported in Settings.',
     )).toBeInTheDocument()
   })
 

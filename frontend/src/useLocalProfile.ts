@@ -13,7 +13,7 @@ export type LichessIdentity = { kind: 'checking' } | { kind: 'none' } | { kind: 
 /**
  * This copy's local profile (docs/specs/platform-upgrade.md, Part 2.1, owner decision 12). The
  * first time the app finds none, it creates one without asking, named after the Chess.com
- * username set in Admin, else the connected Lichess username, else `DEFAULT_PROFILE_NAME`. Nothing
+ * username set in Settings, else the connected Lichess username, else `DEFAULT_PROFILE_NAME`. Nothing
  * here ever blocks the app: a failed read or creation is tried again on the next start.
  */
 export function useLocalProfile(lichess: LichessIdentity) {

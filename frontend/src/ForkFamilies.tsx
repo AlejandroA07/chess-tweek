@@ -101,7 +101,7 @@ export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (fail
     {state.kind === 'loading' && <p role="status">Loading the fork families…</p>}
     {state.kind === 'failed' && <LoadFailure what="Fork families" onRetry={reload} back={back} />}
     {state.kind === 'ready' && state.data.length === 0 && <p className={puzzleStyles.muted}>
-      No fork families yet. They appear after the Lichess Puzzle database is imported from Admin.
+      No fork families yet. They appear after the Lichess Puzzle database is imported in Settings.
     </p>}
     {state.kind === 'ready' && state.data.length > 0 && <DashboardCards
       label="Fork families"

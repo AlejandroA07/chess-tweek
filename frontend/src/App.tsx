@@ -8,6 +8,7 @@ import { DashboardSummary } from './DashboardSummary'
 import { gameKey, parseGameKey } from './gameRef'
 import { MainDashboard } from './MainDashboard'
 import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from './gameLists'
+import { SETTINGS } from './settingsRoute'
 import { OPENINGS_SECTIONS, openingsPage, parseSavedPlaythroughRoute } from './openingsRoutes'
 import { PUZZLE_SECTIONS, puzzleRoute } from './puzzleRoutes'
 import { parseExplorerRoute, parseStudyRoute, studyHref } from './openingExplorer'
@@ -22,6 +23,7 @@ const AdminChessCom = lazy(() => import('./AdminChessCom').then((m) => ({ defaul
 const AdminEngine = lazy(() => import('./AdminEngine').then((m) => ({ default: m.AdminEngine })))
 const AdminGames = lazy(() => import('./AdminGames').then((m) => ({ default: m.AdminGames })))
 const AdminPuzzleCorpus = lazy(() => import('./AdminPuzzleCorpus').then((m) => ({ default: m.AdminPuzzleCorpus })))
+const ProfileSettings = lazy(() => import('./ProfileSettings').then((m) => ({ default: m.ProfileSettings })))
 const GameReview = lazy(() => import('./GameReview').then((m) => ({ default: m.GameReview })))
 const GamesDashboard = lazy(() => import('./GamesDashboard').then((m) => ({ default: m.GamesDashboard })))
 const GamesLibrary = lazy(() => import('./GamesLibrary').then((m) => ({ default: m.GamesLibrary })))
@@ -85,7 +87,7 @@ const navigation: Route[] = [
     emptyState: {
       eyebrow: 'Local game library',
       title: 'No games stored on this Mac',
-      description: 'Completed games appear here after you connect Lichess and get them on Admin.',
+      description: 'Completed games appear here after you connect Lichess and get them in Settings.',
     },
   },
   {
@@ -122,14 +124,14 @@ const navigation: Route[] = [
     },
   },
   {
-    href: '#/admin',
+    href: SETTINGS,
     icon: 'admin',
-    label: 'Admin',
+    label: 'Settings',
     emptyState: {
-      eyebrow: 'Local operations',
-      title: 'No local controls available yet',
+      eyebrow: 'Settings',
+      title: 'Connect Lichess to change your settings',
       description:
-        'Lichess, Stockfish, retrieval, storage, and database controls will appear here as those capabilities are implemented.',
+        'Your profile, Lichess and Chess.com accounts, game retrieval, Stockfish, and the Puzzle library are set here.',
     },
   },
 ]
@@ -469,7 +471,7 @@ function AppShell() {
             {route.href === '#/dashboard' && callbackNotice && (
               <CallbackBanner notice={callbackNotice} onDismiss={() => setCallbackNotice(null)} />
             )}
-            {(route.href === '#/admin' || (route.href === '#/dashboard' && session.kind !== 'connected')) && (
+            {(route.href === SETTINGS && access !== 'connected') || (route.href === '#/dashboard' && session.kind !== 'connected') ? (
               <ConnectionPanel
                 session={session}
                 action={accountAction}
@@ -478,7 +480,7 @@ function AppShell() {
                 onLogout={logout}
                 onRetry={retrySession}
               />
-            )}
+            ) : null}
             {route.href === '#/dashboard' && session.kind === 'connected' && (
               <section className={styles.accountStatus} aria-label="Lichess account">
                 <span className={styles.accountIndicator} aria-hidden="true" />
@@ -559,15 +561,32 @@ function AppShell() {
                 connectionState={access}
                 onSessionFailure={handleCatalogSessionFailure}
               />
-            ) : route.href === '#/admin' && access === 'connected' ? (
+            ) : route.href === SETTINGS && access === 'connected' ? (
+              // You, then your accounts, then the tools (docs/specs/platform-upgrade.md, Part 2.4).
               <>
+                {profile !== null && (
+                  <ProfileSettings
+                    profile={profile}
+                    connectedLichess={session.kind === 'connected'
+                      ? { id: session.account.id, username: session.account.username }
+                      : null}
+                  />
+                )}
+                <ConnectionPanel
+                  session={session}
+                  action={accountAction}
+                  error={accountError}
+                  onConnect={() => setAccountAction('connecting')}
+                  onLogout={logout}
+                  onRetry={retrySession}
+                />
+                <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
                 {session.kind === 'connected' && (
                   <AdminGames
                     lichessUsername={session.account.username}
                     onSessionFailure={handleCatalogSessionFailure}
                   />
                 )}
-                <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
                 <AdminAutomaticAnalysis onSessionFailure={handleCatalogSessionFailure} />
                 <AdminEngine onSessionFailure={handleCatalogSessionFailure} />
                 <AdminPuzzleCorpus onSessionFailure={handleCatalogSessionFailure} />
@@ -804,13 +823,19 @@ function readCallbackNotice(): CallbackNotice | null {
 }
 
 /** Shows the replacement's address in place of a retired one, such as Puzzle Loop's. */
+/** The current address for a retired one: Admin became Settings, and old Training addresses moved. */
+function appRedirect(hash: string): string | null {
+  return hash === '#/admin' ? SETTINGS : trainingRedirect(hash)
+}
+
 function followRedirect() {
-  const target = trainingRedirect(window.location.hash)
+  const target = appRedirect(window.location.hash)
   if (target !== null) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${target}`)
 }
 
 function currentRoute() {
-  const hash = window.location.hash || '#/dashboard'
+  const address = window.location.hash || '#/dashboard'
+  const hash = appRedirect(address) ?? address
   if (currentReviewGame() !== null || gameListRoute(hash) !== null || hash === SAVED_PLAYTHROUGHS) {
     return navigation.find((item) => item.href === '#/games') ?? navigation[0]
   }

@@ -1,3 +1,4 @@
+import { SETTINGS } from './settingsRoute'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,7 +30,7 @@ type PlayerState =
 
 /**
  * Manual retrieval of finished games from one site. Lichess uses the connected account; chess.com
- * uses the username saved on Admin.
+ * uses the username saved in Settings.
  */
 /** Hands a lost Lichess session to the shell; true when the error was one. */
 function sessionFailure(error: unknown, onSessionFailure: (failure: 'not_connected') => void) {
@@ -142,7 +143,7 @@ export function GameRetrievalPanel({
         <div className={styles.account} role="status">
           <p>No chess.com username is saved for this account yet.</p>
           <p>
-            <a ref={adminLink} href="#/admin" onClick={onClose}>Add your chess.com username on Admin</a>, then come back
+            <a ref={adminLink} href={SETTINGS} onClick={onClose}>Add your chess.com username in Settings</a>, then come back
             to get games.
           </p>
         </div>
@@ -296,7 +297,7 @@ function retrievalErrorMessage(
     return 'No Chess.com games are stored yet, so there is no newest game to start from. Choose A number of games for your first download.'
   }
   if (submission.failure === 'player_not_found') {
-    return 'Chess.com has no player with this username. Check the username on Admin, then try again.'
+    return 'Chess.com has no player with this username. Check the username in Settings, then try again.'
   }
   return 'Games could not be retrieved. Your stored library was not changed. Try again.'
 }

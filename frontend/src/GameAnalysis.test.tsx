@@ -176,7 +176,7 @@ describe('Game analysis on Games', () => {
     const alert = await screen.findByRole('alert', {}, { timeout: 3_000 })
     expect(alert).toHaveTextContent('Analysis failed')
     expect(alert).toHaveTextContent('Stockfish could not be started. Nothing was saved.')
-    expect(screen.getByRole('link', { name: 'Open Admin' })).toHaveAttribute('href', '#/admin')
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '#/settings')
 
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     await waitFor(() => expect(requests.filter(
@@ -247,7 +247,7 @@ describe('Game analysis on Games', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Analysis did not start')
     expect(alert).toHaveTextContent('Analysis needs an engine benchmark first.')
-    expect(screen.getByRole('link', { name: 'Open Admin' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Analyze my moves against Rival' })).toBeEnabled()
   })
 

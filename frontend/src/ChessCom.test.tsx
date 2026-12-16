@@ -112,8 +112,8 @@ describe('Get Chess.com Games', () => {
     server(() => json(200, { username: null }))
     panel()
 
-    expect(await screen.findByRole('link', { name: 'Add your chess.com username on Admin' }))
-      .toHaveAttribute('href', '#/admin')
+    expect(await screen.findByRole('link', { name: 'Add your chess.com username in Settings' }))
+      .toHaveAttribute('href', '#/settings')
     expect(screen.queryByRole('button', { name: 'Get Games' })).not.toBeInTheDocument()
   })
 
@@ -158,7 +158,7 @@ describe('Get Chess.com Games', () => {
     fireEvent.click(submit)
 
     await waitFor(() => expect(
-      screen.getByRole('link', { name: 'Add your chess.com username on Admin' }),
+      screen.getByRole('link', { name: 'Add your chess.com username in Settings' }),
     ).toHaveFocus())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

@@ -198,6 +198,20 @@ class ProfileAuthorizerTest {
         assertThat(later.accountId()).isEqualTo("owner");
     }
 
+    @Test
+    void switchingTheProfilesLichessAccountAppliesToTheNextRequest() {
+        var store = new FakeProfiles(OWN_ID);
+        var lichess = new FakeLichess(LichessSessionAuthorization.connected("first", "First", "token"));
+        var authorizer = authorizer(store, Set.of(), lichess);
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo(OWN_ID);
+
+        lichess.answer = LichessSessionAuthorization.connected("second", "Second", "token-2");
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo("second");
+        store.replaceLichess("second");
+
+        assertThat(authorizer.authorizeConnected("sealed").accountId()).isEqualTo(OWN_ID);
+    }
+
     private static ProfileAuthorizer authorizer(FakeProfiles store, Set<String> ids, LichessSessionAuthorizer lichess) {
         Map<String, Long> rows = new TreeMap<>();
         ids.forEach(id -> rows.put(id, 1L));
@@ -286,6 +300,16 @@ class ProfileAuthorizerTest {
                 lichess = lichessAccountId;
             }
             return lichess;
+        }
+
+        @Override
+        public void replaceLichess(String lichessAccountId) {
+            lichess = lichessAccountId;
+        }
+
+        @Override
+        public boolean rename(String displayName) {
+            return id != null;
         }
     }
 }

@@ -199,7 +199,7 @@ describe('OpeningStudy', () => {
 
     expect(await screen.findByText('Stockfish is busy with a game analysis. Try again when it finishes.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/Run the Stockfish benchmark in Admin first/)).toBeInTheDocument()
+    expect(await screen.findByText(/Run the Stockfish benchmark in Settings first/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Carlsen/ }))
     expect(await screen.findByText('Lichess no longer has this game.')).toBeInTheDocument()

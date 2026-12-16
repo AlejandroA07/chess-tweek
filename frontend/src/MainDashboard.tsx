@@ -14,7 +14,7 @@ type SessionFailure = 'not_connected' | 'session_unavailable'
 const LOADING: CardStatus = { kind: 'loading' }
 
 /**
- * The Dashboard's cards: one per navigation destination except Dashboard and Admin, in the
+ * The Dashboard's cards: one per navigation destination except Dashboard and Settings, in the
  * navigation's order, beside the summary card: three, then two centred. Saved progress needs the Lichess connection, so nothing is requested without it.
  */
 export function MainDashboard({

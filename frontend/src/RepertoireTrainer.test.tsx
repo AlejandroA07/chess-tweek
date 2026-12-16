@@ -166,6 +166,6 @@ describe('Repertoire trainer', () => {
     expect(scoreText({ centipawns: 0, mate: null })).toBe('0.0')
     expect(scoreText({ centipawns: null, mate: 2 })).toBe('mate in 2')
     expect(scoreText({ centipawns: null, mate: -3 })).toBe('mated in 3')
-    expect(problemText('engine_no_profile', null)).toBe('Run the Stockfish benchmark in Admin first, so Stockfish knows how long to think.')
+    expect(problemText('engine_no_profile', null)).toBe('Run the Stockfish benchmark in Settings first, so Stockfish knows how long to think.')
   })
 })

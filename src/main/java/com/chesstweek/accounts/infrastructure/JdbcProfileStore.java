@@ -80,4 +80,16 @@ public class JdbcProfileStore implements ProfileStore {
                 lichessAccountId);
         return lichessAccountId().orElseThrow(() -> new IllegalStateException("The profile has no Lichess account"));
     }
+
+    @Override
+    @Transactional
+    public void replaceLichess(String lichessAccountId) {
+        jdbc.update("UPDATE accounts_profile SET lichess_account_id = ? WHERE singleton = 1", lichessAccountId);
+    }
+
+    @Override
+    @Transactional
+    public boolean rename(String displayName) {
+        return jdbc.update("UPDATE accounts_profile SET display_name = ? WHERE singleton = 1", displayName) == 1;
+    }
 }

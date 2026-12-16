@@ -1,3 +1,4 @@
+import { SETTINGS } from './settingsRoute'
 import styles from './GameAnalysisPanel.module.css'
 import { useNow } from './useNow'
 import type {
@@ -21,15 +22,15 @@ const jobFailures: Record<AnalysisJobFailure, Explanation> = {
     admin: false,
   },
   engine_unavailable: {
-    text: 'Stockfish could not be started. Nothing was saved. Open Admin and run Test Engine.',
+    text: 'Stockfish could not be started. Nothing was saved. Open Settings and run Test Engine.',
     admin: true,
   },
   engine_failed: {
-    text: 'Stockfish stopped or gave unusable output. Nothing was saved. Try again; if it repeats, test the engine on Admin.',
+    text: 'Stockfish stopped or gave unusable output. Nothing was saved. Try again; if it repeats, test the engine in Settings.',
     admin: true,
   },
   profile_outdated: {
-    text: 'Stockfish has changed since the last benchmark. Nothing was saved. Open Admin and run the benchmark again.',
+    text: 'Stockfish has changed since the last benchmark. Nothing was saved. Open Settings and run the benchmark again.',
     admin: true,
   },
   storage_failed: {
@@ -41,7 +42,7 @@ const jobFailures: Record<AnalysisJobFailure, Explanation> = {
 const startFailures: Record<AnalysisRequestFailure, Explanation> = {
   analysis_busy: { text: 'Another analysis is already running. Wait for it to finish or cancel it.', admin: false },
   already_analyzed: { text: 'This side is already analyzed. Refresh the library to see it.', admin: false },
-  engine_profile_missing: { text: 'Analysis needs an engine benchmark first. Open Admin and run the benchmark.', admin: true },
+  engine_profile_missing: { text: 'Analysis needs an engine benchmark first. Open Settings and run the benchmark.', admin: true },
   analysis_not_supported: { text: 'This game cannot be analyzed. Only standard chess games are supported.', admin: false },
   game_not_found: { text: 'This game is no longer stored. Refresh the library and try again.', admin: false },
   no_running_analysis: { text: 'No analysis is running.', admin: false },
@@ -103,7 +104,7 @@ export function GameAnalysisPanel({
           {refused}
           <div className={styles.actions}>
             {startFailures[startFailure].admin && (
-              <a className={styles.secondary} href="#/admin">Open Admin</a>
+              <a className={styles.secondary} href={SETTINGS}>Open Settings</a>
             )}
             <button className={styles.tertiary} type="button" onClick={onDismiss}>Dismiss</button>
           </div>
@@ -196,7 +197,7 @@ export function GameAnalysisPanel({
         </div>
         <div className={styles.actions}>
           <button className={styles.secondary} type="button" onClick={onRetry}>Try Again</button>
-          {failure.admin && <a className={styles.secondary} href="#/admin">Open Admin</a>}
+          {failure.admin && <a className={styles.secondary} href={SETTINGS}>Open Settings</a>}
           <button className={styles.tertiary} type="button" onClick={onDismiss}>Dismiss</button>
         </div>
       </section>

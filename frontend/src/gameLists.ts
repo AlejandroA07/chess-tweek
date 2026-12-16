@@ -1,3 +1,4 @@
+import { SETTINGS } from './settingsRoute'
 import { EMPTY_CATALOG_FILTERS, type CatalogFilters } from './gameCatalog'
 
 export type GameListKey = 'all' | 'lichess' | 'chesscom' | 'analyzed' | 'favorites'
@@ -16,11 +17,11 @@ export type GameList = {
   empty: { text: string; href: string; action: string }
 }
 
-/** Games come from Admin: what an empty list of stored games says. */
+/** Games come from Settings: what an empty list of stored games says. */
 const GET_GAMES = {
-  text: 'Games are stored on this Mac when you get them from Lichess or Chess.com on Admin.',
-  href: '#/admin',
-  action: 'Get games on Admin',
+  text: 'Games are stored on this Mac when you get them from Lichess or Chess.com in Settings.',
+  href: SETTINGS,
+  action: 'Get games in Settings',
 }
 
 export const GAMES_HOME = '#/games'

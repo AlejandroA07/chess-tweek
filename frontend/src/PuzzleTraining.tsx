@@ -328,7 +328,7 @@ function CategoryPage({
         )}
         {state === 'ready' && categories !== null && categories.length === 0 && (
           <p className={styles.muted}>
-            No categories yet. Import the Lichess Puzzle database from Admin to train by theme or opening.
+            No categories yet. Import the Lichess Puzzle database in Settings to train by theme or opening.
           </p>
         )}
         {state === 'ready' && categories !== null && categories.length > 0 && (

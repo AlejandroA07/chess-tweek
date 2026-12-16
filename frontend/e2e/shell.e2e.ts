@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { stubApi } from './api'
 
-test('the very first start asks for a name, then opens the app', async ({ page }) => {
+test('the very first start opens the app without asking anything', async ({ page }) => {
   await stubApi(page, 'disconnected', 'missing')
+  const created = page.waitForRequest((request) => request.url().endsWith('/api/profile') && request.method() === 'POST')
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
-  await page.getByLabel('Your name').fill('Manuel')
-  await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+  expect((await created).postDataJSON()).toEqual({ displayName: 'Player' })
 })
 
 test('a first start without Lichess asks to connect', async ({ page }) => {

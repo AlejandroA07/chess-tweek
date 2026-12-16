@@ -2,8 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createQueryClient, storeResult } from './queryClient'
 import { SERVER_ERROR } from './trainingErrorCodes'
-import { FirstStart } from './FirstStart'
-import { PROFILE_QUERY, readProfile } from './profileApi'
+import { DEFAULT_PROFILE_NAME, useLocalProfile } from './useLocalProfile'
 import styles from './App.module.css'
 import { DashboardSummary } from './DashboardSummary'
 import { gameKey, parseGameKey } from './gameRef'
@@ -209,11 +208,13 @@ function AppShell() {
   }, [openMenu])
   const queryClient = useQueryClient()
   const sessionQuery = useQuery({ queryKey: SESSION_QUERY, queryFn: ({ signal }) => readSession(signal) })
-  const profileQuery = useQuery({ queryKey: PROFILE_QUERY, queryFn: ({ signal }) => readProfile(signal) })
   // Checking while the session is read, also again after Retry; unavailable when it cannot be read.
   const session: SessionState = sessionQuery.isFetching || sessionQuery.isPending
     ? { kind: 'checking' }
     : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
+  // Created without asking the first time, named after the connected Lichess account if any.
+  useLocalProfile(sessionQuery.isPending ? null
+    : sessionQuery.data?.kind === 'connected' ? sessionQuery.data.account.username : DEFAULT_PROFILE_NAME)
   const setSession = useCallback((next: SessionState) => {
     void storeResult(queryClient, SESSION_QUERY, next)
   }, [queryClient])
@@ -329,18 +330,6 @@ function AppShell() {
                   : route.label
 
   if (sessionQuery.error instanceof InstallKeyRequiredError) return <ReloadNeeded />
-  // Only a profile known to be missing asks for a name; a failed read never blocks the app. The
-  // session is read first, so a connected Lichess username can fill the name.
-  if (profileQuery.data === null && !sessionQuery.isPending) {
-    return (
-      <FirstStart
-        suggestedName={sessionQuery.data?.kind === 'connected' ? sessionQuery.data.account.username : ''}
-        onCreated={(profile) => void storeResult(queryClient, PROFILE_QUERY, profile)}
-        onExists={() => void profileQuery.refetch()}
-      />
-    )
-  }
-
   return (
     <div className={styles.shell}>
       <header className={styles.appHeader}>

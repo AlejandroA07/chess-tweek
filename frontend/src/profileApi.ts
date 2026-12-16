@@ -2,7 +2,7 @@ import { isRecord, isText } from './jsonChecks'
 
 /**
  * The local profile client (docs/specs/platform-upgrade.md, Part 2.1): who uses this copy,
- * created on first start with a name.
+ * created without asking on the first start.
  */
 
 export type Profile = { displayName: string; createdAt: string }
@@ -27,7 +27,7 @@ export async function readProfile(signal?: AbortSignal): Promise<Profile | null>
   return body.profile === null ? null : parseProfile(body.profile)
 }
 
-/** Creates the profile with `displayName`, which `isValidName` accepts. */
+/** Creates the profile with `displayName`: 1 to 40 characters, no control characters. */
 export async function createProfile(displayName: string): Promise<Profile> {
   const response = await fetch('/api/profile', {
     method: 'POST',
@@ -41,18 +41,6 @@ export async function createProfile(displayName: string): Promise<Profile> {
   const body: unknown = await response.json()
   if (!isRecord(body)) throw new ProfileRequestError('unavailable')
   return parseProfile(body.profile)
-}
-
-/** The server's rule: 1 to 40 characters once surrounding spaces are removed, no control characters. */
-export function isValidName(name: string): boolean {
-  const characters = [...name.trim()]
-  return characters.length > 0 && characters.length <= MAX_NAME_LENGTH && !characters.some(isControl)
-}
-
-/** A control character, as Java's `Character.isISOControl` defines it. */
-function isControl(character: string): boolean {
-  const code = character.codePointAt(0) ?? 0
-  return code <= 0x1f || (code >= 0x7f && code <= 0x9f)
 }
 
 function parseProfile(value: unknown): Profile {

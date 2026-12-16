@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from './test/render'
 import { App } from './App'
-import { requestUrl, settle } from './test/fetchStub'
+import { requestBody, requestUrl, settle } from './test/fetchStub'
 
 describe('App', () => {
   beforeEach(() => {
@@ -84,52 +84,54 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'Reload Chess Tweek' })).not.toBeInTheDocument()
   })
 
-  it('asks for a name on the first start, filled in with the connected Lichess username, then opens the app', async () => {
+  function profileStub(session: unknown, profileRead: 'none' | 'fails') {
+    const created: string[] = []
     let profile: unknown = null
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
-        const url = requestUrl(input)
-        if (url === '/api/lichess/session') {
-          return { ok: true, json: () => Promise.resolve(connectedSession()) }
-        }
-        if (url === '/api/profile' && init?.method === 'POST') {
-          profile = { displayName: 'ChessOwner', createdAt: '2026-12-16T09:00:00Z' }
-          return { ok: true, status: 201, json: () => Promise.resolve({ profile }) }
-        }
-        if (url === '/api/profile') return { ok: true, json: () => Promise.resolve({ profile }) }
-        return { ok: false, status: 500, json: () => Promise.resolve({ error: 'internal' }) }
-      })),
-    )
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(session) }
+      if (url === '/api/profile' && init?.method === 'POST') {
+        const name = (JSON.parse(requestBody(init)) as { displayName: string }).displayName
+        created.push(name)
+        profile = { displayName: name, createdAt: '2026-12-16T09:00:00Z' }
+        return { ok: true, status: 201, json: () => Promise.resolve({ profile }) }
+      }
+      if (url === '/api/profile') {
+        return profileRead === 'fails'
+          ? { ok: false, status: 503, json: () => Promise.resolve({}) }
+          : { ok: true, json: () => Promise.resolve({ profile }) }
+      }
+      return { ok: false, status: 500, json: () => Promise.resolve({ error: 'internal' }) }
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    return created
+  }
+
+  it('creates the profile without asking, named after the connected Lichess account', async () => {
+    const created = profileStub(connectedSession(), 'none')
 
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'What should we call you?' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Your name')).toHaveValue('ChessOwner')
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(await screen.findByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'What should we call you?' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
+    await waitFor(() => expect(created).toEqual(['ChessOwner']))
   })
 
-  it('opens the app when the profile cannot be read, rather than asking for a name', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => settle(() => {
-        const url = requestUrl(input)
-        if (url === '/api/lichess/session') {
-          return { ok: true, json: () => Promise.resolve({ connected: false, account: null }) }
-        }
-        if (url === '/api/profile') return { ok: false, status: 503, json: () => Promise.resolve({}) }
-        throw new Error(`Unexpected request: ${url}`)
-      })),
-    )
+  it('names the profile Player when no Lichess account is connected', async () => {
+    const created = profileStub({ connected: false, account: null }, 'none')
+
+    render(<App />)
+
+    await waitFor(() => expect(created).toEqual(['Player']))
+    expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
+  })
+
+  it('creates nothing when the profile cannot be read', async () => {
+    const created = profileStub({ connected: false, account: null }, 'fails')
 
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'What should we call you?' })).not.toBeInTheDocument()
+    expect(created).toEqual([])
   })
 
   it('updates the route and selected navigation item', async () => {

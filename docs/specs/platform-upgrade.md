@@ -173,6 +173,8 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 
 *Decided by the owner* (decisions 19 to 22): the Masters explorer needs only the internet; without the Lichess connection, the Lichess rating is the one after the newest stored rated Rapid Lichess game, with its date; the repertoire trainer trains the stored lines without Lichess and leaves out only the most played replies; and the message and the status panel are as described above.
 
+*As built (decisions 19 to 21).* The Masters explorer and the download of a Masters game are asked without a login and without the Lichess token; checked on 2026-12-17 with one anonymous request each, both answer. Every feature built only on them therefore works with the local profile too: studying a variation, playthrough theory replies, and "Left theory" in Game Review. Without the Lichess connection, the Dashboard's Lichess rating is the one after the newest stored rated Rapid Lichess game, with that game's time. The repertoire trainer uses Lichess when it is connected; without it, the other side plays a move the repertoire already holds from the position, at random, and a line with none stored ends there, as a rarely played reply does with Lichess.
+
 ### Phase 3 — Mac from a clone, with nothing but Java, Node, and pnpm
 
 Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-platform start script), 3.4 (owner-only files on Windows), and 3.5 (the whole gate on a Windows runner) are dropped.

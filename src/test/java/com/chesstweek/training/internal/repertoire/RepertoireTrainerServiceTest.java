@@ -111,6 +111,42 @@ class RepertoireTrainerServiceTest {
     }
 
     @Test
+    void withoutLichessTrainsTheStoredLinesAndNeverAsksTheExplorer() {
+        // A session with Lichess stores the most played replies 1...d5 and 2...Nf6.
+        Drill drill = trainer.start("owner", london, "token", engine);
+        drill = trainer.answer("owner", drill.sessionId(), "d2d4", "token", engine);
+        drill = trainer.answer("owner", drill.sessionId(), "c1f4", "token", engine);
+        int askedWithLichess = explorer.tokens.size();
+
+        // Owner decision 21: without Lichess the other side plays only what the repertoire holds.
+        drill = trainer.start("owner", london, null, engine);
+        assertThat(drill.stage()).isEqualTo(Stage.YOUR_MOVE);
+        drill = trainer.answer("owner", drill.sessionId(), "d2d4", null, engine);
+        assertThat(drill.feedback().right()).isTrue();
+        assertThat(drill.feedback().reply().san()).isEqualTo("d5");
+        drill = trainer.answer("owner", drill.sessionId(), "c1f4", null, engine);
+        assertThat(drill.line()).containsExactly("d2d4", "d7d5", "c1f4", "g8f6");
+        assertThat(explorer.tokens).hasSize(askedWithLichess);
+    }
+
+    @Test
+    void withoutLichessALineWithNoStoredReplyEnds() {
+        // The London starts with 1.d4 d5 2.Bf4 and 1.d4 Nf6 2.Bf4, so after 2.Bf4 nothing is stored.
+        Drill drill = trainer.start("owner", london, null, engine);
+        drill = trainer.answer("owner", drill.sessionId(), "d2d4", null, engine);
+        assertThat(drill.feedback().reply().san()).isEqualTo("d5");
+        drill = trainer.answer("owner", drill.sessionId(), "c1f4", null, engine);
+
+        assertThat(drill.feedback().right()).isTrue();
+        assertThat(drill.feedback().reply()).isNull();
+        assertThat(drill.problem()).isNull();
+        // The stored line has ended. The first choice always replays it, and every position on it was
+        // already answered right, so the session ends instead of waiting for Lichess.
+        assertThat(drill.stage()).isEqualTo(Stage.FINISHED);
+        assertThat(explorer.tokens).isEmpty();
+    }
+
+    @Test
     void picksAmongTheFiveMostPlayedRepliesByHowOftenEachIsPlayed() {
         var weights = new LinkedHashMap<String, Long>();
         for (String uci : List.of("d7d5", "g8f6", "e7e6", "c7c5", "g7g6", "f7f5", "b7b6")) {

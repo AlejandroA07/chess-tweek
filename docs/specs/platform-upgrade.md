@@ -135,6 +135,44 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 
 **2.5 Each feature says what it needs.** Every feature is classified as *local* (always works), *cached* (shows saved data with its date when the source is unreachable), or *needs a piece* (Lichess, Chess.com, or native Stockfish), and the latter shows one short message with how to set the piece up. A single status panel lists which pieces are set up.
 
+*Feature table (owner decisions 19 to 22, 2026-12-17).* "Class today" is how each feature behaves on `main` before 2.5 is built; decisions 19 to 21 change three rows. Mapped from the code on `main`: the requests that ask Lichess for its session, the ones that call Stockfish, and the ones that need the Puzzle download. Until Phase 4 brings Stockfish into the browser, "Stockfish" means the native engine. A feature with two needs lists each part.
+
+| Area | Feature | Class today | Needs |
+|---|---|---|---|
+| Dashboard | Summary numbers and destination cards | local | — |
+| Dashboard | Lichess Rapid rating | needs a piece | Lichess (without it, it now says "Not rated", which is wrong; becomes local by decision 20) |
+| Dashboard | Chess.com Rapid rating | local | stored Chess.com games |
+| Training | Thinking Guide, its kept lines | local | — |
+| Training | Thinking Guide, playing a line | needs a piece | Stockfish |
+| Training | Guided Game: saved games, favorites, manual replies | local | — |
+| Training | Guided Game: judging moves, Stockfish's best moves | needs a piece | Stockfish |
+| Training | Guided Game: most played replies | needs a piece | Lichess |
+| Training | Guided Reasoning | local | Own Puzzles |
+| Training | Openings Puzzles, Fork families | local | the Puzzle download |
+| Games | Every game list, favorites, saved playthroughs | local | — |
+| Games | Game Review of an analyzed game | local | — |
+| Games | Analyzing a game, automatic analysis | needs a piece | Stockfish |
+| Games | "Left theory" in Game Review | needs a piece | Lichess |
+| Reports | Reports | local | — |
+| Puzzles | Themes, random, pattern ladders, repetition, Training Lists, my openings | local | the Puzzle download |
+| Puzzles | Own Puzzles | local | analyzed games |
+| Openings | Notes, repertoires viewer, my games in the explorer, saved studies | local | — |
+| Openings | Masters explorer, studying a Masters game | needs a piece | Lichess (Lichess itself needs no login here; needs only the internet by decision 19) |
+| Openings | Lichess explorer statistics | cached | Lichess; shows saved results with their date when Lichess cannot be reached |
+| Openings | Repertoire coverage and gaps | needs a piece | Lichess |
+| Openings | Repertoire trainer | needs a piece | Lichess and Stockfish, for every move (works without Lichess by decision 21) |
+| Openings | Study a variation, playthrough theory replies | needs a piece | Lichess |
+| Openings | Engine line, playthrough replies after theory | needs a piece | Stockfish |
+| Settings | Lichess game import | needs a piece | Lichess |
+| Settings | Chess.com game import | needs a piece | the Chess.com username and the internet |
+| Settings | Puzzle download | needs a piece | the internet and the `zstd` program (until Part 3.3) |
+
+*The message.* Wherever a piece is missing, one line in place of the feature: "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link. It replaces today's mix of "Connect Lichess to …" texts and "Could not be loaded" states.
+
+*The status panel.* At the top of Settings, one row per piece with its state: Lichess (connected as whom, or not), Chess.com (the username, or none), Stockfish (found and its version, or not found), and the Puzzle library (its snapshot date, or not downloaded).
+
+*Decided by the owner* (decisions 19 to 22): the Masters explorer needs only the internet; without the Lichess connection, the Lichess rating is the one after the newest stored rated Rapid Lichess game, with its date; the repertoire trainer trains the stored lines without Lichess and leaves out only the most played replies; and the message and the status panel are as described above.
+
 ### Phase 3 — Mac from a clone, with nothing but Java, Node, and pnpm
 
 Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-platform start script), 3.4 (owner-only files on Windows), and 3.5 (the whole gate on a Windows runner) are dropped.
@@ -193,6 +231,10 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 16 | Windows | Not supported. The owner runs the app only on a Mac, so Windows work would cost effort for no use: the Windows CI job and its required check are removed, and the Windows parts of Phase 3 are dropped. | 2026-12-16 |
 | 17 | Settings and Admin | One page: Settings replaces Admin, with sections from who you are to the tools. Two pages would mean guessing which one holds a setting, and "Admin" suggested an administrator in an app used by one person. | 2026-12-16 |
 | 18 | Another Lichess account connected | Ask: Settings says which account imports into the profile and offers to import from the connected one from now on; nothing changes until the owner chooses. | 2026-12-16 |
+| 19 | Masters explorer without Lichess | It needs only the internet: Lichess answers it without a login, so the app stops asking for the Lichess session first (Part 2.5). | 2026-12-17 |
+| 20 | Lichess rating without the connection | The rating after the newest stored rated Rapid Lichess game, with its date, as Chess.com's is shown; the live rating replaces it when connected. No new storage (Part 2.5). | 2026-12-17 |
+| 21 | Repertoire trainer without Lichess | It trains the stored lines without Lichess and leaves out only the most played replies, as Guided Game does with manual replies (Part 2.5). | 2026-12-17 |
+| 22 | Missing pieces and their status | One line in place of a feature whose piece is missing, "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link; one status panel at the top of Settings for Lichess, Chess.com, Stockfish, and the Puzzle library (Part 2.5). | 2026-12-17 |
 
 ## Architecture decisions this plan changes
 

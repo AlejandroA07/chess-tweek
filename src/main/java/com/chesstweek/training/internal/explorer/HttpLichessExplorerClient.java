@@ -71,7 +71,7 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
     }
 
     @Override
-    public ExplorerAnswer masters(String accessToken, ExplorerPosition position) {
+    public ExplorerAnswer masters(ExplorerPosition position) {
         URI uri = UriComponentsBuilder.fromUri(MASTERS_ENDPOINT)
                 .queryParam("fen", position.fen())
                 .queryParam("moves", MOVES)
@@ -79,7 +79,7 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
                 .build()
                 .encode()
                 .toUri();
-        return fetch(accessToken, uri);
+        return fetch(null, uri);
     }
 
     @Override
@@ -110,12 +110,12 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
     }
 
     @Override
-    public String mastersPgn(String accessToken, String gameId) {
+    public String mastersPgn(String gameId) {
         if (!OpeningExplorer.validGameId(gameId)) {
             throw new IllegalArgumentException("Invalid Masters game id");
         }
         URI uri = URI.create(MASTERS_PGN_ENDPOINT + gameId);
-        return request(accessToken, uri, PGN, MAX_PGN_BYTES, body -> body);
+        return request(null, uri, PGN, MAX_PGN_BYTES, body -> body);
     }
 
     private ExplorerAnswer fetch(String accessToken, URI uri) {
@@ -126,6 +126,7 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
     /**
      * Sends one GET and hands the bounded UTF-8 body to {@code parse}. Status codes, the media
      * type, the size, and the encoding are checked first; any failure becomes a typed reason.
+     * {@code accessToken} is null for the Masters requests, which are sent without a login.
      */
     private <T> T request(
             String accessToken,
@@ -137,7 +138,9 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
             return restClient.get()
                     .uri(uri)
                     .headers(headers -> {
-                        headers.setBearerAuth(accessToken);
+                        if (accessToken != null) {
+                            headers.setBearerAuth(accessToken);
+                        }
                         headers.setAccept(List.of(expected));
                     })
                     .exchange((request, response) -> {

@@ -102,7 +102,7 @@ public final class PlaythroughController {
             if (finished) {
                 return ok(new MovePlayedResponse(MoveResponse.from(step), judged, null, false, false));
             }
-            Masters masters = theory ? masters(authorization, step.position()) : Masters.LEFT_THEORY;
+            Masters masters = theory ? masters(step.position()) : Masters.LEFT_THEORY;
             ReplyResponse reply = masters.move() != null
                     ? reply(masters.move(), "masters", masters.games(), depth.get(), null)
                     // Stockfish's reply is the first move of the line it scored, so that score holds after it.
@@ -134,7 +134,7 @@ public final class PlaythroughController {
         }
         boolean theory = body.theory() == null || body.theory();
         Function<LichessSessionAuthorization, ResponseEntity<?>> action = authorization -> {
-            Masters masters = theory ? masters(authorization, position.get()) : Masters.LEFT_THEORY;
+            Masters masters = theory ? masters(position.get()) : Masters.LEFT_THEORY;
             if (masters.move() != null) {
                 return ok(new ReplyPlayedResponse(
                         reply(masters.move(), "masters", masters.games(), depth.get(), null), true, false));
@@ -159,18 +159,17 @@ public final class PlaythroughController {
             ReplyResponse reply = reply(stepOf(position.get(), line.getFirst().uci()), "stockfish", null, depth.get(), scored);
             return ok(new ReplyPlayedResponse(reply, masters.inTheory(), masters.lichessFailed()));
         };
-        // Without theory the reply is Stockfish's alone, so Lichess is not needed.
-        return theory ? withSession(sealedSession, action) : withAccount(sealedSession, action);
+        return withAccount(sealedSession, action);
     }
 
     /**
      * The Masters main move from a position. Without one the line has left theory; when Lichess
      * fails, Stockfish replies but the line stays in theory.
      */
-    private Masters masters(LichessSessionAuthorization authorization, ExplorerPosition position) {
+    private Masters masters(ExplorerPosition position) {
         OpeningExplorer.Answer answer;
         try {
-            answer = authorization.useAccessToken(token -> openingExplorer.masters(token, position));
+            answer = openingExplorer.masters(position);
         } catch (DataAccessException exception) {
             return Masters.FAILED;
         }
@@ -273,24 +272,15 @@ public final class PlaythroughController {
         };
     }
 
-    /** For a request that uses Lichess itself, such as its token. */
-    private ResponseEntity<?> withSession(
-            String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
-        return answer(sessionAuthorizer.authorizeConnected(sealedSession), true, connected);
-    }
-
-    /** For a request that needs only the account, which the local profile names without Lichess. */
+    /**
+     * Every request here needs only the account, which the local profile names without Lichess:
+     * the Masters explorer answers without a login (owner decision 19).
+     */
     private ResponseEntity<?> withAccount(
             String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
-        return answer(sessionAuthorizer.authorize(sealedSession), false, action);
-    }
-
-    private ResponseEntity<?> answer(
-            LichessSessionAuthorization authorization,
-            boolean needsLichess, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
+        LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
         return switch (authorization.type()) {
-            case CONNECTED -> connected.apply(authorization);
-            case LOCAL -> needsLichess ? notConnectedLocal() : connected.apply(authorization);
+            case CONNECTED, LOCAL -> action.apply(authorization);
             case DISCONNECTED -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore());
                 if (authorization.clearCookie()) {
@@ -300,12 +290,6 @@ public final class PlaythroughController {
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
         };
-    }
-
-    /** The account is known, but Lichess is not connected for a request that needs it. */
-    private static ResponseEntity<?> notConnectedLocal() {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
-                .body(new ErrorResponse("not_connected"));
     }
 
     private static ResponseEntity<?> ok(Object body) {

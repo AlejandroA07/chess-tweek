@@ -58,12 +58,13 @@ public final class OpeningContextController {
         if (game == null) {
             return error(HttpStatus.BAD_REQUEST, "invalid_review_request");
         }
-        LichessSessionAuthorization authorization = sessionAuthorizer.authorizeConnected(sealedSession);
+        // The Masters explorer answers without a login, so the local profile is enough (owner decision 19).
+        LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
         switch (authorization.type()) {
-            case CONNECTED -> {
+            case CONNECTED, LOCAL -> {
                 // Continue below.
             }
-            case DISCONNECTED, LOCAL -> {
+            case DISCONNECTED -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .cacheControl(CacheControl.noStore());
                 if (authorization.clearCookie()) {
@@ -93,7 +94,7 @@ public final class OpeningContextController {
             outcome = LeftTheory.search(
                     review.initialFen(),
                     review.plies(),
-                    position -> authorization.useAccessToken(token -> openingExplorer.masters(token, position)));
+                    openingExplorer::masters);
         } catch (DataAccessException | IllegalStateException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "review_unavailable");
         }

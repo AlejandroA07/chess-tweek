@@ -420,7 +420,7 @@ class RepertoireTrainerServiceTest {
         }
 
         @Override
-        public Answer masters(String accessToken, ExplorerPosition position) {
+        public Answer masters(ExplorerPosition position) {
             throw new UnsupportedOperationException();
         }
 
@@ -437,7 +437,7 @@ class RepertoireTrainerServiceTest {
         }
 
         @Override
-        public GameAnswer mastersGame(String accessToken, String gameId) {
+        public GameAnswer mastersGame(String gameId) {
             throw new UnsupportedOperationException();
         }
     }

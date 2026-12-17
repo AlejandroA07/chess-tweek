@@ -624,7 +624,7 @@ class GuidedGameControllerTest {
         Answer.Status status = Answer.Status.SUCCESS;
 
         @Override
-        public Answer masters(String accessToken, ExplorerPosition position) {
+        public Answer masters(ExplorerPosition position) {
             throw new UnsupportedOperationException();
         }
 
@@ -641,7 +641,7 @@ class GuidedGameControllerTest {
         }
 
         @Override
-        public GameAnswer mastersGame(String accessToken, String gameId) {
+        public GameAnswer mastersGame(String gameId) {
             throw new UnsupportedOperationException();
         }
     }

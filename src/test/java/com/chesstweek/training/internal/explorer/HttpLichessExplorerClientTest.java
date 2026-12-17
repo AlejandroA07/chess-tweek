@@ -20,6 +20,7 @@ import com.chesstweek.training.OpeningExplorer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -52,19 +53,20 @@ class HttpLichessExplorerClientTest {
             """;
 
     @Test
-    void asksMastersWithTheTokenAndKeepsOnlyValidatedFields() {
+    void asksMastersWithoutALoginAndKeepsOnlyValidatedFields() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
         upstream.expect(requestTo(org.hamcrest.Matchers.startsWith(
                         "https://explorer.lichess.org/masters?")))
                 .andExpect(method(HttpMethod.GET))
-                .andExpect(header("Authorization", "Bearer liu_private_token_123"))
+                // The Masters explorer answers without a login, so no token is sent (owner decision 19).
+                .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
                 .andExpect(queryParam("fen", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR%20b%20KQkq%20-%200%201"))
                 .andExpect(queryParam("moves", "12"))
                 .andExpect(queryParam("topGames", "15"))
                 .andRespond(withSuccess(MASTERS_ANSWER, MediaType.APPLICATION_JSON));
 
-        ExplorerAnswer answer = client(builder).masters("liu_private_token_123", AFTER_E4);
+        ExplorerAnswer answer = client(builder).masters(AFTER_E4);
 
         assertThat(answer.results()).isEqualTo(new OpeningExplorer.Results(1200, 1500, 900));
         assertThat(answer.opening()).isEqualTo(new OpeningExplorer.Opening("B00", "King's Pawn Game"));
@@ -86,6 +88,8 @@ class HttpLichessExplorerClientTest {
         MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
         upstream.expect(requestTo(org.hamcrest.Matchers.startsWith(
                         "https://explorer.lichess.org/lichess?")))
+                // The Lichess games database needs the owner's token.
+                .andExpect(header("Authorization", "Bearer token"))
                 .andExpect(queryParam("variant", "standard"))
                 .andExpect(queryParam("speeds", "blitz,rapid"))
                 .andExpect(queryParam("ratings", "1400,1600,1800"))
@@ -135,7 +139,7 @@ class HttpLichessExplorerClientTest {
         upstream.expect(requestTo(org.hamcrest.Matchers.startsWith("https://explorer.lichess.org/masters?")))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).headers(headers));
 
-        assertThatThrownBy(() -> client(builder).masters("token", AFTER_E4))
+        assertThatThrownBy(() -> client(builder).masters(AFTER_E4))
                 .isInstanceOfSatisfying(ExplorerClientException.class, exception -> {
                     assertThat(exception.reason()).isEqualTo(ExplorerClientException.Reason.RATE_LIMITED);
                     assertThat(exception.retryAfterSeconds()).isEqualTo(75);
@@ -174,16 +178,16 @@ class HttpLichessExplorerClientTest {
     }
 
     @Test
-    void downloadsAMastersGamePgnWithTheToken() {
+    void downloadsAMastersGamePgnWithoutALogin() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
         upstream.expect(requestTo("https://explorer.lichess.org/masters/pgn/AbCd1234"))
                 .andExpect(method(HttpMethod.GET))
-                .andExpect(header("Authorization", "Bearer liu_private_token_123"))
+                .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
                 .andRespond(withSuccess("[White \"A\"]\n\n1. e4 *\n",
                         MediaType.parseMediaType("application/x-chess-pgn")));
 
-        assertThat(client(builder).mastersPgn("liu_private_token_123", "AbCd1234")).contains("1. e4");
+        assertThat(client(builder).mastersPgn("AbCd1234")).contains("1. e4");
         upstream.verify();
     }
 
@@ -196,7 +200,7 @@ class HttpLichessExplorerClientTest {
         assertGameFailure(
                 withSuccess("x".repeat(65 * 1024), MediaType.TEXT_PLAIN),
                 ExplorerClientException.Reason.INVALID_RESPONSE);
-        assertThatThrownBy(() -> client(RestClient.builder()).mastersPgn("token", "../../x"))
+        assertThatThrownBy(() -> client(RestClient.builder()).mastersPgn("../../x"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -206,7 +210,7 @@ class HttpLichessExplorerClientTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
         upstream.expect(requestTo("https://explorer.lichess.org/masters/pgn/AbCd1234")).andRespond(response);
-        assertThatThrownBy(() -> client(builder).mastersPgn("liu_private_token_123", "AbCd1234"))
+        assertThatThrownBy(() -> client(builder).mastersPgn("AbCd1234"))
                 .isInstanceOfSatisfying(ExplorerClientException.class, exception -> {
                     assertThat(exception.reason()).isEqualTo(reason);
                     assertThat(exception.getMessage()).doesNotContain("liu_private_token_123");
@@ -220,7 +224,7 @@ class HttpLichessExplorerClientTest {
         MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
         upstream.expect(requestTo(org.hamcrest.Matchers.startsWith("https://explorer.lichess.org/masters?")))
                 .andRespond(response);
-        assertThatThrownBy(() -> client(builder).masters("liu_private_token_123", AFTER_E4))
+        assertThatThrownBy(() -> client(builder).masters(AFTER_E4))
                 .isInstanceOfSatisfying(ExplorerClientException.class, exception -> {
                     assertThat(exception.reason()).isEqualTo(reason);
                     assertThat(exception.getMessage()).doesNotContain("liu_private_token_123");

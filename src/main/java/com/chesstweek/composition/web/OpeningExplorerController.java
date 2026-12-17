@@ -86,8 +86,8 @@ public final class OpeningExplorerController {
         if (position.isEmpty()) {
             return invalidRequest();
         }
-        return withSession(sealedSession, authorization -> lichessAnswer(authorization.useAccessToken(
-                token -> openingExplorer.masters(token, position.get()))));
+        // The Masters explorer answers without a login (owner decision 19).
+        return withAccount(sealedSession, authorization -> lichessAnswer(openingExplorer.masters(position.get())));
     }
 
     @GetMapping("/api/explorer/lichess")

@@ -39,11 +39,11 @@ class OpeningExplorerControllerTest {
 
     @Test
     void returnsMastersStatisticsWithoutExposingTheToken() throws Exception {
-        var tokenSeen = new AtomicReference<String>();
+        var asked = new AtomicReference<String>();
         var explorer = new FakeExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
-                tokenSeen.set(accessToken);
+            public Answer masters(ExplorerPosition position) {
+                asked.set(position.fen());
                 return Answer.success(statistics());
             }
         };
@@ -61,7 +61,8 @@ class OpeningExplorerControllerTest {
                 .andExpect(jsonPath("$.stale").value(false))
                 .andExpect(content().string(not(containsString("liu_private_token_123"))));
 
-        assertThat(tokenSeen).hasValue("liu_private_token_123");
+        // The Masters explorer is asked without the Lichess token (owner decision 19).
+        assertThat(asked).hasValue(START);
     }
 
     @Test
@@ -120,9 +121,9 @@ class OpeningExplorerControllerTest {
         var explorerCalls = new AtomicInteger();
         var explorer = new FakeExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
+            public Answer masters(ExplorerPosition position) {
                 explorerCalls.incrementAndGet();
-                return super.masters(accessToken, position);
+                return super.masters(position);
             }
         };
         MockMvc mvc = mvc(disconnected, explorer, noGames());
@@ -141,7 +142,7 @@ class OpeningExplorerControllerTest {
         var answer = new AtomicReference<OpeningExplorer.Answer>();
         var explorer = new FakeExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
+            public Answer masters(ExplorerPosition position) {
                 return answer.get();
             }
         };
@@ -171,7 +172,7 @@ class OpeningExplorerControllerTest {
     void myGamesStaysAvailableWhenTheLichessExplorerIsLimited() throws Exception {
         var explorer = new FakeExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
+            public Answer masters(ExplorerPosition position) {
                 return Answer.failed(Answer.Status.RATE_LIMITED, 60L);
             }
         };
@@ -247,7 +248,7 @@ class OpeningExplorerControllerTest {
     }
 
     @Test
-    void theProfilesOwnGamesAndLinesNeedNoLichessButTheLichessExplorersDo() throws Exception {
+    void theProfilesOwnGamesLinesAndMastersNeedNoLichessButTheLichessExplorerDoes() throws Exception {
         LichessSessionAuthorizer localOnly = new LichessSessionAuthorizer() {
             @Override
             public LichessSessionAuthorization authorize(String sealedSession) {
@@ -268,11 +269,11 @@ class OpeningExplorerControllerTest {
 
         mvc.perform(get("/api/explorer/my-games").param("fen", START)).andExpect(status().isOk());
         mvc.perform(get("/api/explorer/line").param("moves", "e2e4,c7c6")).andExpect(status().isOk());
-        for (String path : List.of("/api/explorer/masters", "/api/explorer/lichess")) {
-            mvc.perform(get(path).param("fen", START))
-                    .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.error").value("not_connected"));
-        }
+        // The Masters explorer answers without a login (owner decision 19); the Lichess one does not.
+        mvc.perform(get("/api/explorer/masters").param("fen", START)).andExpect(status().isOk());
+        mvc.perform(get("/api/explorer/lichess").param("fen", START))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("not_connected"));
         assertThat(askedFor).containsExactly("owner-id");
     }
 
@@ -308,7 +309,7 @@ class OpeningExplorerControllerTest {
     private static class FakeExplorer implements OpeningExplorer {
 
         @Override
-        public Answer masters(String accessToken, ExplorerPosition position) {
+        public Answer masters(ExplorerPosition position) {
             return Answer.success(statistics());
         }
 
@@ -319,7 +320,7 @@ class OpeningExplorerControllerTest {
         }
 
         @Override
-        public GameAnswer mastersGame(String accessToken, String gameId) {
+        public GameAnswer mastersGame(String gameId) {
             throw new AssertionError("No game is downloaded");
         }
     }

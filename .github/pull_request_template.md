@@ -4,7 +4,7 @@
 
 ## How it was verified
 
-<!-- The commands run (node scripts/verify.mjs or, for Markdown only, node scripts/check-docs.mjs and git diff --check) and their result. -->
+<!-- Commands run and results, including any skipped checks. -->
 
 ## Owner check
 

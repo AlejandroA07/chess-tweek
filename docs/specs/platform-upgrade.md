@@ -135,6 +135,49 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 
 **2.5 Each feature says what it needs.** Every feature is classified as *local* (always works), *cached* (shows saved data with its date when the source is unreachable), or *needs a piece* (Lichess, Chess.com, or native Stockfish), and the latter shows one short message with how to set the piece up. A single status panel lists which pieces are set up.
 
+*Proposed feature table (2026-12-17), for the owner to confirm before building.* Mapped from the code on `main`: the requests that ask Lichess for its session, the ones that call Stockfish, and the ones that need the Puzzle download. Until Phase 4 brings Stockfish into the browser, "Stockfish" means the native engine. A feature with two needs lists each part.
+
+| Area | Feature | Class today | Needs |
+|---|---|---|---|
+| Dashboard | Summary numbers and destination cards | local | — |
+| Dashboard | Lichess Rapid rating | needs a piece | Lichess (without it, it now says "Not rated", which is wrong) |
+| Dashboard | Chess.com Rapid rating | local | stored Chess.com games |
+| Training | Thinking Guide, its kept lines | local | — |
+| Training | Thinking Guide, playing a line | needs a piece | Stockfish |
+| Training | Guided Game: saved games, favorites, manual replies | local | — |
+| Training | Guided Game: judging moves, Stockfish's best moves | needs a piece | Stockfish |
+| Training | Guided Game: most played replies | needs a piece | Lichess |
+| Training | Guided Reasoning | local | Own Puzzles |
+| Training | Openings Puzzles, Fork families | local | the Puzzle download |
+| Games | Every game list, favorites, saved playthroughs | local | — |
+| Games | Game Review of an analyzed game | local | — |
+| Games | Analyzing a game, automatic analysis | needs a piece | Stockfish |
+| Games | "Left theory" in Game Review | needs a piece | Lichess |
+| Reports | Reports | local | — |
+| Puzzles | Themes, random, pattern ladders, repetition, Training Lists, my openings | local | the Puzzle download |
+| Puzzles | Own Puzzles | local | analyzed games |
+| Openings | Notes, repertoires viewer, my games in the explorer, saved studies | local | — |
+| Openings | Masters explorer, studying a Masters game | needs a piece | Lichess (Lichess itself needs no login here; see question 1) |
+| Openings | Lichess explorer statistics | cached | Lichess; shows saved results with their date when Lichess cannot be reached |
+| Openings | Repertoire coverage and gaps | needs a piece | Lichess |
+| Openings | Repertoire trainer | needs a piece | Lichess and Stockfish, for every move |
+| Openings | Study a variation, playthrough theory replies | needs a piece | Lichess |
+| Openings | Engine line, playthrough replies after theory | needs a piece | Stockfish |
+| Settings | Lichess game import | needs a piece | Lichess |
+| Settings | Chess.com game import | needs a piece | the Chess.com username and the internet |
+| Settings | Puzzle download | needs a piece | the internet and the `zstd` program (until Part 3.3) |
+
+*The message.* Wherever a piece is missing, one line in place of the feature: "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link. It replaces today's mix of "Connect Lichess to …" texts and "Could not be loaded" states.
+
+*The status panel.* At the top of Settings, one row per piece with its state: Lichess (connected as whom, or not), Chess.com (the username, or none), Stockfish (found and its version, or not found), and the Puzzle library (its snapshot date, or not downloaded).
+
+*Questions for the owner* (each with a recommendation):
+
+1. **Masters explorer without Lichess.** Lichess answers the Masters explorer without a login, but the app asks for the Lichess session first. Recommended: let it work with the internet alone, as "What the app becomes" says.
+2. **Lichess rating without the connection.** Recommended: show the rating after the newest stored rated Rapid Lichess game, with its date, as Chess.com's is shown. This adds no new storage; when connected, the live rating replaces it.
+3. **Repertoire trainer without Lichess.** Today it refuses every move without Lichess. Recommended: train the stored lines without it and leave out only the most played replies, as Guided Game does with manual replies.
+4. **The message and the panel** as described above.
+
 ### Phase 3 — Mac from a clone, with nothing but Java, Node, and pnpm
 
 Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-platform start script), 3.4 (owner-only files on Windows), and 3.5 (the whole gate on a Windows runner) are dropped.

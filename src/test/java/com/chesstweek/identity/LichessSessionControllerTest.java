@@ -73,6 +73,7 @@ class LichessSessionControllerTest {
                 .andExpect(jsonPath("$.account.ratings.rapid").value(1824))
                 .andExpect(jsonPath("$.account.ratings.classical").value(1756))
                 .andExpect(jsonPath("$.account.ratings.correspondence").value(1648))
+                .andExpect(jsonPath("$.account.ratingsCheckedAt").value("2026-11-10T10:00:00Z"))
                 .andExpect(content().string(not(containsString("liu_private_token_123"))));
     }
 

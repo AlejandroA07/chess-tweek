@@ -80,6 +80,19 @@ test('a retired Training address opens its replacement', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Openings Puzzles' })).toBeVisible()
 })
 
+test('the Dashboard shows when the Lichess rating was last updated', async ({ page }) => {
+  await stubApi(page, 'connected')
+  await page.goto('/')
+  const lichess = page.getByRole('group', { name: 'Lichess Rapid rating' })
+  await expect(lichess).toContainText('1,902')
+  await expect(lichess.getByRole('time')).toHaveAttribute('datetime', '2026-12-17T12:00:00Z')
+  await expect(lichess).toContainText(/Updated \d{1,2} Dec 2026, \d{2}:\d{2}/)
+  // Chess.com's rating could not be loaded here, so it has no time.
+  const chessCom = page.getByRole('group', { name: 'Chess.com Rapid rating' })
+  await expect(chessCom).toContainText('Could not be loaded')
+  await expect(chessCom.getByRole('time')).toHaveCount(0)
+})
+
 test('the Dashboard loads without the code of the other pages', async ({ page }) => {
   // Each page's code arrives the first time it opens, loaded with React.lazy.
   const scripts: string[] = []

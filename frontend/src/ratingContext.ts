@@ -44,10 +44,10 @@ export type RatingContext = {
   botRecord: BotRecord
 }
 
-/** The newest stored rating at a speed, or null when no rated game at that speed is stored. */
-export function latestRating(context: RatingContext, speed: HistorySpeed): number | null {
+/** The newest stored rating at a speed with its game's time, or null when no rated game at that speed is stored. */
+export function latestRatingPoint(context: RatingContext, speed: HistorySpeed): RatingPoint | null {
   const points = context.ratings.find((rating) => rating.speed === speed)?.points ?? []
-  return points.length > 0 ? points[points.length - 1].rating : null
+  return points.length > 0 ? points[points.length - 1] : null
 }
 
 export type RatingContextFailure =

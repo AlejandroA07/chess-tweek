@@ -264,6 +264,7 @@ describe('App', () => {
                 classical: null,
                 correspondence: 2020,
               },
+              ratingsCheckedAt: '2026-12-17T12:00:00Z',
             },
           }),
         } as Response
@@ -1527,6 +1528,7 @@ describe('App', () => {
                 classical: null,
                 correspondence: 2020,
               },
+              ratingsCheckedAt: '2026-12-17T12:00:00Z',
             },
           }),
         } as Response
@@ -1544,7 +1546,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     // Only the Rapid rating of each site, both in the one Ratings box.
     const lichess = await screen.findByRole('group', { name: 'Lichess Rapid rating' })
-    expect(lichess).toHaveTextContent('LichessRapid1,902')
+    expect(lichess).toHaveTextContent('LichessRapid1,902Updated')
+    expect(within(lichess).getByRole('time')).toHaveAttribute('datetime', '2026-12-17T12:00:00Z')
     expect(screen.queryByText('1,801')).not.toBeInTheDocument()
     expect(screen.queryByText('1,765')).not.toBeInTheDocument()
     expect(screen.queryByText('Correspondence')).not.toBeInTheDocument()
@@ -1576,6 +1579,7 @@ describe('App', () => {
                 classical: null,
                 correspondence: 2020,
               },
+              ratingsCheckedAt: '2026-12-17T12:00:00Z',
             },
           }),
         } as Response
@@ -1673,6 +1677,37 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
     expect(screen.queryByText('ChessOwner')).not.toBeInTheDocument()
   })
+  it('rejects account data without the time its ratings were read', async () => {
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+
+      if (url === '/api/health') {
+        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
+      }
+      if (url === '/api/lichess/session') {
+        return {
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({
+            connected: true,
+            account: {
+              id: 'owner-id',
+              username: 'ChessOwner',
+              ratings: { bullet: 1, blitz: 1, rapid: 1, classical: 1, correspondence: 1 },
+              ratingsCheckedAt: 'yesterday',
+            },
+          }),
+        } as Response
+      }
+
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
+    expect(screen.queryByText('ChessOwner')).not.toBeInTheDocument()
+  })
 })
 
 function connectedSession() {
@@ -1688,6 +1723,7 @@ function connectedSession() {
         classical: null,
         correspondence: 2020,
       },
+      ratingsCheckedAt: '2026-12-17T12:00:00Z',
     },
   }
 }

@@ -40,6 +40,22 @@ class LichessSessionValidationReuseTest {
     }
 
     @Test
+    void ratingsCarryTheTimeTheyWereReadFromLichessUntilTheNextCheck(@TempDir Path directory) {
+        var fixture = fixture(directory);
+
+        assertThat(fixture.service().status(fixture.cookie()).account().ratingsCheckedAt())
+                .isEqualTo("2026-11-14T10:00:00Z");
+        clock.advance(Duration.ofSeconds(30));
+        assertThat(fixture.service().status(fixture.cookie()).account().ratingsCheckedAt())
+                .isEqualTo("2026-11-14T10:00:00Z");
+
+        clock.advance(Duration.ofSeconds(30));
+        assertThat(fixture.service().status(fixture.cookie()).account().ratingsCheckedAt())
+                .isEqualTo("2026-11-14T10:01:00Z");
+        assertThat(accountCalls).hasValue(2);
+    }
+
+    @Test
     void aRevokedTokenIsNoticedOnTheNextCheckAndNeverRemembered(@TempDir Path directory) {
         var fixture = fixture(directory);
         fixture.service().authorize(fixture.cookie());

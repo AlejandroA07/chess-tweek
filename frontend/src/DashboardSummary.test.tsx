@@ -3,23 +3,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSummary } from './DashboardSummary'
 import { requestUrl, settle } from './test/fetchStub'
 
+const LICHESS_RAPID = { rating: 1902, updatedAt: '2026-12-17T12:00:00Z' }
 const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered']
 
 describe('DashboardSummary', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows both Rapid ratings in one Ratings box, then the stored numbers', async () => {
+  it('shows both Rapid ratings in one Ratings box with when each was updated, then the stored numbers', async () => {
     const urls: string[] = []
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
       urls.push(requestUrl(input))
       return respond(requestUrl(input), {})
     })))
-    render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={vi.fn()} />)
+    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
 
     const ratings = screen.getByRole('group', { name: 'Ratings' })
-    expect(within(ratings).getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent('LichessRapid1,902')
+    const lichess = within(ratings).getByRole('group', { name: 'Lichess Rapid rating' })
+    expect(lichess).toHaveTextContent(`LichessRapid1,902Updated ${localTime('2026-12-17T12:00:00Z')}`)
+    expect(within(lichess).getByText(localTime('2026-12-17T12:00:00Z'))).toHaveAttribute('datetime', '2026-12-17T12:00:00Z')
+    // Chess.com's time is its newest stored Rapid game's.
     await waitFor(() => expect(within(ratings).getByRole('group', { name: 'Chess.com Rapid rating' }))
-      .toHaveTextContent('Chess.comRapid1,312'))
+      .toHaveTextContent(`Chess.comRapid1,312Updated ${localTime('2026-11-14T12:30:00Z')}`))
     // Only Rapid: the stored Blitz rating is not shown.
     expect(screen.queryByText('1,500')).not.toBeInTheDocument()
 
@@ -37,9 +41,10 @@ describe('DashboardSummary', () => {
     }))))
     render(<DashboardSummary connectionState="connected" lichessRapid={null} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent('Not rated')
+    expect(screen.getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent(/^LichessRapidNot rated$/)
     await waitFor(() => expect(screen.getByRole('group', { name: 'Chess.com Rapid rating' }))
-      .toHaveTextContent('Not rated'))
+      .toHaveTextContent(/^Chess.comRapidNot rated$/))
+    expect(screen.queryByText(/Updated/)).not.toBeInTheDocument()
     expect(await fact('Lichess puzzles imported')).toHaveTextContent('None yet')
   })
 
@@ -48,7 +53,7 @@ describe('DashboardSummary', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {
       '/api/admin/puzzle-corpus': json({}, 401),
     }))))
-    render(<DashboardSummary connectionState="connected" lichessRapid={1902} onSessionFailure={onSessionFailure} />)
+    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={onSessionFailure} />)
 
     await waitFor(() => expect(screen.getByText('Lichess puzzles imported').parentElement)
       .toHaveTextContent('Could not be loaded'))
@@ -66,6 +71,13 @@ describe('DashboardSummary', () => {
   })
 })
 
+/** The time as the summary shows it, in the time zone the tests run in. */
+function localTime(value: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(new Date(value))
+}
+
 /** The row of a number, once it has loaded. */
 async function fact(label: string) {
   const row = screen.getByText(label).parentElement!
@@ -76,7 +88,10 @@ async function fact(label: string) {
 function respond(url: string, overrides: Record<string, Response>) {
   if (url in overrides) return overrides[url]
   if (url === '/api/dashboard/rating-context?source=chesscom') {
-    return json(ratingContext([{ playedAt: '2026-11-02T00:00:00Z', rating: 1312 }]))
+    return json(ratingContext([
+      { playedAt: '2026-11-02T00:00:00Z', rating: 1290 },
+      { playedAt: '2026-11-14T12:30:00Z', rating: 1312 },
+    ]))
   }
   if (url === '/api/admin/puzzle-corpus') return json(corpus(6_193_530))
   if (url.startsWith('/api/games?')) {

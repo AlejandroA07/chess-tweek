@@ -40,7 +40,9 @@ export async function report(task, verbose = false) {
       throw error
     }
     for (const line of lines) {
-      const text = line.replace(/\b0 warnings?\b|\bwarnings?:\s*0\b/gi, '')
+      // Passing test titles and CLI options such as --max-warnings are not diagnostics.
+      if (/^\s*(?:✔ .* \([\d.]+ms\)\s*$|# Subtest: |ok \d+ - )/.test(line)) continue
+      const text = line.replace(/--[\w-]*warnings?\b/g, '').replace(/\b0 warnings?\b|\bwarnings?:\s*0\b/gi, '')
       if (/^\s*\(!\)|\bwarn(?:ings?)?\b|\b[1-9]\d* (?:tests? )?skipped\b|\bskipped:\s*[1-9]/i.test(text)) {
         warnings.add('[' + label + '] ' + line.trim())
       }

@@ -42,6 +42,9 @@ function fixture(t) {
   write('bin/java', '#!/bin/sh\ncat "$2"\n')
   write('bin/pnpm', [
     '#!/bin/sh', 'echo "$*" >> .git/steps', 'echo "routine progress"',
+    'echo "$ eslint --max-warnings 0 ."',
+    'echo "✔ handles warnings (2.5ms)"',
+    'if [ "$1" = frontend:e2e ] && [ -n "$NO_COLOR" ]; then exit 8; fi',
     'if [ "$1" = frontend:lint ] && [ -n "$FAIL" ]; then echo "lint failed" >&2; exit 7; fi',
   ].join('\n'))
   write('mvnw', [
@@ -82,11 +85,12 @@ test('prose skips the build, mixed changes run the suite, whitespace is checked 
 
 test('full checks retain warnings, reject a dirty finish and preserve both failures privately', t => {
   const f = fixture(t)
+  f.env.NO_COLOR = '1'
   f.env.WARN = '1'
   const result = f.exec(...verify, '--full')
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stdout.trim(), 'Full verification passed.')
-  assert.match(result.stderr, /check engine/)
+  assert.equal(result.stderr.trim(), '[backend] [WARNING] check engine')
   assert.match(f.ok(...verify, '--verbose'), /routine progress/)
   f.env.FAIL = '1'
   const failed = f.exec(...verify)

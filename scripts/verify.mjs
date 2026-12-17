@@ -39,7 +39,8 @@ async function frontend(run) {
   await run('frontend-tests', 'pnpm', ['frontend:test'])
   await run('lint', 'pnpm', ['frontend:lint'])
   await run('chromium', 'pnpm', ['--dir', 'frontend', 'exec', 'playwright', 'install', 'chromium'])
-  await run('browser-tests', 'pnpm', ['frontend:e2e'])
+  // Playwright sets FORCE_COLOR for workers. Do not pass a conflicting color preference.
+  await run('browser-tests', 'pnpm', ['frontend:e2e'], { env: { NO_COLOR: undefined } })
 }
 
 async function verify(run) {

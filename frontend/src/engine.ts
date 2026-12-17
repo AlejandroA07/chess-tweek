@@ -1,3 +1,6 @@
+/** Where the engine's status is kept, shared by Settings' Stockfish section and its status panel. */
+export const ENGINE_QUERY = ['engine'] as const
+
 export type EngineState =
   | 'not_checked'
   | 'ready'

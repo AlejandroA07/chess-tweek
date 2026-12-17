@@ -60,11 +60,17 @@ test('without Lichess, every destination opens with the local profile', async ({
     await expect(cards).toBeVisible()
   }
 
-  // Settings' local sections open, starting with the profile; getting Lichess games needs Lichess.
+  // Settings opens with what is set up, then its local sections. Getting games stays, with
+  // Chess.com offered and Lichess saying what it needs (owner decision 22).
   await header.getByRole('link', { name: 'Settings', exact: true }).click()
+  const status = page.getByRole('region', { name: 'What is set up' })
+  await expect(status).toContainText('LichessNot connected')
   await expect(page.getByRole('heading', { level: 2, name: 'Your profile' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Stockfish' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Get games' })).toHaveCount(0)
+  const getGames = page.getByRole('region', { name: 'Get games' })
+  await expect(getGames).toContainText('Getting Lichess games needs Lichess. Connect it above.')
+  await expect(getGames.getByRole('button', { name: 'Get Chess.com Games' })).toBeVisible()
+  await expect(getGames.getByRole('button', { name: 'Get Lichess Games' })).toHaveCount(0)
 })
 
 test('the old Admin address opens Settings', async ({ page }) => {

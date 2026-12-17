@@ -5,6 +5,7 @@ import styles from './AdminPuzzleCorpus.module.css'
 import { queryView } from './queryView'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
 import {
+  CORPUS_QUERY,
   CorpusRequestError,
   cancelCorpusImport,
   checkCorpusUpdate,
@@ -51,7 +52,6 @@ const issueReasons: Record<string, string> = {
   invalid_identity: 'Invalid ID, position, or game link',
 }
 
-const CORPUS_QUERY = ['puzzle-corpus'] as const
 
 /** Hands a lost session to the shell; true when the error was one. */
 function sessionFailure(

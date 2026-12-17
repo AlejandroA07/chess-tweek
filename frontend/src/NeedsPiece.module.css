@@ -1,0 +1,10 @@
+/* The line in place of a feature whose piece is missing. */
+.needs {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+}
+
+.needs a {
+  color: var(--color-primary);
+  font-weight: 600;
+}

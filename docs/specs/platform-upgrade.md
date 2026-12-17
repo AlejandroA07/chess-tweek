@@ -169,7 +169,7 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 
 *The message.* Wherever a piece is missing, one line in place of the feature: "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link. It replaces today's mix of "Connect Lichess to …" texts and "Could not be loaded" states.
 
-*The status panel.* At the top of Settings, one row per piece with its state: Lichess (connected as whom, or not), Chess.com (the username, or none), Stockfish (found and its version, or not found), and the Puzzle library (its snapshot date, or not downloaded).
+*The status panel.* At the top of Settings, one row per piece with its state: Lichess (connected as whom, or not), Chess.com (the username, or none), Stockfish (found and its version, or not found), and the Puzzle library (its snapshot date, or not downloaded). *As built:* the panel is "What is set up" at the top of Settings, and the message is one shared line; where the rest of a section still works, it names the part that needs the piece, as in Settings' Get games without Lichess: "Getting Lichess games needs Lichess. Connect it above.", with Chess.com import still offered.
 
 *Decided by the owner* (decisions 19 to 22): the Masters explorer needs only the internet; without the Lichess connection, the Lichess rating is the one after the newest stored rated Rapid Lichess game, with its date; the repertoire trainer trains the stored lines without Lichess and leaves out only the most played replies; and the message and the status panel are as described above.
 

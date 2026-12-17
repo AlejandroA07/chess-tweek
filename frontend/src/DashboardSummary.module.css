@@ -62,6 +62,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* When the rating above was last updated. */
+.updated {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+/* The date and time stay together; a narrow box breaks after "Updated". */
+.updated time {
+  white-space: nowrap;
+}
+
 .muted {
   margin: 0;
   color: var(--color-text-muted);

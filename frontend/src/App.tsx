@@ -47,6 +47,8 @@ type LichessAccount = {
   id: string
   username: string
   ratings: Record<RatingSpeed, number | null>
+  /** When the ratings were last read from Lichess. */
+  ratingsCheckedAt: string
 }
 const SESSION_QUERY = ['session'] as const
 
@@ -597,7 +599,9 @@ function AppShell() {
                 <DashboardSummary
                   key={`${accountKey}:summary`}
                   connectionState={access}
-                  lichessRapid={session.kind === 'connected' ? session.account.ratings.rapid : null}
+                  lichessRapid={session.kind === 'connected' && session.account.ratings.rapid !== null
+                    ? { rating: session.account.ratings.rapid, updatedAt: session.account.ratingsCheckedAt }
+                    : null}
                   onSessionFailure={handleCatalogSessionFailure}
                 />
                 <MainDashboard
@@ -778,7 +782,8 @@ function parseSession(value: unknown): SessionState {
   if (
     !isBoundedText(account.id) ||
     !isBoundedText(account.username) ||
-    !isRecord(account.ratings)
+    !isRecord(account.ratings) ||
+    !isInstant(account.ratingsCheckedAt)
   ) {
     throw new Error('Invalid account response')
   }
@@ -805,12 +810,17 @@ function parseSession(value: unknown): SessionState {
         RatingSpeed,
         number | null
       >,
+      ratingsCheckedAt: account.ratingsCheckedAt,
     },
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isInstant(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value))
 }
 
 function isBoundedText(value: unknown): value is string {

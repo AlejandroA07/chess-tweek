@@ -854,6 +854,7 @@ function connectedSession() {
       id: 'owner-id',
       username: 'ChessOwner',
       ratings: { bullet: 1801, blitz: 1765, rapid: 1302, classical: null, correspondence: null },
+      ratingsCheckedAt: '2026-12-17T12:00:00Z',
     },
   }
 }

@@ -73,7 +73,8 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
                                 account.ratings().blitz(),
                                 account.ratings().rapid(),
                                 account.ratings().classical(),
-                                account.ratings().correspondence())));
+                                account.ratings().correspondence()),
+                        validation.checkedAt().toString()));
             }
         };
     }
@@ -108,7 +109,8 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
         Instant now = clock.instant();
         RememberedAccount remembered = recentValidations.get(key);
         if (remembered != null && now.isBefore(remembered.validUntil())) {
-            return SessionValidation.connected(session, remembered.account());
+            return SessionValidation.connected(
+                    session, remembered.account(), remembered.checkedAt());
         }
         try {
             LichessAccount account = accountClient.currentAccount(session.accessToken());
@@ -117,7 +119,7 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
                 return SessionValidation.unavailable();
             }
             remember(key, account, now);
-            return SessionValidation.connected(session, account);
+            return SessionValidation.connected(session, account, now);
         } catch (LichessAccountException exception) {
             recentValidations.remove(key);
             if (exception.unauthorized()) {
@@ -147,7 +149,8 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
         if (recentValidations.size() >= MAX_REMEMBERED_SESSIONS) {
             recentValidations.clear();
         }
-        recentValidations.put(key, new RememberedAccount(account, now.plus(VALIDATION_REUSE)));
+        recentValidations.put(
+                key, new RememberedAccount(account, now, now.plus(VALIDATION_REUSE)));
     }
 
     private static String digest(String accessToken) {
@@ -159,7 +162,7 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
         }
     }
 
-    private record RememberedAccount(LichessAccount account, Instant validUntil) {}
+    private record RememberedAccount(LichessAccount account, Instant checkedAt, Instant validUntil) {}
 
     private static boolean isValid(LichessAccount account) {
         return account != null
@@ -190,23 +193,27 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
             SessionValidationType type,
             SessionCookieSealer.OpenedSession session,
             LichessAccount account,
+            Instant checkedAt,
             boolean clearCookie,
             Long retryAfterSeconds) {
 
         private static SessionValidation connected(
-                SessionCookieSealer.OpenedSession session, LichessAccount account) {
+                SessionCookieSealer.OpenedSession session,
+                LichessAccount account,
+                Instant checkedAt) {
             return new SessionValidation(
-                    SessionValidationType.CONNECTED, session, account, false, null);
+                    SessionValidationType.CONNECTED, session, account, checkedAt, false, null);
         }
 
         private static SessionValidation disconnected(boolean clearCookie) {
             return new SessionValidation(
-                    SessionValidationType.DISCONNECTED, null, null, clearCookie, null);
+                    SessionValidationType.DISCONNECTED, null, null, null, clearCookie, null);
         }
 
         private static SessionValidation rateLimited(Long retryAfterSeconds) {
             return new SessionValidation(
                     SessionValidationType.RATE_LIMITED,
+                    null,
                     null,
                     null,
                     false,
@@ -215,7 +222,7 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
 
         private static SessionValidation unavailable() {
             return new SessionValidation(
-                    SessionValidationType.UPSTREAM_UNAVAILABLE, null, null, false, null);
+                    SessionValidationType.UPSTREAM_UNAVAILABLE, null, null, null, false, null);
         }
     }
 
@@ -240,7 +247,12 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
         }
     }
 
-    public record Account(String id, String username, Ratings ratings) {}
+    /**
+     * The connected account. {@code ratingsCheckedAt} is when its ratings were last read from
+     * Lichess, as ISO-8601 text: a check is reused for up to {@link #VALIDATION_REUSE}, so they
+     * can be that old.
+     */
+    public record Account(String id, String username, Ratings ratings, String ratingsCheckedAt) {}
 
     public record Ratings(
             Integer bullet,

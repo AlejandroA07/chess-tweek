@@ -4,7 +4,7 @@ import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from 
 import { loadOverview } from './ownPuzzleApi'
 import { CorpusRequestError, requestCorpusStatus } from './puzzleCorpus'
 import { PuzzleRequestError } from './puzzles'
-import { latestRating, RatingContextRequestError, requestRatingContext } from './ratingContext'
+import { latestRatingPoint, RatingContextRequestError, requestRatingContext } from './ratingContext'
 import type { ConnectionState } from './thinkingPracticeParts'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -12,8 +12,11 @@ type SessionFailure = 'not_connected' | 'session_unavailable'
 /** A value still loading, loaded (null when there is none), or failed. */
 type Loaded<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'failed' }
 
+/** A rating and when it was last updated: null when the site has no rating at that speed. */
+export type DatedRating = { rating: number; updatedAt: string } | null
+
 type Facts = {
-  chessComRapid: Loaded<number | null>
+  chessComRapid: Loaded<DatedRating>
   library: Loaded<number | null>
   games: Loaded<{ lichess: number; chesscom: number }>
   analyzed: Loaded<number>
@@ -23,8 +26,10 @@ type Facts = {
 const LOADING = { kind: 'loading' } as const
 
 /**
- * The Dashboard's summary card: the Rapid rating of both sites in one small box, then a few
- * numbers about what is stored on this Mac. Everything needs the Lichess connection.
+ * The Dashboard's summary card: the Rapid rating of both sites in one small box, each with when
+ * it was last updated, then a few numbers about what is stored on this Mac. Everything needs the
+ * Lichess connection. Lichess's rating is the one read from Lichess with the session; Chess.com's
+ * is the one after the newest stored rated Rapid game, so its time is that game's.
  */
 export function DashboardSummary({
   connectionState,
@@ -32,7 +37,7 @@ export function DashboardSummary({
   onSessionFailure,
 }: {
   connectionState: ConnectionState
-  lichessRapid: number | null
+  lichessRapid: DatedRating
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
@@ -57,7 +62,10 @@ export function DashboardSummary({
           setFacts((current) => ({ ...current, [key]: { kind: 'failed' } }))
         })
     }
-    settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), (context) => latestRating(context, 'rapid'))
+    settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), (context) => {
+      const point = latestRatingPoint(context, 'rapid')
+      return point === null ? null : { rating: point.rating, updatedAt: point.playedAt }
+    })
     settle('library', requestCorpusStatus(controller.signal), (status) => status.stored?.recordCount ?? null)
     settle('games', Promise.all([
       requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, source: 'lichess' }),
@@ -98,16 +106,29 @@ export function DashboardSummary({
   )
 }
 
-function Rating({ site, value }: { site: string; value: Loaded<number | null> }) {
+function Rating({ site, value }: { site: string; value: Loaded<DatedRating> }) {
+  const updatedAt = value.kind === 'ready' && value.value !== null ? value.value.updatedAt : null
   return (
     <div className={styles.rating} aria-label={`${site} Rapid rating`} role="group">
       <span className={styles.site}>{site}</span>
       <span className={styles.speed}>Rapid</span>
       <span className={styles.value}>
-        {shown(value, (rating) => rating === null ? 'Not rated' : rating.toLocaleString('en-US'))}
+        {shown(value, (rated) => rated === null ? 'Not rated' : rated.rating.toLocaleString('en-US'))}
       </span>
+      {updatedAt !== null && (
+        <span className={styles.updated}>
+          Updated <time dateTime={updatedAt}>{formatUpdated(updatedAt)}</time>
+        </span>
+      )}
     </div>
   )
+}
+
+/** A date and time in the Mac's own time zone, such as "2 Nov 2026, 14:05". */
+function formatUpdated(value: string) {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(new Date(value))
 }
 
 function Fact({ label, value }: { label: string; value: string }) {

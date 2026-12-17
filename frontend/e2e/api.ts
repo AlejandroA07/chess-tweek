@@ -5,6 +5,7 @@ export const OWNER = {
   id: 'owner-id',
   username: 'ChessOwner',
   ratings: { bullet: 1801, blitz: 1765, rapid: 1902, classical: null, correspondence: 2020 },
+  ratingsCheckedAt: '2026-12-17T12:00:00Z',
 }
 
 /** The local profile as the profile endpoint reports it. */

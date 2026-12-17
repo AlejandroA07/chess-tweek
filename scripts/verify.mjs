@@ -1,103 +1,79 @@
 #!/usr/bin/env node
 
-import { existsSync } from 'node:fs'
-import { spawn, spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { lstatSync } from 'node:fs'
 import path from 'node:path'
+import { build } from './build.mjs'
+import { report, root } from './run.mjs'
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const javaHome =
-  process.env.JAVA_HOME ??
-  '/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home'
+const flags = process.argv.slice(2)
+const ci = process.env.GITHUB_ACTIONS === 'true'
+const git = (...args) => execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+const names = (...args) => new TextDecoder('utf-8', { fatal: true }).decode(git(...args)).split('\0').filter(Boolean)
+const diff = (...refs) => names('diff', '--no-renames', '--name-only', '-z', ...refs, '--')
+const ordinary = file => lstatSync(path.join(root, file), { throwIfNoEntry: false })?.isFile()
 
-function fail(message) {
-  console.error(`\n[verify] ${message}`)
-  process.exit(1)
+function docsOnly(files) {
+  return files.length > 0 && files.every(file =>
+    /^(README\.md|GLOSSARY\.md|docs\/(adr|agents|design|research|specs)\/[^\r\n]+\.md)$/.test(file)
+    && ordinary(file) !== false)
 }
 
-function environment(extraEnv) {
-  return { ...process.env, CI: 'true', ...extraEnv }
-}
-
-function run(label, command, args, extraEnv = {}) {
-  console.log(`\n[verify] ${label}`)
-  const result = spawnSync(command, args, {
-    cwd: projectRoot,
-    env: environment(extraEnv),
-    stdio: 'inherit',
-  })
-
-  if (result.error) fail(`${label} could not start: ${result.error.message}`)
-  if (result.status !== 0) fail(`${label} exited with ${result.status}`)
-}
-
-// Runs a command in the background and keeps its output, so it can be printed as one block
-// once it ends instead of interleaving with the steps that run at the same time.
-function runCaptured(label, command, args, extraEnv = {}) {
-  console.log(`\n[verify] ${label} (started; its output follows when it ends)`)
-  return new Promise((resolve) => {
-    const chunks = []
-    const child = spawn(command, args, {
-      cwd: projectRoot,
-      env: environment(extraEnv),
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    child.stdout.on('data', (chunk) => chunks.push(chunk))
-    child.stderr.on('data', (chunk) => chunks.push(chunk))
-    child.on('error', (error) => resolve({ label, output: Buffer.concat(chunks), problem: `could not start: ${error.message}` }))
-    child.on('close', (status, signal) => {
-      const problem = status === 0 ? null : `exited with ${status ?? signal}`
-      resolve({ label, output: Buffer.concat(chunks), problem })
-    })
-  })
-}
-
-// Runs steps one after another in the foreground; reports the first that fails, or null.
-// Asynchronous, so the backend's captured output keeps draining while these run.
-async function runSequence(steps) {
-  for (const [label, command, args] of steps) {
-    console.log(`\n[verify] ${label}`)
-    const problem = await new Promise((resolve) => {
-      const child = spawn(command, args, { cwd: projectRoot, env: environment(), stdio: 'inherit' })
-      child.on('error', (error) => resolve(`could not start: ${error.message}`))
-      child.on('close', (status, signal) => resolve(status === 0 ? null : `exited with ${status ?? signal}`))
-    })
-    if (problem) return `${label} ${problem}`
+function cleanCommit() {
+  if (git('status', '--porcelain', '-z', '--untracked-files=normal', '--ignore-submodules=none').length) {
+    throw new Error('--full requires a clean checkout of the final commit.')
   }
-  return null
+  return git('rev-parse', '--verify', 'HEAD').toString().trim()
 }
 
-const nodeMajor = Number.parseInt(process.versions.node.split('.')[0], 10)
-if (nodeMajor !== 24) fail(`Node 24 is required; found ${process.versions.node}`)
-if (!existsSync(path.join(javaHome, 'bin', 'java'))) {
-  fail(`Java 25 was not found at ${javaHome}`)
+function committedRange() {
+  try {
+    return [git('merge-base', 'HEAD', 'origin/HEAD').toString().trim(), 'HEAD']
+  } catch {
+    // Without a known base, compare the whole tree to Git's empty tree.
+    return [git('hash-object', '-t', 'tree', '/dev/null').toString().trim(), 'HEAD']
+  }
 }
 
-run('docs check', process.execPath, ['scripts/check-docs.mjs'])
-run('locked frontend install', 'pnpm', ['install', '--frozen-lockfile'])
-// The backend package includes frontend/dist, so the build comes before the backend starts.
-run('frontend production build', 'pnpm', ['frontend:build'])
+async function frontend(run) {
+  await run('frontend-tests', 'pnpm', ['frontend:test'])
+  await run('lint', 'pnpm', ['frontend:lint'])
+  await run('chromium', 'pnpm', ['--dir', 'frontend', 'exec', 'playwright', 'install', 'chromium'])
+  await run('browser-tests', 'pnpm', ['frontend:e2e'])
+}
 
-// The backend needs only the build, so it runs while the frontend checks run.
-const backend = runCaptured('backend tests and package', './mvnw', ['clean', 'verify'], {
-  JAVA_HOME: javaHome,
-  PATH: `${path.join(javaHome, 'bin')}:${process.env.PATH ?? ''}`,
-})
-const frontendProblem = await runSequence([
-  ['frontend tests', 'pnpm', ['frontend:test']],
-  ['frontend lint', 'pnpm', ['frontend:lint']],
-  ['browser for browser tests', 'pnpm', ['--dir', 'frontend', 'exec', 'playwright', 'install', 'chromium']],
-  ['frontend browser tests', 'pnpm', ['frontend:e2e']],
-])
-if (frontendProblem) console.log(`\n[verify] ${frontendProblem}; waiting for the backend to finish`)
+async function verify(run) {
+  if (flags.some(flag => !['--full', '--verbose'].includes(flag))) throw new Error('Expected --full or --verbose.')
+  if (process.versions.node.split('.')[0] !== '24') throw new Error('Node 24 is required.')
+  const head = flags.includes('--full') ? cleanCommit() : null
+  const added = names('ls-files', '--others', '--exclude-standard', '-z')
+  const files = [...added, ...diff('--cached'), ...diff()]
+  await run('whitespace', 'git', ['diff', '--check'])
+  await run('staged', 'git', ['diff', '--cached', '--check'])
+  for (const file of added.filter(ordinary)) {
+    // --no-index returns 1 for a clean difference and 3 for a whitespace error.
+    await run('untracked', 'git', ['diff', '--no-index', '--check', '--', '/dev/null', file], { accept: 1 })
+  }
+  if (!ci && !files.length) await run('committed', 'git', ['diff', '--check', '--no-renames', ...committedRange(), '--'])
+  await run('docs', process.execPath, ['scripts/check-docs.mjs'])
+  if (!head && !ci && docsOnly(files) && !names('ls-files', '-u', '-z').length) return 'Documentation passed.'
 
-const backendResult = await backend
-console.log(`\n[verify] backend tests and package output:`)
-process.stdout.write(backendResult.output)
+  await run('verification-tests', process.execPath, ['--test', 'scripts/verification.test.mjs'])
+  await build(run, frontend)
+  await run('final-whitespace', 'git', ['diff', '--check'])
+  if (head && head !== cleanCommit()) throw new Error('The commit changed during verification.')
+  return 'Full verification passed.'
+}
 
-const problems = [frontendProblem, backendResult.problem && `${backendResult.label} ${backendResult.problem}`].filter(Boolean)
-if (problems.length > 0) fail(problems.join('\n[verify] '))
-
-run('Git whitespace check', 'git', ['diff', '--check'])
-
-console.log('\n[verify] PASS')
+// A PR checkout is the merged result. Compare both sides of renames to its first parent.
+if (flags.length === 1 && flags[0] === '--scope') {
+  let docs = false
+  try {
+    docs = ci && process.env.GITHUB_EVENT_NAME === 'pull_request' && docsOnly(diff('HEAD^1', 'HEAD'))
+  } catch {
+    // Missing history or unreadable paths must never skip the full suite.
+  }
+  console.log(docs ? 'docs' : 'full')
+} else {
+  await report(verify, flags.includes('--verbose'))
+}

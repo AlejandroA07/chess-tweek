@@ -1,9 +1,7 @@
 # Runs the repository verification gate (node scripts/verify.mjs) on macOS, the only system the
 # app runs on (docs/specs/platform-upgrade.md, Part 1.1 and owner decision 16). The check must
 # pass: a red check always means something broke.
-# Every run checks the change itself for whitespace errors. A pull request that changes only
-# Markdown files (no test or build reads one) runs only that and the docs check
-# (scripts/check-docs.mjs); the check still reports, as branch protection requires.
+# Only known prose changes on pull requests can skip the build.
 name: Verify
 
 on:
@@ -34,20 +32,13 @@ jobs:
       - name: Docs-only change check
         id: scope
         shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
         run: |
-          # The checkout is the pull request merged into its base; its first parent is the base.
-          # Anything but a non-empty, Markdown-only pull request runs the full gate.
+          # Fall back to the full gate if the runner has no usable Node or no base.
           docs_only=false
-          if [ "$EVENT_NAME" = pull_request ]; then
-            changed="$(git diff --name-only HEAD^1 HEAD)"
-            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '\.md$'; then
-              docs_only=true
-            fi
+          if scope="$(node scripts/verify.mjs --scope)" && [ "$scope" = docs ]; then
+            docs_only=true
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "Docs-only change: $docs_only"
 
       # The checkout has no uncommitted changes, so check the change itself: for a pull
       # request the merge against its base, for main the merge commit.
@@ -55,7 +46,7 @@ jobs:
         shell: bash
         run: git diff --check HEAD^1 HEAD
 
-      # The full gate runs the docs check itself; a Markdown-only change runs it here, on the
+      # The full gate runs the docs check itself; a prose-only change runs it here, on the
       # project's Node version like the gate.
       - name: Set up Node (docs check)
         if: steps.scope.outputs.docs_only == 'true'
@@ -91,4 +82,4 @@ jobs:
 
       - name: Verify
         if: steps.scope.outputs.docs_only != 'true'
-        run: node scripts/verify.mjs
+        run: node scripts/verify.mjs --full

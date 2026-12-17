@@ -16,7 +16,7 @@ Chess Tweek is a local-first chess training app for one owner on macOS: a Spring
 ## Commands
 
 - Start the packaged app: `./scripts/start.sh`
-- Full verification gate: `node scripts/verify.mjs` (the only definition of done for any change beyond Markdown documentation)
+- Full verification of a clean commit: `node scripts/verify.mjs --full`
 - Docs check: `node scripts/check-docs.mjs` (part of the gate)
 - Frontend dev server with live refresh: `pnpm frontend:dev` alongside `./scripts/start.sh`; open `http://127.0.0.1:5173`
 - Frontend: `pnpm frontend:test`, `pnpm frontend:build`, `pnpm frontend:lint` (fails on any warning), `pnpm frontend:e2e` (Playwright on the built interface with every `/api` request answered in the test; build first)
@@ -24,7 +24,7 @@ Chess Tweek is a local-first chess training app for one owner on macOS: a Spring
 
 Use Java 25, Node 24, and pnpm; `scripts/verify.mjs` enforces the versions. The Puzzle corpus import and its tests need Homebrew `zstd`; analysis needs Homebrew Stockfish.
 
-A change made only to Markdown needs only `node scripts/check-docs.mjs` and `git diff --check`; pull-request CI runs only those on such a change, while pushes to `main` always run the full gate. CI (`.github/workflows/verify.yml`) runs on macOS only, and its check must pass.
+`node scripts/verify.mjs` checks only docs and whitespace for local prose edits, otherwise the full suite. Add `--verbose` for diagnosis. Only PRs limited to prose may skip the build. Pushes to `main` always run the full gate. CI (`.github/workflows/verify.yml`) runs on macOS only, and its check must pass.
 
 ## Documentation rules
 

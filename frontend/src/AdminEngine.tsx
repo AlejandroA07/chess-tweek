@@ -3,6 +3,7 @@ import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminEngine.module.css'
 import {
+  ENGINE_QUERY,
   EngineRequestError,
   requestEngineStatus,
   runEngineBenchmark,
@@ -13,8 +14,6 @@ import {
 } from './engine'
 import { queryView } from './queryView'
 import { ignoreFailure, useReadFailure } from './useReadFailure'
-
-const ENGINE_QUERY = ['engine'] as const
 
 type LoadState =
   | { kind: 'loading' }

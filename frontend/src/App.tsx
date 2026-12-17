@@ -24,6 +24,7 @@ const AdminEngine = lazy(() => import('./AdminEngine').then((m) => ({ default: m
 const AdminGames = lazy(() => import('./AdminGames').then((m) => ({ default: m.AdminGames })))
 const AdminPuzzleCorpus = lazy(() => import('./AdminPuzzleCorpus').then((m) => ({ default: m.AdminPuzzleCorpus })))
 const ProfileSettings = lazy(() => import('./ProfileSettings').then((m) => ({ default: m.ProfileSettings })))
+const SetupStatus = lazy(() => import('./SetupStatus').then((m) => ({ default: m.SetupStatus })))
 const GameReview = lazy(() => import('./GameReview').then((m) => ({ default: m.GameReview })))
 const GamesDashboard = lazy(() => import('./GamesDashboard').then((m) => ({ default: m.GamesDashboard })))
 const GamesLibrary = lazy(() => import('./GamesLibrary').then((m) => ({ default: m.GamesLibrary })))
@@ -564,8 +565,14 @@ function AppShell() {
                 onSessionFailure={handleCatalogSessionFailure}
               />
             ) : route.href === SETTINGS && access === 'connected' ? (
-              // You, then your accounts, then the tools (docs/specs/platform-upgrade.md, Part 2.4).
+              // What is set up, then you, your accounts, and the tools (docs/specs/platform-upgrade.md,
+              // Parts 2.4 and 2.5).
               <>
+                <SetupStatus
+                  lichess={session.kind === 'connected'
+                    ? { kind: 'connected', username: session.account.username }
+                    : session}
+                />
                 {profile !== null && (
                   <ProfileSettings
                     profile={profile}
@@ -583,12 +590,10 @@ function AppShell() {
                   onRetry={retrySession}
                 />
                 <AdminChessCom onSessionFailure={handleCatalogSessionFailure} />
-                {session.kind === 'connected' && (
-                  <AdminGames
-                    lichessUsername={session.account.username}
-                    onSessionFailure={handleCatalogSessionFailure}
-                  />
-                )}
+                <AdminGames
+                  lichessUsername={session.kind === 'connected' ? session.account.username : null}
+                  onSessionFailure={handleCatalogSessionFailure}
+                />
                 <AdminAutomaticAnalysis onSessionFailure={handleCatalogSessionFailure} />
                 <AdminEngine onSessionFailure={handleCatalogSessionFailure} />
                 <AdminPuzzleCorpus onSessionFailure={handleCatalogSessionFailure} />

@@ -1,3 +1,6 @@
+/** Where the Puzzle library's status is kept, shared by its Settings section and the status panel. */
+export const CORPUS_QUERY = ['puzzle-corpus'] as const
+
 export type CorpusPhase = 'downloading' | 'importing' | 'finalizing' | 'paused' | 'failed' | 'verified'
 
 export type CorpusStorage = {

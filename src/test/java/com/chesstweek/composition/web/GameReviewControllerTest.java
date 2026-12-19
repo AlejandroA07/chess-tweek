@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class GameReviewControllerTest {
+public class GameReviewControllerTest {
 
     private static final jakarta.servlet.http.Cookie SESSION =
             new jakarta.servlet.http.Cookie("__Host-chess_tweek_session", "sealed-session");
@@ -208,8 +208,8 @@ class GameReviewControllerTest {
                         List.of(new GameReviews.PositionEvaluation(0, 1_050, 20, null)), List.of(move)));
     }
 
-    /** A review of a real line from the standard start, with no analysis. */
-    static GameReviews.GameReview reviewOf(String... moves) {
+    /** A review of a real line from the standard start, with no analysis; also used by the openings web tests. */
+    public static GameReviews.GameReview reviewOf(String... moves) {
         ExplorerPosition start = ExplorerPosition.parse(
                 "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").orElseThrow();
         List<ExplorerLine.Step> steps = ExplorerLine.play(start, List.of(moves)).orElseThrow().steps();
@@ -223,7 +223,7 @@ class GameReviewControllerTest {
                 game(), start.fen(), plies, new GameReviews.Phases("inferred", 20, null), null, null, null);
     }
 
-    static CatalogGame game() {
+    public static CatalogGame game() {
         return new CatalogGame(
                 GameRef.lichess("game0001"),
                 Instant.parse("2026-11-13T10:00:00Z"),

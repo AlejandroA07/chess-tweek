@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-import com.chesstweek.training.OpeningExplorer;
+import com.chesstweek.openings.api.OpeningExplorer;
 
 /**
  * Thinking Practice, Guided Game: an untimed game from the standard starting position or from a

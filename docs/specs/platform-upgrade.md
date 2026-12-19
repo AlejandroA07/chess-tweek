@@ -198,6 +198,20 @@ Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-pla
 
   *As built (owner decisions 25 and 26).* When the Openings Puzzles index needs building at startup, a library of more than 10,000 Puzzles is built in the background once the app is ready, so the server opens at once; the built-in library still builds before the server starts, in milliseconds. Until it is built, the Openings Puzzles overview and variation pages and the two dashboards' Openings card say it is being prepared, offer no package to start, and the pages ask again every 2 seconds. The build and every Puzzle import take turns through one lock, so neither waits on the other inside the database. SQLite now waits 15 seconds instead of 5 for a busy database. The Fork families stay filled before the server starts, as Stage 9B decided, because a training action must never race their rebuild. The Own Puzzle tactic labels already refresh after the server opens and keep doing so.
 
+  *Choices made while building it (2026-12-20), for the owner's review:*
+  - **Fork families not moved.** The approved design moved them too, but Stage 9B had removed their "preparing" state on purpose: a training action that read the old packages and then writes fails when a rebuild commits in between (SQLite rejects that write at once, so a longer wait does not help). They stay filled before the server starts, about 10 seconds, once per rules change.
+  - **Small libraries build at once.** Up to 10,000 Puzzles the index builds before the server starts, as before, because it takes milliseconds. This also keeps the tests that start the whole application deterministic, and avoids a "preparing" flash with nothing to wait for.
+  - **Own Puzzle tactic labels not moved.** They already refresh after the server opens, so a background thread would gain nothing.
+  - **Where the code lives.** The lock is `shared/database/MaintenanceLock`, and the background build reuses `OpeningsPuzzleIndexRefresh`, because the frozen ArchUnit rule allows no new class in the `training` packages until Part 5.1 moves them.
+  - **Only the startup build shows "preparing".** A rebuild after an import runs inside the import, as before, and the pages show no "preparing" during it.
+
+  *Known risks:*
+  - While the index is being prepared, a variation page still takes its name and starting position from the previous index, and a package page opened by its address can start a Puzzle from it.
+  - A training write that started reading just before the build commits can still fail once; the person sees the usual error and tries again. The lock covers only imports, and the 15-second wait only plain writes that queue behind the build.
+  - Stopping the app during a build waits for it to finish, up to 30 seconds.
+  - The 10,000-Puzzle threshold is a guess between the built-in library and a download (about 5 million); it has not been measured.
+  - Not yet tried in the running app on a downloaded library; it is the owner check on the pull request.
+
 ### Phase 5 — Code quality and structure (interleaved with the phases above, one area per PR)
 
 - **5.1 Finish the module moves** (`openings`, `puzzles`, `games`), one PR each, until the ArchUnit baseline is empty, and reorganise the frontend into `features/` folders alongside each backend move.

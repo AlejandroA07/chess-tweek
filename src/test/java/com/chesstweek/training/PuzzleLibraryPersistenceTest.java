@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
+import com.chesstweek.puzzles.api.PuzzleLibrary;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

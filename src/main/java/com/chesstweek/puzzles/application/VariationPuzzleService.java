@@ -1,0 +1,110 @@
+package com.chesstweek.puzzles.application;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.puzzles.api.VariationPuzzles;
+import com.chesstweek.puzzles.application.VariationPuzzleStore;
+
+/**
+ * The variation packages over the shared Puzzle training: the store picks the next Puzzle, hardest
+ * first, and the attempt is an ordinary category attempt of {@link PuzzleTrainingService}.
+ */
+@Service
+public class VariationPuzzleService implements VariationPuzzles {
+
+    private final VariationPuzzleStore store;
+    private final PuzzleTrainingService training;
+    private final Clock clock;
+
+    @Autowired
+    public VariationPuzzleService(VariationPuzzleStore store, PuzzleTrainingService training) {
+        this(store, training, Clock.systemUTC());
+    }
+
+    VariationPuzzleService(VariationPuzzleStore store, PuzzleTrainingService training, Clock clock) {
+        this.store = store;
+        this.training = training;
+        this.clock = clock;
+    }
+
+    @Override
+    public Optional<Packages> packages(String accountId, String openingName) {
+        if (openingName == null || openingName.isBlank()) {
+            return Optional.empty();
+        }
+        // "Family: Variation, Sub-variation" is tagged as the family and "Family: Variation"; a name
+        // such as "London System, with Be2" has no variation level, so its family ends at the comma.
+        int colon = openingName.indexOf(':');
+        int comma = openingName.indexOf(',');
+        int familyEnd = colon < 0 ? (comma < 0 ? openingName.length() : comma)
+                : comma < 0 ? colon : Math.min(colon, comma);
+        String family = openingName.substring(0, familyEnd);
+        String variation = colon < 0 || (comma >= 0 && comma < colon) ? null
+                : comma < 0 ? openingName : openingName.substring(0, comma);
+        // Only the line's own level is used: a variation never falls back to its family (owner
+        // decision, 2026-12-01), so a variation Lichess does not tag has no packages.
+        Source source = variation != null
+                ? new Source(Kind.VARIATION, VariationPuzzles.tagKey(variation), null)
+                : new Source(Kind.FAMILY, VariationPuzzles.tagKey(family), null);
+        return packagesOf(accountId, source);
+    }
+
+    private Optional<Packages> packagesOf(String accountId, Source source) {
+        if (!Source.validKey(source.key())) {
+            return Optional.empty();
+        }
+        return store.category(source.kind(), source.key()).map(category -> {
+            Map<Phase, Integer> sizes = store.sizes(category.id());
+            Map<Phase, Progress> progress = store.progress(accountId, category.id());
+            List<PackageEntry> entries = new ArrayList<>();
+            for (Phase phase : Phase.values()) {
+                entries.add(new PackageEntry(phase, sizes.get(phase), progress.get(phase)));
+            }
+            return new Packages(new Source(source.kind(), source.key(), category.displayName()), entries);
+        });
+    }
+
+    @Override
+    public Next next(String accountId, Source source, Phase phase) {
+        Optional<VariationPuzzleStore.Category> category = category(source);
+        if (category.isEmpty() || phase == null) {
+            return new Next(NextOutcome.NOT_FOUND, null, null);
+        }
+        while (true) {
+            Optional<VariationPuzzleStore.Advance> advance =
+                    store.advance(accountId, category.get().id(), phase, clock.millis());
+            if (advance.isEmpty()) {
+                return new Next(NextOutcome.COMPLETE, null, null);
+            }
+            // A Puzzle removed between the seek and the start is skipped; the place moved past it.
+            Optional<PuzzleTraining.Attempt> attempt = training.startInCategory(accountId, advance.get().puzzleId());
+            if (attempt.isPresent()) {
+                return new Next(NextOutcome.STARTED, attempt.get(), advance.get().progress());
+            }
+        }
+    }
+
+    @Override
+    public boolean restart(String accountId, Source source, Phase phase) {
+        Optional<VariationPuzzleStore.Category> category = category(source);
+        if (category.isEmpty() || phase == null) {
+            return false;
+        }
+        store.restart(accountId, category.get().id(), phase);
+        return true;
+    }
+
+    private Optional<VariationPuzzleStore.Category> category(Source source) {
+        return source == null || !Source.validKey(source.key())
+                ? Optional.empty()
+                : store.category(source.kind(), source.key());
+    }
+}

@@ -25,7 +25,7 @@ Each of these is needed only by the features that use it. Settings shows which o
 
 - Lichess: connect it in Settings to import Lichess games, show your live Lichess rating, and use the Lichess games explorer and studies. No developer key or account setup is needed. The app recommends it, and the Masters explorer works without it.
 - Chess.com: enter your Chess.com username in Settings to import Chess.com games. No login is needed.
-- Stockfish, for game analysis and engine moves: `brew install stockfish`. The app also finds a `stockfish` on the PATH, and Settings can point it to any other copy; a file is used only after it answers as Stockfish.
+- Stockfish, for game analysis and engine moves: `brew install stockfish`. The app also finds a `stockfish` on the PATH, and uses it only after it answers as Stockfish. Settings shows where it was found.
 - The Puzzle library download, which needs `zstd`: `brew install zstd`.
 
 ### Start and stop

@@ -7,19 +7,17 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 import com.chesstweek.gamereview.EngineStatus;
 
 /**
  * Finds the Stockfish binary, in the order the owner decided (decision 23,
- * {@code docs/specs/platform-upgrade.md} Part 3.2): the file chosen in Settings, else the
- * configured path, else the first {@code stockfish} on the system PATH, else Homebrew's places on
- * Apple silicon and Intel Macs. A chosen or configured file is the only one tried, so a missing
- * one is reported instead of quietly replaced. Every candidate must be an absolute path to an
- * executable regular file, and a Homebrew place must resolve into its own Stockfish cellar. Being
- * found is not trusted: each launch must still answer the UCI handshake as Stockfish.
+ * {@code docs/specs/platform-upgrade.md} Part 3.2): the configured path, else the first
+ * {@code stockfish} on the system PATH, else Homebrew's places on Apple silicon and Intel Macs. A
+ * configured file is the only one tried, so a missing one is reported instead of quietly replaced.
+ * Every candidate must be an absolute path to an executable regular file, and a Homebrew place
+ * must resolve into its own Stockfish cellar. Being found is not trusted: each launch must still
+ * answer the UCI handshake as Stockfish.
  */
 final class StockfishLocator {
 
@@ -29,31 +27,29 @@ final class StockfishLocator {
     static final Path INTEL_HOMEBREW_CELLAR = Path.of("/usr/local/Cellar/stockfish");
     private static final String BINARY_NAME = "stockfish";
 
-    private final Supplier<Optional<Path>> chosen;
     private final Path configured;
     private final List<Path> searchPath;
     private final List<StandardPlace> standardPlaces;
 
-    StockfishLocator(
-            Supplier<Optional<Path>> chosen,
-            Path configured,
-            List<Path> searchPath,
-            List<StandardPlace> standardPlaces) {
-        this.chosen = chosen;
+    private StockfishLocator(Path configured, List<Path> searchPath, List<StandardPlace> standardPlaces) {
         this.configured = configured;
         this.searchPath = List.copyOf(searchPath);
         this.standardPlaces = List.copyOf(standardPlaces);
     }
 
-    /** Without a Settings choice or a PATH search, as the app worked before Part 3.2. */
+    /** Without a PATH search, as the app worked before Part 3.2. */
     StockfishLocator(Path configured, Path standardBinary, Path standardCellar) {
-        this(Optional::empty, configured, List.of(),
+        this(configured, List.of(),
                 standardBinary == null ? List.of() : List.of(new StandardPlace(standardBinary, standardCellar)));
     }
 
-    static StockfishLocator onThisMac(
-            Supplier<Optional<Path>> chosen, Path configured, String systemPath) {
-        return new StockfishLocator(chosen, configured, searchPath(systemPath), List.of(
+    static StockfishLocator searching(
+            Path configured, List<Path> searchPath, List<StandardPlace> standardPlaces) {
+        return new StockfishLocator(configured, searchPath, standardPlaces);
+    }
+
+    static StockfishLocator onThisMac(Path configured, String systemPath) {
+        return searching(configured, searchPath(systemPath), List.of(
                 new StandardPlace(HOMEBREW_BINARY, HOMEBREW_CELLAR),
                 new StandardPlace(INTEL_HOMEBREW_BINARY, INTEL_HOMEBREW_CELLAR)));
     }
@@ -78,12 +74,11 @@ final class StockfishLocator {
     }
 
     Location locate() {
-        Optional<Path> choice = chosen.get();
-        if (choice.isPresent()) {
-            return inspectFile(choice.get());
-        }
         if (configured != null) {
-            return inspectFile(configured);
+            if (!configured.isAbsolute()) {
+                return Location.unavailable(EngineStatus.State.NOT_EXECUTABLE, configured);
+            }
+            return inspect(configured, null);
         }
         Location unusable = null;
         for (Path directory : searchPath) {
@@ -109,14 +104,6 @@ final class StockfishLocator {
         }
         Path expected = standardPlaces.isEmpty() ? null : standardPlaces.getFirst().binary();
         return Location.unavailable(EngineStatus.State.NOT_INSTALLED, expected);
-    }
-
-    /** One file named by the owner: it must be an absolute path to an executable regular file. */
-    static Location inspectFile(Path file) {
-        if (!file.isAbsolute()) {
-            return Location.unavailable(EngineStatus.State.NOT_EXECUTABLE, file);
-        }
-        return inspect(file, null);
     }
 
     private static Location inspect(Path candidate, Path requiredRoot) {

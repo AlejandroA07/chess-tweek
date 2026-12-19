@@ -29,8 +29,6 @@ export type EngineStatus = {
   state: EngineState
   path: string | null
   engineName: string | null
-  /** Whether the located file is the one chosen in Settings rather than found by the app. */
-  chosen: boolean
   profile: EngineProfile | null
 }
 
@@ -41,18 +39,12 @@ export type EngineFailure =
   | 'engine_not_ready'
   | 'benchmark_failed'
   | 'engine_unavailable'
-  | 'invalid_path'
-  | 'location_rejected'
 
 export class EngineRequestError extends Error {
-  /** For 'location_rejected': the state the chosen file's check ended in. */
-  constructor(readonly failure: EngineFailure, readonly rejectedState: EngineState | null = null) {
+  constructor(readonly failure: EngineFailure) {
     super(failure)
   }
 }
-
-/** The longest path the backend accepts. */
-export const MAX_ENGINE_PATH_LENGTH = 1024
 
 const STATES: readonly EngineState[] = [
   'not_checked',
@@ -75,30 +67,14 @@ export async function runEngineBenchmark(signal?: AbortSignal): Promise<EngineSt
   return send('/api/engine/benchmarks', { method: 'POST', signal })
 }
 
-/** Runs the chosen file once and keeps it only when it answers as Stockfish. */
-export async function chooseEngineFile(path: string, signal?: AbortSignal): Promise<EngineStatus> {
-  return send('/api/engine/location', {
-    method: 'PUT',
-    signal,
-    body: JSON.stringify({ path }),
-  })
-}
-
-/** Forgets the chosen file, so the app finds Stockfish itself again. */
-export async function forgetEngineFile(signal?: AbortSignal): Promise<EngineStatus> {
-  return send('/api/engine/location', { method: 'DELETE', signal })
-}
-
 async function send(url: string, init: RequestInit): Promise<EngineStatus> {
   const response = await fetch(url, {
     ...init,
     credentials: 'same-origin',
-    headers: init.body === undefined
-      ? { Accept: 'application/json' }
-      : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
-    const { error, state } = await safeError(response)
+    const error = await safeErrorCode(response)
     if (response.status === 401 || error === 'not_connected') {
       throw new EngineRequestError('not_connected')
     }
@@ -106,27 +82,20 @@ async function send(url: string, init: RequestInit): Promise<EngineStatus> {
     if (error === 'engine_busy') throw new EngineRequestError('engine_busy')
     if (error === 'engine_not_ready') throw new EngineRequestError('engine_not_ready')
     if (error === 'benchmark_failed') throw new EngineRequestError('benchmark_failed')
-    if (error === 'invalid_path') throw new EngineRequestError('invalid_path')
-    if (error === 'location_rejected' && state !== null) {
-      throw new EngineRequestError('location_rejected', state)
-    }
     throw new EngineRequestError('engine_unavailable')
   }
   return parseEngineStatus(await response.json() as unknown)
 }
 
-async function safeError(response: Response): Promise<{ error: string | null; state: EngineState | null }> {
+async function safeErrorCode(response: Response) {
   try {
     const body: unknown = await response.json()
-    if (typeof body !== 'object' || body === null) return { error: null, state: null }
-    const record = body as Record<string, unknown>
-    const error = typeof record.error === 'string' && record.error.length <= 64 ? record.error : null
-    const state = typeof record.state === 'string' && STATES.includes(record.state as EngineState)
-      ? record.state as EngineState
+    return typeof body === 'object' && body !== null && 'error' in body &&
+      typeof body.error === 'string' && body.error.length <= 64
+      ? body.error
       : null
-    return { error, state }
   } catch {
-    return { error: null, state: null }
+    return null
   }
 }
 
@@ -139,8 +108,7 @@ export function parseEngineStatus(value: unknown): EngineStatus {
     !(record.path === null || (typeof record.path === 'string' && record.path.length <= 1024)) ||
     !(record.engineName === null ||
       (typeof record.engineName === 'string' && /^Stockfish [A-Za-z0-9 ._+-]{1,48}$/.test(record.engineName))) ||
-    (record.state === 'ready') !== (record.engineName !== null) ||
-    !(record.chosen === undefined || typeof record.chosen === 'boolean')
+    (record.state === 'ready') !== (record.engineName !== null)
   ) {
     throw new Error('Invalid engine status')
   }
@@ -148,7 +116,6 @@ export function parseEngineStatus(value: unknown): EngineStatus {
     state: record.state as EngineState,
     path: record.path,
     engineName: record.engineName,
-    chosen: record.chosen === true,
     profile: record.profile === null || record.profile === undefined ? null : parseProfile(record.profile),
   }
 }

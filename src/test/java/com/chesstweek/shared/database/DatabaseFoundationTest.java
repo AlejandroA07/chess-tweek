@@ -48,11 +48,7 @@ class DatabaseFoundationTest {
                             PosixFilePermission.OWNER_WRITE);
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                    Integer.class)).isEqualTo(48);
-            // V48 added the table for the Stockfish file chosen in Settings.
-            assertThat(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'accounts_stockfish_choice'",
-                    Integer.class)).isOne();
+                    Integer.class)).isEqualTo(47);
             // V46 added the local profile's table, and V47 when its account ID became final.
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'accounts_profile'",

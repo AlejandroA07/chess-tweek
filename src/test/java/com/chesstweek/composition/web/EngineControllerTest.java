@@ -1,9 +1,6 @@
 package com.chesstweek.composition.web;
 
-import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -11,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.chesstweek.accounts.api.StockfishChoice;
 import com.chesstweek.gamereview.EngineBenchmark;
 import com.chesstweek.gamereview.EngineHealth;
 import com.chesstweek.gamereview.EngineProfile;
@@ -21,10 +17,8 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -40,9 +34,6 @@ class EngineControllerTest {
     private final AtomicInteger benchmarks = new AtomicInteger();
     private EngineProfile storedProfile;
     private EngineBenchmark.BenchmarkResult benchmarkResult;
-    private final List<Path> chosenChecks = new ArrayList<>();
-    private final AtomicInteger forgets = new AtomicInteger();
-    private Path chosen;
 
     @Test
     void reportsTheLocatedEngineWithoutStartingIt() throws Exception {
@@ -202,146 +193,6 @@ class EngineControllerTest {
                 .andExpect(jsonPath("$.error").value("engine_busy"));
     }
 
-    @Test
-    void choosesAFileThatAnswersAsStockfish() throws Exception {
-        mockMvc(connected(), new EngineStatus(
-                        EngineStatus.State.READY, "/Users/owner/engines/stockfish", "Stockfish 17.1"))
-                .perform(put("/api/engine/location")
-                        .cookie(SESSION)
-                        .header("Origin", ORIGIN)
-                        .contentType("application/json")
-                        .content("{\"path\":\" /Users/owner/engines/./stockfish \"}"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.state").value("ready"))
-                .andExpect(jsonPath("$.chosen").value(true));
-
-        assertThat(chosenChecks).containsExactly(Path.of("/Users/owner/engines/stockfish"));
-    }
-
-    @Test
-    void keepsNothingAndNamesTheStateWhenTheFileIsNotStockfish() throws Exception {
-        mockMvc(connected(), new EngineStatus(
-                        EngineStatus.State.UNSUPPORTED_ENGINE, "/usr/bin/true", null))
-                .perform(put("/api/engine/location")
-                        .cookie(SESSION)
-                        .header("Origin", ORIGIN)
-                        .contentType("application/json")
-                        .content("{\"path\":\"/usr/bin/true\"}"))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.error").value("location_rejected"))
-                .andExpect(jsonPath("$.state").value("unsupported_engine"));
-
-        assertThat(chosen).isNull();
-    }
-
-    @Test
-    void reportsBusyWhenChoosingWhileTheEngineIsInUse() throws Exception {
-        mockMvc(connected(), new EngineStatus(EngineStatus.State.BUSY, "/opt/stockfish", null))
-                .perform(put("/api/engine/location")
-                        .cookie(SESSION)
-                        .header("Origin", ORIGIN)
-                        .contentType("application/json")
-                        .content("{\"path\":\"/opt/stockfish\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("engine_busy"));
-    }
-
-    @Test
-    void refusesAPathThatIsNotAnAbsoluteFileBeforeRunningAnything() throws Exception {
-        MockMvc mockMvc = mockMvc(connected(), ready());
-        for (String body : List.of(
-                "{\"path\":\"stockfish\"}",
-                "{\"path\":\"../bin/stockfish\"}",
-                "{\"path\":\"  \"}",
-                "{\"path\":\"/\"}",
-                "{\"path\":null}",
-                "{}",
-                "{\"path\":\"/opt/stock\\u0000fish\"}",
-                "{\"path\":\"/opt/stock\\nfish\"}",
-                "{\"path\":\"/" + "a".repeat(StockfishChoice.MAX_PATH_LENGTH) + "\"}")) {
-            mockMvc.perform(put("/api/engine/location")
-                            .cookie(SESSION)
-                            .header("Origin", ORIGIN)
-                            .contentType("application/json")
-                            .content(body))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.error").value("invalid_path"));
-        }
-
-        assertThat(chosenChecks).isEmpty();
-    }
-
-    @Test
-    void refusesCrossOriginChoicesBeforeAuthorizingOrRunningAnything() throws Exception {
-        var authorizations = new AtomicInteger();
-        LichessSessionAuthorizer authorizer = sealed -> {
-            authorizations.incrementAndGet();
-            return LichessSessionAuthorization.connected("owner-id", "ChessOwner", "liu_token");
-        };
-        MockMvc mockMvc = mockMvc(authorizer, ready());
-
-        mockMvc.perform(put("/api/engine/location")
-                        .cookie(SESSION)
-                        .header("Origin", "https://example.com")
-                        .contentType("application/json")
-                        .content("{\"path\":\"/tmp/stockfish\"}"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(put("/api/engine/location")
-                        .cookie(SESSION)
-                        .contentType("application/json")
-                        .content("{\"path\":\"/tmp/stockfish\"}"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(delete("/api/engine/location")
-                        .cookie(SESSION)
-                        .header("Origin", "https://example.com"))
-                .andExpect(status().isForbidden());
-
-        assertThat(authorizations).hasValue(0);
-        assertThat(chosenChecks).isEmpty();
-        assertThat(forgets).hasValue(0);
-    }
-
-    @Test
-    void deniesDisconnectedChoicesBeforeRunningAnything() throws Exception {
-        MockMvc mockMvc = mockMvc(sealed -> LichessSessionAuthorization.disconnected(false), ready());
-
-        mockMvc.perform(put("/api/engine/location")
-                        .cookie(SESSION)
-                        .header("Origin", ORIGIN)
-                        .contentType("application/json")
-                        .content("{\"path\":\"/tmp/stockfish\"}"))
-                .andExpect(status().isUnauthorized());
-        mockMvc.perform(delete("/api/engine/location").cookie(SESSION).header("Origin", ORIGIN))
-                .andExpect(status().isUnauthorized());
-
-        assertThat(chosenChecks).isEmpty();
-        assertThat(forgets).hasValue(0);
-    }
-
-    @Test
-    void forgetsTheChosenFile() throws Exception {
-        chosen = Path.of("/Users/owner/engines/stockfish");
-
-        mockMvc(connected(), new EngineStatus(
-                        EngineStatus.State.NOT_CHECKED, "/opt/homebrew/bin/stockfish", null))
-                .perform(delete("/api/engine/location").cookie(SESSION).header("Origin", ORIGIN))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("not_checked"))
-                .andExpect(jsonPath("$.chosen").value(false));
-
-        assertThat(forgets).hasValue(1);
-    }
-
-    @Test
-    void saysWhetherTheLocatedFileWasChosen() throws Exception {
-        chosen = Path.of("/opt/homebrew/bin/stockfish");
-
-        mockMvc(connected(), ready())
-                .perform(get("/api/engine").cookie(SESSION))
-                .andExpect(jsonPath("$.chosen").value(true));
-    }
-
     private MockMvc mockMvc(LichessSessionAuthorizer authorizer, EngineStatus result) {
         EngineHealth health = new EngineHealth() {
             @Override
@@ -354,38 +205,6 @@ class EngineControllerTest {
             public EngineStatus check() {
                 checks.incrementAndGet();
                 return result;
-            }
-
-            @Override
-            public EngineStatus choose(Path file) {
-                chosenChecks.add(file);
-                if (result.state() == EngineStatus.State.READY) {
-                    chosen = file;
-                }
-                return result;
-            }
-
-            @Override
-            public EngineStatus forgetChoice() {
-                forgets.incrementAndGet();
-                chosen = null;
-                return result;
-            }
-        };
-        StockfishChoice choice = new StockfishChoice() {
-            @Override
-            public Optional<Path> chosen() {
-                return Optional.ofNullable(chosen);
-            }
-
-            @Override
-            public void choose(Path file) {
-                chosen = file;
-            }
-
-            @Override
-            public void clear() {
-                chosen = null;
             }
         };
         EngineBenchmark benchmark = new EngineBenchmark() {
@@ -401,7 +220,7 @@ class EngineControllerTest {
             }
         };
         return MockMvcBuilders
-                .standaloneSetup(new EngineController(authorizer, health, benchmark, choice))
+                .standaloneSetup(new EngineController(authorizer, health, benchmark))
                 .build();
     }
 

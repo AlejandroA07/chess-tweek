@@ -1,13 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { storeResult } from './queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminEngine.module.css'
 import {
   ENGINE_QUERY,
   EngineRequestError,
-  MAX_ENGINE_PATH_LENGTH,
-  chooseEngineFile,
-  forgetEngineFile,
   requestEngineStatus,
   runEngineBenchmark,
   runEngineCheck,
@@ -34,11 +31,11 @@ const descriptions: Record<EngineState, { label: string; detail: string }> = {
   },
   not_installed: {
     label: 'Not installed',
-    detail: 'Stockfish was not found. Install it with Homebrew, or name its file below, then run Test Engine.',
+    detail: 'Stockfish was not found on the PATH or in Homebrew. Install it with Homebrew, then run Test Engine.',
   },
   not_executable: {
     label: 'Cannot be used',
-    detail: 'A file was found, but it is not a program that can be run. Reinstall Stockfish with Homebrew, or name another file below.',
+    detail: 'A file named stockfish was found, but it is not a program that can be run. Reinstall Stockfish with Homebrew.',
   },
   unsupported_engine: {
     label: 'Not Stockfish',
@@ -46,7 +43,7 @@ const descriptions: Record<EngineState, { label: string; detail: string }> = {
   },
   not_responding: {
     label: 'Not responding',
-    detail: 'Stockfish started but did not complete the handshake in time. Try again, reinstall it with Homebrew, or name another file below.',
+    detail: 'Stockfish started but did not complete the handshake in time. Try again, or reinstall it with Homebrew.',
   },
 }
 
@@ -60,10 +57,8 @@ export function AdminEngine({
   const lostSession = useReadFailure(engine, sessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(engine, lostSession === true)
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', status: view.data } : view
-  const [action, setAction] = useState<'idle' | 'checking' | 'benchmarking' | 'choosing' | 'forgetting'>('idle')
+  const [action, setAction] = useState<'idle' | 'checking' | 'benchmarking'>('idle')
   const [actionError, setActionError] = useState<string | null>(null)
-  const [fileError, setFileError] = useState<string | null>(null)
-  const [file, setFile] = useState('')
 
   const runAction = async (kind: 'checking' | 'benchmarking') => {
     setAction(kind)
@@ -77,31 +72,6 @@ export function AdminEngine({
     } finally {
       setAction('idle')
     }
-  }
-
-  const changeFile = async (kind: 'choosing' | 'forgetting') => {
-    setAction(kind)
-    setActionError(null)
-    setFileError(null)
-    try {
-      const status = kind === 'choosing' ? await chooseEngineFile(file.trim()) : await forgetEngineFile()
-      await storeResult(queryClient, ENGINE_QUERY, status)
-      if (kind === 'choosing') setFile('')
-    } catch (error: unknown) {
-      if (sessionFailure(error, onSessionFailure)) return
-      setFileError(fileFailure(error))
-    } finally {
-      setAction('idle')
-    }
-  }
-
-  const submitFile = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!file.trim().startsWith('/')) {
-      setFileError('Enter the full path of the Stockfish file, starting with /.')
-      return
-    }
-    void changeFile('choosing')
   }
 
   return (
@@ -136,7 +106,7 @@ export function AdminEngine({
               <dd>{state.status.engineName ?? 'Unknown until tested'}</dd>
             </div>
             <div>
-              <dt>{state.status.chosen ? 'Location, chosen here' : 'Location'}</dt>
+              <dt>Location</dt>
               <dd className={styles.path}>{state.status.path ?? 'Not found'}</dd>
             </div>
           </dl>
@@ -157,52 +127,6 @@ export function AdminEngine({
               {action === 'checking' ? 'Testing…' : 'Test Engine'}
             </button>
           </div>
-          <section className={styles.profile} aria-labelledby="engine-file-title">
-            <h3 id="engine-file-title" className={styles.subheading}>Stockfish file</h3>
-            <p className={styles.muted}>
-              {state.status.chosen
-                ? 'Chess Tweek uses the file chosen here. Without a choice it looks on the PATH, then in Homebrew.'
-                : 'Chess Tweek looks for Stockfish on the PATH, then in Homebrew. To use another copy, name its file.'}
-            </p>
-            <form className={styles.form} onSubmit={submitFile}>
-              <label htmlFor="engine-file">Path to Stockfish</label>
-              <input
-                id="engine-file"
-                type="text"
-                value={file}
-                maxLength={MAX_ENGINE_PATH_LENGTH}
-                placeholder="/Users/you/stockfish/stockfish"
-                spellCheck={false}
-                autoComplete="off"
-                aria-describedby="engine-file-hint"
-                onChange={(event) => setFile(event.target.value)}
-              />
-              <small id="engine-file-hint">
-                The full path of the program. It runs once to check that it answers as Stockfish, and is kept
-                only if it does.
-              </small>
-              <div className={styles.actions}>
-                <button
-                  className={styles.secondaryButton}
-                  type="submit"
-                  disabled={action !== 'idle' || file.trim() === ''}
-                >
-                  {action === 'choosing' ? 'Checking…' : 'Use This File'}
-                </button>
-                {state.status.chosen && (
-                  <button
-                    className={styles.secondaryButton}
-                    type="button"
-                    disabled={action !== 'idle'}
-                    onClick={() => void changeFile('forgetting')}
-                  >
-                    {action === 'forgetting' ? 'Finding…' : 'Find Stockfish Automatically'}
-                  </button>
-                )}
-              </div>
-            </form>
-            {fileError && <p className={styles.error} role="alert">{fileError}</p>}
-          </section>
           <ProfileSection
             profile={state.status.profile}
             currentEngine={state.status.engineName}
@@ -293,25 +217,6 @@ function actionFailure(error: unknown, kind: 'checking' | 'benchmarking') {
   return kind === 'checking'
     ? 'The engine test could not run. Check the local backend and try again.'
     : 'The benchmark could not run. Check the local backend and try again.'
-}
-
-function fileFailure(error: unknown) {
-  if (!(error instanceof EngineRequestError)) {
-    return 'The file could not be checked. Check the local backend and try again.'
-  }
-  if (error.failure === 'engine_busy') return 'Stockfish is busy with another task. Try again when it finishes.'
-  if (error.failure === 'invalid_path') return 'Enter the full path of the Stockfish file, starting with /.'
-  if (error.failure === 'location_rejected') {
-    const kept = ' Nothing was changed.'
-    switch (error.rejectedState) {
-      case 'not_installed': return 'No file exists at that path.' + kept
-      case 'not_executable': return 'That file is not a program that can be run.' + kept
-      case 'unsupported_engine': return 'That program did not answer as Stockfish.' + kept
-      case 'not_responding': return 'That program did not answer the engine handshake in time.' + kept
-      default: return 'That file could not be used.' + kept
-    }
-  }
-  return 'The file could not be checked. Check the local backend and try again.'
 }
 
 function formatSpeed(nodesPerSecond: number) {

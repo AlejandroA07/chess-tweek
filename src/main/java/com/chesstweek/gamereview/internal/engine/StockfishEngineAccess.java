@@ -66,9 +66,7 @@ class StockfishEngineAccess {
         }
         CheckedEngine checked = lastCheck;
         if (checked != null && checked.executable().equals(location.executable())) {
-            // The same program may have been checked under another name, such as a chosen file.
-            EngineStatus last = checked.status();
-            return new EngineStatus(last.state(), display(location.displayed()), last.engineName());
+            return checked.status();
         }
         return new EngineStatus(EngineStatus.State.NOT_CHECKED, display(location.displayed()), null);
     }
@@ -80,20 +78,7 @@ class StockfishEngineAccess {
      * engine is asked to yield first.
      */
     <T> Outcome<T> withReadyEngine(EngineTask<T> task) {
-        return withReadyEngine(locator.locate(), task);
-    }
-
-    /**
-     * Completes the handshake with {@code file}, a file the owner names, as an owner operation,
-     * whatever the locator would find. The result is remembered for that file, so it shows once
-     * the file is chosen.
-     */
-    EngineStatus checkFile(Path file) {
-        return withReadyEngine(StockfishLocator.inspectFile(file), (connection, name) -> Boolean.TRUE)
-                .status();
-    }
-
-    private <T> Outcome<T> withReadyEngine(StockfishLocator.Location location, EngineTask<T> task) {
+        StockfishLocator.Location location = locator.locate();
         if (!location.usable()) {
             return run(location, task, false);
         }

@@ -4,7 +4,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -97,7 +96,7 @@ class StockfishLocatorTest {
         Path second = executable(directory.resolve("second/stockfish"));
         executable(directory.resolve("third/stockfish"));
 
-        var location = new StockfishLocator(Optional::empty, null,
+        var location = StockfishLocator.searching(null,
                 List.of(directory.resolve("empty"), plain.getParent(), second.getParent(),
                         directory.resolve("third")),
                 List.of()).locate();
@@ -111,7 +110,7 @@ class StockfishLocatorTest {
         StockfishHealthServiceTest.locator(directory);
         Path onPath = executable(directory.resolve("tools/stockfish"));
 
-        var location = new StockfishLocator(Optional::empty, null, List.of(onPath.getParent()),
+        var location = StockfishLocator.searching(null, List.of(onPath.getParent()),
                 List.of(homebrew(directory))).locate();
 
         assertThat(location.displayed()).isEqualTo(onPath);
@@ -121,7 +120,7 @@ class StockfishLocatorTest {
     void fallsBackToHomebrewWhenThePathHasNoStockfish(@TempDir Path directory) throws Exception {
         StockfishHealthServiceTest.locator(directory);
 
-        var location = new StockfishLocator(Optional::empty, null, List.of(directory.resolve("tools")),
+        var location = StockfishLocator.searching(null, List.of(directory.resolve("tools")),
                 List.of(new StockfishLocator.StandardPlace(directory.resolve("intel/bin/stockfish"),
                         directory.resolve("intel/Cellar/stockfish")), homebrew(directory))).locate();
 
@@ -135,7 +134,7 @@ class StockfishLocatorTest {
         Files.createDirectories(plain.getParent());
         Files.createFile(plain);
 
-        var location = new StockfishLocator(Optional::empty, null, List.of(plain.getParent()),
+        var location = StockfishLocator.searching(null, List.of(plain.getParent()),
                 List.of(homebrew(directory))).locate();
 
         assertThat(location.state()).isEqualTo(EngineStatus.State.NOT_EXECUTABLE);
@@ -143,20 +142,18 @@ class StockfishLocatorTest {
     }
 
     @Test
-    void theChosenFileWinsAndIsNeverQuietlyReplaced(@TempDir Path directory) throws Exception {
+    void theConfiguredFileWinsAndIsNeverQuietlyReplaced(@TempDir Path directory) throws Exception {
         StockfishHealthServiceTest.locator(directory);
-        Path configured = executable(directory.resolve("configured/stockfish"));
-        Path chosen = executable(directory.resolve("chosen/my-engine"));
+        Path onPath = executable(directory.resolve("tools/stockfish"));
+        Path configured = executable(directory.resolve("configured/my-engine"));
         Path missing = directory.resolve("gone/stockfish");
 
-        assertThat(new StockfishLocator(() -> Optional.of(chosen), configured, List.of(),
-                List.of(homebrew(directory))).locate().displayed()).isEqualTo(chosen);
-        var gone = new StockfishLocator(() -> Optional.of(missing), configured, List.of(),
+        assertThat(StockfishLocator.searching(configured, List.of(onPath.getParent()),
+                List.of(homebrew(directory))).locate().displayed()).isEqualTo(configured);
+        var gone = StockfishLocator.searching(missing, List.of(onPath.getParent()),
                 List.of(homebrew(directory))).locate();
         assertThat(gone.state()).isEqualTo(EngineStatus.State.NOT_INSTALLED);
         assertThat(gone.displayed()).isEqualTo(missing);
-        assertThat(new StockfishLocator(Optional::empty, configured, List.of(),
-                List.of(homebrew(directory))).locate().displayed()).isEqualTo(configured);
     }
 
     @Test
@@ -168,7 +165,7 @@ class StockfishLocatorTest {
 
     @Test
     void looksInBothHomebrewPlacesOnThisMac() {
-        var locator = StockfishLocator.onThisMac(Optional::empty, null, "");
+        var locator = StockfishLocator.onThisMac(null, "");
 
         assertThat(locator.locate().displayed()).isIn(
                 StockfishLocator.HOMEBREW_BINARY, StockfishLocator.INTEL_HOMEBREW_BINARY);

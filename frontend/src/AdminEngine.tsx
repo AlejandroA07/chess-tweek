@@ -31,11 +31,11 @@ const descriptions: Record<EngineState, { label: string; detail: string }> = {
   },
   not_installed: {
     label: 'Not installed',
-    detail: 'Install Stockfish with Homebrew, then run Test Engine.',
+    detail: 'Stockfish was not found on the PATH or in Homebrew. Install it with Homebrew, then run Test Engine.',
   },
   not_executable: {
     label: 'Cannot be used',
-    detail: 'A file was found, but it is not an executable Homebrew Stockfish binary. Reinstall Stockfish with Homebrew.',
+    detail: 'A file named stockfish was found, but it is not a program that can be run. Reinstall Stockfish with Homebrew.',
   },
   unsupported_engine: {
     label: 'Not Stockfish',
@@ -156,8 +156,8 @@ function ProfileSection({
 }) {
   const outdated = profile !== null && currentEngine !== null && currentEngine !== profile.engineName
   return (
-    <section className={styles.profile} aria-labelledby="profile-title">
-      <h3 id="profile-title" className={styles.subheading}>Analysis profile</h3>
+    <section className={styles.profile} aria-labelledby="analysis-profile-title">
+      <h3 id="analysis-profile-title" className={styles.subheading}>Analysis profile</h3>
       {profile === null ? (
         <p className={styles.muted}>
           No benchmark yet. Run Benchmark measures this Mac with the analysis settings and fixes how

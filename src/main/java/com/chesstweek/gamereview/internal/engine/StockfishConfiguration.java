@@ -10,7 +10,7 @@ class StockfishConfiguration {
 
     @Bean
     StockfishLocator stockfishLocator(StockfishProperties properties) {
-        return StockfishLocator.homebrew(properties.path());
+        return StockfishLocator.onThisMac(properties.path(), System.getenv("PATH"));
     }
 
     @Bean

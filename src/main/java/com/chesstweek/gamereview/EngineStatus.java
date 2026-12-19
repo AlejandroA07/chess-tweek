@@ -13,7 +13,7 @@ public record EngineStatus(State state, String path, String engineName) {
         NOT_CHECKED,
         /** The binary answered the UCI handshake as Stockfish. */
         READY,
-        /** No binary exists at the configured or standard Homebrew location. */
+        /** No binary exists at the configured file, on the PATH, or in Homebrew's places. */
         NOT_INSTALLED,
         /** A file exists but is not an executable regular file in an accepted location. */
         NOT_EXECUTABLE,

@@ -183,6 +183,8 @@ Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-pla
 
 **3.2 Native Stockfish anywhere.** Find Stockfish on the system path or at a location chosen in Settings, instead of only Homebrew's path. Verify the chosen file is a real Stockfish by its UCI answer before using it.
 
+*As built (owner decisions 23 and 24).* Stockfish is looked for in this order: the `chess-tweek.stockfish.path` setting, else the first executable `stockfish` in the absolute directories of the PATH the app was started with, else Homebrew's places on Apple silicon (`/opt/homebrew`) and Intel (`/usr/local`), each of which must still resolve into its Stockfish cellar. A configured file is the only one tried, so a missing one is reported, never quietly replaced. Settings shows where Stockfish was found and whether it answered; there is no field for choosing a file (decision 24). Every launch still completes the UCI handshake, as before.
+
 **3.3 Puzzle download without the `zstd` program.** Decompress with the approved `zstd-jni` library, removing the `zstd` install step. Keep the existing integrity and SHA-256 checks.
 
 ### Phase 4 — Speed and efficiency (measured against 1.2)
@@ -237,6 +239,8 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 20 | Lichess rating without the connection | The rating after the newest stored rated Rapid Lichess game, with its date, as Chess.com's is shown; the live rating replaces it when connected. No new storage (Part 2.5). | 2026-12-17 |
 | 21 | Repertoire trainer without Lichess | It trains the stored lines without Lichess and leaves out only the most played replies, as Guided Game does with manual replies (Part 2.5). | 2026-12-17 |
 | 22 | Missing pieces and their status | One line in place of a feature whose piece is missing, "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link; one status panel at the top of Settings for Lichess, Chess.com, Stockfish, and the Puzzle library (Part 2.5). | 2026-12-17 |
+| 23 | Where Stockfish is looked for | The configuration file's Stockfish path if set, else the first `stockfish` on the system PATH, else Homebrew's places on Apple silicon and Intel Macs (Part 3.2). | 2026-12-19 |
+| 24 | No file chosen in Settings | Dropped after it was built. Checking a chosen file means running it, so the field would let the app's page start any program, and the PATH search already finds Stockfish wherever a terminal can. A copy no terminal can find is named in the configuration file instead. Settings keeps showing where Stockfish was found and whether it answered (Part 3.2). | 2026-12-19 |
 
 ## Architecture decisions this plan changes
 

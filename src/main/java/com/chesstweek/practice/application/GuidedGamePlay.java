@@ -15,10 +15,10 @@ import com.chesstweek.gamereview.EnginePlayer;
 import com.chesstweek.gamereview.GameRef;
 import com.chesstweek.gamereview.GameReviews;
 import com.chesstweek.gamereview.MoveJudge;
+import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.OpeningExplorer;
 
 /**
  * Plays a Guided Game with the engine and the Lichess explorer: each committed owner move is

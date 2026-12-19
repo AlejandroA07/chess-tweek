@@ -11,7 +11,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.training.internal.persistence.ExplorerCacheStore;
+import com.chesstweek.openings.application.ExplorerCacheStore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

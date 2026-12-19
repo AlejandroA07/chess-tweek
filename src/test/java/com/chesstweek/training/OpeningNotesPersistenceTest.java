@@ -12,6 +12,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
+import com.chesstweek.openings.api.OpeningNotes;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -30,11 +30,11 @@ import com.chesstweek.gamereview.GameShortlists;
 import com.chesstweek.gamereview.MoveJudge;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.practice.application.GuidedGamePlay;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
-import com.chesstweek.training.OpeningExplorer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;

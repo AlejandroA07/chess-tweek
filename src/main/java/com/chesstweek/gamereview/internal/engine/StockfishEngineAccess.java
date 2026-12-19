@@ -66,7 +66,9 @@ class StockfishEngineAccess {
         }
         CheckedEngine checked = lastCheck;
         if (checked != null && checked.executable().equals(location.executable())) {
-            return checked.status();
+            // The same program may have been checked under another name, such as a chosen file.
+            EngineStatus last = checked.status();
+            return new EngineStatus(last.state(), display(location.displayed()), last.engineName());
         }
         return new EngineStatus(EngineStatus.State.NOT_CHECKED, display(location.displayed()), null);
     }

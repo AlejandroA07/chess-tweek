@@ -240,6 +240,23 @@ class StockfishHealthServiceTest {
         assertThat(status.path()).isEqualTo(directory.resolve("bin/stockfish").toString());
     }
 
+    @Test
+    void showsTheFoundNameAfterTheSameProgramWasChosenUnderAnother(@TempDir Path directory)
+            throws Exception {
+        var choice = new MemoryChoice();
+        var service = new StockfishHealthService(new StockfishEngineAccess(
+                chosenFirst(choice, directory),
+                executable -> FakeEngineProcess.stockfish("Stockfish 17.1"),
+                SHORT), choice);
+        Path cellarFile = directory.resolve("Cellar/stockfish/17.1/bin/stockfish");
+        assertThat(service.choose(cellarFile).path()).isEqualTo(cellarFile.toString());
+
+        EngineStatus status = service.forgetChoice();
+
+        assertThat(status.state()).isEqualTo(EngineStatus.State.READY);
+        assertThat(status.path()).isEqualTo(directory.resolve("bin/stockfish").toString());
+    }
+
     /** The Homebrew layout of {@link #locator}, with {@code choice} tried first. */
     private static StockfishLocator chosenFirst(MemoryChoice choice, Path directory) throws IOException {
         locator(directory);

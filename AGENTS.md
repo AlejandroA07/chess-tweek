@@ -4,7 +4,7 @@ Single-owner macOS app. Spring Boot serves React and the API on `127.0.0.1`. Dat
 
 ## Commands
 
-Use Java 25, Node 24 and pnpm. Puzzle corpus imports and tests need Homebrew `zstd`. Analysis needs Homebrew Stockfish.
+Use Java 25, Node 24 and pnpm. Puzzle corpus imports and tests need Homebrew `zstd`. Analysis needs Stockfish: on the PATH, in Homebrew, or chosen in Settings.
 
 - Start with `./scripts/start.sh`. For live UI edits, also run `pnpm frontend:dev` and open `http://127.0.0.1:5173`.
 - Backend tests and packaging — `./mvnw clean verify`.

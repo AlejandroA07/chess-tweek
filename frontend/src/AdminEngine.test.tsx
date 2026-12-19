@@ -154,6 +154,93 @@ describe('AdminEngine', () => {
 
     await vi.waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
+
+  it('chooses a Stockfish file and sends its full path', async () => {
+    const fetchMock = stubFetch(
+      ok({ state: 'not_installed', path: '/opt/homebrew/bin/stockfish', engineName: null, chosen: false }),
+      ok({ state: 'ready', path: '/Users/me/sf/stockfish', engineName: 'Stockfish 18', chosen: true }),
+    )
+
+    render(<AdminEngine onSessionFailure={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText('Path to Stockfish'), {
+      target: { value: '  /Users/me/sf/stockfish ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Use This File' }))
+
+    expect(await screen.findByText('Ready')).toBeInTheDocument()
+    expect(screen.getByText('Location, chosen here')).toBeInTheDocument()
+    expect(screen.getByText('/Users/me/sf/stockfish')).toBeInTheDocument()
+    expect(screen.getByLabelText('Path to Stockfish')).toHaveValue('')
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/engine/location',
+      expect.objectContaining({
+        method: 'PUT',
+        credentials: 'same-origin',
+        body: JSON.stringify({ path: '/Users/me/sf/stockfish' }),
+      }),
+    )
+  })
+
+  it('says why a file was not chosen and keeps the current status', async () => {
+    stubFetch(
+      ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }),
+      {
+        ok: false,
+        status: 422,
+        json: () => Promise.resolve({ error: 'location_rejected', state: 'unsupported_engine' }),
+      },
+    )
+
+    render(<AdminEngine onSessionFailure={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText('Path to Stockfish'), { target: { value: '/usr/bin/true' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use This File' }))
+
+    expect(await screen.findByText('That program did not answer as Stockfish. Nothing was changed.'))
+      .toBeInTheDocument()
+    expect(screen.getByText('Ready')).toBeInTheDocument()
+    expect(screen.getByLabelText('Path to Stockfish')).toHaveValue('/usr/bin/true')
+  })
+
+  it('asks for a full path before sending anything', async () => {
+    const fetchMock = stubFetch(
+      ok({ state: 'not_installed', path: '/opt/homebrew/bin/stockfish', engineName: null }),
+    )
+
+    render(<AdminEngine onSessionFailure={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText('Path to Stockfish'), { target: { value: 'stockfish' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use This File' }))
+
+    expect(await screen.findByText('Enter the full path of the Stockfish file, starting with /.'))
+      .toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes back to finding Stockfish automatically', async () => {
+    const fetchMock = stubFetch(
+      ok({ state: 'not_installed', path: '/Users/me/gone/stockfish', engineName: null, chosen: true }),
+      ok({ state: 'not_checked', path: '/opt/homebrew/bin/stockfish', engineName: null, chosen: false }),
+    )
+
+    render(<AdminEngine onSessionFailure={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Find Stockfish Automatically' }))
+
+    expect(await screen.findByText('Found, not tested')).toBeInTheDocument()
+    expect(screen.getByText('Location')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Find Stockfish Automatically' })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/engine/location',
+      expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' }),
+    )
+  })
+
+  it('offers no way back when nothing was chosen', async () => {
+    stubFetch(ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }))
+
+    render(<AdminEngine onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('Ready')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Find Stockfish Automatically' })).not.toBeInTheDocument()
+  })
 })
 
 function profile() {

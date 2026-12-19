@@ -5,16 +5,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.chesstweek.accounts.api.StockfishChoice;
 import com.chesstweek.gamereview.EngineStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 class StockfishHealthServiceTest {
 
@@ -113,7 +117,7 @@ class StockfishHealthServiceTest {
             return command.equals("isready") ? List.of("readyok") : List.of();
         });
         var service = new StockfishHealthService(new StockfishEngineAccess(
-                locator(directory), executable -> slowEngine, Duration.ofSeconds(5)));
+                locator(directory), executable -> slowEngine, Duration.ofSeconds(5)), new MemoryChoice());
         var first = new AtomicReference<EngineStatus>();
         Thread checker = Thread.ofVirtual().start(() -> first.set(service.check()));
 
@@ -137,7 +141,7 @@ class StockfishHealthServiceTest {
                     launches[0]++;
                     throw new IOException("unexpected");
                 },
-                SHORT));
+                SHORT), new MemoryChoice());
 
         assertThat(service.status().state()).isEqualTo(EngineStatus.State.NOT_INSTALLED);
         assertThat(service.check().state()).isEqualTo(EngineStatus.State.NOT_INSTALLED);
@@ -147,7 +151,127 @@ class StockfishHealthServiceTest {
     private static StockfishHealthService service(Path directory, EngineProcessLauncher launcher)
             throws IOException {
         return new StockfishHealthService(
-                new StockfishEngineAccess(locator(directory), launcher, SHORT));
+                new StockfishEngineAccess(locator(directory), launcher, SHORT), new MemoryChoice());
+    }
+
+    @Test
+    void keepsAChosenFileOnlyAfterItAnswersAsStockfish(@TempDir Path directory) throws Exception {
+        Path file = executable(directory.resolve("engines/stockfish-dev"));
+        var choice = new MemoryChoice();
+        var launched = new ArrayList<Path>();
+        var service = new StockfishHealthService(new StockfishEngineAccess(
+                chosenFirst(choice, directory),
+                executable -> {
+                    launched.add(executable);
+                    return FakeEngineProcess.stockfish("Stockfish 18");
+                },
+                SHORT), choice);
+
+        EngineStatus status = service.choose(file);
+
+        assertThat(status.state()).isEqualTo(EngineStatus.State.READY);
+        assertThat(status.path()).isEqualTo(file.toString());
+        assertThat(choice.chosen()).contains(file);
+        assertThat(launched).containsExactly(file.toRealPath());
+        assertThat(service.status()).isEqualTo(status);
+    }
+
+    @Test
+    void keepsTheEarlierChoiceWhenAFileIsNotStockfish(@TempDir Path directory) throws Exception {
+        Path other = executable(directory.resolve("tools/true"));
+        var choice = new MemoryChoice();
+        var service = new StockfishHealthService(new StockfishEngineAccess(
+                chosenFirst(choice, directory),
+                executable -> FakeEngineProcess.stockfish("SomeOtherEngine 1.0"),
+                SHORT), choice);
+
+        assertThat(service.choose(other).state()).isEqualTo(EngineStatus.State.UNSUPPORTED_ENGINE);
+        assertThat(choice.chosen()).isEmpty();
+    }
+
+    @Test
+    void neverLaunchesAChosenFileThatIsMissingOrNotExecutable(@TempDir Path directory) throws Exception {
+        Path plain = directory.resolve("plain/stockfish");
+        Files.createDirectories(plain.getParent());
+        Files.createFile(plain);
+        var choice = new MemoryChoice();
+        var service = new StockfishHealthService(new StockfishEngineAccess(
+                chosenFirst(choice, directory),
+                executable -> {
+                    throw new IOException("unexpected launch");
+                },
+                SHORT), choice);
+
+        assertThat(service.choose(plain).state()).isEqualTo(EngineStatus.State.NOT_EXECUTABLE);
+        assertThat(service.choose(directory.resolve("missing")).state())
+                .isEqualTo(EngineStatus.State.NOT_INSTALLED);
+        assertThat(choice.chosen()).isEmpty();
+    }
+
+    @Test
+    void refusesARelativeChoiceWithoutLaunching(@TempDir Path directory) throws Exception {
+        var choice = new MemoryChoice();
+        var service = new StockfishHealthService(new StockfishEngineAccess(
+                chosenFirst(choice, directory),
+                executable -> {
+                    throw new IOException("unexpected launch");
+                },
+                SHORT), choice);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> service.choose(Path.of("stockfish")));
+        assertThat(choice.chosen()).isEmpty();
+    }
+
+    @Test
+    void forgettingTheChoiceFindsStockfishAgain(@TempDir Path directory) throws Exception {
+        var choice = new MemoryChoice();
+        choice.choose(directory.resolve("gone/stockfish"));
+        var service = new StockfishHealthService(new StockfishEngineAccess(
+                chosenFirst(choice, directory),
+                executable -> FakeEngineProcess.stockfish("Stockfish 17.1"),
+                SHORT), choice);
+        assertThat(service.status().state()).isEqualTo(EngineStatus.State.NOT_INSTALLED);
+
+        EngineStatus status = service.forgetChoice();
+
+        assertThat(choice.chosen()).isEmpty();
+        assertThat(status.state()).isEqualTo(EngineStatus.State.NOT_CHECKED);
+        assertThat(status.path()).isEqualTo(directory.resolve("bin/stockfish").toString());
+    }
+
+    /** The Homebrew layout of {@link #locator}, with {@code choice} tried first. */
+    private static StockfishLocator chosenFirst(MemoryChoice choice, Path directory) throws IOException {
+        locator(directory);
+        return new StockfishLocator(choice::chosen, null, List.of(), List.of(new StockfishLocator.StandardPlace(
+                directory.resolve("bin/stockfish"), directory.resolve("Cellar/stockfish"))));
+    }
+
+    static Path executable(Path path) throws IOException {
+        Files.createDirectories(path.getParent());
+        return Files.createFile(path, PosixFilePermissions.asFileAttribute(
+                PosixFilePermissions.fromString("rwxr-xr-x")));
+    }
+
+    /** The owner's choice, kept in memory. */
+    static final class MemoryChoice implements StockfishChoice {
+
+        private Path chosen;
+
+        @Override
+        public Optional<Path> chosen() {
+            return Optional.ofNullable(chosen);
+        }
+
+        @Override
+        public void choose(Path file) {
+            chosen = file;
+        }
+
+        @Override
+        public void clear() {
+            chosen = null;
+        }
     }
 
     static StockfishLocator locator(Path directory) throws IOException {

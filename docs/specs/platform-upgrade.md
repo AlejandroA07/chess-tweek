@@ -183,6 +183,8 @@ Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-pla
 
 **3.2 Native Stockfish anywhere.** Find Stockfish on the system path or at a location chosen in Settings, instead of only Homebrew's path. Verify the chosen file is a real Stockfish by its UCI answer before using it.
 
+*As built (owner decisions 23 and 24).* Stockfish is looked for in this order: the file chosen in Settings, else the `chess-tweek.stockfish.path` setting, else the first executable `stockfish` in the absolute directories of the PATH the app was started with, else Homebrew's places on Apple silicon (`/opt/homebrew`) and Intel (`/usr/local`), each of which must still resolve into its Stockfish cellar. A chosen or configured file is the only one tried, so a missing one is reported, never quietly replaced. Settings' Stockfish section takes the full path of a program file (`PUT /api/engine/location`): the file is run once for the UCI handshake and kept only when it answers as Stockfish, otherwise nothing changes and Settings says why. "Find Stockfish Automatically" forgets the choice (`DELETE /api/engine/location`). The choice is one row in `accounts_stockfish_choice`. Every launch still completes the handshake, as before.
+
 **3.3 Puzzle download without the `zstd` program.** Decompress with the approved `zstd-jni` library, removing the `zstd` install step. Keep the existing integrity and SHA-256 checks.
 
 ### Phase 4 — Speed and efficiency (measured against 1.2)
@@ -237,6 +239,8 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 20 | Lichess rating without the connection | The rating after the newest stored rated Rapid Lichess game, with its date, as Chess.com's is shown; the live rating replaces it when connected. No new storage (Part 2.5). | 2026-12-17 |
 | 21 | Repertoire trainer without Lichess | It trains the stored lines without Lichess and leaves out only the most played replies, as Guided Game does with manual replies (Part 2.5). | 2026-12-17 |
 | 22 | Missing pieces and their status | One line in place of a feature whose piece is missing, "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link; one status panel at the top of Settings for Lichess, Chess.com, Stockfish, and the Puzzle library (Part 2.5). | 2026-12-17 |
+| 23 | Where Stockfish is looked for | The file chosen in Settings, else the first `stockfish` on the system PATH, else Homebrew's places on Apple silicon and Intel Macs; the configuration file's Stockfish path keeps working, below the Settings choice (Part 3.2). | 2026-12-19 |
+| 24 | Which file may be chosen | Any full path to a program file. It is run once with no arguments and stopped if it does not answer as Stockfish in time; only same-origin requests from the app can choose it, and a file that fails the check is never kept (Part 3.2). | 2026-12-19 |
 
 ## Architecture decisions this plan changes
 

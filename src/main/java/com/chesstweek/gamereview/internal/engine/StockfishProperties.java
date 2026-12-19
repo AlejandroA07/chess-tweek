@@ -4,6 +4,6 @@ import java.nio.file.Path;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** {@code path} optionally overrides the standard Homebrew location with a local binary. */
+/** {@code path} optionally names a local binary, used unless a file is chosen in Settings. */
 @ConfigurationProperties("chess-tweek.stockfish")
 record StockfishProperties(Path path) {}

@@ -10,7 +10,7 @@ Open pull requests and [GitHub issues](https://github.com/AlejandroA07/chess-twe
 
 ## Setup on a Mac
 
-Chess Tweek runs only on macOS, from a clone of this repository. There is no installer and no server. For now the app looks for Java, Stockfish, and `zstd` where Homebrew puts them on an Apple silicon Mac (`/opt/homebrew`).
+Chess Tweek runs only on macOS, from a clone of this repository. There is no installer and no server. For now the start script and the Puzzle download look for Java and `zstd` where Homebrew puts them on an Apple silicon Mac (`/opt/homebrew`).
 
 ### Required
 
@@ -25,7 +25,7 @@ Each of these is needed only by the features that use it. Settings shows which o
 
 - Lichess: connect it in Settings to import Lichess games, show your live Lichess rating, and use the Lichess games explorer and studies. No developer key or account setup is needed. The app recommends it, and the Masters explorer works without it.
 - Chess.com: enter your Chess.com username in Settings to import Chess.com games. No login is needed.
-- Stockfish, for game analysis and engine moves: `brew install stockfish`.
+- Stockfish, for game analysis and engine moves: `brew install stockfish`. The app also finds a `stockfish` on the PATH, and Settings can point it to any other copy; a file is used only after it answers as Stockfish.
 - The Puzzle library download, which needs `zstd`: `brew install zstd`.
 
 ### Start and stop

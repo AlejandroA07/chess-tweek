@@ -78,7 +78,20 @@ class StockfishEngineAccess {
      * engine is asked to yield first.
      */
     <T> Outcome<T> withReadyEngine(EngineTask<T> task) {
-        StockfishLocator.Location location = locator.locate();
+        return withReadyEngine(locator.locate(), task);
+    }
+
+    /**
+     * Completes the handshake with {@code file}, a file the owner names, as an owner operation,
+     * whatever the locator would find. The result is remembered for that file, so it shows once
+     * the file is chosen.
+     */
+    EngineStatus checkFile(Path file) {
+        return withReadyEngine(StockfishLocator.inspectFile(file), (connection, name) -> Boolean.TRUE)
+                .status();
+    }
+
+    private <T> Outcome<T> withReadyEngine(StockfishLocator.Location location, EngineTask<T> task) {
         if (!location.usable()) {
             return run(location, task, false);
         }

@@ -24,8 +24,12 @@ export function notesText(entries: readonly NoteEntry[]) {
   return `${positions} in ${openings === 1 ? '1 opening' : `${openings} openings`}`
 }
 
-/** The Openings Puzzles status: each opening's percentage done, for example "London System 12% · Caro-Kann Defense 3% done". */
+/**
+ * The Openings Puzzles status: each opening's percentage done, for example "London System 12% ·
+ * Caro-Kann Defense 3% done", or that the index is still being built after startup.
+ */
 export function openingsText(overview: OpeningsPuzzleOverview) {
+  if (overview.preparing) return 'Preparing, ready in a few seconds'
   if (overview.openings.every((opening) => opening.variations.every((variation) => variation.puzzles === 0))) {
     return 'No puzzles yet: import the Lichess puzzles in Admin'
   }

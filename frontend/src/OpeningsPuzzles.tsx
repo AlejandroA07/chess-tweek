@@ -49,18 +49,28 @@ type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'faile
 /** Every Openings Puzzles read starts with this key, so a reload refreshes them all. */
 const OPENINGS_PUZZLES_QUERY = ['openings-puzzles'] as const
 
+/** How often a page asks again while the index is being prepared after startup. */
+const PREPARING_POLL_MS = 2_000
+
+const PREPARING_TEXT = 'Preparing Openings Puzzles from your Puzzle Library. This takes a few seconds.'
+
 /**
  * Loads with `request` under `queryKey`; `reload` asks again for every Openings Puzzles read
- * and keeps what is shown meanwhile. A failure shows as failed, after a lost session is handed
- * to the shell.
+ * and keeps what is shown meanwhile. While the answer says the index is being prepared after
+ * startup, it asks again every few seconds (docs/specs/platform-upgrade.md, Phase 4, Startup).
+ * A failure shows as failed, after a lost session is handed to the shell.
  */
-function useLoad<T>(
+function useLoad<T extends { preparing: boolean }>(
   queryKey: readonly unknown[],
   request: (signal: AbortSignal) => Promise<T>,
   onSessionFailure: (failure: SessionFailure) => void,
 ) {
   const queryClient = useQueryClient()
-  const query = useQuery({ queryKey, queryFn: ({ signal }) => request(signal) })
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => request(signal),
+    refetchInterval: (current) => current.state.data?.preparing === true ? PREPARING_POLL_MS : false,
+  })
   useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(query, false)
   const state: Load<T> = view.kind === 'error' ? { kind: 'failed' } : view
@@ -103,7 +113,8 @@ export function OpeningsPuzzlesHome({ onSessionFailure }: { onSessionFailure: (f
     {state.kind === 'loading' && <p role="status">Loading your openings…</p>}
     {state.kind === 'failed' && <LoadFailure what="Openings Puzzles" onRetry={reload}
       back={{ href: TRAINING_DASHBOARD, label: 'Back to Training dashboard' }} />}
-    {state.kind === 'ready' && state.data.openings.map((opening) => {
+    {state.kind === 'ready' && state.data.preparing && <p role="status">{PREPARING_TEXT}</p>}
+    {state.kind === 'ready' && !state.data.preparing && state.data.openings.map((opening) => {
       const id = `openings-puzzles-${opening.key}`
       return <section key={opening.key} className={styles.opening} aria-labelledby={id}>
         <div className={styles.openingHeading}>
@@ -143,16 +154,18 @@ export function OpeningsPuzzleVariation({ variationKey, onSessionFailure }: {
         <p className={puzzleStyles.eyebrow}>{detail.opening.name} · you play {detail.opening.side}</p>
         <h2 id="openings-puzzle-variation">{detail.variation.name}</h2>
         <p className={styles.line}>{lineText(detail)}</p>
-        <p className={styles.percent}>{detail.variation.percentDone}% done</p>
+        {!detail.preparing && <p className={styles.percent}>{detail.variation.percentDone}% done</p>}
       </div>
       <div className={styles.smallBoard}>
         <StartingBoard detail={detail} />
       </div>
     </section>
-    <div className={styles.packages}>
-      {detail.variation.packages.map((entry) => <PackageCard key={entry.phase} detail={detail} entry={entry}
-        onRestarted={reload} onSessionFailure={onSessionFailure} />)}
-    </div>
+    {detail.preparing
+      ? <p role="status">{PREPARING_TEXT}</p>
+      : <div className={styles.packages}>
+        {detail.variation.packages.map((entry) => <PackageCard key={entry.phase} detail={detail} entry={entry}
+          onRestarted={reload} onSessionFailure={onSessionFailure} />)}
+      </div>}
   </div>
 }
 

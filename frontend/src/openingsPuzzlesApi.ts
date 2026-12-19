@@ -38,10 +38,20 @@ export type OpeningsPuzzleOpening = {
   variations: OpeningsPuzzleVariation[]
 }
 
-/** `low` is inclusive and `high` exclusive. */
-export type OpeningsPuzzleOverview = { low: number; high: number; openings: OpeningsPuzzleOpening[] }
+/**
+ * `preparing`: the index is being built in the background after startup, so the sizes are not yet
+ * the current ones (docs/specs/platform-upgrade.md, Phase 4, Startup). `low` is inclusive and
+ * `high` exclusive.
+ */
+export type OpeningsPuzzleOverview = {
+  preparing: boolean
+  low: number
+  high: number
+  openings: OpeningsPuzzleOpening[]
+}
 
 export type OpeningsPuzzleVariationDetail = {
+  preparing: boolean
   opening: { key: string; name: string; side: Side }
   low: number
   high: number
@@ -63,16 +73,21 @@ export function isVariationKey(value: unknown): value is string {
 
 export async function loadOpeningsPuzzles(signal?: AbortSignal): Promise<OpeningsPuzzleOverview> {
   const value = await read(BASE, signal)
-  if (!isRecord(value) || !isRating(value.low) || !isRating(value.high) || !Array.isArray(value.openings) ||
-      value.openings.length > 10) throw unavailable()
-  return { low: value.low, high: value.high, openings: value.openings.map(parseOpening) }
+  if (!isRecord(value) || typeof value.preparing !== 'boolean' || !isRating(value.low) || !isRating(value.high) ||
+      !Array.isArray(value.openings) || value.openings.length > 10) throw unavailable()
+  return {
+    preparing: value.preparing,
+    low: value.low,
+    high: value.high,
+    openings: value.openings.map(parseOpening),
+  }
 }
 
 export async function loadOpeningsPuzzleVariation(
   key: string, signal?: AbortSignal,
 ): Promise<OpeningsPuzzleVariationDetail> {
   const value = await read(`${BASE}/variations/${path(key)}`, signal)
-  if (!isRecord(value) || !isRecord(value.opening) || !isRating(value.low) || !isRating(value.high) ||
+  if (!isRecord(value) || typeof value.preparing !== 'boolean' || !isRecord(value.opening) || !isRating(value.low) || !isRating(value.high) ||
       !Array.isArray(value.startingLine) || value.startingLine.length > 60 || !isFen(value.startingFen)) {
     throw unavailable()
   }
@@ -83,6 +98,7 @@ export async function loadOpeningsPuzzleVariation(
     return { uci: move.uci, san: move.san }
   })
   return {
+    preparing: value.preparing,
     opening: { key: opening.key, name: opening.name, side: opening.side },
     low: value.low,
     high: value.high,

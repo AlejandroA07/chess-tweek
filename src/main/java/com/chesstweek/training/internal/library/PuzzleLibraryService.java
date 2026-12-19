@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
+import com.chesstweek.shared.database.MaintenanceLock;
 import com.chesstweek.training.PuzzleLibrary;
 import com.chesstweek.training.internal.persistence.JdbcPuzzleLibraryStore;
 
@@ -20,13 +21,16 @@ public final class PuzzleLibraryService implements PuzzleLibrary {
 
     private final JdbcPuzzleLibraryStore store;
     private final LichessPuzzleImporter importer;
+    private final MaintenanceLock maintenance;
 
     PuzzleLibraryService(
             JdbcPuzzleLibraryStore store,
             BuiltInPuzzleLibraryLoader builtIns,
-            LichessPuzzleImporter importer) {
+            LichessPuzzleImporter importer,
+            MaintenanceLock maintenance) {
         this.store = store;
         this.importer = importer;
+        this.maintenance = maintenance;
         store.persist(builtIns.batch());
     }
 
@@ -86,7 +90,8 @@ public final class PuzzleLibraryService implements PuzzleLibrary {
     @Override
     public ImportResult importSnapshot(ImportRequest request) {
         PuzzleImportBatch batch = importer.read(request, store.themeNames());
-        return store.persist(batch);
+        // The import rebuilds the derived indexes, so it waits for a background rebuild to finish.
+        return maintenance.call(() -> store.persist(batch));
     }
 
     private static boolean validKey(String value) {

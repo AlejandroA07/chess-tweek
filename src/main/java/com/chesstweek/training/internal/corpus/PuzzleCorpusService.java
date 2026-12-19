@@ -34,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.chesstweek.shared.database.MaintenanceLock;
 import com.chesstweek.training.PuzzleCorpus;
 import com.chesstweek.training.internal.library.BoundedLineReader;
 import com.chesstweek.training.internal.library.LichessPuzzleRecords;
@@ -69,6 +70,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     private final int chunkRecords;
     private final long stallMillis;
     private final Clock clock;
+    private final MaintenanceLock maintenance;
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
     private volatile Active active;
@@ -83,9 +85,10 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             @Value("${chess-tweek.puzzle-corpus.minimum-free-bytes:1073741824}") long minimumFreeBytes,
             @Value("${chess-tweek.puzzle-corpus.maximum-rejected-records:1000}") long maximumRejectedRecords,
             @Value("${chess-tweek.puzzle-corpus.chunk-records:5000}") int chunkRecords,
-            @Value("${chess-tweek.puzzle-corpus.download-stall-seconds:60}") int stallSeconds) {
+            @Value("${chess-tweek.puzzle-corpus.download-stall-seconds:60}") int stallSeconds,
+            MaintenanceLock maintenance) {
         this(store, source, Path.of(directory), requiredFreeBytes, minimumFreeBytes,
-                maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC());
+                maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC(), maintenance);
     }
 
     PuzzleCorpusService(
@@ -97,7 +100,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             long maximumRejectedRecords,
             int chunkRecords,
             int stallSeconds,
-            Clock clock) {
+            Clock clock,
+            MaintenanceLock maintenance) {
         if (requiredFreeBytes < 0 || minimumFreeBytes < 0 || maximumRejectedRecords < 0
                 || chunkRecords < 1 || chunkRecords > 50_000
                 || stallSeconds < 1 || stallSeconds > 3_600) {
@@ -112,6 +116,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         this.chunkRecords = chunkRecords;
         this.stallMillis = TimeUnit.SECONDS.toMillis(stallSeconds);
         this.clock = clock;
+        this.maintenance = maintenance;
         this.worker = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "puzzle-corpus-import");
             thread.setDaemon(true);
@@ -467,7 +472,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         } while (!batch.done());
         ImportRow verified;
         try {
-            verified = store.verify(row.id(), now());
+            // Verifying rebuilds the derived indexes, so it waits for a background rebuild to finish.
+            verified = maintenance.call(() -> store.verify(row.id(), now()));
         } catch (IllegalStateException exception) {
             throw new Stop("verification_failed", false);
         }

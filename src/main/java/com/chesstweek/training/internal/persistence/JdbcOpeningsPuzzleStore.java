@@ -76,6 +76,13 @@ public class JdbcOpeningsPuzzleStore {
                 OpeningsPuzzles.CATALOGUE).isEmpty();
     }
 
+    /** Whether the library holds more than the given number of current Puzzles; reads at most that many plus one. */
+    @Transactional(readOnly = true)
+    public boolean libraryLargerThan(int puzzles) {
+        return !jdbc.query("SELECT 1 FROM training_puzzle_current LIMIT 1 OFFSET ?", (row, number) -> 1, puzzles)
+                .isEmpty();
+    }
+
     /**
      * Rebuilds every package: the London System tags with White to move and the Caro-Kann
      * variation tags with Black to move (the rule of {@link OpeningsPuzzles#openingOf}), rated in

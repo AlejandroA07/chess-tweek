@@ -22,6 +22,12 @@ import com.zaxxer.hikari.HikariDataSource;
 @EnableConfigurationProperties(DatabaseProperties.class)
 class DatabaseConfiguration {
 
+    /**
+     * How long a write waits for SQLite's single writer before failing: longer than an index
+     * rebuild (a few seconds), so a click during one waits instead of failing
+     * (docs/specs/platform-upgrade.md, Phase 4, Startup).
+     */
+    static final int BUSY_TIMEOUT_MS = 15_000;
     private static final Set<PosixFilePermission> DIRECTORY_PERMISSIONS =
             PosixFilePermissions.fromString("rwx------");
     private static final Set<PosixFilePermission> FILE_PERMISSIONS =
@@ -72,7 +78,7 @@ class DatabaseConfiguration {
         config.enforceForeignKeys(true);
         config.setJournalMode(SQLiteConfig.JournalMode.WAL);
         config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
-        config.setBusyTimeout(5_000);
+        config.setBusyTimeout(BUSY_TIMEOUT_MS);
         return config;
     }
 }

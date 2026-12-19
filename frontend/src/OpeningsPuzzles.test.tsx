@@ -45,6 +45,7 @@ function variation(key: string, name: string, opening: [number, number, number],
 }
 
 const OVERVIEW = {
+  preparing: false,
   low: 1600, high: 2000, openings: [
     {
       key: 'london', name: 'London System', side: 'white', percentDone: 10, variations: [
@@ -62,6 +63,7 @@ const OVERVIEW = {
 
 function detail(opening: [number, number, number], middlegame: [number, number, number]) {
   return {
+    preparing: false,
     opening: { key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black' },
     low: 1600,
     high: 2000,
@@ -103,6 +105,36 @@ describe('Openings Puzzles', () => {
     // No introduction: the page title names the page, and a back link leads to the Training dashboard.
     expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
     expect(requests).toEqual([`GET ${BASE}`])
+  })
+
+  it('says the openings are being prepared, then shows them once the index is built', async () => {
+    let calls = 0
+    stub((url) => {
+      if (url !== BASE) return undefined
+      calls++
+      return response(calls === 1 ? { ...OVERVIEW, preparing: true } : OVERVIEW)
+    })
+    show({ kind: 'openings', variation: null, phase: null })
+
+    expect(await screen.findByText('Preparing Openings Puzzles from your Puzzle Library. This takes a few seconds.'))
+      .toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('region', { name: 'London System (White)' })).not.toBeInTheDocument()
+    // The page asks again on its own.
+    expect(await screen.findByRole('region', { name: 'London System (White)' }, { timeout: 4_000 })).toBeInTheDocument()
+    expect(screen.queryByText(/Preparing Openings Puzzles/)).not.toBeInTheDocument()
+  })
+
+  it('offers no package to start while the variation is being prepared', async () => {
+    stub((url) => url === `${BASE}/variations/${ADVANCE}`
+      ? response({ ...detail([125, 0, 0], [524, 13, 4]), preparing: true })
+      : undefined)
+    show({ kind: 'openings', variation: ADVANCE, phase: null })
+
+    expect(await screen.findByRole('heading', { name: 'Caro-Kann Defense: Advance Variation' })).toBeInTheDocument()
+    expect(screen.getByText(/Preparing Openings Puzzles/)).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('link', { name: /Start|Continue/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Restart/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/% done/)).not.toBeInTheDocument()
   })
 
   it('shows a failed load with Try again', async () => {

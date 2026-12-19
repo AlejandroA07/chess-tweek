@@ -47,7 +47,7 @@ public final class OpeningsPuzzlesController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> {
             OpeningsPuzzles.Overview overview = puzzles.overview(account);
-            return TrainingRequests.ok(new OverviewResponse(overview.low(), overview.high(),
+            return TrainingRequests.ok(new OverviewResponse(puzzles.preparing(), overview.low(), overview.high(),
                     overview.openings().stream().map(entry -> new OpeningResponse(
                             entry.opening().key(), entry.opening().displayName(), entry.opening().side().key(),
                             entry.percentDone(),
@@ -70,7 +70,7 @@ public final class OpeningsPuzzlesController {
                     List<MoveResponse> moves = line.map(played -> played.steps().stream()
                             .map(step -> new MoveResponse(step.uci(), step.san())).toList()).orElse(List.of());
                     String fen = line.map(played -> played.end().fen()).orElse(START_FEN);
-                    return TrainingRequests.ok(new VariationDetailResponse(
+                    return TrainingRequests.ok(new VariationDetailResponse(puzzles.preparing(),
                             new OpeningSummary(detail.opening().key(), detail.opening().displayName(),
                                     detail.opening().side().key()),
                             OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
@@ -135,16 +135,19 @@ public final class OpeningsPuzzlesController {
     public record OpeningResponse(
             String key, String name, String side, int percentDone, List<VariationResponse> variations) {}
 
-    /** {@code low} is inclusive and {@code high} exclusive. */
-    public record OverviewResponse(int low, int high, List<OpeningResponse> openings) {}
+    /**
+     * {@code preparing}: the index is being built after startup, so the sizes are not yet the
+     * current ones. {@code low} is inclusive and {@code high} exclusive.
+     */
+    public record OverviewResponse(boolean preparing, int low, int high, List<OpeningResponse> openings) {}
 
     public record OpeningSummary(String key, String name, String side) {}
 
     public record MoveResponse(String uci, String san) {}
 
-    /** {@code startingFen} is the position at the end of {@code startingLine}. */
+    /** {@code startingFen} is the position at the end of {@code startingLine}; {@code preparing} as above. */
     public record VariationDetailResponse(
-            OpeningSummary opening, int low, int high, VariationResponse variation,
+            boolean preparing, OpeningSummary opening, int low, int high, VariationResponse variation,
             List<MoveResponse> startingLine, String startingFen) {}
 
     /** {@code position} is the started Puzzle's place in its package, from 1. */

@@ -132,6 +132,30 @@ describe('Own Puzzles', () => {
     expect(window.location.hash).toBe('#/puzzles/own/new/lichess/random')
   })
 
+  it.each([
+    ['Games from', 'lichess', 'lichess/newest'],
+    ['Solve in', 'random', 'all/random'],
+  ])('ignores unknown %s values and still accepts a valid selection', async (label, valid, destination) => {
+    stubFetch(() => ({}))
+    window.history.replaceState(null, '', '#/puzzles/own/new/all/newest')
+    render(
+      <PuzzleTraining
+        connectionState="connected"
+        route={{ kind: 'own-new', site: 'all', order: 'newest' }}
+        onSessionFailure={vi.fn()}
+      />,
+    )
+    await screen.findByRole('heading', { name: 'Blunder · Middlegame' })
+
+    const select = screen.getByLabelText(label)
+    select.append(new Option('Unknown', 'unknown'))
+    fireEvent.change(select, { target: { value: 'unknown' } })
+    expect(window.location.hash).toBe('#/puzzles/own/new/all/newest')
+
+    fireEvent.change(select, { target: { value: valid } })
+    expect(window.location.hash).toBe(`#/puzzles/own/new/${destination}`)
+  })
+
   it('confirms a Discard by name, then reloads; a refused Discard says nothing changed', async () => {
     let refuse = false
     const calls = stubFetch((call) => {

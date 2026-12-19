@@ -232,8 +232,8 @@ function ProfileSection({
 }) {
   const outdated = profile !== null && currentEngine !== null && currentEngine !== profile.engineName
   return (
-    <section className={styles.profile} aria-labelledby="profile-title">
-      <h3 id="profile-title" className={styles.subheading}>Analysis profile</h3>
+    <section className={styles.profile} aria-labelledby="analysis-profile-title">
+      <h3 id="analysis-profile-title" className={styles.subheading}>Analysis profile</h3>
       {profile === null ? (
         <p className={styles.muted}>
           No benchmark yet. Run Benchmark measures this Mac with the analysis settings and fixes how

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from './test/render'
 import { AdminEngine } from './AdminEngine'
+import { ProfileSettings } from './ProfileSettings'
 
 function ok(body: unknown): Partial<Response> {
   return { ok: true, status: 200, json: () => Promise.resolve(body) }
@@ -153,6 +154,23 @@ describe('AdminEngine', () => {
     render(<AdminEngine onSessionFailure={onSessionFailure} />)
 
     await vi.waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
+  it('names the analysis profile apart from Your profile on the Settings page', async () => {
+    stubFetch(ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }))
+
+    render(
+      <>
+        <ProfileSettings
+          profile={{ displayName: 'Player', createdAt: '2026-12-16T09:00:00Z', lichessAccount: null }}
+          connectedLichess={null}
+        />
+        <AdminEngine onSessionFailure={vi.fn()} />
+      </>,
+    )
+
+    expect(await screen.findByRole('region', { name: 'Analysis profile' })).toBeInTheDocument()
+    expect(screen.getAllByRole('region', { name: 'Your profile' })).toHaveLength(1)
   })
 
   it('chooses a Stockfish file and sends its full path', async () => {

@@ -67,9 +67,9 @@ class OpeningContextControllerTest {
 
         assertThat(reviews).containsExactly("owner-id lichess:game0001 null");
         assertThat(explorerCalls).containsExactly(
-                "liu_token " + review.initialFen(),
-                "liu_token " + review.plies().get(0).fen(),
-                "liu_token " + review.plies().get(1).fen());
+                review.initialFen(),
+                review.plies().get(0).fen(),
+                review.plies().get(1).fen());
     }
 
     @Test
@@ -128,6 +128,16 @@ class OpeningContextControllerTest {
 
         assertThat(authorizations).isEmpty();
         assertThat(explorerCalls).isEmpty();
+    }
+
+    @Test
+    void findsWhereTheOwnerLeftTheoryWithTheLocalProfileAlone() throws Exception {
+        // The Masters explorer answers without a login, so Lichess is not needed (owner decision 19).
+        mvc(sealed -> LichessSessionAuthorization.local("owner-id")).perform(request())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("left_theory"))
+                .andExpect(jsonPath("$.move.san").value("f3"));
+        assertThat(reviews).isNotEmpty();
     }
 
     @Test
@@ -209,8 +219,8 @@ class OpeningContextControllerTest {
         };
         OpeningExplorer explorer = new OpeningExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
-                explorerCalls.add(accessToken + " " + position.fen());
+            public Answer masters(ExplorerPosition position) {
+                explorerCalls.add(position.fen());
                 if (failure != null) {
                     return failure;
                 }
@@ -234,7 +244,7 @@ class OpeningContextControllerTest {
             }
 
             @Override
-            public GameAnswer mastersGame(String accessToken, String gameId) {
+            public GameAnswer mastersGame(String gameId) {
                 throw new AssertionError("No game is downloaded");
             }
         };

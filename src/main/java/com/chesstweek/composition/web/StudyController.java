@@ -66,12 +66,12 @@ public final class StudyController {
         if (line.isEmpty()) {
             return error(HttpStatus.BAD_REQUEST, "invalid_study_request");
         }
-        return withSession(sealedSession, authorization -> {
+        return withAccount(sealedSession, authorization -> {
             StudyMainLine.Outcome outcome;
             try {
                 outcome = StudyMainLine.walk(
                         line.get().end(),
-                        position -> authorization.useAccessToken(token -> openingExplorer.masters(token, position)));
+                        openingExplorer::masters);
             } catch (DataAccessException exception) {
                 return error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
             }
@@ -128,9 +128,8 @@ public final class StudyController {
         if (!OpeningExplorer.validGameId(gameId)) {
             return error(HttpStatus.BAD_REQUEST, "invalid_study_request");
         }
-        return withSession(sealedSession, authorization -> {
-            OpeningExplorer.GameAnswer answer = authorization.useAccessToken(
-                    token -> openingExplorer.mastersGame(token, gameId));
+        return withAccount(sealedSession, authorization -> {
+            OpeningExplorer.GameAnswer answer = openingExplorer.mastersGame(gameId);
             return switch (answer.status()) {
                 case SUCCESS -> {
                     OpeningExplorer.MastersGame game = answer.game();
@@ -176,24 +175,15 @@ public final class StudyController {
         return legal;
     }
 
-    /** For a request that uses Lichess itself, such as its token. */
-    private ResponseEntity<?> withSession(
-            String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
-        return answer(sessionAuthorizer.authorizeConnected(sealedSession), true, connected);
-    }
-
-    /** For a request that needs only the account, which the local profile names without Lichess. */
+    /**
+     * Every request here needs only the account, which the local profile names without Lichess:
+     * the Masters explorer answers without a login (owner decision 19).
+     */
     private ResponseEntity<?> withAccount(
             String sealedSession, Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
-        return answer(sessionAuthorizer.authorize(sealedSession), false, action);
-    }
-
-    private ResponseEntity<?> answer(
-            LichessSessionAuthorization authorization,
-            boolean needsLichess, Function<LichessSessionAuthorization, ResponseEntity<?>> connected) {
+        LichessSessionAuthorization authorization = sessionAuthorizer.authorize(sealedSession);
         return switch (authorization.type()) {
-            case CONNECTED -> connected.apply(authorization);
-            case LOCAL -> needsLichess ? notConnectedLocal() : connected.apply(authorization);
+            case CONNECTED, LOCAL -> action.apply(authorization);
             case DISCONNECTED -> {
                 var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore());
                 if (authorization.clearCookie()) {
@@ -215,12 +205,6 @@ public final class StudyController {
             case INVALID_RESPONSE -> error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
             case UNAVAILABLE, SUCCESS -> error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
         };
-    }
-
-    /** The account is known, but Lichess is not connected for a request that needs it. */
-    private static ResponseEntity<?> notConnectedLocal() {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore())
-                .body(new ErrorResponse("not_connected"));
     }
 
     private static ResponseEntity<?> ok(Object body) {

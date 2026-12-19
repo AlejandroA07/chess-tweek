@@ -11,7 +11,7 @@ public interface LichessExplorerClient {
     /**
      * @throws ExplorerClientException when Lichess refuses, limits, fails, or answers invalidly
      */
-    ExplorerAnswer masters(String accessToken, ExplorerPosition position);
+    ExplorerAnswer masters(ExplorerPosition position);
 
     /**
      * @throws ExplorerClientException when Lichess refuses, limits, fails, or answers invalidly
@@ -27,5 +27,5 @@ public interface LichessExplorerClient {
      *
      * @throws ExplorerClientException when Lichess refuses, has no such game, limits, or fails
      */
-    String mastersPgn(String accessToken, String gameId);
+    String mastersPgn(String gameId);
 }

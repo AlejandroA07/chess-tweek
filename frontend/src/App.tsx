@@ -604,9 +604,11 @@ function AppShell() {
                 <DashboardSummary
                   key={`${accountKey}:summary`}
                   connectionState={access}
-                  lichessRapid={session.kind === 'connected' && session.account.ratings.rapid !== null
-                    ? { rating: session.account.ratings.rapid, updatedAt: session.account.ratingsCheckedAt }
-                    : null}
+                  lichessRapid={session.kind !== 'connected'
+                    ? 'stored'
+                    : session.account.ratings.rapid === null
+                      ? null
+                      : { rating: session.account.ratings.rapid, updatedAt: session.account.ratingsCheckedAt }}
                   onSessionFailure={handleCatalogSessionFailure}
                 />
                 <MainDashboard

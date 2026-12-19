@@ -34,6 +34,33 @@ describe('DashboardSummary', () => {
     expect(urls).toContain('/api/dashboard/rating-context?source=chesscom')
   })
 
+  it('shows the stored Lichess rating with its game time without the Lichess connection', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      urls.push(requestUrl(input))
+      return respond(requestUrl(input), {
+        '/api/dashboard/rating-context': json(ratingContext([{ playedAt: '2026-12-10T18:15:00Z', rating: 1876 }])),
+      })
+    })))
+    render(<DashboardSummary connectionState="connected" lichessRapid="stored" onSessionFailure={vi.fn()} />)
+
+    // Owner decision 20: the rating after the newest stored rated Rapid Lichess game, with its time.
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Lichess Rapid rating' }))
+      .toHaveTextContent(`LichessRapid1,876Updated ${localTime('2026-12-10T18:15:00Z')}`))
+    expect(urls).toContain('/api/dashboard/rating-context')
+  })
+
+  it('asks for no stored Lichess rating while the live one is shown', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      urls.push(requestUrl(input))
+      return respond(requestUrl(input), {})
+    })))
+    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+    expect(await fact('Own Puzzles')).toHaveTextContent('6')
+    expect(urls).not.toContain('/api/dashboard/rating-context')
+  })
+
   it('says Not rated and None yet when there is nothing stored', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {
       '/api/dashboard/rating-context?source=chesscom': json(ratingContext([])),

@@ -120,6 +120,37 @@ class RepertoireTrainerControllerTest {
     }
 
     @Test
+    void trainsWithTheLocalProfileAloneAndNoToken() throws Exception {
+        // Owner decision 21: without Lichess the trainer runs on the stored lines.
+        LichessSessionAuthorizer localOnly = new LichessSessionAuthorizer() {
+            @Override
+            public LichessSessionAuthorization authorize(String sealedSession) {
+                return LichessSessionAuthorization.local("owner-id");
+            }
+
+            @Override
+            public LichessSessionAuthorization authorizeConnected(String sealedSession) {
+                return LichessSessionAuthorization.disconnected(false);
+            }
+        };
+        var trainer = new FakeTrainer();
+        MockMvc mvc = mvc(localOnly, trainer);
+
+        mvc.perform(post("/api/repertoires/7/training").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/repertoire-training/3/answer").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"uci\":\"e2e4\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/repertoire-training/3/proceed").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk());
+
+        assertThat(trainer.calls).containsExactly(
+                "start owner-id 7 null",
+                "answer owner-id 3 e2e4 null",
+                "proceed owner-id 3 null");
+    }
+
+    @Test
     void requiresAConnectedSession() throws Exception {
         LichessSessionAuthorizer disconnected = sealed -> LichessSessionAuthorization.disconnected(false);
         var trainer = new FakeTrainer();

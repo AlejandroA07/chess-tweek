@@ -2,6 +2,7 @@ package com.chesstweek.composition.web;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.composition.repertoire.TrainerEngine;
+import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.training.RepertoireTrainer;
@@ -28,12 +30,21 @@ import com.chesstweek.web.TrainingRequests;
  * The repertoire trainer (Stage 12): start a session on a repertoire, answer the owner's moves,
  * take a waiting session on, accept Stockfish's preferred move, stop, and read the summary.
  * Writes are same-origin only and validate their input before the session check; every session is
- * scoped to the connected account. The Lichess token is used on the server for the explorer and
- * never reaches the page. A session that waits for Stockfish or Lichess is a normal answer with a
+ * scoped to the account. When Lichess is connected, its token is used on the server for the
+ * explorer's most played replies and never reaches the page; without it, the stored lines are
+ * trained (owner decision 21). A session that waits for Stockfish or Lichess is a normal answer with a
  * {@code problem}, not an error, so the page can say why and try again.
  */
 @RestController
 public final class RepertoireTrainerController {
+
+    /** Runs with the Lichess token when Lichess is connected, else with none (owner decision 21). */
+    private static RepertoireTrainer.Drill withToken(
+            LichessSessionAuthorization authorization, Function<String, RepertoireTrainer.Drill> run) {
+        return authorization.type() == LichessSessionAuthorization.Type.CONNECTED
+                ? authorization.useAccessToken(run)
+                : run.apply(null);
+    }
 
     private static final Pattern ID = Pattern.compile("[1-9][0-9]{0,17}");
     private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
@@ -53,8 +64,8 @@ public final class RepertoireTrainerController {
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("id") String id) {
-        return TrainingRequests.writeConnected(request, sessionAuthorizer, sealedSession, ID.matcher(id).matches(),
-                authorization -> refused(() -> TrainingRequests.created(DrillBody.from(authorization.useAccessToken(token ->
+        return TrainingRequests.writeLichessIfConnected(request, sessionAuthorizer, sealedSession, ID.matcher(id).matches(),
+                authorization -> refused(() -> TrainingRequests.created(DrillBody.from(withToken(authorization, token ->
                         trainer.start(authorization.accountId(), Long.parseLong(id), token, engine))))));
     }
 
@@ -76,8 +87,8 @@ public final class RepertoireTrainerController {
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("sessionId") String sessionId) {
-        return TrainingRequests.writeConnected(request, sessionAuthorizer, sealedSession, ID.matcher(sessionId).matches(),
-                authorization -> refused(() -> TrainingRequests.ok(DrillBody.from(authorization.useAccessToken(token ->
+        return TrainingRequests.writeLichessIfConnected(request, sessionAuthorizer, sealedSession, ID.matcher(sessionId).matches(),
+                authorization -> refused(() -> TrainingRequests.ok(DrillBody.from(withToken(authorization, token ->
                         trainer.proceed(authorization.accountId(), Long.parseLong(sessionId), token, engine))))));
     }
 
@@ -88,8 +99,8 @@ public final class RepertoireTrainerController {
             @PathVariable("sessionId") String sessionId,
             @RequestBody(required = false) MoveRequest body) {
         boolean valid = ID.matcher(sessionId).matches() && body != null && body.uci() != null && UCI.matcher(body.uci()).matches();
-        return TrainingRequests.writeConnected(request, sessionAuthorizer, sealedSession, valid,
-                authorization -> refused(() -> TrainingRequests.ok(DrillBody.from(authorization.useAccessToken(token ->
+        return TrainingRequests.writeLichessIfConnected(request, sessionAuthorizer, sealedSession, valid,
+                authorization -> refused(() -> TrainingRequests.ok(DrillBody.from(withToken(authorization, token ->
                         trainer.answer(authorization.accountId(), Long.parseLong(sessionId), body.uci(), token, engine))))));
     }
 

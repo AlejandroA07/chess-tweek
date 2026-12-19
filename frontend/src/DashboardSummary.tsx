@@ -4,7 +4,12 @@ import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from 
 import { loadOverview } from './ownPuzzleApi'
 import { CorpusRequestError, requestCorpusStatus } from './puzzleCorpus'
 import { PuzzleRequestError } from './puzzles'
-import { latestRatingPoint, RatingContextRequestError, requestRatingContext } from './ratingContext'
+import {
+  latestRatingPoint,
+  RatingContextRequestError,
+  requestRatingContext,
+  type RatingContext,
+} from './ratingContext'
 import type { ConnectionState } from './thinkingPracticeParts'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -16,6 +21,7 @@ type Loaded<T> = { kind: 'loading' } | { kind: 'ready'; value: T } | { kind: 'fa
 export type DatedRating = { rating: number; updatedAt: string } | null
 
 type Facts = {
+  storedLichessRapid: Loaded<DatedRating>
   chessComRapid: Loaded<DatedRating>
   library: Loaded<number | null>
   games: Loaded<{ lichess: number; chesscom: number }>
@@ -29,7 +35,8 @@ const LOADING = { kind: 'loading' } as const
  * The Dashboard's summary card: the Rapid rating of both sites in one small box, each with when
  * it was last updated, then a few numbers about what is stored on this Mac. Everything needs the
  * Lichess connection. Lichess's rating is the one read from Lichess with the session; Chess.com's
- * is the one after the newest stored rated Rapid game, so its time is that game's.
+ * is the one after the newest stored rated Rapid game, so its time is that game's. Without the
+ * Lichess connection, Lichess's is shown the same way as Chess.com's (owner decision 20).
  */
 export function DashboardSummary({
   connectionState,
@@ -37,12 +44,14 @@ export function DashboardSummary({
   onSessionFailure,
 }: {
   connectionState: ConnectionState
-  lichessRapid: DatedRating
+  /** The live Lichess rating, or 'stored' when Lichess is not connected. */
+  lichessRapid: DatedRating | 'stored'
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
+  const storedLichess = lichessRapid === 'stored'
   const [facts, setFacts] = useState<Facts>({
-    chessComRapid: LOADING, library: LOADING, games: LOADING, analyzed: LOADING, ownPuzzles: LOADING,
+    storedLichessRapid: LOADING, chessComRapid: LOADING, library: LOADING, games: LOADING, analyzed: LOADING, ownPuzzles: LOADING,
   })
 
   useEffect(() => {
@@ -62,10 +71,12 @@ export function DashboardSummary({
           setFacts((current) => ({ ...current, [key]: { kind: 'failed' } }))
         })
     }
-    settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), (context) => {
+    const newestRapid = (context: RatingContext): DatedRating => {
       const point = latestRatingPoint(context, 'rapid')
       return point === null ? null : { rating: point.rating, updatedAt: point.playedAt }
-    })
+    }
+    if (storedLichess) settle('storedLichessRapid', requestRatingContext(controller.signal, 'lichess'), newestRapid)
+    settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), newestRapid)
     settle('library', requestCorpusStatus(controller.signal), (status) => status.stored?.recordCount ?? null)
     settle('games', Promise.all([
       requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, source: 'lichess' }),
@@ -75,7 +86,7 @@ export function DashboardSummary({
       (total) => total)
     settle('ownPuzzles', loadOverview(controller.signal), (overview) => overview.groups.total)
     return () => controller.abort()
-  }, [connected, onSessionFailure])
+  }, [connected, storedLichess, onSessionFailure])
 
   return (
     <section className={styles.summary} aria-label="Summary">
@@ -83,7 +94,7 @@ export function DashboardSummary({
         <h2 id="ratings-title">Ratings</h2>
         {connected ? (
           <div className={styles.ratingRow}>
-            <Rating site="Lichess" value={{ kind: 'ready', value: lichessRapid }} />
+            <Rating site="Lichess" value={storedLichess ? facts.storedLichessRapid : { kind: 'ready', value: lichessRapid }} />
             <Rating site="Chess.com" value={facts.chessComRapid} />
           </div>
         ) : (

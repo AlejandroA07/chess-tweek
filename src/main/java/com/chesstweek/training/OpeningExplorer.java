@@ -9,8 +9,10 @@ import java.util.Set;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * Move statistics from the Lichess opening explorer, asked server-side with the owner's token and
- * cached. The token is used only for the upstream request and never stored or returned.
+ * Move statistics from the Lichess opening explorer, asked server-side and cached. The Lichess
+ * games database needs the owner's token, which is used only for the upstream request and never
+ * stored or returned; the Masters database and its games answer without a login, so they are
+ * asked without one (docs/specs/platform-upgrade.md, owner decision 19).
  */
 public interface OpeningExplorer {
 
@@ -18,7 +20,7 @@ public interface OpeningExplorer {
     int LISTED_MOVES = 12;
 
     /** Games played by titled masters over the board. */
-    Answer masters(String accessToken, ExplorerPosition position);
+    Answer masters(ExplorerPosition position);
 
     /** Lichess games, optionally narrowed to speeds and rating groups (empty means all). */
     Answer lichess(
@@ -32,7 +34,7 @@ public interface OpeningExplorer {
      * since a Masters game never changes. It shares the explorer's single upstream request and
      * rate-limit wait.
      */
-    GameAnswer mastersGame(String accessToken, String gameId);
+    GameAnswer mastersGame(String gameId);
 
     /** Whether text can be a Lichess Masters game id. */
     static boolean validGameId(String gameId) {

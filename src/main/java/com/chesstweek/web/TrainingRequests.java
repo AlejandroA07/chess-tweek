@@ -87,6 +87,37 @@ public final class TrainingRequests {
         return readConnected(authorizer, sealedSession, action);
     }
 
+    /**
+     * A write that uses Lichess when it is connected and works without it otherwise: the action
+     * gets a connected authorization, with the token, or the local profile's, without one.
+     */
+    public static ResponseEntity<?> writeLichessIfConnected(
+            HttpServletRequest request,
+            LichessSessionAuthorizer authorizer,
+            String sealedSession,
+            boolean valid,
+            Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
+        if (!LoopbackRequestPolicy.isSameOrigin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (!valid) {
+            return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
+        }
+        LichessSessionAuthorization connected = authorizer.authorizeConnected(sealedSession);
+        LichessSessionAuthorization authorization = connected.type() == LichessSessionAuthorization.Type.CONNECTED
+                ? connected
+                : authorizer.authorize(sealedSession);
+        ResponseEntity<TrainingError> denied = deny(authorization);
+        if (denied != null) {
+            return denied;
+        }
+        try {
+            return action.apply(authorization);
+        } catch (DataAccessException | IllegalArgumentException | IllegalStateException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.TRAINING_UNAVAILABLE);
+        }
+    }
+
     public static <T> ResponseEntity<T> ok(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

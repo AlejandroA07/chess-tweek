@@ -82,14 +82,13 @@ public class OpeningExplorerService implements OpeningExplorer {
     }
 
     @Override
-    public Answer masters(String accessToken, ExplorerPosition position) {
-        Objects.requireNonNull(accessToken);
+    public Answer masters(ExplorerPosition position) {
         Objects.requireNonNull(position);
         return answer(
                 "masters",
                 digest("masters|" + position.key()),
                 MASTERS_FRESH,
-                () -> client.masters(accessToken, position));
+                () -> client.masters(position));
     }
 
     @Override
@@ -169,8 +168,7 @@ public class OpeningExplorerService implements OpeningExplorer {
     }
 
     @Override
-    public GameAnswer mastersGame(String accessToken, String gameId) {
-        Objects.requireNonNull(accessToken);
+    public GameAnswer mastersGame(String gameId) {
         if (!OpeningExplorer.validGameId(gameId)) {
             return GameAnswer.failed(GameAnswer.Status.NOT_FOUND, null);
         }
@@ -201,7 +199,7 @@ public class OpeningExplorerService implements OpeningExplorer {
             }
             MastersGame game;
             try {
-                game = MastersPgn.parse(gameId, client.mastersPgn(accessToken, gameId));
+                game = MastersPgn.parse(gameId, client.mastersPgn(gameId));
             } catch (ExplorerClientException exception) {
                 return switch (exception.reason()) {
                     case UNAUTHORIZED -> GameAnswer.failed(GameAnswer.Status.UNAUTHORIZED, null);

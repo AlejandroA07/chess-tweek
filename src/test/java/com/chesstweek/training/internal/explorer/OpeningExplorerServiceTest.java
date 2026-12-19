@@ -34,15 +34,15 @@ class OpeningExplorerServiceTest {
         var clock = new MutableClock(NOW);
         var service = new OpeningExplorerService(client, cache, new MemoryGames(), clock);
 
-        Answer first = service.masters("token", START);
+        Answer first = service.masters(START);
         clock.advance(Duration.ofDays(29));
-        Answer second = service.masters("other-token", START);
+        Answer second = service.masters(START);
 
         assertThat(first.status()).isEqualTo(Answer.Status.SUCCESS);
         assertThat(second.statistics().results()).isEqualTo(first.statistics().results());
         assertThat(second.statistics().fetchedAt()).isEqualTo(NOW);
         assertThat(second.statistics().stale()).isFalse();
-        assertThat(client.calls).containsExactly("masters token");
+        assertThat(client.calls).containsExactly("masters");
     }
 
     @Test
@@ -64,7 +64,7 @@ class OpeningExplorerServiceTest {
         var client = new FakeClient();
         var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), new MutableClock(NOW));
 
-        service.masters("token", START);
+        service.masters(START);
         service.lichess("token", START, Set.of(), Set.of());
         service.lichess("token", START, Set.of(OpeningExplorer.Speed.RAPID), Set.of());
         service.lichess(
@@ -86,11 +86,11 @@ class OpeningExplorerServiceTest {
         var client = new FakeClient();
         var clock = new MutableClock(NOW);
         var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), clock);
-        service.masters("token", START);
+        service.masters(START);
         clock.advance(Duration.ofDays(31));
         client.failure = ExplorerClientException.Reason.UNAVAILABLE;
 
-        Answer answer = service.masters("token", START);
+        Answer answer = service.masters(START);
 
         assertThat(answer.status()).isEqualTo(Answer.Status.SUCCESS);
         assertThat(answer.statistics().stale()).isTrue();
@@ -103,9 +103,9 @@ class OpeningExplorerServiceTest {
         client.failure = ExplorerClientException.Reason.INVALID_RESPONSE;
         var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), new MutableClock(NOW));
 
-        assertThat(service.masters("token", START).status()).isEqualTo(Answer.Status.INVALID_RESPONSE);
+        assertThat(service.masters(START).status()).isEqualTo(Answer.Status.INVALID_RESPONSE);
         client.failure = ExplorerClientException.Reason.UNAVAILABLE;
-        assertThat(service.masters("token", START).status()).isEqualTo(Answer.Status.UNAVAILABLE);
+        assertThat(service.masters(START).status()).isEqualTo(Answer.Status.UNAVAILABLE);
     }
 
     @Test
@@ -116,12 +116,12 @@ class OpeningExplorerServiceTest {
         client.failure = ExplorerClientException.Reason.RATE_LIMITED;
         client.retryAfter = 90L;
 
-        Answer limited = service.masters("token", START);
+        Answer limited = service.masters(START);
         client.failure = null;
         clock.advance(Duration.ofSeconds(30));
         Answer waiting = service.lichess("token", START, Set.of(), Set.of());
         clock.advance(Duration.ofSeconds(60));
-        Answer resumed = service.masters("token", START);
+        Answer resumed = service.masters(START);
 
         assertThat(limited.status()).isEqualTo(Answer.Status.RATE_LIMITED);
         assertThat(limited.retryAfterSeconds()).isEqualTo(90);
@@ -139,10 +139,10 @@ class OpeningExplorerServiceTest {
         client.failure = ExplorerClientException.Reason.RATE_LIMITED;
         client.retryAfter = 5L;
 
-        assertThat(service.masters("token", START).retryAfterSeconds()).isEqualTo(60);
+        assertThat(service.masters(START).retryAfterSeconds()).isEqualTo(60);
         clock.advance(Duration.ofSeconds(10));
         client.failure = null;
-        assertThat(service.masters("token", START).status()).isEqualTo(Answer.Status.RATE_LIMITED);
+        assertThat(service.masters(START).status()).isEqualTo(Answer.Status.RATE_LIMITED);
         assertThat(client.calls).hasSize(1);
     }
 
@@ -153,7 +153,7 @@ class OpeningExplorerServiceTest {
         var cache = new MemoryCache();
         var service = new OpeningExplorerService(client, cache, new MemoryGames(), new MutableClock(NOW));
 
-        assertThat(service.masters("token", START).status()).isEqualTo(Answer.Status.UNAUTHORIZED);
+        assertThat(service.masters(START).status()).isEqualTo(Answer.Status.UNAUTHORIZED);
         assertThat(cache.entries).isEmpty();
     }
 
@@ -162,10 +162,10 @@ class OpeningExplorerServiceTest {
         var client = new FakeClient();
         var cache = new MemoryCache();
         var service = new OpeningExplorerService(client, cache, new MemoryGames(), new MutableClock(NOW));
-        service.masters("liu_secret_token", START);
+        service.masters(START);
         cache.entries.replaceAll((key, entry) -> new ExplorerCacheStore.Entry("{broken", entry.fetchedAt()));
 
-        Answer answer = service.masters("liu_secret_token", START);
+        Answer answer = service.masters(START);
 
         assertThat(answer.status()).isEqualTo(Answer.Status.SUCCESS);
         assertThat(client.calls).hasSize(2);
@@ -179,19 +179,19 @@ class OpeningExplorerServiceTest {
         var entered = new java.util.concurrent.CountDownLatch(1);
         var slow = new FakeClient() {
             @Override
-            public ExplorerAnswer masters(String accessToken, ExplorerPosition position) {
+            public ExplorerAnswer masters(ExplorerPosition position) {
                 entered.countDown();
                 try {
                     release.await();
                 } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                 }
-                return super.masters(accessToken, position);
+                return super.masters(position);
             }
         };
         var service = new OpeningExplorerService(
                 slow, new MemoryCache(), new MemoryGames(), new MutableClock(NOW), Duration.ofMillis(50));
-        var first = new Thread(() -> service.masters("token", START));
+        var first = new Thread(() -> service.masters(START));
         first.start();
         entered.await();
 
@@ -200,7 +200,7 @@ class OpeningExplorerServiceTest {
         release.countDown();
         first.join();
         assertThat(waiting.status()).isEqualTo(Answer.Status.UNAVAILABLE);
-        assertThat(slow.calls).containsExactly("masters token");
+        assertThat(slow.calls).containsExactly("masters");
     }
 
     @Test
@@ -209,8 +209,8 @@ class OpeningExplorerServiceTest {
         var games = new MemoryGames();
         var service = new OpeningExplorerService(client, new MemoryCache(), games, new MutableClock(NOW));
 
-        OpeningExplorer.GameAnswer first = service.mastersGame("token", "AbCd1234");
-        OpeningExplorer.GameAnswer second = service.mastersGame("token", "AbCd1234");
+        OpeningExplorer.GameAnswer first = service.mastersGame("AbCd1234");
+        OpeningExplorer.GameAnswer second = service.mastersGame("AbCd1234");
 
         assertThat(first.status()).isEqualTo(OpeningExplorer.GameAnswer.Status.SUCCESS);
         assertThat(first.game().movesUci()).containsExactly("e2e4", "c7c6", "d2d4", "d7d5", "e4e5", "c8f5");
@@ -229,17 +229,17 @@ class OpeningExplorerServiceTest {
         var service = new OpeningExplorerService(client, new MemoryCache(), games, new MutableClock(NOW));
 
         client.failure = ExplorerClientException.Reason.NOT_FOUND;
-        assertThat(service.mastersGame("token", "AbCd1234").status())
+        assertThat(service.mastersGame("AbCd1234").status())
                 .isEqualTo(OpeningExplorer.GameAnswer.Status.NOT_FOUND);
         client.failure = ExplorerClientException.Reason.UNAVAILABLE;
-        assertThat(service.mastersGame("token", "AbCd1234").status())
+        assertThat(service.mastersGame("AbCd1234").status())
                 .isEqualTo(OpeningExplorer.GameAnswer.Status.UNAVAILABLE);
         client.failure = null;
         client.pgn = "1. e4 e5 2. Ke3 1-0";
-        assertThat(service.mastersGame("token", "AbCd1234").status())
+        assertThat(service.mastersGame("AbCd1234").status())
                 .isEqualTo(OpeningExplorer.GameAnswer.Status.INVALID_RESPONSE);
         assertThat(games.games).isEmpty();
-        assertThat(service.mastersGame("token", "../etc").status())
+        assertThat(service.mastersGame("../etc").status())
                 .isEqualTo(OpeningExplorer.GameAnswer.Status.NOT_FOUND);
         assertThat(client.calls).containsExactly("game AbCd1234", "game AbCd1234", "game AbCd1234");
     }
@@ -252,9 +252,9 @@ class OpeningExplorerServiceTest {
         client.failure = ExplorerClientException.Reason.RATE_LIMITED;
         client.retryAfter = 90L;
 
-        OpeningExplorer.GameAnswer limited = service.mastersGame("token", "AbCd1234");
+        OpeningExplorer.GameAnswer limited = service.mastersGame("AbCd1234");
         client.failure = null;
-        Answer masters = service.masters("token", START);
+        Answer masters = service.masters(START);
 
         assertThat(limited.status()).isEqualTo(OpeningExplorer.GameAnswer.Status.RATE_LIMITED);
         assertThat(limited.retryAfterSeconds()).isEqualTo(90L);
@@ -269,8 +269,8 @@ class OpeningExplorerServiceTest {
         private Long retryAfter;
 
         @Override
-        public ExplorerAnswer masters(String accessToken, ExplorerPosition position) {
-            calls.add("masters " + accessToken);
+        public ExplorerAnswer masters(ExplorerPosition position) {
+            calls.add("masters");
             return answer();
         }
 
@@ -285,7 +285,7 @@ class OpeningExplorerServiceTest {
         }
 
         @Override
-        public String mastersPgn(String accessToken, String gameId) {
+        public String mastersPgn(String gameId) {
             calls.add("game " + gameId);
             if (failure != null) {
                 throw new ExplorerClientException(failure, retryAfter, null);

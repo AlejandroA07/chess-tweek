@@ -68,7 +68,7 @@ class StudyControllerTest {
                 .andExpect(jsonPath("$.stale").value(false))
                 .andExpect(content().string(not(containsString("liu_token"))));
 
-        assertThat(calls).containsExactly("masters liu_token " + AFTER_BF4, "masters liu_token "
+        assertThat(calls).containsExactly("masters " + AFTER_BF4, "masters "
                 + "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3");
     }
 
@@ -179,6 +179,17 @@ class StudyControllerTest {
     }
 
     @Test
+    void studiesAVariationAndAMastersGameWithTheLocalProfileAlone() throws Exception {
+        // The Masters explorer answers without a login, so Lichess is not needed (owner decision 19).
+        mvc(sealed -> LichessSessionAuthorization.local("owner-id")).perform(variation("{\"moves\":[]}"))
+                .andExpect(status().isOk());
+        assertThat(calls).first().asString().startsWith("masters ");
+        mvc(sealed -> LichessSessionAuthorization.local("owner-id")).perform(post("/api/study/masters-games/AbCd1234").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk());
+        assertThat(calls).contains("game AbCd1234");
+    }
+
+    @Test
     void requiresAConnectedSession() throws Exception {
         mvc(sealed -> LichessSessionAuthorization.disconnected(true)).perform(variation("{\"moves\":[]}"))
                 .andExpect(status().isUnauthorized())
@@ -205,8 +216,8 @@ class StudyControllerTest {
     private MockMvc mvc(LichessSessionAuthorizer authorizer) {
         OpeningExplorer explorer = new OpeningExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
-                calls.add("masters " + accessToken + " " + position.fen());
+            public Answer masters(ExplorerPosition position) {
+                calls.add("masters " + position.fen());
                 if (mastersFailure != null) {
                     return mastersFailure;
                 }
@@ -231,8 +242,8 @@ class StudyControllerTest {
             }
 
             @Override
-            public GameAnswer mastersGame(String accessToken, String gameId) {
-                calls.add("game " + accessToken + " " + gameId);
+            public GameAnswer mastersGame(String gameId) {
+                calls.add("game " + gameId);
                 return gameAnswer;
             }
         };

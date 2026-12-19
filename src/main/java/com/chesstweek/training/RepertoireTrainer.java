@@ -34,7 +34,11 @@ public interface RepertoireTrainer {
     /** Stockfish must prefer another move by at least this much before the trainer suggests it. */
     int BETTER_MOVE_CENTIPAWNS = 30;
 
-    /** Starts a session on one of the account's repertoires and takes it to the owner's first move. */
+    /**
+     * Starts a session on one of the account's repertoires and takes it to the owner's first move.
+     * {@code accessToken} is null without Lichess: the other side then plays only moves the
+     * repertoire already holds, instead of the most played replies (owner decision 21).
+     */
     Drill start(String accountId, long repertoireId, String accessToken, Engine engine);
 
     /** The session as it stands, without any engine or Lichess work. */

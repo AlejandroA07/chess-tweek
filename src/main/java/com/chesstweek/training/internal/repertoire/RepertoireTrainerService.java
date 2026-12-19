@@ -250,13 +250,20 @@ public class RepertoireTrainerService implements RepertoireTrainer {
                     store.updateSession(accountId, ready, clock.instant());
                     return drill(ready, newLine, feedback, null, null);
                 }
-                OpeningExplorer.Answer answer = explorer.lichess(token, position, Repertoires.COVERAGE_SPEEDS, Repertoires.COVERAGE_RATINGS);
-                if (answer.status() != OpeningExplorer.Answer.Status.SUCCESS) {
-                    Problem problem = answer.status() == OpeningExplorer.Answer.Status.RATE_LIMITED
-                            ? Problem.LICHESS_RATE_LIMITED : Problem.LICHESS_UNAVAILABLE;
-                    return waiting(session, newLine, feedback, problem, answer.retryAfterSeconds());
+                Optional<ExplorerLine.Step> reply;
+                if (token == null) {
+                    // Without Lichess the stored lines are trained (owner decision 21).
+                    reply = storedReply(position, graph);
+                } else {
+                    OpeningExplorer.Answer answer = explorer.lichess(
+                            token, position, Repertoires.COVERAGE_SPEEDS, Repertoires.COVERAGE_RATINGS);
+                    if (answer.status() != OpeningExplorer.Answer.Status.SUCCESS) {
+                        Problem problem = answer.status() == OpeningExplorer.Answer.Status.RATE_LIMITED
+                                ? Problem.LICHESS_RATE_LIMITED : Problem.LICHESS_UNAVAILABLE;
+                        return waiting(session, newLine, feedback, problem, answer.retryAfterSeconds());
+                    }
+                    reply = chooseReply(position, answer.statistics());
                 }
-                Optional<ExplorerLine.Step> reply = chooseReply(position, answer.statistics());
                 if (reply.isEmpty()) {
                     // Played too rarely to prepare further: the line is covered.
                     if (++lineStarts > MAX_LINE_STARTS || session.answered() >= SESSION_MOVES) {
@@ -266,7 +273,9 @@ public class RepertoireTrainerService implements RepertoireTrainer {
                     newLine = true;
                     continue;
                 }
-                save(position, reply.get().uci());
+                if (token != null) {
+                    save(position, reply.get().uci());
+                }
                 if (feedback != null && feedback.right() && feedback.reply() == null && !newLine) {
                     feedback = new Feedback(true, feedback.played(), feedback.expected(), null, null, null, null, null,
                             new PlayedMove(reply.get().uci(), reply.get().san()));
@@ -445,6 +454,18 @@ public class RepertoireTrainerService implements RepertoireTrainer {
             } catch (RuntimeException notLegalHere) {
                 return Optional.empty();
             }
+        }
+
+        /**
+         * Without Lichess, the other side's reply is one the repertoire already holds from this
+         * position, chosen at random; none means the stored line ends here.
+         */
+        private Optional<ExplorerLine.Step> storedReply(ExplorerPosition position, RepertoireGraph graph) {
+            List<ExplorerLine.Step> stored = graph.from(position.key()).stream()
+                    .flatMap(move -> ExplorerLine.play(position, List.of(move.uci())).stream())
+                    .map(line -> line.steps().getFirst())
+                    .toList();
+            return stored.isEmpty() ? Optional.empty() : Optional.of(stored.get(random.nextInt(stored.size())));
         }
 
         /** One of the most played replies that reach the target, at random by how often each is played. */

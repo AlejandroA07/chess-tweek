@@ -102,7 +102,7 @@ class PlaythroughControllerTest {
                 .andExpect(content().string(not(containsString("liu_token"))));
 
         assertThat(calls).containsExactly(
-                "judge QUICK c7c5 " + AFTER_BF4, "masters liu_token " + AFTER_C5, "engine QUICK " + AFTER_E3);
+                "judge QUICK c7c5 " + AFTER_BF4, "masters " + AFTER_C5, "engine QUICK " + AFTER_E3);
     }
 
     @Test
@@ -146,7 +146,7 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.reply.evaluation.centipawns").value(80))
                 .andExpect(jsonPath("$.theory").value(false))
                 .andExpect(jsonPath("$.lichessFailed").value(false));
-        assertThat(calls).containsExactly("judge DEEP c7c5 " + AFTER_BF4, "masters liu_token " + AFTER_C5);
+        assertThat(calls).containsExactly("judge DEEP c7c5 " + AFTER_BF4, "masters " + AFTER_C5);
 
         // Outside theory, Lichess is not asked again.
         calls.clear();
@@ -223,7 +223,7 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.reply.games").value(300))
                 .andExpect(jsonPath("$.reply.evaluation.whiteExpected").value(1100))
                 .andExpect(jsonPath("$.theory").value(true));
-        assertThat(calls).containsExactly("masters liu_token " + AFTER_BF4, "engine QUICK " + AFTER_NF6);
+        assertThat(calls).containsExactly("masters " + AFTER_BF4, "engine QUICK " + AFTER_NF6);
 
         calls.clear();
         mvc(connected()).perform(reply("{\"fen\":\"" + AFTER_BF4 + "\",\"depth\":\"deep\",\"theory\":false}"))
@@ -242,7 +242,7 @@ class PlaythroughControllerTest {
                 .andExpect(jsonPath("$.reply.source").value("stockfish"))
                 .andExpect(jsonPath("$.theory").value(true))
                 .andExpect(jsonPath("$.lichessFailed").value(true));
-        assertThat(calls).containsExactly("masters liu_token " + AFTER_BF4, "engine QUICK " + AFTER_BF4);
+        assertThat(calls).containsExactly("masters " + AFTER_BF4, "engine QUICK " + AFTER_BF4);
     }
 
     @Test
@@ -299,6 +299,14 @@ class PlaythroughControllerTest {
     }
 
     @Test
+    void repliesWithTheMastersMainMoveWithTheLocalProfileAlone() throws Exception {
+        // The Masters explorer answers without a login, so Lichess is not needed (owner decision 19).
+        mvc(sealed -> LichessSessionAuthorization.local("owner-id")).perform(reply("{\"fen\":\"" + AFTER_BF4 + "\"}"))
+                .andExpect(status().isOk());
+        assertThat(calls).first().isEqualTo("masters " + AFTER_BF4);
+    }
+
+    @Test
     void requiresAConnectedSession() throws Exception {
         mvc(sealed -> LichessSessionAuthorization.disconnected(true))
                 .perform(move("{\"fen\":\"" + AFTER_BF4 + "\",\"move\":\"c7c5\"}"))
@@ -331,8 +339,8 @@ class PlaythroughControllerTest {
     private MockMvc mvc(LichessSessionAuthorizer authorizer) {
         OpeningExplorer explorer = new OpeningExplorer() {
             @Override
-            public Answer masters(String accessToken, ExplorerPosition position) {
-                calls.add("masters " + accessToken + " " + position.fen());
+            public Answer masters(ExplorerPosition position) {
+                calls.add("masters " + position.fen());
                 if (mastersFailure != null) {
                     return mastersFailure;
                 }
@@ -347,7 +355,7 @@ class PlaythroughControllerTest {
             }
 
             @Override
-            public GameAnswer mastersGame(String accessToken, String gameId) {
+            public GameAnswer mastersGame(String gameId) {
                 throw new AssertionError("No Masters game is downloaded");
             }
         };

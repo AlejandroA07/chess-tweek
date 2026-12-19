@@ -7,6 +7,8 @@ import styles from './OwnPuzzles.module.css'
 import {
   discardOwnPuzzle,
   groupText,
+  isNewOrder,
+  isSiteFilter,
   LABEL_TEXT,
   loadDiscarded,
   loadInList,
@@ -324,9 +326,10 @@ function NewOwnPuzzles({
   // A new site filter remounts this view (see its key), so it starts at the first page.
   const headingRef = useRef<HTMLHeadingElement>(null)
 
-  const choose = (nextSite: SiteFilter, nextOrder: NewOrder) => {
+  const choose = (nextSite: string, nextOrder: string) => {
+    if (!isSiteFilter(nextSite) || !isNewOrder(nextOrder)) return
     setStatus(null)
-    window.location.replace(`#/puzzles/own/new/${nextSite}/${nextOrder}`)
+    window.location.replace(`#/puzzles/own/new/${encodeURIComponent(nextSite)}/${encodeURIComponent(nextOrder)}`)
   }
   const changed = (text: string) => {
     setStatus(text)
@@ -356,7 +359,7 @@ function NewOwnPuzzles({
             <select
               id="own-site"
               value={site}
-              onChange={(event) => choose(event.target.value as SiteFilter, order)}
+              onChange={(event) => choose(event.currentTarget.value, order)}
             >
               {(['all', 'lichess', 'chesscom'] as SiteFilter[]).map((value) => {
                 const total = count(value)
@@ -374,7 +377,7 @@ function NewOwnPuzzles({
             <select
               id="own-order"
               value={order}
-              onChange={(event) => choose(site, event.target.value as NewOrder)}
+              onChange={(event) => choose(site, event.currentTarget.value)}
             >
               <option value="newest">{ORDER_TEXT.newest}</option>
               <option value="random">{ORDER_TEXT.random}</option>

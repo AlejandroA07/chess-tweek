@@ -455,6 +455,91 @@ describe('InteractiveChessBoard', () => {
     expect(onMove).not.toHaveBeenCalled()
   })
 
+  it('asks which piece a promoting pawn becomes and submits an under-promotion', () => {
+    const onMove = vi.fn()
+    render(
+      <InteractiveChessBoard
+        fen="3k4/4P3/8/8/8/8/8/4K3 w - - 0 1"
+        orientation="white"
+        label="Promotion"
+        disabled={false}
+        solution={null}
+        onMove={onMove}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'e7, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'e8, empty' }))
+    expect(onMove).not.toHaveBeenCalled()
+    const choice = screen.getByRole('group', { name: 'Promote the pawn to' })
+    expect(screen.getByRole('button', { name: 'Queen' })).toHaveFocus()
+    expect(choice.querySelectorAll('button')).toHaveLength(5)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Knight' }))
+    expect(onMove).toHaveBeenLastCalledWith('e7e8n')
+    expect(screen.queryByRole('group', { name: 'Promote the pawn to' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'e8, white knight' })).toBeInTheDocument()
+  })
+
+  it('asks for the piece after a dragged promotion, and Cancel or Escape keeps the pawn', () => {
+    const onMove = vi.fn()
+    render(
+      <InteractiveChessBoard
+        fen="4k3/8/8/8/8/8/3p4/K7 b - - 0 1"
+        orientation="black"
+        label="Promotion"
+        disabled={false}
+        solution={null}
+        onMove={onMove}
+      />,
+    )
+
+    const dragPawn = () => {
+      const pawn = screen.getByRole('button', { name: 'd2, black pawn' }).querySelector('span')
+      const target = screen.getByRole('button', { name: 'd1, empty' })
+      fireEvent.dragStart(pawn!)
+      fireEvent.dragOver(target)
+      fireEvent.drop(target)
+    }
+
+    dragPawn()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('group', { name: 'Promote the pawn to' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'd2, black pawn' })).toBeInTheDocument()
+
+    dragPawn()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Queen' }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Promote the pawn to' })).not.toBeInTheDocument()
+    expect(onMove).not.toHaveBeenCalled()
+
+    dragPawn()
+    fireEvent.click(screen.getByRole('button', { name: 'Rook' }))
+    expect(onMove).toHaveBeenLastCalledWith('d2d1r')
+  })
+
+  it('does not offer a promotion for an illegal pawn move to the last rank', () => {
+    const onMove = vi.fn()
+    render(
+      <InteractiveChessBoard
+        fen="4k3/4P3/8/8/8/8/8/4K3 w - - 0 1"
+        orientation="white"
+        label="Promotion"
+        disabled={false}
+        solution={null}
+        onMove={onMove}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'e7, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'e8, black king' }))
+    expect(screen.queryByRole('group', { name: 'Promote the pawn to' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'e7, white pawn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'd8, empty' }))
+    expect(screen.queryByRole('group', { name: 'Promote the pawn to' })).not.toBeInTheDocument()
+    expect(screen.getByText('That move is not legal in this position')).toBeInTheDocument()
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
   it('disables move entry while keeping the position labelled', () => {
     render(
       <InteractiveChessBoard

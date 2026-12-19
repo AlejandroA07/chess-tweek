@@ -187,6 +187,8 @@ Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-pla
 
 **3.3 Puzzle download without the `zstd` program.** Decompress with the approved `zstd-jni` library, removing the `zstd` install step. Keep the existing integrity and SHA-256 checks.
 
+*As built.* The snapshot is decompressed inside the app by `zstd-jni` 1.6.0-2, which carries its own native code for Apple silicon and Intel Macs. The integrity check reads the whole file, so a truncated or damaged stream or a wrong frame checksum still fails it, and the SHA-256 check is unchanged. The `zstd` program, its location setting, the "zstd missing" state in the API and in Settings, and CI's `brew install zstd` step are gone.
+
 ### Phase 4 — Speed and efficiency (measured against 1.2)
 
 - **Stockfish in the browser and natively (decision 6, option C).** Interactive features (Guided Game, the Thinking Guide, playthroughs, the evaluation bar) use Stockfish compiled to WebAssembly in the browser, so they work right after cloning with nothing installed. Full game analysis and automatic analysis use native Stockfish when it is set up; without it, game analysis runs in the browser while the tab is open. Every stored analysis records which engine, version, and settings produced it, and a browser-made review says so and can be redone natively. The app's own server sends the browser headers that allow multi-threaded WebAssembly. Stockfish is GPL-3.0; the public repository satisfies its source requirement. This amends ADR 0003.

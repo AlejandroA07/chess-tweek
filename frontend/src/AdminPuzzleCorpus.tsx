@@ -163,16 +163,14 @@ function CorpusDetails({
   const active = latest !== null && isActive(latest.phase)
   const resumable = latest !== null && latest.phase === 'paused'
   const updateAvailable = status.lastCheck?.updateAvailable === true
-  const startReason = !status.zstdAvailable
-    ? 'Install zstd before importing.'
-    : active
+  const startReason = active
+    ? null
+    : resumable
       ? null
-      : resumable
-        ? null
-        : status.lastCheck === null
-          ? 'Check for update first.'
-          : updateAvailable
-            ? null
+      : status.lastCheck === null
+        ? 'Check for update first.'
+        : updateAvailable
+          ? null
             : 'The stored snapshot is already current.'
   const busy = action !== 'idle'
 
@@ -203,16 +201,6 @@ function CorpusDetails({
           <span className={styles.technical}>{status.stored.sourceUrl}</span> · SHA-256{' '}
           <span className={styles.technical}>{status.stored.downloadChecksum}</span>
         </p>
-      )}
-
-      {!status.zstdAvailable && (
-        <div className={styles.warning} role="status">
-          <p>The zstd prerequisite is not installed, so the compressed snapshot cannot be read.</p>
-          <p className={styles.command}>
-            <span>Terminal</span>
-            <code>brew install zstd</code>
-          </p>
-        </div>
       )}
 
       <section className={styles.section} aria-labelledby="corpus-update-title">
@@ -390,8 +378,6 @@ function actionFailure(error: unknown, status: CorpusStatus | null) {
       return 'An import is already running.'
     case 'no_update_available':
       return 'No update is available. Check for update first.'
-    case 'zstd_missing':
-      return 'zstd is not installed. Run brew install zstd, then try again.'
     case 'insufficient_disk':
       return `There is not enough free disk space. The import needs the download plus about ${
         formatBytes(status?.storage.requiredFreeBytes ?? 0)} free.`

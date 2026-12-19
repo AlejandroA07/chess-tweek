@@ -174,7 +174,6 @@ Class <com.chesstweek.training.internal.library.PuzzleImportBatch> is outside th
 Class <com.chesstweek.training.internal.library.PuzzleImportRunner> is outside the target structure
 Class <com.chesstweek.training.internal.library.PuzzleLibraryService> is outside the target structure
 Class <com.chesstweek.training.internal.library.process.ZstdInput> is outside the target structure
-Class <com.chesstweek.training.internal.library.process.ZstdLocator> is outside the target structure
 Class <com.chesstweek.training.internal.notes.OpeningNoteService> is outside the target structure
 Class <com.chesstweek.training.internal.notes.StarterNotesLoader> is outside the target structure
 Class <com.chesstweek.training.internal.ownpuzzles.OpeningFamily> is outside the target structure

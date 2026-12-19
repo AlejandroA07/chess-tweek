@@ -1,123 +1,96 @@
 package com.chesstweek.training.internal.library.process;
 
+import java.io.BufferedInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.github.luben.zstd.ZstdInputStream;
+
 /**
- * The single approved process boundary for reading a local zstd snapshot. The compressed file is
- * fed to zstd through standard input by the application, so the caller can observe exactly how
- * much of the source has been consumed.
+ * Reads a local zstd snapshot inside the application with the bundled {@code zstd-jni} library
+ * (platform upgrade Part 3.3), so no zstd program is needed. A truncated or damaged stream, and a
+ * frame whose content checksum does not match, fail with an {@link IOException}.
  */
 public final class ZstdInput {
 
-    private static final long TEST_TIMEOUT_SECONDS = 600;
+    private static final int BUFFER_BYTES = 256 * 1024;
 
     private ZstdInput() {}
 
-    public static InputStream open(Path executable, Path file) throws IOException {
-        return open(executable, file, new AtomicLong());
+    public static InputStream open(Path file) throws IOException {
+        return open(file, new AtomicLong());
     }
 
-    /** Decompresses {@code file}; {@code consumed} receives the compressed bytes fed so far. */
-    public static InputStream open(Path executable, Path file, AtomicLong consumed)
-            throws IOException {
-        InputStream source = Files.newInputStream(file);
-        Process process;
+    /** Decompresses {@code file}; {@code consumed} receives the compressed bytes read so far. */
+    public static InputStream open(Path file, AtomicLong consumed) throws IOException {
+        InputStream source = new CountingInputStream(Files.newInputStream(file), consumed);
         try {
-            process = new ProcessBuilder(executable.toString(), "-dcq")
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start();
-        } catch (IOException exception) {
+            return new ZstdInputStream(new BufferedInputStream(source, BUFFER_BYTES));
+        } catch (IOException | RuntimeException exception) {
             source.close();
             throw exception;
         }
-        Thread feeder = Thread.ofVirtual().name("zstd-feeder").start(() -> feed(source, process, consumed));
-        return new CheckedProcessInputStream(process, feeder);
     }
 
-    /** Runs the complete zstd integrity test, including frame content checksums. */
-    public static boolean test(Path executable, Path file) throws IOException {
-        Process process = new ProcessBuilder(executable.toString(), "-tq", "--", file.toString())
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        try {
-            if (!process.waitFor(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return false;
+    /**
+     * Decompresses the whole file and discards the output, so every frame and its content checksum
+     * is checked. False when the file is not a complete, valid zstd stream.
+     */
+    public static boolean test(Path file) throws IOException {
+        byte[] buffer = new byte[BUFFER_BYTES];
+        try (InputStream input = open(file)) {
+            while (input.read(buffer) != -1) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new IOException("Compressed puzzle test was interrupted");
+                }
             }
-            return process.exitValue() == 0;
-        } catch (InterruptedException exception) {
-            process.destroyForcibly();
-            Thread.currentThread().interrupt();
-            throw new IOException("Compressed puzzle test was interrupted", exception);
-        }
-    }
-
-    private static void feed(InputStream source, Process process, AtomicLong consumed) {
-        try (source; OutputStream sink = process.getOutputStream()) {
-            byte[] buffer = new byte[256 * 1024];
-            int read;
-            while ((read = source.read(buffer)) != -1) {
-                sink.write(buffer, 0, read);
-                consumed.addAndGet(read);
-            }
+            return true;
         } catch (IOException exception) {
-            // The reader closed the stream or zstd stopped; its exit status reports validity.
+            if (Thread.currentThread().isInterrupted()) {
+                throw exception;
+            }
+            return false;
         }
     }
 
-    private static final class CheckedProcessInputStream extends FilterInputStream {
-        private final Process process;
-        private final Thread feeder;
-        private boolean endReached;
+    /** Counts the compressed bytes the decompressor has taken from the file. */
+    private static final class CountingInputStream extends FilterInputStream {
+        private final AtomicLong consumed;
 
-        private CheckedProcessInputStream(Process process, Thread feeder) {
-            super(process.getInputStream());
-            this.process = process;
-            this.feeder = feeder;
+        private CountingInputStream(InputStream input, AtomicLong consumed) {
+            super(input);
+            this.consumed = consumed;
         }
 
         @Override
         public int read() throws IOException {
             int value = super.read();
-            endReached |= value == -1;
+            if (value != -1) {
+                consumed.incrementAndGet();
+            }
             return value;
         }
 
         @Override
         public int read(byte[] bytes, int offset, int length) throws IOException {
             int count = super.read(bytes, offset, length);
-            endReached |= count == -1;
+            if (count > 0) {
+                consumed.addAndGet(count);
+            }
             return count;
         }
 
         @Override
-        public void close() throws IOException {
-            if (!endReached) {
-                process.destroy();
+        public long skip(long count) throws IOException {
+            long skipped = super.skip(count);
+            if (skipped > 0) {
+                consumed.addAndGet(skipped);
             }
-            super.close();
-            try {
-                if (!process.waitFor(5, TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
-                    throw new IOException("Compressed puzzle reader did not stop");
-                }
-                feeder.join(TimeUnit.SECONDS.toMillis(5));
-                if (endReached && process.exitValue() != 0) {
-                    throw new IOException("Compressed puzzle snapshot is invalid");
-                }
-            } catch (InterruptedException exception) {
-                process.destroyForcibly();
-                Thread.currentThread().interrupt();
-                throw new IOException("Compressed puzzle import was interrupted", exception);
-            }
+            return skipped;
         }
     }
 }

@@ -27,7 +27,6 @@ import org.springframework.stereotype.Component;
 import com.chesstweek.training.PuzzleLibrary;
 import com.chesstweek.training.internal.library.LichessPuzzleRecords.Candidate;
 import com.chesstweek.training.internal.library.process.ZstdInput;
-import com.chesstweek.training.internal.library.process.ZstdLocator;
 
 @Component
 final class LichessPuzzleImporter {
@@ -46,16 +45,14 @@ final class LichessPuzzleImporter {
     private static final Comparator<Candidate> WORST_FIRST = BEST_FIRST.reversed();
 
     private final Clock clock;
-    private final ZstdLocator zstdLocator;
 
     @Autowired
-    LichessPuzzleImporter(ZstdLocator zstdLocator) {
-        this(Clock.systemUTC(), zstdLocator);
+    LichessPuzzleImporter() {
+        this(Clock.systemUTC());
     }
 
-    LichessPuzzleImporter(Clock clock, ZstdLocator zstdLocator) {
+    LichessPuzzleImporter(Clock clock) {
         this.clock = clock;
-        this.zstdLocator = zstdLocator;
     }
 
     PuzzleImportBatch read(PuzzleLibrary.ImportRequest request, Map<String, String> visibleThemes) {
@@ -197,9 +194,7 @@ final class LichessPuzzleImporter {
             if (file.getFileName().toString().endsWith(".csv")) {
                 return Files.newInputStream(file);
             }
-            Path zstd = zstdLocator.locate().orElseThrow(
-                    () -> new IllegalArgumentException("The zstd prerequisite is not installed"));
-            return ZstdInput.open(zstd, file);
+            return ZstdInput.open(file);
         } catch (IOException exception) {
             throw new IllegalArgumentException("Puzzle snapshot could not be opened", exception);
         }

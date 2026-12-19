@@ -171,7 +171,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.warning,
 .warningText,
 .errorText,
 .successText {
@@ -183,38 +182,12 @@
   background: var(--color-surface-subtle);
 }
 
-.warning p {
-  margin: 0;
-}
-
 .errorText {
   border-left-color: var(--color-error);
 }
 
 .successText {
   border-left-color: var(--color-success);
-}
-
-.command {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-2) !important;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-}
-
-.command span {
-  color: var(--color-text-muted);
-  font-family: var(--font-technical);
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-}
-
-.command code {
-  font-family: var(--font-technical);
 }
 
 .tableWrap {

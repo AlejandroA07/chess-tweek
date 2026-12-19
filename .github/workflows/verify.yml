@@ -76,10 +76,6 @@ jobs:
           distribution: temurin
           java-version-file: .java-version
 
-      - name: Install zstd (Puzzle corpus tests)
-        if: steps.scope.outputs.docs_only != 'true'
-        run: brew install zstd
-
       - name: Verify
         if: steps.scope.outputs.docs_only != 'true'
         run: node scripts/verify.mjs --full

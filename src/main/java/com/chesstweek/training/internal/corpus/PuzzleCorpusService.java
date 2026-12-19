@@ -38,7 +38,6 @@ import com.chesstweek.training.PuzzleCorpus;
 import com.chesstweek.training.internal.library.BoundedLineReader;
 import com.chesstweek.training.internal.library.LichessPuzzleRecords;
 import com.chesstweek.training.internal.library.process.ZstdInput;
-import com.chesstweek.training.internal.library.process.ZstdLocator;
 import com.chesstweek.training.internal.persistence.JdbcPuzzleCorpusStore;
 import com.chesstweek.training.internal.persistence.JdbcPuzzleCorpusStore.ImportRow;
 
@@ -63,7 +62,6 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     private final JdbcPuzzleCorpusStore store;
     private final LichessCorpusSource source;
-    private final ZstdLocator zstdLocator;
     private final Path directory;
     private final long requiredFreeBytes;
     private final long minimumFreeBytes;
@@ -80,21 +78,19 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     PuzzleCorpusService(
             JdbcPuzzleCorpusStore store,
             LichessCorpusSource source,
-            ZstdLocator zstdLocator,
             @Value("${chess-tweek.puzzle-corpus.directory:var/puzzle-corpus}") String directory,
             @Value("${chess-tweek.puzzle-corpus.required-free-bytes:6442450944}") long requiredFreeBytes,
             @Value("${chess-tweek.puzzle-corpus.minimum-free-bytes:1073741824}") long minimumFreeBytes,
             @Value("${chess-tweek.puzzle-corpus.maximum-rejected-records:1000}") long maximumRejectedRecords,
             @Value("${chess-tweek.puzzle-corpus.chunk-records:5000}") int chunkRecords,
             @Value("${chess-tweek.puzzle-corpus.download-stall-seconds:60}") int stallSeconds) {
-        this(store, source, zstdLocator, Path.of(directory), requiredFreeBytes, minimumFreeBytes,
+        this(store, source, Path.of(directory), requiredFreeBytes, minimumFreeBytes,
                 maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC());
     }
 
     PuzzleCorpusService(
             JdbcPuzzleCorpusStore store,
             LichessCorpusSource source,
-            ZstdLocator zstdLocator,
             Path directory,
             long requiredFreeBytes,
             long minimumFreeBytes,
@@ -109,7 +105,6 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         }
         this.store = store;
         this.source = source;
-        this.zstdLocator = zstdLocator;
         this.directory = directory.toAbsolutePath().normalize();
         this.requiredFreeBytes = requiredFreeBytes;
         this.minimumFreeBytes = minimumFreeBytes;
@@ -137,7 +132,6 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         Optional<ImportRow> verified = store.latestVerified();
         Active running = active;
         return new Status(
-                zstdLocator.locate().isPresent(),
                 new Storage(store.databaseBytes(), usableBytes(), requiredFreeBytes),
                 verified.map(PuzzleCorpusService::stored).orElse(null),
                 checkView(lastCheck.get(), verified),
@@ -171,10 +165,6 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         if (active != null || shuttingDown) {
             return StartResult.ALREADY_RUNNING;
         }
-        Optional<Path> zstd = zstdLocator.locate();
-        if (zstd.isEmpty()) {
-            return StartResult.ZSTD_MISSING;
-        }
         Optional<ImportRow> unfinished = store.unfinished();
         if (unfinished.isPresent()) {
             ImportRow row = unfinished.get();
@@ -186,7 +176,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 return StartResult.INSUFFICIENT_DISK;
             }
             store.transition(row.id(), resumePhase(row), null, now());
-            launch(row.id(), zstd.get());
+            launch(row.id());
             return StartResult.RESUMED;
         }
         Checked checked = lastCheck.get();
@@ -200,7 +190,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         ImportRow row = store.create(new JdbcPuzzleCorpusStore.NewImport(
                 remote.url(), remote.etag(), remote.lastModified().toEpochMilli(),
                 remote.snapshotDate(), remote.bytes(), IMPORTER_VERSION, now()));
-        launch(row.id(), zstd.get());
+        launch(row.id());
         return StartResult.STARTED;
     }
 
@@ -234,22 +224,22 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     // Worker --------------------------------------------------------------------------------
 
-    private void launch(long importId, Path zstd) {
+    private void launch(long importId) {
         Active running = new Active(importId);
         active = running;
-        worker.execute(() -> run(running, zstd));
+        worker.execute(() -> run(running));
     }
 
-    private void run(Active running, Path zstd) {
+    private void run(Active running) {
         long id = running.importId;
         try {
             ImportRow row = store.get(id).orElseThrow();
             if ("downloading".equals(row.state())) {
-                download(running, row, zstd);
+                download(running, row);
                 row = store.get(id).orElseThrow();
             }
             if ("importing".equals(row.state())) {
-                importRecords(running, row, zstd);
+                importRecords(running, row);
                 store.transition(id, "finalizing", null, now());
                 row = store.get(id).orElseThrow();
             }
@@ -273,7 +263,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         }
     }
 
-    private void download(Active running, ImportRow row, Path zstd) throws Stop {
+    private void download(Active running, ImportRow row) throws Stop {
         long started = System.nanoTime();
         Path part = partFile(row.id());
         Path complete = sourceFile(row.id());
@@ -295,7 +285,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             }
         }
         try {
-            if (!ZstdInput.test(zstd, complete)) {
+            if (!ZstdInput.test(complete)) {
                 throw new Stop("source_corrupt", true);
             }
         } catch (IOException exception) {
@@ -383,7 +373,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         }
     }
 
-    private void importRecords(Active running, ImportRow row, Path zstd) throws Stop {
+    private void importRecords(Active running, ImportRow row) throws Stop {
         long started = System.nanoTime();
         Path complete = sourceFile(row.id());
         if (existingBytes(complete) != row.sourceBytes()) {
@@ -399,7 +389,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         List<String> pending = new ArrayList<>(chunkRecords);
         long pendingStart = processed;
         try (InputStream input = new BufferedInputStream(
-                ZstdInput.open(zstd, complete, running.consumed), 1 << 20)) {
+                ZstdInput.open(complete, running.consumed), 1 << 20)) {
             BoundedLineReader lines = new BoundedLineReader(
                     input, MAX_DECOMPRESSED_BYTES, LichessPuzzleRecords.MAX_RECORD_BYTES);
             if (!LichessPuzzleRecords.HEADER.equals(lines.next())) {

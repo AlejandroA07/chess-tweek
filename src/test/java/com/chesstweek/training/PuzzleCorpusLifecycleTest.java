@@ -1,9 +1,11 @@
 package com.chesstweek.training;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.github.luben.zstd.ZstdOutputStream;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -58,7 +61,6 @@ class PuzzleCorpusLifecycleTest {
                     + "Caro-Kann_Defense Caro-Kann_Defense_Advance_Variation,";
     private static final String LEONARDIS = "Kings_Pawn_Game_Leonardis_Variation";
     private static final String OPENINGS = "Kings_Pawn_Game " + LEONARDIS;
-    private static final String ZSTD = "/opt/homebrew/bin/zstd";
 
     @TempDir
     Path directory;
@@ -368,21 +370,13 @@ class PuzzleCorpusLifecycleTest {
     }
 
     @Test
-    void refusesToStartWithoutDiskSpaceOrZstdAndNeverDownloads() throws Exception {
+    void refusesToStartWithoutDiskSpaceAndNeverDownloads() throws Exception {
         lichess.publish(snapshot(record("S0001", 1500, "fork", "")), "\"d1\"", "2026-11-01T07:57:40Z");
         try (var application = start(database(),
                 List.of("--chess-tweek.puzzle-corpus.required-free-bytes=" + Long.MAX_VALUE / 4))) {
             PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
             corpus.checkForUpdate();
             assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.INSUFFICIENT_DISK);
-            assertThat(corpus.status().latestImport()).isNull();
-        }
-        try (var application = start(database(),
-                List.of("--chess-tweek.puzzle-corpus.zstd-path=" + directory.resolve("missing/zstd")))) {
-            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
-            assertThat(corpus.status().zstdAvailable()).isFalse();
-            corpus.checkForUpdate();
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.ZSTD_MISSING);
             assertThat(corpus.status().latestImport()).isNull();
         }
         assertThat(lichess.gets).hasValue(0);
@@ -509,16 +503,15 @@ class PuzzleCorpusLifecycleTest {
                 .formatted(id, FEN, MOVES, rating, themes, id, openings);
     }
 
-    private byte[] snapshot(String... records) throws IOException, InterruptedException {
-        Path csv = Files.createTempFile(directory, "snapshot", ".csv");
-        Files.writeString(csv, HEADER + "\n" + String.join("\n", records) + "\n");
-        Process process = new ProcessBuilder(ZSTD, "-q", "-c", "--", csv.toString())
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        byte[] compressed = process.getInputStream().readAllBytes();
-        assertThat(process.waitFor()).isZero();
-        Files.delete(csv);
-        return compressed;
+    /** Compressed as the zstd program does by default: one frame with a content checksum. */
+    private static byte[] snapshot(String... records) throws IOException {
+        var compressed = new ByteArrayOutputStream();
+        try (var output = new ZstdOutputStream(compressed)) {
+            output.setChecksum(true);
+            output.write((HEADER + "\n" + String.join("\n", records) + "\n")
+                    .getBytes(StandardCharsets.UTF_8));
+        }
+        return compressed.toByteArray();
     }
 
     /** A loopback stand-in for the official file: HEAD metadata, GET, and byte ranges. */

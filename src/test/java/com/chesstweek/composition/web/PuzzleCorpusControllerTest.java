@@ -35,7 +35,7 @@ class PuzzleCorpusControllerTest {
                 .perform(get("/api/admin/puzzle-corpus").cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.zstdAvailable").value(true))
+                .andExpect(jsonPath("$.zstdAvailable").doesNotExist())
                 .andExpect(jsonPath("$.stored.snapshotDate").value("2026-11-01"))
                 .andExpect(jsonPath("$.stored.recordCount").value(6_193_530))
                 .andExpect(jsonPath("$.lastCheck.updateAvailable").value(false))
@@ -78,7 +78,6 @@ class PuzzleCorpusControllerTest {
         for (var expected : List.of(
                 new Object[] {PuzzleCorpus.StartResult.ALREADY_RUNNING, "import_running"},
                 new Object[] {PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE, "no_update_available"},
-                new Object[] {PuzzleCorpus.StartResult.ZSTD_MISSING, "zstd_missing"},
                 new Object[] {PuzzleCorpus.StartResult.INSUFFICIENT_DISK, "insufficient_disk"})) {
             corpus.startResult = (PuzzleCorpus.StartResult) expected[0];
             mockMvc.perform(post("/api/admin/puzzle-corpus/imports")
@@ -171,7 +170,6 @@ class PuzzleCorpusControllerTest {
             statusReads.incrementAndGet();
             Instant at = Instant.parse("2026-11-19T10:00:00Z");
             return new Status(
-                    true,
                     new Storage(3_000_000_000L, 60_000_000_000L, 6_442_450_944L),
                     new StoredSnapshot(1, LocalDate.parse("2026-11-01"),
                             "https://database.lichess.org/lichess_db_puzzle.csv.zst",

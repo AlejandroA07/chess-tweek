@@ -22,7 +22,6 @@ const checksum = 'a'.repeat(64)
 
 function status(overrides: Partial<CorpusStatus> = {}): CorpusStatus {
   return {
-    zstdAvailable: true,
     storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
     stored: null,
     lastCheck: null,
@@ -107,14 +106,13 @@ describe('AdminPuzzleCorpus', () => {
     expect(screen.getByRole('button', { name: 'Resume import' })).toBeEnabled()
   })
 
-  it('explains a missing zstd prerequisite and disables importing', async () => {
-    stubFetch(ok(status({ zstdAvailable: false, lastCheck: availableCheck })))
+  it('needs no zstd program: a checked update can be imported right away', async () => {
+    stubFetch(ok(status({ lastCheck: availableCheck })))
 
     render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByText('brew install zstd')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download and import' })).toBeDisabled()
-    expect(screen.getByText('Install zstd before importing.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Download and import' })).toBeEnabled()
+    expect(screen.queryByText(/zstd/)).not.toBeInTheDocument()
   })
 
   it('shows the stored snapshot provenance and the records that were not imported', async () => {

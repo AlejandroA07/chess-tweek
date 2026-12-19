@@ -23,7 +23,6 @@ public interface PuzzleCorpus {
     boolean cancelImport();
 
     record Status(
-            boolean zstdAvailable,
             Storage storage,
             StoredSnapshot stored,
             UpdateCheck lastCheck,
@@ -96,7 +95,6 @@ public interface PuzzleCorpus {
         RESUMED,
         ALREADY_RUNNING,
         NO_UPDATE_AVAILABLE,
-        ZSTD_MISSING,
         INSUFFICIENT_DISK
     }
 }

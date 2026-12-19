@@ -87,7 +87,6 @@ function stub(answers: Answers) {
 
 function corpus(stored: { snapshotDate: string } | null, running: { phase: string } | null = null) {
   return {
-    zstdAvailable: true,
     storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
     stored: stored === null ? null : {
       snapshotDate: stored.snapshotDate,

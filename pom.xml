@@ -21,6 +21,7 @@
     <archunit.version>1.5.1</archunit.version>
     <chessgame.version>2.3</chessgame.version>
     <java.version>25</java.version>
+    <zstd-jni.version>1.6.0-2</zstd-jni.version>
   </properties>
 
   <dependencies>
@@ -44,6 +45,13 @@
       <groupId>io.github.wolfraam</groupId>
       <artifactId>chessgame</artifactId>
       <version>${chessgame.version}</version>
+    </dependency>
+    <!-- Reads the Lichess Puzzle snapshot without the zstd program (platform upgrade Part 3.3,
+         owner decision 5). -->
+    <dependency>
+      <groupId>com.github.luben</groupId>
+      <artifactId>zstd-jni</artifactId>
+      <version>${zstd-jni.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

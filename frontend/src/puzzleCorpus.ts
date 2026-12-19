@@ -55,7 +55,6 @@ export type CorpusIssue = {
 }
 
 export type CorpusStatus = {
-  zstdAvailable: boolean
   storage: CorpusStorage
   stored: StoredSnapshot | null
   lastCheck: UpdateCheck | null
@@ -69,7 +68,6 @@ export type CorpusFailure =
   | 'update_check_failed'
   | 'import_running'
   | 'no_update_available'
-  | 'zstd_missing'
   | 'insufficient_disk'
   | 'no_active_import'
   | 'puzzle_corpus_unavailable'
@@ -80,7 +78,6 @@ const FAILURES: readonly CorpusFailure[] = [
   'update_check_failed',
   'import_running',
   'no_update_available',
-  'zstd_missing',
   'insufficient_disk',
   'no_active_import',
 ]
@@ -190,12 +187,11 @@ function sourceUrl(value: unknown) {
 
 export function parseCorpusStatus(value: unknown): CorpusStatus {
   const record = object(value)
-  if (typeof record.zstdAvailable !== 'boolean' || !Array.isArray(record.issues) || record.issues.length > 50) {
+  if (!Array.isArray(record.issues) || record.issues.length > 50) {
     invalid()
   }
   const storage = object(record.storage)
   return {
-    zstdAvailable: record.zstdAvailable,
     storage: {
       databaseBytes: count(storage, 'databaseBytes'),
       usableBytes: count(storage, 'usableBytes'),

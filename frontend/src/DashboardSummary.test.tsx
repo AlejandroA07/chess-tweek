@@ -152,7 +152,6 @@ function ratingContext(rapid: Array<{ playedAt: string; rating: number }>) {
 
 function corpus(recordCount: number | null) {
   return {
-    zstdAvailable: true,
     storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
     stored: recordCount === null ? null : {
       snapshotDate: '2026-11-01',

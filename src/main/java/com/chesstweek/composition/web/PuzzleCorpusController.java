@@ -91,7 +91,6 @@ public final class PuzzleCorpusController {
             case STARTED, RESUMED -> current();
             case ALREADY_RUNNING -> error(HttpStatus.CONFLICT, "import_running");
             case NO_UPDATE_AVAILABLE -> error(HttpStatus.CONFLICT, "no_update_available");
-            case ZSTD_MISSING -> error(HttpStatus.CONFLICT, "zstd_missing");
             case INSUFFICIENT_DISK -> error(HttpStatus.CONFLICT, "insufficient_disk");
         };
     }
@@ -133,7 +132,6 @@ public final class PuzzleCorpusController {
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
         PuzzleCorpus.ImportProgress progress = status.latestImport();
         return new CorpusResponse(
-                status.zstdAvailable(),
                 new StorageResponse(
                         status.storage().databaseBytes(),
                         status.storage().usableBytes(),
@@ -207,7 +205,6 @@ public final class PuzzleCorpusController {
     }
 
     public record CorpusResponse(
-            boolean zstdAvailable,
             StorageResponse storage,
             StoredResponse stored,
             CheckResponse lastCheck,

@@ -53,6 +53,9 @@ public interface OpeningsPuzzles {
     /** Both openings, their variations, and each package's size and progress. */
     Overview overview(String accountId);
 
+    /** Whether the index is being rebuilt after startup, so its sizes are not yet the current ones. */
+    boolean preparing();
+
     /** One variation with its starting line, or empty when the catalogue has no such variation. */
     Optional<VariationDetail> variation(String accountId, String key);
 

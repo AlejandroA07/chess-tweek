@@ -80,7 +80,7 @@ class DatabaseFoundationTest {
             assertThat(jdbc.queryForObject("PRAGMA foreign_keys", Integer.class)).isEqualTo(1);
             assertThat(jdbc.queryForObject("PRAGMA journal_mode", String.class)).isEqualTo("wal");
             assertThat(jdbc.queryForObject("PRAGMA synchronous", Integer.class)).isEqualTo(1);
-            assertThat(jdbc.queryForObject("PRAGMA busy_timeout", Integer.class)).isEqualTo(5_000);
+            assertThat(jdbc.queryForObject("PRAGMA busy_timeout", Integer.class)).isEqualTo(15_000);
         }
     }
 

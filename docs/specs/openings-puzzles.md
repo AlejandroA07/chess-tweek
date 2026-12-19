@@ -91,7 +91,7 @@ A small allowlist in code (`OpeningsPuzzleCatalog`), not a database table:
 
 ### Storage (one migration)
 
-- `training_openings_puzzle_member (variation_key, phase, sort_rating, puzzle_id)`: derived index, rebuilt after every Puzzle import and when the range or catalogue changes (a rules version, like the Puzzle Loop collection).
+- `training_openings_puzzle_member (variation_key, phase, sort_rating, puzzle_id)`: derived index, rebuilt after every Puzzle import and when the range or catalogue changes (a rules version, like the Puzzle Loop collection). A startup rebuild of a downloaded library runs in the background while the pages say the puzzles are being prepared (`platform-upgrade.md`, Phase 4, Startup).
 - `training_openings_puzzle_count (variation_key, phase, puzzle_count)`.
 - `training_openings_puzzle_progress (account_id, variation_key, phase, puzzle_id, first_result, finished_at_ms)`. As built in Part 1, this is `training_openings_puzzle_attempt` (migration V40), linking each attempt started from a package; the first result is read from the earliest completed linked attempt.
 - Selection joins `training_puzzle_current`, so a Puzzle removed by a later import is never served.

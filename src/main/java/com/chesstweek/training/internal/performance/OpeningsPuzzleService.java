@@ -38,18 +38,22 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
 
     private final JdbcOpeningsPuzzleStore store;
     private final PuzzleTrainingService training;
+    private final OpeningsPuzzleIndexRefresh refresh;
     /** The shortest line whose whole name gives a tag, and the shortest whose name before a comma does. */
     private final Map<String, OpeningTable.Line> exactLines = new HashMap<>();
     private final Map<String, OpeningTable.Line> prefixLines = new HashMap<>();
 
     @Autowired
-    public OpeningsPuzzleService(JdbcOpeningsPuzzleStore store, PuzzleTrainingService training) {
-        this(store, training, OpeningTable.bundled());
+    OpeningsPuzzleService(
+            JdbcOpeningsPuzzleStore store, PuzzleTrainingService training, OpeningsPuzzleIndexRefresh refresh) {
+        this(store, training, refresh, OpeningTable.bundled());
     }
 
-    OpeningsPuzzleService(JdbcOpeningsPuzzleStore store, PuzzleTrainingService training, OpeningTable openings) {
+    OpeningsPuzzleService(JdbcOpeningsPuzzleStore store, PuzzleTrainingService training,
+            OpeningsPuzzleIndexRefresh refresh, OpeningTable openings) {
         this.store = store;
         this.training = training;
+        this.refresh = refresh;
         for (OpeningTable.Line line : openings.lines()) {
             String name = line.opening().name();
             shortest(exactLines, VariationPuzzles.tagKey(name), line);
@@ -71,6 +75,11 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
             openings.add(new OpeningEntry(opening, variations));
         }
         return new Overview(LOW_RATING, HIGH_RATING, openings);
+    }
+
+    @Override
+    public boolean preparing() {
+        return refresh.preparing();
     }
 
     @Override

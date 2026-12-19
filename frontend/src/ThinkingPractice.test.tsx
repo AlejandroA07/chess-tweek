@@ -58,7 +58,7 @@ describe('ThinkingPractice', () => {
       }
       if (url === '/api/training/openings-puzzles') {
         return response({
-          low: 1600, high: 2000, openings: [
+          preparing: false, low: 1600, high: 2000, openings: [
             { key: 'london', name: 'London System', side: 'white', percentDone: 12, variations: [] },
             {
               key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black', percentDone: 3, variations: [{

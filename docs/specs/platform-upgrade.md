@@ -196,6 +196,8 @@ Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-pla
 - **Backend:** add missing indexes found by the slow-query log, cache read-mostly shared data (Puzzle categories, opening catalogue) in memory, paginate every list that can grow, stream large exports, and use Java virtual threads for outbound Lichess and Chess.com calls.
 - **Startup:** move index rebuilds that run at boot (for example the Openings Puzzles index, about 3–6 s) to a background task with a "preparing" state. The baseline found that this rebuild runs only after a Puzzle import or a change to its rules; a normal start takes about 2 s.
 
+  *As built (owner decisions 25 and 26).* When the Openings Puzzles index needs building at startup, a library of more than 10,000 Puzzles is built in the background once the app is ready, so the server opens at once; the built-in library still builds before the server starts, in milliseconds. Until it is built, the Openings Puzzles overview and variation pages and the two dashboards' Openings card say it is being prepared, offer no package to start, and the pages ask again every 2 seconds. The build and every Puzzle import take turns through one lock, so neither waits on the other inside the database. SQLite now waits 15 seconds instead of 5 for a busy database. The Fork families stay filled before the server starts, as Stage 9B decided, because a training action must never race their rebuild. The Own Puzzle tactic labels already refresh after the server opens and keep doing so.
+
 ### Phase 5 — Code quality and structure (interleaved with the phases above, one area per PR)
 
 - **5.1 Finish the module moves** (`openings`, `puzzles`, `games`), one PR each, until the ArchUnit baseline is empty, and reorganise the frontend into `features/` folders alongside each backend move.
@@ -243,6 +245,8 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 22 | Missing pieces and their status | One line in place of a feature whose piece is missing, "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link; one status panel at the top of Settings for Lichess, Chess.com, Stockfish, and the Puzzle library (Part 2.5). | 2026-12-17 |
 | 23 | Where Stockfish is looked for | The configuration file's Stockfish path if set, else the first `stockfish` on the system PATH, else Homebrew's places on Apple silicon and Intel Macs (Part 3.2). | 2026-12-19 |
 | 24 | No file chosen in Settings | Dropped after it was built. Checking a chosen file means running it, so the field would let the app's page start any program, and the PATH search already finds Stockfish wherever a terminal can. A copy no terminal can find is named in the configuration file instead. Settings keeps showing where Stockfish was found and whether it answered (Part 3.2). | 2026-12-19 |
+| 25 | The Openings Puzzles index at startup | Built in the background for a downloaded library, with a "preparing" state on its pages and the dashboards' card, in turn with imports through one lock. The Fork families stay before the server starts, so no training action races their rebuild (Phase 4, Startup). | 2026-12-20 |
+| 26 | How long a write waits for a busy database | 15 seconds instead of 5, longer than an index build, so a click during one waits instead of failing (Phase 4, Startup). | 2026-12-20 |
 
 ## Architecture decisions this plan changes
 

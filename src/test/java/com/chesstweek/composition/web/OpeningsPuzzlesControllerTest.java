@@ -40,11 +40,13 @@ class OpeningsPuzzlesControllerTest {
     private OpeningsPuzzles.Next next = new OpeningsPuzzles.Next(OpeningsPuzzles.NextOutcome.STARTED,
             new PuzzleTraining.Attempt(7, 11, "L0001", FEN, "g3f3", 1750, 2, 30_000, null),
             11, new PackageEntry(Phase.OPENING, 40, 10, 5));
+    private boolean preparing;
 
     @Test
     void listsBothOpeningsWithPercentages() throws Exception {
         mvc(connected()).perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preparing").value(false))
                 .andExpect(jsonPath("$.low").value(1600))
                 .andExpect(jsonPath("$.high").value(2000))
                 .andExpect(jsonPath("$.openings[0].key").value("caro-kann"))
@@ -63,9 +65,22 @@ class OpeningsPuzzlesControllerTest {
     }
 
     @Test
+    void saysWhenTheIndexIsBeingBuiltAfterStartup() throws Exception {
+        preparing = true;
+        MockMvc mockMvc = mvc(connected());
+        mockMvc.perform(get(BASE).cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preparing").value(true));
+        mockMvc.perform(get(BASE + "/variations/" + ADVANCE).cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preparing").value(true));
+    }
+
+    @Test
     void returnsAVariationWithItsStartingPosition() throws Exception {
         mvc(connected()).perform(get(BASE + "/variations/" + ADVANCE).cookie(SESSION))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preparing").value(false))
                 .andExpect(jsonPath("$.opening.side").value("black"))
                 .andExpect(jsonPath("$.variation.name").value("Caro-Kann Defense: Advance Variation"))
                 .andExpect(jsonPath("$.startingLine[0].uci").value("e2e4"))
@@ -158,6 +173,11 @@ class OpeningsPuzzlesControllerTest {
                 calls.add("overview " + accountId);
                 return new Overview(LOW_RATING, HIGH_RATING, List.of(
                         new OpeningEntry(Opening.CARO_KANN, List.of(VARIATION))));
+            }
+
+            @Override
+            public boolean preparing() {
+                return preparing;
             }
 
             @Override

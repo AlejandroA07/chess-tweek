@@ -215,6 +215,8 @@ export function InteractiveChessBoard({
   const [userArrows, setUserArrows] = useState<string[]>([])
   const [annotationMode, setAnnotationMode] = useState(false)
   const [annotationMessage, setAnnotationMessage] = useState<string | null>(null)
+  // A pawn move to the last rank, as from and to squares, waiting for the owner to choose a piece.
+  const [promotionMove, setPromotionMove] = useState<string | null>(null)
 
   // Reset during render, and only when the inputs change: a reset in an effect would run after
   // the board is shown and could discard a selection the owner made in the meantime.
@@ -229,6 +231,7 @@ export function InteractiveChessBoard({
     setUserArrows([])
     setAnnotationMode(false)
     setAnnotationMessage(null)
+    setPromotionMove(null)
   }
 
   const step = history[historyIndex]
@@ -303,10 +306,30 @@ export function InteractiveChessBoard({
       setSelected(square)
       return
     }
-    const source = pieceForSquare(placement, selected)
-    const promotion = source?.kind === 'p' && (square.endsWith('1') || square.endsWith('8')) ? 'q' : ''
     setSelected(null)
-    void submit(`${selected}${square}${promotion}`)
+    requestMove(selected, square)
+  }
+
+  // A pawn reaching the last rank waits for the owner's choice of piece, so an under-promotion
+  // such as a knight fork can be played; any other move is submitted at once.
+  const requestMove = (from: string, to: string) => {
+    const source = pieceForSquare(placement, from)
+    if (source?.kind !== 'p' || (!to.endsWith('1') && !to.endsWith('8'))) {
+      void submit(`${from}${to}`)
+      return
+    }
+    if (!isLegalMove(step, `${from}${to}q`)) {
+      setAnnotationMessage('That move is not legal in this position')
+      return
+    }
+    setAnnotationMessage(null)
+    setPromotionMove(`${from}${to}`)
+  }
+
+  const promote = (piece: string) => {
+    if (promotionMove === null) return
+    setPromotionMove(null)
+    void submit(`${promotionMove}${piece}`)
   }
 
   const drop = (event: DragEvent, square: string) => {
@@ -315,11 +338,9 @@ export function InteractiveChessBoard({
       setDragged(null)
       return
     }
-    const source = pieceForSquare(placement, dragged)
-    const promotion = source?.kind === 'p' && (square.endsWith('1') || square.endsWith('8')) ? 'q' : ''
     setDragged(null)
     setSelected(null)
-    void submit(`${dragged}${square}${promotion}`)
+    requestMove(dragged, square)
   }
 
   const startArrow = (event: ReactMouseEvent, square: string) => {
@@ -339,6 +360,7 @@ export function InteractiveChessBoard({
 
   const toggleAnnotationMode = () => {
     setAnnotationMode((active) => !active)
+    setPromotionMove(null)
     setSelected(null)
     setArrowStart(null)
     setAnnotationMessage(null)
@@ -354,6 +376,7 @@ export function InteractiveChessBoard({
     setUserArrows([])
     setAnnotationMode(false)
     setAnnotationMessage(null)
+    setPromotionMove(null)
     return true
   }
 
@@ -373,6 +396,14 @@ export function InteractiveChessBoard({
 
   // The arrow keys, Home, and End step through the moves while the board has focus.
   const stepByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (promotionMove !== null) {
+      // While the piece choice is open, Escape cancels it and the step keys do nothing.
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setPromotionMove(null)
+      }
+      return
+    }
     const kind = boardStepForKey(event.key)
     if (kind === null || event.altKey || event.ctrlKey || event.metaKey) return
     event.preventDefault()
@@ -455,6 +486,14 @@ export function InteractiveChessBoard({
         {userArrows.length === 0 && arrow !== null && historyIndex === 0 && (
           <ArrowOverlay moves={[arrow]} orientation={orientation} />
         )}
+        {promotionMove !== null && (
+          <PromotionChoice
+            side={side}
+            disabled={disabled}
+            onChoose={promote}
+            onCancel={() => setPromotionMove(null)}
+          />
+        )}
       </div>
       <div className={styles.annotationControls}>
         <BoardSteps navigation={steps} />
@@ -475,6 +514,51 @@ export function InteractiveChessBoard({
             : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}
         </span>
       </div>
+    </div>
+  )
+}
+
+const PROMOTION_PIECES = [
+  { kind: 'q', name: 'Queen' },
+  { kind: 'n', name: 'Knight' },
+  { kind: 'r', name: 'Rook' },
+  { kind: 'b', name: 'Bishop' },
+] as const
+
+/** The four pieces a pawn can become, over the board; the queen button takes focus first. */
+function PromotionChoice({
+  side,
+  disabled,
+  onChoose,
+  onCancel,
+}: {
+  side: Side
+  disabled: boolean
+  onChoose: (piece: string) => void
+  onCancel: () => void
+}) {
+  return (
+    <div className={styles.promotion} role="group" aria-label="Promote the pawn to">
+      <div className={styles.promotionPieces}>
+        {PROMOTION_PIECES.map(({ kind, name }, index) => (
+          <button
+            key={kind}
+            type="button"
+            className={styles.promotionPiece}
+            aria-label={name}
+            disabled={disabled}
+            autoFocus={index === 0}
+            onClick={() => onChoose(kind)}
+          >
+            <span className={styles.piece} data-color={side} aria-hidden="true">
+              {GLYPHS[kind]}{'︎'}
+            </span>
+          </button>
+        ))}
+      </div>
+      <button type="button" className={styles.annotationToggle} onClick={onCancel}>
+        Cancel
+      </button>
     </div>
   )
 }

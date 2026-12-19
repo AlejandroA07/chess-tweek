@@ -134,6 +134,57 @@
   fill: var(--color-board-arrow);
 }
 
+/* The choice of piece for a promoting pawn covers the board until a piece or Cancel is chosen. */
+.promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  background: rgb(41 24 10 / 45%);
+}
+
+.promotionPieces {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 4.5rem));
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.promotionPiece {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-board-light);
+  container-type: size;
+  cursor: pointer;
+}
+
+.promotionPiece:hover:not(:disabled) {
+  background: var(--color-surface-warm);
+}
+
+.promotionPiece:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.promotionPiece:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .annotationControls {
   display: flex;
   flex-wrap: wrap;

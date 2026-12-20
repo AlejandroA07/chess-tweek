@@ -7,9 +7,10 @@ import { loadOverview } from './ownPuzzleApi'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import { HIDDEN_THEMES } from './puzzleThemes'
 import { formatCount, type LoadState } from './puzzleViews'
-import { completedText, countText } from '../../app/dashboardText'
+import { countText } from '../../shared/ui/countText'
+import { completedText } from './dashboardText'
 
-export { completedText } from '../../app/dashboardText'
+export { completedText } from './dashboardText'
 import { ACTIVE_LISTS, loadLadderPatterns, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
 import type { ConnectionState } from '../practice/thinkingPracticeParts'
 

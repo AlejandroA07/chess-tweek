@@ -52,7 +52,7 @@ import {
   type PlaythroughNode,
   type PlaythroughTree,
 } from '../openings/playthroughTree'
-import { ReasoningQuestions } from './ReasoningQuestions'
+import { ReasoningQuestions } from '../puzzles/ReasoningQuestions'
 import { numberedLabel } from '../openings/studyText'
 import styles from './ThinkingGuide.module.css'
 import {

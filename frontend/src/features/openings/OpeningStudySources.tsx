@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import studyStyles from './OpeningStudy.module.css'
@@ -184,27 +185,27 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
   const openings = [...new Set(sources?.starters.map((starter) => starter.opening) ?? [])]
 
   // The page title names it; the panel takes focus after a batch or a removal.
-  return <section className={styles.panel} aria-label="Studies" ref={panelRef} tabIndex={-1}>
+  return <section className={panelStyles.panel} aria-label="Studies" ref={panelRef} tabIndex={-1}>
     {loadFailed && <p role="alert">The studies could not be loaded. Reload the page to try again.</p>}
     {sources === null && !loadFailed && <p role="status">Loading studies…</p>}
     {busy?.kind === 'adding' && <p role="status">Downloading {busy.label} from Lichess…</p>}
     {busy?.kind === 'waiting' && <>
       {/* Announced once; the countdown below changes every second and is not read out. */}
       <p role="status">Lichess asked for a pause. Continuing with {busy.label} in about {busy.total} seconds.</p>
-      <p className={styles.muted} aria-hidden="true">{busy.seconds} {busy.seconds === 1 ? 'second' : 'seconds'} left</p>
+      <p className={panelStyles.muted} aria-hidden="true">{busy.seconds} {busy.seconds === 1 ? 'second' : 'seconds'} left</p>
     </>}
     {(busy?.kind === 'adding' || busy?.kind === 'waiting') &&
       <button type="button" className={studyStyles.gameButton} onClick={() => { stopped.current = true }}>Stop adding</button>}
-    {message !== null && <p role={message.alert ? 'alert' : 'status'} className={message.alert ? styles.notice : styles.muted}>{message.text}</p>}
+    {message !== null && <p role={message.alert ? 'alert' : 'status'} className={message.alert ? panelStyles.notice : panelStyles.muted}>{message.text}</p>}
     {sources !== null && <>
       <h3>Starter studies</h3>
-      <p className={styles.muted}>Chosen for the London System and the Caro-Kann Defense.</p>
+      <p className={panelStyles.muted}>Chosen for the London System and the Caro-Kann Defense.</p>
       {openings.map((opening) => <div key={opening}>
         <h4 className={studyStyles.subheading}>{opening}</h4>
         <ul className={styles.gameList}>
           {sources.starters.filter((starter) => starter.opening === opening).map((starter) => <li key={starter.id} className={studyStyles.gameRow}>
             <a href={starter.url} target="_blank" rel="noreferrer">{starter.name}</a>
-            <span className={styles.muted}>by {starter.author}</span>
+            <span className={panelStyles.muted}>by {starter.author}</span>
             {starter.added
               ? <span className={styles.sourceLabel}>Saved</span>
               : <button type="button" className={studyStyles.gameButton} disabled={busy !== null}
@@ -228,11 +229,11 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
 
       <h3>Your studies</h3>
       {sources.studies.length === 0
-        ? <p className={styles.muted}>No studies yet. Add a starter study or paste a link.</p>
+        ? <p className={panelStyles.muted}>No studies yet. Add a starter study or paste a link.</p>
         : <ul className={styles.gameList}>
           {sources.studies.map((study) => <li key={study.id} className={studyStyles.gameRow}>
             <a href={study.url} target="_blank" rel="noreferrer">{study.name}</a>
-            <span className={styles.muted}>{study.author === null ? '' : `by ${study.author} · `}{study.chapters} {study.chapters === 1 ? 'chapter' : 'chapters'} · saved {new Date(study.fetchedAt).toLocaleDateString()}</span>
+            <span className={panelStyles.muted}>{study.author === null ? '' : `by ${study.author} · `}{study.chapters} {study.chapters === 1 ? 'chapter' : 'chapters'} · saved {new Date(study.fetchedAt).toLocaleDateString()}</span>
             {confirming === study.id
               ? <span className={styles.confirm} role="group" aria-label={`Remove ${study.name}`}>
                 <span>Remove this study from Chess Tweek? You can add it again later.</span>
@@ -247,7 +248,7 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
               </span>}
           </li>)}
         </ul>}
-      <p className={styles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
+      <p className={panelStyles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
     </>}
   </section>
 }
@@ -268,22 +269,22 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
   const failure = useReadFailure(matches, studyFailure, onSessionFailure, ignoreFailure)
   const state: Load<StudyMatch[]> = failureView(matches, failure)
 
-  return <section className={styles.panel} aria-labelledby="study-sources-title">
+  return <section className={panelStyles.panel} aria-labelledby="study-sources-title">
     <h2 id="study-sources-title">Studies at this position</h2>
-    {fen === null && <p className={styles.muted}>Studies are shown once the board shows a position.</p>}
+    {fen === null && <p className={panelStyles.muted}>Studies are shown once the board shows a position.</p>}
     {fen !== null && state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
     {fen !== null && state.kind === 'failed' && <p role="alert">Your studies could not be searched.</p>}
-    {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={styles.muted}>
+    {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={panelStyles.muted}>
       None of your studies reaches this position. <a href="#/openings/studies">Add studies on the Studies page</a>.
     </p>}
     {fen !== null && state.kind === 'ready' && state.data.length > 0 && <ul className={studyStyles.matches}>
       {state.data.map((match) => <li key={`${match.study.id}:${match.chapterIndex}`}>
         <p className={studyStyles.matchTitle}>
           <a href={match.chapterUrl} target="_blank" rel="noreferrer">{match.chapterName}</a>
-          <span className={styles.muted}> in {match.study.name}{match.study.author === null ? '' : ` by ${match.study.author}`}</span>
+          <span className={panelStyles.muted}> in {match.study.name}{match.study.author === null ? '' : ` by ${match.study.author}`}</span>
         </p>
         {match.comment !== null && <p className={styles.noteText}>{match.comment}</p>}
-        {match.next.length > 0 && <p className={styles.muted}>The chapter continues <span className={styles.technical}>{match.next.join(' ')}</span>.</p>}
+        {match.next.length > 0 && <p className={panelStyles.muted}>The chapter continues <span className={styles.technical}>{match.next.join(' ')}</span>.</p>}
         <button type="button" className={studyStyles.gameButton} disabled={disabled} onClick={() => onOpenChapter(match)}>
           Step through this chapter
         </button>
@@ -309,27 +310,27 @@ export function WikibooksPanel({ route, onSessionFailure }: {
     })
   }
 
-  return <section className={styles.panel} aria-labelledby="wikibooks-title">
+  return <section className={panelStyles.panel} aria-labelledby="wikibooks-title">
     <h2 id="wikibooks-title">Wikibooks</h2>
-    {!fromStart && <p className={styles.muted}>Wikibooks pages follow lines from the starting position, so there is none for a saved position.</p>}
+    {!fromStart && <p className={panelStyles.muted}>Wikibooks pages follow lines from the starting position, so there is none for a saved position.</p>}
     {fromStart && state === null && <>
-      <p className={styles.muted}>The "Chess Opening Theory" page for this line, or the nearest one before it. It is fetched from Wikibooks when you ask and saved for 30 days.</p>
+      <p className={panelStyles.muted}>The "Chess Opening Theory" page for this line, or the nearest one before it. It is fetched from Wikibooks when you ask and saved for 30 days.</p>
       <button type="button" className={studyStyles.gameButton} onClick={load}>Load the Wikibooks page</button>
     </>}
     {state?.kind === 'loading' && <p role="status">Looking for the Wikibooks page…</p>}
-    {state?.kind === 'failed' && <div className={styles.notice} role="alert">
+    {state?.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>{state.failure.kind === 'rate_limited'
         ? `Wikibooks asked Chess Tweek to slow down. Try again in ${state.failure.retryAfterSeconds} seconds.`
         : 'Wikibooks could not be reached.'}</p>
       <button type="button" onClick={load}>Try again</button>
     </div>}
-    {state?.kind === 'ready' && state.data === null && <p className={styles.muted}>Wikibooks has no page for this line.</p>}
+    {state?.kind === 'ready' && state.data === null && <p className={panelStyles.muted}>Wikibooks has no page for this line.</p>}
     {state?.kind === 'ready' && state.data !== null && <article>
       <p className={studyStyles.matchTitle}><a href={state.data.url} target="_blank" rel="noreferrer">{state.data.title.replace('Chess Opening Theory/', '')}</a></p>
-      {state.data.plies < route.moves.length && <p className={styles.muted}>The nearest page covers the first {state.data.plies} of the line's {route.moves.length} moves.</p>}
-      {state.data.stale && <p className={styles.notice} role="status">Wikibooks could not be reached, so this is the copy saved on {new Date(state.data.fetchedAt).toLocaleDateString()}.</p>}
+      {state.data.plies < route.moves.length && <p className={panelStyles.muted}>The nearest page covers the first {state.data.plies} of the line's {route.moves.length} moves.</p>}
+      {state.data.stale && <p className={panelStyles.notice} role="status">Wikibooks could not be reached, so this is the copy saved on {new Date(state.data.fetchedAt).toLocaleDateString()}.</p>}
       <div className={studyStyles.pageText}>{state.data.text === '' ? 'This page has no text yet.' : state.data.text}</div>
-      <p className={styles.muted}>
+      <p className={panelStyles.muted}>
         From Wikibooks, "Chess Opening Theory", by its contributors, under{' '}
         {state.data.license === 'CC BY-SA 4.0'
           ? <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">{state.data.license}</a>

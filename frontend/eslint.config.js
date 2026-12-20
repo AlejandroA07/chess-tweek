@@ -17,9 +17,6 @@ const publicFiles = {
   ],
   openings: [
     'MyOpenings', 'Playthrough', 'openingExplorer', 'playthroughTree', 'studyText', 'useEngineRequest',
-    // Styles that VariationPuzzles and ThinkingGuide reuse; moving them to shared/ui changes the
-    // cascade order across lazily loaded pages, so it waits for a visual check.
-    'OpeningStudy.module.css', 'Openings.module.css', 'Playthrough.module.css',
   ],
   practice: ['thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [

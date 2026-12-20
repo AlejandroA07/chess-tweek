@@ -15,8 +15,7 @@
   text-transform: uppercase;
 }
 
-.intro,
-.panel {
+.intro {
   border: 1px solid var(--color-border);
   border-top: 3px solid var(--color-primary);
   border-radius: var(--radius-panel);
@@ -42,27 +41,6 @@
   margin: var(--space-2) 0 var(--space-4);
   color: var(--color-text-muted);
   line-height: 1.6;
-}
-
-.panel h2 {
-  margin: 0 0 var(--space-3);
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.33;
-}
-
-.panel h3 {
-  margin: var(--space-4) 0 var(--space-2);
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.muted {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
 }
 
 .technical {
@@ -92,7 +70,9 @@
   background: var(--color-primary-hover);
 }
 
-.noteGroup h3 {
+/* Two classes, so it wins over the shared panel's heading rule whatever order the pages'
+   styles load in (issue #192). */
+.noteGroup .noteGroupTitle {
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 600;
@@ -125,11 +105,6 @@
   color: var(--color-primary);
   font-weight: 700;
   overflow-wrap: anywhere;
-}
-
-.panel h2:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .noteList p {
@@ -183,7 +158,6 @@
 .boardControls button,
 .noteActions button,
 .confirm button,
-.notice button,
 .moveList button,
 .moves th button {
   min-height: 2.75rem;
@@ -322,17 +296,6 @@
   line-height: 1.6;
 }
 
-.notice {
-  margin: 0;
-  padding: var(--space-3);
-  border-left: 4px solid var(--color-warning);
-  background: var(--color-surface-subtle);
-}
-
-.notice p {
-  margin: 0 0 var(--space-2);
-}
-
 .moves {
   width: 100%;
   border-collapse: collapse;
@@ -439,7 +402,7 @@
   white-space: nowrap;
 }
 
-:is(.boardControls, .noteActions, .confirm, .notice, .moveList, .moves th) button:focus-visible,
+:is(.boardControls, .noteActions, .confirm, .moveList, .moves th) button:focus-visible,
 .primaryLink:focus-visible,
 .backLink:focus-visible,
 .noteList a:focus-visible,
@@ -458,8 +421,7 @@
 }
 
 @media (max-width: 560px) {
-  .intro,
-  .panel {
+  .intro {
     padding: var(--space-3);
   }
 

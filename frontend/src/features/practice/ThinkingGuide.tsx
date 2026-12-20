@@ -39,7 +39,7 @@ import {
   titleCase,
   Verdict,
 } from '../openings/Playthrough'
-import playStyles from '../openings/Playthrough.module.css'
+import feedbackStyles from '../../shared/ui/MoveFeedback.module.css'
 import {
   addOwnerMove,
   addReply,
@@ -490,26 +490,26 @@ function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
                 better={numberedLabel(depthOf(tree, judged) - 1, (judged.judgement as MoveJudgement).bestLine[0].san, whiteFirst, firstMove)}
                 arrowShown={deciding} />}
             {node.by === 'other' && judged !== null && <p className={styles.muted}>Stockfish answered {label(node)}.</p>}
-            {lineEnd?.kind === 'castled' && <p className={playStyles.feedback}>
+            {lineEnd?.kind === 'castled' && <p className={feedbackStyles.feedback}>
               You castled on move {lineEnd.moveNumber}: the opening's job is done. Keep this line to continue it, step
               back to try another, or start a new game.
             </p>}
-            {lineEnd?.kind === 'not_castled' && <p className={playStyles.warning}>
+            {lineEnd?.kind === 'not_castled' && <p className={feedbackStyles.warning}>
               {CASTLE_WITHIN_MOVES} moves without castling: your king is still in the centre. Step back and find a
               faster way to castle.
             </p>}
-            {lineEnd?.kind === 'moves_done' && <p className={playStyles.feedback}>
+            {lineEnd?.kind === 'moves_done' && <p className={feedbackStyles.feedback}>
               {lineEnd.moves} moves played: this card's part of the game is done. Keep this line to continue it, step
               back to try another, or start a new game.
             </p>}
-            {lineEnd?.kind === 'draw' && ending === 'none' && <p className={playStyles.feedback}>{DRAW_TEXT[lineEnd.rule]}</p>}
-            {ending !== 'none' && <p className={playStyles.feedback}>
+            {lineEnd?.kind === 'draw' && ending === 'none' && <p className={feedbackStyles.feedback}>{DRAW_TEXT[lineEnd.rule]}</p>}
+            {ending !== 'none' && <p className={feedbackStyles.feedback}>
               {ending === 'stalemate' ? 'Stalemate. The game is drawn.'
                 : node.by === 'owner' ? 'Checkmate. You won the game.' : 'Checkmate. Stockfish won the game.'}
             </p>}
             {keepable && next !== null && <div className={styles.keep}>
               {kept?.state === 'kept'
-                ? <p className={playStyles.feedback}>
+                ? <p className={feedbackStyles.feedback}>
                   Kept. Continue it in <a href={guideCardHref(next.key)}>{next.title}</a>.
                 </p>
                 : <button type="button" className={layout.primaryButton} disabled={kept?.state === 'keeping'}
@@ -521,8 +521,8 @@ function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
             </div>}
             {judged !== null && judged.judgement !== null && judged.judgement.label !== 'none' &&
               <CoachPanel key={judged.id} card={coachCardAfter(judged.judgement.review, judged.fen, true)} />}
-            {deciding && better !== null && <div className={playStyles.actions}>
-              <button type="button" className={playStyles.primary} disabled={pending} onClick={() => {
+            {deciding && better !== null && <div className={feedbackStyles.actions}>
+              <button type="button" className={feedbackStyles.primary} disabled={pending} onClick={() => {
                 if (parent === null) return
                 show(parent.id)
                 void play(parent, better.uci)
@@ -553,7 +553,7 @@ function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
               <button type="button" aria-current={item.id === node.id ? 'step' : undefined} disabled={pending}
                 onClick={() => show(item.id)}>{label(item)}</button>
               {item.judgement !== null && item.judgement.label !== 'none' &&
-                <span className={playStyles.label} data-label={item.judgement.label}>{LABEL_TEXT[item.judgement.label]}</span>}
+                <span className={feedbackStyles.label} data-label={item.judgement.label}>{LABEL_TEXT[item.judgement.label]}</span>}
             </li>)}
           </ol>}
         {others.length > 0 && <>

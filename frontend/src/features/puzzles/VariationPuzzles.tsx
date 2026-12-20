@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
-import openingStyles from '../openings/Openings.module.css'
 import styles from './PuzzleTraining.module.css'
-import studyStyles from '../openings/OpeningStudy.module.css'
 import { studyHref, type StudyRoute } from '../openings/openingExplorer'
 import { formatCount } from './puzzleViews'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
@@ -57,25 +56,25 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
 }) {
   const { state, reload } = usePackages(route, onSessionFailure)
   const source = state.kind === 'ready' ? state.data.source : null
-  return <section className={openingStyles.panel} aria-labelledby="variation-puzzles-title">
+  return <section className={panelStyles.panel} aria-labelledby="variation-puzzles-title">
     <h2 id="variation-puzzles-title">Puzzles of this variation</h2>
     {state.kind === 'loading' && <p role="status">Looking for puzzles…</p>}
-    {state.kind === 'failed' && <div className={openingStyles.notice} role="alert">
+    {state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>The puzzles could not be loaded.</p>
       <button type="button" onClick={reload}>Try again</button>
     </div>}
-    {state.kind === 'ready' && state.data.source === null && <p className={openingStyles.muted}>
+    {state.kind === 'ready' && state.data.source === null && <p className={panelStyles.muted}>
       {state.data.opening === null
         ? 'This position has no named opening yet, so there are no puzzles of it.'
         : `The Puzzle Library has no puzzles tagged with ${state.data.opening}. Puzzles of the whole opening family are not used for a variation. If the Lichess puzzles are not imported yet, import them in Admin.`}
     </p>}
     {state.kind === 'ready' && source !== null && <>
-      <p className={openingStyles.muted}>
+      <p className={panelStyles.muted}>
         Lichess puzzles from games of {state.data.opening ?? source.name}, rated {rangeText(state.data.packages)},
         hardest first, up to the 1,000 hardest in each package. Mastered puzzles are skipped, your place is saved, and
         every attempt counts in your Training Lists.
       </p>
-      <div className={studyStyles.packages}>
+      <div className={styles.variationPackages}>
         {state.data.packages.map((entry) => <PackageCard key={entry.phase} route={route} source={source}
           entry={entry} onRestarted={reload} onSessionFailure={onSessionFailure} />)}
       </div>
@@ -180,7 +179,7 @@ export function VariationPuzzlePlayer({ route, onSessionFailure }: {
 
   if (state.kind === 'loading') return <p role="status">Loading the puzzles…</p>
   if (state.kind === 'failed' || state.data.source === null) {
-    return <div className={openingStyles.notice} role="alert">
+    return <div className={panelStyles.notice} role="alert">
       <p>{state.kind === 'failed' ? 'The puzzles could not be loaded.' : 'This variation has no puzzles.'}</p>
       {state.kind === 'failed' && <button type="button" onClick={reload}>Try again</button>}
       <a href={back.href}>{back.label}</a>

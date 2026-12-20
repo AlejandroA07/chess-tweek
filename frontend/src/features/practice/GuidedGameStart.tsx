@@ -1,5 +1,5 @@
 // The owner's games to start a Guided Game from. Moved from GuidedGame.tsx.
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { FavoriteStar } from '../games/FavoriteStar'
 import type { CatalogGame } from '../games/gameCatalog'
@@ -7,10 +7,11 @@ import { gameKey } from '../games/gameRef'
 import { requestReview, ReviewRequestError, type GameReview } from '../games/reviewData'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
-import type { StartGame } from './guidedGameApi'
+import { loadStartGames, type StartGame, type StartGames } from './guidedGameApi'
+import { FavoriteRequestError, favoriteFailureText, setFavorite } from '../games/favoriteGames'
 import { gameSummary, gameTitle } from './guidedGameText'
 import { firstMistake, MAX_START_PLY } from './guidedGamePosition'
-import type { SessionFailure } from './thinkingPracticeParts'
+import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
 
 /** The owner's games as cards, three to a row, each opening on the board. */
@@ -94,4 +95,56 @@ function reviewSessionFailure(error: unknown, onSessionFailure: SessionFailure) 
     return true
   }
   return false
+}
+
+/** The owner's recent and favorite games to start from, and starring them in both lists. */
+export function useStartGames(onSessionFailure: SessionFailure, setMessage: (message: string | null) => void) {
+  const [startGames, setStartGames] = useState<StartGames | 'loading' | 'failed'>('loading')
+  const [starring, setStarring] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    loadStartGames()
+      .then((loaded) => {
+        if (active) setStartGames(loaded)
+      })
+      .catch((error: unknown) => {
+        if (!active || reportSessionFailure(error, onSessionFailure)) return
+        setStartGames('failed')
+      })
+    return () => {
+      active = false
+    }
+  }, [onSessionFailure])
+
+  /** Stars or unstars a game in both lists, and puts the star back if the change fails. */
+  const toggleFavorite = async (entry: CatalogGame) => {
+    if (typeof startGames !== 'object' || starring !== null) return
+    const key = gameKey(entry)
+    setStarring(key)
+    setMessage(null)
+    const favorite = !startGames.favorites.some((item) => gameKey(item.game) === key)
+    const before = startGames
+    const mark = (item: StartGame) => gameKey(item.game) === key ? { ...item, favorite } : item
+    setStartGames({
+      recent: before.recent.map(mark),
+      favorites: favorite
+        ? [{ game: entry, favorite: true }, ...before.favorites]
+        : before.favorites.filter((item) => gameKey(item.game) !== key),
+    })
+    try {
+      await setFavorite(entry, favorite)
+    } catch (error) {
+      setStartGames(before)
+      if (error instanceof FavoriteRequestError && error.code === 'not_connected') {
+        onSessionFailure('not_connected')
+        return
+      }
+      setMessage(favoriteFailureText(error))
+    } finally {
+      setStarring(null)
+    }
+  }
+
+  return { startGames, starring, toggleFavorite }
 }

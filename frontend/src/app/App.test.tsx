@@ -343,7 +343,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
     // The list is named by the page title alone; getting games lives on Admin.
@@ -439,7 +439,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByText('2 of 75 stored games loaded')).toBeInTheDocument()
     // The selection tools wait until a game is selected or a filter narrows the games.
@@ -501,7 +501,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByText('1 stored game')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
@@ -567,7 +567,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
 
     // The fields stay hidden until Filter is pressed, and the variant is not offered.
@@ -704,7 +704,7 @@ describe('App', () => {
     expect(catalogRequests).toBe(0)
 
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByRole('article', { name: 'Win against OlderPlayer' })).toBeInTheDocument()
     expect(retrievalRequest).toMatchObject({
       method: 'POST',
@@ -797,7 +797,7 @@ describe('App', () => {
     expect(await screen.findByText('1 Lichess game')).toBeInTheDocument()
 
     window.history.replaceState(null, '', '/#/games/chesscom')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByRole('heading', { name: 'No Chess.com games yet' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Get games in Settings' })).toHaveAttribute('href', '#/settings')
   })
@@ -868,7 +868,7 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Open All Games' })).toHaveAttribute('href', '#/games/all')
 
     window.history.replaceState(null, '', '/#/games/playthroughs')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByRole('heading', { level: 1, name: 'Saved Playthroughs' })).toBeInTheDocument()
     expect(await screen.findByText(/No saved playthroughs yet/)).toBeInTheDocument()
   })
@@ -953,7 +953,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByText('1 of 2 stored games loaded')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Load older games' }))
@@ -1006,7 +1006,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
 
     // The page starts watching the end of the list in an effect after the count shows; scrolling
@@ -1057,7 +1057,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByText('1 of 3 stored games loaded')).toBeInTheDocument()
     // The page starts watching the end of the list in an effect after the count shows; scrolling
     // before then would reach no observer.
@@ -1102,7 +1102,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByRole('heading', { name: 'Stored games could not be loaded' }))
       .toBeInTheDocument()
@@ -1147,7 +1147,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     const lossCard = await screen.findByRole('article', { name: 'Loss against LossPlayer' })
     expect(within(lossCard).getByText('1,750 · You 1,800 (\u221212)')).toBeInTheDocument()
@@ -1181,7 +1181,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByRole('heading', { name: 'Stored games could not be loaded' }))
       .toBeInTheDocument()
@@ -1211,7 +1211,7 @@ describe('App', () => {
 
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByRole('heading', { name: 'Connect Lichess to view stored games' }))
       .toBeInTheDocument()
@@ -1434,6 +1434,8 @@ describe('App', () => {
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {
     render(<App />)
+    // Pages start fresh when the session check ends; wait for it so the page found below stays.
+    await screen.findByRole('heading', { name: 'Connect your Lichess account' })
     const training = screen.getByRole('link', { name: 'Training' })
 
     fireEvent.pointerDown(training, { pointerType: 'touch' })
@@ -1625,7 +1627,7 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     expect(await screen.findByRole('heading', { name: 'Lichess connection is unavailable' }))
       .toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Open Dashboard' }))

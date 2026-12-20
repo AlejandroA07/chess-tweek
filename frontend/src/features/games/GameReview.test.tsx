@@ -249,7 +249,7 @@ describe('Game review', () => {
     })
     expect(link).toHaveAttribute('href', `#/games/lichess/${GAME_ID}`)
     window.history.replaceState(null, '', `/#/games/lichess/${GAME_ID}`)
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Game Review' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'true')

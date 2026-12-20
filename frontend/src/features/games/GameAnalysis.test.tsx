@@ -322,7 +322,7 @@ describe('Game analysis on Games', () => {
     }
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new HashChangeEvent('hashchange'))
+    fireEvent(window, new PopStateEvent('popstate'))
     fireEvent.click(await screen.findByRole('button', { name: 'Load older games' }))
     const olderCard = await screen.findByRole('article', { name: 'Win against OlderRival' })
 
@@ -399,7 +399,7 @@ describe('Game analysis on Games', () => {
 async function openGames() {
   render(<App />)
   window.history.replaceState(null, '', '/#/games/all')
-  fireEvent(window, new HashChangeEvent('hashchange'))
+  fireEvent(window, new PopStateEvent('popstate'))
   await screen.findByRole('article', { name: 'Win against Rival' })
 }
 

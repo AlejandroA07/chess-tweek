@@ -1,0 +1,123 @@
+// The layout route around every page: the header, the page title, and the workspace the current
+// route's page renders into. It owns the Lichess session and hands it to pages through `<Outlet>`.
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Outlet, useMatches } from 'react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { storeResult } from '../shared/api/queryClient'
+import { useLocalProfile } from '../features/accounts/useLocalProfile'
+import styles from './App.module.css'
+import { ReloadNeeded, type ConnectionProps } from './AccountPanels'
+import { AppHeader } from './AppHeader'
+import { PageFailure } from './PageFailure'
+import { InstallKeyRequiredError, readCallbackNotice, readSession, SESSION_QUERY, type CallbackNotice, type SessionState } from './session'
+import { DASHBOARD_PAGE, useHashAddress, type PageHandle, type Shell } from './shell'
+
+export function AppLayout() {
+  const hash = useHashAddress()
+  // The deepest matched route describes the page; an address that names none shows the Dashboard.
+  const handle = useMatches().at(-1)?.handle as PageHandle | undefined
+  const page = handle?.page(hash) ?? DASHBOARD_PAGE
+
+  const queryClient = useQueryClient()
+  const sessionQuery = useQuery({ queryKey: SESSION_QUERY, queryFn: ({ signal }) => readSession(signal) })
+  // Checking while the session is read, also again after Retry; unavailable when it cannot be read.
+  const session: SessionState = sessionQuery.isFetching || sessionQuery.isPending
+    ? { kind: 'checking' }
+    : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
+  // Created without asking the first time, named after the Chess.com or Lichess account if any.
+  const profile = useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
+    : sessionQuery.data?.kind === 'connected' ? { kind: 'connected', username: sessionQuery.data.account.username }
+      : { kind: 'none' })
+  // Pages open with the local profile, without Lichess (platform upgrade Part 2.1); without a
+  // profile they follow the Lichess session as before. Lichess itself is only the session's.
+  const access: SessionState['kind'] = profile !== null ? 'connected' : session.kind
+  const accountKey = profile !== null ? 'profile' : session.kind === 'connected' ? session.account.id : session.kind
+  const setSession = useCallback((next: SessionState) => {
+    void storeResult(queryClient, SESSION_QUERY, next)
+  }, [queryClient])
+  const [accountAction, setAccountAction] = useState<ConnectionProps['action']>('idle')
+  const [accountError, setAccountError] = useState<string | null>(null)
+  const [callbackNotice, setCallbackNotice] = useState<CallbackNotice | null>(readCallbackNotice)
+
+  const retrySession = () => {
+    setAccountError(null)
+    void sessionQuery.refetch()
+  }
+
+  const handleCatalogSessionFailure = useCallback(
+    (failure: 'not_connected' | 'session_unavailable') => {
+      setAccountError(null)
+      setSession(failure === 'not_connected' ? { kind: 'disconnected' } : { kind: 'unavailable' })
+    },
+    [setSession],
+  )
+
+  // The callback's result is shown once; the address loses it, keeping the router's history entry.
+  useEffect(() => {
+    if (!callbackNotice) return
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.hash}`)
+  }, [callbackNotice])
+
+  const logout = async () => {
+    setAccountAction('logging-out')
+    setAccountError(null)
+
+    try {
+      const response = await fetch('/api/lichess/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      })
+      if (!response.ok) throw new Error('Logout request failed')
+      // Nothing read for the account stays in memory once it has logged out.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_QUERY[0] })
+      setSession({ kind: 'disconnected' })
+    } catch {
+      setAccountError('Logout did not complete. Check the local backend and try again.')
+    } finally {
+      setAccountAction('idle')
+    }
+  }
+
+  if (sessionQuery.error instanceof InstallKeyRequiredError) return <ReloadNeeded />
+
+  const shell: Shell = {
+    access,
+    accountKey,
+    session,
+    profile,
+    onSessionFailure: handleCatalogSessionFailure,
+    connection: {
+      session,
+      action: accountAction,
+      error: accountError,
+      onConnect: () => setAccountAction('connecting'),
+      onLogout: logout,
+      onRetry: retrySession,
+    },
+    callbackNotice,
+    dismissCallbackNotice: () => setCallbackNotice(null),
+  }
+  const centered = page.centered ?? false
+  return (
+    <div className={styles.shell}>
+      <AppHeader section={page.section} hash={hash} />
+
+      <div className={styles.mainFrame}>
+        <div className={styles.pageTitle} data-centered={centered}>
+          <h1>{page.title}</h1>
+        </div>
+
+        <main className={styles.workspace}>
+          <div className={styles.workspaceStack} data-centered={centered} data-wide={centered || (page.wide ?? false)}>
+            <PageFailure address={hash}>
+              <Suspense fallback={<p className={styles.pageLoading} role="status">Opening the page…</p>}>
+                <Outlet context={shell} />
+              </Suspense>
+            </PageFailure>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}

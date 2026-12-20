@@ -1,0 +1,71 @@
+// Games: the dashboard, the game lists, saved playthroughs, and a game's review.
+import { lazy } from 'react'
+import { gameKey, parseGameKey } from '../../features/games/gameRef'
+import { GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from '../../features/games/gameLists'
+import { useHashAddress, useShell, type PageHandle } from '../shell'
+import { DashboardPage } from './DashboardPage'
+
+const GameReview = lazy(() => import('../../features/games/GameReview').then((m) => ({ default: m.GameReview })))
+const GamesDashboard = lazy(() => import('../../features/games/GamesDashboard').then((m) => ({ default: m.GamesDashboard })))
+const GamesLibrary = lazy(() => import('../../features/games/GamesLibrary').then((m) => ({ default: m.GamesLibrary })))
+const SavedPlaythroughsPanel = lazy(() => import('../../features/openings/SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughsPanel })))
+
+/**
+ * The game of a `#/games/{source}/{id}` review link, optionally at `/ply/{n}`, or null for any
+ * other address.
+ */
+export function reviewRoute(hash: string) {
+  const match = /^#\/games\/([^/]+\/[^/]+?)(?:\/ply\/([1-9][0-9]{0,3}))?$/.exec(hash)
+  if (match === null) return null
+  const game = parseGameKey(match[1])
+  const ply = match[2] === undefined ? null : Number(match[2])
+  if (game === null || (ply !== null && ply > 1200)) return null
+  return { ...game, ply }
+}
+
+export const gamesHandle: PageHandle = {
+  page: (hash) => {
+    const list = gameListRoute(hash)
+    if (reviewRoute(hash) !== null) return { section: GAMES_HOME, title: 'Game Review', wide: true }
+    if (list !== null) return { section: GAMES_HOME, title: gameList(list).title }
+    if (hash === SAVED_PLAYTHROUGHS) return { section: GAMES_HOME, title: 'Saved Playthroughs' }
+    if (hash === GAMES_HOME) return { section: GAMES_HOME, title: 'Games Dashboard', centered: true }
+    return null
+  },
+}
+
+export function GamesPage() {
+  const { access, accountKey, onSessionFailure } = useShell()
+  const hash = useHashAddress()
+  const review = reviewRoute(hash)
+  const list = gameListRoute(hash)
+  const playthroughs = hash === SAVED_PLAYTHROUGHS
+  if (review !== null && access === 'connected') {
+    return (
+      <GameReview
+        key={`${accountKey}:${gameKey(review)}:${review.ply ?? ''}`}
+        game={review}
+        initialPly={review.ply}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
+  if (playthroughs && access === 'connected') {
+    return <SavedPlaythroughsPanel key={accountKey} onSessionFailure={onSessionFailure} />
+  }
+  if (list !== null || review !== null || playthroughs) {
+    // Without a connection these show the library's connection prompt.
+    return (
+      <GamesLibrary
+        // A new account or list starts a fresh library: its own list, filters, and selection.
+        key={`${accountKey} ${list ?? 'all'}`}
+        list={list ?? 'all'}
+        accountId={access === 'connected' ? accountKey : null}
+        connectionState={access}
+        onSessionFailure={onSessionFailure}
+      />
+    )
+  }
+  if (hash === GAMES_HOME) return <GamesDashboard key={accountKey} connectionState={access} onSessionFailure={onSessionFailure} />
+  return <DashboardPage />
+}

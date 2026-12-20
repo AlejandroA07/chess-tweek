@@ -6,7 +6,7 @@ Status: decisions 1–14 recorded by the owner on 2026-12-10. All four parts are
 
 - Rename the **Grandmaster Thinking Method** to **Thinking Guide**.
 - Remove from its page the "The move routine / Five questions before you commit" box, the "Guided training" shortcut card ("2 of 4 lessons completed", "Continue lesson"), and Module 1, **Repeatable Move Routine**, with its four lessons.
-- Instead of a written routine, show the questions from Guided Reasoning (`frontend/src/guidedReasoningQuestions.ts`) **beside the board, always**.
+- Instead of a written routine, show the questions from Guided Reasoning (`frontend/src/features/practice/guidedReasoningQuestions.ts`) **beside the board, always**.
 - The modules become **cards**. **Opening Readiness** is the first.
 - Each card's screen: the **board in the middle**, the **questions on the right**, and on the **left** the card's title (for example "Active Middlegame Play") with guiding text under it on what to think about.
 - **Opening Readiness**: a game against Stockfish from the starting position, with the owner playing the London System as White or the Caro-Kann Defense as Black. Stockfish plays its **best move**. The game stops when the owner **castles**, with a cap on the number of moves to castle, so the card trains getting the opening going and the king safe, not starting an attack.
@@ -40,7 +40,7 @@ Status: decisions 1–14 recorded by the owner on 2026-12-10. All four parts are
 | Existing piece | Where | Reuse |
 |---|---|---|
 | Judging the owner's move and Stockfish's reply, with labels, the better move, and the evaluation | `POST /api/study/playthrough/move` and `/reply` (`PlaythroughController`, `MoveJudge`) with `theory: false`, so the reply is always Stockfish's best move | Every card's play |
-| Branches, stepping, and take-backs | `frontend/src/playthroughTree.ts`, `frontend/src/Playthrough.tsx` | The card's board and move record |
+| Branches, stepping, and take-backs | `frontend/src/features/openings/playthroughTree.ts`, `frontend/src/features/openings/Playthrough.tsx` | The card's board and move record |
 | Coach card for a labelled move | `CoachPanel`, `coachCardAfter` | Why a move was weak |
 | Evaluation bar | `EvaluationBar` | Beside the board |
 | The questions | `REASONING_QUESTIONS` in `guidedReasoningQuestions.ts`, rendered in `GuidedReasoning.tsx` | The right column, as one shared component |

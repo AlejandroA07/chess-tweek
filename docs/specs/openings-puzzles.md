@@ -18,12 +18,12 @@ Status: owner decisions recorded 2026-12-10 (see the end). Parts 1 and 2 are bui
 |---|---|---|
 | Lichess opening tags on every Puzzle (`OpeningTags`, a family and a variation) | `training_puzzle_current.source_opening_tags`, categories of kind `opening_family` / `opening_variation` | The variation split |
 | Phase themes `opening`, `middlegame` | Theme categories in `training_puzzle_category` | The two packages |
-| Variation puzzle packages (Opening and Middlegame only, 1800–2199, quality gates, hardest first, place per account, Mastered skipped) | `puzzles/api/VariationPuzzles.java`, migrations V24/V25, `PuzzleCategoryIndex`, `frontend/src/VariationPuzzles.tsx` | The model to copy for the index, the place, and the package cards |
+| Variation puzzle packages (Opening and Middlegame only, 1800–2199, quality gates, hardest first, place per account, Mastered skipped) | `puzzles/api/VariationPuzzles.java`, migrations V24/V25, `PuzzleCategoryIndex`, `frontend/src/features/puzzles/VariationPuzzles.tsx` | The model to copy for the index, the place, and the package cards |
 | Name to tag conversion | `VariationPuzzles.tagKey` | Matching the opening table's names to Lichess tags |
 | Bundled offline Lichess opening table (CC0) | Used by Game Review and Study this variation | Each variation's name and starting position |
-| Shared Puzzle player and attempt engine (Wrong Moves, hints, Solve Time, Training Lists) | `frontend/src/PuzzlePlayer.tsx`, `PuzzleTraining` | Solving |
-| Board component | `frontend/src/ChessBoard.tsx` | The second, read-only board |
-| Dashboard cards | `frontend/src/DashboardCards.tsx` | The opening, variation, and package lists |
+| Shared Puzzle player and attempt engine (Wrong Moves, hints, Solve Time, Training Lists) | `frontend/src/features/puzzles/PuzzlePlayer.tsx`, `PuzzleTraining` | Solving |
+| Board component | `frontend/src/shared/chess/ChessBoard.tsx` | The second, read-only board |
+| Dashboard cards | `frontend/src/shared/ui/DashboardCards.tsx` | The opening, variation, and package lists |
 
 The Study this variation packages stay as they are and are never mixed with Openings Puzzles (owner decision 4).
 

@@ -3,7 +3,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render as renderUi, type RenderOptions } from '@testing-library/react'
-import { createQueryClient } from '../queryClient'
+import { createQueryClient } from '../shared/api/queryClient'
 
 export * from '@testing-library/react'
 

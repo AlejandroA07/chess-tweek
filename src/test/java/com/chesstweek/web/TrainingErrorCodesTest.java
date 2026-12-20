@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The interface matches on server error codes, so every code it names must exist on the server. */
 class TrainingErrorCodesTest {
 
-    private static final Path FRONTEND_CODES = Path.of("frontend/src/trainingErrorCodes.ts");
+    private static final Path FRONTEND_CODES = Path.of("frontend/src/shared/api/trainingErrorCodes.ts");
     private static final Pattern ENTRY = Pattern.compile("^\\s*\\w+: '([a-z_]+)',$");
 
     @Test

@@ -34,7 +34,7 @@ Before releasing a move, ask what the opponent can do in reply, especially their
 
 - At 1500–2300 most games are still decided by tactical oversights, not by strategy. Heisman argues that the safety check is necessary but not sufficient. It will not make you strong, but skipping it caps your improvement [W2].
 - The check must become fast and automatic, and the research supports a short, structured pause before committing [R8][R10].
-- The owner's existing material already points this way. The Guided Reasoning questions include "What did my opponent's last move attack or threaten?" and "Which checks do I have, even the ones that look silly?" (`frontend/src/guidedReasoningQuestions.ts`). What is still missing is **practice that tests whether the owner actually does the check**.
+- The owner's existing material already points this way. The Guided Reasoning questions include "What did my opponent's last move attack or threaten?" and "Which checks do I have, even the ones that look silly?" (`frontend/src/features/practice/guidedReasoningQuestions.ts`). What is still missing is **practice that tests whether the owner actually does the check**.
 
 ### Key methods and heuristics
 

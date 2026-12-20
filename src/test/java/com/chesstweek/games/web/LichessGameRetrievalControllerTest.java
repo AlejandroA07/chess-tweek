@@ -110,7 +110,7 @@ class LichessGameRetrievalControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"count\":2}"))
                 .andExpect(status().isForbidden())
-                .andExpect(content().string(""));
+                .andExpect(content().string("{\"error\":\"request_refused\"}"));
 
         assertThat(authorizationCalls).hasValue(0);
     }

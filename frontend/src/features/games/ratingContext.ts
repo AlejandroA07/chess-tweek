@@ -1,4 +1,5 @@
 import type { GameSource } from './gameRef'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type HistorySpeed = 'rapid' | 'blitz' | 'bullet' | 'classical'
 
@@ -72,7 +73,7 @@ export async function requestRatingContext(
     signal,
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') {
       throw new RatingContextRequestError('not_connected')
     }
@@ -82,17 +83,6 @@ export async function requestRatingContext(
     throw new RatingContextRequestError('rating_context_unavailable')
   }
   return parseRatingContext(await response.json() as unknown)
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && typeof body.error === 'string' && body.error.length <= 64
-      ? body.error
-      : null
-  } catch {
-    return null
-  }
 }
 
 export function parseRatingContext(value: unknown): RatingContext {

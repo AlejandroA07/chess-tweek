@@ -20,6 +20,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -43,7 +44,7 @@ public final class PuzzleCorpusController {
     public ResponseEntity<?> status(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
-        ResponseEntity<CorpusError> denied = deny(sessionAuthorizer.authorize(sealedSession));
+        ResponseEntity<ApiError> denied = deny(sessionAuthorizer.authorize(sealedSession));
         if (denied != null) {
             return denied;
         }
@@ -112,7 +113,7 @@ public final class PuzzleCorpusController {
 
     private ResponseEntity<?> authorizeChange(HttpServletRequest request, String sealedSession) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         return deny(sessionAuthorizer.authorize(sealedSession));
     }
@@ -181,7 +182,7 @@ public final class PuzzleCorpusController {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    private static ResponseEntity<CorpusError> deny(LichessSessionAuthorization authorization) {
+    private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
         return switch (authorization.type()) {
             case CONNECTED, LOCAL -> null;
             case DISCONNECTED -> {
@@ -191,17 +192,15 @@ public final class PuzzleCorpusController {
                     response.header(
                             HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
                 }
-                yield response.body(new CorpusError("not_connected"));
+                yield response.body(new ApiError("not_connected"));
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
                     HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
         };
     }
 
-    private static ResponseEntity<CorpusError> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new CorpusError(code));
+    private static ResponseEntity<ApiError> error(HttpStatus status, String code) {
+        return ApiError.of(status, code);
     }
 
     public record CorpusResponse(
@@ -246,6 +245,4 @@ public final class PuzzleCorpusController {
             String completedAt) {}
 
     public record IssueResponse(long recordNumber, String kind, String externalId, String reason) {}
-
-    public record CorpusError(String error) {}
 }

@@ -26,6 +26,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 
 /**
@@ -174,7 +175,7 @@ public final class OpeningExplorerController {
                     .cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(
                             answer.retryAfterSeconds() == null ? 60 : answer.retryAfterSeconds()))
-                    .body(new ErrorResponse("lichess_rate_limited"));
+                    .body(new ApiError("lichess_rate_limited"));
             case INVALID_RESPONSE -> error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
             case UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
         };
@@ -221,16 +222,13 @@ public final class OpeningExplorerController {
         if (clearCookie) {
             response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
         }
-        return response.body(new ErrorResponse("not_connected"));
+        return response.body(new ApiError("not_connected"));
     }
 
     private static ResponseEntity<?> error(HttpStatus status, String error) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new ErrorResponse(error));
+        return ApiError.of(status, error);
     }
 
-    public record ErrorResponse(String error) {}
 
     public record LineMoveResponse(String uci, String san, String fen) {}
 

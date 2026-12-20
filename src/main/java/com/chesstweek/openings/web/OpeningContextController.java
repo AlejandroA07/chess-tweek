@@ -20,6 +20,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -52,7 +53,7 @@ public final class OpeningContextController {
             @PathVariable("source") String sourceText,
             @PathVariable("gameId") String gameId) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         GameRef game = GameRef.parse(sourceText, gameId).orElse(null);
         if (game == null) {
@@ -70,7 +71,7 @@ public final class OpeningContextController {
                 if (authorization.clearCookie()) {
                     response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
                 }
-                return response.body(new ErrorResponse("not_connected"));
+                return response.body(new ApiError("not_connected"));
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> {
                 return error(HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
@@ -119,7 +120,7 @@ public final class OpeningContextController {
                     .cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(
                             answer.retryAfterSeconds() == null ? 60 : answer.retryAfterSeconds()))
-                    .body(new ErrorResponse("lichess_rate_limited"));
+                    .body(new ApiError("lichess_rate_limited"));
             case UNAUTHORIZED -> error(HttpStatus.BAD_GATEWAY, "lichess_explorer_refused");
             case INVALID_RESPONSE -> error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
             case UNAVAILABLE, SUCCESS -> error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
@@ -131,7 +132,7 @@ public final class OpeningContextController {
     }
 
     private static ResponseEntity<?> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(new ErrorResponse(code));
+        return ApiError.of(status, code);
     }
 
     /** {@code status} is "left_theory" (with {@code move}) or "in_theory" (without). */
@@ -150,6 +151,4 @@ public final class OpeningContextController {
             List<MainMoveResponse> mainMoves) {}
 
     public record MainMoveResponse(String uci, String san, long games) {}
-
-    public record ErrorResponse(String error) {}
 }

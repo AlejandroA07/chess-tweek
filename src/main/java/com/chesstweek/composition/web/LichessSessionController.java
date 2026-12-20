@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -36,17 +37,17 @@ public final class LichessSessionController {
             case DISCONNECTED -> disconnected(status.clearCookie());
             case UPSTREAM_UNAVAILABLE -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .cacheControl(CacheControl.noStore())
-                    .body(new SessionError("lichess_unavailable"));
+                    .body(new ApiError("lichess_unavailable"));
         };
     }
 
     @PostMapping("/api/lichess/logout")
-    public ResponseEntity<Void> logout(
+    public ResponseEntity<?> logout(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         sessionService.logout(sealedSession);
         return ResponseEntity.noContent()
@@ -63,6 +64,4 @@ public final class LichessSessionController {
     }
 
     public record SessionResponse(boolean connected, LichessSessionService.Account account) {}
-
-    public record SessionError(String error) {}
 }

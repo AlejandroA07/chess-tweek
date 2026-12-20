@@ -1,4 +1,5 @@
 import { isCount, isOneOf, isRecord } from '../../shared/api/jsonChecks'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type AutomaticState = 'off' | 'analyzing' | 'waiting' | 'finished' | 'halted'
 export type AutomaticPass = 'starting' | 'quick' | 'deep' | 'saving'
@@ -64,7 +65,7 @@ async function send(url: string, init: RequestInit): Promise<AutomaticStatus> {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') {
       throw new AutomaticAnalysisError('not_connected')
     }
@@ -72,15 +73,6 @@ async function send(url: string, init: RequestInit): Promise<AutomaticStatus> {
     throw new AutomaticAnalysisError('unavailable')
   }
   return parseAutomaticStatus(await response.json() as unknown)
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && typeof body.error === 'string' && body.error.length <= 64 ? body.error : null
-  } catch {
-    return null
-  }
 }
 
 function optional<T extends string>(value: unknown, options: readonly T[]): T | null | undefined {

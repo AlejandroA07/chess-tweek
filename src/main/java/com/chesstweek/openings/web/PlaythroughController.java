@@ -27,6 +27,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -70,7 +71,7 @@ public final class PlaythroughController {
                     String sealedSession,
             @RequestBody(required = false) MoveRequest body) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         Optional<ExplorerPosition> before = body == null ? Optional.empty() : ExplorerPosition.parse(body.fen());
         Optional<MoveJudge.Depth> depth = body == null ? Optional.empty() : depth(body.depth());
@@ -125,7 +126,7 @@ public final class PlaythroughController {
                     String sealedSession,
             @RequestBody(required = false) ReplyRequest body) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         Optional<ExplorerPosition> position = body == null ? Optional.empty() : ExplorerPosition.parse(body.fen());
         Optional<MoveJudge.Depth> depth = body == null ? Optional.empty() : depth(body.depth());
@@ -286,7 +287,7 @@ public final class PlaythroughController {
                 if (authorization.clearCookie()) {
                     response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
                 }
-                yield response.body(new ErrorResponse("not_connected"));
+                yield response.body(new ApiError("not_connected"));
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
         };
@@ -297,7 +298,7 @@ public final class PlaythroughController {
     }
 
     private static ResponseEntity<?> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(new ErrorResponse(code));
+        return ApiError.of(status, code);
     }
 
     /** {@code move} is the Masters reply with its game count, or null when Stockfish replies. */
@@ -313,8 +314,6 @@ public final class PlaythroughController {
     public record PreviousRequest(String fen, String move) {}
 
     public record ReplyRequest(String fen, String depth, Boolean theory) {}
-
-    public record ErrorResponse(String error) {}
 
     public record MoveResponse(String uci, String san, String fen) {
 

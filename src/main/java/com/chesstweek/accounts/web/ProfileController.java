@@ -20,6 +20,7 @@ import com.chesstweek.accounts.api.Profiles;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LoopbackRequestPolicy;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
@@ -54,7 +55,7 @@ public final class ProfileController {
     @PatchMapping("/api/profile")
     public ResponseEntity<?> rename(HttpServletRequest request, @RequestBody(required = false) CreateRequest body) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         if (body == null || !profiles.isValidName(body.displayName())) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
@@ -77,7 +78,7 @@ public final class ProfileController {
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         LichessSessionAuthorization session = lichess.authorize(sealedSession);
         return switch (session.type()) {
@@ -109,7 +110,7 @@ public final class ProfileController {
     @PostMapping("/api/profile")
     public ResponseEntity<?> create(HttpServletRequest request, @RequestBody(required = false) CreateRequest body) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         if (body == null || !profiles.isValidName(body.displayName())) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);

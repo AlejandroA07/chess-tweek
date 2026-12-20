@@ -57,7 +57,7 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         if (!LoopbackRequestPolicy.isLocalHost(request)) {
-            refuse(response, HttpStatus.FORBIDDEN);
+            refuse(response);
             return;
         }
         // The servlet path is decoded and normalized, as the controllers' mappings see it.
@@ -69,7 +69,7 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
                 return;
             }
             if (!SAFE_METHODS.contains(request.getMethod()) && !LoopbackRequestPolicy.isSameOrigin(request)) {
-                refuse(response, HttpStatus.FORBIDDEN);
+                refuse(response);
                 return;
             }
         } else if (!carriesInstallKey(request)) {
@@ -102,15 +102,19 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
     }
 
     private static void installKeyRequired(HttpServletResponse response) throws IOException {
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        refuse(response, HttpStatus.UNAUTHORIZED, TrainingErrorCodes.INSTALL_KEY_REQUIRED);
+    }
+
+    private static void refuse(HttpServletResponse response) throws IOException {
+        refuse(response, HttpStatus.FORBIDDEN, ApiError.REQUEST_REFUSED);
+    }
+
+    /** Writes the app's one error shape (Part 5.5); the codes are fixed words, never input. */
+    private static void refuse(HttpServletResponse response, HttpStatus status, String code) throws IOException {
+        response.setStatus(status.value());
         response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write("{\"error\":\"" + TrainingErrorCodes.INSTALL_KEY_REQUIRED + "\"}");
-    }
-
-    private static void refuse(HttpServletResponse response, HttpStatus status) {
-        response.setStatus(status.value());
-        response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
+        response.getWriter().write("{\"error\":\"" + code + "\"}");
     }
 }

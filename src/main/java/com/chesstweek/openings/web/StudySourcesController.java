@@ -28,6 +28,7 @@ import com.chesstweek.openings.api.OpeningStudies;
 import com.chesstweek.openings.api.OpeningTheoryPages;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -168,7 +169,7 @@ public final class StudySourcesController {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds == null ? 60 : retryAfterSeconds))
-                .body(new TrainingRequests.TrainingError(code));
+                .body(new ApiError(code));
     }
 
     public record AddRequest(String link) {}

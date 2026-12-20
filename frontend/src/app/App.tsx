@@ -16,6 +16,7 @@ import { parseExplorerRoute, parseStudyRoute, studyHref } from '../features/open
 import { parseRepertoireRoute, REPERTOIRES } from '../features/openings/repertoireRoutes'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
 import { FORK_FAMILIES, GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, thinkingRoute, trainingRedirect, type ThinkingRoute } from '../features/practice/trainingRoutes'
+import { errorCode } from '../shared/api/responseErrorCode'
 
 // Every page but the Dashboard loads its code when it is first opened, so the first load carries
 // only the shell and the Dashboard. The route helpers above are small modules without screens.
@@ -751,15 +752,6 @@ async function readSession(signal: AbortSignal): Promise<SessionState> {
   if (!response.ok) throw new Error('Session request failed')
   const body: unknown = await response.json()
   return parseSession(body)
-}
-
-async function errorCode(response: Response): Promise<string | null> {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && typeof body.error === 'string' ? body.error : null
-  } catch {
-    return null
-  }
 }
 
 /**

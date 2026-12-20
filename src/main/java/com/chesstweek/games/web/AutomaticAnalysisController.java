@@ -18,6 +18,7 @@ import com.chesstweek.games.api.AutomaticAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -43,7 +44,7 @@ public final class AutomaticAnalysisController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
         var authorization = sessionAuthorizer.authorize(sealedSession);
-        ResponseEntity<ErrorBody> denied = deny(authorization);
+        ResponseEntity<ApiError> denied = deny(authorization);
         if (denied != null) {
             return denied;
         }
@@ -56,10 +57,10 @@ public final class AutomaticAnalysisController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         var authorization = sessionAuthorizer.authorize(sealedSession);
-        ResponseEntity<ErrorBody> denied = deny(authorization);
+        ResponseEntity<ApiError> denied = deny(authorization);
         if (denied != null) {
             return denied;
         }
@@ -76,10 +77,10 @@ public final class AutomaticAnalysisController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         var authorization = sessionAuthorizer.authorize(sealedSession);
-        ResponseEntity<ErrorBody> denied = deny(authorization);
+        ResponseEntity<ApiError> denied = deny(authorization);
         if (denied != null) {
             return denied;
         }
@@ -114,7 +115,7 @@ public final class AutomaticAnalysisController {
         return value == null ? null : value.name().toLowerCase(Locale.ROOT);
     }
 
-    private static ResponseEntity<ErrorBody> deny(LichessSessionAuthorization authorization) {
+    private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
         return switch (authorization.type()) {
             case CONNECTED, LOCAL -> null;
             case DISCONNECTED -> {
@@ -124,17 +125,15 @@ public final class AutomaticAnalysisController {
                     response.header(
                             HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
                 }
-                yield response.body(new ErrorBody("not_connected"));
+                yield response.body(new ApiError("not_connected"));
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(
                     HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
         };
     }
 
-    private static ResponseEntity<ErrorBody> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new ErrorBody(code));
+    private static ResponseEntity<ApiError> error(HttpStatus status, String code) {
+        return ApiError.of(status, code);
     }
 
     public record StatusResponse(
@@ -149,6 +148,4 @@ public final class AutomaticAnalysisController {
             String waitReason,
             String resumesAt,
             String problem) {}
-
-    public record ErrorBody(String error) {}
 }

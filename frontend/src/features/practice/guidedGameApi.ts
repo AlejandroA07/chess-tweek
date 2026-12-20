@@ -3,6 +3,7 @@ import type { GameRef } from '../games/gameRef'
 import { STEPS, type Answer, type HelpLevel, type Step } from './thinkingPracticeApi'
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
 import { TrainingRequestError } from '../../shared/api/trainingRequestError'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type Side = 'white' | 'black'
 export type Phase = 'owner_to_move' | 'engine_to_move' | 'finished'
@@ -279,15 +280,6 @@ async function requireResponse(response: Response) {
     throw new GameRequestError('session_unavailable')
   }
   throw new GameRequestError('unavailable')
-}
-
-async function errorCode(response: Response) {
-  try {
-    const value: unknown = await response.json()
-    return isRecord(value) && typeof value.error === 'string' ? value.error : null
-  } catch {
-    return null
-  }
 }
 
 const PHASES: Phase[] = ['owner_to_move', 'engine_to_move', 'finished']

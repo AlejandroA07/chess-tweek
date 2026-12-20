@@ -129,11 +129,11 @@ public class PuzzleTrainingService implements PuzzleTraining {
     }
 
     @Override
-    public SessionAttempt nextInSession(String accountId, long sessionId) {
+    public SessionAttempt<Attempt> nextInSession(String accountId, long sessionId) {
         requireAccount(accountId);
         var session = state.session(accountId, sessionId).orElse(null);
         if (session == null) {
-            return new SessionAttempt(SessionOutcome.NOT_FOUND, null, 0, 0);
+            return new SessionAttempt<>(SessionOutcome.NOT_FOUND, null, 0, 0);
         }
         Entry entry = session.list() == TrainingList.MASTERED
                 ? Entry.MASTERED_PRACTICE
@@ -141,29 +141,29 @@ public class PuzzleTrainingService implements PuzzleTraining {
         while (true) {
             var item = state.presentNext(accountId, session, now()).orElse(null);
             if (item == null) {
-                return new SessionAttempt(SessionOutcome.COMPLETE, null, 0, session.total());
+                return new SessionAttempt<>(SessionOutcome.COMPLETE, null, 0, session.total());
             }
             Optional<Attempt> attempt = start(accountId, item.puzzleId(), entry);
             if (attempt.isPresent()) {
-                return new SessionAttempt(
+                return new SessionAttempt<>(
                         SessionOutcome.STARTED, attempt.get(), item.position(), item.total());
             }
         }
     }
 
     @Override
-    public MoveResult move(String accountId, long attemptId, String moveUci) {
+    public MoveResult<Completion> move(String accountId, long attemptId, String moveUci) {
         requireAccount(accountId);
         AttemptRow attempt = state.attempt(accountId, attemptId).orElse(null);
         if (attempt == null) {
-            return new MoveResult(MoveOutcome.NOT_FOUND, null, 0, null);
+            return new MoveResult<>(MoveOutcome.NOT_FOUND, null, 0, null);
         }
         if (attempt.status() != PerformanceState.Status.ACTIVE) {
-            return new MoveResult(MoveOutcome.FINISHED, null, attempt.wrongMoves(), null);
+            return new MoveResult<>(MoveOutcome.FINISHED, null, attempt.wrongMoves(), null);
         }
         PuzzleLibrary.Puzzle puzzle = puzzle(attempt);
         AttemptSolver.MoveStep step = solver.move(attempt, line(puzzle), moveUci, now());
-        return new MoveResult(
+        return new MoveResult<>(
                 step.outcome(), step.opponentReply(), step.wrongMoves(), completion(step.finish(), puzzle));
     }
 
@@ -182,18 +182,18 @@ public class PuzzleTrainingService implements PuzzleTraining {
     }
 
     @Override
-    public RevealResult reveal(String accountId, long attemptId) {
+    public RevealResult<Completion> reveal(String accountId, long attemptId) {
         requireAccount(accountId);
         AttemptRow attempt = state.attempt(accountId, attemptId).orElse(null);
         if (attempt == null) {
-            return new RevealResult(RevealOutcome.NOT_FOUND, List.of(), null);
+            return new RevealResult<>(RevealOutcome.NOT_FOUND, List.of(), null);
         }
         if (attempt.status() != PerformanceState.Status.ACTIVE) {
-            return new RevealResult(RevealOutcome.FINISHED, List.of(), null);
+            return new RevealResult<>(RevealOutcome.FINISHED, List.of(), null);
         }
         PuzzleLibrary.Puzzle puzzle = puzzle(attempt);
         AttemptSolver.RevealStep step = solver.reveal(attempt, line(puzzle), now());
-        return new RevealResult(
+        return new RevealResult<>(
                 step.outcome(), step.remainingMoves(), completion(step.finish(), puzzle));
     }
 

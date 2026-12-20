@@ -142,7 +142,7 @@ class PatternFamilyTest {
 
             // Solving it updates the same Training List state as any other Puzzle.
             PuzzleTraining training = application.getBean(PuzzleTraining.class);
-            PuzzleTraining.MoveResult result = null;
+            PuzzleTraining.MoveResult<PuzzleTraining.Completion> result = null;
             for (int index = 0; index < KNIGHT_SOLUTION.size(); index += 2) {
                 result = training.move(OWNER, next.attempt().attemptId(), KNIGHT_SOLUTION.get(index));
             }

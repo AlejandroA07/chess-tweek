@@ -23,6 +23,14 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.HintResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.ListCountResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveRequest;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RepetitionResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RevealResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionAttemptResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionResponse;
 import com.chesstweek.web.ApiError;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
@@ -119,11 +127,11 @@ public final class PuzzleTrainingController {
                     String sealedSession,
             @PathVariable("sessionId") long sessionId) {
         return authorized(request, sealedSession, sessionId > 0, account -> {
-            PuzzleTraining.SessionAttempt next = training.nextInSession(account, sessionId);
+            var next = training.nextInSession(account, sessionId);
             return switch (next.outcome()) {
                 case STARTED -> ResponseEntity.status(HttpStatus.CREATED)
                         .cacheControl(CacheControl.noStore())
-                        .body(new SessionAttemptResponse(
+                        .body(new SessionAttemptResponse<>(
                                 PuzzleAttemptResponses.attempt(next.attempt()),
                                 next.position(),
                                 next.total()));
@@ -165,9 +173,9 @@ public final class PuzzleTrainingController {
         boolean valid = attemptId > 0 && body != null && body.move() != null
                 && UCI.matcher(body.move()).matches();
         return authorized(request, sealedSession, valid, account -> {
-            PuzzleTraining.MoveResult result = training.move(account, attemptId, body.move());
+            var result = training.move(account, attemptId, body.move());
             return switch (result.outcome()) {
-                case CORRECT, SOLVED, WRONG -> ok(new MoveResponse(
+                case CORRECT, SOLVED, WRONG -> ok(new MoveResponse<>(
                         lower(result.outcome()),
                         result.opponentReply(),
                         result.wrongMoves(),
@@ -202,9 +210,9 @@ public final class PuzzleTrainingController {
                     String sealedSession,
             @PathVariable("attemptId") long attemptId) {
         return authorized(request, sealedSession, attemptId > 0, account -> {
-            PuzzleTraining.RevealResult result = training.reveal(account, attemptId);
+            var result = training.reveal(account, attemptId);
             return switch (result.outcome()) {
-                case REVEALED -> ok(new RevealResponse(
+                case REVEALED -> ok(new RevealResponse<>(
                         result.remainingMoves(),
                         PuzzleAttemptResponses.completion(result.completion())));
                 case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.ATTEMPT_NOT_FOUND);
@@ -297,29 +305,6 @@ public final class PuzzleTrainingController {
 
     public record CategoriesResponse(List<CategoryResponse> categories) {}
 
-    public record MoveRequest(String move) {}
-
-    public record ListCountResponse(String list, int puzzles) {}
-
-    public record RepetitionResponse(List<ListCountResponse> lists) {}
-
     /** {@code categories[].puzzles} is the account's Mastered count in that category. */
     public record MasteredResponse(int total, List<CategoryResponse> categories) {}
-
-    public record SessionResponse(long sessionId, String list, int total) {}
-
-    public record SessionAttemptResponse(
-            PuzzleAttemptResponses.AttemptResponse attempt, int position, int total) {}
-
-    public record MoveResponse(
-            String outcome,
-            String opponentReply,
-            int wrongMoves,
-            PuzzleAttemptResponses.CompletionResponse completion) {}
-
-    public record HintResponse(String fromSquare) {}
-
-    public record RevealResponse(
-            List<String> remainingMoves, PuzzleAttemptResponses.CompletionResponse completion) {}
-
 }

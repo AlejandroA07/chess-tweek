@@ -24,6 +24,14 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.OwnPuzzleTraining;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.HintResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.ListCountResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveRequest;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RepetitionResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RevealResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionAttemptResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionResponse;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -145,9 +153,9 @@ public final class OwnPuzzleTrainingController {
         boolean valid = attemptId > 0 && body != null && body.move() != null
                 && UCI.matcher(body.move()).matches();
         return write(request, sealedSession, valid, account -> {
-            OwnPuzzleTraining.MoveResult result = training.move(account, attemptId, body.move());
+            var result = training.move(account, attemptId, body.move());
             return switch (result.outcome()) {
-                case CORRECT, SOLVED, WRONG -> TrainingRequests.ok(new MoveResponse(
+                case CORRECT, SOLVED, WRONG -> TrainingRequests.ok(new MoveResponse<>(
                         lower(result.outcome()),
                         result.opponentReply(),
                         result.wrongMoves(),
@@ -187,9 +195,9 @@ public final class OwnPuzzleTrainingController {
                     String sealedSession,
             @PathVariable("attemptId") long attemptId) {
         return write(request, sealedSession, attemptId > 0, account -> {
-            OwnPuzzleTraining.RevealResult result = training.reveal(account, attemptId);
+            var result = training.reveal(account, attemptId);
             return switch (result.outcome()) {
-                case REVEALED -> TrainingRequests.ok(new RevealResponse(
+                case REVEALED -> TrainingRequests.ok(new RevealResponse<>(
                         result.remainingMoves(), completion(result.completion())));
                 case NOT_FOUND -> TrainingRequests.error(
                         HttpStatus.NOT_FOUND, TrainingErrorCodes.ATTEMPT_NOT_FOUND);
@@ -264,9 +272,9 @@ public final class OwnPuzzleTrainingController {
                     String sealedSession,
             @PathVariable("sessionId") long sessionId) {
         return write(request, sealedSession, sessionId > 0, account -> {
-            OwnPuzzleTraining.SessionAttempt next = training.nextInSession(account, sessionId);
+            var next = training.nextInSession(account, sessionId);
             return switch (next.outcome()) {
-                case STARTED -> TrainingRequests.created(new SessionAttemptResponse(
+                case STARTED -> TrainingRequests.created(new SessionAttemptResponse<>(
                         attempt(next.attempt()), next.position(), next.total()));
                 case COMPLETE -> TrainingRequests.error(
                         HttpStatus.CONFLICT, TrainingErrorCodes.SESSION_COMPLETE);
@@ -446,10 +454,6 @@ public final class OwnPuzzleTrainingController {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    public record MoveRequest(String move) {}
-
-    public record ListCountResponse(String list, int puzzles) {}
-
     public record GroupCountResponse(String key, int puzzles) {}
 
     public record GroupsResponse(
@@ -466,8 +470,6 @@ public final class OwnPuzzleTrainingController {
             int discarded,
             List<ListCountResponse> lists,
             GroupsResponse groups) {}
-
-    public record RepetitionResponse(List<ListCountResponse> lists) {}
 
     public record TacticResponse(String theme, String kind) {}
 
@@ -504,15 +506,4 @@ public final class OwnPuzzleTrainingController {
             long elapsedMillis,
             long fastSolveLimitMillis,
             SourceGameResponse sourceGame) {}
-
-    public record MoveResponse(
-            String outcome, String opponentReply, int wrongMoves, CompletionResponse completion) {}
-
-    public record HintResponse(String fromSquare) {}
-
-    public record RevealResponse(List<String> remainingMoves, CompletionResponse completion) {}
-
-    public record SessionResponse(long sessionId, String list, int total) {}
-
-    public record SessionAttemptResponse(AttemptResponse attempt, int position, int total) {}
 }

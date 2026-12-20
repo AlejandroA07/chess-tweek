@@ -23,16 +23,23 @@ export type PuzzleCategory = {
   puzzles: number
 }
 
-export type PuzzleAttempt = {
+/**
+ * What every Puzzle attempt carries, library Puzzle or Own Puzzle: one attempt contract, with each
+ * kind adding its own Puzzle details (platform upgrade Part 5.3).
+ */
+export type AttemptCore = {
   attemptId: number
-  puzzleId: number
-  externalId: string
   positionFen: string
-  setupMove: string
-  rating: number
   ownerMoves: number
   fastSolveLimitMillis: number
   currentList: TrainingList | null
+}
+
+export type PuzzleAttempt = AttemptCore & {
+  puzzleId: number
+  externalId: string
+  setupMove: string
+  rating: number
 }
 
 export type ListCount = { list: TrainingList; puzzles: number }
@@ -45,7 +52,8 @@ export type PracticeSession = { sessionId: number; list: TrainingList; total: nu
 /** {@code position} is the one-based place of the puzzle in the session's shuffled order. */
 export type SessionAttempt = { attempt: PuzzleAttempt; position: number; total: number }
 
-export type PuzzleCompletion = {
+/** What every completed attempt reports, as {@link AttemptCore} is for the attempt. */
+export type CompletionCore = {
   previousList: TrainingList | null
   list: TrainingList
   successes: number
@@ -54,6 +62,9 @@ export type PuzzleCompletion = {
   hintUsed: boolean
   elapsedMillis: number
   fastSolveLimitMillis: number
+}
+
+export type PuzzleCompletion = CompletionCore & {
   gameUrl: string
   themes: string[]
 }
@@ -446,24 +457,17 @@ export function parseSession(value: unknown): PracticeSession {
   return { sessionId: value.sessionId, list: value.list, total: value.total }
 }
 
-/** Shared with the guided course, whose Exercises are Puzzle attempts. */
-export function parseAttempt(value: unknown): PuzzleAttempt {
+/** Checks the fields every Puzzle attempt shares; shared with the Own Puzzles client. */
+export function parseAttemptCore(value: unknown): AttemptCore {
   if (
     !isRecord(value) || !isInteger(value.attemptId, 1, Number.MAX_SAFE_INTEGER) ||
-    !isInteger(value.puzzleId, 1, Number.MAX_SAFE_INTEGER) ||
-    typeof value.externalId !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(value.externalId) ||
-    !isText(value.positionFen, 120) || !isUci(value.setupMove) ||
-    !isInteger(value.rating, 100, 4000) || !isInteger(value.ownerMoves, 1, 100) ||
+    !isText(value.positionFen, 120) || !isInteger(value.ownerMoves, 1, 100) ||
     !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000) ||
     !(value.currentList === null || value.currentList === undefined || isList(value.currentList))
   ) throw new PuzzleRequestError('unavailable')
   return {
     attemptId: value.attemptId,
-    puzzleId: value.puzzleId,
-    externalId: value.externalId,
     positionFen: value.positionFen,
-    setupMove: value.setupMove,
-    rating: value.rating,
     ownerMoves: value.ownerMoves,
     fastSolveLimitMillis: value.fastSolveLimitMillis,
     currentList: isList(value.currentList) ? value.currentList : null,
@@ -471,17 +475,31 @@ export function parseAttempt(value: unknown): PuzzleAttempt {
 }
 
 /** Shared with the guided course, whose Exercises are Puzzle attempts. */
-export function parseCompletion(value: unknown): PuzzleCompletion {
+export function parseAttempt(value: unknown): PuzzleAttempt {
+  const core = parseAttemptCore(value)
+  if (
+    !isRecord(value) || !isInteger(value.puzzleId, 1, Number.MAX_SAFE_INTEGER) ||
+    typeof value.externalId !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(value.externalId) ||
+    !isUci(value.setupMove) || !isInteger(value.rating, 100, 4000)
+  ) throw new PuzzleRequestError('unavailable')
+  return {
+    ...core,
+    puzzleId: value.puzzleId,
+    externalId: value.externalId,
+    setupMove: value.setupMove,
+    rating: value.rating,
+  }
+}
+
+/** Checks the fields every completed attempt shares; shared with the Own Puzzles client. */
+export function parseCompletionCore(value: unknown): CompletionCore {
   if (
     !isRecord(value) ||
     !(value.previousList === null || value.previousList === undefined || isList(value.previousList)) ||
     !isList(value.list) || !isInteger(value.successes, 0, 9) || !isInteger(value.strikes, 0, 1) ||
     !isInteger(value.wrongMoves, 0, 10_000) || typeof value.hintUsed !== 'boolean' ||
     !isInteger(value.elapsedMillis, 0, Number.MAX_SAFE_INTEGER) ||
-    !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000) ||
-    typeof value.gameUrl !== 'string' || !value.gameUrl.startsWith('https://lichess.org/') ||
-    value.gameUrl.length > 240 ||
-    !Array.isArray(value.themes) || value.themes.length > 40 || !value.themes.every(isCategoryKey)
+    !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000)
   ) throw new PuzzleRequestError('unavailable')
   return {
     previousList: isList(value.previousList) ? value.previousList : null,
@@ -492,9 +510,19 @@ export function parseCompletion(value: unknown): PuzzleCompletion {
     hintUsed: value.hintUsed,
     elapsedMillis: value.elapsedMillis,
     fastSolveLimitMillis: value.fastSolveLimitMillis,
-    gameUrl: value.gameUrl,
-    themes: value.themes,
   }
+}
+
+/** Shared with the guided course, whose Exercises are Puzzle attempts. */
+export function parseCompletion(value: unknown): PuzzleCompletion {
+  const core = parseCompletionCore(value)
+  if (
+    !isRecord(value) ||
+    typeof value.gameUrl !== 'string' || !value.gameUrl.startsWith('https://lichess.org/') ||
+    value.gameUrl.length > 240 ||
+    !Array.isArray(value.themes) || value.themes.length > 40 || !value.themes.every(isCategoryKey)
+  ) throw new PuzzleRequestError('unavailable')
+  return { ...core, gameUrl: value.gameUrl, themes: value.themes }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

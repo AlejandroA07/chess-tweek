@@ -49,7 +49,7 @@ class PuzzleTrainingServiceTest {
                 PuzzleTraining.Attempt attempt = training.startRandom(OWNER).orElseThrow();
                 assertThat(attempt.currentList()).isNull();
                 assertThat(seen.add(attempt.puzzleId())).isTrue();
-                PuzzleTraining.MoveResult solved = solve(application, training, attempt, 0);
+                var solved = solve(application, training, attempt, 0);
                 assertThat(solved.outcome()).isEqualTo(MoveOutcome.SOLVED);
                 assertThat(solved.completion().previousList()).isNull();
                 assertThat(solved.completion().performance())
@@ -71,11 +71,11 @@ class PuzzleTrainingServiceTest {
             assertThat(training.move(OWNER, attempt.attemptId(), "a1a1").outcome())
                     .isEqualTo(MoveOutcome.ILLEGAL);
             String wrong = wrongMove(application, attempt, 0);
-            PuzzleTraining.MoveResult first = training.move(OWNER, attempt.attemptId(), wrong);
+            var first = training.move(OWNER, attempt.attemptId(), wrong);
             assertThat(first.outcome()).isEqualTo(MoveOutcome.WRONG);
             assertThat(first.wrongMoves()).isEqualTo(1);
 
-            PuzzleTraining.MoveResult solved = solve(application, training, attempt, 0);
+            var solved = solve(application, training, attempt, 0);
             assertThat(solved.outcome()).isEqualTo(MoveOutcome.SOLVED);
             assertThat(solved.completion().wrongMoves()).isEqualTo(1);
             assertThat(solved.completion().performance().list()).isEqualTo(TrainingList.WRONG_MOVES);
@@ -127,7 +127,7 @@ class PuzzleTrainingServiceTest {
 
             PuzzleTraining.Attempt revealed = training.startRandom(OWNER).orElseThrow();
             List<String> solution = solution(application, revealed);
-            PuzzleTraining.RevealResult reveal = training.reveal(OWNER, revealed.attemptId());
+            var reveal = training.reveal(OWNER, revealed.attemptId());
             assertThat(reveal.outcome()).isEqualTo(PuzzleTraining.RevealOutcome.REVEALED);
             assertThat(reveal.remainingMoves()).isEqualTo(solution);
             assertThat(reveal.completion().hintUsed()).isTrue();
@@ -309,7 +309,7 @@ class PuzzleTrainingServiceTest {
 
             PuzzleTraining.Attempt attempt = training.startRandom(OWNER).orElseThrow();
             assertThat(attempt.puzzleId()).isEqualTo(puzzleId);
-            PuzzleTraining.MoveResult mate = training.move(OWNER, attempt.attemptId(), "b1b8");
+            var mate = training.move(OWNER, attempt.attemptId(), "b1b8");
             assertThat(mate.outcome()).isEqualTo(MoveOutcome.SOLVED);
             assertThat(mate.completion().performance().list()).isEqualTo(TrainingList.RETIRING);
         }
@@ -340,7 +340,7 @@ class PuzzleTrainingServiceTest {
                     .isEqualTo(PuzzleTraining.SessionOutcome.NOT_FOUND);
             List<Long> order = new java.util.ArrayList<>();
             for (int index = 1; index <= BUILT_IN; index++) {
-                PuzzleTraining.SessionAttempt next = training.nextInSession(OWNER, session.sessionId());
+                var next = training.nextInSession(OWNER, session.sessionId());
                 assertThat(next.outcome()).isEqualTo(PuzzleTraining.SessionOutcome.STARTED);
                 assertThat(next.position()).isEqualTo(index);
                 assertThat(next.total()).isEqualTo(BUILT_IN);
@@ -412,7 +412,7 @@ class PuzzleTrainingServiceTest {
                     training.startSession(OWNER, TrainingList.HARD_TO_SOLVE).orElseThrow();
             assertThat(session.total()).isEqualTo(3);
 
-            PuzzleTraining.SessionAttempt first = training.nextInSession(OWNER, session.sessionId());
+            var first = training.nextInSession(OWNER, session.sessionId());
             assertThat(first.position()).isEqualTo(1);
             assertThat(first.total()).isEqualTo(3);
             PuzzleTraining.Attempt attempt = first.attempt();
@@ -433,7 +433,7 @@ class PuzzleTrainingServiceTest {
                     UPDATE training_puzzle_performance SET list = 'retiring', successes = 0
                     WHERE account_id = ? AND puzzle_id = ?
                     """, OWNER, remaining);
-            PuzzleTraining.SessionAttempt second = training.nextInSession(OWNER, session.sessionId());
+            var second = training.nextInSession(OWNER, session.sessionId());
             assertThat(second.outcome()).isEqualTo(PuzzleTraining.SessionOutcome.STARTED);
             assertThat(second.attempt().puzzleId()).isNotIn(attempt.puzzleId(), remaining);
             // The session shrinks to the Puzzles still in the list; its progress never skips.
@@ -516,13 +516,13 @@ class PuzzleTrainingServiceTest {
     }
 
     /** Plays the remaining solution from {@code ply}; returns the final result. */
-    private PuzzleTraining.MoveResult solve(
+    private PuzzleTraining.MoveResult<PuzzleTraining.Completion> solve(
             ConfigurableApplicationContext application,
             PuzzleTraining training,
             PuzzleTraining.Attempt attempt,
             int ply) {
         List<String> solution = solution(application, attempt);
-        PuzzleTraining.MoveResult result = null;
+        PuzzleTraining.MoveResult<PuzzleTraining.Completion> result = null;
         for (int index = ply; index < solution.size(); index += 2) {
             result = training.move(OWNER, attempt.attemptId(), solution.get(index));
             if (index + 2 < solution.size()) {

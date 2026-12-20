@@ -4,10 +4,11 @@ import { isGameRef, type GameRef, type GameSource } from '../games/gameRef'
 import {
   ACTIVE_LISTS,
   isInteger,
-  isList,
   isRecord,
   isText,
   isUci,
+  parseAttemptCore,
+  parseCompletionCore,
   parseHint,
   parseMoveResult,
   parseReveal,
@@ -16,6 +17,8 @@ import {
   read,
   send,
   type ActiveList,
+  type AttemptCore,
+  type CompletionCore,
   type ListCount,
   type MoveResult,
   type PracticeSession,
@@ -69,27 +72,12 @@ export type OwnOverview = {
 }
 
 /** {@code positionFen} has the owner to move; {@code previousMove} led into it, or is null. */
-export type OwnAttempt = {
-  attemptId: number
+export type OwnAttempt = AttemptCore & {
   puzzle: OwnPuzzle
-  positionFen: string
   previousMove: string | null
-  ownerMoves: number
-  fastSolveLimitMillis: number
-  currentList: TrainingList | null
 }
 
-export type OwnCompletion = {
-  previousList: TrainingList | null
-  list: TrainingList
-  successes: number
-  strikes: number
-  wrongMoves: number
-  hintUsed: boolean
-  elapsedMillis: number
-  fastSolveLimitMillis: number
-  sourceGame: SourceGame
-}
+export type OwnCompletion = CompletionCore & { sourceGame: SourceGame }
 
 export type OwnSessionAttempt = { attempt: OwnAttempt; position: number; total: number }
 
@@ -354,45 +342,20 @@ function parseSourceGame(value: unknown): SourceGame {
 }
 
 function parseOwnAttempt(value: unknown): OwnAttempt {
+  const core = parseAttemptCore(value)
   if (
-    !isRecord(value) || !isInteger(value.attemptId, 1, Number.MAX_SAFE_INTEGER) ||
-    !isText(value.positionFen, 120) ||
-    !(value.previousMove === null || value.previousMove === undefined || isUci(value.previousMove)) ||
-    !isInteger(value.ownerMoves, 1, 100) ||
-    !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000) ||
-    !(value.currentList === null || value.currentList === undefined || isList(value.currentList))
+    !isRecord(value) ||
+    !(value.previousMove === null || value.previousMove === undefined || isUci(value.previousMove))
   ) throw new PuzzleRequestError('unavailable')
   return {
-    attemptId: value.attemptId,
+    ...core,
     puzzle: parseOwnPuzzle(value.puzzle),
-    positionFen: value.positionFen,
     previousMove: typeof value.previousMove === 'string' ? value.previousMove : null,
-    ownerMoves: value.ownerMoves,
-    fastSolveLimitMillis: value.fastSolveLimitMillis,
-    currentList: isList(value.currentList) ? value.currentList : null,
   }
 }
 
 function parseOwnCompletion(value: unknown): OwnCompletion {
-  if (
-    !isRecord(value) ||
-    !(value.previousList === null || value.previousList === undefined || isList(value.previousList)) ||
-    !isList(value.list) || !isInteger(value.successes, 0, 9) || !isInteger(value.strikes, 0, 1) ||
-    !isInteger(value.wrongMoves, 0, 10_000) || typeof value.hintUsed !== 'boolean' ||
-    !isInteger(value.elapsedMillis, 0, Number.MAX_SAFE_INTEGER) ||
-    !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    previousList: isList(value.previousList) ? value.previousList : null,
-    list: value.list,
-    successes: value.successes,
-    strikes: value.strikes,
-    wrongMoves: value.wrongMoves,
-    hintUsed: value.hintUsed,
-    elapsedMillis: value.elapsedMillis,
-    fastSolveLimitMillis: value.fastSolveLimitMillis,
-    sourceGame: parseSourceGame(value.sourceGame),
-  }
+  return { ...parseCompletionCore(value), sourceGame: parseSourceGame(isRecord(value) ? value.sourceGame : null) }
 }
 
 /** As the server validates opening group keys: trimmed, 1 to 160 characters, no controls. */

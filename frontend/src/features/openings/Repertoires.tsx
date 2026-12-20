@@ -5,6 +5,7 @@ import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import own from './Repertoires.module.css'
@@ -114,17 +115,17 @@ function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSe
   }, [onSessionFailure])
 
   return <div className={styles.page}>
-    <section className={styles.panel} aria-labelledby="repertoires-title">
+    <section className={panelStyles.panel} aria-labelledby="repertoires-title">
       <h2 id="repertoires-title">Your repertoires</h2>
       {failed && <p role="alert">The repertoires could not be loaded. Reload the page to try again.</p>}
       {list === null && !failed && <p role="status">Loading repertoires…</p>}
-      {list !== null && list.repertoires.length === 0 && <p className={styles.muted}>No repertoires yet. Make one below.</p>}
+      {list !== null && list.repertoires.length === 0 && <p className={panelStyles.muted}>No repertoires yet. Make one below.</p>}
       {list !== null && list.repertoires.length > 0 && <ul className={own.repertoireList}>
         {list.repertoires.map((repertoire) => <li key={repertoire.id}>
           <a href={repertoireHref(repertoire.id)}>{repertoire.name}</a>
           <span className={styles.sourceLabel}>{colorName(repertoire.color)}</span>
           <span className={styles.technical}>{startText(repertoire.startMoves)}</span>
-          <span className={styles.muted}>
+          <span className={panelStyles.muted}>
             {repertoire.moveCount === 1 ? '1 prepared move' : `${repertoire.moveCount.toLocaleString()} prepared moves`}
             {' · '}covered below {repertoire.coverageTarget.toLocaleString()} games
           </span>
@@ -162,7 +163,7 @@ function NewRepertoire({ start, full, onSessionFailure }: {
 
   const startSans = line?.moves.map((move) => move.san) ?? []
 
-  return <section className={styles.panel} aria-labelledby="new-repertoire-title">
+  return <section className={panelStyles.panel} aria-labelledby="new-repertoire-title">
     <h2 id="new-repertoire-title">New repertoire</h2>
     <form className={own.form} onSubmit={(event) => {
       event.preventDefault()
@@ -189,12 +190,12 @@ function NewRepertoire({ start, full, onSessionFailure }: {
         <strong>Starts:</strong>{' '}
         <span className={styles.technical}>{start.length === 0 ? 'From the first move' : line === null ? 'Loading…' : startText(startSans)}</span>
       </p>
-      <p className={styles.muted}>
+      <p className={panelStyles.muted}>
         To start later in the game, open the position in the <a href={explorerHref({ from: null, moves: [] })}>Explorer</a> and
         choose “New repertoire from here”. Coverage only counts from the start position.
       </p>
       {message !== null && <p role="alert">{message}</p>}
-      {full && <p className={styles.muted}>You have the most repertoires Chess Tweek keeps. Delete one to make another.</p>}
+      {full && <p className={panelStyles.muted}>You have the most repertoires Chess Tweek keeps. Delete one to make another.</p>}
       <div className={styles.noteActions}>
         <button type="submit" className={styles.primaryButton} disabled={busy || full || (start.length > 0 && line === null)}>
           {busy ? 'Creating…' : 'Create repertoire'}
@@ -367,13 +368,13 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
         <div className={styles.boardControls}>
           <button type="button" onClick={() => setOrientation(shownOrientation === 'white' ? 'black' : 'white')}>Flip Board</button>
         </div>
-        <p className={styles.muted}>{shownOrientation === 'white' ? 'White' : 'Black'} at the bottom. {toMove !== null && `${toMove} to move.`}</p>
-        {noteEditing && <p className={styles.muted} role="status">Save or cancel the note to move to another position.</p>}
+        <p className={panelStyles.muted}>{shownOrientation === 'white' ? 'White' : 'Black'} at the bottom. {toMove !== null && `${toMove} to move.`}</p>
+        {noteEditing && <p className={panelStyles.muted} role="status">Save or cancel the note to move to another position.</p>}
       </div>
       <div className={styles.sideColumn}>
-        <section className={styles.panel} aria-labelledby="repertoire-title">
+        <section className={panelStyles.panel} aria-labelledby="repertoire-title">
           <h2 id="repertoire-title">{repertoire.repertoire.name}</h2>
-          <p className={styles.muted}>
+          <p className={panelStyles.muted}>
             {colorName(color)} · <span className={styles.technical}>{startText(repertoire.repertoire.startMoves)}</span>
             {' · '}{repertoire.moves.length === 1 ? '1 prepared move' : `${repertoire.moves.length.toLocaleString()} prepared moves`}
           </p>
@@ -392,9 +393,9 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
         <CoveragePanel state={coverage} target={target} gapIndex={gapIndex} disabled={!moving}
           onCheck={() => void checkCoverage()} onGoToGap={goToGap} />
         <NotePanel fen={fen} onEditingChange={setNoteEditing} onSessionFailure={onSessionFailure} />
-        <section className={styles.panel} aria-labelledby="replies-title">
+        <section className={panelStyles.panel} aria-labelledby="replies-title">
           <h2 id="replies-title">Moves played here</h2>
-          <p className={styles.muted}>From {COVERAGE_GAMES}, the games coverage counts.</p>
+          <p className={panelStyles.muted}>From {COVERAGE_GAMES}, the games coverage counts.</p>
           <ExplorerMoves state={stats} target={target} inRepertoire={inRepertoire} ownerToMove={ownerToMove}
             prepared={preparedHere} nodes={graph.nodes} canPlay={moving} onPlay={play} onRetry={retryStats} />
         </section>
@@ -472,7 +473,7 @@ function ExplorerMoves({ state, target, inRepertoire, ownerToMove, prepared, nod
 }) {
   if (state.kind === 'loading') return <p role="status">Loading Lichess games…</p>
   if (state.kind === 'failed') {
-    return <div className={styles.notice} role="alert">
+    return <div className={panelStyles.notice} role="alert">
       <p>{state.code === 'rate_limited'
         ? `Lichess asked Chess Tweek to slow down. Try again in ${state.retryAfterSeconds ?? 60} seconds.`
         : state.code === 'lichess_unavailable'
@@ -486,13 +487,13 @@ function ExplorerMoves({ state, target, inRepertoire, ownerToMove, prepared, nod
   const preparedUcis = new Set(prepared.map((move) => move.uci))
   const status = (uci: string, count: number): ReactNode => {
     if (preparedUcis.has(uci)) return <span className={own.chip} data-kind="ready">{ownerToMove ? 'Your move' : 'Prepared'}</span>
-    if (!inRepertoire || ownerToMove) return <span className={styles.muted}>—</span>
-    if (count < target) return <span className={styles.muted}>Below target</span>
+    if (!inRepertoire || ownerToMove) return <span className={panelStyles.muted}>—</span>
+    if (count < target) return <span className={panelStyles.muted}>Below target</span>
     return <span className={own.chip} data-kind="gap">Gap</span>
   }
   return <div className={styles.statistics}>
     {data.opening !== null && <p className={styles.opening}><span className={styles.technical}>{data.opening.eco}</span> {data.opening.name}</p>}
-    {data.stale && <p className={styles.notice} role="status">Lichess could not be reached, so these are the results saved on {new Date(data.fetchedAt).toLocaleDateString()}.</p>}
+    {data.stale && <p className={panelStyles.notice} role="status">Lichess could not be reached, so these are the results saved on {new Date(data.fetchedAt).toLocaleDateString()}.</p>}
     {total === 0 ? <p>No games at this level reached this position.</p> : <>
       <p className={styles.summary}>
         <span className={styles.technical}>{total.toLocaleString()}</span> games · White wins {percent(data.results.white, total)} · Draws {percent(data.results.draws, total)} · Black wins {percent(data.results.black, total)}
@@ -523,9 +524,9 @@ function ExplorerMoves({ state, target, inRepertoire, ownerToMove, prepared, nod
         </tbody>
       </table>
       {inRepertoire && !ownerToMove && nodes.size > 1 &&
-        <p className={styles.muted}>A gap is a reply played in at least {target.toLocaleString()} games with no prepared answer. A reply that reaches a prepared position by another move order counts as covered in the coverage check.</p>}
+        <p className={panelStyles.muted}>A gap is a reply played in at least {target.toLocaleString()} games with no prepared answer. A reply that reaches a prepared position by another move order counts as covered in the coverage check.</p>}
     </>}
-    <p className={styles.muted}>Statistics from the Lichess opening explorer, saved {new Date(data.fetchedAt).toLocaleString()}.</p>
+    <p className={panelStyles.muted}>Statistics from the Lichess opening explorer, saved {new Date(data.fetchedAt).toLocaleString()}.</p>
   </div>
 }
 
@@ -541,9 +542,9 @@ function CoveragePanel({ state, target, gapIndex, disabled, onCheck, onGoToGap }
   const gaps = coverage?.gaps ?? []
   const biggest = gaps.reduce((best, gap, index) => best === -1 || gap.games > gaps[best].games ? index : best, -1)
   const next = gaps.length === 0 ? -1 : (gapIndex + 1) % gaps.length
-  return <section className={styles.panel} aria-labelledby="coverage-title">
+  return <section className={panelStyles.panel} aria-labelledby="coverage-title">
     <h2 id="coverage-title">Coverage</h2>
-    <p className={styles.muted}>
+    <p className={panelStyles.muted}>
       A line is covered once it reaches a position played in fewer than {target.toLocaleString()} {COVERAGE_GAMES}.
     </p>
     <div className={styles.noteActions}>
@@ -565,11 +566,11 @@ function CoveragePanel({ state, target, gapIndex, disabled, onCheck, onGoToGap }
         {gaps.length === 0 ? 'no gaps' : gaps.length === 1 ? '1 gap' : `${gaps.length} gaps`} ·{' '}
         {coverage.checkedPositions === 1 ? '1 position checked' : `${coverage.checkedPositions} positions checked`}
       </p>
-      {coverage.stop === 'rate_limited' && <p className={styles.notice}>Lichess asked Chess Tweek to slow down, so the check stopped. Check again in {coverage.retryAfterSeconds ?? 60} seconds to continue.</p>}
-      {coverage.stop === 'unavailable' && <p className={styles.notice}>Lichess could not be reached, so the check stopped. Positions already checked are saved; check again to continue.</p>}
-      {coverage.stop === 'unfinished' && <p className={styles.notice}>The check stopped after {coverage.checkedPositions} positions. Check again to continue; positions already checked come back at once.</p>}
-      {coverage.stop !== 'complete' && <p className={styles.muted}>Gaps in the positions not checked yet are not counted, so the real share may be lower.</p>}
-      {state.kind === 'ready' && state.changed && <p className={styles.muted}>The repertoire changed since this check.</p>}
+      {coverage.stop === 'rate_limited' && <p className={panelStyles.notice}>Lichess asked Chess Tweek to slow down, so the check stopped. Check again in {coverage.retryAfterSeconds ?? 60} seconds to continue.</p>}
+      {coverage.stop === 'unavailable' && <p className={panelStyles.notice}>Lichess could not be reached, so the check stopped. Positions already checked are saved; check again to continue.</p>}
+      {coverage.stop === 'unfinished' && <p className={panelStyles.notice}>The check stopped after {coverage.checkedPositions} positions. Check again to continue; positions already checked come back at once.</p>}
+      {coverage.stop !== 'complete' && <p className={panelStyles.muted}>Gaps in the positions not checked yet are not counted, so the real share may be lower.</p>}
+      {state.kind === 'ready' && state.changed && <p className={panelStyles.muted}>The repertoire changed since this check.</p>}
     </div>}
     {gaps.length > 0 && <ol className={own.gapList} aria-label="Gaps, in repertoire order">
       {gaps.slice(0, 30).map((gap, index) => <li key={index}>
@@ -579,7 +580,7 @@ function CoveragePanel({ state, target, gapIndex, disabled, onCheck, onGoToGap }
         <span className={styles.technical}>{gap.games.toLocaleString()} games</span>
       </li>)}
     </ol>}
-    {gaps.length > 30 && <p className={styles.muted}>And {gaps.length - 30} more gaps; “Go to next gap” reaches them all.</p>}
+    {gaps.length > 30 && <p className={panelStyles.muted}>And {gaps.length - 30} more gaps; “Go to next gap” reaches them all.</p>}
   </section>
 }
 
@@ -614,20 +615,20 @@ function LinesPanel({ repertoire, graph, currentKey }: { repertoire: Repertoire;
             aria-current={childKey === currentKey ? 'location' : undefined}>
             {moveText(move.from, move.san)}
           </a>
-          {transposes && <span className={styles.muted}> (transposes)</span>}
+          {transposes && <span className={panelStyles.muted}> (transposes)</span>}
           {!transposes && render(move.to, childPath)}
         </li>
       })}
     </ul>
   }
-  return <section className={styles.panel} aria-labelledby="lines-title">
+  return <section className={panelStyles.panel} aria-labelledby="lines-title">
     <h2 id="lines-title">All lines</h2>
     <div className={styles.noteActions}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide the lines' : 'Show the lines'}</button>
     </div>
     {open && (repertoire.moves.length === 0
-      ? <p className={styles.muted}>No moves prepared yet.</p>
-      : <>{render(repertoire.startFen, [])}{limit.left <= 0 && <p className={styles.muted}>The first 400 moves are shown.</p>}</>)}
+      ? <p className={panelStyles.muted}>No moves prepared yet.</p>
+      : <>{render(repertoire.startFen, [])}{limit.left <= 0 && <p className={panelStyles.muted}>The first 400 moves are shown.</p>}</>)}
   </section>
 }
 
@@ -647,7 +648,7 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
   const targetValue = Number(target)
   const validTarget = Number.isInteger(targetValue) && targetValue >= 1 && targetValue <= MAX_TARGET
 
-  return <section className={styles.panel} aria-labelledby="settings-title">
+  return <section className={panelStyles.panel} aria-labelledby="settings-title">
     <h2 id="settings-title">Settings</h2>
     <form className={own.form} onSubmit={(event) => {
       event.preventDefault()
@@ -667,7 +668,7 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
       <label htmlFor={targetId}>Coverage target (games)</label>
       <input id={targetId} type="number" inputMode="numeric" min={1} max={MAX_TARGET} step={1} value={target}
         aria-describedby={`${targetId}-help`} onChange={(event) => setTarget(event.target.value)} />
-      <p id={`${targetId}-help`} className={styles.muted}>A line counts as covered once fewer games than this reach it. Lower means deeper preparation.</p>
+      <p id={`${targetId}-help`} className={panelStyles.muted}>A line counts as covered once fewer games than this reach it. Lower means deeper preparation.</p>
       {message !== null && <p role="status">{message}</p>}
       <div className={styles.noteActions}>
         <button type="submit" className={styles.primaryButton} disabled={busy || !validTarget}>{busy ? 'Saving…' : 'Save settings'}</button>
@@ -690,9 +691,9 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
 }
 
 function ExportPanel({ repertoire }: { repertoire: Repertoire }) {
-  return <section className={styles.panel} aria-labelledby="pgn-title">
+  return <section className={panelStyles.panel} aria-labelledby="pgn-title">
     <h2 id="pgn-title">PGN</h2>
     <p><a className={styles.studyLink} href={exportHref(repertoire.repertoire.id)} download>Export as PGN</a></p>
-    <p className={styles.muted}>The export holds every line, with your notes as comments.</p>
+    <p className={panelStyles.muted}>The export holds every line, with your notes as comments.</p>
   </section>
 }

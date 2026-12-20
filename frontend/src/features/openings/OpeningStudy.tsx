@@ -10,6 +10,7 @@ import { positionKey } from '../../shared/chess/boardPosition'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
   explorerHref,
@@ -189,7 +190,7 @@ function StudyPage({ route, onSessionFailure }: {
         {' '}{data.positionGames.toLocaleString('en-US')} Masters {data.positionGames === 1 ? 'game reached' : 'games reached'} this position.
       </p>}
       {variation.kind === 'loading' && <p role="status">Following the most played Masters moves…</p>}
-      {variation.kind === 'failed' && <div className={styles.notice} role="alert">
+      {variation.kind === 'failed' && <div className={panelStyles.notice} role="alert">
         <p>{failureText(variation.failure, 'The variation could not be studied.')}</p>
         <button type="button" onClick={() => void variationQuery.refetch()}>Try again</button>
       </div>}
@@ -230,11 +231,11 @@ function StudyPage({ route, onSessionFailure }: {
             Play from here as {orientation === 'white' ? 'White' : 'Black'}
           </button>
         </div>
-        <p className={styles.muted}>
+        <p className={panelStyles.muted}>
           {`Showing ${shown.kind === 'main' ? 'the main line' : shownTitle(shown)}.`}
           {' '}{orientation === 'white' ? 'White' : 'Black'} at the bottom.{toMove !== null && ` ${toMove} to move.`}
         </p>
-        {noteEditing && <p className={styles.muted} role="status">Save or cancel the note to move to another position.</p>}
+        {noteEditing && <p className={panelStyles.muted} role="status">Save or cancel the note to move to another position.</p>}
       </div>
       <div className={styles.sideColumn}>
         {shown.kind === 'main'
@@ -271,12 +272,12 @@ function StudyPage({ route, onSessionFailure }: {
             backDisabled={noteEditing}
           />}
         <StudiesAtPosition fen={fen} disabled={noteEditing} onOpenChapter={openChapter} onSessionFailure={onSessionFailure} />
-        <section className={styles.panel} aria-labelledby="study-games-title">
+        <section className={panelStyles.panel} aria-labelledby="study-games-title">
           <h2 id="study-games-title" ref={gamesHeading} tabIndex={-1}>Masters games</h2>
           {data.games.length === 0
-            ? <p className={styles.muted}>No Masters game reached this position.</p>
+            ? <p className={panelStyles.muted}>No Masters game reached this position.</p>
             : <>
-              <p className={styles.muted}>Games of titled players over the board that reached this position. Choose one to step through its moves; it is downloaded from Lichess once and saved.</p>
+              <p className={panelStyles.muted}>Games of titled players over the board that reached this position. Choose one to step through its moves; it is downloaded from Lichess once and saved.</p>
               <ul className={styles.gameList}>
                 {data.games.map((summary) => <li key={summary.id} className={studyStyles.gameRow}>
                   <button
@@ -289,7 +290,7 @@ function StudyPage({ route, onSessionFailure }: {
                     {player(summary.white)} – {player(summary.black)}
                   </button>
                   <span className={styles.technical}>{resultText(summary.winner)}</span>
-                  {summary.year !== null && <span className={styles.muted}>{summary.year}</span>}
+                  {summary.year !== null && <span className={panelStyles.muted}>{summary.year}</span>}
                 </li>)}
               </ul>
             </>}
@@ -315,9 +316,9 @@ function MainLinePanel({ data, engine, cursor, disabled, whiteFirst, firstMove, 
 }) {
   const offset = data.variation.length
   const engineOffset = offset + data.mainLine.length
-  return <section className={styles.panel} aria-labelledby="main-line-title">
+  return <section className={panelStyles.panel} aria-labelledby="main-line-title">
     <h2 id="main-line-title">Main line</h2>
-    {data.stale && <p className={styles.notice} role="status">Lichess could not be reached for every position, so some moves come from saved answers.</p>}
+    {data.stale && <p className={panelStyles.notice} role="status">Lichess could not be reached for every position, so some moves come from saved answers.</p>}
     {data.variation.length > 0 && <>
       <h3>The variation</h3>
       <MoveButtons moves={data.variation} from={0} cursor={cursor} disabled={disabled} whiteFirst={whiteFirst} firstMove={firstMove} onSelect={onSelect} />
@@ -332,20 +333,20 @@ function MainLinePanel({ data, engine, cursor, disabled, whiteFirst, firstMove, 
         }} />}
     {data.ending === 'left_theory' && data.mainLine.length > 0 && <p className={studyStyles.endNote}>Theory ends here: no Masters move from this position was played in at least 2 games.</p>}
     {data.ending === 'repetition' && <p className={studyStyles.endNote}>Theory ends here: the main line repeats a position, as Masters games do when they are drawn by repetition.</p>}
-    {data.ending === 'ply_limit' && <p className={styles.muted}>The main line is shown for its first 100 moves; theory continues.</p>}
-    {data.ending === 'interrupted' && <div className={styles.notice} role="alert">
+    {data.ending === 'ply_limit' && <p className={panelStyles.muted}>The main line is shown for its first 100 moves; theory continues.</p>}
+    {data.ending === 'interrupted' && <div className={panelStyles.notice} role="alert">
       <p>Lichess stopped answering, so the main line ends early.</p>
       <button type="button" onClick={onRetry}>Try again</button>
     </div>}
     {engine !== null && <>
       <h3>Stockfish continues</h3>
       {engine.kind === 'loading' && <p role="status">Stockfish is looking at the position where theory ends…</p>}
-      {engine.kind === 'failed' && <div className={styles.notice} role="alert">
+      {engine.kind === 'failed' && <div className={panelStyles.notice} role="alert">
         <p>{engineFailureText(engine.failure)}</p>
         <button type="button" onClick={onEngineRetry}>Try again</button>
       </div>}
       {engine.kind === 'ready' && <>
-        <p className={styles.muted}>Stockfish's best line after theory, scored from White's side: <span className={styles.technical}>{scoreText(engine.data)}</span>.</p>
+        <p className={panelStyles.muted}>Stockfish's best line after theory, scored from White's side: <span className={styles.technical}>{scoreText(engine.data)}</span>.</p>
         <MoveButtons moves={engine.data.moves} from={engineOffset} cursor={cursor} disabled={disabled} whiteFirst={whiteFirst} firstMove={firstMove} onSelect={onSelect} />
       </>}
     </>}
@@ -366,21 +367,21 @@ function ChapterPanel({ match, chapter, cursor, disabled, onSelect, onRetry, onB
   const comment = data === null ? null : cursor === 0 ? data.intro : data.moves[cursor - 1]?.comment ?? null
   const whiteFirst = (data?.start ?? START_FEN).split(' ')[1] === 'w'
   const firstMove = Number((data?.start ?? START_FEN).split(' ')[5]) || 1
-  return <section className={styles.panel} aria-labelledby="chapter-title">
+  return <section className={panelStyles.panel} aria-labelledby="chapter-title">
     <h2 id="chapter-title">{match.chapterName}</h2>
-    <p className={styles.muted}>
+    <p className={panelStyles.muted}>
       From <a href={match.chapterUrl} target="_blank" rel="noreferrer">{match.study.name}</a>
       {match.study.author === null ? '' : ` by ${match.study.author}`} on Lichess.
     </p>
     <button type="button" className={studyStyles.backButton} onClick={onBack} disabled={backDisabled}>Back to the main line</button>
     {chapter?.kind === 'loading' && <p role="status">Opening the chapter…</p>}
-    {chapter?.kind === 'failed' && <div className={styles.notice} role="alert">
+    {chapter?.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>{chapter.failure.kind === 'study_not_found' ? 'This study is no longer saved.' : 'The chapter could not be opened.'}</p>
       <button type="button" onClick={onRetry} disabled={backDisabled}>Try again</button>
     </div>}
     {data !== null && <>
       {data.moves.length === 0
-        ? <p className={styles.muted}>This chapter has no moves.</p>
+        ? <p className={panelStyles.muted}>This chapter has no moves.</p>
         : <MoveButtons moves={data.moves} from={0} cursor={cursor} disabled={disabled} whiteFirst={whiteFirst} firstMove={firstMove} onSelect={onSelect} />}
       <div aria-live="polite">
         {comment !== null && <p className={studyStyles.chapterComment}>{comment}</p>}
@@ -400,21 +401,21 @@ function GamePanel({ summary, game, cursor, disabled, onSelect, onRetry, onBack,
   backDisabled: boolean
 }) {
   const data = game?.kind === 'ready' ? game.data : null
-  return <section className={styles.panel} aria-labelledby="game-title">
+  return <section className={panelStyles.panel} aria-labelledby="game-title">
     <h2 id="game-title">{gameTitle(summary)}</h2>
     <button type="button" className={studyStyles.backButton} onClick={onBack} disabled={backDisabled}>Back to the main line</button>
     {game?.kind === 'loading' && <p role="status">Downloading the game from Lichess…</p>}
-    {game?.kind === 'failed' && <div className={styles.notice} role="alert">
+    {game?.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>{failureText(game.failure, 'The game could not be loaded.')}</p>
       <button type="button" onClick={onRetry}>Try again</button>
     </div>}
     {data !== null && <>
-      <p className={styles.muted}>
+      <p className={panelStyles.muted}>
         {[data.event, data.year, resultText(data.result === '1-0' ? 'white' : data.result === '0-1' ? 'black' : null)]
           .filter((part) => part !== null).join(' · ')}
       </p>
       <MoveButtons moves={data.moves} from={0} cursor={cursor} disabled={disabled} whiteFirst firstMove={1} onSelect={onSelect} />
-      {data.totalPlies > data.moves.length && <p className={styles.muted}>The first {data.moves.length / 2} moves of {Math.ceil(data.totalPlies / 2)} are shown.</p>}
+      {data.totalPlies > data.moves.length && <p className={panelStyles.muted}>The first {data.moves.length / 2} moves of {Math.ceil(data.totalPlies / 2)} are shown.</p>}
     </>}
   </section>
 }

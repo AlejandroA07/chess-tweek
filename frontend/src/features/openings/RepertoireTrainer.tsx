@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import own from './Repertoires.module.css'
 import { REPERTOIRES, repertoireHref } from './repertoireApi'
 import {
@@ -83,7 +84,7 @@ export function TrainButton({ repertoireId, onSessionFailure }: { repertoireId: 
         if (code !== null) setMessage(failureText(code))
       }).finally(() => setBusy(false))
     }}>{busy ? 'Starting…' : 'Train this repertoire'}</button>
-    {busy && <p className={styles.muted} role="status">Finding your first move. A new position can take Stockfish a few seconds.</p>}
+    {busy && <p className={panelStyles.muted} role="status">Finding your first move. A new position can take Stockfish a few seconds.</p>}
     {message !== null && <p role="alert">{message}</p>}
   </div>
 }
@@ -163,13 +164,13 @@ export function RepertoireTrainer({ sessionId, onSessionFailure }: { sessionId: 
         {message !== null && <p role="alert">{message}</p>}
       </div>
       <div className={styles.sideColumn}>
-        <section className={styles.panel} aria-labelledby="trainer-title">
+        <section className={panelStyles.panel} aria-labelledby="trainer-title">
           <h2 id="trainer-title">Training {drill.repertoireName}</h2>
-          <p className={styles.muted}>
+          <p className={panelStyles.muted}>
             You play {drill.color === 'white' ? 'White' : 'Black'} · {drill.answered} of {drill.limit} moves answered
           </p>
-          {drill.newLine && drill.answered > 0 && asking && <p className={styles.muted}>The last line ended; this is a new one.</p>}
-          {drill.stage === 'pending' && drill.problem !== null && <div className={styles.notice} role="alert">
+          {drill.newLine && drill.answered > 0 && asking && <p className={panelStyles.muted}>The last line ended; this is a new one.</p>}
+          {drill.stage === 'pending' && drill.problem !== null && <div className={panelStyles.notice} role="alert">
             <p>{problemText(drill.problem, drill.retryAfterSeconds)}</p>
             <button type="button" disabled={busy} onClick={() => void run(() => proceed(sessionId))}>Try again</button>
           </div>}
@@ -221,13 +222,13 @@ function FeedbackPanel({ feedback, busy, onAccept }: {
       {played !== null && <> ({played})</>}; your repertoire plays <span className={styles.technical}>{feedback.expected.san}</span>
       {expected !== null && <> ({expected})</>}.
     </p>
-    {played === null && <p className={styles.muted}>Stockfish could not score the moves this time.</p>}
-    <p className={styles.muted}>Scores are in pawns from your side. This position comes back later in the session and tomorrow.</p>
+    {played === null && <p className={panelStyles.muted}>Stockfish could not score the moves this time.</p>}
+    <p className={panelStyles.muted}>Scores are in pawns from your side. This position comes back later in the session and tomorrow.</p>
     {feedback.note !== null && <div>
       <h3>Note</h3>
       <p className={styles.noteText}>{feedback.note}</p>
     </div>}
-    {feedback.betterMove !== null && <div className={styles.notice}>
+    {feedback.betterMove !== null && <div className={panelStyles.notice}>
       <p>
         Stockfish now prefers <span className={styles.technical}>{feedback.betterMove.san}</span>
         {feedback.betterScore !== null && <> ({scoreText(feedback.betterScore)})</>}. Replace the saved move with it? Your
@@ -256,7 +257,7 @@ function SummaryPanel({ sessionId, repertoireId, onSessionFailure }: {
     return () => controller.abort()
   }, [sessionId, onSessionFailure])
 
-  return <section className={styles.panel} aria-labelledby="summary-title">
+  return <section className={panelStyles.panel} aria-labelledby="summary-title">
     <h2 id="summary-title">Session summary</h2>
     {failed && <p role="alert">The summary could not be loaded.</p>}
     {summary === null && !failed && <p role="status">Loading the summary…</p>}
@@ -274,11 +275,11 @@ function SummaryPanel({ sessionId, repertoireId, onSessionFailure }: {
         <ol className={own.summaryList} aria-label="Weakest positions">
           {summary.weakest.map((weak, index) => <li key={index}>
             <a href={repertoireHref(repertoireId, weak.line)}>Position {index + 1}</a>{' '}
-            <span className={styles.muted}>{weak.wrong} wrong, {weak.right} right</span>
+            <span className={panelStyles.muted}>{weak.wrong} wrong, {weak.right} right</span>
           </li>)}
         </ol>
       </>}
-      <p className={styles.muted}>
+      <p className={panelStyles.muted}>
         For how much of the opening your repertoire covers, open the repertoire and press Check coverage.
       </p>
       <div className={styles.noteActions}>

@@ -5,6 +5,8 @@ import { EvaluationBar, formatEngineScore, type BarEvaluation } from '../../shar
 import { CoachPanel } from '../games/CoachPanel'
 import { coachCardAfter } from '../games/coach'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
+import feedbackStyles from '../../shared/ui/MoveFeedback.module.css'
 import playStyles from './Playthrough.module.css'
 import {
   fetchPlaythroughReply,
@@ -201,16 +203,16 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
       <div className={styles.boardControls}>
         <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
       </div>
-      <p className={styles.muted}>
+      <p className={panelStyles.muted}>
         You play {titleCase(ownerSide)}. {orientation === 'white' ? 'White' : 'Black'} at the bottom.
         {!ended && ` ${titleCase(toMove)} to move.`}
       </p>
     </div>
     <div className={styles.sideColumn}>
-      <section className={styles.panel} aria-labelledby="playthrough-title">
+      <section className={panelStyles.panel} aria-labelledby="playthrough-title">
         <p className={styles.eyebrow}>Play it through with Stockfish</p>
         <h2 id="playthrough-title">Your playthrough</h2>
-        <p className={styles.muted}>
+        <p className={panelStyles.muted}>
           Make your moves on the board. Stockfish judges each one with the Game Review labels, and the other side
           answers by itself: the most played Masters move while the line is in theory, then Stockfish's best move.
           Unless you save it to Games, the playthrough is discarded when you end it.
@@ -234,34 +236,34 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
         {request.kind === 'waiting' && <button type="button" className={playStyles.end} onClick={() => {
           stop()
         }}>Stop waiting</button>}
-        {request.kind === 'failed' && <div className={styles.notice} role="alert">
+        {request.kind === 'failed' && <div className={panelStyles.notice} role="alert">
           <p>{playthroughFailureText(request.failure)}</p>
           <button type="button" onClick={request.retry}>Try again</button>
         </div>}
         <h3>This move</h3>
         <div aria-live="polite">
           {judged === null
-            ? <p className={styles.muted}>{node.move === null ? 'Nothing played yet.' : `${label(node)} was the other side's move.`}</p>
+            ? <p className={panelStyles.muted}>{node.move === null ? 'Nothing played yet.' : `${label(node)} was the other side's move.`}</p>
             : <Verdict
               judgement={judged.judgement as MoveJudgement}
               played={label(judged)}
               better={numberedLabel(depthOf(tree, judged) - 1, (judged.judgement as MoveJudgement).bestLine[0].san, whiteFirst, firstMove)}
               arrowShown={deciding} />}
-          {node.by === 'other' && node.reply !== null && <p className={styles.muted}>
+          {node.by === 'other' && node.reply !== null && <p className={panelStyles.muted}>
             {node.reply.source === 'masters'
               ? `The other side played ${label(node)}, the most played Masters move here (${(node.reply.games ?? 0).toLocaleString('en-US')} games).`
               : `The other side played ${label(node)}, Stockfish's best move.`}
             {!node.theory && node.reply.source === 'stockfish' && parent !== null && parent.theory && ' Theory ended here.'}
           </p>}
-          {node.lichessFailed && <p className={playStyles.warning}>
+          {node.lichessFailed && <p className={feedbackStyles.warning}>
             Lichess could not be reached, so Stockfish moved instead of the Masters games. Lichess is asked again at your next move.
           </p>}
-          {ended && <p className={playStyles.feedback}>{ending === 'checkmate' ? 'Checkmate. The game is over.' : 'Stalemate. The game is drawn.'}</p>}
+          {ended && <p className={feedbackStyles.feedback}>{ending === 'checkmate' ? 'Checkmate. The game is over.' : 'Stalemate. The game is drawn.'}</p>}
         </div>
         {judged !== null && judged.judgement !== null && judged.judgement.label !== 'none' &&
           <CoachPanel key={judged.id} card={coachCardAfter(judged.judgement.review, judged.fen, true)} />}
-        {deciding && better !== null && <div className={playStyles.actions}>
-          <button type="button" className={playStyles.primary} onClick={() => {
+        {deciding && better !== null && <div className={feedbackStyles.actions}>
+          <button type="button" className={feedbackStyles.primary} onClick={() => {
             if (parent === null) return
             show(parent.id)
             void play(parent, better.uci)
@@ -273,13 +275,13 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
         </div>}
         <h3>Moves</h3>
         {line.length === 1
-          ? <p className={styles.muted}>No moves yet.</p>
+          ? <p className={panelStyles.muted}>No moves yet.</p>
           : <ol className={styles.moveList}>
             {line.slice(1).map((item) => <li key={item.id}>
               <button type="button" aria-current={item.id === node.id ? 'step' : undefined} disabled={pending}
                 onClick={() => show(item.id)}>{label(item)}</button>
               {item.judgement !== null && item.judgement.label !== 'none' &&
-                <span className={playStyles.label} data-label={item.judgement.label}>{LABEL_TEXT[item.judgement.label]}</span>}
+                <span className={feedbackStyles.label} data-label={item.judgement.label}>{LABEL_TEXT[item.judgement.label]}</span>}
             </li>)}
           </ol>}
         {otherMoves(tree).length > 0 && <>
@@ -290,9 +292,9 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
             </li>)}
           </ol>
         </>}
-        <p className={styles.muted}>{node.theory ? 'This line is still in Masters theory.' : 'This line has left Masters theory.'}</p>
-        <div className={playStyles.actions}>
-          <button type="button" className={playStyles.primary} disabled={pending || saving === 'saving' || lineToSave.length === 0}
+        <p className={panelStyles.muted}>{node.theory ? 'This line is still in Masters theory.' : 'This line has left Masters theory.'}</p>
+        <div className={feedbackStyles.actions}>
+          <button type="button" className={feedbackStyles.primary} disabled={pending || saving === 'saving' || lineToSave.length === 0}
             onClick={() => void save()}>
             {savedId === null ? 'Save to Games' : 'Save changes'}
           </button>
@@ -300,11 +302,11 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
         <div aria-live="polite">
           {saving === 'saving' && <p role="status">Saving the line on the board…</p>}
           {saving === 'idle' && savedId !== null && savedKey === lineKey &&
-            <p className={styles.muted}>This line is saved in <a href={SAVED_PLAYTHROUGHS}>Saved Playthroughs</a>.</p>}
+            <p className={panelStyles.muted}>This line is saved in <a href={SAVED_PLAYTHROUGHS}>Saved Playthroughs</a>.</p>}
           {saving === 'idle' && savedId !== null && savedKey !== lineKey &&
-            <p className={styles.muted}>The line on the board differs from the saved one. Save changes to keep it.</p>}
+            <p className={panelStyles.muted}>The line on the board differs from the saved one. Save changes to keep it.</p>}
         </div>
-        {typeof saving === 'object' && <div className={styles.notice} role="alert">
+        {typeof saving === 'object' && <div className={panelStyles.notice} role="alert">
           <p>{saving.failure.kind === 'too_many_playthroughs'
             ? 'Games already keeps 500 playthroughs. Delete some in Games to save this one.'
             : saving.failure.kind === 'playthrough_not_found'
@@ -330,7 +332,7 @@ export function Verdict({ judgement, played, better, arrowShown }: {
   const after = judgement.scoreAfter === null ? null : formatEngineScore(judgement.scoreAfter.centipawns, judgement.scoreAfter.mate)
   const loss = judgement.lossPercentagePoints.toLocaleString('en-US', { maximumFractionDigits: 1 })
   if (judgement.playedBest) {
-    return <p className={playStyles.feedback}>
+    return <p className={feedbackStyles.feedback}>
       {played} was Stockfish's choice.{after !== null && <> Stockfish scores the position <span className={styles.technical}>{after}</span>.</>}
     </p>
   }
@@ -339,10 +341,10 @@ export function Verdict({ judgement, played, better, arrowShown }: {
     : judgement.mateEvent === 'allowed_mate'
       ? 'It allows a forced mate.'
       : `It lost ${loss} percentage points of expected score.`
-  return <p className={playStyles.feedback} data-label={judgement.label}>
+  return <p className={feedbackStyles.feedback} data-label={judgement.label}>
     {judgement.label === 'none'
       ? <>{played} is fine: it lost {loss} percentage points of expected score.</>
-      : <><strong className={playStyles.label} data-label={judgement.label}>{LABEL_TEXT[judgement.label]}.</strong> {played}: {reason}</>}
+      : <><strong className={feedbackStyles.label} data-label={judgement.label}>{LABEL_TEXT[judgement.label]}.</strong> {played}: {reason}</>}
     {' '}Stockfish preferred <span className={styles.technical}>{better}</span>{arrowShown ? ', shown with an arrow' : ''}.
     {after !== null && <> Stockfish now scores the position <span className={styles.technical}>{after}</span>.</>}
   </p>

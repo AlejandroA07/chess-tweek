@@ -4,6 +4,7 @@ import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess
 import { gameReviewHref } from '../games/gameRef'
 import { newRepertoireHref } from './repertoireApi'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
@@ -94,20 +95,20 @@ export function OpeningNotes({ onSessionFailure }: { onSessionFailure: (failure:
   const others = entries?.filter((entry) => entry.opening === null) ?? []
 
   return <div className={styles.page}>
-    <section className={styles.panel} aria-label="Positions with notes">
+    <section className={panelStyles.panel} aria-label="Positions with notes">
       {entries !== null && entries.length === 0 &&
-        <p className={styles.muted}>No notes yet. Open a position in the <a href={explorerHref({ from: null, moves: [] })}>Explorer</a> and write one.</p>}
+        <p className={panelStyles.muted}>No notes yet. Open a position in the <a href={explorerHref({ from: null, moves: [] })}>Explorer</a> and write one.</p>}
       {failed && <p role="alert">The notes could not be loaded. Reload the page to try again.</p>}
       {entries === null && !failed && <p role="status">Loading notes…</p>}
       {openings.map((opening) => <div key={opening} className={styles.noteGroup}>
-        <h3>{opening}</h3>
+        <h3 className={styles.noteGroupTitle}>{opening}</h3>
         <ul className={styles.noteList}>
           {entries!.filter((entry) => entry.opening === opening).map((entry) =>
             <NoteLink key={entry.fen + entry.title} entry={entry} />)}
         </ul>
       </div>)}
       {others.length > 0 && <div className={styles.noteGroup}>
-        <h3>Your other notes</h3>
+        <h3 className={styles.noteGroupTitle}>Your other notes</h3>
         <ul className={styles.noteList}>{others.map((entry) => <NoteLink key={entry.fen} entry={entry} />)}</ul>
       </div>}
     </section>
@@ -226,11 +227,11 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
         <div className={styles.boardControls}>
           <button type="button" onClick={() => setOrientation(orientation === 'white' ? 'black' : 'white')}>Flip Board</button>
         </div>
-        <p className={styles.muted}>{orientation === 'white' ? 'White' : 'Black'} at the bottom. {toMove !== null && `${toMove} to move.`}</p>
-        {noteEditing && <p className={styles.muted} role="status">Save or cancel the note to move to another position.</p>}
+        <p className={panelStyles.muted}>{orientation === 'white' ? 'White' : 'Black'} at the bottom. {toMove !== null && `${toMove} to move.`}</p>
+        {noteEditing && <p className={panelStyles.muted} role="status">Save or cancel the note to move to another position.</p>}
       </div>
       <div className={styles.sideColumn}>
-        <section className={styles.panel} aria-labelledby="line-title">
+        <section className={panelStyles.panel} aria-labelledby="line-title">
           <h2 id="line-title">Line</h2>
           {noteEditing
             ? <span className={styles.studyLink} aria-disabled="true">Study this variation</span>
@@ -242,7 +243,7 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
               New repertoire from here
             </a>}
           {sans.length === 0
-            ? <p className={styles.muted}>{route.from === null ? 'Starting position. Play a move on the board or choose one below.' : 'Saved position. Play a move on the board or choose one below.'}</p>
+            ? <p className={panelStyles.muted}>{route.from === null ? 'Starting position. Play a move on the board or choose one below.' : 'Saved position. Play a move on the board or choose one below.'}</p>
             : <ol className={styles.moveList}>
               {sans.map((san, index) => <li key={index}>
                 <button type="button" aria-current={index + 1 === cursor ? 'step' : undefined} disabled={!moving} onClick={() => setCursor(index + 1)}>
@@ -252,7 +253,7 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
             </ol>}
         </section>
         <NotePanel fen={fen} onEditingChange={setNoteEditing} onSessionFailure={onSessionFailure} />
-        <section className={styles.panel} aria-labelledby="games-title">
+        <section className={panelStyles.panel} aria-labelledby="games-title">
           <h2 id="games-title">Games from this position</h2>
           <fieldset className={styles.choice}>
             <legend>Games from</legend>
@@ -276,7 +277,7 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
                 {ratingLabel(group)}
               </label>)}
             </fieldset>
-            <p className={styles.muted}>With no speed or rating group chosen, all Lichess games count.</p>
+            <p className={panelStyles.muted}>With no speed or rating group chosen, all Lichess games count.</p>
           </div>}
           {database === 'mine' && <div className={styles.selects}>
             <label>Played as
@@ -324,7 +325,7 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
         : state.failure.kind === 'invalid'
           ? 'This position could not be looked up.'
           : 'The statistics could not be loaded.'
-    return <div className={styles.notice} role="alert">
+    return <div className={panelStyles.notice} role="alert">
       <p>{message}</p>
       <button type="button" onClick={onRetry}>Try again</button>
     </div>
@@ -335,7 +336,7 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
     {state.kind === 'lichess' && state.data.opening !== null &&
       <p className={styles.opening}><span className={styles.technical}>{state.data.opening.eco}</span> {state.data.opening.name}</p>}
     {state.kind === 'lichess' && state.data.stale &&
-      <p className={styles.notice} role="status">Lichess could not be reached, so these are the results saved on {new Date(state.data.fetchedAt).toLocaleDateString()}.</p>}
+      <p className={panelStyles.notice} role="status">Lichess could not be reached, so these are the results saved on {new Date(state.data.fetchedAt).toLocaleDateString()}.</p>}
     {total === 0
       ? <p>{database === 'mine' ? 'None of your stored games reached this position.' : `No ${DATABASE_LABELS[database]} games reached this position.`}</p>
       : <>
@@ -350,7 +351,7 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
         {state.data.topGames.map((game) => <li key={game.id}>
           {player(game.white)} – {player(game.black)}
           <span className={styles.technical}>{game.winner === 'white' ? '1–0' : game.winner === 'black' ? '0–1' : '½–½'}</span>
-          {game.year !== null && <span className={styles.muted}>{game.year}</span>}
+          {game.year !== null && <span className={panelStyles.muted}>{game.year}</span>}
         </li>)}
       </ul>
     </div>}
@@ -361,12 +362,12 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
           <a href={gameReviewHref(game.game)}>
             {game.ownerResult === 'win' ? 'Won' : game.ownerResult === 'loss' ? 'Lost' : 'Drew'} as {game.ownerColor} against {game.opponentName}{game.opponentRating === null ? '' : ` (${game.opponentRating})`}
           </a>
-          <span className={styles.muted}>{SPEED_LABELS[game.speed]} · {game.game.source === 'lichess' ? 'Lichess' : 'chess.com'} · {new Date(game.playedAt).toLocaleDateString()}</span>
+          <span className={panelStyles.muted}>{SPEED_LABELS[game.speed]} · {game.game.source === 'lichess' ? 'Lichess' : 'chess.com'} · {new Date(game.playedAt).toLocaleDateString()}</span>
           {game.nextSan !== null && <span className={styles.technical}>Next: {game.nextSan}</span>}
         </li>)}
       </ul>
     </div>}
-    {state.kind === 'lichess' && <p className={styles.muted}>Statistics from the Lichess opening explorer, saved {new Date(state.data.fetchedAt).toLocaleString()}.</p>}
+    {state.kind === 'lichess' && <p className={panelStyles.muted}>Statistics from the Lichess opening explorer, saved {new Date(state.data.fetchedAt).toLocaleString()}.</p>}
   </div>
 }
 
@@ -479,14 +480,14 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
   const note = state.kind === 'ready' ? state.note : null
   const hidden = note !== null && note.source === 'owner' && note.text === '' && note.starter !== null
 
-  return <section className={styles.panel} aria-labelledby="note-title">
+  return <section className={panelStyles.panel} aria-labelledby="note-title">
     <h2 id="note-title" ref={headingRef} tabIndex={-1}>Note for this position</h2>
-    {message && <p role="status" className={styles.muted}>{message}</p>}
+    {message && <p role="status" className={panelStyles.muted}>{message}</p>}
     {state.kind === 'loading' && <p role="status">Loading the note…</p>}
     {state.kind === 'failed' && <p role="alert">The note could not be loaded.</p>}
     {state.kind === 'ready' && editing === null && <>
-      {note === null && <p className={styles.muted}>No note for this position.</p>}
-      {hidden && <p className={styles.muted}>You hid the starter note “{note.starter!.title}” here.</p>}
+      {note === null && <p className={panelStyles.muted}>No note for this position.</p>}
+      {hidden && <p className={panelStyles.muted}>You hid the starter note “{note.starter!.title}” here.</p>}
       {note !== null && !hidden && <article className={styles.note}>
         <p className={styles.noteMeta}>
           <span className={styles.sourceLabel}>{note.source === 'starter' ? 'Starter note' : 'Your note'}</span>
@@ -523,7 +524,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
       <label htmlFor={textId}>Your note</label>
       <textarea id={textId} ref={editRef} value={editing} maxLength={NOTE_LIMIT} rows={8}
         aria-describedby={`${textId}-help`} onChange={(event) => setEditing(event.target.value)} />
-      <p id={`${textId}-help`} className={styles.muted}>
+      <p id={`${textId}-help`} className={panelStyles.muted}>
         Up to {NOTE_LIMIT.toLocaleString()} characters ({editing.length.toLocaleString()} used). Line breaks are kept.
         {note?.starter ? ' Saving empty text hides the starter note here.' : ''}
       </p>

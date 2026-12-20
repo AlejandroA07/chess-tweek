@@ -591,3 +591,12 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* A variation's Puzzle packages on its opening study. Moved from OpeningStudy.module.css
+   (issue #192). */
+.variationPackages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

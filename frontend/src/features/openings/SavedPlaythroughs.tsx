@@ -3,6 +3,7 @@ import { storeResult } from '../../shared/api/queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Playthrough } from './Playthrough'
 import styles from './Openings.module.css'
+import panelStyles from '../../shared/ui/Panel.module.css'
 import { SAVED_PLAYTHROUGHS } from '../games/gameLists'
 import { savedPlaythroughHref } from './openingsRoutes'
 
@@ -36,7 +37,7 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
   return <div className={styles.explorer}>
     <a className={styles.backLink} href={SAVED_PLAYTHROUGHS}>Back to Saved Playthroughs</a>
     {state.kind === 'loading' && <p role="status">Opening the saved playthrough…</p>}
-    {state.kind === 'failed' && <div className={styles.notice} role="alert">
+    {state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>{state.failure.kind === 'playthrough_not_found'
         ? 'This playthrough is no longer saved in Games.'
         : 'The saved playthrough could not be opened.'}</p>
@@ -94,19 +95,19 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
     }
   }
 
-  return <section ref={panel} className={styles.panel} aria-label="Saved playthroughs" tabIndex={-1}>
+  return <section ref={panel} className={panelStyles.panel} aria-label="Saved playthroughs" tabIndex={-1}>
     {state.kind === 'loading' && <p role="status">Loading saved playthroughs…</p>}
-    {state.kind === 'failed' && <div className={styles.notice} role="alert">
+    {state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>The saved playthroughs could not be loaded.</p>
       <button type="button" onClick={() => void list.refetch()}>Try again</button>
     </div>}
-    {state.kind === 'ready' && state.data.length === 0 && <p className={styles.muted}>
+    {state.kind === 'ready' && state.data.length === 0 && <p className={panelStyles.muted}>
       No saved playthroughs yet. On a study page, press "Play from here", then "Save to Games".
     </p>}
     {state.kind === 'ready' && state.data.length > 0 && <ul className={styles.noteList}>
       {state.data.map((item) => <li key={item.id}>
         <a href={savedPlaythroughHref(item.id)}>{item.title ?? 'Playthrough'}</a>
-        <span className={styles.muted}>{summaryText(item)}</span>
+        <span className={panelStyles.muted}>{summaryText(item)}</span>
         {confirming === item.id
           ? <div className={styles.confirm} role="group" aria-labelledby={`delete-playthrough-${item.id}`}>
             <p id={`delete-playthrough-${item.id}`}><strong>Delete this playthrough?</strong> It cannot be restored.</p>
@@ -119,7 +120,7 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
           </div>}
       </li>)}
     </ul>}
-    {error !== null && <p className={styles.notice} role="alert">{error}</p>}
+    {error !== null && <p className={panelStyles.notice} role="alert">{error}</p>}
   </section>
 }
 

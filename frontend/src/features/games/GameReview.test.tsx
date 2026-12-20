@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '../../test/render'
 import { App } from '../../app/App'
-import { formatVariation, moveLabel } from './GameReview'
+import { formatVariation, moveLabel } from './reviewText'
 import { openingAt, parseLeftTheory, parseReview } from './reviewData'
 import { requestUrl, settle } from '../../test/fetchStub'
 

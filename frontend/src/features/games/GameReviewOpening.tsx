@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './GameReviewOpening.module.css'
-import { moveLabel } from './GameReview'
+import { moveLabel } from './reviewText'
 import { explorerHref, START_FEN, studyHref } from '../openings/openingExplorer'
 import {
   LeftTheoryRequestError,

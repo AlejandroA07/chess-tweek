@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { boardStepForKey, InteractiveChessBoard, type StepTo } from '../../shared/chess/ChessBoard'
+import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
 import { EvaluationBar } from '../../shared/chess/EvaluationBar'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'

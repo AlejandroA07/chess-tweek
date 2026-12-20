@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
-import { BoardSteps, boardStepForKey, ChessBoard, type BoardOrientation, type StepTo } from '../../shared/chess/ChessBoard'
+import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
+import { BoardSteps, boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
 import { engineFailureText, failureText, numberedLabel } from './studyText'

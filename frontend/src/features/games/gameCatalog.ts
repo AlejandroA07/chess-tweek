@@ -1,4 +1,5 @@
 import { isGameRef, type GameSource } from './gameRef'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type CatalogGame = {
   id: string
@@ -157,7 +158,7 @@ async function requestCatalogPage(
     signal,
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') {
       throw new CatalogRequestError('not_connected')
     }
@@ -167,15 +168,6 @@ async function requestCatalogPage(
     throw new CatalogRequestError('catalog_unavailable')
   }
   return parseCatalog(await response.json() as unknown)
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && isBoundedText(body.error, 64) ? body.error : null
-  } catch {
-    return null
-  }
 }
 
 function parseCatalog(value: unknown): CatalogPage {

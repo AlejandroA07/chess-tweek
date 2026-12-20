@@ -1,4 +1,5 @@
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type TrainingList =
   | 'hard_to_solve'
@@ -417,15 +418,6 @@ async function requireResponse(response: Response) {
   if (code === SERVER_ERROR.patternNotFound) throw new PuzzleRequestError('pattern_not_found')
   if (code === SERVER_ERROR.ladderComplete) throw new PuzzleRequestError('ladder_complete')
   throw new PuzzleRequestError('unavailable')
-}
-
-async function errorCode(response: Response) {
-  try {
-    const value: unknown = await response.json()
-    return isRecord(value) && typeof value.error === 'string' ? value.error : null
-  } catch {
-    return null
-  }
 }
 
 function parseCategory(value: unknown): PuzzleCategory {

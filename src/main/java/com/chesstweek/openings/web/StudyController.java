@@ -25,6 +25,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -60,7 +61,7 @@ public final class StudyController {
                     String sealedSession,
             @RequestBody(required = false) VariationRequest body) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         Optional<ExplorerLine> line = body == null ? Optional.empty() : variationLine(body);
         if (line.isEmpty()) {
@@ -91,7 +92,7 @@ public final class StudyController {
                     String sealedSession,
             @RequestBody(required = false) EngineLineRequest body) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         Optional<ExplorerPosition> position = body == null ? Optional.empty() : ExplorerPosition.parse(body.fen());
         if (position.isEmpty()) {
@@ -123,7 +124,7 @@ public final class StudyController {
                     String sealedSession,
             @PathVariable("gameId") String gameId) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         if (!OpeningExplorer.validGameId(gameId)) {
             return error(HttpStatus.BAD_REQUEST, "invalid_study_request");
@@ -189,7 +190,7 @@ public final class StudyController {
                 if (authorization.clearCookie()) {
                     response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
                 }
-                yield response.body(new ErrorResponse("not_connected"));
+                yield response.body(new ApiError("not_connected"));
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
         };
@@ -200,7 +201,7 @@ public final class StudyController {
             case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds == null ? 60 : retryAfterSeconds))
-                    .body(new ErrorResponse("lichess_rate_limited"));
+                    .body(new ApiError("lichess_rate_limited"));
             case UNAUTHORIZED -> error(HttpStatus.BAD_GATEWAY, "lichess_explorer_refused");
             case INVALID_RESPONSE -> error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
             case UNAVAILABLE, SUCCESS -> error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
@@ -212,14 +213,12 @@ public final class StudyController {
     }
 
     private static ResponseEntity<?> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(new ErrorResponse(code));
+        return ApiError.of(status, code);
     }
 
     public record VariationRequest(String from, List<String> moves) {}
 
     public record EngineLineRequest(String fen) {}
-
-    public record ErrorResponse(String error) {}
 
     public record MoveResponse(String uci, String san, String fen) {
 

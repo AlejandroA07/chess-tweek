@@ -1,5 +1,6 @@
 import { parseGame, type CatalogGame } from './gameCatalog'
 import { gameApiPath, isGameRef, type GameRef } from './gameRef'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type ReviewSide = 'my_moves' | 'opponent_moves'
 export type Phase = 'opening' | 'middlegame' | 'endgame'
@@ -193,7 +194,7 @@ export async function requestReview(
     signal,
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') throw new ReviewRequestError('not_connected')
     if (error === 'session_unavailable') throw new ReviewRequestError('session_unavailable')
     if (response.status === 404 || error === 'game_not_found') throw new ReviewRequestError('game_not_found')
@@ -203,15 +204,6 @@ export async function requestReview(
     return parseReview(await response.json() as unknown)
   } catch {
     throw new ReviewRequestError('review_unavailable')
-  }
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && isText(body.error, 64) ? body.error : null
-  } catch {
-    return null
   }
 }
 
@@ -315,7 +307,7 @@ export async function requestLeftTheory(game: GameRef, plyCount: number): Promis
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') throw new LeftTheoryRequestError({ kind: 'not_connected' })
     if (error === 'session_unavailable') throw new LeftTheoryRequestError({ kind: 'session_unavailable' })
     if (response.status === 429) {

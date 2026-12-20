@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -36,7 +37,7 @@ public final class LichessGameRetrievalController {
                     String sealedSession,
             @RequestBody RetrievalRequest request) {
         if (!LoopbackRequestPolicy.isSameOrigin(servletRequest)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
 
         var validated = validate(request);
@@ -86,27 +87,25 @@ public final class LichessGameRetrievalController {
         }
     }
 
-    private static ResponseEntity<ErrorResponse> notConnected(boolean clearCookie) {
+    private static ResponseEntity<ApiError> notConnected(boolean clearCookie) {
         var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .cacheControl(CacheControl.noStore());
         if (clearCookie) {
             response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
         }
-        return response.body(new ErrorResponse("not_connected"));
+        return response.body(new ApiError("not_connected"));
     }
 
-    private static ResponseEntity<ErrorResponse> rateLimited(Long retryAfterSeconds) {
+    private static ResponseEntity<ApiError> rateLimited(Long retryAfterSeconds) {
         long retryAfter = retryAfterSeconds == null ? 60 : retryAfterSeconds;
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfter))
-                .body(new ErrorResponse("lichess_rate_limited"));
+                .body(new ApiError("lichess_rate_limited"));
     }
 
-    private static ResponseEntity<ErrorResponse> error(HttpStatus status, String error) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new ErrorResponse(error));
+    private static ResponseEntity<ApiError> error(HttpStatus status, String error) {
+        return ApiError.of(status, error);
     }
 
     public record RetrievalRequest(Integer count, String before) {}
@@ -119,8 +118,6 @@ public final class LichessGameRetrievalController {
             int updated,
             int unchanged,
             String before) {}
-
-    public record ErrorResponse(String error) {}
 
     private record ValidatedRequest(int count, String beforeText, Instant beforeInstant) {}
 }

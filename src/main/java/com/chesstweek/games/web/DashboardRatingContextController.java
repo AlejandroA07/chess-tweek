@@ -17,6 +17,7 @@ import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.RatingContext;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 
 @RestController
@@ -99,19 +100,17 @@ public final class DashboardRatingContextController {
                         groups));
     }
 
-    private static ResponseEntity<RatingContextError> disconnected(boolean clearCookie) {
+    private static ResponseEntity<ApiError> disconnected(boolean clearCookie) {
         var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .cacheControl(CacheControl.noStore());
         if (clearCookie) {
             response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
         }
-        return response.body(new RatingContextError("not_connected"));
+        return response.body(new ApiError("not_connected"));
     }
 
-    private static ResponseEntity<RatingContextError> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new RatingContextError(code));
+    private static ResponseEntity<ApiError> error(HttpStatus status, String code) {
+        return ApiError.of(status, code);
     }
 
     public record RatingContextResponse(
@@ -144,6 +143,4 @@ public final class DashboardRatingContextController {
             int draws,
             int losses,
             int games) {}
-
-    public record RatingContextError(String error) {}
 }

@@ -1,4 +1,5 @@
 import type { GameSource } from './gameRef'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type GameRetrievalResult = {
   requested: number
@@ -61,7 +62,7 @@ export async function retrieveGames(
     signal,
   })
   if (!response.ok) {
-    const code = await safeErrorCode(response)
+    const code = await errorCode(response)
     if (response.status === 401 || code === 'not_connected') {
       throw new GameRetrievalError('not_connected')
     }
@@ -109,17 +110,6 @@ export async function retrieveGames(
     before: body.before,
     mode: newGames ? 'new' : null,
     moreAvailable: body.moreAvailable === true,
-  }
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && typeof body.error === 'string' && body.error.length <= 64
-      ? body.error
-      : null
-  } catch {
-    return null
   }
 }
 

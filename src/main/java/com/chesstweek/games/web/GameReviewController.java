@@ -23,6 +23,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.shared.chess.OpeningTable;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 
 /** Reads one stored game and the newest analysis of one side for review. */
@@ -68,7 +69,7 @@ public final class GameReviewController {
                 if (authorization.clearCookie()) {
                     response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
                 }
-                return response.body(new ReviewError("not_connected"));
+                return response.body(new ApiError("not_connected"));
             }
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> {
                 return error(HttpStatus.SERVICE_UNAVAILABLE, "session_unavailable");
@@ -159,8 +160,8 @@ public final class GameReviewController {
                 side.moves());
     }
 
-    private static ResponseEntity<ReviewError> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(new ReviewError(code));
+    private static ResponseEntity<ApiError> error(HttpStatus status, String code) {
+        return ApiError.of(status, code);
     }
 
     /** A named position: {@code ply} is its position index, 0 for the start. */
@@ -190,6 +191,4 @@ public final class GameReviewController {
             GameReviews.Statistics statistics,
             List<GameReviews.PositionEvaluation> evaluations,
             List<GameReviews.JudgedMove> moves) {}
-
-    public record ReviewError(String error) {}
 }

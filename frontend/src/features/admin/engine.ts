@@ -1,3 +1,5 @@
+import { errorCode } from '../../shared/api/responseErrorCode'
+
 /** Where the engine's status is kept, shared by Settings' Stockfish section and its status panel. */
 export const ENGINE_QUERY = ['engine'] as const
 
@@ -74,7 +76,7 @@ async function send(url: string, init: RequestInit): Promise<EngineStatus> {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') {
       throw new EngineRequestError('not_connected')
     }
@@ -85,18 +87,6 @@ async function send(url: string, init: RequestInit): Promise<EngineStatus> {
     throw new EngineRequestError('engine_unavailable')
   }
   return parseEngineStatus(await response.json() as unknown)
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null && 'error' in body &&
-      typeof body.error === 'string' && body.error.length <= 64
-      ? body.error
-      : null
-  } catch {
-    return null
-  }
 }
 
 export function parseEngineStatus(value: unknown): EngineStatus {

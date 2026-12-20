@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessAuthorizationService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
 @RestController
@@ -27,9 +28,9 @@ public final class LichessAuthorizationController {
     }
 
     @PostMapping("/api/lichess/authorize")
-    public ResponseEntity<Void> authorize(HttpServletRequest request) {
+    public ResponseEntity<?> authorize(HttpServletRequest request) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
 
         URI location = authorizationService.beginAuthorization();

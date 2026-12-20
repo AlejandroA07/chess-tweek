@@ -41,7 +41,7 @@ class TrainingRequestsTest {
         var read = TrainingRequests.readConnected(LOCAL_ONLY, null, authorization -> TrainingRequests.ok("ran"));
 
         assertThat(read.getStatusCode().value()).isEqualTo(401);
-        assertThat(read.getBody()).isEqualTo(new TrainingRequests.TrainingError(TrainingErrorCodes.NOT_CONNECTED));
+        assertThat(read.getBody()).isEqualTo(new ApiError(TrainingErrorCodes.NOT_CONNECTED));
     }
 
     @Test
@@ -52,6 +52,6 @@ class TrainingRequestsTest {
                 authorization -> TrainingRequests.ok(authorization.<String>useAccessToken(token -> token)));
 
         assertThat(read.getStatusCode().value()).isEqualTo(401);
-        assertThat(read.getBody()).isEqualTo(new TrainingRequests.TrainingError(TrainingErrorCodes.NOT_CONNECTED));
+        assertThat(read.getBody()).isEqualTo(new ApiError(TrainingErrorCodes.NOT_CONNECTED));
     }
 }

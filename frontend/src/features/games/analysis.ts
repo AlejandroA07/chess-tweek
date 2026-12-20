@@ -1,4 +1,5 @@
 import { gameApiPath, isGameRef, type GameRef, type GameSource } from './gameRef'
+import { errorCode } from '../../shared/api/responseErrorCode'
 
 export type AnalysisPerspective = 'my_moves' | 'opponent_moves' | 'both'
 export type AnalysisState = 'running' | 'completed' | 'failed' | 'canceled'
@@ -80,7 +81,7 @@ export async function cancelAnalysis(): Promise<AnalysisJob> {
 async function send(url: string, init: RequestInit): Promise<AnalysisJob | null> {
   const response = await fetch(url, { ...init, credentials: 'same-origin' })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401 || error === 'not_connected') {
       throw new AnalysisRequestError('not_connected')
     }
@@ -90,17 +91,6 @@ async function send(url: string, init: RequestInit): Promise<AnalysisJob | null>
   const body: unknown = await response.json()
   if (!isRecord(body) || !('job' in body)) throw new Error('Invalid analysis response')
   return body.job === null ? null : parseJob(body.job)
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return isRecord(body) && typeof body.error === 'string' && body.error.length <= 64
-      ? body.error
-      : null
-  } catch {
-    return null
-  }
 }
 
 /** The stored game an analysis job belongs to. */

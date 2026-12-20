@@ -23,6 +23,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -287,7 +288,7 @@ public final class PuzzleTrainingController {
         return TrainingRequests.ok(body);
     }
 
-    private static ResponseEntity<TrainingRequests.TrainingError> error(HttpStatus status, String code) {
+    private static ResponseEntity<ApiError> error(HttpStatus status, String code) {
         return TrainingRequests.error(status, code);
     }
 

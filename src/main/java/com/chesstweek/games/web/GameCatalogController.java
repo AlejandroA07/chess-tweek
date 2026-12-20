@@ -23,6 +23,7 @@ import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameCard;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 
 @RestController
@@ -64,7 +65,7 @@ public final class GameCatalogController {
         if (offset == null || limit == null) {
             return ResponseEntity.badRequest()
                     .cacheControl(CacheControl.noStore())
-                    .body(new CatalogError("invalid_catalog_page"));
+                    .body(new ApiError("invalid_catalog_page"));
         }
         if (!allowed(result, "", "win", "loss", "draw")
                 || !allowed(color, "", "white", "black")
@@ -98,7 +99,7 @@ public final class GameCatalogController {
                 || !allowed(favorite, "", "true")) {
             return ResponseEntity.badRequest()
                     .cacheControl(CacheControl.noStore())
-                    .body(new CatalogError("invalid_catalog_filter"));
+                    .body(new ApiError("invalid_catalog_filter"));
         }
         LocalDate playedFrom;
         LocalDate playedTo;
@@ -135,7 +136,7 @@ public final class GameCatalogController {
             case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> ResponseEntity
                     .status(HttpStatus.SERVICE_UNAVAILABLE)
                     .cacheControl(CacheControl.noStore())
-                    .body(new CatalogError("session_unavailable"));
+                    .body(new ApiError("session_unavailable"));
         };
     }
 
@@ -187,10 +188,10 @@ public final class GameCatalogController {
         };
     }
 
-    private static ResponseEntity<CatalogError> invalidFilter() {
+    private static ResponseEntity<ApiError> invalidFilter() {
         return ResponseEntity.badRequest()
                 .cacheControl(CacheControl.noStore())
-                .body(new CatalogError("invalid_catalog_filter"));
+                .body(new ApiError("invalid_catalog_filter"));
     }
 
     private ResponseEntity<?> connected(String accountId, GameCatalogQuery query) {
@@ -208,7 +209,7 @@ public final class GameCatalogController {
         } catch (DataAccessException | IllegalArgumentException exception) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .cacheControl(CacheControl.noStore())
-                    .body(new CatalogError("catalog_unavailable"));
+                    .body(new ApiError("catalog_unavailable"));
         }
     }
 
@@ -224,13 +225,13 @@ public final class GameCatalogController {
         }
     }
 
-    private static ResponseEntity<CatalogError> disconnected(boolean clearCookie) {
+    private static ResponseEntity<ApiError> disconnected(boolean clearCookie) {
         var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .cacheControl(CacheControl.noStore());
         if (clearCookie) {
             response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
         }
-        return response.body(new CatalogError("not_connected"));
+        return response.body(new ApiError("not_connected"));
     }
 
     public record CatalogResponse(
@@ -238,6 +239,4 @@ public final class GameCatalogController {
             int offset,
             int limit,
             List<GameCard> games) {}
-
-    public record CatalogError(String error) {}
 }

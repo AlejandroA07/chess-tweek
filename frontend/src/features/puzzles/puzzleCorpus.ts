@@ -1,3 +1,5 @@
+import { errorCode } from '../../shared/api/responseErrorCode'
+
 /** Where the Puzzle library's status is kept, shared by its Settings section and the status panel. */
 export const CORPUS_QUERY = ['puzzle-corpus'] as const
 
@@ -123,7 +125,7 @@ async function send(url: string, init: RequestInit): Promise<CorpusStatus> {
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
-    const error = await safeErrorCode(response)
+    const error = await errorCode(response)
     if (response.status === 401) throw new CorpusRequestError('not_connected')
     if (error !== null && FAILURES.includes(error as CorpusFailure)) {
       throw new CorpusRequestError(error as CorpusFailure)
@@ -131,18 +133,6 @@ async function send(url: string, init: RequestInit): Promise<CorpusStatus> {
     throw new CorpusRequestError('puzzle_corpus_unavailable')
   }
   return parseCorpusStatus(await response.json() as unknown)
-}
-
-async function safeErrorCode(response: Response) {
-  try {
-    const body: unknown = await response.json()
-    return typeof body === 'object' && body !== null && 'error' in body &&
-      typeof body.error === 'string' && body.error.length <= 64
-      ? body.error
-      : null
-  } catch {
-    return null
-  }
 }
 
 function invalid(): never {

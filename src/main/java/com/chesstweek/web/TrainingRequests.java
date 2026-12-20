@@ -30,7 +30,7 @@ public final class TrainingRequests {
             String sealedSession,
             Function<String, ResponseEntity<?>> action) {
         LichessSessionAuthorization authorization = authorizer.authorize(sealedSession);
-        ResponseEntity<TrainingError> denied = deny(authorization);
+        ResponseEntity<ApiError> denied = deny(authorization);
         if (denied != null) {
             return denied;
         }
@@ -43,7 +43,7 @@ public final class TrainingRequests {
             String sealedSession,
             Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
         LichessSessionAuthorization authorization = authorizer.authorizeConnected(sealedSession);
-        ResponseEntity<TrainingError> denied = authorization.type() == LichessSessionAuthorization.Type.LOCAL
+        ResponseEntity<ApiError> denied = authorization.type() == LichessSessionAuthorization.Type.LOCAL
                 ? notConnected(false)
                 : deny(authorization);
         if (denied != null) {
@@ -63,7 +63,7 @@ public final class TrainingRequests {
             boolean valid,
             Function<String, ResponseEntity<?>> action) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         if (!valid) {
             return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
@@ -79,7 +79,7 @@ public final class TrainingRequests {
             boolean valid,
             Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         if (!valid) {
             return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
@@ -98,7 +98,7 @@ public final class TrainingRequests {
             boolean valid,
             Function<LichessSessionAuthorization, ResponseEntity<?>> action) {
         if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ApiError.refused();
         }
         if (!valid) {
             return error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
@@ -107,7 +107,7 @@ public final class TrainingRequests {
         LichessSessionAuthorization authorization = connected.type() == LichessSessionAuthorization.Type.CONNECTED
                 ? connected
                 : authorizer.authorize(sealedSession);
-        ResponseEntity<TrainingError> denied = deny(authorization);
+        ResponseEntity<ApiError> denied = deny(authorization);
         if (denied != null) {
             return denied;
         }
@@ -126,10 +126,8 @@ public final class TrainingRequests {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(body);
     }
 
-    public static ResponseEntity<TrainingError> error(HttpStatus status, String code) {
-        return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .body(new TrainingError(code));
+    public static ResponseEntity<ApiError> error(HttpStatus status, String code) {
+        return ApiError.of(status, code);
     }
 
     private static ResponseEntity<?> run(
@@ -141,7 +139,7 @@ public final class TrainingRequests {
         }
     }
 
-    private static ResponseEntity<TrainingError> deny(LichessSessionAuthorization authorization) {
+    private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
         return switch (authorization.type()) {
             // A read or write needs only a known account; readConnected refuses LOCAL before this.
             case CONNECTED, LOCAL -> null;
@@ -151,13 +149,11 @@ public final class TrainingRequests {
         };
     }
 
-    private static ResponseEntity<TrainingError> notConnected(boolean clearCookie) {
+    private static ResponseEntity<ApiError> notConnected(boolean clearCookie) {
         var response = ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore());
         if (clearCookie) {
             response.header(HttpHeaders.SET_COOKIE, LichessSessionCookies.cleared().toString());
         }
-        return response.body(new TrainingError(TrainingErrorCodes.NOT_CONNECTED));
+        return response.body(new ApiError(TrainingErrorCodes.NOT_CONNECTED));
     }
-
-    public record TrainingError(String error) {}
 }

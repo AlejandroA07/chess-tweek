@@ -22,12 +22,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.EnginePlayer;
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews;
-import com.chesstweek.gamereview.GameShortlists;
-import com.chesstweek.gamereview.MoveJudge;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.EnginePlayer;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.api.GameShortlists;
+import com.chesstweek.games.api.MoveJudge;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.OpeningExplorer;

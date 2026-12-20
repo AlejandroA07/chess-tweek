@@ -12,8 +12,8 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.puzzles.api.OwnPuzzles;
 
 /**

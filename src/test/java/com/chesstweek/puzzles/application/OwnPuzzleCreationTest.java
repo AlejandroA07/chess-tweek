@@ -16,12 +16,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.gamereview.AnalysisCompletionListener;
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.GameAnalysis.Perspective;
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews.JudgedMove;
-import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.api.AnalysisCompletionListener;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.GameAnalysis.Perspective;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameReviews.JudgedMove;
+import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.puzzles.api.OwnPuzzles;
 
 import io.github.wolfraam.chessgame.ChessGame;

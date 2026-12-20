@@ -10,11 +10,11 @@ import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.EnginePlayer;
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews;
-import com.chesstweek.gamereview.MoveJudge;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.EnginePlayer;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.api.MoveJudge;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.shared.chess.ExplorerLine;

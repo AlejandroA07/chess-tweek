@@ -1,8 +1,5 @@
 package com.chesstweek.games.api;
 
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.GameAnalysisSummaries;
-
 /**
  * One game as the game lists show it: the catalog, Game Review, and Guided Game's start page send
  * this card, so the interface reads every game with one parser.

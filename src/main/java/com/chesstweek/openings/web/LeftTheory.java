@@ -3,7 +3,7 @@ package com.chesstweek.openings.web;
 import java.util.List;
 import java.util.function.Function;
 
-import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerPosition;
 

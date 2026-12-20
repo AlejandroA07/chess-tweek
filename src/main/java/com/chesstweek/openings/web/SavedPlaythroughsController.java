@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.chesstweek.gamereview.GameReviews;
-import com.chesstweek.gamereview.SavedPlaythroughs;
+import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.api.SavedPlaythroughs;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.web.PlaythroughController.EvaluationResponse;

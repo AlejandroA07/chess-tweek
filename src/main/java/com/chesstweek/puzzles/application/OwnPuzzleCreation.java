@@ -7,11 +7,11 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
-import com.chesstweek.gamereview.AnalysisCompletionListener;
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.GameAnalysis;
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.api.AnalysisCompletionListener;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.GameAnalysis;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.puzzles.api.OwnPuzzles;
 
 /**

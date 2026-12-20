@@ -7,8 +7,8 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.chesstweek.gamereview.GameReviews;
-import com.chesstweek.gamereview.MoveJudge;
+import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.api.MoveJudge;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.shared.chess.ExplorerLine;

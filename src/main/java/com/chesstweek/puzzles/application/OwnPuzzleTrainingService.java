@@ -23,9 +23,12 @@ import com.chesstweek.puzzles.api.PuzzleTraining.HintOutcome;
 import com.chesstweek.puzzles.api.PuzzleTraining.HintResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.ListCount;
 import com.chesstweek.puzzles.api.PuzzleTraining.MoveOutcome;
+import com.chesstweek.puzzles.api.PuzzleTraining.MoveResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.Performance;
 import com.chesstweek.puzzles.api.PuzzleTraining.RevealOutcome;
+import com.chesstweek.puzzles.api.PuzzleTraining.RevealResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.Session;
+import com.chesstweek.puzzles.api.PuzzleTraining.SessionAttempt;
 import com.chesstweek.puzzles.api.PuzzleTraining.SessionOutcome;
 import com.chesstweek.puzzles.api.PuzzleTraining.TrainingList;
 import com.chesstweek.puzzles.application.AttemptSolver;
@@ -164,18 +167,18 @@ class OwnPuzzleTrainingService implements OwnPuzzleTraining {
     }
 
     @Override
-    public MoveResult move(String accountId, long attemptId, String moveUci) {
+    public MoveResult<Completion> move(String accountId, long attemptId, String moveUci) {
         requireAccount(accountId);
         AttemptRow attempt = state.attempt(accountId, attemptId).orElse(null);
         if (attempt == null) {
-            return new MoveResult(MoveOutcome.NOT_FOUND, null, 0, null);
+            return new MoveResult<>(MoveOutcome.NOT_FOUND, null, 0, null);
         }
         if (attempt.status() != PerformanceState.Status.ACTIVE) {
-            return new MoveResult(MoveOutcome.FINISHED, null, attempt.wrongMoves(), null);
+            return new MoveResult<>(MoveOutcome.FINISHED, null, attempt.wrongMoves(), null);
         }
         PuzzleRow puzzle = puzzle(attempt);
         AttemptSolver.MoveStep step = solver.move(attempt, line(puzzle), moveUci, now());
-        return new MoveResult(step.outcome(), step.opponentReply(), step.wrongMoves(),
+        return new MoveResult<>(step.outcome(), step.opponentReply(), step.wrongMoves(),
                 completion(step.finish(), puzzle));
     }
 
@@ -194,18 +197,18 @@ class OwnPuzzleTrainingService implements OwnPuzzleTraining {
     }
 
     @Override
-    public RevealResult reveal(String accountId, long attemptId) {
+    public RevealResult<Completion> reveal(String accountId, long attemptId) {
         requireAccount(accountId);
         AttemptRow attempt = state.attempt(accountId, attemptId).orElse(null);
         if (attempt == null) {
-            return new RevealResult(RevealOutcome.NOT_FOUND, List.of(), null);
+            return new RevealResult<>(RevealOutcome.NOT_FOUND, List.of(), null);
         }
         if (attempt.status() != PerformanceState.Status.ACTIVE) {
-            return new RevealResult(RevealOutcome.FINISHED, List.of(), null);
+            return new RevealResult<>(RevealOutcome.FINISHED, List.of(), null);
         }
         PuzzleRow puzzle = puzzle(attempt);
         AttemptSolver.RevealStep step = solver.reveal(attempt, line(puzzle), now());
-        return new RevealResult(step.outcome(), step.remainingMoves(),
+        return new RevealResult<>(step.outcome(), step.remainingMoves(),
                 completion(step.finish(), puzzle));
     }
 
@@ -253,21 +256,21 @@ class OwnPuzzleTrainingService implements OwnPuzzleTraining {
     }
 
     @Override
-    public SessionAttempt nextInSession(String accountId, long sessionId) {
+    public SessionAttempt<Attempt> nextInSession(String accountId, long sessionId) {
         requireAccount(accountId);
         var session = state.session(accountId, sessionId).orElse(null);
         if (session == null) {
-            return new SessionAttempt(SessionOutcome.NOT_FOUND, null, 0, 0);
+            return new SessionAttempt<>(SessionOutcome.NOT_FOUND, null, 0, 0);
         }
         String entry = session.list() == TrainingList.MASTERED ? MASTERED_PRACTICE : REPETITION;
         while (true) {
             var item = state.presentNext(accountId, session, now()).orElse(null);
             if (item == null) {
-                return new SessionAttempt(SessionOutcome.COMPLETE, null, 0, session.total());
+                return new SessionAttempt<>(SessionOutcome.COMPLETE, null, 0, session.total());
             }
             Optional<PuzzleRow> puzzle = store.puzzle(accountId, item.puzzleId());
             if (puzzle.isPresent()) {
-                return new SessionAttempt(SessionOutcome.STARTED,
+                return new SessionAttempt<>(SessionOutcome.STARTED,
                         begin(accountId, puzzle.get(), entry), item.position(), item.total());
             }
         }

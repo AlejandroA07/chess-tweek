@@ -376,13 +376,13 @@ class PuzzleTrainingControllerTest {
         }
 
         @Override
-        public MoveResult move(String accountId, long attemptId, String moveUci) {
+        public MoveResult<Completion> move(String accountId, long attemptId, String moveUci) {
             act(accountId);
             return switch (moveOutcome) {
-                case CORRECT -> new MoveResult(MoveOutcome.CORRECT, "g8g7", 0, null);
-                case SOLVED -> new MoveResult(MoveOutcome.SOLVED, null, 0,
+                case CORRECT -> new MoveResult<>(MoveOutcome.CORRECT, "g8g7", 0, null);
+                case SOLVED -> new MoveResult<>(MoveOutcome.SOLVED, null, 0,
                         completion(TrainingList.RETIRING, false));
-                default -> new MoveResult(moveOutcome, null, 0, null);
+                default -> new MoveResult<>(moveOutcome, null, 0, null);
             };
         }
 
@@ -395,11 +395,11 @@ class PuzzleTrainingControllerTest {
         }
 
         @Override
-        public RevealResult reveal(String accountId, long attemptId) {
+        public RevealResult<Completion> reveal(String accountId, long attemptId) {
             act(accountId);
             return finished
-                    ? new RevealResult(RevealOutcome.FINISHED, List.of(), null)
-                    : new RevealResult(RevealOutcome.REVEALED, List.of("b2g7", "g8g7", "g2f3"),
+                    ? new RevealResult<>(RevealOutcome.FINISHED, List.of(), null)
+                    : new RevealResult<>(RevealOutcome.REVEALED, List.of("b2g7", "g8g7", "g2f3"),
                             completion(TrainingList.HARD_TO_SOLVE, true));
         }
 
@@ -444,13 +444,13 @@ class PuzzleTrainingControllerTest {
         }
 
         @Override
-        public SessionAttempt nextInSession(String accountId, long sessionId) {
+        public SessionAttempt<Attempt> nextInSession(String accountId, long sessionId) {
             act(accountId);
             return switch (sessionOutcome) {
-                case STARTED -> new SessionAttempt(
+                case STARTED -> new SessionAttempt<>(
                         SessionOutcome.STARTED, attempt(TrainingList.WORTH_REPEATING), 2, 12);
-                case COMPLETE -> new SessionAttempt(SessionOutcome.COMPLETE, null, 0, 12);
-                case NOT_FOUND -> new SessionAttempt(SessionOutcome.NOT_FOUND, null, 0, 0);
+                case COMPLETE -> new SessionAttempt<>(SessionOutcome.COMPLETE, null, 0, 12);
+                case NOT_FOUND -> new SessionAttempt<>(SessionOutcome.NOT_FOUND, null, 0, 0);
             };
         }
 

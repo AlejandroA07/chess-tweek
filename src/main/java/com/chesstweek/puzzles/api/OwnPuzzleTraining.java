@@ -6,11 +6,11 @@ import java.util.Optional;
 
 import com.chesstweek.puzzles.api.PuzzleTraining.HintResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.ListCount;
-import com.chesstweek.puzzles.api.PuzzleTraining.MoveOutcome;
+import com.chesstweek.puzzles.api.PuzzleTraining.MoveResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.Performance;
-import com.chesstweek.puzzles.api.PuzzleTraining.RevealOutcome;
+import com.chesstweek.puzzles.api.PuzzleTraining.RevealResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.Session;
-import com.chesstweek.puzzles.api.PuzzleTraining.SessionOutcome;
+import com.chesstweek.puzzles.api.PuzzleTraining.SessionAttempt;
 import com.chesstweek.puzzles.api.PuzzleTraining.TrainingList;
 
 /**
@@ -63,11 +63,11 @@ public interface OwnPuzzleTraining {
     /** Starts an attempt on one New Own Puzzle, or empty when it is not New for the account. */
     Optional<Attempt> start(String accountId, long ownPuzzleId);
 
-    MoveResult move(String accountId, long attemptId, String moveUci);
+    MoveResult<Completion> move(String accountId, long attemptId, String moveUci);
 
     HintResult hint(String accountId, long attemptId);
 
-    RevealResult reveal(String accountId, long attemptId);
+    RevealResult<Completion> reveal(String accountId, long attemptId);
 
     Optional<Performance> performance(String accountId, long ownPuzzleId);
 
@@ -84,7 +84,7 @@ public interface OwnPuzzleTraining {
     /** Starts optional practice of Mastered Own Puzzles in one group; it never changes state. */
     Optional<Session> startMasteredSession(String accountId, GroupKind kind, String key);
 
-    SessionAttempt nextInSession(String accountId, long sessionId);
+    SessionAttempt<Attempt> nextInSession(String accountId, long sessionId);
 
     /** The site an Own Puzzle's source game came from, or every site. */
     enum Site {
@@ -175,11 +175,4 @@ public interface OwnPuzzleTraining {
             long elapsedMillis,
             long fastSolveLimitMillis,
             SourceGame sourceGame) {}
-
-    record MoveResult(
-            MoveOutcome outcome, String opponentReply, int wrongMoves, Completion completion) {}
-
-    record RevealResult(RevealOutcome outcome, List<String> remainingMoves, Completion completion) {}
-
-    record SessionAttempt(SessionOutcome outcome, Attempt attempt, int position, int total) {}
 }

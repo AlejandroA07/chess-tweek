@@ -138,7 +138,7 @@ class PatternLadderTest {
                     ladders.next(OWNER, "fork", RatingPackage.FROM_1400).attempt();
             List<String> solution = application.getBean(PuzzleLibrary.class)
                     .puzzle(attempt.puzzleId()).orElseThrow().solutionMoves();
-            PuzzleTraining.MoveResult result = null;
+            PuzzleTraining.MoveResult<PuzzleTraining.Completion> result = null;
             for (int index = 0; index < solution.size(); index += 2) {
                 result = training.move(OWNER, attempt.attemptId(), solution.get(index));
             }

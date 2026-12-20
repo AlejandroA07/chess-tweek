@@ -170,11 +170,11 @@ class OwnPuzzleTrainingServiceTest {
             assertThat(attempt.puzzle().tactics())
                     .containsExactly(new OwnPuzzleTraining.Tactic("fork", "missed"));
 
-            OwnPuzzleTraining.MoveResult first = training.move(OWNER, attempt.attemptId(), "f1b5");
+            var first = training.move(OWNER, attempt.attemptId(), "f1b5");
             assertThat(first.outcome()).isEqualTo(MoveOutcome.CORRECT);
             assertThat(first.opponentReply()).isEqualTo("a7a6");
             assertThat(first.completion()).isNull();
-            OwnPuzzleTraining.MoveResult solved = training.move(OWNER, attempt.attemptId(), "b5a4");
+            var solved = training.move(OWNER, attempt.attemptId(), "b5a4");
             assertThat(solved.outcome()).isEqualTo(MoveOutcome.SOLVED);
             assertThat(solved.completion().performance().list()).isEqualTo(TrainingList.RETIRING);
             assertThat(solved.completion().sourceGame())
@@ -201,7 +201,7 @@ class OwnPuzzleTrainingServiceTest {
                     .list()).isEqualTo(TrainingList.HARD_TO_SOLVE);
 
             OwnPuzzleTraining.Attempt revealed = training.startNext(OWNER).orElseThrow();
-            OwnPuzzleTraining.RevealResult reveal = training.reveal(OWNER, revealed.attemptId());
+            var reveal = training.reveal(OWNER, revealed.attemptId());
             assertThat(reveal.outcome()).isEqualTo(RevealOutcome.REVEALED);
             assertThat(reveal.remainingMoves()).containsExactly("f1b5", "a7a6", "b5a4");
             assertThat(reveal.completion().performance().list()).isEqualTo(TrainingList.HARD_TO_SOLVE);
@@ -257,7 +257,7 @@ class OwnPuzzleTrainingServiceTest {
             assertThat(session.total()).isEqualTo(3);
             Set<Long> seen = new HashSet<>();
             for (int position = 1; position <= 3; position++) {
-                OwnPuzzleTraining.SessionAttempt next = training.nextInSession(OWNER, session.sessionId());
+                var next = training.nextInSession(OWNER, session.sessionId());
                 assertThat(next.outcome()).isEqualTo(SessionOutcome.STARTED);
                 assertThat(next.position()).isEqualTo(position);
                 assertThat(next.attempt().currentList()).isEqualTo(TrainingList.RETIRING);
@@ -383,7 +383,7 @@ class OwnPuzzleTrainingServiceTest {
     }
 
     private void solveFast(OwnPuzzleTraining training, OwnPuzzleTraining.Attempt attempt, String... moves) {
-        OwnPuzzleTraining.MoveResult result = null;
+        PuzzleTraining.MoveResult<OwnPuzzleTraining.Completion> result = null;
         for (String move : moves) {
             result = training.move(OWNER, attempt.attemptId(), move);
         }

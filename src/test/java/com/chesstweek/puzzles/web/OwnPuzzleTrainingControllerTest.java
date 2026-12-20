@@ -13,6 +13,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.puzzles.api.OwnPuzzleTraining;
+import com.chesstweek.puzzles.api.PuzzleTraining.MoveResult;
+import com.chesstweek.puzzles.api.PuzzleTraining.RevealResult;
+import com.chesstweek.puzzles.api.PuzzleTraining.SessionAttempt;
 import com.chesstweek.puzzles.api.PuzzleTraining.TrainingList;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 
@@ -354,9 +357,9 @@ class OwnPuzzleTrainingControllerTest {
         }
 
         @Override
-        public MoveResult move(String accountId, long attemptId, String moveUci) {
+        public MoveResult<Completion> move(String accountId, long attemptId, String moveUci) {
             touch(accountId);
-            return new MoveResult(moveOutcome, null, 0, moveOutcome == PuzzleTraining.MoveOutcome.SOLVED
+            return new MoveResult<>(moveOutcome, null, 0, moveOutcome == PuzzleTraining.MoveOutcome.SOLVED
                     ? completion(TrainingList.RETIRING) : null);
         }
 
@@ -367,9 +370,9 @@ class OwnPuzzleTrainingControllerTest {
         }
 
         @Override
-        public RevealResult reveal(String accountId, long attemptId) {
+        public RevealResult<Completion> reveal(String accountId, long attemptId) {
             touch(accountId);
-            return new RevealResult(PuzzleTraining.RevealOutcome.REVEALED,
+            return new RevealResult<>(PuzzleTraining.RevealOutcome.REVEALED,
                     List.of("f1b5", "a7a6", "b5a4"), completion(TrainingList.HARD_TO_SOLVE));
         }
 
@@ -401,11 +404,11 @@ class OwnPuzzleTrainingControllerTest {
         }
 
         @Override
-        public SessionAttempt nextInSession(String accountId, long sessionId) {
+        public SessionAttempt<Attempt> nextInSession(String accountId, long sessionId) {
             touch(accountId);
             return sessionOutcome == PuzzleTraining.SessionOutcome.STARTED
-                    ? new SessionAttempt(sessionOutcome, attempt(), 1, 2)
-                    : new SessionAttempt(sessionOutcome, null, 0, 2);
+                    ? new SessionAttempt<>(sessionOutcome, attempt(), 1, 2)
+                    : new SessionAttempt<>(sessionOutcome, null, 0, 2);
         }
 
         private void touch(String accountId) {

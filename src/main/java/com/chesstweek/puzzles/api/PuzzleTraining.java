@@ -17,11 +17,11 @@ public interface PuzzleTraining {
     /** Starts an attempt on a Puzzle in one category that is not Mastered for the account. */
     Optional<Attempt> startInCategory(String accountId, PuzzleLibrary.Category category);
 
-    MoveResult move(String accountId, long attemptId, String moveUci);
+    MoveResult<Completion> move(String accountId, long attemptId, String moveUci);
 
     HintResult hint(String accountId, long attemptId);
 
-    RevealResult reveal(String accountId, long attemptId);
+    RevealResult<Completion> reveal(String accountId, long attemptId);
 
     Optional<Performance> performance(String accountId, long puzzleId);
 
@@ -51,7 +51,7 @@ public interface PuzzleTraining {
      * Starts an attempt on the session's next Puzzle that has not been presented and is still in the
      * session's list. Every Puzzle is presented at most once per session.
      */
-    SessionAttempt nextInSession(String accountId, long sessionId);
+    SessionAttempt<Attempt> nextInSession(String accountId, long sessionId);
 
     enum Entry {
         RANDOM,
@@ -104,9 +104,10 @@ public interface PuzzleTraining {
      * {@code position} counts the Puzzles presented so far in the session, including this one;
      * {@code total} adds the Puzzles still to come that are still in the list. A Puzzle that leaves
      * the list before its turn leaves the session, so {@code total} can shrink but {@code position}
-     * never skips.
+     * never skips. Own Puzzles share it with their own attempt ({@code A}), as they share the move
+     * and reveal results with their own completion ({@code C}) (platform upgrade Part 5.3).
      */
-    record SessionAttempt(SessionOutcome outcome, Attempt attempt, int position, int total) {}
+    record SessionAttempt<A>(SessionOutcome outcome, A attempt, int position, int total) {}
 
     /** The classification an attempt produced, and the list it started from (null if new). */
     record Completion(
@@ -131,8 +132,7 @@ public interface PuzzleTraining {
         FINISHED
     }
 
-    record MoveResult(
-            MoveOutcome outcome, String opponentReply, int wrongMoves, Completion completion) {}
+    record MoveResult<C>(MoveOutcome outcome, String opponentReply, int wrongMoves, C completion) {}
 
     enum HintOutcome {
         SHOWN,
@@ -150,6 +150,5 @@ public interface PuzzleTraining {
     }
 
     /** The remaining solution line from the current position, owner move first. */
-    record RevealResult(
-            RevealOutcome outcome, List<String> remainingMoves, Completion completion) {}
+    record RevealResult<C>(RevealOutcome outcome, List<String> remainingMoves, C completion) {}
 }

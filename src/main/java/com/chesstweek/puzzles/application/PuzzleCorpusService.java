@@ -1,31 +1,16 @@
 package com.chesstweek.puzzles.application;
 
-import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.FileStore;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.IntStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,11 +20,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.chesstweek.puzzles.api.PuzzleCorpus;
-import com.chesstweek.puzzles.application.BoundedLineReader;
-import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
-import com.chesstweek.puzzles.application.ZstdInput;
 import com.chesstweek.shared.database.MaintenanceLock;
 
 /**
@@ -56,24 +38,18 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PuzzleCorpusService.class);
     private static final int REMOVAL_BATCH = 2_000;
-    private static final long MAX_RECORDS = 20_000_000;
-    private static final long MAX_DECOMPRESSED_BYTES = 20 * GIB;
-    private static final long PROGRESS_INTERVAL_MS = 1_000;
     private static final int ISSUE_LIMIT = 20;
 
     private final PuzzleCorpusStore store;
     private final CorpusSource source;
-    private final Path directory;
-    private final long requiredFreeBytes;
-    private final long minimumFreeBytes;
-    private final long maximumRejectedRecords;
-    private final int chunkRecords;
-    private final long stallMillis;
+    private final CorpusFiles files;
+    private final CorpusDownload downloads;
+    private final CorpusRecordImport records;
     private final Clock clock;
     private final MaintenanceLock maintenance;
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
-    private volatile Active active;
+    private volatile ActiveImport active;
     private volatile boolean shuttingDown;
 
     @Autowired
@@ -109,12 +85,11 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         }
         this.store = store;
         this.source = source;
-        this.directory = directory.toAbsolutePath().normalize();
-        this.requiredFreeBytes = requiredFreeBytes;
-        this.minimumFreeBytes = minimumFreeBytes;
-        this.maximumRejectedRecords = maximumRejectedRecords;
-        this.chunkRecords = chunkRecords;
-        this.stallMillis = TimeUnit.SECONDS.toMillis(stallSeconds);
+        this.files = new CorpusFiles(directory, requiredFreeBytes, minimumFreeBytes);
+        this.downloads = new CorpusDownload(
+                store, source, files, TimeUnit.SECONDS.toMillis(stallSeconds), clock);
+        this.records = new CorpusRecordImport(
+                store, files, chunkRecords, maximumRejectedRecords, clock);
         this.clock = clock;
         this.maintenance = maintenance;
         this.worker = Executors.newSingleThreadExecutor(runnable -> {
@@ -135,9 +110,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     public Status status() {
         Optional<ImportRow> latest = store.latest();
         Optional<ImportRow> verified = store.latestVerified();
-        Active running = active;
+        ActiveImport running = active;
         return new Status(
-                new Storage(store.databaseBytes(), usableBytes(), requiredFreeBytes),
+                new Storage(store.databaseBytes(), files.usableBytes(), files.requiredFreeBytes()),
                 verified.map(PuzzleCorpusService::stored).orElse(null),
                 checkView(lastCheck.get(), verified),
                 latest.map(row -> progress(row, running)).orElse(null),
@@ -175,9 +150,10 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             ImportRow row = unfinished.get();
             long remaining = row.downloadChecksum() == null
                     ? row.sourceBytes() - Math.max(
-                            existingBytes(partFile(row.id())), existingBytes(sourceFile(row.id())))
+                            CorpusFiles.existingBytes(files.partFile(row.id())),
+                            CorpusFiles.existingBytes(files.sourceFile(row.id())))
                     : 0;
-            if (!enoughSpace(remaining)) {
+            if (!files.enoughSpace(remaining)) {
                 return StartResult.INSUFFICIENT_DISK;
             }
             store.transition(row.id(), resumePhase(row), null, now());
@@ -188,7 +164,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         if (checked == null || !updateAvailable(checked.remote(), store.latestVerified())) {
             return StartResult.NO_UPDATE_AVAILABLE;
         }
-        if (!enoughSpace(checked.remote().bytes())) {
+        if (!files.enoughSpace(checked.remote().bytes())) {
             return StartResult.INSUFFICIENT_DISK;
         }
         CorpusSource.RemoteSnapshot remote = checked.remote();
@@ -201,7 +177,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     @Override
     public boolean cancelImport() {
-        Active running = active;
+        ActiveImport running = active;
         if (running == null) {
             return false;
         }
@@ -230,28 +206,28 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     // Worker --------------------------------------------------------------------------------
 
     private void launch(long importId) {
-        Active running = new Active(importId);
+        ActiveImport running = new ActiveImport(importId);
         active = running;
         worker.execute(() -> run(running));
     }
 
-    private void run(Active running) {
+    private void run(ActiveImport running) {
         long id = running.importId;
         try {
             ImportRow row = store.get(id).orElseThrow();
             if ("downloading".equals(row.state())) {
-                download(running, row);
+                downloads.download(running, row);
                 row = store.get(id).orElseThrow();
             }
             if ("importing".equals(row.state())) {
-                importRecords(running, row);
+                records.importRecords(running, row);
                 store.transition(id, "finalizing", null, now());
                 row = store.get(id).orElseThrow();
             }
             if ("finalizing".equals(row.state())) {
                 finalizeImport(running, row);
             }
-        } catch (Stop stop) {
+        } catch (ImportStop stop) {
             String state = stop.terminal ? "failed" : "paused";
             String code = !stop.terminal && shuttingDown ? "interrupted" : stop.code;
             LOGGER.info("Puzzle corpus import {} {}: {}", id, state, code);
@@ -268,203 +244,14 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         }
     }
 
-    private void download(Active running, ImportRow row) throws Stop {
-        long started = System.nanoTime();
-        Path part = partFile(row.id());
-        Path complete = sourceFile(row.id());
-        prepareDirectory();
-        if (existingBytes(complete) != row.sourceBytes()) {
-            long offset = existingBytes(part);
-            if (offset > row.sourceBytes()) {
-                deleteQuietly(part);
-                offset = 0;
-            }
-            if (offset < row.sourceBytes()) {
-                transfer(running, row, part, offset);
-            }
-            try {
-                Files.move(part, complete, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException exception) {
-                throw new Stop("storage_unavailable", false);
-            }
-        }
-        try {
-            if (!ZstdInput.test(complete)) {
-                throw new Stop("source_corrupt", true);
-            }
-        } catch (IOException exception) {
-            throw new Stop("source_corrupt", true);
-        }
-        store.downloaded(row.id(), sha256(complete), now());
-        LOGGER.info("Puzzle corpus import {} downloaded and verified {} bytes in {} ms",
-                row.id(), row.sourceBytes(), elapsedMillis(started));
-    }
-
-    private void transfer(Active running, ImportRow row, Path part, long offset) throws Stop {
-        CorpusSource.RemoteSnapshot expected = new CorpusSource.RemoteSnapshot(
-                row.sourceUrl(), row.sourceEtag(), Instant.ofEpochMilli(row.sourceLastModifiedMs()),
-                row.snapshotDate(), row.sourceBytes());
-        CorpusSource.Download download;
-        try {
-            download = source.open(expected, offset);
-        } catch (CorpusSource.SourceException exception) {
-            throw new Stop(exception.code(), "source_changed".equals(exception.code()));
-        }
-        running.body = download.body();
-        running.lastRead = System.nanoTime();
-        Thread watchdog = Thread.ofVirtual().name("puzzle-corpus-stall-watchdog")
-                .start(() -> abortWhenStalled(running));
-        long written = download.offset();
-        running.downloaded.set(written);
-        StandardOpenOption[] options = written == 0
-                ? new StandardOpenOption[] {
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE}
-                : new StandardOpenOption[] {StandardOpenOption.APPEND, StandardOpenOption.WRITE};
-        long saved = System.currentTimeMillis();
-        try (InputStream body = download.body();
-                OutputStream output = Files.newOutputStream(part, options)) {
-            byte[] buffer = new byte[256 * 1024];
-            int read;
-            while ((read = body.read(buffer)) != -1) {
-                running.lastRead = System.nanoTime();
-                if (running.cancelled.get()) {
-                    throw new Stop("cancelled", false);
-                }
-                if (written + read > row.sourceBytes()) {
-                    throw new Stop("source_changed", true);
-                }
-                output.write(buffer, 0, read);
-                written += read;
-                running.downloaded.set(written);
-                if (System.currentTimeMillis() - saved >= PROGRESS_INTERVAL_MS) {
-                    store.recordDownload(row.id(), written, now());
-                    requireMinimumSpace();
-                    saved = System.currentTimeMillis();
-                }
-            }
-        } catch (IOException exception) {
-            store.recordDownload(row.id(), Math.min(written, row.sourceBytes()), now());
-            throw new Stop(running.cancelled.get() ? "cancelled" : "download_failed", false);
-        } finally {
-            running.body = null;
-            watchdog.interrupt();
-        }
-        store.recordDownload(row.id(), written, now());
-        if (running.cancelled.get()) {
-            throw new Stop("cancelled", false);
-        }
-        if (written != row.sourceBytes()) {
-            throw new Stop("download_incomplete", false);
-        }
-    }
-
-    /** Closes a response body that delivers no bytes for the stall period; the read then fails. */
-    private void abortWhenStalled(Active running) {
-        try {
-            while (running.body != null) {
-                Thread.sleep(Math.min(1_000, stallMillis));
-                InputStream body = running.body;
-                if (body != null && TimeUnit.NANOSECONDS.toMillis(
-                        System.nanoTime() - running.lastRead) >= stallMillis) {
-                    LOGGER.info("Puzzle corpus download stalled; closing the connection");
-                    body.close();
-                    return;
-                }
-            }
-        } catch (InterruptedException | IOException ignored) {
-            // The download finished or failed on its own.
-        }
-    }
-
-    private void importRecords(Active running, ImportRow row) throws Stop {
-        long started = System.nanoTime();
-        Path complete = sourceFile(row.id());
-        if (existingBytes(complete) != row.sourceBytes()) {
-            throw new Stop("source_missing", true);
-        }
-        if (!sha256(complete).equals(row.downloadChecksum())) {
-            throw new Stop("checksum_mismatch", true);
-        }
-        if (!enoughSpace(0)) {
-            throw new Stop("insufficient_disk", false);
-        }
-        long processed = row.processedRecords();
-        List<String> pending = new ArrayList<>(chunkRecords);
-        long pendingStart = processed;
-        try (InputStream input = new BufferedInputStream(
-                ZstdInput.open(complete, running.consumed), 1 << 20)) {
-            BoundedLineReader lines = new BoundedLineReader(
-                    input, MAX_DECOMPRESSED_BYTES, LichessPuzzleRecords.MAX_RECORD_BYTES);
-            if (!LichessPuzzleRecords.HEADER.equals(lines.next())) {
-                throw new Stop("invalid_header", true);
-            }
-            for (long skipped = 0; skipped < processed; skipped++) {
-                if (lines.next() == null) {
-                    throw new Stop("source_changed", true);
-                }
-            }
-            String line;
-            while ((line = lines.next()) != null) {
-                if (pendingStart + pending.size() >= MAX_RECORDS) {
-                    throw new Stop("snapshot_too_large", true);
-                }
-                pending.add(line);
-                if (pending.size() == chunkRecords) {
-                    if (running.cancelled.get()) {
-                        throw new Stop("cancelled", false);
-                    }
-                    requireMinimumSpace();
-                    apply(row.id(), pendingStart, pending, false);
-                    pendingStart += pending.size();
-                    pending.clear();
-                }
-            }
-        } catch (BoundedLineReader.TotalSizeExceeded exception) {
-            throw new Stop("snapshot_too_large", true);
-        } catch (IOException | IllegalArgumentException exception) {
-            if (running.cancelled.get()) {
-                throw new Stop("cancelled", false);
-            }
-            throw new Stop("source_corrupt", true);
-        }
-        apply(row.id(), pendingStart, pending, true);
-        LOGGER.info("Puzzle corpus import {} applied {} records in {} ms",
-                row.id(), pendingStart + pending.size(), elapsedMillis(started));
-    }
-
-    private void apply(long importId, long processed, List<String> lines, boolean complete)
-            throws Stop {
-        List<PuzzleCorpusStore.Entry> entries = IntStream.range(0, lines.size())
-                .parallel()
-                .mapToObj(index -> entry(processed + index + 1, lines.get(index)))
-                .toList();
-        store.applyChunk(importId, processed, entries, complete, now());
-        ImportRow updated = store.get(importId).orElseThrow();
-        if (updated.rejectedRecords() > maximumRejectedRecords) {
-            throw new Stop("too_many_rejected", false);
-        }
-    }
-
-    private static PuzzleCorpusStore.Entry entry(long recordNumber, String line) {
-        try {
-            return new PuzzleCorpusStore.Accepted(recordNumber,
-                    LichessPuzzleRecords.validate(LichessPuzzleRecords.parse(line)));
-        } catch (LichessPuzzleRecords.RecordRejected rejected) {
-            return new PuzzleCorpusStore.Rejected(
-                    recordNumber, LichessPuzzleRecords.externalIdOrNull(line), rejected.reason());
-        }
-    }
-
-    private void finalizeImport(Active running, ImportRow row) throws Stop {
+    private void finalizeImport(ActiveImport running, ImportRow row) throws ImportStop {
         long started = System.nanoTime();
         long afterImport = 0;
         long afterPuzzle = 0;
         PuzzleCorpusStore.RemovalBatch batch;
         do {
             if (running.cancelled.get()) {
-                throw new Stop("cancelled", false);
+                throw new ImportStop("cancelled", false);
             }
             batch = store.removeMissing(row.id(), afterImport, afterPuzzle, REMOVAL_BATCH);
             afterImport = batch.lastImportId();
@@ -475,7 +262,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             // Verifying rebuilds the derived indexes, so it waits for a background rebuild to finish.
             verified = maintenance.call(() -> store.verify(row.id(), now()));
         } catch (IllegalStateException exception) {
-            throw new Stop("verification_failed", false);
+            throw new ImportStop("verification_failed", false);
         }
         deleteSource(row.id());
         LOGGER.info(
@@ -513,7 +300,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 .orElse(true);
     }
 
-    private static ImportProgress progress(ImportRow row, Active running) {
+    private static ImportProgress progress(ImportRow row, ActiveImport running) {
         boolean live = running != null && running.importId == row.id();
         long downloaded = live && "downloading".equals(row.state())
                 ? Math.max(row.downloadedBytes(), running.downloaded.get())
@@ -548,88 +335,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     // Local files ---------------------------------------------------------------------------
 
-    Path sourceFile(long importId) {
-        return directory.resolve("lichess_db_puzzle-" + importId + ".csv.zst");
-    }
-
-    Path partFile(long importId) {
-        return directory.resolve("lichess_db_puzzle-" + importId + ".csv.zst.part");
-    }
-
-    private void prepareDirectory() throws Stop {
-        try {
-            if (Files.isSymbolicLink(directory)) {
-                throw new Stop("storage_unavailable", false);
-            }
-            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
-                Files.createDirectories(directory);
-                Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
-            }
-        } catch (IOException | UnsupportedOperationException exception) {
-            throw new Stop("storage_unavailable", false);
-        }
-    }
-
     private void deleteSource(long importId) {
-        deleteQuietly(partFile(importId));
-        deleteQuietly(sourceFile(importId));
-        if (existingBytes(partFile(importId)) == 0 && existingBytes(sourceFile(importId)) == 0) {
+        if (files.deleteSource(importId)) {
             safely(() -> store.markSourceDeleted(importId));
-        }
-    }
-
-    private static void deleteQuietly(Path file) {
-        try {
-            if (!Files.isSymbolicLink(file)) {
-                Files.deleteIfExists(file);
-            }
-        } catch (IOException exception) {
-            LOGGER.warn("Puzzle corpus source file could not be deleted");
-        }
-    }
-
-    private static long existingBytes(Path file) {
-        try {
-            return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.size(file) : 0;
-        } catch (IOException exception) {
-            return 0;
-        }
-    }
-
-    private boolean enoughSpace(long remainingDownload) {
-        return usableBytes() >= remainingDownload + requiredFreeBytes;
-    }
-
-    private void requireMinimumSpace() throws Stop {
-        if (usableBytes() < minimumFreeBytes) {
-            throw new Stop("insufficient_disk", false);
-        }
-    }
-
-    private long usableBytes() {
-        Path existing = directory;
-        while (existing != null && !Files.exists(existing)) {
-            existing = existing.getParent();
-        }
-        try {
-            FileStore fileStore = Files.getFileStore(existing == null ? Path.of(".") : existing);
-            return fileStore.getUsableSpace();
-        } catch (IOException exception) {
-            return 0;
-        }
-    }
-
-    private static String sha256(Path file) throws Stop {
-        try (InputStream input = Files.newInputStream(file)) {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] buffer = new byte[1 << 20];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                digest.update(buffer, 0, read);
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (IOException | NoSuchAlgorithmException exception) {
-            throw new Stop("storage_unavailable", false);
         }
     }
 
@@ -651,31 +359,4 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     }
 
     private record Checked(Instant checkedAt, CorpusSource.RemoteSnapshot remote) {}
-
-    private static final class Active {
-        private final long importId;
-        private final AtomicBoolean cancelled = new AtomicBoolean();
-        private final AtomicLong consumed = new AtomicLong();
-        private final AtomicLong downloaded = new AtomicLong();
-        private volatile InputStream body;
-        private volatile long lastRead;
-
-        private Active(long importId) {
-            this.importId = importId;
-        }
-    }
-
-    /** Stops the worker. A terminal stop fails the import; otherwise it pauses for resume. */
-    private static final class Stop extends Exception {
-        private static final long serialVersionUID = 1L;
-
-        private final String code;
-        private final boolean terminal;
-
-        private Stop(String code, boolean terminal) {
-            super(code, null, false, false);
-            this.code = code;
-            this.terminal = terminal;
-        }
-    }
 }

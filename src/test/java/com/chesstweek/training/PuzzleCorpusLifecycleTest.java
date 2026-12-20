@@ -35,6 +35,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
+import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleLibrary;
+import com.chesstweek.puzzles.api.PuzzleTraining;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

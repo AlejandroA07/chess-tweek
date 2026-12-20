@@ -1,7 +1,7 @@
 // The Training addresses and how a hash reads as a Training screen. Kept apart from the screens,
 // so the shell can read routes without loading the screens' code.
 import { GUIDED_GAME } from './guidedGameRoute'
-import { guideCard, THINKING_GUIDE, type GuideCardKey } from './guideCards'
+import { isGuideCardKey, THINKING_GUIDE, type GuideCardKey } from './guideCardKeys'
 import { isForkBandKey, isForkFamilyKey, type ForkBandKey, type ForkFamilyKey } from '../puzzles/forkFamiliesApi'
 import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
 
@@ -62,8 +62,8 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
     return isForkBandKey(family[2]) ? { kind: 'families', family: family[1], band: family[2] } : null
   }
   if (hash.startsWith(`${THINKING_GUIDE}/`)) {
-    const card = guideCard(hash.slice(THINKING_GUIDE.length + 1))
-    return card === null ? null : { kind: 'guide', card: card.key }
+    const card = hash.slice(THINKING_GUIDE.length + 1)
+    return isGuideCardKey(card) ? { kind: 'guide', card } : null
   }
   const openings = OPENINGS_PUZZLE_PAGE.exec(hash)
   if (openings !== null) {

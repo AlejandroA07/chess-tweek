@@ -11,8 +11,8 @@ import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } f
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { OPENINGS_SECTIONS, openingsPage, parseSavedPlaythroughRoute } from '../features/openings/openingsRoutes'
 import { PUZZLE_SECTIONS, puzzleRoute } from '../features/puzzles/puzzleRoutes'
-import { parseExplorerRoute, parseStudyRoute, studyHref } from '../features/openings/openingExplorer'
-import { parseRepertoireRoute, REPERTOIRES } from '../features/openings/repertoireApi'
+import { parseExplorerRoute, parseStudyRoute, studyHref } from '../features/openings/explorerRoutes'
+import { parseRepertoireRoute, REPERTOIRES } from '../features/openings/repertoireRoutes'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
 import { FORK_FAMILIES, GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, thinkingRoute, trainingRedirect, type ThinkingRoute } from '../features/practice/trainingRoutes'
 

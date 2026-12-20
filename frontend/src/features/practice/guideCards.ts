@@ -1,12 +1,8 @@
+// The Thinking Guide's four cards (docs/specs/thinking-guide.md).
 import type { PlaythroughNode, PlaythroughTree } from '../openings/playthroughTree'
+import { THINKING_GUIDE, type GuideCardKey } from './guideCardKeys'
 
-/**
- * The Thinking Guide (docs/specs/thinking-guide.md): four cards played against Stockfish's
- * best moves, each continuing from the games finished in the card before it.
- */
-export const THINKING_GUIDE = '#/training/thinking-guide'
-
-export type GuideCardKey = 'opening-readiness' | 'active-middlegame' | 'calculation-and-plans' | 'conversion-and-endgame'
+export { THINKING_GUIDE, type GuideCardKey } from './guideCardKeys'
 
 /**
  * Part of a card's guiding text: a heading and its points. A card with one part has no heading;

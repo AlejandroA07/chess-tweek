@@ -5,8 +5,8 @@ import { loadRepertoires, REPERTOIRES, RepertoireRequestError, type RepertoireLi
 import type { ConnectionState } from '../practice/thinkingPracticeParts'
 import { EXPLORER, MY_OPENINGS, STUDIES } from './openingsRoutes'
 
-export { notesText } from '../../app/dashboardText'
-import { notesText } from '../../app/dashboardText'
+export { notesText } from './dashboardText'
+import { notesText } from './dashboardText'
 export { EXPLORER, MY_OPENINGS, OPENINGS_HOME, OPENINGS_SECTIONS, openingsPage, STUDIES } from './openingsRoutes'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'

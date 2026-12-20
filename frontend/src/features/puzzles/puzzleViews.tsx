@@ -4,8 +4,8 @@ import styles from './PuzzleTraining.module.css'
 import type { ActiveList } from './puzzles'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 export { LIST_SLUGS } from './puzzleRoutes'
-export { formatCount } from '../../app/dashboardText'
-import { formatCount } from '../../app/dashboardText'
+export { formatCount } from '../../shared/ui/countText'
+import { formatCount } from '../../shared/ui/countText'
 
 /** Views shared by the normal-Puzzle and Own Puzzle screens. */
 

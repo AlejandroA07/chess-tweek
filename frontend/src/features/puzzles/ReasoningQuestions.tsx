@@ -1,4 +1,4 @@
-import styles from '../puzzles/GuidedReasoning.module.css'
+import styles from './GuidedReasoning.module.css'
 import { REASONING_QUESTIONS } from './guidedReasoningQuestions'
 
 /**

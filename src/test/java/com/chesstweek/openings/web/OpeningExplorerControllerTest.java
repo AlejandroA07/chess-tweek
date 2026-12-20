@@ -13,9 +13,9 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.MyGamesExplorer;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.MyGamesExplorer;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.OpeningExplorer;

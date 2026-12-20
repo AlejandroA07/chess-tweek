@@ -137,7 +137,6 @@ class ArchitectureTest {
             .that().resideOutsideOfPackages(
                     "..shared.database..",
                     "..identity.internal.persistence..",
-                    "..gamereview.internal.persistence..",
                     MODULES + ".infrastructure..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "java.sql..",
@@ -150,7 +149,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule only_approved_local_adapters_start_processes = noClasses()
             .that().resideOutsideOfPackages(
-                    "..gamereview.internal.engine..")
+                    "com.chesstweek.games.infrastructure..")
             .should().dependOnClassesThat().haveFullyQualifiedName("java.lang.ProcessBuilder")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Process")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Runtime");

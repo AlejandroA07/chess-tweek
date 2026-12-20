@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;

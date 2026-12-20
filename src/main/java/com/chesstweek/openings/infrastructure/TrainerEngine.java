@@ -2,8 +2,8 @@ package com.chesstweek.openings.infrastructure;
 
 import org.springframework.stereotype.Component;
 
-import com.chesstweek.gamereview.MoveJudge;
-import com.chesstweek.gamereview.PositionAnalysis;
+import com.chesstweek.games.api.MoveJudge;
+import com.chesstweek.games.api.PositionAnalysis;
 import com.chesstweek.openings.api.RepertoireTrainer;
 import com.chesstweek.shared.chess.ExplorerPosition;
 

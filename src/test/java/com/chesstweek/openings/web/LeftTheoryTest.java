@@ -9,8 +9,8 @@ import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 
-import com.chesstweek.composition.web.GameReviewControllerTest;
-import com.chesstweek.gamereview.GameReviews;
+import com.chesstweek.games.web.GameReviewControllerTest;
+import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerPosition;
 

@@ -24,10 +24,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.chesstweek.gamereview.CatalogGame;
-import com.chesstweek.gamereview.GameAnalysisSummaries;
-import com.chesstweek.gamereview.GameRef;
-import com.chesstweek.gamereview.GameShortlists;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.GameAnalysisSummaries;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.games.api.GameShortlists;
 import com.chesstweek.games.api.GameCard;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;

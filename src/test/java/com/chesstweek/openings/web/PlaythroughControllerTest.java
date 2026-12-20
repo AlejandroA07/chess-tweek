@@ -15,9 +15,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.chesstweek.gamereview.GameReviews;
-import com.chesstweek.gamereview.MoveJudge;
-import com.chesstweek.gamereview.PositionAnalysis;
+import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.api.MoveJudge;
+import com.chesstweek.games.api.PositionAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.OpeningExplorer;

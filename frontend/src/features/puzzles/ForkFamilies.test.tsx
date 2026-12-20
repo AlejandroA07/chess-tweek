@@ -1,0 +1,194 @@
+import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ThinkingPractice, type ThinkingRoute } from '../practice/ThinkingPractice'
+import { requestUrl, settle } from '../../test/fetchStub'
+
+const BASE = '/api/training/puzzles/families/fork'
+const PUZZLE_FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
+
+type Handler = (url: string, init?: RequestInit) => Response | undefined
+
+function stub(handler: Handler) {
+  const requests: string[] = []
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const url = requestUrl(input)
+    requests.push(`${init?.method ?? 'GET'} ${url}`)
+    const result = handler(url, init)
+    if (result === undefined) throw new Error(`Unexpected request: ${url}`)
+    return result
+  })))
+  return requests
+}
+
+function response(body: unknown, status = 200) {
+  return status === 204
+    ? new Response(null, { status })
+    : new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+const BANDS = {
+  '1500-1700': [1500, 1700],
+  '1700-1900': [1700, 1900],
+  '1900-2100': [1900, 2100],
+  '2100-2300': [2100, 2300],
+} as const
+
+function band(key: keyof typeof BANDS, puzzles: number, progress: { presented: number; lastRating: number } | null = null) {
+  const [low, high] = BANDS[key]
+  return { key, low, high, puzzles, progress }
+}
+
+const LIST = {
+  motif: 'fork',
+  families: [
+    {
+      key: 'knight', puzzles: 59_193, packages: [
+        band('1500-1700', 25_659), band('1700-1900', 15_675), band('1900-2100', 12_363), band('2100-2300', 5_496),
+      ],
+    },
+    { key: 'pawn', puzzles: 10_780, packages: [band('1500-1700', 4_448), band('1700-1900', 2_914), band('1900-2100', 2_358), band('2100-2300', 1_060)] },
+    { key: 'king', puzzles: 140, packages: [band('1500-1700', 140)] },
+  ],
+}
+
+function knight(first: { presented: number; lastRating: number } | null) {
+  return { motif: 'fork', key: 'knight', packages: [band('1500-1700', 25_659, first), band('1900-2100', 12_363)] }
+}
+
+const ATTEMPT = {
+  attemptId: 7, puzzleId: 42, externalId: '4p7AO', positionFen: PUZZLE_FEN, setupMove: 'b1f5',
+  rating: 1650, ownerMoves: 2, fastSolveLimitMillis: 30_000, currentList: null,
+}
+
+function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'disconnected' = 'connected') {
+  render(<ThinkingPractice connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />)
+  return onSessionFailure
+}
+
+describe('Fork families', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists one card per forking piece, largest first, with its packages', async () => {
+    const requests = stub((url) => url === BASE ? response(LIST) : undefined)
+    show({ kind: 'families', family: null, band: null })
+
+    const list = await screen.findByRole('list', { name: 'Fork families' })
+    const cards = within(list).getAllByRole('listitem')
+    expect(cards.map((card) => within(card).getByRole('heading').textContent))
+      .toEqual(['Knight forks', 'Pawn forks', 'King forks'])
+    expect(within(cards[0]).getByText('1500–1699 25,659 · 1700–1899 15,675 · 1900–2099 12,363 · 2100–2299 5,496'))
+      .toBeInTheDocument()
+    expect(within(cards[0]).getByText('59,193 puzzles')).toBeInTheDocument()
+    expect(within(cards[2]).getByText('1500–1699 140')).toBeInTheDocument()
+    expect(within(cards[0]).getByRole('link', { name: 'Open Knight forks' }))
+      .toHaveAttribute('href', '#/training/fork-families/knight')
+    expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
+    expect(requests).toEqual([`GET ${BASE}`])
+  })
+
+  it('says how fork families appear when there are none yet', async () => {
+    stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : undefined)
+    show({ kind: 'families', family: null, band: null })
+
+    expect(await screen.findByText(
+      'No fork families yet. They appear after the Lichess Puzzle database is imported in Settings.',
+    )).toBeInTheDocument()
+  })
+
+  it('shows a failed load with Try again', async () => {
+    let calls = 0
+    stub((url) => {
+      if (url !== BASE) return undefined
+      calls++
+      return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(LIST)
+    })
+    show({ kind: 'families', family: null, band: null })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fork families could not be loaded.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('list', { name: 'Fork families' })).toBeInTheDocument()
+  })
+
+  it("shows a family's packages with the place in words, and restarts one after confirming", async () => {
+    let first: { presented: number; lastRating: number } | null = { presented: 34, lastRating: 1612 }
+    const requests = stub((url) => {
+      if (url === `${BASE}/knight`) return response(knight(first))
+      if (url === `${BASE}/knight/1500-1700/restart`) {
+        first = null
+        return response(null, 204)
+      }
+      return undefined
+    })
+    show({ kind: 'families', family: 'knight', band: null })
+
+    expect(await screen.findByRole('heading', { name: 'Knight forks' })).toBeInTheDocument()
+    expect(screen.getByText(
+      'Every fork by a knight, whatever it hits and whatever comes before it. Each package starts with the fewest pieces on the board.',
+    )).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to Fork families' })).toHaveAttribute('href', '#/training/fork-families')
+
+    const started = screen.getByRole('region', { name: '1500–1699 25,659' })
+    expect(within(started).getByText('Fewest pieces first')).toBeInTheDocument()
+    expect(within(started).getByText('At puzzle 34 of 25,659. Last rating 1612.')).toBeInTheDocument()
+    expect(within(started).getByRole('link', { name: 'Continue the 1500–1699 knight forks' }))
+      .toHaveAttribute('href', '#/training/fork-families/knight/1500-1700')
+
+    // A hidden band has no card; a new package offers Start and no Restart.
+    expect(screen.queryByRole('region', { name: /1700–1899/ })).not.toBeInTheDocument()
+    const fresh = screen.getByRole('region', { name: '1900–2099 12,363' })
+    expect(within(fresh).getByText('Not started.')).toBeInTheDocument()
+    expect(within(fresh).getByRole('link', { name: 'Start the 1900–2099 knight forks' })).toBeInTheDocument()
+    expect(within(fresh).queryByRole('button', { name: /Restart/ })).not.toBeInTheDocument()
+
+    fireEvent.click(within(started).getByRole('button', { name: 'Restart the 1500–1699 knight forks' }))
+    expect(screen.getByText(/Only your place is forgotten; your Training Lists are unchanged\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep my place' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
+    expect(await screen.findByRole('link', { name: 'Start the 1500–1699 knight forks' })).toHaveFocus()
+    expect(requests).toContain(`POST ${BASE}/knight/1500-1700/restart`)
+  })
+
+  it('plays a package with its place beside the board until nothing is left', async () => {
+    let served = 0
+    const requests = stub((url) => {
+      if (url === `${BASE}/knight`) return response(knight({ presented: 34, lastRating: 1612 }))
+      if (url === `${BASE}/knight/1500-1700/attempts`) {
+        served++
+        return served === 1
+          ? response({ attempt: ATTEMPT, progress: { presented: 35, lastRating: 1650 } }, 201)
+          : response({ error: 'ladder_complete' }, 409)
+      }
+      if (url === '/api/training/puzzles/attempts/7/reveal') {
+        return response({ remainingMoves: ['c8e7', 'g8f7', 'e7f5'], completion: { previousList: null, list: 'hard_to_solve',
+          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 30_000,
+          gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['fork'] } })
+      }
+      return undefined
+    })
+    show({ kind: 'families', family: 'knight', band: '1500-1700' })
+
+    expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
+    expect(screen.getByText('Fork families · 1500–1699')).toBeInTheDocument()
+    expect(screen.getByText('Puzzle 35 of 25,659')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to Knight forks' }))
+      .toHaveAttribute('href', '#/training/fork-families/knight')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next fork' }))
+    await waitFor(() => expect(screen.getByText(/No puzzle is left after your place in this package/)).toBeInTheDocument())
+    expect(screen.getAllByRole('link', { name: /Back to Knight forks/ }).length).toBeGreaterThan(1)
+    expect(requests.filter((request) => request.endsWith('/1500-1700/attempts'))).toHaveLength(2)
+  })
+
+  it('asks for the Lichess connection while disconnected and reports a lost session', async () => {
+    const requests = stub(() => undefined)
+    show({ kind: 'families', family: null, band: null }, vi.fn(), 'disconnected')
+    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Fork families' })).toBeInTheDocument()
+    expect(requests).toEqual([])
+    vi.unstubAllGlobals()
+
+    stub((url) => url === BASE ? response({ error: 'not_connected' }, 401) : undefined)
+    const onSessionFailure = show({ kind: 'families', family: null, band: null })
+    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+})

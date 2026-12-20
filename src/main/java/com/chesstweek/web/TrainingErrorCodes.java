@@ -2,7 +2,7 @@ package com.chesstweek.web;
 
 /**
  * The error codes the Puzzle, Own Puzzle, and guided-course endpoints return in {@code {"error": ...}}. The
- * interface reads them from {@code frontend/src/trainingErrorCodes.ts};
+ * interface reads them from {@code frontend/src/shared/api/trainingErrorCodes.ts};
  * {@code TrainingErrorCodesTest} keeps both lists aligned.
  */
 public final class TrainingErrorCodes {

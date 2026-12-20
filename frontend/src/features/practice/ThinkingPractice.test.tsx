@@ -1,0 +1,330 @@
+import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QUESTION_COUNT } from './guidedReasoningQuestions'
+import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+import { requestUrl, settle } from '../../test/fetchStub'
+
+const ITALIAN = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'
+const OWN = '/api/training/own-puzzles'
+
+describe('ThinkingPractice', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('parses only its own routes', () => {
+    expect(thinkingRoute('#/training/thinking')).toEqual({ kind: 'home' })
+    expect(thinkingRoute('#/training/thinking/guided')).toEqual({ kind: 'guided' })
+    // The curated positions of the earlier Guided Reasoning are gone.
+    expect(thinkingRoute('#/training/thinking/guided/threat-full-routine')).toBeNull()
+    // The Thinking Guide: its cards page and one screen per card; the old course's addresses open the page.
+    expect(thinkingRoute('#/training/thinking-guide')).toEqual({ kind: 'guide', card: null })
+    expect(thinkingRoute('#/training/thinking-guide/opening-readiness')).toEqual({ kind: 'guide', card: 'opening-readiness' })
+    expect(thinkingRoute('#/training/thinking-guide/conversion-and-endgame'))
+      .toEqual({ kind: 'guide', card: 'conversion-and-endgame' })
+    expect(thinkingRoute('#/training/thinking-guide/endgame')).toBeNull()
+    expect(thinkingRoute('#/training/thinking-guide/repeatable-move-routine')).toBeNull()
+    expect(thinkingRoute('#/training')).toEqual({ kind: 'guide', card: null })
+    expect(thinkingRoute('#/training/lessons/read-the-last-move')).toEqual({ kind: 'guide', card: null })
+    expect(thinkingRoute('#/training/lessons/Bad_Key')).toBeNull()
+    // Openings Puzzles: the page, a variation, and a package; Puzzle Loop's old address opens the page.
+    expect(thinkingRoute('#/training/openings-puzzles')).toEqual({ kind: 'openings', variation: null, phase: null })
+    expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'openings', variation: null, phase: null })
+    expect(thinkingRoute('#/training/openings-puzzles/Caro-Kann_Defense_Advance_Variation'))
+      .toEqual({ kind: 'openings', variation: 'Caro-Kann_Defense_Advance_Variation', phase: null })
+    expect(thinkingRoute('#/training/openings-puzzles/London_System/middlegame'))
+      .toEqual({ kind: 'openings', variation: 'London_System', phase: 'middlegame' })
+    expect(thinkingRoute('#/training/openings-puzzles/London_System/endgame')).toBeNull()
+    expect(thinkingRoute('#/training/openings-puzzles/bad%20key')).toBeNull()
+    expect(thinkingRoute('#/training/openings-puzzles/%E0%A4%A')).toBeNull()
+    // Fork families: the page, a family, and one of its packages.
+    expect(thinkingRoute('#/training/fork-families')).toEqual({ kind: 'families', family: null, band: null })
+    expect(thinkingRoute('#/training/fork-families/knight')).toEqual({ kind: 'families', family: 'knight', band: null })
+    expect(thinkingRoute('#/training/fork-families/pawn/2100-2300'))
+      .toEqual({ kind: 'families', family: 'pawn', band: '2100-2300' })
+    expect(thinkingRoute('#/training/fork-families/dragon')).toBeNull()
+    expect(thinkingRoute('#/training/fork-families/knight/1500-1600')).toBeNull()
+  })
+
+  it('shows saved progress on each dashboard card', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === `${OWN}/repetition`) return response({ lists: lists(3) })
+      if (url === '/api/training/guided-game/games') {
+        return response({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: [] })
+      }
+      if (url === '/api/training/openings-puzzles') {
+        return response({
+          preparing: false, low: 1600, high: 2000, openings: [
+            { key: 'london', name: 'London System', side: 'white', percentDone: 12, variations: [] },
+            {
+              key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black', percentDone: 3, variations: [{
+                key: 'Caro-Kann_Defense_Advance_Variation', name: 'Caro-Kann Defense: Advance Variation',
+                puzzles: 10, percentDone: 3, packages: [
+                  { phase: 'opening', puzzles: 4, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
+                  { phase: 'middlegame', puzzles: 6, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
+                ],
+              }],
+            },
+          ],
+        })
+      }
+      if (url === '/api/training/thinking-guide/counts') {
+        return response({ counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } })
+      }
+      if (url === '/api/training/puzzles/families/fork') {
+        return response({ motif: 'fork', families: ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'].map((key) => ({
+          key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
+        })) })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })))
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
+    expect(await within(card('Guided Game')).findByText('No saved games yet')).toBeInTheDocument()
+    expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
+    expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
+      .toBeInTheDocument()
+    expect(await within(card('Fork families')).findByText('6 families by forking piece')).toBeInTheDocument()
+    // The Thinking Guide counts the lines kept across its cards.
+    expect(await within(card('Thinking Guide')).findByText('3 lines kept')).toBeInTheDocument()
+  })
+
+  it('asks for the Lichess connection instead of loading progress while disconnected', async () => {
+    const requests: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      requests.push(requestUrl(input))
+      return response({})
+    })))
+    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(requests).toEqual([])
+  })
+
+  it('waits instead of asking for a connection while the connection is being checked', () => {
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
+    render(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Loading…')).toHaveLength(5)
+  })
+
+  it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
+    const onSessionFailure = vi.fn()
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/training/openings-puzzles') {
+        return response({ code: 'not_connected' }, 401)
+      }
+      return response({}, 500)
+    })))
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
+
+    const openings = screen.getByRole('heading', { name: 'Openings Puzzles' }).closest('li')!
+    expect(await within(openings).findByText('Could not be loaded')).toBeInTheDocument()
+    expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
+  })
+
+  it('is the Training dashboard: one card per destination, with no heading or introduction', () => {
+    vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    // The page title, "Training Dashboard", is the only heading above the cards.
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
+    // Five cards sit in a row of three and a centred row of two.
+    expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '3')
+    const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
+    expect(cards.map((card) => within(card).getByRole('heading').textContent))
+      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families', 'Thinking Guide'])
+    // Every card ends in the same action.
+    for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
+    expect(screen.getByRole('link', { name: 'Open Thinking Guide' }))
+      .toHaveAttribute('href', '#/training/thinking-guide')
+    expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
+      .toHaveAttribute('href', '#/training/thinking/guided')
+    expect(screen.getByRole('link', { name: 'Open Openings Puzzles' }))
+      .toHaveAttribute('href', '#/training/openings-puzzles')
+    expect(screen.getByRole('link', { name: 'Open Fork families' }))
+      .toHaveAttribute('href', '#/training/fork-families')
+    expect(screen.getByRole('link', { name: 'Open Guided Game' }))
+      .toHaveAttribute('href', '#/training/thinking/game')
+    expect(screen.queryByText('Planned')).not.toBeInTheDocument()
+  })
+
+  it('says when no Own Puzzle is in Hard to Solve on the dashboard card', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      settle(() => requestUrl(input) === `${OWN}/repetition` ? response({ lists: lists(0) }) : response({}, 500))))
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+
+    const card = screen.getByRole('heading', { name: 'Guided Reasoning' }).closest('li')!
+    expect(await within(card).findByText('No Own Puzzles in Hard to Solve yet')).toBeInTheDocument()
+  })
+
+  it('asks for the Lichess connection before Guided Reasoning starts anything', async () => {
+    const requests: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      requests.push(requestUrl(input))
+      return response({})
+    })))
+    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
+
+    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Guided Reasoning' })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(requests).toEqual([])
+  })
+
+  it('practises the Own Puzzles in Hard to Solve with every question beside the board', async () => {
+    const calls = stubOwnSession((call, moves) => {
+      if (call.url === `${OWN}/attempts/9/moves`) {
+        if (moves === 1) return { body: { outcome: 'wrong', opponentReply: null, wrongMoves: 1, completion: null } }
+        if (moves === 2) return { body: { outcome: 'correct', opponentReply: 'a7a6', wrongMoves: 1, completion: null } }
+        return { body: { outcome: 'solved', opponentReply: null, wrongMoves: 1, completion: completion() } }
+      }
+      return null
+    })
+    render(
+      <StrictMode>
+        <ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />
+      </StrictMode>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
+    // The same Practice Session as Own Repetition's Hard to Solve, started once.
+    expect(calls.filter((call) => call.url.endsWith('/sessions'))).toEqual([
+      { method: 'POST', url: `${OWN}/repetition/hard_to_solve/sessions` },
+    ])
+    // The page title names it; there is no eyebrow, visible second title, or introduction. The
+    // hidden second-level heading keeps the headings in order.
+    expect(screen.getByRole('heading', { level: 2, name: 'Guided Reasoning' })).toHaveClass(/visuallyHidden/)
+    expect(screen.queryByText('Own Repetition · Practice Session')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
+    expect(screen.getByText('Hard to Solve', { selector: 'dt' }).nextSibling).toHaveTextContent('1 of 2')
+
+    const questions = screen.getByRole('region', { name: 'Questions before you move' })
+    // A plain list to read: nothing to tick.
+    expect(within(questions).getAllByRole('listitem')).toHaveLength(QUESTION_COUNT)
+    expect(within(questions).queryByRole('checkbox')).not.toBeInTheDocument()
+    for (const group of ['What changed?', 'Safety', 'Checks, captures, threats', 'Candidates', 'Calculate', 'Before I move']) {
+      expect(within(questions).getByRole('region', { name: group })).toBeInTheDocument()
+    }
+    expect(within(questions).getByText('Which checks do I have, even the ones that look silly?')).toBeInTheDocument()
+
+    play('white', 'f1', 'c4')
+    expect(await screen.findByText(/go back through the questions before your next try/)).toBeInTheDocument()
+    expect(within(questions).getAllByRole('listitem')).toHaveLength(QUESTION_COUNT)
+
+    play('white', 'f1', 'b5')
+    expect(await screen.findByText(/Your opponent replied/)).toBeInTheDocument()
+    play('white', 'b5', 'a4')
+    expect(await screen.findByText(/Solved\. Keep playing if you like: move either side/)).toBeInTheDocument()
+    // A wrong move keeps the puzzle in Hard to Solve, by the Training List rules.
+    expect(screen.getByText('Stays in Hard to Solve.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the source game at move 12 (Black)' }))
+      .toHaveAttribute('href', '#/games/chesscom/145200000001/ply/24')
+
+    // The position plays on for either side; nothing more is sent.
+    const sent = calls.length
+    play('black', 'g8', 'f6')
+    play('white', 'e1', 'g1')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^f6, black knight/ })).toBeInTheDocument())
+    expect(calls).toHaveLength(sent)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }))
+    await waitFor(() => expect(calls.filter((call) => call.url === `${OWN}/sessions/3/attempts`)).toHaveLength(2))
+    expect(await screen.findByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
+  })
+
+  it('explains an empty Hard to Solve list', async () => {
+    stubOwnSession((call) => call.url === `${OWN}/repetition/hard_to_solve/sessions`
+      ? { status: 404, body: { error: 'no_puzzle_available' } }
+      : null)
+    render(<ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/No Own Puzzles are in Hard to Solve right now/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Questions before you move' })).not.toBeInTheDocument()
+  })
+})
+
+type Call = { method: string; url: string }
+
+/** Answers the Hard to Solve Practice Session requests unless {@code answer} overrides one. */
+function stubOwnSession(answer: (call: Call, moves: number) => { status?: number; body: unknown } | null) {
+  const calls: Call[] = []
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+    const call = { method: init?.method ?? 'GET', url: requestUrl(input) }
+    calls.push(call)
+    const custom = answer(call, calls.filter((entry) => entry.url.endsWith('/moves')).length)
+    if (custom !== null) return response(custom.body, custom.status ?? 200)
+    if (call.url === `${OWN}/repetition/hard_to_solve/sessions`) {
+      return response({ sessionId: 3, list: 'hard_to_solve', total: 2 }, 201)
+    }
+    if (call.url === `${OWN}/sessions/3/attempts`) {
+      const position = calls.filter((entry) => entry.url === call.url).length
+      return response({ attempt: { ...attempt(), attemptId: 8 + position }, position, total: 2 }, 201)
+    }
+    throw new Error(`Unexpected request: ${call.method} ${call.url}`)
+  })))
+  return calls
+}
+
+function play(color: 'white' | 'black', from: string, to: string) {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${from}, ${color}`) }))
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${to},`) }))
+}
+
+function lists(hardToSolve: number) {
+  return [
+    { list: 'hard_to_solve', puzzles: hardToSolve },
+    { list: 'wrong_moves', puzzles: 0 },
+    { list: 'worth_repeating', puzzles: 2 },
+    { list: 'retiring', puzzles: 0 },
+    { list: 'mastered', puzzles: 1 },
+  ]
+}
+
+function attempt() {
+  return {
+    attemptId: 9,
+    puzzle: {
+      id: 41,
+      label: 'blunder',
+      phase: 'middlegame',
+      openingFamily: 'Italian Game',
+      openingName: 'Italian Game',
+      tactics: [{ theme: 'fork', kind: 'missed' }],
+      sourceGame: { source: 'chesscom', gameId: '145200000001', ply: 24 },
+      gamePlayedAt: '2026-11-20T18:00:00Z',
+    },
+    positionFen: ITALIAN,
+    previousMove: 'b8c6',
+    ownerMoves: 2,
+    fastSolveLimitMillis: 30_000,
+    currentList: 'hard_to_solve',
+  }
+}
+
+function completion() {
+  return {
+    previousList: 'hard_to_solve',
+    list: 'hard_to_solve',
+    successes: 0,
+    strikes: 0,
+    wrongMoves: 1,
+    hintUsed: false,
+    elapsedMillis: 5_000,
+    fastSolveLimitMillis: 30_000,
+    sourceGame: { source: 'chesscom', gameId: '145200000001', ply: 24 },
+  }
+}
+
+function response(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}

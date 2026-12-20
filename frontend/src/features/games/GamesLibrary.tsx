@@ -1,25 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import styles from './GamesLibrary.module.css'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { GameCatalogFilters } from './GameCatalogFilters'
-import { gameCountText, gameList, type GameList, type GameListKey } from './gameLists'
-import {
-  CatalogRequestError,
-  activeFilterCount,
-  CATALOG_PAGE_SIZE,
-  requestCatalog,
-  requestEligibleSelectionTotal,
-  openingLabel,
-  sourceLabel,
-  type CatalogFilters,
-  type AnalysisVersionSummary,
-  type CatalogGame,
-} from './gameCatalog'
+import { gameCountText, gameList, type GameListKey } from './gameLists'
+import { CatalogRequestError, activeFilterCount, CATALOG_PAGE_SIZE, requestCatalog, type CatalogFilters, type CatalogGame } from './gameCatalog'
 import { jobGame, type AnalysisJob, type AnalysisPerspective } from './analysis'
-import { FavoriteStar } from './FavoriteStar'
-import { FavoriteRequestError, favoriteFailureText, loadFavoriteKeys, setFavorite } from './favoriteGames'
 import { gameKey } from './gameRef'
 import { useGameAnalysis } from './useGameAnalysis'
+import { GameCard } from './GameCard'
+import { ConnectionMessage, EmptyCatalog } from './GamesLibraryMessages'
+import { SelectionTools, useGameSelection } from './GameSelection'
+import { useFavoriteStars } from './useFavoriteStars'
 
 type CatalogState =
   | { kind: 'idle' }
@@ -30,12 +21,6 @@ type CatalogState =
   | { kind: 'error' }
 
 type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
-
-type GameSelection =
-  | { kind: 'explicit'; ids: Set<string> }
-  | { kind: 'filtered'; total: number; excludedIds: Set<string> }
-
-const emptySelection = (): GameSelection => ({ kind: 'explicit', ids: new Set() })
 
 /** One Games list: all stored games, one site's, the analyzed ones, or the favorites. */
 export function GamesLibrary({
@@ -72,12 +57,7 @@ export function GamesLibrary({
     setOlderError(false)
   }
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [selection, setSelection] = useState<GameSelection>(emptySelection)
-  const [selectionLoading, setSelectionLoading] = useState(false)
-  const [selectionError, setSelectionError] = useState(false)
-  const [selectionEmpty, setSelectionEmpty] = useState(false)
   const olderRequest = useRef<AbortController | null>(null)
-  const selectionRequest = useRef<AbortController | null>(null)
   const libraryRef = useRef<HTMLElement | null>(null)
   const countRef = useRef<HTMLParagraphElement | null>(null)
   const focusTarget = useRef<'library' | 'count' | null>(null)
@@ -87,66 +67,27 @@ export function GamesLibrary({
     opponentName: string
   } | null>(null)
 
-  // The favorite games' keys; null while unknown, and then no star is shown.
-  const [favorites, setFavorites] = useState<Set<string> | null>(null)
-  const [favoritesFailed, setFavoritesFailed] = useState(false)
-  const [favoriteMessage, setFavoriteMessage] = useState<string | null>(null)
-  // The game whose star is being saved; every star waits until then.
-  const [starring, setStarring] = useState<string | null>(null)
-  useEffect(() => {
-    if (connectionState !== 'connected') return
-    const controller = new AbortController()
-    loadFavoriteKeys(controller.signal)
-      .then((keys) => {
-        setFavorites(keys)
-        setFavoritesFailed(false)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFavoritesFailed(true)
-      })
-    return () => controller.abort()
-  }, [connectionState])
-
-  /** Stars or unstars a game at once, and puts the star back if the change fails. */
-  const toggleFavorite = async (game: CatalogGame) => {
-    if (favorites === null || starring !== null) return
-    const key = gameKey(game)
-    setStarring(key)
-    setFavoriteMessage(null)
-    const favorite = !favorites.has(key)
-    const flip = (on: boolean) => setFavorites((current) => {
-      if (current === null) return current
-      const next = new Set(current)
-      if (on) next.add(key)
-      else next.delete(key)
-      return next
-    })
-    flip(favorite)
-    try {
-      await setFavorite(game, favorite)
-      // On Favorite Games, an unstarred game leaves the list at once. The next page then starts
-      // one game earlier, because the stored list shrank by one.
-      if (!favorite && baseline.favorite) {
-        setCatalog((current) => current.kind === 'ready'
-          ? {
-              ...current,
-              total: current.total - 1,
-              games: current.games.filter((shown) => gameKey(shown) !== key),
-              nextOffset: current.nextOffset - 1,
-            }
-          : current)
-      }
-    } catch (error) {
-      flip(!favorite)
-      if (error instanceof FavoriteRequestError && error.code === 'not_connected') {
-        onSessionFailure('not_connected')
-        return
-      }
-      setFavoriteMessage(favoriteFailureText(error))
-    } finally {
-      setStarring(null)
-    }
-  }
+  const {
+    selection, selectedCount, gameIsSelected, toggleGameSelection, clearSelection, selectAllFiltered,
+    selectionLoading, selectionError, selectionEmpty,
+  } = useGameSelection(filters, onSessionFailure)
+  // On Favorite Games, an unstarred game leaves the list at once. The next page then starts one
+  // game earlier, because the stored list shrank by one.
+  const { favorites, favoritesFailed, favoriteMessage, starring, toggleFavorite } = useFavoriteStars({
+    connectionState,
+    onSessionFailure,
+    onUnstarred: (key) => {
+      if (!baseline.favorite) return
+      setCatalog((current) => current.kind === 'ready'
+        ? {
+            ...current,
+            total: current.total - 1,
+            games: current.games.filter((shown) => gameKey(shown) !== key),
+            nextOffset: current.nextOffset - 1,
+          }
+        : current)
+    },
+  })
 
   const refreshRequest = useRef<AbortController | null>(null)
   const loadedGameCount = useRef(0)
@@ -210,38 +151,6 @@ export function GamesLibrary({
     return last !== null && last.gameKey === gameKey(jobGame(job)) ? last.opponentName : null
   }
 
-  const selectedCount = selection.kind === 'explicit'
-    ? selection.ids.size
-    : selection.total - selection.excludedIds.size
-
-  const gameIsSelected = (key: string) => selection.kind === 'explicit'
-    ? selection.ids.has(key)
-    : !selection.excludedIds.has(key)
-
-  const toggleGameSelection = (game: CatalogGame) => {
-    if (!game.analysis.eligible) return
-    setSelection((current) => {
-      if (current.kind === 'filtered') {
-        const excludedIds = new Set(current.excludedIds)
-        if (excludedIds.has(gameKey(game))) excludedIds.delete(gameKey(game))
-        else excludedIds.add(gameKey(game))
-        return { ...current, excludedIds }
-      }
-      const ids = new Set(current.ids)
-      if (ids.has(gameKey(game))) ids.delete(gameKey(game))
-      else ids.add(gameKey(game))
-      return { kind: 'explicit', ids }
-    })
-  }
-
-  const clearSelection = () => {
-    selectionRequest.current?.abort()
-    setSelection(emptySelection())
-    setSelectionLoading(false)
-    setSelectionError(false)
-    setSelectionEmpty(false)
-  }
-
   const changeFilters = (next: CatalogFilters) => {
     clearSelection()
     setFilters(next)
@@ -265,59 +174,17 @@ export function GamesLibrary({
       onClear={() => changeFilters(baseline)}
     >
       {selectionToolsShown ? (
-        <section className={styles.selectionActions} aria-label="Game selection">
-          <div>
-            <button
-              type="button"
-              disabled={selectionLoading}
-              onClick={() => void selectAllFiltered()}
-            >
-              {selectionLoading ? 'Selecting filtered games…' : 'Select All Filtered'}
-            </button>
-            <button type="button" disabled={selectedCount === 0} onClick={clearSelection}>
-              Clear Selection
-            </button>
-          </div>
-          <p>Only analysis-eligible games can be selected. Changing filters clears selection.</p>
-          {selectionError && (
-            <p role="alert">Filtered games could not be selected. Try again.</p>
-          )}
-          {selectionEmpty && (
-            <p role="status">No analysis-eligible games match the current filters.</p>
-          )}
-        </section>
+        <SelectionTools
+          selectedCount={selectedCount}
+          loading={selectionLoading}
+          error={selectionError}
+          empty={selectionEmpty}
+          onSelectAll={() => void selectAllFiltered()}
+          onClear={clearSelection}
+        />
       ) : null}
     </GameCatalogFilters>
   )
-
-  const selectAllFiltered = async () => {
-    const controller = new AbortController()
-    selectionRequest.current?.abort()
-    selectionRequest.current = controller
-    setSelectionLoading(true)
-    setSelectionError(false)
-    setSelectionEmpty(false)
-    try {
-      const total = await requestEligibleSelectionTotal(controller.signal, filters)
-      setSelection(total === 0
-        ? emptySelection()
-        : { kind: 'filtered', total, excludedIds: new Set() })
-      setSelectionEmpty(total === 0)
-    } catch (error: unknown) {
-      if (error instanceof CatalogRequestError && error.failure === 'not_connected') {
-        onSessionFailure(error.failure)
-      } else if (error instanceof CatalogRequestError && error.failure === 'session_unavailable') {
-        onSessionFailure(error.failure)
-      } else if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setSelectionError(true)
-      }
-    } finally {
-      if (selectionRequest.current === controller) {
-        selectionRequest.current = null
-        setSelectionLoading(false)
-      }
-    }
-  }
 
   useEffect(() => {
     if (catalogRequest === null) return
@@ -361,7 +228,6 @@ export function GamesLibrary({
 
   useEffect(() => () => {
     olderRequest.current?.abort()
-    selectionRequest.current?.abort()
     refreshRequest.current?.abort()
   }, [])
 
@@ -582,337 +448,6 @@ export function GamesLibrary({
       )}
     </section>
   )
-}
-
-function EmptyCatalog({
-  libraryRef,
-  noun,
-  empty,
-}: {
-  libraryRef: RefObject<HTMLElement | null>
-  noun: string
-  empty: GameList['empty']
-}) {
-  return (
-    <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-      <div className={styles.message}>
-        <h3>{gameCountText(0, noun)}</h3>
-        <p>{empty.text}</p>
-        <a href={empty.href}>{empty.action}</a>
-      </div>
-    </section>
-  )
-}
-
-function ConnectionMessage({
-  libraryRef,
-  title,
-  description,
-}: {
-  libraryRef: RefObject<HTMLElement | null>
-  title: string
-  description?: string
-}) {
-  return (
-    <section ref={libraryRef} className={styles.library} tabIndex={-1}>
-      <div className={styles.message}>
-        <h3>{title}</h3>
-        {description && <p>{description}</p>}
-        {(title.startsWith('Connect') || title.startsWith('Lichess')) && (
-          <a href="#/dashboard">Open Dashboard</a>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function GameCard({
-  game,
-  selected,
-  onSelectionChange,
-  currentJob,
-  analysisLocked,
-  onAnalyze,
-  favorite,
-  starring,
-  onFavorite,
-}: {
-  game: CatalogGame
-  selected: boolean
-  onSelectionChange: () => void
-  currentJob: AnalysisJob | null
-  analysisLocked: boolean
-  onAnalyze: (perspective: AnalysisPerspective) => void
-  /** Whether the game is a favorite; null while the favorites are unknown. */
-  favorite: boolean | null
-  /** Whether a star change is being saved; every star waits until then. */
-  starring: boolean
-  onFavorite: () => void
-}) {
-  const result = titleCase(game.result)
-  const opponentName = game.opponent.title
-    ? `${game.opponent.title} ${game.opponent.name}`
-    : game.opponent.name
-  const opening = game.opening
-    ? openingLabel(game.opening)
-    : 'Opening unavailable'
-
-  return (
-    <article
-      className={styles.gameCard}
-      aria-label={`${result} against ${game.opponent.name}`}
-      data-selected={selected}
-    >
-      <label className={styles.selectionToggle} data-eligible={game.analysis.eligible}>
-        <input
-          type="checkbox"
-          checked={selected}
-          disabled={!game.analysis.eligible}
-          aria-label={game.analysis.eligible
-            ? `Select game against ${game.opponent.name}`
-            : `${game.opponent.name} cannot be selected because analysis is unavailable`}
-          onChange={onSelectionChange}
-        />
-        <span>{game.analysis.eligible ? 'Select game' : 'Selection unavailable'}</span>
-      </label>
-      <div className={styles.cardHeading}>
-        <span className={styles.result} data-result={game.result}>{result}</span>
-        <span className={styles.cardMeta}>
-          <span className={styles.source} data-source={game.source}>{sourceLabel(game.source)}</span>
-          <span>{formatDate(game.playedAt)}</span>
-          {favorite !== null && <FavoriteStar favorite={favorite} opponent={game.opponent.name} busy={starring} onToggle={onFavorite} />}
-        </span>
-      </div>
-      <h3>{opening}</h3>
-      <p className={styles.opponent}>vs {opponentName}</p>
-      <p className={styles.rating}>
-        {formatOpponent(game)} · You {formatRating(game.ownerRating)}
-        {formatRatingChange(game.ownerRatingChange)}
-      </p>
-      <dl className={styles.details}>
-        <div>
-          <dt>Moves</dt>
-          <dd>{game.moves}</dd>
-        </div>
-        <div>
-          <dt>Color</dt>
-          <dd>{titleCase(game.ownerColor)}</dd>
-        </div>
-        <div>
-          <dt>Clock</dt>
-          <dd>{game.timeControl.label} {titleCase(game.speed)}</dd>
-        </div>
-        <div>
-          <dt>Game</dt>
-          <dd>{game.rated ? 'Rated' : 'Casual'}</dd>
-        </div>
-        <div>
-          <dt>Opponent</dt>
-          <dd>{opponentType(game)}</dd>
-        </div>
-      </dl>
-      <a
-        className={styles.openGame}
-        href={`#/games/${gameKey(game)}`}
-        aria-label={`Open game against ${game.opponent.name}`}
-      >
-        Open Game
-      </a>
-      {game.analysis.eligible ? (
-        <>
-          <div className={styles.analysisGroup} aria-label="Analysis status">
-            <AnalysisBadge
-              side="My moves"
-              version={game.analysis.myMoves}
-              job={currentJob !== null && currentJob.perspective !== 'opponent_moves' ? currentJob : null}
-            />
-            <AnalysisBadge
-              side="Opponent moves"
-              version={game.analysis.opponentMoves}
-              job={currentJob !== null && currentJob.perspective !== 'my_moves' ? currentJob : null}
-            />
-          </div>
-          <AnalysisActions
-            game={game}
-            locked={analysisLocked}
-            onAnalyze={onAnalyze}
-          />
-        </>
-      ) : (
-        <p className={styles.analysis} data-eligible="false">
-          Catalog only — analysis unavailable
-        </p>
-      )}
-    </article>
-  )
-}
-
-function AnalysisBadge({
-  side,
-  version,
-  job,
-}: {
-  side: string
-  version: AnalysisVersionSummary | null
-  job: AnalysisJob | null
-}) {
-  if (job?.state === 'running') {
-    return <p className={styles.analysis} data-analysis="running">{side} · Analyzing…</p>
-  }
-  const failed = job?.state === 'failed'
-    ? <span className={styles.analysisFailure}>Last analysis failed. Nothing was saved.</span>
-    : null
-  if (version === null) {
-    return (
-      <p className={styles.analysis} data-analysis={failed ? 'failed' : undefined}>
-        {side} · Not analyzed
-        {failed}
-      </p>
-    )
-  }
-  return (
-    <p className={styles.analysis} data-analysis={failed ? 'failed' : 'analyzed'}>
-      {side} · Analyzed
-      <span className={styles.analysisCounts}>{severityCounts(version)}</span>
-      {!version.currentProfile && (
-        <span className={styles.analysisProfile}>Earlier engine profile</span>
-      )}
-      {failed}
-    </p>
-  )
-}
-
-/**
- * Offers only the sides without a stored analysis: a completed side is never analyzed again. The
- * More control appears only while both sides are missing, for Opponent Moves and Both Sides.
- */
-function AnalysisActions({
-  game,
-  locked,
-  onAnalyze,
-}: {
-  game: CatalogGame
-  locked: boolean
-  onAnalyze: (perspective: AnalysisPerspective) => void
-}) {
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreButton = useRef<HTMLButtonElement | null>(null)
-  const optionsId = `analysis-options-${game.source}-${game.id}`
-  const myMovesMissing = game.analysis.myMoves === null
-  const opponentMovesMissing = game.analysis.opponentMoves === null
-
-  if (!myMovesMissing && !opponentMovesMissing) {
-    return null
-  }
-
-  const choose = (perspective: AnalysisPerspective) => {
-    setMoreOpen(false)
-    onAnalyze(perspective)
-  }
-  const primary: AnalysisPerspective = myMovesMissing ? 'my_moves' : 'opponent_moves'
-  const hasMore = myMovesMissing && opponentMovesMissing
-
-  return (
-    <div className={styles.analysisActions}>
-      <div className={styles.analysisButtons}>
-        <button
-          type="button"
-          className={styles.analyzeButton}
-          disabled={locked}
-          onClick={() => choose(primary)}
-          aria-label={`Analyze ${primary === 'my_moves' ? 'my' : 'opponent'} moves against ${game.opponent.name}`}
-        >
-          {primary === 'my_moves' ? 'Analyze My Moves' : 'Analyze Opponent Moves'}
-        </button>
-        {hasMore && (
-          <button
-            ref={moreButton}
-            type="button"
-            className={styles.moreButton}
-            disabled={locked}
-            aria-expanded={moreOpen}
-            aria-controls={moreOpen ? optionsId : undefined}
-            aria-label={`More analysis options for the game against ${game.opponent.name}`}
-            onClick={() => setMoreOpen((open) => !open)}
-          >
-            More
-          </button>
-        )}
-      </div>
-      {hasMore && moreOpen && !locked && (
-        <div
-          id={optionsId}
-          className={styles.moreOptions}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setMoreOpen(false)
-              moreButton.current?.focus()
-            }
-          }}
-        >
-          <button type="button" onClick={() => choose('opponent_moves')}>
-            Analyze Opponent Moves
-          </button>
-          <button type="button" onClick={() => choose('both')}>
-            Analyze Both Sides
-          </button>
-        </div>
-      )}
-      {locked && <p className={styles.analysisNote}>Available when the current analysis finishes.</p>}
-    </div>
-  )
-}
-
-function severityCounts(version: AnalysisVersionSummary) {
-  const parts = [
-    plural(version.blunders, 'Blunder'),
-    plural(version.mistakes, 'Mistake'),
-    plural(version.inaccuracies, 'Inaccuracy', 'Inaccuracies'),
-  ]
-  return parts.join(' · ')
-}
-
-function plural(count: number, singular: string, pluralForm = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : pluralForm}`
-}
-
-function formatOpponent(game: CatalogGame) {
-  if (game.opponent.type === 'lichess_ai' && game.opponent.aiLevel !== null) {
-    return `Lichess AI level ${game.opponent.aiLevel}`
-  }
-  return formatRating(game.opponent.rating)
-}
-
-function formatRating(value: number | null) {
-  return value === null ? 'Unrated' : value.toLocaleString('en-US')
-}
-
-function formatRatingChange(value: number | null) {
-  if (value === null) return ''
-  if (value === 0) return ' (\u00b10)'
-  return value > 0 ? ` (+${value})` : ` (\u2212${Math.abs(value)})`
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(value))
-}
-
-function opponentType(game: CatalogGame) {
-  return {
-    human: 'Human',
-    bot: 'Bot',
-    lichess_ai: 'Lichess AI',
-    anonymous: 'Anonymous',
-  }[game.opponent.type]
-}
-
-function titleCase(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
 /** Whether filters narrow the games beyond the list's own condition. */

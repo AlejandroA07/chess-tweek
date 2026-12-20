@@ -766,7 +766,9 @@ function MoveList({
   }
 
   const cell = (ply: Review['plies'][number] | undefined) => {
-    if (ply === undefined) return <span className={styles.moveEmpty} />
+    // Holds the move's grid column when the row has no move there: the first row of a game that
+    // starts with Black to move, or the last row after a White move. It is layout only.
+    if (ply === undefined) return <span aria-hidden="true" />
     const judged = judgedByPly.get(ply.ply)
     const severity = judged && judged.label !== 'none' ? judged.label : null
     const leftTheory = ply.ply === theoryPly

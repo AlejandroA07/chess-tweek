@@ -421,6 +421,13 @@ describe('Game review', () => {
     fireEvent.click(screen.getByRole('button', { name: '2. Bc4' }))
     expect(screen.getByRole('img', { name: /Position after 2\. Bc4\./ })).toBeInTheDocument()
 
+    // The game ends on White's move, so the last row keeps Black's column with a layout-only cell.
+    const lastRow = screen.getByRole('button', { name: '1. e4' }).closest('ol')?.lastElementChild
+    expect(lastRow).toHaveTextContent('4.Qxf7#')
+    expect(lastRow?.lastElementChild).toHaveAttribute('aria-hidden', 'true')
+    expect(lastRow?.lastElementChild).toBeEmptyDOMElement()
+    expect(lastRow?.lastElementChild).not.toHaveAttribute('class')
+
     fireEvent.click(screen.getByRole('button', { name: 'Flip Board' }))
     expect(screen.getByText('White at the bottom')).toBeInTheDocument()
     expect(container.querySelector('[data-square]')).toHaveAttribute('data-square', 'a8')

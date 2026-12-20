@@ -1,0 +1,83 @@
+// The moves Lichess players chose in a position, shown by Guided Game. Moved from GuidedGame.tsx.
+import { useEffect, useId, useState } from 'react'
+import { fetchLichess, games as gameCount, percent, type ExplorerMove } from '../openings/openingExplorer'
+import { normalCastling } from './guidedGamePosition'
+import { COMMON_REPLY_RANGE } from './guidedGameText'
+import styles from './ThinkingPractice.module.css'
+
+/**
+ * What Lichess Rapid players rated 1400–1999 played in a position, the most played first, with the
+ * move played in the game marked. With {@code onChoose}, each move is a button that plays it.
+ */
+export function CommonMoves({
+  fen,
+  played,
+  title,
+  onChoose,
+}: {
+  fen: string
+  played: string | null
+  title: string
+  onChoose: ((move: string) => void) | null
+}) {
+  const [state, setState] = useState<ExplorerMove[] | 'loading' | 'failed'>('loading')
+  const id = useId()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchLichess(fen, ['rapid'], [1400, 1600, 1800], controller.signal)
+      .then((statistics) => setState(statistics.moves
+        .filter((move) => gameCount(move.results) > 0)
+        .sort((first, second) => gameCount(second.results) - gameCount(first.results))))
+      .catch(() => {
+        if (!controller.signal.aborted) setState('failed')
+      })
+    return () => controller.abort()
+  }, [fen])
+
+  const total = typeof state === 'object' ? state.reduce((sum, move) => sum + gameCount(move.results), 0) : 0
+  return (
+    <section className={styles.commonMovesBlock} aria-labelledby={id}>
+      <h4 id={id}>{title}</h4>
+      {state === 'loading' && <p className={styles.reason} role="status">Loading the most played moves…</p>}
+      {state === 'failed' && <p className={styles.reason} role="status">The most played moves could not be loaded from Lichess.</p>}
+      {typeof state === 'object' && state.length === 0 && (
+        <p className={styles.reason}>No players at {COMMON_REPLY_RANGE} reached this position in Lichess Rapid games.</p>
+      )}
+      {typeof state === 'object' && state.length > 0 && (
+        <table className={styles.commonMovesTable}>
+          <caption className={styles.visuallyHidden}>{title}: the most played moves at {COMMON_REPLY_RANGE}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Move</th>
+              <th scope="col">Games</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {state.map((move, index) => {
+              const isPlayed = played !== null && (move.uci === played || normalCastling(move.uci) === played)
+              const count = gameCount(move.results)
+              return (
+                <tr key={move.uci} data-played={isPlayed || undefined}>
+                  <td className={styles.move}>{index + 1}</td>
+                  <th scope="row" className={styles.move}>
+                    {onChoose === null ? move.san : (
+                      <button className={styles.textButton} type="button" onClick={() => onChoose(normalCastling(move.uci))}>
+                        Play {move.san}
+                      </button>
+                    )}
+                    {isPlayed && <span className={styles.playedMark}> played</span>}
+                  </th>
+                  <td className={styles.move}>{count.toLocaleString('en-US')}</td>
+                  <td className={styles.move}>{percent(count, total)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}

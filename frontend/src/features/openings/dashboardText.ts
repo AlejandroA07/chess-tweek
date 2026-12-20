@@ -1,6 +1,6 @@
 // The My Openings status line, shared by the Dashboard and the Openings dashboard. Plain text,
 // kept apart from those pages so the Dashboard loads without their screens.
-import type { NoteEntry } from './openingExplorer'
+import type { NoteEntry } from './explorerNotes'
 
 export function notesText(entries: readonly NoteEntry[]) {
   if (entries.length === 0) return 'No notes yet'

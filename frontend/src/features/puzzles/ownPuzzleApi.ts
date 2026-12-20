@@ -1,4 +1,4 @@
-import { TACTIC_TEXT } from '../games/coach'
+import { TACTIC_TEXT } from '../games/tacticText'
 import type { TacticTheme } from '../games/reviewData'
 import { isGameRef, type GameRef, type GameSource } from '../games/gameRef'
 import {

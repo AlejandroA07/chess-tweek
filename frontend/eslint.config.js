@@ -13,7 +13,7 @@ const publicFiles = {
   accounts: ['profileApi'],
   games: [
     'CoachPanel', 'FavoriteStar', 'GameRetrievalPanel', 'chessComPlayer', 'coach', 'favoriteGames',
-    'gameCatalog', 'gameLists', 'gameRef', 'gameRetrieval', 'reviewData',
+    'gameCatalog', 'gameLists', 'gameRef', 'gameRetrieval', 'reviewData', 'tacticText',
   ],
   openings: [
     'MyOpenings', 'Playthrough', 'openingExplorer', 'playthroughTree', 'studyText', 'useEngineRequest',

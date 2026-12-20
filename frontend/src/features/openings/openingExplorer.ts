@@ -1,10 +1,18 @@
 import { isGameRef, type GameRef } from '../games/gameRef'
 import { parseJudgedMove, type JudgedMove } from '../games/reviewData'
 import { errorCode } from '../../shared/api/responseErrorCode'
+import {
+  ExplorerRequestError, SAN, invalid, isCount, isRecord, isText, read, requireResponse, type ExplorerFailure,
+} from './explorerNotes'
+import { FEN, UCI, type ExplorerRoute } from './explorerRoutes'
+
+export { ExplorerRequestError, fetchNoteIndex, type ExplorerFailure, type NoteEntry } from './explorerNotes'
+export {
+  START_FEN, explorerHref, parseExplorerRoute, parseStudyRoute, studyHref, type ExplorerRoute, type StudyRoute,
+} from './explorerRoutes'
 
 /** The client for `/api/explorer`. Every response is parsed strictly. */
 
-export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 export const NOTE_LIMIT = 4000
 
 export type Database = 'masters' | 'lichess' | 'mine'
@@ -67,30 +75,6 @@ export type Note = {
   starter: StarterNote | null
   updatedAt: string | null
 }
-export type NoteEntry = {
-  source: 'starter' | 'owner'
-  opening: string | null
-  title: string | null
-  moves: string[]
-  uciMoves: string[]
-  fen: string
-  excerpt: string
-}
-
-export type ExplorerFailure =
-  | { kind: 'not_connected' }
-  | { kind: 'session_unavailable' }
-  | { kind: 'rate_limited'; retryAfterSeconds: number }
-  | { kind: 'lichess_unavailable' }
-  | { kind: 'invalid' }
-  | { kind: 'unavailable' }
-
-export class ExplorerRequestError extends Error {
-  constructor(readonly failure: ExplorerFailure) {
-    super(failure.kind)
-  }
-}
-
 export type MyGamesFilter = { color: '' | 'white' | 'black'; speed: '' | Speed; source: '' | 'lichess' | 'chesscom' }
 
 export async function fetchLine(from: string | null, moves: readonly string[], signal?: AbortSignal): Promise<Line> {
@@ -135,12 +119,6 @@ export async function resetNote(fen: string): Promise<void> {
   await write('DELETE', `/api/explorer/notes?${new URLSearchParams({ fen })}`)
 }
 
-export async function fetchNoteIndex(signal?: AbortSignal): Promise<NoteEntry[]> {
-  const body = await read('/api/explorer/notes/index', signal)
-  if (!isRecord(body) || !Array.isArray(body.entries) || body.entries.length > 2000) throw invalid()
-  return body.entries.map(parseEntry)
-}
-
 /** The share of games, rounded to whole percent, as text. */
 export function percent(part: number, total: number): string {
   return total === 0 ? '0%' : `${Math.round((part / total) * 100)}%`
@@ -148,12 +126,6 @@ export function percent(part: number, total: number): string {
 
 export function games(results: Results): number {
   return results.white + results.draws + results.black
-}
-
-async function read(url: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal })
-  await requireResponse(response)
-  return response.json()
 }
 
 async function write(method: 'PUT' | 'DELETE', url: string, body?: unknown): Promise<void> {
@@ -165,45 +137,6 @@ async function write(method: 'PUT' | 'DELETE', url: string, body?: unknown): Pro
   })
   await requireResponse(response)
 }
-
-async function requireResponse(response: Response) {
-  if (response.ok) return
-  if (response.status === 401) throw new ExplorerRequestError({ kind: 'not_connected' })
-  const code = await errorCode(response)
-  if (code === 'session_unavailable') throw new ExplorerRequestError({ kind: 'session_unavailable' })
-  if (response.status === 429) {
-    const seconds = Number(response.headers.get('Retry-After'))
-    throw new ExplorerRequestError({
-      kind: 'rate_limited',
-      retryAfterSeconds: Number.isInteger(seconds) && seconds > 0 && seconds <= 86_400 ? seconds : 60,
-    })
-  }
-  if (code === 'lichess_unavailable' || code === 'invalid_lichess_response' || code === 'lichess_explorer_refused') {
-    throw new ExplorerRequestError({ kind: 'lichess_unavailable' })
-  }
-  if (response.status === 400) throw new ExplorerRequestError({ kind: 'invalid' })
-  throw new ExplorerRequestError({ kind: 'unavailable' })
-}
-
-function invalid() {
-  return new ExplorerRequestError({ kind: 'unavailable' })
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isText(value: unknown, maximum: number): value is string {
-  return typeof value === 'string' && value.length <= maximum
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
-const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
-const SAN = /^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?)[+#]?$/
-const FEN = /^[1-8pnbrqkPNBRQK/]{15,71} [wb] (-|K?Q?k?q?) (-|[a-h][36]) \d{1,3} \d{1,4}$/
 
 function parseResults(value: unknown): Results {
   if (!isRecord(value) || !isCount(value.white) || !isCount(value.draws) || !isCount(value.black)) throw invalid()
@@ -324,69 +257,6 @@ function parseNote(value: unknown): Note {
     starter: parseStarter(value.starter),
     updatedAt: value.updatedAt,
   }
-}
-
-function parseEntry(value: unknown): NoteEntry {
-  if (!isRecord(value) || (value.source !== 'starter' && value.source !== 'owner') ||
-      (value.opening !== null && !isText(value.opening, 80)) || (value.title !== null && !isText(value.title, 80)) ||
-      !Array.isArray(value.moves) || value.moves.length > 40 ||
-      !value.moves.every((move) => typeof move === 'string' && SAN.test(move)) ||
-      !Array.isArray(value.uciMoves) || value.uciMoves.length !== value.moves.length ||
-      !value.uciMoves.every((move) => typeof move === 'string' && UCI.test(move)) ||
-      typeof value.fen !== 'string' || !FEN.test(value.fen) || !isText(value.excerpt, 200)) throw invalid()
-  return {
-    source: value.source, opening: value.opening, title: value.title,
-    moves: value.moves as string[], uciMoves: value.uciMoves as string[], fen: value.fen, excerpt: value.excerpt,
-  }
-}
-
-/** The explorer route: an optional start FEN and a line of UCI moves from it. */
-export type ExplorerRoute = { from: string | null; moves: string[] }
-
-export function explorerHref(route: ExplorerRoute): string {
-  let href = '#/openings/explore'
-  if (route.from !== null && route.from !== START_FEN) href += `/from/${encodeURIComponent(route.from)}`
-  if (route.moves.length > 0) href += `/line/${route.moves.join(',')}`
-  return href
-}
-
-/** Parses `#/openings/explore[/from/{fen}][/line/{uci,...}]`; null for any other hash. */
-export function parseExplorerRoute(hash: string): ExplorerRoute | null {
-  const match = /^#\/openings\/explore(?:\/from\/([^/]+))?(?:\/line\/([a-h1-8qrbn,]+))?$/.exec(hash)
-  if (match === null) return null
-  let from: string | null = null
-  if (match[1] !== undefined) {
-    try {
-      from = decodeURIComponent(match[1])
-    } catch {
-      return null
-    }
-    if (!FEN.test(from)) return null
-  }
-  const moves = match[2] === undefined ? [] : match[2].split(',')
-  if (moves.length > 200 || moves.some((move) => !UCI.test(move))) return null
-  return { from, moves }
-}
-
-/** The study route, optionally playing one of the variation's puzzle packages. */
-export type StudyRoute = ExplorerRoute & { puzzles: 'opening' | 'middlegame' | null }
-
-/**
- * The "Study this variation" route: the same grammar as the explorer, under `#/openings/study`,
- * with `/puzzles/{opening|middlegame}` at the end while a puzzle package is played.
- */
-export function studyHref(route: ExplorerRoute & { puzzles?: StudyRoute['puzzles'] }): string {
-  const base = explorerHref(route).replace('#/openings/explore', '#/openings/study')
-  return route.puzzles ? `${base}/puzzles/${route.puzzles}` : base
-}
-
-/** Parses `#/openings/study[/from/{fen}][/line/{uci,...}][/puzzles/{phase}]`; null for any other hash. */
-export function parseStudyRoute(hash: string): StudyRoute | null {
-  if (hash !== '#/openings/study' && !hash.startsWith('#/openings/study/')) return null
-  const puzzles = /\/puzzles\/(opening|middlegame)$/.exec(hash)
-  const base = puzzles === null ? hash : hash.slice(0, puzzles.index)
-  const route = parseExplorerRoute(base.replace('#/openings/study', '#/openings/explore'))
-  return route === null ? null : { ...route, puzzles: puzzles === null ? null : puzzles[1] as 'opening' | 'middlegame' }
 }
 
 export type StudyMove = { uci: string; san: string; fen: string }

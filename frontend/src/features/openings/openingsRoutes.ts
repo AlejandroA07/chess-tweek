@@ -1,6 +1,6 @@
 // The Openings addresses and how a hash reads as an Openings page. Kept apart from the pages,
 // so the shell can read routes without loading the pages' code.
-import { REPERTOIRES } from './repertoireApi'
+import { REPERTOIRES } from './repertoireRoutes'
 
 export const OPENINGS_HOME = '#/openings'
 export const EXPLORER = '#/openings/explore'

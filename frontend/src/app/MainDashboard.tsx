@@ -3,7 +3,7 @@ import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } fr
 import styles from './MainDashboard.module.css'
 import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from '../features/games/gameCatalog'
 import { gameCountText } from '../features/games/gameLists'
-import { ExplorerRequestError, fetchNoteIndex } from '../features/openings/openingExplorer'
+import { ExplorerRequestError, fetchNoteIndex } from '../features/openings/explorerNotes'
 import { notesText } from '../features/openings/dashboardText'
 import { completedText, openingsText } from '../features/puzzles/dashboardText'
 import { loadListCounts, PuzzleRequestError } from '../features/puzzles/puzzles'

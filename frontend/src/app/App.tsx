@@ -5,6 +5,7 @@ import { SERVER_ERROR } from '../shared/api/trainingErrorCodes'
 import { useLocalProfile } from '../features/accounts/useLocalProfile'
 import styles from './App.module.css'
 import { DashboardSummary } from './DashboardSummary'
+import { PageFailure } from './PageFailure'
 import { gameKey, parseGameKey } from '../features/games/gameRef'
 import { MainDashboard } from './MainDashboard'
 import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from '../features/games/gameLists'
@@ -490,6 +491,7 @@ function AppShell() {
                 <p>Lichess · Connected as <strong>{session.account.username}</strong></p>
               </section>
             )}
+            <PageFailure address={currentHash}>
             <Suspense fallback={<p className={styles.pageLoading} role="status">Opening the page…</p>}>
             {reviewGame !== null && access === 'connected' ? (
               <GameReview
@@ -628,6 +630,7 @@ function AppShell() {
               </section>
             )}
             </Suspense>
+            </PageFailure>
           </div>
         </main>
       </div>

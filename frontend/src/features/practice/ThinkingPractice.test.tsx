@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '../../test/render'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QUESTION_COUNT } from './guidedReasoningQuestions'
+import { QUESTION_COUNT } from '../puzzles/guidedReasoningQuestions'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
 import { requestUrl, settle } from '../../test/fetchStub'
 

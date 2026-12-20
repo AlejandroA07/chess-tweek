@@ -88,6 +88,8 @@ frontend/src/
 
 A feature folder may import `shared` and its own files, never another feature's internals. ESLint's built-in `no-restricted-imports` rule, set per feature folder, enforces it.
 
+*As built (Part 5.1):* `app/` holds the shell and the home Dashboard, which draws on every feature; `admin/` is the Settings page. A feature's public files are named in `publicFiles` in `frontend/eslint.config.js`, not re-exported from an index file, because an index would pull other pages' screens and styles into the chunk that imports it. `shared` may import no feature and not `app`; tests may import anything. `PuzzlePlayer` stays in `features/puzzles`, since it reads puzzle types and styles. Three `openings` CSS Modules are public for now, because moving their classes to `shared/ui` changes the cascade order across lazily loaded pages and needs a visual check first.
+
 ### How we get there without a big-bang rewrite
 
 - **Part 1.4** adds the rules first: ArchUnit's `layeredArchitecture()` and module rules, and a frozen rule that every class lives in the application root, `shared`, or a layer of a business module. Existing violations (every class in today's packages) are recorded in a baseline file, `src/test/archunit-baseline`, and allowed, but no new violation can be added, and the baseline may only shrink: a test run never changes it, and a stale entry fails the test until the move removes it. The layer and module rules have no baseline, since nothing breaks them today.

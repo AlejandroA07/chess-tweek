@@ -8,9 +8,9 @@ import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
 import { loadForkFamilies, type ForkFamily } from '../puzzles/forkFamiliesApi'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
 import { KEEPING_CARDS, loadGuideCounts, type GuideCounts } from './thinkingGuideApi'
-import { openingsText } from '../../app/dashboardText'
+import { openingsText } from '../puzzles/dashboardText'
 
-export { openingsText } from '../../app/dashboardText'
+export { openingsText } from '../puzzles/dashboardText'
 
 export type DashboardStatus = {
   game: CardStatus

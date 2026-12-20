@@ -2,7 +2,7 @@ import { gameReviewHref } from '../games/gameRef'
 import { nextOwnSessionPuzzle, requestOwnHint, revealOwnPuzzle, startOwnListSession, submitOwnMove, type OwnCompletion } from './ownPuzzleApi'
 import { lowerFirst, moveText, ownAttempt } from './OwnPuzzles'
 import { PuzzlePlayer, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
-import { ReasoningQuestions } from '../practice/ReasoningQuestions'
+import { ReasoningQuestions } from './ReasoningQuestions'
 import shared from './PuzzleTraining.module.css'
 
 /**

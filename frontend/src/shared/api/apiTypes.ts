@@ -74,6 +74,23 @@ export interface CategoryResponse {
     puzzles: number;
 }
 
+export interface ChapterBody {
+    chapterIndex: number;
+    intro: string;
+    moves: ChapterMoveBody[];
+    name: string;
+    start: string;
+    study: StudyBody;
+    url: string;
+}
+
+export interface ChapterMoveBody {
+    comment: string;
+    fen: string;
+    san: string;
+    uci: string;
+}
+
 export interface CheckResponse {
     checkedAt: string;
     remoteBytes: number;
@@ -107,6 +124,41 @@ export interface CorpusResponse {
 
 export interface CountsResponse {
     counts: { [index: string]: number };
+}
+
+export interface CoverageBody {
+    checkedPositions: number;
+    coveredPercent: number;
+    gaps: GapBody[];
+    retryAfterSeconds: number | null;
+    startGames: number;
+    stop: CoverageStop;
+    target: number;
+}
+
+export interface DetailBody {
+    moves: RepertoireMoveBody[];
+    repertoire: RepertoireSummaryBody;
+    startFen: string;
+    startUci: string[];
+}
+
+export interface DrillBody {
+    answered: number;
+    color: RepertoireColor;
+    feedback: FeedbackBody | null;
+    fen: string;
+    limit: number;
+    line: string[];
+    newLine: boolean;
+    note: string | null;
+    problem: TrainerProblem | null;
+    repertoireId: number;
+    repertoireName: string;
+    retryAfterSeconds: number | null;
+    sessionId: number;
+    stage: TrainerStage;
+    startFen: string;
 }
 
 export interface EngineLineResponse {
@@ -177,6 +229,18 @@ export interface FavoritesResponse {
     games: GameRefResponse[];
 }
 
+export interface FeedbackBody {
+    betterMove: RepertoireTrainerMoveBody | null;
+    betterScore: ScoreBody | null;
+    expected: RepertoireTrainerMoveBody;
+    expectedScore: ScoreBody | null;
+    note: string | null;
+    played: RepertoireTrainerMoveBody;
+    playedScore: ScoreBody | null;
+    reply: RepertoireTrainerMoveBody | null;
+    right: boolean;
+}
+
 export interface GameCard {
     analysis: Analysis;
     id: string;
@@ -244,6 +308,15 @@ export interface GameSummaryResponse {
     white: StudyPlayerResponse;
     winner: string;
     year: number;
+}
+
+export interface GapBody {
+    fen: string;
+    games: number;
+    kind: GapKind;
+    path: string[];
+    san: string | null;
+    uci: string | null;
 }
 
 export interface GroupCountResponse {
@@ -450,7 +523,7 @@ export interface LeftTheoryResponse {
 }
 
 export interface LichessExplorerResponse {
-    fetchedAt: Date;
+    fetchedAt: DateAsString;
     moves: LichessMoveResponse[];
     opening: OpeningExplorerOpeningResponse;
     results: ResultsResponse;
@@ -498,8 +571,8 @@ export interface LineBody {
     cardStartPly: number;
     fen: string;
     id: number;
-    keptAt: Date;
-    moves: MoveBody[];
+    keptAt: DateAsString;
+    moves: ThinkingGuideMoveBody[];
     side: string;
 }
 
@@ -553,10 +626,18 @@ export interface MastersGameResponse {
     year: number;
 }
 
-export interface MoveBody {
-    fen: string;
-    san: string;
-    uci: string;
+export interface MatchBody {
+    chapterIndex: number;
+    chapterName: string;
+    chapterUrl: string;
+    comment: string;
+    next: string[];
+    ply: number;
+    study: StudyBody;
+}
+
+export interface MatchesBody {
+    matches: MatchBody[];
 }
 
 export interface MovePlayedResponse {
@@ -574,7 +655,7 @@ export interface MyGamesGameResponse {
     opponentRating: number;
     ownerColor: string;
     ownerResult: string;
-    playedAt: Date;
+    playedAt: DateAsString;
     source: string;
     speed: string;
 }
@@ -599,10 +680,10 @@ export interface NewBySourceResponse {
 export interface NoteBody {
     opening: string;
     source: string;
-    starter: StarterBody;
+    starter: OpeningNotesStarterBody;
     text: string;
     title: string;
-    updatedAt: Date;
+    updatedAt: DateAsString;
 }
 
 export interface NoteResponse {
@@ -650,6 +731,13 @@ export interface OpeningExplorerOpeningResponse {
 export interface OpeningExplorerPlayerResponse {
     name: string;
     rating: number;
+    title: string;
+}
+
+export interface OpeningNotesStarterBody {
+    moves: string[];
+    opening: string;
+    text: string;
     title: string;
 }
 
@@ -750,6 +838,16 @@ export interface PackagesResponse {
     opening: string | null;
     packages: VariationPuzzlesPackageResponse[];
     source: SourceResponse | null;
+}
+
+export interface PageBody {
+    fetchedAt: DateAsString;
+    license: string;
+    plies: number;
+    stale: boolean;
+    text: string;
+    title: string;
+    url: string;
 }
 
 export interface PageResponse {
@@ -868,7 +966,7 @@ export interface PositionEvaluation {
 }
 
 export interface ProfileBody {
-    createdAt: Date;
+    createdAt: DateAsString;
     displayName: string;
     lichessAccount: string;
 }
@@ -952,7 +1050,42 @@ export interface Ratings {
 
 export interface RepertoireListResponse {
     limit: number;
-    repertoires: SummaryBody[];
+    repertoires: RepertoireSummaryBody[];
+}
+
+export interface RepertoireMoveBody {
+    from: string;
+    ownerMove: boolean;
+    san: string;
+    to: string;
+    uci: string;
+}
+
+export interface RepertoireSummaryBody {
+    color: RepertoireColor;
+    coverageTarget: number;
+    id: number;
+    moveCount: number;
+    name: string;
+    startMoves: string[];
+    updatedAt: DateAsString;
+}
+
+export interface RepertoireTrainerMoveBody {
+    san: string;
+    uci: string;
+}
+
+export interface RepertoireTrainerSummaryBody {
+    answered: number;
+    finished: boolean;
+    known: number;
+    learned: number;
+    newPositions: number;
+    repertoireId: number;
+    rightFirst: number;
+    sessionId: number;
+    weakest: WeakBody[];
 }
 
 export interface RepetitionResponse {
@@ -997,9 +1130,14 @@ export interface SavedPlaythroughsSummaryResponse {
     mistakes: number;
     ownerSide: string;
     plies: number;
-    savedAt: Date;
+    savedAt: DateAsString;
     startFen: string;
     title: string;
+}
+
+export interface ScoreBody {
+    centipawns: number | null;
+    mate: number | null;
 }
 
 export interface ScoreResponse {
@@ -1039,18 +1177,17 @@ export interface SourceResponse {
     name: string;
 }
 
+export interface SourcesBody {
+    limit: number;
+    starters: StudySourcesStarterBody[];
+    studies: StudyBody[];
+}
+
 export interface SpeedRatingResponse {
     gamesCounted: number;
     latestChange: number;
     points: RatingPointResponse[];
     speed: string;
-}
-
-export interface StarterBody {
-    moves: string[];
-    opening: string;
-    text: string;
-    title: string;
 }
 
 export interface StartGameResponse {
@@ -1108,6 +1245,15 @@ export interface StoredResponse {
     sourceUrl: string;
 }
 
+export interface StudyBody {
+    author: string;
+    chapters: number;
+    fetchedAt: DateAsString;
+    id: string;
+    name: string;
+    url: string;
+}
+
 export interface StudyMoveResponse {
     fen: string;
     san: string;
@@ -1125,6 +1271,15 @@ export interface StudyPlayerResponse {
     title: string;
 }
 
+export interface StudySourcesStarterBody {
+    added: boolean;
+    author: string;
+    id: string;
+    name: string;
+    opening: string;
+    url: string;
+}
+
 export interface StudyVariationResponse {
     ending: string;
     fen: string;
@@ -1135,16 +1290,6 @@ export interface StudyVariationResponse {
     stale: boolean;
     start: string;
     variation: StudyMoveResponse[];
-}
-
-export interface SummaryBody {
-    color: string;
-    coverageTarget: number;
-    id: number;
-    moveCount: number;
-    name: string;
-    startMoves: string[];
-    updatedAt: Date;
 }
 
 export interface Tactic {
@@ -1159,6 +1304,12 @@ export interface Tactic {
 export interface TacticResponse {
     kind: OwnTacticKind;
     theme: string;
+}
+
+export interface ThinkingGuideMoveBody {
+    fen: string;
+    san: string;
+    uci: string;
 }
 
 export interface TimeControl {
@@ -1221,9 +1372,27 @@ export interface VersionResponse {
     id: number;
 }
 
+export interface WeakBody {
+    fen: string;
+    line: string[];
+    right: number;
+    wrong: number;
+}
+
+export interface WikibooksBody {
+    page: PageBody;
+    status: string;
+}
+
 export type CategoryKind = "theme" | "opening-family" | "opening-variation";
 
+export type CoverageStop = "complete" | "rate_limited" | "unavailable" | "unfinished";
+
+export type DateAsString = string;
+
 export type FamilyBand = "1500-1700" | "1700-1900" | "1900-2100" | "2100-2300";
+
+export type GapKind = "own_move" | "reply" | "unlisted";
 
 export type IssueKind = "rejected" | "conflict";
 
@@ -1241,11 +1410,17 @@ export type Phase = "downloading" | "importing" | "finalizing" | "paused" | "fai
 
 export type RatingPackage = "up-to-1000" | "1000-1400" | "1400-1800" | "1800-2200" | "2200-2600" | "2600-plus";
 
+export type RepertoireColor = "white" | "black";
+
 export type Side = "white" | "black";
 
 export type SourceKind = "opening_family" | "opening_variation";
 
 export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";
+
+export type TrainerProblem = "engine_no_profile" | "engine_profile_outdated" | "engine_busy" | "engine_unavailable" | "engine_failed" | "lichess_rate_limited" | "lichess_unavailable";
+
+export type TrainerStage = "your_move" | "replay" | "pending" | "finished";
 
 export type TrainingList = "hard_to_solve" | "wrong_moves" | "worth_repeating" | "retiring" | "mastered";
 

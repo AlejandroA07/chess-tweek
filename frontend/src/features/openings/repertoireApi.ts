@@ -1,4 +1,12 @@
-import { isCount, isFen, isOneOf, isRecord, isText, isUci } from '../../shared/api/jsonChecks'
+import type {
+  CoverageBody,
+  DetailBody,
+  GapBody,
+  RepertoireColor as RepertoireColorResponse,
+  RepertoireListResponse,
+  RepertoireMoveBody,
+  RepertoireSummaryBody,
+} from '../../shared/api/apiTypes'
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
 import { TrainingRequestError } from '../../shared/api/trainingRequestError'
 import { errorCode } from '../../shared/api/responseErrorCode'
@@ -7,56 +15,29 @@ export {
   REPERTOIRES, newRepertoireHref, parseRepertoireRoute, repertoireHref, type RepertoireRoute,
 } from './repertoireRoutes'
 
-export type RepertoireColor = 'white' | 'black'
+// The response shapes are generated from the backend's records (spec 5.4).
+export type RepertoireColor = RepertoireColorResponse
 
-export type RepertoireSummary = {
-  id: number
-  name: string
-  color: RepertoireColor
-  /** The moves from the standard start to the repertoire's start, in SAN. */
-  startMoves: string[]
-  moveCount: number
-  coverageTarget: number
-  updatedAt: string
-}
+/** `startMoves` are the moves from the standard start to the repertoire's start, in SAN. */
+export type RepertoireSummary = RepertoireSummaryBody
 
 /** A prepared move; `ownerMove` when the repertoire's colour plays it. */
-export type RepertoireMove = { from: string; uci: string; san: string; to: string; ownerMove: boolean }
+export type RepertoireMove = RepertoireMoveBody
 
-export type Repertoire = {
-  repertoire: RepertoireSummary
-  startFen: string
-  startUci: string[]
-  moves: RepertoireMove[]
-}
+export type Repertoire = DetailBody
 
-export type RepertoireList = { repertoires: RepertoireSummary[]; limit: number }
+export type RepertoireList = RepertoireListResponse
 
 /**
  * `own_move`: no prepared move where the owner is to move. `reply`: a common reply with no answer;
  * replies from different positions into one position are one gap. `unlisted`: the replies the
- * Lichess explorer leaves out, which reach the target together.
+ * Lichess explorer leaves out, which reach the target together. `path` is the moves (UCI) from the
+ * repertoire's start to the gap's position.
  */
-export type Gap = {
-  kind: 'own_move' | 'reply' | 'unlisted'
-  /** The moves (UCI) from the repertoire's start to the gap's position. */
-  path: string[]
-  fen: string
-  uci: string | null
-  san: string | null
-  games: number
-}
+export type Gap = GapBody
 
-export type Coverage = {
-  target: number
-  startGames: number
-  /** When the check stopped early, at most this: gaps not reached yet are not subtracted. */
-  coveredPercent: number
-  stop: 'complete' | 'rate_limited' | 'unavailable' | 'unfinished'
-  retryAfterSeconds: number | null
-  checkedPositions: number
-  gaps: Gap[]
-}
+/** When the check stopped early, `coveredPercent` is at most this: gaps not reached yet are not subtracted. */
+export type Coverage = CoverageBody
 
 export type RepertoireFailure =
   | 'not_connected'
@@ -81,23 +62,19 @@ export const COVERAGE_RATINGS = [1600, 1800] as const
 const base = '/api/repertoires'
 
 export async function loadRepertoires(signal?: AbortSignal): Promise<RepertoireList> {
-  const body = await read(base, signal)
-  if (!isRecord(body) || !Array.isArray(body.repertoires) || body.repertoires.length > 500 || !isCount(body.limit)) {
-    throw malformedResponse()
-  }
-  return { repertoires: body.repertoires.map(parseSummary), limit: body.limit }
+  return await read(base, signal) as RepertoireList
 }
 
 export async function loadRepertoire(id: number, signal?: AbortSignal): Promise<Repertoire> {
-  return parseRepertoire(await read(`${base}/${id}`, signal))
+  return await read(`${base}/${id}`, signal) as Repertoire
 }
 
 export async function createRepertoire(name: string, color: RepertoireColor, startMoves: string[]): Promise<Repertoire> {
-  return parseRepertoire(await send('POST', base, { name, color, startMoves }))
+  return await send('POST', base, { name, color, startMoves }) as Repertoire
 }
 
 export async function updateRepertoire(id: number, name: string, coverageTarget: number): Promise<Repertoire> {
-  return parseRepertoire(await send('PUT', `${base}/${id}`, { name, coverageTarget }))
+  return await send('PUT', `${base}/${id}`, { name, coverageTarget }) as Repertoire
 }
 
 export async function deleteRepertoire(id: number): Promise<void> {
@@ -109,24 +86,7 @@ export function exportHref(id: number) {
 }
 
 export async function loadCoverage(id: number, signal?: AbortSignal): Promise<Coverage> {
-  const body = await read(`${base}/${id}/coverage`, signal)
-  if (
-    !isRecord(body) || !isCount(body.target) || !isCount(body.startGames) || !isCount(body.coveredPercent) ||
-    body.coveredPercent > 100 || !isOneOf(body.stop, ['complete', 'rate_limited', 'unavailable', 'unfinished'] as const) ||
-    !(body.retryAfterSeconds === null || isCount(body.retryAfterSeconds)) || !isCount(body.checkedPositions) ||
-    !Array.isArray(body.gaps) || body.gaps.length > 5000
-  ) {
-    throw malformedResponse()
-  }
-  return {
-    target: body.target,
-    startGames: body.startGames,
-    coveredPercent: body.coveredPercent,
-    stop: body.stop,
-    retryAfterSeconds: body.retryAfterSeconds,
-    checkedPositions: body.checkedPositions,
-    gaps: body.gaps.map(parseGap),
-  }
+  return await read(`${base}/${id}/coverage`, signal) as Coverage
 }
 
 /** The move number and side of a FEN, for move labels. */
@@ -174,75 +134,4 @@ async function requireResponse(response: Response) {
   if (code === SERVER_ERROR.sessionUnavailable) throw new RepertoireRequestError('session_unavailable')
   if (response.status === 400) throw new RepertoireRequestError('invalid')
   throw new RepertoireRequestError('unavailable')
-}
-
-/** A response that is not the shape the server sends: shown as the local service being unavailable. */
-function malformedResponse() {
-  return new RepertoireRequestError('unavailable')
-}
-
-const SAN = /^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?)[+#]?$/
-
-function parseSummary(value: unknown): RepertoireSummary {
-  if (
-    !isRecord(value) || !isCount(value.id) || !isText(value.name, NAME_MAX_LENGTH) ||
-    !isOneOf(value.color, ['white', 'black'] as const) || !Array.isArray(value.startMoves) ||
-    value.startMoves.length > 40 || !value.startMoves.every((move) => typeof move === 'string' && SAN.test(move)) ||
-    !isCount(value.moveCount) || !isCount(value.coverageTarget) || typeof value.updatedAt !== 'string'
-  ) {
-    throw malformedResponse()
-  }
-  return {
-    id: value.id,
-    name: value.name,
-    color: value.color,
-    startMoves: value.startMoves as string[],
-    moveCount: value.moveCount,
-    coverageTarget: value.coverageTarget,
-    updatedAt: value.updatedAt,
-  }
-}
-
-function parseMove(value: unknown): RepertoireMove {
-  if (
-    !isRecord(value) || !isFen(value.from) || !isUci(value.uci) || typeof value.san !== 'string' ||
-    !SAN.test(value.san) || !isFen(value.to) || typeof value.ownerMove !== 'boolean'
-  ) {
-    throw malformedResponse()
-  }
-  return { from: value.from, uci: value.uci, san: value.san, to: value.to, ownerMove: value.ownerMove }
-}
-
-export function parseRepertoire(value: unknown): Repertoire {
-  if (
-    !isRecord(value) || !isFen(value.startFen) || !Array.isArray(value.startUci) || value.startUci.length > 40 ||
-    !value.startUci.every(isUci) || !Array.isArray(value.moves) || value.moves.length > 5000
-  ) {
-    throw malformedResponse()
-  }
-  return {
-    repertoire: parseSummary(value.repertoire),
-    startFen: value.startFen,
-    startUci: value.startUci,
-    moves: value.moves.map(parseMove),
-  }
-}
-
-function parseGap(value: unknown): Gap {
-  if (
-    !isRecord(value) || !isOneOf(value.kind, ['own_move', 'reply', 'unlisted'] as const) || !Array.isArray(value.path) ||
-    value.path.length > 400 || !value.path.every(isUci) || !isFen(value.fen) || !isCount(value.games) ||
-    !(value.uci === null || isUci(value.uci)) ||
-    !(value.san === null || (typeof value.san === 'string' && SAN.test(value.san)))
-  ) {
-    throw malformedResponse()
-  }
-  return {
-    kind: value.kind,
-    path: value.path,
-    fen: value.fen,
-    uci: value.uci,
-    san: value.san,
-    games: value.games,
-  }
 }

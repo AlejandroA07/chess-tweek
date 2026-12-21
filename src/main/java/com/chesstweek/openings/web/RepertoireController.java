@@ -3,11 +3,14 @@ package com.chesstweek.openings.web;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -185,7 +188,7 @@ public final class RepertoireController {
     public record SummaryBody(
             long id,
             String name,
-            String color,
+            RepertoireColor color,
             List<String> startMoves,
             int moveCount,
             long coverageTarget,
@@ -195,7 +198,7 @@ public final class RepertoireController {
             return new SummaryBody(
                     summary.id(),
                     summary.name(),
-                    summary.color().value(),
+                    RepertoireColor.valueOf(summary.color().name()),
                     summary.startSan(),
                     summary.moveCount(),
                     summary.coverageTarget(),
@@ -218,14 +221,15 @@ public final class RepertoireController {
         }
     }
 
-    public record GapBody(String kind, List<String> path, String fen, String uci, String san, long games) {}
+    public record GapBody(
+            GapKind kind, List<String> path, String fen, @Nullable String uci, @Nullable String san, long games) {}
 
     public record CoverageBody(
             long target,
             long startGames,
             int coveredPercent,
-            String stop,
-            Long retryAfterSeconds,
+            CoverageStop stop,
+            @Nullable Long retryAfterSeconds,
             int checkedPositions,
             List<GapBody> gaps) {
 
@@ -234,18 +238,54 @@ public final class RepertoireController {
                     coverage.target(),
                     coverage.startGames(),
                     coverage.coveredPercent(),
-                    coverage.stop().name().toLowerCase(java.util.Locale.ROOT),
+                    CoverageStop.valueOf(coverage.stop().name()),
                     coverage.retryAfterSeconds(),
                     coverage.checkedPositions(),
                     coverage.gaps().stream()
                             .map(gap -> new GapBody(
-                                    gap.kind().name().toLowerCase(java.util.Locale.ROOT),
+                                    GapKind.valueOf(gap.kind().name()),
                                     gap.path(),
                                     gap.fen(),
                                     gap.uci(),
                                     gap.san(),
                                     gap.games()))
                             .toList());
+        }
+    }
+
+    /** The side a repertoire is for, written in lower case. */
+    public enum RepertoireColor {
+        WHITE,
+        BLACK;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** What a coverage gap is missing, written in lower case. */
+    public enum GapKind {
+        OWN_MOVE,
+        REPLY,
+        UNLISTED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why a coverage check stopped, written in lower case. */
+    public enum CoverageStop {
+        COMPLETE,
+        RATE_LIMITED,
+        UNAVAILABLE,
+        UNFINISHED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 }

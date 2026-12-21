@@ -3,11 +3,12 @@ package com.chesstweek.practice.web;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import com.fasterxml.jackson.annotation.JsonValue;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.practice.api.ThinkingGuideLines;
 import com.chesstweek.shared.chess.ExplorerLine;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -128,13 +130,19 @@ public final class ThinkingGuideController {
     public record MoveBody(String uci, String san, String fen) {}
 
     public record LineBody(
-            long id, String card, String side, List<MoveBody> moves, int cardStartPly, String fen, Instant keptAt) {
+            long id,
+            KeptCard card,
+            GameJson.PlayerColor side,
+            List<MoveBody> moves,
+            int cardStartPly,
+            String fen,
+            Instant keptAt) {
 
         static LineBody from(ThinkingGuideLines.KeptLine line) {
             return new LineBody(
                     line.id(),
-                    line.card().key(),
-                    line.side().name().toLowerCase(Locale.ROOT),
+                    KeptCard.valueOf(line.card().name()),
+                    GameJson.PlayerColor.valueOf(line.side().name()),
                     line.moves().stream().map(move -> new MoveBody(move.uci(), move.san(), move.position().fen())).toList(),
                     line.cardStartPly(),
                     line.end().fen(),
@@ -145,4 +153,16 @@ public final class ThinkingGuideController {
     public record LinesResponse(List<LineBody> lines) {}
 
     public record CountsResponse(Map<String, Integer> counts) {}
+
+    /** A card lines are kept from, written as its key. */
+    public enum KeptCard {
+        OPENING_READINESS,
+        ACTIVE_MIDDLEGAME,
+        CALCULATION_AND_PLANS;
+
+        @JsonValue
+        String json() {
+            return ThinkingGuideLines.Card.valueOf(name()).key();
+        }
+    }
 }

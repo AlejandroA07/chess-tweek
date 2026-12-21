@@ -265,24 +265,24 @@ export interface GameRefResponse {
 }
 
 export interface GameResponse {
-    ending: string;
+    ending: GuidedEnding | null;
     fen: string;
     id: number;
-    lastMove: string;
-    lastMoveSan: string;
+    lastMove: string | null;
+    lastMoveSan: string | null;
     moves: GuidedGameMoveResponse[];
     openingPlies: number;
     opponent: OpponentResponse;
-    ownerSide: string;
-    phase: string;
+    ownerSide: PlayerColor;
+    phase: GuidedPhase;
     ply: number;
-    previousFen: string;
+    previousFen: string | null;
     rating: number;
-    result: string;
+    result: GuidedResult | null;
     retriedHere: GuidedGameAttemptResponse[];
     saved: boolean;
     startFen: string;
-    title: string;
+    title: string | null;
 }
 
 export interface GameReviewOpeningResponse {
@@ -334,11 +334,11 @@ export interface GroupsResponse {
 export interface GuidedGameAttemptResponse {
     answers: { [index: string]: AnswerResponse };
     attemptNumber: number;
-    helpLevel: string;
+    helpLevel: GuidedHelpLevel;
     move: string;
     moveSan: string;
-    review: GuidedGameReviewResponse;
-    state: string;
+    review: GuidedGameReviewResponse | null;
+    state: GuidedAttemptState;
 }
 
 export interface GuidedGameMoveResponse {
@@ -348,7 +348,7 @@ export interface GuidedGameMoveResponse {
     manual: boolean;
     move: string;
     ply: number;
-    reply: GuidedGameReplyResponse;
+    reply: GuidedGameReplyResponse | null;
     san: string;
 }
 
@@ -368,10 +368,10 @@ export interface GuidedGameReviewResponse {
     mateEvent: string;
     secondLine: string[];
     secondLineSan: string[];
-    whiteCpAfter: number;
+    whiteCpAfter: number | null;
     whiteExpectedAfter: number;
     whiteExpectedBefore: number;
-    whiteMateAfter: number;
+    whiteMateAfter: number | null;
 }
 
 export interface GuidedGameSavedResponse {
@@ -385,14 +385,14 @@ export interface GuidedGameSummaryResponse {
     inaccuracies: number;
     mistakes: number;
     opponent: OpponentResponse;
-    ownerSide: string;
-    phase: string;
+    ownerSide: PlayerColor;
+    phase: GuidedPhase;
     plies: number;
     rating: number;
-    result: string;
+    result: GuidedResult | null;
     retries: number;
     savedAtMs: number;
-    title: string;
+    title: string | null;
 }
 
 export interface HealthResponse {
@@ -567,13 +567,13 @@ export interface Line {
 }
 
 export interface LineBody {
-    card: string;
+    card: KeptCard;
     cardStartPly: number;
     fen: string;
     id: number;
     keptAt: DateAsString;
     moves: ThinkingGuideMoveBody[];
-    side: string;
+    side: PlayerColor;
 }
 
 export interface LineMoveResponse {
@@ -799,9 +799,9 @@ export interface Opponent {
 }
 
 export interface OpponentResponse {
-    from: number;
-    kind: string;
-    to: number;
+    from: number | null;
+    kind: OpponentKind;
+    to: number | null;
 }
 
 export interface OwnPuzzleTrainingAttemptResponse {
@@ -1402,6 +1402,16 @@ export type GameSpeed = "ultraBullet" | "bullet" | "blitz" | "rapid" | "classica
 
 export type GapKind = "own_move" | "reply" | "unlisted";
 
+export type GuidedAttemptState = "kept" | "retried";
+
+export type GuidedEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "stopped";
+
+export type GuidedHelpLevel = "full" | "cues" | "none";
+
+export type GuidedPhase = "owner_to_move" | "engine_to_move" | "finished";
+
+export type GuidedResult = "white_wins" | "black_wins" | "draw" | "stopped";
+
 export type IssueKind = "rejected" | "conflict";
 
 export type JobFailure = "engine_busy" | "engine_unavailable" | "engine_failed" | "profile_outdated" | "storage_failed";
@@ -1411,6 +1421,8 @@ export type JobPass = "starting" | "quick" | "deep" | "saving";
 export type JobPerspective = "my_moves" | "opponent_moves" | "both";
 
 export type JobState = "running" | "completed" | "failed" | "canceled";
+
+export type KeptCard = "opening-readiness" | "active-middlegame" | "calculation-and-plans";
 
 export type MastersResult = "1-0" | "0-1" | "1/2-1/2" | "*";
 
@@ -1423,6 +1435,8 @@ export type MoveLabel = "none" | "inaccuracy" | "mistake" | "blunder";
 export type MoveOutcome = "correct" | "solved" | "wrong";
 
 export type NoteSource = "starter" | "owner";
+
+export type OpponentKind = "stockfish" | "common_replies";
 
 export type OwnGameSource = "lichess" | "chesscom";
 

@@ -3,11 +3,14 @@ package com.chesstweek.openings.web;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -32,6 +35,7 @@ import com.chesstweek.openings.web.PlaythroughController.ReplyResponse;
 import com.chesstweek.openings.web.PlaythroughController.ScoreResponse;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -242,8 +246,19 @@ public final class SavedPlaythroughsController {
                 && line.stream().allMatch(move -> move != null && move.matches("[a-h][1-8][a-h][1-8][qrbn]?"));
     }
 
-    /** A stored playthrough with its moves rebuilt from the start position; empty if it no longer replays. */
+    /**
+     * A stored playthrough with its moves rebuilt from the start position; empty if it no longer
+     * replays or holds a value the response cannot carry.
+     */
     static Optional<OpenedResponse> opened(SavedPlaythroughs.Saved saved) {
+        try {
+            return replayed(saved);
+        } catch (IllegalArgumentException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<OpenedResponse> replayed(SavedPlaythroughs.Saved saved) {
         List<SavedMove> moves;
         try {
             moves = JSON.readValue(saved.movesJson(), MOVES);
@@ -263,22 +278,27 @@ public final class SavedPlaythroughsController {
             }
             ExplorerLine.Step step = played.get().steps().getFirst();
             ExplorerPosition after = step.position();
-            String ending = after.hasLegalMove() ? "none" : after.inCheck() ? "checkmate" : "stalemate";
+            PlaythroughController.PlaythroughEnding ending = after.hasLegalMove()
+                    ? PlaythroughController.PlaythroughEnding.NONE
+                    : after.inCheck() ? PlaythroughController.PlaythroughEnding.CHECKMATE
+                    : PlaythroughController.PlaythroughEnding.STALEMATE;
             JudgementResponse judgement = null;
             ReplyResponse reply = null;
             if (move.judgement() != null) {
                 SavedJudgement stored = move.judgement();
                 judgement = new JudgementResponse(
-                        stored.playedBest(), stored.label(), stored.mateEvent(), stored.lossPercentagePoints(),
+                        stored.playedBest(), PlaythroughController.MoveLabel.of(stored.label()),
+                        PlaythroughController.MateEvent.of(stored.mateEvent()), stored.lossPercentagePoints(),
                         stored.whiteExpectedBefore(), stored.whiteExpectedAfter(), stored.scoreBefore(),
                         PlaythroughController.legalPrefix(position, stored.bestLine()), stored.scoreAfter(),
                         PlaythroughController.legalPrefix(after, stored.answerLine()), ending, stored.review());
             } else {
                 SavedReply stored = move.reply();
-                reply = new ReplyResponse(step.uci(), step.san(), after.fen(), stored.source(), stored.games(), ending,
+                reply = new ReplyResponse(step.uci(), step.san(), after.fen(),
+                        PlaythroughController.ReplySource.of(stored.source()), stored.games(), ending,
                         stored.evaluation());
             }
-            opened.add(new OpenedMove(MoveResponse.from(step), move.by(), judgement, reply, move.theory(),
+            opened.add(new OpenedMove(MoveResponse.from(step), MoveBy.of(move.by()), judgement, reply, move.theory(),
                     move.lichessFailed()));
             position = after;
         }
@@ -315,9 +335,9 @@ public final class SavedPlaythroughsController {
 
     public record SummaryResponse(
             long id,
-            String title,
+            @Nullable String title,
             String startFen,
-            String ownerSide,
+            GameJson.PlayerColor ownerSide,
             int plies,
             int inaccuracies,
             int mistakes,
@@ -325,7 +345,8 @@ public final class SavedPlaythroughsController {
             Instant savedAt) {
 
         static SummaryResponse from(SavedPlaythroughs.Summary summary) {
-            return new SummaryResponse(summary.id(), summary.title(), summary.startFen(), summary.ownerSide(),
+            return new SummaryResponse(summary.id(), summary.title(), summary.startFen(),
+                    GameJson.PlayerColor.of(summary.ownerSide()),
                     summary.plies(), summary.inaccuracies(), summary.mistakes(), summary.blunders(), summary.savedAt());
         }
     }
@@ -334,11 +355,31 @@ public final class SavedPlaythroughsController {
 
     public record OpenedMove(
             MoveResponse move,
-            String by,
-            JudgementResponse judgement,
-            ReplyResponse reply,
+            MoveBy by,
+            @Nullable JudgementResponse judgement,
+            @Nullable ReplyResponse reply,
             boolean theory,
             boolean lichessFailed) {}
 
     public record OpenedResponse(SummaryResponse playthrough, List<OpenedMove> moves) {}
+
+    /** Who played a move of a saved line, written in lower case. */
+    public enum MoveBy {
+        OWNER,
+        OTHER;
+
+        /** {@code json} as written; an unknown value is refused. */
+        static MoveBy of(String json) {
+            MoveBy value = valueOf(json.toUpperCase(Locale.ROOT));
+            if (!value.json().equals(json)) {
+                throw new IllegalArgumentException("Not written as " + json);
+            }
+            return value;
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

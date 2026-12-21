@@ -1,5 +1,7 @@
 package com.chesstweek.games.api;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * One game as the game lists show it: the catalog, Game Review, and Guided Game's start page send
  * this card, so the interface reads every game with one parser.
@@ -10,14 +12,14 @@ public record GameCard(
         String playedAt,
         String result,
         String ownerColor,
-        Integer ownerRating,
-        Integer ownerRatingChange,
+        @Nullable Integer ownerRating,
+        @Nullable Integer ownerRatingChange,
         Opponent opponent,
         String speed,
         boolean rated,
         String variant,
         TimeControl timeControl,
-        Opening opening,
+        @Nullable Opening opening,
         int moves,
         Analysis analysis) {
 
@@ -117,23 +119,23 @@ public record GameCard(
     public record Opponent(
             String type,
             String name,
-            Integer rating,
-            String title,
-            Integer aiLevel) {}
+            @Nullable Integer rating,
+            @Nullable String title,
+            @Nullable Integer aiLevel) {}
 
     public record TimeControl(
-            Integer initialSeconds,
-            Integer incrementSeconds,
-            Integer daysPerTurn,
+            @Nullable Integer initialSeconds,
+            @Nullable Integer incrementSeconds,
+            @Nullable Integer daysPerTurn,
             String label) {}
 
-    public record Opening(String eco, String name) {}
+    public record Opening(String eco, @Nullable String name) {}
 
     public record Analysis(
             boolean eligible,
             String status,
-            Version myMoves,
-            Version opponentMoves) {}
+            @Nullable Version myMoves,
+            @Nullable Version opponentMoves) {}
 
     public record Version(
             long id,

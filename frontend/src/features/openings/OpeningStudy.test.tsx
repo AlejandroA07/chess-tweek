@@ -236,11 +236,4 @@ describe('OpeningStudy', () => {
     renderWithRouter(<OpeningStudy route={{ from: null, moves: [], puzzles: null }} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
-
-  it('rejects a malformed answer', async () => {
-    stub(api({ variation: () => response(variation({ mainLine: [{ ...NF6, games: -1 }] })) }))
-    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
-
-    expect(await screen.findByText('The variation could not be studied.')).toBeInTheDocument()
-  })
 })

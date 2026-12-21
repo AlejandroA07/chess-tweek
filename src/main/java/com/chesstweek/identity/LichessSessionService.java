@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.stereotype.Service;
 
 @Service
@@ -255,9 +257,9 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
     public record Account(String id, String username, Ratings ratings, String ratingsCheckedAt) {}
 
     public record Ratings(
-            Integer bullet,
-            Integer blitz,
-            Integer rapid,
-            Integer classical,
-            Integer correspondence) {}
+            @Nullable Integer bullet,
+            @Nullable Integer blitz,
+            @Nullable Integer rapid,
+            @Nullable Integer classical,
+            @Nullable Integer correspondence) {}
 }

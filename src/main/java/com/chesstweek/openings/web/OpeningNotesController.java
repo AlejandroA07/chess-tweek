@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -99,8 +101,8 @@ public final class OpeningNotesController {
                         .toList())));
     }
 
-    private static String sourceName(OpeningNotes.Source source) {
-        return source.name().toLowerCase(Locale.ROOT);
+    private static NoteSource sourceName(OpeningNotes.Source source) {
+        return NoteSource.valueOf(source.name());
     }
 
     public record SaveRequest(String fen, String text) {}
@@ -108,7 +110,12 @@ public final class OpeningNotesController {
     public record StarterBody(String opening, String title, List<String> moves, String text) {}
 
     public record NoteBody(
-            String source, String opening, String title, String text, StarterBody starter, Instant updatedAt) {
+            NoteSource source,
+            @Nullable String opening,
+            @Nullable String title,
+            String text,
+            @Nullable StarterBody starter,
+            @Nullable Instant updatedAt) {
 
         static NoteBody from(OpeningNotes.Note note) {
             OpeningNotes.StarterNote starter = note.starter();
@@ -124,16 +131,27 @@ public final class OpeningNotesController {
         }
     }
 
-    public record NoteResponse(NoteBody note) {}
+    public record NoteResponse(@Nullable NoteBody note) {}
 
     public record IndexEntryBody(
-            String source,
-            String opening,
-            String title,
+            NoteSource source,
+            @Nullable String opening,
+            @Nullable String title,
             List<String> moves,
             List<String> uciMoves,
             String fen,
             String excerpt) {}
 
     public record IndexResponse(List<IndexEntryBody> entries) {}
+
+    /** Where a note's text comes from, written in lower case. */
+    public enum NoteSource {
+        STARTER,
+        OWNER;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

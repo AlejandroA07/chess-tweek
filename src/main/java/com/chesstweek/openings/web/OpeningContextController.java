@@ -1,8 +1,11 @@
 package com.chesstweek.openings.web;
 
 import java.util.List;
+import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -21,6 +24,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.web.ApiError;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -101,10 +105,10 @@ public final class OpeningContextController {
         }
         return switch (outcome) {
             case LeftTheory.StayedInTheory stayed -> ok(new LeftTheoryResponse(
-                    "in_theory", stayed.checkedPlies(), stayed.stale(), null));
+                    TheoryStatus.IN_THEORY, stayed.checkedPlies(), stayed.stale(), null));
             case LeftTheory.Left left -> ok(new LeftTheoryResponse(
-                    "left_theory", left.checkedPlies(), left.stale(), new LeftMoveResponse(
-                            left.ply(), left.color(), left.color().equals(review.game().ownerColor().value()),
+                    TheoryStatus.LEFT_THEORY, left.checkedPlies(), left.stale(), new LeftMoveResponse(
+                            left.ply(), GameJson.PlayerColor.of(left.color()), left.color().equals(review.game().ownerColor().value()),
                             left.san(), left.uci(), left.fenBefore(), left.playedGames(),
                             left.positionGames(),
                             left.mainMoves().stream()
@@ -135,20 +139,32 @@ public final class OpeningContextController {
         return ApiError.of(status, code);
     }
 
-    /** {@code status} is "left_theory" (with {@code move}) or "in_theory" (without). */
-    public record LeftTheoryResponse(String status, int checkedPlies, boolean stale, LeftMoveResponse move) {}
+    /** {@code move} is there when {@code status} is left_theory. */
+    public record LeftTheoryResponse(
+            TheoryStatus status, int checkedPlies, boolean stale, @Nullable LeftMoveResponse move) {}
 
     /** {@code byOwner} is true when the owner played the move that left theory. */
     public record LeftMoveResponse(
             int ply,
-            String color,
+            GameJson.PlayerColor color,
             boolean byOwner,
             String san,
             String uci,
             String fenBefore,
-            Long playedGames,
+            @Nullable Long playedGames,
             long positionGames,
             List<MainMoveResponse> mainMoves) {}
 
     public record MainMoveResponse(String uci, String san, long games) {}
+
+    /** Whether the game stayed in Masters theory as far as it was checked, written in lower case. */
+    public enum TheoryStatus {
+        IN_THEORY,
+        LEFT_THEORY;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

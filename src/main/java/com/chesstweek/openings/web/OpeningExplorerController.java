@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +29,7 @@ import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.web.ApiError;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 
 /**
@@ -248,7 +251,7 @@ public final class OpeningExplorerController {
 
     public record OpeningResponse(String eco, String name) {
 
-        static OpeningResponse from(OpeningExplorer.Opening opening) {
+        static @Nullable OpeningResponse from(OpeningExplorer.Opening opening) {
             return opening == null ? null : new OpeningResponse(opening.eco(), opening.name());
         }
     }
@@ -256,17 +259,22 @@ public final class OpeningExplorerController {
     public record LichessMoveResponse(
             String uci,
             String san,
-            Integer averageRating,
+            @Nullable Integer averageRating,
             ResultsResponse results,
-            OpeningResponse opening) {}
+            @Nullable OpeningResponse opening) {}
 
-    public record PlayerResponse(String name, Integer rating, String title) {}
+    public record PlayerResponse(String name, @Nullable Integer rating, @Nullable String title) {}
 
     public record TopGameResponse(
-            String id, String uci, PlayerResponse white, PlayerResponse black, String winner, Integer year) {}
+            String id,
+            String uci,
+            PlayerResponse white,
+            PlayerResponse black,
+            GameJson.@Nullable PlayerColor winner,
+            @Nullable Integer year) {}
 
     public record LichessExplorerResponse(
-            OpeningResponse opening,
+            @Nullable OpeningResponse opening,
             ResultsResponse results,
             List<LichessMoveResponse> moves,
             List<TopGameResponse> topGames,
@@ -291,7 +299,7 @@ public final class OpeningExplorerController {
                                     game.uci(),
                                     player(game.white()),
                                     player(game.black()),
-                                    game.winner(),
+                                    GameJson.PlayerColor.ofNullable(game.winner()),
                                     game.year()))
                             .toList(),
                     statistics.fetchedAt(),
@@ -310,15 +318,15 @@ public final class OpeningExplorerController {
     public record MyGamesMoveResponse(String uci, String san, ResultsResponse results) {}
 
     public record MyGamesGameResponse(
-            String source,
+            GameJson.GameSite source,
             String id,
             Instant playedAt,
-            String ownerColor,
-            String ownerResult,
+            GameJson.PlayerColor ownerColor,
+            GameJson.GameOutcome ownerResult,
             String opponentName,
-            Integer opponentRating,
-            String speed,
-            String nextSan) {}
+            @Nullable Integer opponentRating,
+            GameJson.GameSpeed speed,
+            @Nullable String nextSan) {}
 
     public record MyGamesResponse(
             ResultsResponse results,
@@ -334,14 +342,14 @@ public final class OpeningExplorerController {
                             .toList(),
                     statistics.recentGames().stream()
                             .map(game -> new MyGamesGameResponse(
-                                    game.ref().source().value(),
+                                    GameJson.GameSite.of(game.ref().source().value()),
                                     game.ref().id(),
                                     game.playedAt(),
-                                    game.ownerColor().value(),
-                                    game.ownerResult().value(),
+                                    GameJson.PlayerColor.of(game.ownerColor().value()),
+                                    GameJson.GameOutcome.of(game.ownerResult().value()),
                                     game.opponentName(),
                                     game.opponentRating(),
-                                    game.speed().value(),
+                                    GameJson.GameSpeed.of(game.speed().value()),
                                     game.nextSan()))
                             .toList());
         }

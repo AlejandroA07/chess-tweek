@@ -2,10 +2,13 @@ package com.chesstweek.openings.web;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -26,6 +29,7 @@ import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.web.ApiError;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -229,29 +233,31 @@ public final class StudyController {
 
     public record MainLineMoveResponse(String uci, String san, String fen, long games) {}
 
-    public record PlayerResponse(String name, Integer rating, String title) {
+    public record PlayerResponse(String name, @Nullable Integer rating, @Nullable String title) {
 
         static PlayerResponse from(OpeningExplorer.Player player) {
             return new PlayerResponse(player.name(), player.rating(), player.title());
         }
     }
 
-    public record GameSummaryResponse(String id, PlayerResponse white, PlayerResponse black, String winner, Integer year) {}
+    public record GameSummaryResponse(
+            String id,
+            PlayerResponse white,
+            PlayerResponse black,
+            GameJson.@Nullable PlayerColor winner,
+            @Nullable Integer year) {}
 
     public record OpeningResponse(String eco, String name) {}
 
-    /**
-     * {@code ending} is "left_theory", "repetition", "ply_limit", or "interrupted"; {@code games} are the Masters
-     * games that reached the variation's position, most relevant first.
-     */
+    /** {@code games} are the Masters games that reached the variation's position, most relevant first. */
     public record VariationResponse(
             String start,
             List<MoveResponse> variation,
             String fen,
-            OpeningResponse opening,
+            @Nullable OpeningResponse opening,
             long positionGames,
             List<MainLineMoveResponse> mainLine,
-            String ending,
+            StudyEnding ending,
             List<GameSummaryResponse> games,
             boolean stale) {
 
@@ -267,18 +273,13 @@ public final class StudyController {
                     walk.steps().stream()
                             .map(step -> new MainLineMoveResponse(step.uci(), step.san(), step.fen(), step.games()))
                             .toList(),
-                    switch (walk.ending()) {
-                        case LEFT_THEORY -> "left_theory";
-                        case REPETITION -> "repetition";
-                        case PLY_LIMIT -> "ply_limit";
-                        case INTERRUPTED -> "interrupted";
-                    },
+                    StudyEnding.valueOf(walk.ending().name()),
                     walk.games().stream()
                             .map(game -> new GameSummaryResponse(
                                     game.id(),
                                     PlayerResponse.from(game.white()),
                                     PlayerResponse.from(game.black()),
-                                    game.winner(),
+                                    GameJson.PlayerColor.ofNullable(game.winner()),
                                     game.year()))
                             .toList(),
                     walk.stale());
@@ -286,16 +287,16 @@ public final class StudyController {
     }
 
     /** The score is from White's side: centipawns or moves to mate, never both. */
-    public record EngineLineResponse(List<MoveResponse> moves, Integer centipawns, Integer mate) {}
+    public record EngineLineResponse(List<MoveResponse> moves, @Nullable Integer centipawns, @Nullable Integer mate) {}
 
     /** {@code moves} holds at most the first {@value ExplorerLine#MAX_MOVES} of {@code totalPlies}. */
     public record MastersGameResponse(
             String id,
             PlayerResponse white,
             PlayerResponse black,
-            String result,
-            Integer year,
-            String event,
+            MastersResult result,
+            @Nullable Integer year,
+            @Nullable String event,
             List<MoveResponse> moves,
             int totalPlies) {
 
@@ -304,13 +305,54 @@ public final class StudyController {
                     game.id(),
                     PlayerResponse.from(game.white()),
                     PlayerResponse.from(game.black()),
-                    game.result(),
+                    MastersResult.of(game.result()),
                     game.year(),
                     game.event(),
                     line.steps().stream()
                             .map(MoveResponse::from)
                             .toList(),
                     game.movesUci().size());
+        }
+    }
+
+    /** Why the walk along the Masters main line stopped, written in lower case. */
+    public enum StudyEnding {
+        LEFT_THEORY,
+        REPETITION,
+        PLY_LIMIT,
+        INTERRUPTED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** A Masters game's result, as its PGN writes it. */
+    public enum MastersResult {
+        WHITE_WON("1-0"),
+        BLACK_WON("0-1"),
+        DRAW("1/2-1/2"),
+        UNKNOWN("*");
+
+        private final String json;
+
+        MastersResult(String json) {
+            this.json = json;
+        }
+
+        @JsonValue
+        String json() {
+            return json;
+        }
+
+        static MastersResult of(String json) {
+            for (MastersResult result : values()) {
+                if (result.json.equals(json)) {
+                    return result;
+                }
+            }
+            throw new IllegalArgumentException("Unknown Masters result");
         }
     }
 }

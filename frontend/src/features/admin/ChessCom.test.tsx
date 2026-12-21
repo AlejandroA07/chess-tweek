@@ -243,17 +243,6 @@ describe('Get Chess.com Games', () => {
     )
   })
 
-  it('rejects a new-games answer that does not match the request', async () => {
-    server((call) => call.method === 'GET'
-      ? json(200, { username: 'OwnerName' })
-      : json(200, { requested: 5, received: 5, rejected: 0, created: 5, updated: 0, unchanged: 0, before: null }))
-    panel()
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Get Games' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your stored library was not changed.')
-  })
-
   it.each([
     [json(404, { error: 'chesscom_player_not_found' }), 'Chess.com has no player with this username.'],
     [json(429, { error: 'chesscom_rate_limited' }, { 'Retry-After': '90' }), 'Chess.com asked us to wait 90 seconds'],

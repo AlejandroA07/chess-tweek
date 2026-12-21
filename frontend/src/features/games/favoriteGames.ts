@@ -1,3 +1,4 @@
+import type { FavoritesResponse } from '../../shared/api/apiTypes'
 import { gameApiPath, gameKey, isGameRef, type GameRef } from './gameRef'
 
 /** Why a favorite could not be read or changed. */
@@ -15,17 +16,10 @@ export async function loadFavoriteKeys(signal?: AbortSignal): Promise<Set<string
     signal,
   })
   requireResponse(response)
-  const value: unknown = await response.json()
-  if (typeof value !== 'object' || value === null || !Array.isArray((value as { games?: unknown }).games)) {
-    throw new FavoriteRequestError('unavailable')
-  }
-  const games = (value as { games: unknown[] }).games
-  if (games.length > 200) throw new FavoriteRequestError('unavailable')
+  const { games } = await response.json() as FavoritesResponse
   return new Set(games.map((game) => {
-    if (typeof game !== 'object' || game === null) throw new FavoriteRequestError('unavailable')
-    const { source, id } = game as { source?: unknown; id?: unknown }
-    if (!isGameRef(source, id)) throw new FavoriteRequestError('unavailable')
-    return gameKey({ source: source as GameRef['source'], id: id as string })
+    if (!isGameRef(game.source, game.id)) throw new FavoriteRequestError('unavailable')
+    return gameKey(game)
   }))
 }
 

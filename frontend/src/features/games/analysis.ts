@@ -1,29 +1,14 @@
-import { gameApiPath, isGameRef, type GameRef, type GameSource } from './gameRef'
+import type { JobFailure, JobPass, JobPerspective, JobResponse, JobState } from '../../shared/api/apiTypes'
+import { gameApiPath, isGameRef, type GameRef } from './gameRef'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
-export type AnalysisPerspective = 'my_moves' | 'opponent_moves' | 'both'
-export type AnalysisState = 'running' | 'completed' | 'failed' | 'canceled'
-export type AnalysisPass = 'starting' | 'quick' | 'deep' | 'saving'
-export type AnalysisJobFailure =
-  | 'engine_busy'
-  | 'engine_unavailable'
-  | 'engine_failed'
-  | 'profile_outdated'
-  | 'storage_failed'
+// The job's shape is generated from the backend (spec 5.4).
+export type AnalysisPerspective = JobPerspective
+export type AnalysisState = JobState
+export type AnalysisPass = JobPass
+export type AnalysisJobFailure = JobFailure
 
-export type AnalysisJob = {
-  gameId: string
-  source: GameSource
-  perspective: AnalysisPerspective
-  state: AnalysisState
-  pass: AnalysisPass
-  judged: number
-  total: number
-  failure: AnalysisJobFailure | null
-  startedAt: string
-  finishedAt: string | null
-  versionIds: number[]
-}
+export type AnalysisJob = JobResponse
 
 export type AnalysisRequestFailure =
   | 'not_connected'
@@ -88,54 +73,12 @@ async function send(url: string, init: RequestInit): Promise<AnalysisJob | null>
     const known = KNOWN_FAILURES.find((failure) => failure === error)
     throw new AnalysisRequestError(known ?? 'analysis_unavailable')
   }
-  const body: unknown = await response.json()
-  if (!isRecord(body) || !('job' in body)) throw new Error('Invalid analysis response')
-  return body.job === null ? null : parseJob(body.job)
+  const { job } = await response.json() as { job: JobResponse | null }
+  if (job !== null && !isGameRef(job.source, job.gameId)) throw new Error('Invalid game reference')
+  return job
 }
 
 /** The stored game an analysis job belongs to. */
 export function jobGame(job: AnalysisJob): GameRef {
   return { source: job.source, id: job.gameId }
-}
-
-export function parseJob(value: unknown): AnalysisJob {
-  if (
-    !isRecord(value) ||
-    !isGameRef(value.source, value.gameId) ||
-    !isOneOf(value.perspective, ['my_moves', 'opponent_moves', 'both']) ||
-    !isOneOf(value.state, ['running', 'completed', 'failed', 'canceled']) ||
-    !isOneOf(value.pass, ['starting', 'quick', 'deep', 'saving']) ||
-    !isCount(value.judged) ||
-    !isCount(value.total) ||
-    value.judged > value.total ||
-    !(value.failure === null || isOneOf(value.failure, [
-      'engine_busy', 'engine_unavailable', 'engine_failed', 'profile_outdated', 'storage_failed',
-    ])) ||
-    (value.state === 'failed') !== (value.failure !== null) ||
-    !isDate(value.startedAt) ||
-    !(value.finishedAt === null || isDate(value.finishedAt)) ||
-    (value.state === 'running') !== (value.finishedAt === null) ||
-    !Array.isArray(value.versionIds) ||
-    value.versionIds.length > 2 ||
-    !value.versionIds.every((id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0)
-  ) {
-    throw new Error('Invalid analysis job')
-  }
-  return value as AnalysisJob
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 1_200
-}
-
-function isDate(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value))
-}
-
-function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
-  return typeof value === 'string' && allowed.includes(value as T)
 }

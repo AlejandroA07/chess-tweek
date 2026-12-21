@@ -1,6 +1,11 @@
 package com.chesstweek.games.web;
 
+import java.util.Locale;
+
 import jakarta.servlet.http.HttpServletRequest;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -129,15 +134,7 @@ public final class EngineController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new EngineResponse(
-                        switch (status.state()) {
-                            case NOT_CHECKED -> "not_checked";
-                            case READY -> "ready";
-                            case NOT_INSTALLED -> "not_installed";
-                            case NOT_EXECUTABLE -> "not_executable";
-                            case UNSUPPORTED_ENGINE -> "unsupported_engine";
-                            case NOT_RESPONDING -> "not_responding";
-                            case BUSY -> "busy";
-                        },
+                        EngineState.valueOf(status.state().name()),
                         status.path(),
                         status.engineName(),
                         profile == null ? null : new ProfileResponse(
@@ -161,7 +158,7 @@ public final class EngineController {
     }
 
     public record EngineResponse(
-            String state, String path, String engineName, ProfileResponse profile) {}
+            EngineState state, @Nullable String path, @Nullable String engineName, @Nullable ProfileResponse profile) {}
 
     public record ProfileResponse(
             long id,
@@ -177,4 +174,20 @@ public final class EngineController {
             long quickNodes,
             long deepNodes,
             String createdAt) {}
+
+    /** What the last engine check found, written in lower case. */
+    public enum EngineState {
+        NOT_CHECKED,
+        READY,
+        NOT_INSTALLED,
+        NOT_EXECUTABLE,
+        UNSUPPORTED_ENGINE,
+        NOT_RESPONDING,
+        BUSY;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

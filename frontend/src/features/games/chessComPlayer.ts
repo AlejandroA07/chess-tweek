@@ -1,3 +1,4 @@
+import type { ChessComPlayerResponse } from '../../shared/api/apiTypes'
 import { errorCode } from '../../shared/api/responseErrorCode'
 /** The chess.com username stored for the connected account. */
 
@@ -46,14 +47,8 @@ export async function removeChessComUsername(): Promise<void> {
 
 async function readPlayer(response: Response): Promise<string | null> {
   if (!response.ok) throw await failure(response)
-  const body: unknown = await response.json()
-  if (
-    typeof body !== 'object' || body === null || !('username' in body) ||
-    !(body.username === null || (typeof body.username === 'string' && CHESSCOM_USERNAME.test(body.username)))
-  ) {
-    throw new ChessComPlayerError('unavailable')
-  }
-  return body.username
+  const { username } = await response.json() as ChessComPlayerResponse
+  return username
 }
 
 async function failure(response: Response): Promise<ChessComPlayerError> {

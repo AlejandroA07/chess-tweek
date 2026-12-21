@@ -19,8 +19,8 @@ describe('AdminEngine', () => {
 
   it('shows a found engine and confirms it with Test Engine', async () => {
     const fetchMock = stubFetch(
-      ok({ state: 'not_checked', path: '/opt/homebrew/bin/stockfish', engineName: null }),
-      ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }),
+      ok({ state: 'not_checked', path: '/opt/homebrew/bin/stockfish', engineName: null , profile: null }),
+      ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' , profile: null }),
     )
 
     render(<AdminEngine onSessionFailure={vi.fn()} />)
@@ -40,7 +40,7 @@ describe('AdminEngine', () => {
   })
 
   it('names the analysis profile apart from Your profile on the Settings page', async () => {
-    stubFetch(ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }))
+    stubFetch(ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' , profile: null }))
 
     render(
       <>
@@ -57,7 +57,7 @@ describe('AdminEngine', () => {
   })
 
   it('explains how to install a missing engine', async () => {
-    stubFetch(ok({ state: 'not_installed', path: '/opt/homebrew/bin/stockfish', engineName: null }))
+    stubFetch(ok({ state: 'not_installed', path: '/opt/homebrew/bin/stockfish', engineName: null , profile: null }))
 
     render(<AdminEngine onSessionFailure={vi.fn()} />)
 
@@ -67,7 +67,7 @@ describe('AdminEngine', () => {
 
   it('reports a busy engine without losing the current status', async () => {
     stubFetch(
-      ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' }),
+      ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' , profile: null }),
       { ok: false, status: 409, json: () => Promise.resolve({ error: 'engine_busy' }) },
     )
 
@@ -77,20 +77,6 @@ describe('AdminEngine', () => {
     expect(await screen.findByText('Stockfish is busy with another task. Try again when it finishes.'))
       .toBeInTheDocument()
     expect(screen.getByText('Ready')).toBeInTheDocument()
-  })
-
-  it('rejects an inconsistent status instead of rendering it', async () => {
-    stubFetch(
-      ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: null }),
-      ok({ state: 'not_installed', path: null, engineName: null }),
-    )
-
-    render(<AdminEngine onSessionFailure={vi.fn()} />)
-
-    expect(await screen.findByRole('heading', { name: 'Engine status could not be loaded' }))
-      .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByText('Not installed')).toBeInTheDocument()
   })
 
   it('runs the benchmark and shows the stored analysis profile', async () => {
@@ -148,20 +134,6 @@ describe('AdminEngine', () => {
     expect(await screen.findByText('The benchmark did not complete, so no profile was saved. Try again.'))
       .toBeInTheDocument()
     expect(screen.getByText('1.05 million nodes/s')).toBeInTheDocument()
-  })
-
-  it('rejects a profile whose deep budget is below its quick budget', async () => {
-    stubFetch(ok({
-      state: 'ready',
-      path: '/opt/homebrew/bin/stockfish',
-      engineName: 'Stockfish 19',
-      profile: { ...profile(), deepNodes: 100_000 },
-    }))
-
-    render(<AdminEngine onSessionFailure={vi.fn()} />)
-
-    expect(await screen.findByRole('heading', { name: 'Engine status could not be loaded' }))
-      .toBeInTheDocument()
   })
 
   it('reports a revoked session to the shell', async () => {

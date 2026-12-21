@@ -7,6 +7,9 @@ import java.time.ZoneOffset;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -145,7 +148,7 @@ public final class ChessComController {
                     result.updated(),
                     result.unchanged(),
                     validated.beforeText(),
-                    validated.newGames() ? RetrievalRequest.NEW_GAMES : null,
+                    validated.newGames() ? RetrievalMode.NEW : null,
                     result.moreAvailable()));
             case USERNAME_MISSING -> error(HttpStatus.CONFLICT, "chesscom_username_missing");
             case PLAYER_NOT_FOUND -> error(HttpStatus.NOT_FOUND, "chesscom_player_not_found");
@@ -216,7 +219,7 @@ public final class ChessComController {
 
     public record PlayerRequest(String username) {}
 
-    public record PlayerResponse(String username) {}
+    public record PlayerResponse(@Nullable String username) {}
 
     /** A batch by count and optional date, or, with mode {@code "new"}, every game since the newest stored one. */
     public record RetrievalRequest(Integer count, String before, String mode) {
@@ -230,10 +233,20 @@ public final class ChessComController {
             int created,
             int updated,
             int unchanged,
-            String before,
-            String mode,
+            @Nullable String before,
+            @Nullable RetrievalMode mode,
             boolean moreAvailable) {}
 
     private record ValidatedRetrieval(
             int count, String beforeText, Instant beforeInstant, boolean newGames) {}
+
+    /** "new": every Chess.com game since the newest stored one. */
+    public enum RetrievalMode {
+        NEW;
+
+        @JsonValue
+        String json() {
+            return RetrievalRequest.NEW_GAMES;
+        }
+    }
 }

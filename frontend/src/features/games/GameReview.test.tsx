@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '../../test/render'
 import { App } from '../../app/App'
 import { formatVariation, moveLabel } from './reviewText'
-import { openingAt, parseLeftTheory, parseReview } from './reviewData'
+import { openingAt, type NamedOpening } from './reviewData'
 import { requestUrl, settle } from '../../test/fetchStub'
 
 const GAME_ID = 'game0001'
@@ -19,7 +19,7 @@ const PLIES = [
 
 type Review = ReturnType<typeof review>
 
-const OPENINGS = [
+const OPENINGS: NamedOpening[] = [
   { ply: 1, eco: 'C20', name: "King's Pawn Game" },
   { ply: 3, eco: 'C23', name: "Bishop's Opening" },
 ]
@@ -693,19 +693,13 @@ describe('Game review', () => {
     expect(requests.filter((entry) => entry.url.endsWith('/left-theory'))).toHaveLength(2)
   })
 
-  it('reports Lichess Masters as unreachable and treats a malformed answer as unavailable', async () => {
-    leftTheory = [
-      json(503, { error: 'lichess_unavailable' }),
-      json(200, { status: 'left_theory', checkedPlies: 2, stale: false, move: { ply: 99 } }),
-    ]
+  it('reports Lichess Masters as unreachable', async () => {
+    leftTheory = [json(503, { error: 'lichess_unavailable' })]
     render(<App />)
     const opening = await openingPanel()
     fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
     expect(await within(opening).findByRole('alert'))
       .toHaveTextContent('Lichess Masters could not be reached. The opening name does not need Lichess.')
-
-    fireEvent.click(within(opening).getByRole('button', { name: 'Try again' }))
-    expect(await within(opening).findByText('Where theory ended could not be found. Try again.')).toBeInTheDocument()
   })
 
   it('explains that catalog-only games have no moves to replay', async () => {
@@ -743,14 +737,6 @@ describe('Game review', () => {
     expect(await screen.findByRole('button', { name: 'View mistake 3… Nf6' })).toBeInTheDocument()
   })
 
-  it('treats a malformed review as unavailable instead of showing part of it', async () => {
-    const broken = review()
-    if (broken.selected) broken.selected = { ...broken.selected, versionId: 99 }
-    reviews[''] = { status: 200, body: broken }
-    render(<App />)
-    expect(await screen.findByRole('heading', { name: 'This review could not be loaded' })).toBeInTheDocument()
-  })
-
   it('returns to the connection prompt when the session is gone', async () => {
     reviews[''] = { status: 401, body: { error: 'not_connected' } }
     render(<App />)
@@ -770,7 +756,7 @@ describe('Game review', () => {
   })
 })
 
-describe('Review formatting and parsing', () => {
+describe('Review formatting', () => {
   it('numbers moves and variations from either side', () => {
     expect(moveLabel(1, 'e4')).toBe('1. e4')
     expect(moveLabel(6, 'Nf6')).toBe('3… Nf6')
@@ -778,75 +764,10 @@ describe('Review formatting and parsing', () => {
     expect(formatVariation(7, ['Qxf7#'])).toBe('4. Qxf7#')
   })
 
-  it('rejects out-of-range or inconsistent evidence', () => {
-    expect(() => parseReview(review())).not.toThrow()
-    const outOfRange = review()
-    if (outOfRange.selected) {
-      outOfRange.selected.moves = [judged(6, 'blunder', { ply: 9 })]
-    }
-    expect(() => parseReview(outOfRange)).toThrow()
-    const badLine = review()
-    if (badLine.selected) {
-      badLine.selected.moves = [judged(2, 'none', { before: [line('e7e5', 'e5', { cp: 1, mate: 2 }, ['e7e5'], ['e5'])] })]
-    }
-    expect(() => parseReview(badLine)).toThrow()
-    const badFen = { ...review(), initialFen: '<script>' }
-    expect(() => parseReview(badFen)).toThrow()
-  })
-
-  it('accepts named openings in game order and finds the one in force at a position', () => {
-    const parsed = parseReview({ ...review(), openings: OPENINGS })
-    expect(openingAt(parsed.openings, 0)).toBeNull()
-    expect(openingAt(parsed.openings, 2)?.name).toBe("King's Pawn Game")
-    expect(openingAt(parsed.openings, 7)?.name).toBe("Bishop's Opening")
-    const withoutOpenings: Record<string, unknown> = { ...review() }
-    delete withoutOpenings.openings
-    expect(() => parseReview(withoutOpenings)).toThrow()
-    expect(() => parseReview({ ...review(), openings: [OPENINGS[1], OPENINGS[0]] })).toThrow()
-    expect(() => parseReview({ ...review(), openings: [{ ply: 8, eco: 'C20', name: 'Past the end' }] })).toThrow()
-    expect(() => parseReview({ ...review(), openings: [{ ply: 1, eco: 'F00', name: 'Bad code' }] })).toThrow()
-    expect(() => parseReview({ ...review(), openings: [{ ply: 1, eco: 'C20', name: '' }] })).toThrow()
-  })
-
-  it('rejects malformed left-theory answers', () => {
-    const left = {
-      status: 'left_theory', checkedPlies: 4, stale: false,
-      move: {
-        ply: 4, color: 'black', byOwner: true, san: 'Nc6', uci: 'b8c6', fenBefore: START, playedGames: 0,
-        positionGames: 5, mainMoves: [],
-      },
-    }
-    expect(parseLeftTheory(left, 7).status).toBe('left_theory')
-    expect(() => parseLeftTheory(left, 3)).toThrow()
-    expect(() => parseLeftTheory({ ...left, checkedPlies: 31 }, 7)).toThrow()
-    expect(() => parseLeftTheory({ ...left, checkedPlies: 3 }, 7)).toThrow()
-    expect(() => parseLeftTheory({ ...left, move: { ...left.move, color: 'white' } }, 7)).toThrow()
-    expect(() => parseLeftTheory({ ...left, move: { ...left.move, byOwner: 'yes' } }, 7)).toThrow()
-    expect(() => parseLeftTheory({ ...left, move: { ...left.move, uci: 'O-O' } }, 7)).toThrow()
-    expect(() => parseLeftTheory({ ...left, move: { ...left.move, mainMoves: [{ uci: 'g8f6', san: 'Nf6', games: 0 }] } }, 7)).toThrow()
-    expect(() => parseLeftTheory({ status: 'in_theory', checkedPlies: 3, stale: false, move: left.move }, 7)).toThrow()
-    expect(parseLeftTheory({ status: 'in_theory', checkedPlies: 3, stale: false, move: null }, 7).status).toBe('in_theory')
-  })
-
-  it('accepts positional observations and an only move, and rejects malformed ones', () => {
-    const withEvidence = (extra: Record<string, unknown>) => {
-      const value = review()
-      if (value.selected) value.selected.moves = [judged(6, 'blunder', extra)]
-      return value
-    }
-    const observation = { feature: 'passed_pawns', side: 'opponent', best: 0, played: 1, squares: ['d5'] }
-    const parsed = parseReview(withEvidence({
-      positional: { plies: 4, observations: [observation] },
-      onlyMove: { nextBestMove: 'g8f6', nextBestSan: 'Nf6', gap: 420 },
-    }))
-    expect(parsed.selected?.moves[0].positional).toEqual({ plies: 4, observations: [observation] })
-    expect(parsed.selected?.moves[0].onlyMove).toEqual({ nextBestMove: 'g8f6', nextBestSan: 'Nf6', gap: 420 })
-    expect(parseReview(review()).selected?.moves[0].positional).toBeNull()
-    expect(() => parseReview(withEvidence({ positional: { plies: 4, observations: [{ ...observation, feature: 'space' }] } }))).toThrow()
-    expect(() => parseReview(withEvidence({ positional: { plies: 4, observations: [{ ...observation, squares: ['z9'] }] } }))).toThrow()
-    expect(() => parseReview(withEvidence({ positional: { plies: 0, observations: [] } }))).toThrow()
-    expect(() => parseReview(withEvidence({ onlyMove: { nextBestMove: 'bad', nextBestSan: 'Nf6', gap: 420 } }))).toThrow()
-    expect(() => parseReview(withEvidence({ onlyMove: { nextBestMove: 'g8f6', nextBestSan: 'Nf6', gap: 0 } }))).toThrow()
+  it('finds the named opening in force at a position', () => {
+    expect(openingAt(OPENINGS, 0)).toBeNull()
+    expect(openingAt(OPENINGS, 2)?.name).toBe("King's Pawn Game")
+    expect(openingAt(OPENINGS, 7)?.name).toBe("Bishop's Opening")
   })
 })
 

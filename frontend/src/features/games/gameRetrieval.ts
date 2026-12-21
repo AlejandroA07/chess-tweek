@@ -1,19 +1,15 @@
+import type {
+  ChessComRetrievalResponse,
+  LichessGameRetrievalRetrievalResponse,
+} from '../../shared/api/apiTypes'
 import type { GameSource } from './gameRef'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
-export type GameRetrievalResult = {
-  requested: number
-  received: number
-  rejected: number
-  created: number
-  updated: number
-  unchanged: number
-  before: string | null
-  /** 'new' for Chess.com new games: every game since the newest stored one. */
-  mode: 'new' | null
-  /** A new-games retrieval stopped at its limit; getting new games again continues. */
-  moreAvailable: boolean
-}
+/**
+ * A retrieval's counts, generated from the backend (spec 5.4). The Lichess answer has no `mode` or
+ * `moreAvailable`; the page reads it as an answer with no mode and nothing more available.
+ */
+export type GameRetrievalResult = ChessComRetrievalResponse
 
 /** A batch by number and optional date, or Chess.com's new games since the newest stored one. */
 export type RetrievalRequest = { kind: 'batch'; count: number; before: string | null } | { kind: 'new' }
@@ -78,39 +74,9 @@ export async function retrieveGames(
     throw new GameRetrievalError('unavailable')
   }
 
-  const body: unknown = await response.json()
-  const newGames = request.kind === 'new'
-  if (
-    !isRecord(body) ||
-    !isInteger(body.requested, newGames ? MAX_NEW_GAMES : 1, newGames ? MAX_NEW_GAMES : 50) ||
-    !isInteger(body.received, 0, body.requested) ||
-    !isInteger(body.rejected, 0, site === 'lichess' ? body.requested : 10_000) ||
-    !isInteger(body.created, 0, body.received) ||
-    !isInteger(body.updated, 0, body.received) ||
-    !isInteger(body.unchanged, 0, body.received) ||
-    (site === 'lichess' && body.received + body.rejected > body.requested) ||
-    body.created + body.updated + body.unchanged !== body.received ||
-    !isBeforeDate(body.before) ||
-    (newGames && body.before !== null) ||
-    // The Lichess endpoint predates these fields; it never answers new games.
-    (newGames ? body.mode !== 'new' : body.mode !== undefined && body.mode !== null) ||
-    (body.moreAvailable !== undefined && typeof body.moreAvailable !== 'boolean') ||
-    (!newGames && body.moreAvailable === true)
-  ) {
-    throw new Error('Invalid retrieval response')
-  }
-
-  return {
-    requested: body.requested,
-    received: body.received,
-    rejected: body.rejected,
-    created: body.created,
-    updated: body.updated,
-    unchanged: body.unchanged,
-    before: body.before,
-    mode: newGames ? 'new' : null,
-    moreAvailable: body.moreAvailable === true,
-  }
+  if (site === 'chesscom') return await response.json() as ChessComRetrievalResponse
+  const body = await response.json() as LichessGameRetrievalRetrievalResponse
+  return { ...body, mode: null, moreAvailable: false }
 }
 
 function retryDelay(response: Response) {
@@ -118,19 +84,4 @@ function retryDelay(response: Response) {
   if (value === null || !/^\d{1,6}$/.test(value)) return 60
   const seconds = Number(value)
   return Number.isSafeInteger(seconds) && seconds >= 1 && seconds <= 86_400 ? seconds : 60
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isInteger(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
-}
-
-function isBeforeDate(value: unknown): value is string | null {
-  if (value === null) return true
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const timestamp = Date.parse(`${value}T00:00:00Z`)
-  return !Number.isNaN(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
 }

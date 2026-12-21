@@ -1,6 +1,10 @@
 package com.chesstweek.games.web;
 
 import java.util.List;
+import java.util.Locale;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -18,6 +22,7 @@ import com.chesstweek.games.api.RatingContext;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.web.ApiError;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 
 @RestController
@@ -64,7 +69,7 @@ public final class DashboardRatingContextController {
     private static RatingContextResponse toResponse(RatingContext context) {
         List<SpeedRatingResponse> ratings = context.histories().stream()
                 .map(history -> new SpeedRatingResponse(
-                        history.speed().value(),
+                        GameJson.GameSpeed.of(history.speed().value()),
                         history.gamesCounted(),
                         history.latestChange(),
                         history.points().stream()
@@ -75,11 +80,7 @@ public final class DashboardRatingContextController {
         RatingContext.BotRecord record = context.botRecord();
         List<BotGroupResponse> groups = record.groups().stream()
                 .map(group -> new BotGroupResponse(
-                        switch (group.kind()) {
-                            case LICHESS_AI -> "lichess_ai";
-                            case BOT_RATING_BAND -> "bot_rating_band";
-                            case BOT_UNRATED -> "bot_unrated";
-                        },
+                        BotGroupType.valueOf(group.kind().name()),
                         group.ratingFrom(),
                         group.ratingTo(),
                         group.aiLevel(),
@@ -118,9 +119,9 @@ public final class DashboardRatingContextController {
             BotRecordResponse botRecord) {}
 
     public record SpeedRatingResponse(
-            String speed,
+            GameJson.GameSpeed speed,
             int gamesCounted,
-            Integer latestChange,
+            @Nullable Integer latestChange,
             List<RatingPointResponse> points) {}
 
     public record RatingPointResponse(String playedAt, int rating) {}
@@ -130,17 +131,29 @@ public final class DashboardRatingContextController {
             int draws,
             int losses,
             int games,
-            Integer lowestRating,
-            Integer highestRating,
+            @Nullable Integer lowestRating,
+            @Nullable Integer highestRating,
             List<BotGroupResponse> groups) {}
 
     public record BotGroupResponse(
-            String type,
-            Integer ratingFrom,
-            Integer ratingTo,
-            Integer aiLevel,
+            BotGroupType type,
+            @Nullable Integer ratingFrom,
+            @Nullable Integer ratingTo,
+            @Nullable Integer aiLevel,
             int wins,
             int draws,
             int losses,
             int games) {}
+
+    /** The kind of a group of games against computers, written in lower case. */
+    public enum BotGroupType {
+        LICHESS_AI,
+        BOT_RATING_BAND,
+        BOT_UNRATED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

@@ -1,50 +1,20 @@
+import type { CatalogResponse, GameCard, GameOutcome, PlayerColor } from '../../shared/api/apiTypes'
 import { isGameRef, type GameSource } from './gameRef'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
-export type CatalogGame = {
-  id: string
+/**
+ * A game card, as the generated `GameCard` describes it (spec 5.4). The card is an API record whose
+ * fixed values are plain strings in Java, so their unions are named here.
+ */
+export type CatalogGame = Omit<GameCard, 'source' | 'result' | 'ownerColor' | 'opponent' | 'analysis'> & {
   source: GameSource
-  playedAt: string
-  result: 'win' | 'draw' | 'loss'
-  ownerColor: 'white' | 'black'
-  ownerRating: number | null
-  ownerRatingChange: number | null
-  opponent: {
-    type: 'human' | 'bot' | 'lichess_ai' | 'anonymous'
-    name: string
-    rating: number | null
-    title: string | null
-    aiLevel: number | null
-  }
-  speed: string
-  rated: boolean
-  variant: string
-  timeControl: {
-    initialSeconds: number | null
-    incrementSeconds: number | null
-    daysPerTurn: number | null
-    label: string
-  }
-  opening: { eco: string; name: string | null } | null
-  /** Full moves played; a final move without a reply counts as one. */
-  moves: number
-  analysis: {
-    eligible: boolean
-    status: 'not_analyzed' | 'analyzed' | 'unsupported_variant'
-    myMoves: AnalysisVersionSummary | null
-    opponentMoves: AnalysisVersionSummary | null
-  }
+  result: GameOutcome
+  ownerColor: PlayerColor
+  opponent: Omit<GameCard['opponent'], 'type'> & { type: 'human' | 'bot' | 'lichess_ai' | 'anonymous' }
+  analysis: Omit<GameCard['analysis'], 'status'> & { status: 'not_analyzed' | 'analyzed' | 'unsupported_variant' }
 }
 
-export type AnalysisVersionSummary = {
-  id: number
-  completedAt: string
-  currentProfile: boolean
-  moves: number
-  inaccuracies: number
-  mistakes: number
-  blunders: number
-}
+export type AnalysisVersionSummary = NonNullable<GameCard['analysis']['myMoves']>
 
 export type CatalogPage = {
   total: number
@@ -167,116 +137,15 @@ async function requestCatalogPage(
     }
     throw new CatalogRequestError('catalog_unavailable')
   }
-  return parseCatalog(await response.json() as unknown)
+  const page = await response.json() as CatalogResponse
+  return { ...page, games: page.games.map(parseGame) }
 }
 
-function parseCatalog(value: unknown): CatalogPage {
-  if (
-    !isRecord(value) ||
-    !isSafeInteger(value.total, 0, 1_000_000) ||
-    !isSafeInteger(value.offset, 0, 100_000) ||
-    !isSafeInteger(value.limit, 1, PAGE_SIZE) ||
-    !Array.isArray(value.games)
-  ) {
-    throw new Error('Invalid catalog response')
-  }
-  const games = value.games.map(parseGame)
-  if (
-    value.total < games.length ||
-    games.length > value.limit ||
-    value.offset + games.length > value.total
-  ) {
-    throw new Error('Invalid catalog response')
-  }
-  return { total: value.total, offset: value.offset, limit: value.limit, games }
-}
-
-export function parseGame(value: unknown): CatalogGame {
-  if (
-    !isRecord(value) ||
-    !isGameRef(value.source, value.id) ||
-    !isDate(value.playedAt) ||
-    !isOneOf(value.result, ['win', 'draw', 'loss']) ||
-    !isOneOf(value.ownerColor, ['white', 'black']) ||
-    !isNullableInteger(value.ownerRating, 0, 5_000) ||
-    !isNullableInteger(value.ownerRatingChange, -1_000, 1_000) ||
-    !isRecord(value.opponent) ||
-    !isOneOf(value.opponent.type, ['human', 'bot', 'lichess_ai', 'anonymous']) ||
-    !isBoundedText(value.opponent.name, 64) ||
-    !isNullableInteger(value.opponent.rating, 0, 5_000) ||
-    !isNullableText(value.opponent.title, 3) ||
-    !isNullableInteger(value.opponent.aiLevel, 1, 8) ||
-    !isBoundedText(value.speed, 32) ||
-    typeof value.rated !== 'boolean' ||
-    !isBoundedText(value.variant, 32) ||
-    !isRecord(value.timeControl) ||
-    !isNullableInteger(value.timeControl.initialSeconds, 0, 604_800) ||
-    !isNullableInteger(value.timeControl.incrementSeconds, 0, 86_400) ||
-    !isNullableInteger(value.timeControl.daysPerTurn, 1, 30) ||
-    !isBoundedText(value.timeControl.label, 32) ||
-    !isOpening(value.opening) ||
-    !isSafeInteger(value.moves, 0, 10_000) ||
-    !isRecord(value.analysis) ||
-    typeof value.analysis.eligible !== 'boolean' ||
-    !isOneOf(value.analysis.status, ['not_analyzed', 'analyzed', 'unsupported_variant']) ||
-    (value.analysis.eligible !== (value.analysis.status !== 'unsupported_variant')) ||
-    !isVersionSummary(value.analysis.myMoves) ||
-    !isVersionSummary(value.analysis.opponentMoves) ||
-    ((value.analysis.status === 'analyzed')
-      !== (value.analysis.myMoves !== null || value.analysis.opponentMoves !== null))
-  ) {
-    throw new Error('Invalid game card')
-  }
-
+/**
+ * A game card as the interface reads it. The page links to the game, so its reference is checked
+ * before it becomes a path.
+ */
+export function parseGame(value: GameCard): CatalogGame {
+  if (!isGameRef(value.source, value.id)) throw new Error('Invalid game reference')
   return value as CatalogGame
-}
-
-function isVersionSummary(value: unknown) {
-  return value === null || (
-    isRecord(value) &&
-    isSafeInteger(value.id, 1, Number.MAX_SAFE_INTEGER) &&
-    isDate(value.completedAt) &&
-    typeof value.currentProfile === 'boolean' &&
-    isSafeInteger(value.moves, 0, 600) &&
-    isSafeInteger(value.inaccuracies, 0, value.moves) &&
-    isSafeInteger(value.mistakes, 0, value.moves) &&
-    isSafeInteger(value.blunders, 0, value.moves) &&
-    value.inaccuracies + value.mistakes + value.blunders <= value.moves
-  )
-}
-
-function isOpening(value: unknown) {
-  return value === null || (
-    isRecord(value) &&
-    isBoundedText(value.eco, 3) &&
-    (value.name === null || isBoundedText(value.name, 160))
-  )
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isBoundedText(value: unknown, max: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= max
-}
-
-function isNullableText(value: unknown, max: number): value is string | null {
-  return value === null || isBoundedText(value, max)
-}
-
-function isSafeInteger(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
-}
-
-function isNullableInteger(value: unknown, min: number, max: number): value is number | null {
-  return value === null || isSafeInteger(value, min, max)
-}
-
-function isDate(value: unknown): value is string {
-  return isBoundedText(value, 40) && Number.isFinite(Date.parse(value))
-}
-
-function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
-  return typeof value === 'string' && allowed.includes(value as T)
 }

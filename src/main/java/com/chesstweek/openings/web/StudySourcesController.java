@@ -3,11 +3,14 @@ package com.chesstweek.openings.web;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -151,13 +154,13 @@ public final class StudySourcesController {
         Optional<ExplorerLine> checked = line;
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, checked.isPresent(), accountId -> {
             if (!fromStart || checked.get().steps().isEmpty()) {
-                return TrainingRequests.ok(new WikibooksBody("none", null));
+                return TrainingRequests.ok(new WikibooksBody(WikibooksStatus.NONE, null));
             }
             OpeningTheoryPages.Answer answer = theoryPages.nearestPage(
                     checked.get().steps().stream().map(ExplorerLine.Step::san).toList());
             return switch (answer.status()) {
-                case FOUND -> TrainingRequests.ok(new WikibooksBody("found", PageBody.from(answer.page())));
-                case NONE -> TrainingRequests.ok(new WikibooksBody("none", null));
+                case FOUND -> TrainingRequests.ok(new WikibooksBody(WikibooksStatus.FOUND, PageBody.from(answer.page())));
+                case NONE -> TrainingRequests.ok(new WikibooksBody(WikibooksStatus.NONE, null));
                 case RATE_LIMITED -> rateLimited("wikibooks_rate_limited", answer.retryAfterSeconds());
                 case INVALID_RESPONSE, UNAVAILABLE -> TrainingRequests.error(
                         HttpStatus.SERVICE_UNAVAILABLE, "wikibooks_unavailable");
@@ -176,7 +179,8 @@ public final class StudySourcesController {
 
     public record StarterBody(String id, String opening, String name, String author, String url, boolean added) {}
 
-    public record StudyBody(String id, String name, String author, int chapters, Instant fetchedAt, String url) {
+    public record StudyBody(
+            String id, String name, @Nullable String author, int chapters, Instant fetchedAt, String url) {
 
         static StudyBody from(OpeningStudies.Study study) {
             return new StudyBody(study.id(), study.name(), study.author(), study.chapters(), study.fetchedAt(), study.url());
@@ -186,16 +190,16 @@ public final class StudySourcesController {
     public record SourcesBody(List<StarterBody> starters, List<StudyBody> studies, int limit) {}
 
     public record MatchBody(
-            StudyBody study, int chapterIndex, String chapterName, String chapterUrl, int ply, String comment,
+            StudyBody study, int chapterIndex, String chapterName, String chapterUrl, int ply, @Nullable String comment,
             List<String> next) {}
 
     public record MatchesBody(List<MatchBody> matches) {}
 
-    public record ChapterMoveBody(String uci, String san, String fen, String comment) {}
+    public record ChapterMoveBody(String uci, String san, String fen, @Nullable String comment) {}
 
     /** The chapter's moves up to its first move that cannot be replayed from its start. */
     public record ChapterBody(
-            StudyBody study, int chapterIndex, String name, String url, String start, String intro,
+            StudyBody study, int chapterIndex, String name, String url, String start, @Nullable String intro,
             List<ChapterMoveBody> moves) {
 
         static ChapterBody from(OpeningStudies.Chapter chapter) {
@@ -224,6 +228,17 @@ public final class StudySourcesController {
         }
     }
 
-    /** {@code status} is "found" (with {@code page}) or "none". */
-    public record WikibooksBody(String status, PageBody page) {}
+    /** {@code page} is there when {@code status} is found. */
+    public record WikibooksBody(WikibooksStatus status, @Nullable PageBody page) {}
+
+    /** Whether a Wikibooks page was found for the line, written in lower case. */
+    public enum WikibooksStatus {
+        FOUND,
+        NONE;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

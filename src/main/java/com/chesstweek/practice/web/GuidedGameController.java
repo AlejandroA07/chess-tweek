@@ -3,6 +3,7 @@ package com.chesstweek.practice.web;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -11,6 +12,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -33,6 +37,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.practice.application.GuidedGamePlay;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -299,14 +304,14 @@ public final class GuidedGameController {
     private static GameResponse toResponse(GuidedGames.Game game) {
         return new GameResponse(
                 game.id(),
-                lower(game.ownerSide()),
+                GameJson.PlayerColor.valueOf(game.ownerSide().name()),
                 game.rating(),
                 opponent(game.opponent()),
                 game.saved(),
                 game.title(),
-                lower(game.phase()),
-                game.result() == null ? null : lower(game.result()),
-                game.ending() == null ? null : lower(game.ending()),
+                GuidedPhase.valueOf(game.phase().name()),
+                game.result() == null ? null : GuidedResult.valueOf(game.result().name()),
+                game.ending() == null ? null : GuidedEnding.valueOf(game.ending().name()),
                 game.startFen(),
                 game.openingPlies(),
                 game.fen(),
@@ -326,8 +331,8 @@ public final class GuidedGameController {
 
     private static OpponentResponse opponent(GuidedGames.Opponent opponent) {
         return opponent.kind() == GuidedGames.Opponent.Kind.STOCKFISH
-                ? new OpponentResponse("stockfish", null, null)
-                : new OpponentResponse("common_replies", opponent.rankFrom(), opponent.rankTo());
+                ? new OpponentResponse(OpponentKind.STOCKFISH, null, null)
+                : new OpponentResponse(OpponentKind.COMMON_REPLIES, opponent.rankFrom(), opponent.rankTo());
     }
 
     private static AttemptResponse attempt(GuidedGames.Attempt attempt) {
@@ -343,8 +348,8 @@ public final class GuidedGameController {
                 attempt.attemptNumber(),
                 attempt.move(),
                 attempt.moveSan(),
-                lower(attempt.helpLevel()),
-                lower(attempt.state()),
+                GuidedHelpLevel.valueOf(attempt.helpLevel().name()),
+                GuidedAttemptState.valueOf(attempt.state().name()),
                 answers,
                 view == null ? null : new ReviewResponse(
                         view.review().label(),
@@ -366,12 +371,12 @@ public final class GuidedGameController {
         return new SummaryResponse(
                 summary.id(),
                 summary.title(),
-                lower(summary.ownerSide()),
+                GameJson.PlayerColor.valueOf(summary.ownerSide().name()),
                 summary.rating(),
                 opponent(summary.opponent()),
                 summary.plies(),
-                lower(summary.phase()),
-                summary.result() == null ? null : lower(summary.result()),
+                GuidedPhase.valueOf(summary.phase().name()),
+                summary.result() == null ? null : GuidedResult.valueOf(summary.result().name()),
                 summary.inaccuracies(),
                 summary.mistakes(),
                 summary.blunders(),
@@ -390,7 +395,7 @@ public final class GuidedGameController {
     public record OpponentRequest(String kind, Integer from, Integer to) {}
 
     /** {@code from} and {@code to} are null for Stockfish. */
-    public record OpponentResponse(String kind, Integer from, Integer to) {}
+    public record OpponentResponse(OpponentKind kind, @Nullable Integer from, @Nullable Integer to) {}
 
     public record ReplyResponse(int rank, int listed, long games) {}
 
@@ -414,13 +419,13 @@ public final class GuidedGameController {
 
     public record SummaryResponse(
             long id,
-            String title,
-            String ownerSide,
+            @Nullable String title,
+            GameJson.PlayerColor ownerSide,
             int rating,
             OpponentResponse opponent,
             int plies,
-            String phase,
-            String result,
+            GuidedPhase phase,
+            @Nullable GuidedResult result,
             int inaccuracies,
             int mistakes,
             int blunders,
@@ -429,20 +434,20 @@ public final class GuidedGameController {
 
     public record GameResponse(
             long id,
-            String ownerSide,
+            GameJson.PlayerColor ownerSide,
             int rating,
             OpponentResponse opponent,
             boolean saved,
-            String title,
-            String phase,
-            String result,
-            String ending,
+            @Nullable String title,
+            GuidedPhase phase,
+            @Nullable GuidedResult result,
+            @Nullable GuidedEnding ending,
             String startFen,
             int openingPlies,
             String fen,
-            String previousFen,
-            String lastMove,
-            String lastMoveSan,
+            @Nullable String previousFen,
+            @Nullable String lastMove,
+            @Nullable String lastMoveSan,
             int ply,
             List<MoveResponse> moves,
             List<AttemptResponse> retriedHere) {}
@@ -452,7 +457,12 @@ public final class GuidedGameController {
      * marks an owner-chosen reply; {@code fen} is the exact position after the move.
      */
     public record MoveResponse(
-            int ply, String move, String san, boolean byOwner, List<AttemptResponse> attempts, ReplyResponse reply,
+            int ply,
+            String move,
+            String san,
+            boolean byOwner,
+            List<AttemptResponse> attempts,
+            @Nullable ReplyResponse reply,
             boolean manual, String fen) {}
 
     public record AnswerResponse(String text, boolean notSure) {}
@@ -461,10 +471,10 @@ public final class GuidedGameController {
             int attemptNumber,
             String move,
             String moveSan,
-            String helpLevel,
-            String state,
+            GuidedHelpLevel helpLevel,
+            GuidedAttemptState state,
             Map<String, AnswerResponse> answers,
-            ReviewResponse review) {}
+            @Nullable ReviewResponse review) {}
 
     public record ReviewResponse(
             String label,
@@ -478,6 +488,81 @@ public final class GuidedGameController {
             List<String> answerLineSan,
             List<String> secondLine,
             List<String> secondLineSan,
-            Integer whiteCpAfter,
-            Integer whiteMateAfter) {}
+            @Nullable Integer whiteCpAfter,
+            @Nullable Integer whiteMateAfter) {}
+
+    /** Whose turn a Guided Game is at, or that it is finished, written in lower case. */
+    public enum GuidedPhase {
+        OWNER_TO_MOVE,
+        ENGINE_TO_MOVE,
+        FINISHED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** How a Guided Game ended, written in lower case. */
+    public enum GuidedResult {
+        WHITE_WINS,
+        BLACK_WINS,
+        DRAW,
+        STOPPED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why a Guided Game ended, written in lower case. */
+    public enum GuidedEnding {
+        CHECKMATE,
+        STALEMATE,
+        INSUFFICIENT_MATERIAL,
+        THREEFOLD_REPETITION,
+        FIFTY_MOVE_RULE,
+        MOVE_LIMIT,
+        STOPPED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Who plays the other side of a Guided Game, written in lower case. */
+    public enum OpponentKind {
+        STOCKFISH,
+        COMMON_REPLIES;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** How much help an attempt had, written in lower case. */
+    public enum GuidedHelpLevel {
+        FULL,
+        CUES,
+        NONE;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Whether an attempt was kept or retried, written in lower case. */
+    public enum GuidedAttemptState {
+        KEPT,
+        RETRIED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

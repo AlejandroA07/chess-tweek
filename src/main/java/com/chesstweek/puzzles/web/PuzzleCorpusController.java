@@ -153,7 +153,7 @@ public final class PuzzleCorpusController {
                         check.updateAvailable()),
                 progress == null ? null : new ImportResponse(
                         progress.importId(),
-                        Phase.valueOf(progress.phase().name()),
+                        Phase.from(progress.phase()),
                         progress.failureCode(),
                         progress.snapshotDate().toString(),
                         progress.sourceBytes(),
@@ -174,7 +174,7 @@ public final class PuzzleCorpusController {
                 status.issues().stream()
                         .map(issue -> new IssueResponse(
                                 issue.recordNumber(),
-                                IssueKind.valueOf(issue.kind().name()),
+                                IssueKind.from(issue.kind()),
                                 issue.externalId(),
                                 issue.reason()))
                         .toList());
@@ -254,6 +254,18 @@ public final class PuzzleCorpusController {
         FAILED,
         VERIFIED;
 
+        /** The value for PuzzleCorpus.Phase; the compiler requires a case for each of its values. */
+        static Phase from(PuzzleCorpus.Phase value) {
+            return switch (value) {
+                case DOWNLOADING -> DOWNLOADING;
+                case IMPORTING -> IMPORTING;
+                case FINALIZING -> FINALIZING;
+                case PAUSED -> PAUSED;
+                case FAILED -> FAILED;
+                case VERIFIED -> VERIFIED;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -264,6 +276,14 @@ public final class PuzzleCorpusController {
     public enum IssueKind {
         REJECTED,
         CONFLICT;
+
+        /** The value for PuzzleCorpus.IssueKind; the compiler requires a case for each of its values. */
+        static IssueKind from(PuzzleCorpus.IssueKind value) {
+            return switch (value) {
+                case REJECTED -> REJECTED;
+                case CONFLICT -> CONFLICT;
+            };
+        }
 
         @JsonValue
         String json() {

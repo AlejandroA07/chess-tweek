@@ -304,14 +304,14 @@ public final class GuidedGameController {
     private static GameResponse toResponse(GuidedGames.Game game) {
         return new GameResponse(
                 game.id(),
-                GameJson.PlayerColor.valueOf(game.ownerSide().name()),
+                color(game.ownerSide()),
                 game.rating(),
                 opponent(game.opponent()),
                 game.saved(),
                 game.title(),
-                GuidedPhase.valueOf(game.phase().name()),
-                game.result() == null ? null : GuidedResult.valueOf(game.result().name()),
-                game.ending() == null ? null : GuidedEnding.valueOf(game.ending().name()),
+                GuidedPhase.from(game.phase()),
+                game.result() == null ? null : GuidedResult.from(game.result()),
+                game.ending() == null ? null : GuidedEnding.from(game.ending()),
                 game.startFen(),
                 game.openingPlies(),
                 game.fen(),
@@ -348,8 +348,8 @@ public final class GuidedGameController {
                 attempt.attemptNumber(),
                 attempt.move(),
                 attempt.moveSan(),
-                GuidedHelpLevel.valueOf(attempt.helpLevel().name()),
-                GuidedAttemptState.valueOf(attempt.state().name()),
+                GuidedHelpLevel.from(attempt.helpLevel()),
+                GuidedAttemptState.from(attempt.state()),
                 answers,
                 view == null ? null : new ReviewResponse(
                         view.review().label(),
@@ -371,12 +371,12 @@ public final class GuidedGameController {
         return new SummaryResponse(
                 summary.id(),
                 summary.title(),
-                GameJson.PlayerColor.valueOf(summary.ownerSide().name()),
+                color(summary.ownerSide()),
                 summary.rating(),
                 opponent(summary.opponent()),
                 summary.plies(),
-                GuidedPhase.valueOf(summary.phase().name()),
-                summary.result() == null ? null : GuidedResult.valueOf(summary.result().name()),
+                GuidedPhase.from(summary.phase()),
+                summary.result() == null ? null : GuidedResult.from(summary.result()),
                 summary.inaccuracies(),
                 summary.mistakes(),
                 summary.blunders(),
@@ -497,6 +497,15 @@ public final class GuidedGameController {
         ENGINE_TO_MOVE,
         FINISHED;
 
+        /** The value for GuidedGames.Phase; the compiler requires a case for each of its values. */
+        static GuidedPhase from(GuidedGames.Phase value) {
+            return switch (value) {
+                case OWNER_TO_MOVE -> OWNER_TO_MOVE;
+                case ENGINE_TO_MOVE -> ENGINE_TO_MOVE;
+                case FINISHED -> FINISHED;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -509,6 +518,16 @@ public final class GuidedGameController {
         BLACK_WINS,
         DRAW,
         STOPPED;
+
+        /** The value for GuidedGames.Result; the compiler requires a case for each of its values. */
+        static GuidedResult from(GuidedGames.Result value) {
+            return switch (value) {
+                case WHITE_WINS -> WHITE_WINS;
+                case BLACK_WINS -> BLACK_WINS;
+                case DRAW -> DRAW;
+                case STOPPED -> STOPPED;
+            };
+        }
 
         @JsonValue
         String json() {
@@ -525,6 +544,19 @@ public final class GuidedGameController {
         FIFTY_MOVE_RULE,
         MOVE_LIMIT,
         STOPPED;
+
+        /** The value for GuidedGames.Ending; the compiler requires a case for each of its values. */
+        static GuidedEnding from(GuidedGames.Ending value) {
+            return switch (value) {
+                case CHECKMATE -> CHECKMATE;
+                case STALEMATE -> STALEMATE;
+                case INSUFFICIENT_MATERIAL -> INSUFFICIENT_MATERIAL;
+                case THREEFOLD_REPETITION -> THREEFOLD_REPETITION;
+                case FIFTY_MOVE_RULE -> FIFTY_MOVE_RULE;
+                case MOVE_LIMIT -> MOVE_LIMIT;
+                case STOPPED -> STOPPED;
+            };
+        }
 
         @JsonValue
         String json() {
@@ -549,6 +581,15 @@ public final class GuidedGameController {
         CUES,
         NONE;
 
+        /** The value for GuidedGames.HelpLevel; the compiler requires a case for each of its values. */
+        static GuidedHelpLevel from(GuidedGames.HelpLevel value) {
+            return switch (value) {
+                case FULL -> FULL;
+                case CUES -> CUES;
+                case NONE -> NONE;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -560,9 +601,25 @@ public final class GuidedGameController {
         KEPT,
         RETRIED;
 
+        /** The value for GuidedGames.AttemptState; the compiler requires a case for each of its values. */
+        static GuidedAttemptState from(GuidedGames.AttemptState value) {
+            return switch (value) {
+                case KEPT -> KEPT;
+                case RETRIED -> RETRIED;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
         }
+    }
+
+    /** The colour for GuidedGames.Side; the compiler requires a case for each of its values. */
+    private static GameJson.PlayerColor color(GuidedGames.Side value) {
+        return switch (value) {
+            case WHITE -> GameJson.PlayerColor.WHITE;
+            case BLACK -> GameJson.PlayerColor.BLACK;
+        };
     }
 }

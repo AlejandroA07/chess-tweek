@@ -47,6 +47,7 @@ function fixture(t) {
     'if [ "$1" = frontend:e2e ] && [ -n "$NO_COLOR" ]; then exit 8; fi',
     'if [ "$1" = frontend:lint ] && [ -n "$FAIL" ]; then echo "lint failed" >&2; exit 7; fi',
   ].join('\n'))
+  write('bin/osv-scanner', '#!/bin/sh\necho "osv-scanner $*" >> .git/steps\n')
   write('mvnw', [
     '#!/bin/sh', 'echo "$*" >> .git/steps', 'mkdir -p target',
     'cp src/main/Board.java target/chess-tweek-0.1.0-SNAPSHOT.jar',
@@ -74,7 +75,9 @@ test('prose skips the build, mixed changes run the suite, whitespace is checked 
   f.write('src/main/Board.java', 'edited\n')
   assert.equal(f.ok(...verify), 'Full verification passed.')
   for (const step of ['install --frozen-lockfile', 'frontend:build', 'frontend:test', 'frontend:lint',
-    'playwright install chromium', 'frontend:e2e', 'clean verify']) assert.ok(f.steps().includes(step))
+    'playwright install chromium', 'frontend:e2e', 'clean verify',
+    'osv-scanner scan source --verbosity error --lockfile=pom.xml --lockfile=pnpm-lock.yaml',
+  ]) assert.ok(f.steps().includes(step))
   f.write(path.join('docs/design', 'file.md'), 'trailing spaces  \n')
   assert.match(f.exec(...verify).stderr, /untracked failed/)
   f.ok('git', 'add', path.join('docs/design', 'file.md'))

@@ -76,6 +76,24 @@ jobs:
           distribution: temurin
           java-version-file: .java-version
 
+      # The gate scans dependencies for known vulnerabilities. The release binary is pinned by
+      # version and checksum.
+      - name: Set up OSV-Scanner
+        if: steps.scope.outputs.docs_only != 'true'
+        shell: bash
+        env:
+          OSV_SCANNER_VERSION: v2.8.0
+          OSV_SCANNER_SHA256: 43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8
+        run: |
+          bin="$RUNNER_TEMP/osv-scanner-bin"
+          mkdir -p "$bin"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --output "$bin/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_darwin_arm64"
+          echo "$OSV_SCANNER_SHA256  $bin/osv-scanner" | shasum -a 256 --check
+          chmod +x "$bin/osv-scanner"
+          echo "$bin" >> "$GITHUB_PATH"
+
       - name: Verify
         if: steps.scope.outputs.docs_only != 'true'
         run: node scripts/verify.mjs --full

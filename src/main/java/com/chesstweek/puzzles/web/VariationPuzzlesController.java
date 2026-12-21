@@ -164,12 +164,18 @@ public final class VariationPuzzlesController {
         VARIATION;
 
         static SourceKind of(VariationPuzzles.Kind kind) {
-            return valueOf(kind.name());
+            return switch (kind) {
+                case FAMILY -> FAMILY;
+                case VARIATION -> VARIATION;
+            };
         }
 
         @JsonValue
         String json() {
-            return VariationPuzzles.Kind.valueOf(name()).key();
+            return switch (this) {
+                case FAMILY -> VariationPuzzles.Kind.FAMILY.key();
+                case VARIATION -> VariationPuzzles.Kind.VARIATION.key();
+            };
         }
     }
 
@@ -179,12 +185,18 @@ public final class VariationPuzzlesController {
         MIDDLEGAME;
 
         static VariationPhase of(VariationPuzzles.Phase phase) {
-            return valueOf(phase.name());
+            return switch (phase) {
+                case OPENING -> OPENING;
+                case MIDDLEGAME -> MIDDLEGAME;
+            };
         }
 
         @JsonValue
         String json() {
-            return VariationPuzzles.Phase.valueOf(name()).key();
+            return switch (this) {
+                case OPENING -> VariationPuzzles.Phase.OPENING.key();
+                case MIDDLEGAME -> VariationPuzzles.Phase.MIDDLEGAME.key();
+            };
         }
     }
 }

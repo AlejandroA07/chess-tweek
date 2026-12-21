@@ -246,12 +246,26 @@ public final class PatternLadderController {
         FROM_2600;
 
         static RatingPackage of(PatternLadders.RatingPackage value) {
-            return valueOf(value.name());
+            return switch (value) {
+                case UP_TO_1000 -> UP_TO_1000;
+                case FROM_1000 -> FROM_1000;
+                case FROM_1400 -> FROM_1400;
+                case FROM_1800 -> FROM_1800;
+                case FROM_2200 -> FROM_2200;
+                case FROM_2600 -> FROM_2600;
+            };
         }
 
         @JsonValue
         String json() {
-            return PatternLadders.RatingPackage.valueOf(name()).key();
+            return switch (this) {
+                case UP_TO_1000 -> PatternLadders.RatingPackage.UP_TO_1000.key();
+                case FROM_1000 -> PatternLadders.RatingPackage.FROM_1000.key();
+                case FROM_1400 -> PatternLadders.RatingPackage.FROM_1400.key();
+                case FROM_1800 -> PatternLadders.RatingPackage.FROM_1800.key();
+                case FROM_2200 -> PatternLadders.RatingPackage.FROM_2200.key();
+                case FROM_2600 -> PatternLadders.RatingPackage.FROM_2600.key();
+            };
         }
     }
 }

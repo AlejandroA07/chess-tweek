@@ -273,7 +273,7 @@ public final class StudyController {
                     walk.steps().stream()
                             .map(step -> new MainLineMoveResponse(step.uci(), step.san(), step.fen(), step.games()))
                             .toList(),
-                    StudyEnding.valueOf(walk.ending().name()),
+                    StudyEnding.from(walk.ending()),
                     walk.games().stream()
                             .map(game -> new GameSummaryResponse(
                                     game.id(),
@@ -321,6 +321,16 @@ public final class StudyController {
         REPETITION,
         PLY_LIMIT,
         INTERRUPTED;
+
+        /** The value for StudyMainLine.Ending; the compiler requires a case for each of its values. */
+        static StudyEnding from(StudyMainLine.Ending value) {
+            return switch (value) {
+                case LEFT_THEORY -> LEFT_THEORY;
+                case REPETITION -> REPETITION;
+                case PLY_LIMIT -> PLY_LIMIT;
+                case INTERRUPTED -> INTERRUPTED;
+            };
+        }
 
         @JsonValue
         String json() {

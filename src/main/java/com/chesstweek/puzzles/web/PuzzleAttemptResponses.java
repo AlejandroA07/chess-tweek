@@ -99,7 +99,13 @@ final class PuzzleAttemptResponses {
         MASTERED;
 
         static TrainingList of(PuzzleTraining.TrainingList list) {
-            return valueOf(list.name());
+            return switch (list) {
+                case HARD_TO_SOLVE -> HARD_TO_SOLVE;
+                case WRONG_MOVES -> WRONG_MOVES;
+                case WORTH_REPEATING -> WORTH_REPEATING;
+                case RETIRING -> RETIRING;
+                case MASTERED -> MASTERED;
+            };
         }
 
         @JsonValue
@@ -115,7 +121,14 @@ final class PuzzleAttemptResponses {
         WRONG;
 
         static MoveOutcome of(PuzzleTraining.MoveOutcome outcome) {
-            return valueOf(outcome.name());
+            return switch (outcome) {
+                case CORRECT -> CORRECT;
+                case SOLVED -> SOLVED;
+                case WRONG -> WRONG;
+                // The controllers answer these with an error before mapping a move.
+                case ILLEGAL, NOT_FOUND, FINISHED ->
+                        throw new IllegalArgumentException("Not a legal move's outcome: " + outcome);
+            };
         }
 
         @JsonValue

@@ -29,6 +29,18 @@ describe('PageFailure', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('does not blame an update when a loaded page fails to render', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    function BrokenPage(): ReactNode {
+      throw new Error('Cannot read properties of undefined')
+    }
+    render(shell('#/games', <BrokenPage />))
+
+    expect(await screen.findByRole('heading', { name: 'This page could not be opened' })).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong while showing it.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('updated')
+  })
+
   it('reloads the app from the Reload button', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const reload = vi.fn()

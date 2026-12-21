@@ -101,17 +101,17 @@ public final class AutomaticAnalysisController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new StatusResponse(
-                        AutomaticState.valueOf(status.state().name()),
+                        AutomaticState.from(status.state()),
                         status.eligible(),
                         status.analyzed(),
                         status.skipped(),
                         status.current() == null ? null : status.current().id(),
-                        status.pass() == null ? null : GameAnalysisController.JobPass.valueOf(status.pass().name()),
+                        status.pass() == null ? null : GameAnalysisController.JobPass.from(status.pass()),
                         status.judged(),
                         status.total(),
-                        status.waitReason() == null ? null : AutomaticWaitReason.valueOf(status.waitReason().name()),
+                        status.waitReason() == null ? null : AutomaticWaitReason.from(status.waitReason()),
                         status.resumesAt() == null ? null : status.resumesAt().toString(),
-                        status.problem() == null ? null : AutomaticProblem.valueOf(status.problem().name())));
+                        status.problem() == null ? null : AutomaticProblem.from(status.problem())));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -156,6 +156,17 @@ public final class AutomaticAnalysisController {
         FINISHED,
         HALTED;
 
+        /** The value for AutomaticAnalysis.State; the compiler requires a case for each of its values. */
+        static AutomaticState from(AutomaticAnalysis.State value) {
+            return switch (value) {
+                case OFF -> OFF;
+                case ANALYZING -> ANALYZING;
+                case WAITING -> WAITING;
+                case FINISHED -> FINISHED;
+                case HALTED -> HALTED;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -166,6 +177,14 @@ public final class AutomaticAnalysisController {
     public enum AutomaticWaitReason {
         REST,
         OWNER_USING_ENGINE;
+
+        /** The value for AutomaticAnalysis.WaitReason; the compiler requires a case for each of its values. */
+        static AutomaticWaitReason from(AutomaticAnalysis.WaitReason value) {
+            return switch (value) {
+                case REST -> REST;
+                case OWNER_USING_ENGINE -> OWNER_USING_ENGINE;
+            };
+        }
 
         @JsonValue
         String json() {
@@ -180,6 +199,17 @@ public final class AutomaticAnalysisController {
         NO_PROFILE,
         PROFILE_OUTDATED,
         STORAGE_FAILED;
+
+        /** The value for AutomaticAnalysis.Problem; the compiler requires a case for each of its values. */
+        static AutomaticProblem from(AutomaticAnalysis.Problem value) {
+            return switch (value) {
+                case ENGINE_UNAVAILABLE -> ENGINE_UNAVAILABLE;
+                case ENGINE_FAILED -> ENGINE_FAILED;
+                case NO_PROFILE -> NO_PROFILE;
+                case PROFILE_OUTDATED -> PROFILE_OUTDATED;
+                case STORAGE_FAILED -> STORAGE_FAILED;
+            };
+        }
 
         @JsonValue
         String json() {

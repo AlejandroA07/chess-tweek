@@ -161,12 +161,18 @@ public final class OpeningsPuzzlesController {
         BLACK;
 
         static Side of(OpeningsPuzzles.Side side) {
-            return valueOf(side.name());
+            return switch (side) {
+                case WHITE -> WHITE;
+                case BLACK -> BLACK;
+            };
         }
 
         @JsonValue
         String json() {
-            return OpeningsPuzzles.Side.valueOf(name()).key();
+            return switch (this) {
+                case WHITE -> OpeningsPuzzles.Side.WHITE.key();
+                case BLACK -> OpeningsPuzzles.Side.BLACK.key();
+            };
         }
     }
 }

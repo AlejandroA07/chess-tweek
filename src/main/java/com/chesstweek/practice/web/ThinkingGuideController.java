@@ -141,8 +141,8 @@ public final class ThinkingGuideController {
         static LineBody from(ThinkingGuideLines.KeptLine line) {
             return new LineBody(
                     line.id(),
-                    KeptCard.valueOf(line.card().name()),
-                    GameJson.PlayerColor.valueOf(line.side().name()),
+                    KeptCard.from(line.card()),
+                    color(line.side()),
                     line.moves().stream().map(move -> new MoveBody(move.uci(), move.san(), move.position().fen())).toList(),
                     line.cardStartPly(),
                     line.end().fen(),
@@ -160,9 +160,30 @@ public final class ThinkingGuideController {
         ACTIVE_MIDDLEGAME,
         CALCULATION_AND_PLANS;
 
+        /** The value for ThinkingGuideLines.Card; the compiler requires a case for each of its values. */
+        static KeptCard from(ThinkingGuideLines.Card value) {
+            return switch (value) {
+                case OPENING_READINESS -> OPENING_READINESS;
+                case ACTIVE_MIDDLEGAME -> ACTIVE_MIDDLEGAME;
+                case CALCULATION_AND_PLANS -> CALCULATION_AND_PLANS;
+            };
+        }
+
         @JsonValue
         String json() {
-            return ThinkingGuideLines.Card.valueOf(name()).key();
+            return switch (this) {
+                case OPENING_READINESS -> ThinkingGuideLines.Card.OPENING_READINESS.key();
+                case ACTIVE_MIDDLEGAME -> ThinkingGuideLines.Card.ACTIVE_MIDDLEGAME.key();
+                case CALCULATION_AND_PLANS -> ThinkingGuideLines.Card.CALCULATION_AND_PLANS.key();
+            };
         }
+    }
+
+    /** The colour for ThinkingGuideLines.Side; the compiler requires a case for each of its values. */
+    private static GameJson.PlayerColor color(ThinkingGuideLines.Side value) {
+        return switch (value) {
+            case WHITE -> GameJson.PlayerColor.WHITE;
+            case BLACK -> GameJson.PlayerColor.BLACK;
+        };
     }
 }

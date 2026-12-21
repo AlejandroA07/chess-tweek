@@ -314,12 +314,20 @@ public final class PuzzleTrainingController {
         OPENING_VARIATION;
 
         static CategoryKind of(PuzzleLibrary.CategoryKind kind) {
-            return valueOf(kind.name());
+            return switch (kind) {
+                case THEME -> THEME;
+                case OPENING_FAMILY -> OPENING_FAMILY;
+                case OPENING_VARIATION -> OPENING_VARIATION;
+            };
         }
 
         @JsonValue
         String json() {
-            return kind(PuzzleLibrary.CategoryKind.valueOf(name()));
+            return switch (this) {
+                case THEME -> kind(PuzzleLibrary.CategoryKind.THEME);
+                case OPENING_FAMILY -> kind(PuzzleLibrary.CategoryKind.OPENING_FAMILY);
+                case OPENING_VARIATION -> kind(PuzzleLibrary.CategoryKind.OPENING_VARIATION);
+            };
         }
     }
 }

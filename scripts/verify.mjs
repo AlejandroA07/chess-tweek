@@ -60,6 +60,12 @@ async function verify(run) {
   if (!head && !ci && docsOnly(files) && !names('ls-files', '-u', '-z').length) return 'Documentation passed.'
 
   await run('verification-tests', process.execPath, ['--test', 'scripts/verification.test.mjs'])
+  // Known vulnerabilities in the backend's resolved Maven dependencies (test scope excluded) or any
+  // locked pnpm package, at any severity, fail the gate. The pom is our own, so the scanner's
+  // advice to trust it before resolving is left out of the log with --verbosity error.
+  await run('vulnerabilities', 'osv-scanner', [
+    'scan', 'source', '--verbosity', 'error', '--lockfile=pom.xml', '--lockfile=pnpm-lock.yaml',
+  ])
   await build(run, frontend)
   await run('final-whitespace', 'git', ['diff', '--check'])
   if (head && head !== cleanCommit()) throw new Error('The commit changed during verification.')

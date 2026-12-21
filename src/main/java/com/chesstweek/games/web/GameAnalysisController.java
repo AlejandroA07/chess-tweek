@@ -134,12 +134,12 @@ public final class GameAnalysisController {
         return new JobResponse(
                 job.game().id(),
                 GameJson.GameSite.of(job.game().source().value()),
-                JobPerspective.valueOf(job.perspective().name()),
-                JobState.valueOf(job.state().name()),
-                JobPass.valueOf(job.pass().name()),
+                JobPerspective.from(job.perspective()),
+                JobState.from(job.state()),
+                JobPass.from(job.pass()),
                 job.judged(),
                 job.total(),
-                job.failure() == null ? null : JobFailure.valueOf(job.failure().name()),
+                job.failure() == null ? null : JobFailure.from(job.failure()),
                 job.startedAt().toString(),
                 job.finishedAt() == null ? null : job.finishedAt().toString(),
                 job.versionIds());
@@ -189,6 +189,15 @@ public final class GameAnalysisController {
         OPPONENT_MOVES,
         BOTH;
 
+        /** The value for GameAnalysis.Perspective; the compiler requires a case for each of its values. */
+        static JobPerspective from(GameAnalysis.Perspective value) {
+            return switch (value) {
+                case MY_MOVES -> MY_MOVES;
+                case OPPONENT_MOVES -> OPPONENT_MOVES;
+                case BOTH -> BOTH;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -201,6 +210,16 @@ public final class GameAnalysisController {
         COMPLETED,
         FAILED,
         CANCELED;
+
+        /** The value for GameAnalysis.State; the compiler requires a case for each of its values. */
+        static JobState from(GameAnalysis.State value) {
+            return switch (value) {
+                case RUNNING -> RUNNING;
+                case COMPLETED -> COMPLETED;
+                case FAILED -> FAILED;
+                case CANCELED -> CANCELED;
+            };
+        }
 
         @JsonValue
         String json() {
@@ -215,6 +234,16 @@ public final class GameAnalysisController {
         DEEP,
         SAVING;
 
+        /** The value for GameAnalysis.Pass; the compiler requires a case for each of its values. */
+        static JobPass from(GameAnalysis.Pass value) {
+            return switch (value) {
+                case STARTING -> STARTING;
+                case QUICK -> QUICK;
+                case DEEP -> DEEP;
+                case SAVING -> SAVING;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -228,6 +257,17 @@ public final class GameAnalysisController {
         ENGINE_FAILED,
         PROFILE_OUTDATED,
         STORAGE_FAILED;
+
+        /** The value for GameAnalysis.Failure; the compiler requires a case for each of its values. */
+        static JobFailure from(GameAnalysis.Failure value) {
+            return switch (value) {
+                case ENGINE_BUSY -> ENGINE_BUSY;
+                case ENGINE_UNAVAILABLE -> ENGINE_UNAVAILABLE;
+                case ENGINE_FAILED -> ENGINE_FAILED;
+                case PROFILE_OUTDATED -> PROFILE_OUTDATED;
+                case STORAGE_FAILED -> STORAGE_FAILED;
+            };
+        }
 
         @JsonValue
         String json() {

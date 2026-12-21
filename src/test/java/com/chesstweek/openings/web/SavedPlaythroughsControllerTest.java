@@ -87,6 +87,22 @@ class SavedPlaythroughsControllerTest {
     }
 
     @Test
+    void treatsAStoredValueTheResponseCannotCarryAsALineThatCannotBeOpened() throws Exception {
+        MockMvc mvc = mvc();
+        mvc.perform(post("/api/playthroughs").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(body("London System", line())))
+                .andExpect(status().isCreated());
+        SavedPlaythroughs.Saved saved = stored.get(1L);
+        assertThat(saved.movesJson()).contains("\"label\":\"mistake\"");
+        stored.put(1L, new SavedPlaythroughs.Saved(
+                saved.summary(), saved.movesJson().replace("\"label\":\"mistake\"", "\"label\":\"MISTAKE\"")));
+
+        mvc.perform(get("/api/playthroughs/1").cookie(SESSION))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("playthrough_not_found"));
+    }
+
+    @Test
     void refusesAnyLineThatDoesNotCheckBeforeTheSession() throws Exception {
         MockMvc mvc = mvc();
         String[] invalid = {

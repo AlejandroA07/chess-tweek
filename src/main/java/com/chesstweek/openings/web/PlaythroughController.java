@@ -3,10 +3,13 @@ package com.chesstweek.openings.web;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -105,9 +108,9 @@ public final class PlaythroughController {
             }
             Masters masters = theory ? masters(step.position()) : Masters.LEFT_THEORY;
             ReplyResponse reply = masters.move() != null
-                    ? reply(masters.move(), "masters", masters.games(), depth.get(), null)
+                    ? reply(masters.move(), ReplySource.MASTERS, masters.games(), depth.get(), null)
                     // Stockfish's reply is the first move of the line it scored, so that score holds after it.
-                    : reply(stepOf(step.position(), answerLine.getFirst().uci()), "stockfish", null, depth.get(),
+                    : reply(stepOf(step.position(), answerLine.getFirst().uci()), ReplySource.STOCKFISH, null, depth.get(),
                             new EvaluationResponse(judgement.whiteExpectedAfter(),
                                     judgement.scoreAfter().centipawns(), judgement.scoreAfter().mate()));
             return ok(new MovePlayedResponse(
@@ -138,7 +141,7 @@ public final class PlaythroughController {
             Masters masters = theory ? masters(position.get()) : Masters.LEFT_THEORY;
             if (masters.move() != null) {
                 return ok(new ReplyPlayedResponse(
-                        reply(masters.move(), "masters", masters.games(), depth.get(), null), true, false));
+                        reply(masters.move(), ReplySource.MASTERS, masters.games(), depth.get(), null), true, false));
             }
             PositionAnalysis.Result result = positionAnalysis.bestLine(position.get(), depth.get());
             if (result.status() != PositionAnalysis.Status.READY) {
@@ -157,7 +160,8 @@ public final class PlaythroughController {
             EvaluationResponse scored = result.whiteExpected() == null
                     ? null
                     : new EvaluationResponse(result.whiteExpected(), result.centipawns(), result.mate());
-            ReplyResponse reply = reply(stepOf(position.get(), line.getFirst().uci()), "stockfish", null, depth.get(), scored);
+            ReplyResponse reply = reply(
+                    stepOf(position.get(), line.getFirst().uci()), ReplySource.STOCKFISH, null, depth.get(), scored);
             return ok(new ReplyPlayedResponse(reply, masters.inTheory(), masters.lichessFailed()));
         };
         return withAccount(sealedSession, action);
@@ -193,13 +197,13 @@ public final class PlaythroughController {
      * when that search cannot run, so the board keeps the last one it had.
      */
     private ReplyResponse reply(
-            ExplorerLine.Step step, String source, Long games, MoveJudge.Depth depth, EvaluationResponse known) {
+            ExplorerLine.Step step, ReplySource source, Long games, MoveJudge.Depth depth, EvaluationResponse known) {
         ExplorerPosition position = step.position();
-        String ending = "none";
+        PlaythroughEnding ending = PlaythroughEnding.NONE;
         EvaluationResponse evaluation = known;
         if (!position.hasLegalMove()) {
             boolean mated = position.inCheck();
-            ending = mated ? "checkmate" : "stalemate";
+            ending = mated ? PlaythroughEnding.CHECKMATE : PlaythroughEnding.STALEMATE;
             // The side to move has lost on the board when mated.
             int whiteExpected = !mated ? MoveJudge.EXPECTED_SCORE_MAX / 2
                     : position.whiteToMove() ? 0 : MoveJudge.EXPECTED_SCORE_MAX;
@@ -323,62 +327,56 @@ public final class PlaythroughController {
     }
 
     /**
-     * {@code source} is "masters" or "stockfish"; {@code games} is the Masters count, else null.
-     * {@code ending} is "none", "checkmate", or "stalemate". {@code evaluation} is the position
-     * after the reply, or null when it could not be searched.
+     * {@code games} is the Masters count, else null. {@code evaluation} is the position after the
+     * reply, or null when it could not be searched.
      */
     public record ReplyResponse(
-            String uci, String san, String fen, String source, Long games, String ending, EvaluationResponse evaluation) {}
+            String uci,
+            String san,
+            String fen,
+            ReplySource source,
+            @Nullable Long games,
+            PlaythroughEnding ending,
+            @Nullable EvaluationResponse evaluation) {}
 
     /** White's expected score, 0 to 2000, and the score from White's side (both null after the game ended). */
-    public record EvaluationResponse(int whiteExpected, Integer centipawns, Integer mate) {}
+    public record EvaluationResponse(int whiteExpected, @Nullable Integer centipawns, @Nullable Integer mate) {}
 
     /** A score from White's side: centipawns or mate, the other null. */
-    public record ScoreResponse(Integer centipawns, Integer mate) {
+    public record ScoreResponse(@Nullable Integer centipawns, @Nullable Integer mate) {
 
-        static ScoreResponse from(MoveJudge.Score score) {
+        static @Nullable ScoreResponse from(MoveJudge.Score score) {
             return score == null ? null : new ScoreResponse(score.centipawns(), score.mate());
         }
     }
 
     /**
      * {@code whiteExpectedBefore} and {@code whiteExpectedAfter} are White's expected score, 0 to
-     * 2000, for the evaluation bar. {@code label} is "none", "inaccuracy", "mistake", or
-     * "blunder"; {@code mateEvent} is "none", "missed_mate", or "allowed_mate"; {@code ending} is
-     * "none", "checkmate", or "stalemate".
+     * 2000, for the evaluation bar. {@code scoreAfter} is null when the move ended the game.
      * {@code bestLine} starts with the better move from the position before the move;
      * {@code answerLine} starts with Stockfish's answer to the move. {@code review} is the Game
      * Review's finding for the move, in the Game Review's shape, for the coach card.
      */
     public record JudgementResponse(
             boolean playedBest,
-            String label,
-            String mateEvent,
+            MoveLabel label,
+            MateEvent mateEvent,
             double lossPercentagePoints,
             int whiteExpectedBefore,
             int whiteExpectedAfter,
             ScoreResponse scoreBefore,
             List<MoveResponse> bestLine,
-            ScoreResponse scoreAfter,
+            @Nullable ScoreResponse scoreAfter,
             List<MoveResponse> answerLine,
-            String ending,
+            PlaythroughEnding ending,
             GameReviews.JudgedMove review) {
 
         static JudgementResponse from(
                 MoveJudge.Judgement judgement, List<MoveResponse> bestLine, List<MoveResponse> answerLine) {
             return new JudgementResponse(
                     judgement.playedBest(),
-                    switch (judgement.label()) {
-                        case NONE -> "none";
-                        case INACCURACY -> "inaccuracy";
-                        case MISTAKE -> "mistake";
-                        case BLUNDER -> "blunder";
-                    },
-                    switch (judgement.mateEvent()) {
-                        case NONE -> "none";
-                        case MISSED_MATE -> "missed_mate";
-                        case ALLOWED_MATE -> "allowed_mate";
-                    },
+                    MoveLabel.valueOf(judgement.label().name()),
+                    MateEvent.valueOf(judgement.mateEvent().name()),
                     Math.round(judgement.lossPercentagePoints() * 10) / 10.0,
                     judgement.whiteExpectedBefore(),
                     judgement.whiteExpectedAfter(),
@@ -386,11 +384,7 @@ public final class PlaythroughController {
                     bestLine,
                     ScoreResponse.from(judgement.scoreAfter()),
                     answerLine,
-                    switch (judgement.ending()) {
-                        case NONE -> "none";
-                        case CHECKMATE -> "checkmate";
-                        case STALEMATE -> "stalemate";
-                    },
+                    PlaythroughEnding.valueOf(judgement.ending().name()),
                     judgement.review());
         }
     }
@@ -401,7 +395,95 @@ public final class PlaythroughController {
      * answer, so Stockfish replied inside theory.
      */
     public record MovePlayedResponse(
-            MoveResponse move, JudgementResponse judgement, ReplyResponse reply, boolean theory, boolean lichessFailed) {}
+            MoveResponse move,
+            JudgementResponse judgement,
+            @Nullable ReplyResponse reply,
+            boolean theory,
+            boolean lichessFailed) {}
 
     public record ReplyPlayedResponse(ReplyResponse reply, boolean theory, boolean lichessFailed) {}
+
+    /** Who played a playthrough reply, written in lower case. */
+    public enum ReplySource {
+        MASTERS,
+        STOCKFISH;
+
+        /** {@code json} as written; an unknown value is refused. */
+        static ReplySource of(String json) {
+            ReplySource value = valueOf(json.toUpperCase(Locale.ROOT));
+            if (!value.json().equals(json)) {
+                throw new IllegalArgumentException("Not written as " + json);
+            }
+            return value;
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Stockfish's label for the owner's move, written in lower case. */
+    public enum MoveLabel {
+        NONE,
+        INACCURACY,
+        MISTAKE,
+        BLUNDER;
+
+        /** {@code json} as written; an unknown value is refused. */
+        static MoveLabel of(String json) {
+            MoveLabel value = valueOf(json.toUpperCase(Locale.ROOT));
+            if (!value.json().equals(json)) {
+                throw new IllegalArgumentException("Not written as " + json);
+            }
+            return value;
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** A mate the owner's move missed or allowed, written in lower case. */
+    public enum MateEvent {
+        NONE,
+        MISSED_MATE,
+        ALLOWED_MATE;
+
+        /** {@code json} as written; an unknown value is refused. */
+        static MateEvent of(String json) {
+            MateEvent value = valueOf(json.toUpperCase(Locale.ROOT));
+            if (!value.json().equals(json)) {
+                throw new IllegalArgumentException("Not written as " + json);
+            }
+            return value;
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** How the game stands after a move, written in lower case. */
+    public enum PlaythroughEnding {
+        NONE,
+        CHECKMATE,
+        STALEMATE;
+
+        /** {@code json} as written; an unknown value is refused. */
+        static PlaythroughEnding of(String json) {
+            PlaythroughEnding value = valueOf(json.toUpperCase(Locale.ROOT));
+            if (!value.json().equals(json)) {
+                throw new IllegalArgumentException("Not written as " + json);
+            }
+            return value;
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

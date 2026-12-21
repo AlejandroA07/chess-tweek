@@ -718,11 +718,11 @@ export interface OpponentResponse {
 
 export interface OwnPuzzleTrainingAttemptResponse {
     attemptId: number;
-    currentList: string;
+    currentList: TrainingList | null;
     fastSolveLimitMillis: number;
     ownerMoves: number;
     positionFen: string;
-    previousMove: string;
+    previousMove: string | null;
     puzzle: PuzzleResponse;
 }
 
@@ -730,8 +730,8 @@ export interface OwnPuzzleTrainingCompletionResponse {
     elapsedMillis: number;
     fastSolveLimitMillis: number;
     hintUsed: boolean;
-    list: string;
-    previousList: string;
+    list: TrainingList;
+    previousList: TrainingList | null;
     sourceGame: SourceGameResponse;
     strikes: number;
     successes: number;
@@ -918,10 +918,10 @@ export interface PuzzleAttemptSessionResponse {
 export interface PuzzleResponse {
     gamePlayedAt: string;
     id: number;
-    label: string;
+    label: OwnLabel;
     openingFamily: string;
-    openingName: string;
-    phase: string;
+    openingName: string | null;
+    phase: OwnPhase;
     sourceGame: SourceGameResponse;
     tactics: TacticResponse[];
 }
@@ -1030,7 +1030,7 @@ export interface SessionAttemptResponse<A> {
 export interface SourceGameResponse {
     gameId: string;
     ply: number;
-    source: string;
+    source: OwnGameSource;
 }
 
 export interface SourceResponse {
@@ -1157,7 +1157,7 @@ export interface Tactic {
 }
 
 export interface TacticResponse {
-    kind: string;
+    kind: OwnTacticKind;
     theme: string;
 }
 
@@ -1228,6 +1228,14 @@ export type FamilyBand = "1500-1700" | "1700-1900" | "1900-2100" | "2100-2300";
 export type IssueKind = "rejected" | "conflict";
 
 export type MoveOutcome = "correct" | "solved" | "wrong";
+
+export type OwnGameSource = "lichess" | "chesscom";
+
+export type OwnLabel = "inaccuracy" | "mistake" | "blunder";
+
+export type OwnPhase = "opening" | "middlegame" | "endgame";
+
+export type OwnTacticKind = "allowed" | "missed";
 
 export type Phase = "downloading" | "importing" | "finalizing" | "paused" | "failed" | "verified";
 

@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -347,16 +349,16 @@ public final class OwnPuzzleTrainingController {
                 value.previousMove(),
                 value.ownerMoves(),
                 value.fastSolveLimitMillis(),
-                value.currentList() == null ? null : lower(value.currentList()));
+                value.currentList() == null ? null : TrainingList.of(value.currentList()));
     }
 
-    private static CompletionResponse completion(OwnPuzzleTraining.Completion completion) {
+    private static @Nullable CompletionResponse completion(OwnPuzzleTraining.Completion completion) {
         if (completion == null) {
             return null;
         }
         return new CompletionResponse(
-                completion.previousList() == null ? null : lower(completion.previousList()),
-                lower(completion.performance().list()),
+                completion.previousList() == null ? null : TrainingList.of(completion.previousList()),
+                TrainingList.of(completion.performance().list()),
                 completion.performance().successes(),
                 completion.performance().strikes(),
                 completion.wrongMoves(),
@@ -369,19 +371,19 @@ public final class OwnPuzzleTrainingController {
     private static PuzzleResponse puzzle(OwnPuzzleTraining.OwnPuzzle puzzle) {
         return new PuzzleResponse(
                 puzzle.id(),
-                puzzle.label(),
-                puzzle.phase(),
+                OwnLabel.of(puzzle.label()),
+                OwnPhase.of(puzzle.phase()),
                 puzzle.openingFamily(),
                 puzzle.openingName(),
                 puzzle.tactics().stream()
-                        .map(tactic -> new TacticResponse(tactic.theme(), tactic.kind()))
+                        .map(tactic -> new TacticResponse(tactic.theme(), OwnTacticKind.of(tactic.kind())))
                         .toList(),
                 source(puzzle.sourceGame()),
                 puzzle.gamePlayedAt().toString());
     }
 
     private static SourceGameResponse source(OwnPuzzleTraining.SourceGame game) {
-        return new SourceGameResponse(game.source(), game.gameId(), game.ply());
+        return new SourceGameResponse(OwnGameSource.of(game.source()), game.gameId(), game.ply());
     }
 
     private static List<ListCountResponse> lists(List<PuzzleTraining.ListCount> counts) {
@@ -452,10 +454,6 @@ public final class OwnPuzzleTrainingController {
         };
     }
 
-    private static String lower(Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
-    }
-
     public record GroupCountResponse(String key, int puzzles) {}
 
     public record GroupsResponse(
@@ -473,16 +471,16 @@ public final class OwnPuzzleTrainingController {
             List<ListCountResponse> lists,
             GroupsResponse groups) {}
 
-    public record TacticResponse(String theme, String kind) {}
+    public record TacticResponse(String theme, OwnTacticKind kind) {}
 
-    public record SourceGameResponse(String source, String gameId, int ply) {}
+    public record SourceGameResponse(OwnGameSource source, String gameId, int ply) {}
 
     public record PuzzleResponse(
             long id,
-            String label,
-            String phase,
+            OwnLabel label,
+            OwnPhase phase,
             String openingFamily,
-            String openingName,
+            @Nullable String openingName,
             List<TacticResponse> tactics,
             SourceGameResponse sourceGame,
             String gamePlayedAt) {}
@@ -493,14 +491,14 @@ public final class OwnPuzzleTrainingController {
             long attemptId,
             PuzzleResponse puzzle,
             String positionFen,
-            String previousMove,
+            @Nullable String previousMove,
             int ownerMoves,
             long fastSolveLimitMillis,
-            String currentList) {}
+            @Nullable TrainingList currentList) {}
 
     public record CompletionResponse(
-            String previousList,
-            String list,
+            @Nullable TrainingList previousList,
+            TrainingList list,
             int successes,
             int strikes,
             int wrongMoves,
@@ -508,4 +506,66 @@ public final class OwnPuzzleTrainingController {
             long elapsedMillis,
             long fastSolveLimitMillis,
             SourceGameResponse sourceGame) {}
+
+    /** An Own Puzzle's label, as stored. */
+    public enum OwnLabel {
+        INACCURACY,
+        MISTAKE,
+        BLUNDER;
+
+        static OwnLabel of(String value) {
+            return valueOf(value.toUpperCase(Locale.ROOT));
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** The phase of the game an Own Puzzle comes from, as stored. */
+    public enum OwnPhase {
+        OPENING,
+        MIDDLEGAME,
+        ENDGAME;
+
+        static OwnPhase of(String value) {
+            return valueOf(value.toUpperCase(Locale.ROOT));
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Whether the owner allowed or missed a tactic, as stored. */
+    public enum OwnTacticKind {
+        ALLOWED,
+        MISSED;
+
+        static OwnTacticKind of(String value) {
+            return valueOf(value.toUpperCase(Locale.ROOT));
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** The site of an Own Puzzle's source game, as stored. */
+    public enum OwnGameSource {
+        LICHESS,
+        CHESSCOM;
+
+        static OwnGameSource of(String value) {
+            return valueOf(value.toUpperCase(Locale.ROOT));
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

@@ -1,24 +1,31 @@
+import type {
+  GroupsResponse,
+  HintResponse,
+  OwnLabel as OwnLabelResponse,
+  OwnPhase,
+  OwnPuzzleTrainingAttemptResponse,
+  OwnPuzzleTrainingCompletionResponse,
+  OwnPuzzleTrainingOverviewResponse,
+  PageResponse,
+  PuzzleAttemptMoveResponse,
+  PuzzleResponse,
+  RepetitionResponse,
+  RevealResponse,
+  SessionAttemptResponse,
+  SourceGameResponse,
+  TacticResponse,
+} from '../../shared/api/apiTypes'
 import { TACTIC_TEXT } from '../games/tacticText'
 import type { TacticTheme } from '../games/reviewData'
 import { isGameRef, type GameRef, type GameSource } from '../games/gameRef'
 import {
   ACTIVE_LISTS,
   isInteger,
-  isRecord,
-  isText,
-  isUci,
-  parseAttemptCore,
-  parseCompletionCore,
-  parseHint,
-  parseMoveResult,
-  parseReveal,
-  parseSession,
+  moveResult,
   PuzzleRequestError,
   read,
   send,
   type ActiveList,
-  type AttemptCore,
-  type CompletionCore,
   type ListCount,
   type MoveResult,
   type PracticeSession,
@@ -26,58 +33,39 @@ import {
   type TrainingList,
 } from './puzzles'
 
-/** The client for `/api/training/own-puzzles`. Every response is parsed strictly. */
+/**
+ * The client for `/api/training/own-puzzles`. The response shapes are generated from the backend's
+ * records (spec 5.4); the client renames the source game's `gameId` to the `id` of a {@link GameRef},
+ * which it checks, because the page links to that game.
+ */
 
-export type OwnLabel = 'inaccuracy' | 'mistake' | 'blunder'
-export type GamePhase = 'opening' | 'middlegame' | 'endgame'
+export type OwnLabel = OwnLabelResponse
+export type GamePhase = OwnPhase
 export type GroupKind = 'opening' | 'phase' | 'tactic'
 /** Which source games New Own Puzzles come from; `all` is both sites. */
 export type SiteFilter = 'all' | GameSource
 /** Which New Own Puzzle solving starts next. */
 export type NewOrder = 'newest' | 'random'
 
-export type OwnTactic = { theme: string; kind: 'allowed' | 'missed' }
+export type OwnTactic = TacticResponse
 
 /** The exact Game Review position an Own Puzzle was created from. */
 export type SourceGame = GameRef & { ply: number }
 
-export type OwnPuzzle = {
-  id: number
-  label: OwnLabel
-  phase: GamePhase
-  openingFamily: string
-  openingName: string | null
-  tactics: OwnTactic[]
-  sourceGame: SourceGame
-  gamePlayedAt: string
-}
+export type OwnPuzzle = Omit<PuzzleResponse, 'sourceGame'> & { sourceGame: SourceGame }
 
 export type OwnPage = { total: number; puzzles: OwnPuzzle[] }
 
-export type GroupCount = { key: string; puzzles: number }
+export type OwnGroups = GroupsResponse
 
-export type OwnGroups = {
-  total: number
-  openings: GroupCount[]
-  phases: GroupCount[]
-  tactics: GroupCount[]
-}
+export type GroupCount = OwnGroups['openings'][number]
 
-export type OwnOverview = {
-  newPuzzles: number
-  newBySource: Record<GameSource, number>
-  discarded: number
-  lists: ListCount[]
-  groups: OwnGroups
-}
+export type OwnOverview = OwnPuzzleTrainingOverviewResponse
 
 /** {@code positionFen} has the owner to move; {@code previousMove} led into it, or is null. */
-export type OwnAttempt = AttemptCore & {
-  puzzle: OwnPuzzle
-  previousMove: string | null
-}
+export type OwnAttempt = Omit<OwnPuzzleTrainingAttemptResponse, 'puzzle'> & { puzzle: OwnPuzzle }
 
-export type OwnCompletion = CompletionCore & { sourceGame: SourceGame }
+export type OwnCompletion = Omit<OwnPuzzleTrainingCompletionResponse, 'sourceGame'> & { sourceGame: SourceGame }
 
 export type OwnSessionAttempt = { attempt: OwnAttempt; position: number; total: number }
 
@@ -135,7 +123,6 @@ function capitalize(value: string) {
 }
 
 const base = '/api/training/own-puzzles'
-const LABELS = Object.keys(LABEL_TEXT) as OwnLabel[]
 const PHASES = Object.keys(PHASE_TEXT) as GamePhase[]
 const LISTS: TrainingList[] = [...ACTIVE_LISTS, 'mastered']
 const SITES: SiteFilter[] = ['all', 'lichess', 'chesscom']
@@ -158,20 +145,7 @@ export function isGroupKey(kind: GroupKind, key: string) {
 }
 
 export async function loadOverview(signal?: AbortSignal): Promise<OwnOverview> {
-  const value = await read(base, signal)
-  if (
-    !isRecord(value) || !isInteger(value.newPuzzles, 0, 100_000_000) ||
-    !isRecord(value.newBySource) || !isInteger(value.newBySource.lichess, 0, 100_000_000) ||
-    !isInteger(value.newBySource.chesscom, 0, 100_000_000) ||
-    !isInteger(value.discarded, 0, 100_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    newPuzzles: value.newPuzzles,
-    newBySource: { lichess: value.newBySource.lichess, chesscom: value.newBySource.chesscom },
-    discarded: value.discarded,
-    lists: parseLists(value.lists),
-    groups: parseGroups(value.groups),
-  }
+  return read<OwnOverview>(base, signal)
 }
 
 export async function loadNew(
@@ -180,26 +154,24 @@ export async function loadNew(
   signal?: AbortSignal,
 ): Promise<OwnPage> {
   if (!isSiteFilter(site)) throw new PuzzleRequestError('unavailable')
-  return parsePage(await read(`${base}/new?${pageQuery(offset)}&source=${site}`, signal))
+  return ownPage(await read<PageResponse>(`${base}/new?${pageQuery(offset)}&source=${site}`, signal))
 }
 
 export async function loadDiscarded(offset: number, signal?: AbortSignal): Promise<OwnPage> {
-  return parsePage(await read(`${base}/discarded?${pageQuery(offset)}`, signal))
+  return ownPage(await read<PageResponse>(`${base}/discarded?${pageQuery(offset)}`, signal))
 }
 
 export async function loadInList(list: TrainingList, offset: number, signal?: AbortSignal): Promise<OwnPage> {
   if (!LISTS.includes(list)) throw new PuzzleRequestError('unavailable')
-  return parsePage(await read(`${base}/lists/${list}?${pageQuery(offset)}`, signal))
+  return ownPage(await read<PageResponse>(`${base}/lists/${list}?${pageQuery(offset)}`, signal))
 }
 
 export async function loadOwnListCounts(signal?: AbortSignal): Promise<ListCount[]> {
-  const value = await read(`${base}/repetition`, signal)
-  if (!isRecord(value)) throw new PuzzleRequestError('unavailable')
-  return parseLists(value.lists)
+  return (await read<RepetitionResponse>(`${base}/repetition`, signal)).lists
 }
 
 export async function loadOwnMastered(signal?: AbortSignal): Promise<OwnGroups> {
-  return parseGroups(await read(`${base}/repetition/mastered`, signal))
+  return read<OwnGroups>(`${base}/repetition/mastered`, signal)
 }
 
 export async function discardOwnPuzzle(id: number): Promise<void> {
@@ -212,48 +184,46 @@ export async function restoreOwnPuzzle(id: number): Promise<void> {
 
 export async function startNextNew(site: SiteFilter, order: NewOrder): Promise<OwnAttempt> {
   if (!isSiteFilter(site) || !isNewOrder(order)) throw new PuzzleRequestError('unavailable')
-  return parseOwnAttempt(await (await send(`${base}/new/attempts?source=${site}&order=${order}`)).json())
+  return ownAttempt(await json<OwnPuzzleTrainingAttemptResponse>(
+    await send(`${base}/new/attempts?source=${site}&order=${order}`)))
 }
 
 export async function startOwnPuzzle(id: number): Promise<OwnAttempt> {
-  return parseOwnAttempt(await (await send(`${base}/${recordId(id)}/attempts`)).json())
+  return ownAttempt(await json<OwnPuzzleTrainingAttemptResponse>(await send(`${base}/${recordId(id)}/attempts`)))
 }
 
 export async function submitOwnMove(attemptId: number, move: string): Promise<MoveResult<OwnCompletion>> {
-  const response = await send(`${base}/attempts/${recordId(attemptId)}/moves`, { move })
-  return parseMoveResult(await response.json(), parseOwnCompletion)
+  const value = await json<PuzzleAttemptMoveResponse<OwnPuzzleTrainingCompletionResponse>>(
+    await send(`${base}/attempts/${recordId(attemptId)}/moves`, { move }))
+  return moveResult({ ...value, completion: value.completion === null ? null : ownCompletion(value.completion) })
 }
 
 export async function requestOwnHint(attemptId: number): Promise<string> {
-  return parseHint(await (await send(`${base}/attempts/${recordId(attemptId)}/hint`)).json())
+  return (await json<HintResponse>(await send(`${base}/attempts/${recordId(attemptId)}/hint`))).fromSquare
 }
 
 export async function revealOwnPuzzle(attemptId: number): Promise<RevealResult<OwnCompletion>> {
-  return parseReveal(
-    await (await send(`${base}/attempts/${recordId(attemptId)}/reveal`)).json(),
-    parseOwnCompletion,
-  )
+  const value = await json<RevealResponse<OwnPuzzleTrainingCompletionResponse>>(
+    await send(`${base}/attempts/${recordId(attemptId)}/reveal`))
+  return { remainingMoves: value.remainingMoves, completion: ownCompletion(value.completion) }
 }
 
 export async function startOwnListSession(list: ActiveList): Promise<PracticeSession> {
   if (!ACTIVE_LISTS.includes(list)) throw new PuzzleRequestError('unavailable')
-  return parseSession(await (await send(`${base}/repetition/${list}/sessions`)).json())
+  return json<PracticeSession>(await send(`${base}/repetition/${list}/sessions`))
 }
 
 export async function startOwnMasteredSession(kind: GroupKind, key: string): Promise<PracticeSession> {
   if (!GROUP_KINDS.includes(kind) || !isGroupKey(kind, key)) throw new PuzzleRequestError('unavailable')
-  const response = await send(`${base}/repetition/mastered/${kind}/${encodeURIComponent(key)}/sessions`)
-  return parseSession(await response.json())
+  return json<PracticeSession>(
+    await send(`${base}/repetition/mastered/${kind}/${encodeURIComponent(key)}/sessions`))
 }
 
 export async function nextOwnSessionPuzzle(sessionId: number): Promise<OwnSessionAttempt> {
   if (!isInteger(sessionId, 1, Number.MAX_SAFE_INTEGER)) throw new PuzzleRequestError('unavailable')
-  const value: unknown = await (await send(`${base}/sessions/${sessionId}/attempts`)).json()
-  if (
-    !isRecord(value) || !isInteger(value.total, 1, 100_000_000) ||
-    !isInteger(value.position, 1, value.total)
-  ) throw new PuzzleRequestError('unavailable')
-  return { attempt: parseOwnAttempt(value.attempt), position: value.position, total: value.total }
+  const value = await json<SessionAttemptResponse<OwnPuzzleTrainingAttemptResponse>>(
+    await send(`${base}/sessions/${sessionId}/attempts`))
+  return { attempt: ownAttempt(value.attempt), position: value.position, total: value.total }
 }
 
 function pageQuery(offset: number) {
@@ -267,95 +237,31 @@ function recordId(id: number) {
   return id
 }
 
-function parseLists(value: unknown): ListCount[] {
-  if (
-    !Array.isArray(value) || value.length !== LISTS.length ||
-    !value.every((entry: unknown, index): entry is ListCount =>
-      isRecord(entry) && entry.list === LISTS[index] && isInteger(entry.puzzles, 0, 100_000_000))
-  ) throw new PuzzleRequestError('unavailable')
-  return value.map((entry) => ({ list: entry.list, puzzles: entry.puzzles }))
+/** The body of a successful response, typed by the backend's record. */
+async function json<T>(response: Response): Promise<T> {
+  return await response.json() as T
 }
 
-function parseGroups(value: unknown): OwnGroups {
-  if (!isRecord(value) || !isInteger(value.total, 0, 100_000_000)) throw new PuzzleRequestError('unavailable')
-  return {
-    total: value.total,
-    openings: parseGroupCounts(value.openings, 'opening'),
-    phases: parseGroupCounts(value.phases, 'phase'),
-    tactics: parseGroupCounts(value.tactics, 'tactic'),
-  }
+function ownPage(value: PageResponse): OwnPage {
+  return { total: value.total, puzzles: value.puzzles.map(ownPuzzle) }
 }
 
-function parseGroupCounts(value: unknown, kind: GroupKind): GroupCount[] {
-  if (!Array.isArray(value) || value.length > 5_000) throw new PuzzleRequestError('unavailable')
-  return value.map((entry) => {
-    if (
-      !isRecord(entry) || typeof entry.key !== 'string' || !isGroupKey(kind, entry.key) ||
-      !isInteger(entry.puzzles, 1, 100_000_000)
-    ) throw new PuzzleRequestError('unavailable')
-    return { key: entry.key, puzzles: entry.puzzles }
-  })
+function ownPuzzle(value: PuzzleResponse): OwnPuzzle {
+  return { ...value, sourceGame: sourceGame(value.sourceGame) }
 }
 
-function parsePage(value: unknown): OwnPage {
-  if (
-    !isRecord(value) || !isInteger(value.total, 0, 100_000_000) ||
-    !Array.isArray(value.puzzles) || value.puzzles.length > 50
-  ) throw new PuzzleRequestError('unavailable')
-  return { total: value.total, puzzles: value.puzzles.map(parseOwnPuzzle) }
+function ownAttempt(value: OwnPuzzleTrainingAttemptResponse): OwnAttempt {
+  return { ...value, puzzle: ownPuzzle(value.puzzle) }
 }
 
-function parseOwnPuzzle(value: unknown): OwnPuzzle {
-  if (
-    !isRecord(value) || !isInteger(value.id, 1, Number.MAX_SAFE_INTEGER) ||
-    !LABELS.includes(value.label as OwnLabel) || !PHASES.includes(value.phase as GamePhase) ||
-    typeof value.openingFamily !== 'string' || !isOpeningFamily(value.openingFamily) ||
-    !(value.openingName === null || value.openingName === undefined || isText(value.openingName, 240)) ||
-    !Array.isArray(value.tactics) || value.tactics.length > 20 ||
-    !isText(value.gamePlayedAt, 40) || Number.isNaN(Date.parse(value.gamePlayedAt))
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    id: value.id,
-    label: value.label as OwnLabel,
-    phase: value.phase as GamePhase,
-    openingFamily: value.openingFamily,
-    openingName: typeof value.openingName === 'string' ? value.openingName : null,
-    tactics: value.tactics.map(parseTactic),
-    sourceGame: parseSourceGame(value.sourceGame),
-    gamePlayedAt: value.gamePlayedAt,
-  }
+function ownCompletion(value: OwnPuzzleTrainingCompletionResponse): OwnCompletion {
+  return { ...value, sourceGame: sourceGame(value.sourceGame) }
 }
 
-function parseTactic(value: unknown): OwnTactic {
-  if (
-    !isRecord(value) || typeof value.theme !== 'string' || !/^[a-z_]{1,40}$/.test(value.theme) ||
-    (value.kind !== 'allowed' && value.kind !== 'missed')
-  ) throw new PuzzleRequestError('unavailable')
-  return { theme: value.theme, kind: value.kind }
-}
-
-function parseSourceGame(value: unknown): SourceGame {
-  if (!isRecord(value) || !isGameRef(value.source, value.gameId) || !isInteger(value.ply, 1, 1200)) {
-    throw new PuzzleRequestError('unavailable')
-  }
-  return { source: value.source as GameSource, id: value.gameId as string, ply: value.ply }
-}
-
-function parseOwnAttempt(value: unknown): OwnAttempt {
-  const core = parseAttemptCore(value)
-  if (
-    !isRecord(value) ||
-    !(value.previousMove === null || value.previousMove === undefined || isUci(value.previousMove))
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    ...core,
-    puzzle: parseOwnPuzzle(value.puzzle),
-    previousMove: typeof value.previousMove === 'string' ? value.previousMove : null,
-  }
-}
-
-function parseOwnCompletion(value: unknown): OwnCompletion {
-  return { ...parseCompletionCore(value), sourceGame: parseSourceGame(isRecord(value) ? value.sourceGame : null) }
+/** The page links to the source game, so its reference is checked before it becomes a path. */
+function sourceGame(value: SourceGameResponse): SourceGame {
+  if (!isGameRef(value.source, value.gameId)) throw new PuzzleRequestError('unavailable')
+  return { source: value.source, id: value.gameId, ply: value.ply }
 }
 
 /** As the server validates opening group keys: trimmed, 1 to 160 characters, no controls. */

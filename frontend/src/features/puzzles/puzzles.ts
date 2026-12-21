@@ -43,18 +43,6 @@ export type CategoryKind = CategoryKindResponse
 /** {@code puzzles} is the category's Puzzles, as counted after the latest import. */
 export type PuzzleCategory = CategoryResponse
 
-/**
- * What every Puzzle attempt carries, library Puzzle or Own Puzzle: one attempt contract, with each
- * kind adding its own Puzzle details (platform upgrade Part 5.3).
- */
-export type AttemptCore = {
-  attemptId: number
-  positionFen: string
-  ownerMoves: number
-  fastSolveLimitMillis: number
-  currentList: TrainingList | null
-}
-
 export type PuzzleAttempt = PuzzleAttemptAttemptResponse
 
 export type ListCount = ListCountResponse
@@ -66,18 +54,6 @@ export type PracticeSession = PuzzleAttemptSessionResponse
 
 /** {@code position} is the one-based place of the puzzle in the session's shuffled order. */
 export type SessionAttempt = SessionAttemptResponse<PuzzleAttempt>
-
-/** What every completed attempt reports, as {@link AttemptCore} is for the attempt. */
-export type CompletionCore = {
-  previousList: TrainingList | null
-  list: TrainingList
-  successes: number
-  strikes: number
-  wrongMoves: number
-  hintUsed: boolean
-  elapsedMillis: number
-  fastSolveLimitMillis: number
-}
 
 export type PuzzleCompletion = PuzzleAttemptCompletionResponse
 
@@ -131,7 +107,6 @@ export function seconds(milliseconds: number) {
 export const ACTIVE_LISTS: ActiveList[] = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring']
 
 const base = '/api/training/puzzles'
-const LISTS = Object.keys(LIST_LABELS) as TrainingList[]
 const KINDS: CategoryKind[] = ['theme', 'opening-family', 'opening-variation']
 
 export async function loadCategories(signal?: AbortSignal): Promise<PuzzleCategory[]> {
@@ -260,8 +235,11 @@ export async function submitPuzzleMove(attemptId: number, move: string): Promise
     await send(`${base}/attempts/${attemptId}/moves`, { move })))
 }
 
-/** A move's response as the player reads it: a reply after a correct move, a completion once solved. */
-function moveResult<C>(value: PuzzleAttemptMoveResponse<C>): MoveResult<C> {
+/**
+ * A move's response as the player reads it: a reply after a correct move, a completion once solved.
+ * Shared with the Own Puzzles client, whose completion has its own shape.
+ */
+export function moveResult<C>(value: PuzzleAttemptMoveResponse<C>): MoveResult<C> {
   if (value.outcome === 'correct' && value.opponentReply !== null) {
     return { outcome: 'correct', opponentReply: value.opponentReply, wrongMoves: value.wrongMoves }
   }
@@ -272,50 +250,12 @@ function moveResult<C>(value: PuzzleAttemptMoveResponse<C>): MoveResult<C> {
   throw new PuzzleRequestError('unavailable')
 }
 
-/** Shared with the Own Puzzles client, whose completion has its own shape. */
-export function parseMoveResult<C>(value: unknown, completion: (value: unknown) => C): MoveResult<C> {
-  if (
-    !isRecord(value) ||
-    (value.outcome !== 'correct' && value.outcome !== 'solved' && value.outcome !== 'wrong') ||
-    !(value.opponentReply === null || value.opponentReply === undefined || isUci(value.opponentReply)) ||
-    !isInteger(value.wrongMoves, 0, 10_000)
-  ) throw new PuzzleRequestError('unavailable')
-  const hasCompletion = value.completion !== null && value.completion !== undefined
-  if (value.outcome === 'correct') {
-    if (typeof value.opponentReply !== 'string' || hasCompletion) throw new PuzzleRequestError('unavailable')
-    return { outcome: 'correct', opponentReply: value.opponentReply, wrongMoves: value.wrongMoves }
-  }
-  if (typeof value.opponentReply === 'string') throw new PuzzleRequestError('unavailable')
-  if (value.outcome === 'solved') {
-    if (!hasCompletion) throw new PuzzleRequestError('unavailable')
-    return { outcome: 'solved', completion: completion(value.completion), wrongMoves: value.wrongMoves }
-  }
-  if (hasCompletion) throw new PuzzleRequestError('unavailable')
-  return { outcome: 'wrong', wrongMoves: value.wrongMoves }
-}
-
 export async function requestPuzzleHint(attemptId: number): Promise<string> {
   return (await json<HintResponse>(await send(`${base}/attempts/${attemptId}/hint`))).fromSquare
 }
 
-/** Shared with the Own Puzzles client. */
-export function parseHint(value: unknown): string {
-  if (!isRecord(value) || !isSquare(value.fromSquare)) throw new PuzzleRequestError('unavailable')
-  return value.fromSquare
-}
-
 export async function revealPuzzle(attemptId: number): Promise<PuzzleRevealResult> {
   return json<RevealResponse<PuzzleCompletion>>(await send(`${base}/attempts/${attemptId}/reveal`))
-}
-
-/** Shared with the Own Puzzles client, whose completion has its own shape. */
-export function parseReveal<C>(value: unknown, completion: (value: unknown) => C): RevealResult<C> {
-  if (
-    !isRecord(value) || !Array.isArray(value.remainingMoves) ||
-    value.remainingMoves.length < 1 || value.remainingMoves.length > 200 ||
-    !value.remainingMoves.every(isUci)
-  ) throw new PuzzleRequestError('unavailable')
-  return { remainingMoves: value.remainingMoves, completion: completion(value.completion) }
 }
 
 /** A same-origin JSON read; shared with the Own Puzzles client. */
@@ -369,76 +309,8 @@ async function requireResponse(response: Response) {
   throw new PuzzleRequestError('unavailable')
 }
 
-/** Shared with the Own Puzzles client. */
-export function parseSession(value: unknown): PracticeSession {
-  if (
-    !isRecord(value) || !isInteger(value.sessionId, 1, Number.MAX_SAFE_INTEGER) ||
-    !isList(value.list) || !isInteger(value.total, 1, 100_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  return { sessionId: value.sessionId, list: value.list, total: value.total }
-}
-
-/** Checks the fields every Puzzle attempt shares; shared with the Own Puzzles client. */
-export function parseAttemptCore(value: unknown): AttemptCore {
-  if (
-    !isRecord(value) || !isInteger(value.attemptId, 1, Number.MAX_SAFE_INTEGER) ||
-    !isText(value.positionFen, 120) || !isInteger(value.ownerMoves, 1, 100) ||
-    !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000) ||
-    !(value.currentList === null || value.currentList === undefined || isList(value.currentList))
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    attemptId: value.attemptId,
-    positionFen: value.positionFen,
-    ownerMoves: value.ownerMoves,
-    fastSolveLimitMillis: value.fastSolveLimitMillis,
-    currentList: isList(value.currentList) ? value.currentList : null,
-  }
-}
-
-/** Checks the fields every completed attempt shares; shared with the Own Puzzles client. */
-export function parseCompletionCore(value: unknown): CompletionCore {
-  if (
-    !isRecord(value) ||
-    !(value.previousList === null || value.previousList === undefined || isList(value.previousList)) ||
-    !isList(value.list) || !isInteger(value.successes, 0, 9) || !isInteger(value.strikes, 0, 1) ||
-    !isInteger(value.wrongMoves, 0, 10_000) || typeof value.hintUsed !== 'boolean' ||
-    !isInteger(value.elapsedMillis, 0, Number.MAX_SAFE_INTEGER) ||
-    !isInteger(value.fastSolveLimitMillis, 6_000, 1_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    previousList: isList(value.previousList) ? value.previousList : null,
-    list: value.list,
-    successes: value.successes,
-    strikes: value.strikes,
-    wrongMoves: value.wrongMoves,
-    hintUsed: value.hintUsed,
-    elapsedMillis: value.elapsedMillis,
-    fastSolveLimitMillis: value.fastSolveLimitMillis,
-  }
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-export function isText(value: unknown, maximum: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= maximum
-}
-
 function isCategoryKey(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(value)
-}
-
-export function isList(value: unknown): value is TrainingList {
-  return typeof value === 'string' && LISTS.includes(value as TrainingList)
-}
-
-export function isUci(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(value)
-}
-
-export function isSquare(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-h][1-8]$/.test(value)
 }
 
 export function isInteger(value: unknown, minimum: number, maximum: number): value is number {

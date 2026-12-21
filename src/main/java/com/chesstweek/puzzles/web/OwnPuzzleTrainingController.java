@@ -26,12 +26,14 @@ import com.chesstweek.puzzles.api.OwnPuzzleTraining;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.HintResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.ListCountResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveOutcome;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveRequest;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RepetitionResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RevealResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionAttemptResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.TrainingList;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -156,7 +158,7 @@ public final class OwnPuzzleTrainingController {
             var result = training.move(account, attemptId, body.move());
             return switch (result.outcome()) {
                 case CORRECT, SOLVED, WRONG -> TrainingRequests.ok(new MoveResponse<>(
-                        lower(result.outcome()),
+                        MoveOutcome.of(result.outcome()),
                         result.opponentReply(),
                         result.wrongMoves(),
                         completion(result.completion())));
@@ -332,7 +334,7 @@ public final class OwnPuzzleTrainingController {
 
     private static ResponseEntity<?> session(Optional<PuzzleTraining.Session> session) {
         return session.<ResponseEntity<?>>map(value -> TrainingRequests.created(
-                        new SessionResponse(value.sessionId(), lower(value.list()), value.total())))
+                        new SessionResponse(value.sessionId(), TrainingList.of(value.list()), value.total())))
                 .orElseGet(() -> TrainingRequests.error(
                         HttpStatus.NOT_FOUND, TrainingErrorCodes.NO_PUZZLE_AVAILABLE));
     }
@@ -384,7 +386,7 @@ public final class OwnPuzzleTrainingController {
 
     private static List<ListCountResponse> lists(List<PuzzleTraining.ListCount> counts) {
         return counts.stream()
-                .map(count -> new ListCountResponse(lower(count.list()), count.puzzles()))
+                .map(count -> new ListCountResponse(TrainingList.of(count.list()), count.puzzles()))
                 .toList();
     }
 

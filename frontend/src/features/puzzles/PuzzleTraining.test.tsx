@@ -465,18 +465,6 @@ describe('PuzzleTraining', () => {
     expect(await screen.findByText('Practice only: stays Mastered.')).toBeInTheDocument()
     expect(screen.queryByText(/Progress in/)).not.toBeInTheDocument()
   })
-
-  it('rejects a response that would reveal an unexpected shape', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
-      const url = requestUrl(input)
-      if (url.endsWith('/categories')) return response({ categories: categories() })
-      if (url.endsWith('/random/attempts')) return response({ ...attempt(), solutionMoves: ['b2g7'], rating: 99_999 }, 201)
-      throw new Error(`Unexpected request: ${url}`)
-    })))
-    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('A puzzle could not be started')
-    expect(screen.queryByRole('heading', { name: 'White to move' })).not.toBeInTheDocument()
-  })
 })
 
 function play(from: string, to: string) {

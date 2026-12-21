@@ -3,7 +3,9 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
@@ -71,9 +73,9 @@ public final class VariationPuzzlesController {
                 opening.flatMap(found -> puzzles.packages(account, found.name()))
                         .map(found -> new PackagesResponse(
                                 opening.get().name(),
-                                new SourceResponse(found.source().kind().key(), found.source().key(), found.source().name()),
+                                new SourceResponse(SourceKind.of(found.source().kind()), found.source().key(), found.source().name()),
                                 found.packages().stream().map(entry -> new PackageResponse(
-                                        entry.phase().key(), VariationPuzzles.LOW_RATING, VariationPuzzles.HIGH_RATING,
+                                        VariationPhase.of(entry.phase()), VariationPuzzles.LOW_RATING, VariationPuzzles.HIGH_RATING,
                                         entry.puzzles(),
                                         entry.progress() == null ? null
                                                 : new ProgressResponse(entry.progress().presented(), entry.progress().lastRating())))
@@ -139,18 +141,50 @@ public final class VariationPuzzlesController {
                 .map(found -> new VariationPuzzles.Source(found, key, null));
     }
 
-    public record SourceResponse(String kind, String key, String name) {}
+    public record SourceResponse(SourceKind kind, String key, String name) {}
 
     public record ProgressResponse(int presented, int lastRating) {}
 
     /** {@code low} is inclusive and {@code high} exclusive; {@code progress} is null until started. */
-    public record PackageResponse(String phase, int low, int high, int puzzles, ProgressResponse progress) {}
+    public record PackageResponse(
+            VariationPhase phase, int low, int high, int puzzles, @Nullable ProgressResponse progress) {}
 
     /**
      * {@code opening} is the deepest named opening of the line; {@code source} is the opening
      * category the packages come from, or null when the library has none for it.
      */
-    public record PackagesResponse(String opening, SourceResponse source, List<PackageResponse> packages) {}
+    public record PackagesResponse(
+            @Nullable String opening, @Nullable SourceResponse source, List<PackageResponse> packages) {}
 
     public record NextResponse(PuzzleAttemptResponses.AttemptResponse attempt, ProgressResponse progress) {}
+
+    /** Whose puzzles a package holds, written in its URL form. */
+    public enum SourceKind {
+        FAMILY,
+        VARIATION;
+
+        static SourceKind of(VariationPuzzles.Kind kind) {
+            return valueOf(kind.name());
+        }
+
+        @JsonValue
+        String json() {
+            return VariationPuzzles.Kind.valueOf(name()).key();
+        }
+    }
+
+    /** A package's phase of the game, written in its URL form. */
+    public enum VariationPhase {
+        OPENING,
+        MIDDLEGAME;
+
+        static VariationPhase of(VariationPuzzles.Phase phase) {
+            return valueOf(phase.name());
+        }
+
+        @JsonValue
+        String json() {
+            return VariationPuzzles.Phase.valueOf(name()).key();
+        }
+    }
 }

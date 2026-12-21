@@ -281,24 +281,6 @@ describe('Pattern ladders', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
-
-  it('rejects an unexpected ladder response shape', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
-      const url = requestUrl(input)
-      if (url.endsWith('/categories')) return response({ categories: [] })
-      const broken = ladder(false)
-      broken.packages = broken.packages.slice(1)
-      return response(broken)
-    })))
-    renderWithRouter(
-      <PuzzleTraining
-        connectionState="connected"
-        route={{ kind: 'ladder', pattern: 'operaMate' }}
-        onSessionFailure={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText(/This ladder could not be loaded/)).toBeInTheDocument()
-  })
 })
 
 function response(body: unknown, status = 200) {

@@ -1,12 +1,13 @@
 package com.chesstweek.puzzles.web;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -25,12 +26,14 @@ import com.chesstweek.puzzles.api.PuzzleLibrary;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.HintResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.ListCountResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveOutcome;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveRequest;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.MoveResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RepetitionResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.RevealResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionAttemptResponse;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.SessionResponse;
+import com.chesstweek.puzzles.web.PuzzleAttemptResponses.TrainingList;
 import com.chesstweek.web.ApiError;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
@@ -79,7 +82,7 @@ public final class PuzzleTrainingController {
                     String sealedSession) {
         return read(sealedSession, account -> ok(new RepetitionResponse(
                 training.listCounts(account).stream()
-                        .map(count -> new ListCountResponse(lower(count.list()), count.puzzles()))
+                        .map(count -> new ListCountResponse(TrainingList.of(count.list()), count.puzzles()))
                         .toList())));
     }
 
@@ -176,7 +179,7 @@ public final class PuzzleTrainingController {
             var result = training.move(account, attemptId, body.move());
             return switch (result.outcome()) {
                 case CORRECT, SOLVED, WRONG -> ok(new MoveResponse<>(
-                        lower(result.outcome()),
+                        MoveOutcome.of(result.outcome()),
                         result.opponentReply(),
                         result.wrongMoves(),
                         PuzzleAttemptResponses.completion(result.completion())));
@@ -245,13 +248,13 @@ public final class PuzzleTrainingController {
         return session.<ResponseEntity<?>>map(value -> ResponseEntity.status(HttpStatus.CREATED)
                         .cacheControl(CacheControl.noStore())
                         .body(new SessionResponse(
-                                value.sessionId(), lower(value.list()), value.total())))
+                                value.sessionId(), TrainingList.of(value.list()), value.total())))
                 .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.NO_PUZZLE_AVAILABLE));
     }
 
     private static CategoryResponse category(PuzzleLibrary.CategoryEntry entry) {
         return new CategoryResponse(
-                kind(entry.category().kind()),
+                CategoryKind.of(entry.category().kind()),
                 entry.category().key(),
                 entry.displayName(),
                 entry.groupName(),
@@ -288,10 +291,6 @@ public final class PuzzleTrainingController {
         };
     }
 
-    private static String lower(Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
-    }
-
     private static <T> ResponseEntity<T> ok(T body) {
         return TrainingRequests.ok(body);
     }
@@ -301,10 +300,26 @@ public final class PuzzleTrainingController {
     }
 
     public record CategoryResponse(
-            String kind, String key, String name, String group, String parentKey, int puzzles) {}
+            CategoryKind kind, String key, String name, String group, @Nullable String parentKey, int puzzles) {}
 
     public record CategoriesResponse(List<CategoryResponse> categories) {}
 
     /** {@code categories[].puzzles} is the account's Mastered count in that category. */
     public record MasteredResponse(int total, List<CategoryResponse> categories) {}
+
+    /** A category's kind, written in its URL form. */
+    public enum CategoryKind {
+        THEME,
+        OPENING_FAMILY,
+        OPENING_VARIATION;
+
+        static CategoryKind of(PuzzleLibrary.CategoryKind kind) {
+            return valueOf(kind.name());
+        }
+
+        @JsonValue
+        String json() {
+            return kind(PuzzleLibrary.CategoryKind.valueOf(name()));
+        }
+    }
 }

@@ -1,27 +1,47 @@
+import type {
+  CategoriesResponse,
+  CategoryKind as CategoryKindResponse,
+  CategoryResponse,
+  FastAttemptResponse,
+  FastLadderResponse,
+  HintResponse,
+  LadderResponse,
+  ListCountResponse,
+  MasteredResponse,
+  PackagesResponse,
+  PatternLadderNextResponse,
+  PatternLadderPackageResponse,
+  PatternLadderProgressResponse,
+  PatternResponse,
+  PatternsResponse,
+  PuzzleAttemptAttemptResponse,
+  PuzzleAttemptCompletionResponse,
+  PuzzleAttemptMoveResponse,
+  PuzzleAttemptSessionResponse,
+  RatingPackage,
+  RepetitionResponse,
+  RevealResponse,
+  SessionAttemptResponse,
+  SourceResponse,
+  StepResponse,
+  TrainingList as TrainingListResponse,
+  VariationPhase as VariationPhaseResponse,
+  VariationPuzzlesNextResponse,
+  VariationPuzzlesPackageResponse,
+} from '../../shared/api/apiTypes'
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
-export type TrainingList =
-  | 'hard_to_solve'
-  | 'wrong_moves'
-  | 'worth_repeating'
-  | 'retiring'
-  | 'mastered'
+// The response shapes are generated from the backend's records (spec 5.4).
+export type TrainingList = TrainingListResponse
 
 /** The lists a repetition Practice Session covers; Mastered is practiced by category. */
 export type ActiveList = Exclude<TrainingList, 'mastered'>
 
-export type CategoryKind = 'theme' | 'opening-family' | 'opening-variation'
+export type CategoryKind = CategoryKindResponse
 
-export type PuzzleCategory = {
-  kind: CategoryKind
-  key: string
-  name: string
-  group: string
-  parentKey: string | null
-  /** Puzzles in the category, as counted after the latest import. */
-  puzzles: number
-}
+/** {@code puzzles} is the category's Puzzles, as counted after the latest import. */
+export type PuzzleCategory = CategoryResponse
 
 /**
  * What every Puzzle attempt carries, library Puzzle or Own Puzzle: one attempt contract, with each
@@ -35,22 +55,17 @@ export type AttemptCore = {
   currentList: TrainingList | null
 }
 
-export type PuzzleAttempt = AttemptCore & {
-  puzzleId: number
-  externalId: string
-  setupMove: string
-  rating: number
-}
+export type PuzzleAttempt = PuzzleAttemptAttemptResponse
 
-export type ListCount = { list: TrainingList; puzzles: number }
+export type ListCount = ListCountResponse
 
 /** {@code categories[].puzzles} is the owner's Mastered count in that category. */
-export type MasteredSummary = { total: number; categories: PuzzleCategory[] }
+export type MasteredSummary = MasteredResponse
 
-export type PracticeSession = { sessionId: number; list: TrainingList; total: number }
+export type PracticeSession = PuzzleAttemptSessionResponse
 
 /** {@code position} is the one-based place of the puzzle in the session's shuffled order. */
-export type SessionAttempt = { attempt: PuzzleAttempt; position: number; total: number }
+export type SessionAttempt = SessionAttemptResponse<PuzzleAttempt>
 
 /** What every completed attempt reports, as {@link AttemptCore} is for the attempt. */
 export type CompletionCore = {
@@ -64,10 +79,7 @@ export type CompletionCore = {
   fastSolveLimitMillis: number
 }
 
-export type PuzzleCompletion = CompletionCore & {
-  gameUrl: string
-  themes: string[]
-}
+export type PuzzleCompletion = PuzzleAttemptCompletionResponse
 
 /** The result of one move; {@code C} is the completion shape of the kind of Puzzle. */
 export type MoveResult<C> =
@@ -123,71 +135,44 @@ const LISTS = Object.keys(LIST_LABELS) as TrainingList[]
 const KINDS: CategoryKind[] = ['theme', 'opening-family', 'opening-variation']
 
 export async function loadCategories(signal?: AbortSignal): Promise<PuzzleCategory[]> {
-  const response = await fetch(`${base}/categories`, {
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-    signal,
-  })
-  await requireResponse(response)
-  const value: unknown = await response.json()
-  if (!isRecord(value) || !Array.isArray(value.categories) || value.categories.length > 25_000) {
-    throw new PuzzleRequestError('unavailable')
-  }
-  return value.categories.map(parseCategory)
+  return (await read<CategoriesResponse>(`${base}/categories`, signal)).categories
 }
 
 export async function loadListCounts(signal?: AbortSignal): Promise<ListCount[]> {
-  const value = await read(`${base}/repetition`, signal)
-  if (
-    !isRecord(value) || !Array.isArray(value.lists) || value.lists.length !== LISTS.length ||
-    !value.lists.every((entry: unknown, index): entry is ListCount =>
-      isRecord(entry) && entry.list === LISTS[index] && isInteger(entry.puzzles, 0, 100_000_000))
-  ) throw new PuzzleRequestError('unavailable')
-  return value.lists.map((entry) => ({ list: entry.list, puzzles: entry.puzzles }))
+  return (await read<RepetitionResponse>(`${base}/repetition`, signal)).lists
 }
 
 export async function loadMastered(signal?: AbortSignal): Promise<MasteredSummary> {
-  const value = await read(`${base}/repetition/mastered`, signal)
-  if (
-    !isRecord(value) || !isInteger(value.total, 0, 100_000_000) ||
-    !Array.isArray(value.categories) || value.categories.length > 25_000
-  ) throw new PuzzleRequestError('unavailable')
-  return { total: value.total, categories: value.categories.map(parseCategory) }
+  return read<MasteredResponse>(`${base}/repetition/mastered`, signal)
 }
 
 export async function startListSession(list: ActiveList): Promise<PracticeSession> {
   if (!ACTIVE_LISTS.includes(list)) throw new PuzzleRequestError('unavailable')
-  return parseSession(await (await send(`${base}/repetition/${list}/sessions`)).json())
+  return json<PracticeSession>(await send(`${base}/repetition/${list}/sessions`))
 }
 
 export async function startMasteredSession(kind: CategoryKind, key: string): Promise<PracticeSession> {
   if (!KINDS.includes(kind) || !isCategoryKey(key)) throw new PuzzleRequestError('unavailable')
-  const response = await send(`${base}/repetition/mastered/${kind}/${encodeURIComponent(key)}/sessions`)
-  return parseSession(await response.json())
+  return json<PracticeSession>(
+    await send(`${base}/repetition/mastered/${kind}/${encodeURIComponent(key)}/sessions`))
 }
 
 export async function nextSessionPuzzle(sessionId: number): Promise<SessionAttempt> {
   if (!isInteger(sessionId, 1, Number.MAX_SAFE_INTEGER)) throw new PuzzleRequestError('unavailable')
-  const value: unknown = await (await send(`${base}/sessions/${sessionId}/attempts`)).json()
-  if (
-    !isRecord(value) || !isInteger(value.total, 1, 100_000_000) ||
-    !isInteger(value.position, 1, value.total)
-  ) throw new PuzzleRequestError('unavailable')
-  return { attempt: parseAttempt(value.attempt), position: value.position, total: value.total }
+  return json<SessionAttempt>(await send(`${base}/sessions/${sessionId}/attempts`))
 }
 
 export async function startRandomPuzzle(): Promise<PuzzleAttempt> {
-  return parseAttempt(await (await send(`${base}/random/attempts`)).json())
+  return json<PuzzleAttempt>(await send(`${base}/random/attempts`))
 }
 
 export async function startCategoryPuzzle(kind: CategoryKind, key: string): Promise<PuzzleAttempt> {
   if (!KINDS.includes(kind) || !isCategoryKey(key)) throw new PuzzleRequestError('unavailable')
-  const response = await send(`${base}/categories/${kind}/${encodeURIComponent(key)}/attempts`)
-  return parseAttempt(await response.json())
+  return json<PuzzleAttempt>(await send(`${base}/categories/${kind}/${encodeURIComponent(key)}/attempts`))
 }
 
 /** A fixed rating package of a pattern ladder; `high` is exclusive. */
-export type RatingPackageKey = 'up-to-1000' | '1000-1400' | '1400-1800' | '1800-2200' | '2200-2600' | '2600-plus'
+export type RatingPackageKey = RatingPackage
 
 export const RATING_PACKAGES: { key: RatingPackageKey; label: string }[] = [
   { key: 'up-to-1000', label: 'Below 1000' },
@@ -198,50 +183,30 @@ export const RATING_PACKAGES: { key: RatingPackageKey; label: string }[] = [
   { key: '2600-plus', label: '2600 and above' },
 ]
 
-export type LadderPattern = { key: string; name: string; group: string; puzzles: number }
+export type LadderPattern = PatternResponse
 
 /** How many puzzles were presented since the package was started or restarted, and the last rating. */
-export type LadderProgress = { presented: number; lastRating: number }
+export type LadderProgress = PatternLadderProgressResponse
 
-export type LadderPackage = {
-  key: RatingPackageKey
-  low: number
-  high: number
-  puzzles: number
-  progress: LadderProgress | null
-}
+export type LadderPackage = PatternLadderPackageResponse
 
-export type Ladder = { pattern: LadderPattern; packages: LadderPackage[] }
+export type Ladder = LadderResponse
 
-export type LadderStep = { attempt: PuzzleAttempt; progress: LadderProgress }
+export type LadderStep = PatternLadderNextResponse | VariationPuzzlesNextResponse
 
 export async function loadLadderPatterns(signal?: AbortSignal): Promise<LadderPattern[]> {
-  const value = await read(`${base}/ladders`, signal)
-  if (!isRecord(value) || !Array.isArray(value.patterns) || value.patterns.length > 500) {
-    throw new PuzzleRequestError('unavailable')
-  }
-  return value.patterns.map((entry) => parseLadderPattern(entry))
+  return (await read<PatternsResponse>(`${base}/ladders`, signal)).patterns
 }
 
 export async function loadLadder(pattern: string, signal?: AbortSignal): Promise<Ladder> {
   if (!isCategoryKey(pattern)) throw new PuzzleRequestError('unavailable')
-  const value = await read(`${base}/ladders/${encodeURIComponent(pattern)}`, signal)
-  if (
-    !isRecord(value) || !Array.isArray(value.packages) ||
-    value.packages.length !== RATING_PACKAGES.length
-  ) throw new PuzzleRequestError('unavailable')
-  const packages = value.packages.map((entry, index) => parseLadderPackage(entry, RATING_PACKAGES[index].key))
-  return { pattern: parseLadderPattern(value.pattern, true), packages }
+  return read<LadderResponse>(`${base}/ladders/${encodeURIComponent(pattern)}`, signal)
 }
 
 export async function nextLadderPuzzle(pattern: string, ratingPackage: RatingPackageKey): Promise<LadderStep> {
   if (!isCategoryKey(pattern) || !isPackageKey(ratingPackage)) throw new PuzzleRequestError('unavailable')
-  const response = await send(`${base}/ladders/${encodeURIComponent(pattern)}/${ratingPackage}/attempts`)
-  const value: unknown = await response.json()
-  if (!isRecord(value)) throw new PuzzleRequestError('unavailable')
-  const progress = parseProgress(value.progress)
-  if (progress === null) throw new PuzzleRequestError('unavailable')
-  return { attempt: parseAttempt(value.attempt), progress }
+  return json<PatternLadderNextResponse>(
+    await send(`${base}/ladders/${encodeURIComponent(pattern)}/${ratingPackage}/attempts`))
 }
 
 export async function restartLadder(pattern: string, ratingPackage: RatingPackageKey): Promise<void> {
@@ -257,7 +222,7 @@ export async function jumpInLadder(pattern: string, ratingPackage: RatingPackage
   await send(`${base}/ladders/${encodeURIComponent(pattern)}/${ratingPackage}/jump`, { position })
 }
 
-export type FastLadder = { fastLadderId: number; total: number }
+export type FastLadder = FastLadderResponse
 
 /** A rating step names its range (`ratingHigh` exclusive); a combination step names the other pattern. */
 export type FastStep =
@@ -268,75 +233,43 @@ export type FastLadderStep = { attempt: PuzzleAttempt; position: number; total: 
 
 export async function startFastLadder(pattern: string): Promise<FastLadder> {
   if (!isCategoryKey(pattern)) throw new PuzzleRequestError('unavailable')
-  const value: unknown = await (await send(`${base}/ladders/${encodeURIComponent(pattern)}/fast`)).json()
-  if (
-    !isRecord(value) || !isInteger(value.fastLadderId, 1, Number.MAX_SAFE_INTEGER) ||
-    !isInteger(value.total, 1, 200)
-  ) throw new PuzzleRequestError('unavailable')
-  return { fastLadderId: value.fastLadderId, total: value.total }
+  return json<FastLadder>(await send(`${base}/ladders/${encodeURIComponent(pattern)}/fast`))
 }
 
 export async function nextFastLadderPuzzle(fastLadderId: number): Promise<FastLadderStep> {
   if (!isInteger(fastLadderId, 1, Number.MAX_SAFE_INTEGER)) throw new PuzzleRequestError('unavailable')
-  const value: unknown = await (await send(`${base}/ladders/fast/${fastLadderId}/attempts`)).json()
-  if (
-    !isRecord(value) || !isInteger(value.total, 1, 200) || !isInteger(value.position, 1, value.total) ||
-    !isRecord(value.step)
-  ) throw new PuzzleRequestError('unavailable')
-  return { attempt: parseAttempt(value.attempt), position: value.position, total: value.total, step: parseFastStep(value.step) }
+  const value = await json<FastAttemptResponse>(await send(`${base}/ladders/fast/${fastLadderId}/attempts`))
+  return { attempt: value.attempt, position: value.position, total: value.total, step: fastStep(value.step) }
 }
 
-function parseFastStep(value: Record<string, unknown>): FastStep {
-  const combined = value.combinedWith
-  if (combined !== null && combined !== undefined) {
-    if (!isRecord(combined) || !isCategoryKey(combined.key) || !isText(combined.name, 180)) {
-      throw new PuzzleRequestError('unavailable')
-    }
-    return { kind: 'combination', key: combined.key, name: combined.name }
+/** A step carries either the other pattern or a rating range. */
+function fastStep(step: StepResponse): FastStep {
+  if (step.combinedWith !== null) {
+    return { kind: 'combination', key: step.combinedWith.key, name: step.combinedWith.name }
   }
-  if (!isInteger(value.ratingLow, 0, 4100) || !isInteger(value.ratingHigh, 100, 4100) || value.ratingHigh <= value.ratingLow) {
-    throw new PuzzleRequestError('unavailable')
-  }
-  return { kind: 'rating', ratingLow: value.ratingLow, ratingHigh: value.ratingHigh }
+  if (step.ratingLow === null || step.ratingHigh === null) throw new PuzzleRequestError('unavailable')
+  return { kind: 'rating', ratingLow: step.ratingLow, ratingHigh: step.ratingHigh }
 }
 
 export function isPackageKey(value: unknown): value is RatingPackageKey {
   return RATING_PACKAGES.some((entry) => entry.key === value)
 }
 
-/** A pattern in the list has puzzles; the one a ladder names may have none after an import. */
-function parseLadderPattern(value: unknown, allowEmpty = false): LadderPattern {
-  if (
-    !isRecord(value) || !isCategoryKey(value.key) || !isText(value.name, 180) ||
-    !isText(value.group, 80) || !isInteger(value.puzzles, allowEmpty ? 0 : 1, 100_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  return { key: value.key, name: value.name, group: value.group, puzzles: value.puzzles }
-}
-
-function parseLadderPackage(value: unknown, key: RatingPackageKey): LadderPackage {
-  if (
-    !isRecord(value) || value.key !== key || !isInteger(value.low, 0, 4100) ||
-    !isInteger(value.high, 100, 4100) || value.high <= value.low ||
-    !isInteger(value.puzzles, 0, 100_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  const progress = value.progress === null || value.progress === undefined ? null : parseProgress(value.progress)
-  if (value.progress !== null && value.progress !== undefined && progress === null) {
-    throw new PuzzleRequestError('unavailable')
-  }
-  return { key, low: value.low, high: value.high, puzzles: value.puzzles, progress }
-}
-
-function parseProgress(value: unknown): LadderProgress | null {
-  if (
-    !isRecord(value) || !isInteger(value.presented, 1, 100_000_000) ||
-    !isInteger(value.lastRating, 100, 4000)
-  ) return null
-  return { presented: value.presented, lastRating: value.lastRating }
-}
-
 export async function submitPuzzleMove(attemptId: number, move: string): Promise<PuzzleMoveResult> {
-  const response = await send(`${base}/attempts/${attemptId}/moves`, { move })
-  return parseMoveResult(await response.json(), parseCompletion)
+  return moveResult(await json<PuzzleAttemptMoveResponse<PuzzleCompletion>>(
+    await send(`${base}/attempts/${attemptId}/moves`, { move })))
+}
+
+/** A move's response as the player reads it: a reply after a correct move, a completion once solved. */
+function moveResult<C>(value: PuzzleAttemptMoveResponse<C>): MoveResult<C> {
+  if (value.outcome === 'correct' && value.opponentReply !== null) {
+    return { outcome: 'correct', opponentReply: value.opponentReply, wrongMoves: value.wrongMoves }
+  }
+  if (value.outcome === 'solved' && value.completion !== null) {
+    return { outcome: 'solved', completion: value.completion, wrongMoves: value.wrongMoves }
+  }
+  if (value.outcome === 'wrong') return { outcome: 'wrong', wrongMoves: value.wrongMoves }
+  throw new PuzzleRequestError('unavailable')
 }
 
 /** Shared with the Own Puzzles client, whose completion has its own shape. */
@@ -362,7 +295,7 @@ export function parseMoveResult<C>(value: unknown, completion: (value: unknown) 
 }
 
 export async function requestPuzzleHint(attemptId: number): Promise<string> {
-  return parseHint(await (await send(`${base}/attempts/${attemptId}/hint`)).json())
+  return (await json<HintResponse>(await send(`${base}/attempts/${attemptId}/hint`))).fromSquare
 }
 
 /** Shared with the Own Puzzles client. */
@@ -372,7 +305,7 @@ export function parseHint(value: unknown): string {
 }
 
 export async function revealPuzzle(attemptId: number): Promise<PuzzleRevealResult> {
-  return parseReveal(await (await send(`${base}/attempts/${attemptId}/reveal`)).json(), parseCompletion)
+  return json<RevealResponse<PuzzleCompletion>>(await send(`${base}/attempts/${attemptId}/reveal`))
 }
 
 /** Shared with the Own Puzzles client, whose completion has its own shape. */
@@ -386,14 +319,19 @@ export function parseReveal<C>(value: unknown, completion: (value: unknown) => C
 }
 
 /** A same-origin JSON read; shared with the Own Puzzles client. */
-export async function read(url: string, signal?: AbortSignal): Promise<unknown> {
+export async function read<T = unknown>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
     signal,
   })
   await requireResponse(response)
-  return response.json()
+  return json<T>(response)
+}
+
+/** The body of a successful response, typed by the backend's record. */
+async function json<T>(response: Response): Promise<T> {
+  return await response.json() as T
 }
 
 /** A same-origin JSON {@code POST}; shared with the Own Puzzles client. */
@@ -431,23 +369,6 @@ async function requireResponse(response: Response) {
   throw new PuzzleRequestError('unavailable')
 }
 
-function parseCategory(value: unknown): PuzzleCategory {
-  if (
-    !isRecord(value) || !KINDS.includes(value.kind as CategoryKind) ||
-    !isCategoryKey(value.key) || !isText(value.name, 180) || !isText(value.group, 80) ||
-    !(value.parentKey === null || value.parentKey === undefined || isCategoryKey(value.parentKey)) ||
-    !isInteger(value.puzzles, 1, 100_000_000)
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    kind: value.kind as CategoryKind,
-    key: value.key,
-    name: value.name,
-    group: value.group,
-    parentKey: typeof value.parentKey === 'string' ? value.parentKey : null,
-    puzzles: value.puzzles,
-  }
-}
-
 /** Shared with the Own Puzzles client. */
 export function parseSession(value: unknown): PracticeSession {
   if (
@@ -474,23 +395,6 @@ export function parseAttemptCore(value: unknown): AttemptCore {
   }
 }
 
-/** Shared with the guided course, whose Exercises are Puzzle attempts. */
-export function parseAttempt(value: unknown): PuzzleAttempt {
-  const core = parseAttemptCore(value)
-  if (
-    !isRecord(value) || !isInteger(value.puzzleId, 1, Number.MAX_SAFE_INTEGER) ||
-    typeof value.externalId !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(value.externalId) ||
-    !isUci(value.setupMove) || !isInteger(value.rating, 100, 4000)
-  ) throw new PuzzleRequestError('unavailable')
-  return {
-    ...core,
-    puzzleId: value.puzzleId,
-    externalId: value.externalId,
-    setupMove: value.setupMove,
-    rating: value.rating,
-  }
-}
-
 /** Checks the fields every completed attempt shares; shared with the Own Puzzles client. */
 export function parseCompletionCore(value: unknown): CompletionCore {
   if (
@@ -511,18 +415,6 @@ export function parseCompletionCore(value: unknown): CompletionCore {
     elapsedMillis: value.elapsedMillis,
     fastSolveLimitMillis: value.fastSolveLimitMillis,
   }
-}
-
-/** Shared with the guided course, whose Exercises are Puzzle attempts. */
-export function parseCompletion(value: unknown): PuzzleCompletion {
-  const core = parseCompletionCore(value)
-  if (
-    !isRecord(value) ||
-    typeof value.gameUrl !== 'string' || !value.gameUrl.startsWith('https://lichess.org/') ||
-    value.gameUrl.length > 240 ||
-    !Array.isArray(value.themes) || value.themes.length > 40 || !value.themes.every(isCategoryKey)
-  ) throw new PuzzleRequestError('unavailable')
-  return { ...core, gameUrl: value.gameUrl, themes: value.themes }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -554,11 +446,11 @@ export function isInteger(value: unknown, minimum: number, maximum: number): val
 }
 
 /** The two puzzle packages of a variation on the study page (Stage 10 Part 4c). */
-export type VariationPhase = 'opening' | 'middlegame'
+export type VariationPhase = VariationPhaseResponse
 export const VARIATION_PHASES: readonly VariationPhase[] = ['opening', 'middlegame']
-export type VariationSource = { kind: 'opening_family' | 'opening_variation'; key: string; name: string }
-export type VariationPackage = { phase: VariationPhase; low: number; high: number; puzzles: number; progress: LadderProgress | null }
-export type VariationPackages = { opening: string | null; source: VariationSource | null; packages: VariationPackage[] }
+export type VariationSource = SourceResponse
+export type VariationPackage = VariationPuzzlesPackageResponse
+export type VariationPackages = PackagesResponse
 
 export async function loadVariationPackages(
   route: { from: string | null; moves: readonly string[] }, signal?: AbortSignal,
@@ -566,26 +458,7 @@ export async function loadVariationPackages(
   const query = new URLSearchParams()
   if (route.from !== null) query.set('from', route.from)
   if (route.moves.length > 0) query.set('moves', route.moves.join(','))
-  const value = await read(`/api/study/puzzles?${query}`, signal)
-  if (!isRecord(value) || (value.opening !== null && !isText(value.opening, 200)) || !Array.isArray(value.packages) ||
-      value.packages.length > 2) throw new PuzzleRequestError('unavailable')
-  let source: VariationSource | null = null
-  if (value.source !== null) {
-    const raw = value.source
-    if (!isRecord(raw) || (raw.kind !== 'opening_family' && raw.kind !== 'opening_variation') ||
-        !isCategoryKey(raw.key) || !isText(raw.name, 200)) throw new PuzzleRequestError('unavailable')
-    source = { kind: raw.kind, key: raw.key, name: raw.name }
-  }
-  const packages = value.packages.map((entry): VariationPackage => {
-    if (!isRecord(entry) || !VARIATION_PHASES.includes(entry.phase as VariationPhase) ||
-        !isInteger(entry.low, 0, 4000) || !isInteger(entry.high, 0, 4100) || !isInteger(entry.puzzles, 0, 100_000_000)) {
-      throw new PuzzleRequestError('unavailable')
-    }
-    const progress = entry.progress === null ? null : parseProgress(entry.progress)
-    if (entry.progress !== null && progress === null) throw new PuzzleRequestError('unavailable')
-    return { phase: entry.phase as VariationPhase, low: entry.low, high: entry.high, puzzles: entry.puzzles, progress }
-  })
-  return { opening: value.opening, source, packages }
+  return read<PackagesResponse>(`/api/study/puzzles?${query}`, signal)
 }
 
 function variationPath(source: VariationSource, phase: VariationPhase) {
@@ -594,12 +467,7 @@ function variationPath(source: VariationSource, phase: VariationPhase) {
 }
 
 export async function nextVariationPuzzle(source: VariationSource, phase: VariationPhase): Promise<LadderStep> {
-  const response = await send(`${variationPath(source, phase)}/attempts`)
-  const value: unknown = await response.json()
-  if (!isRecord(value)) throw new PuzzleRequestError('unavailable')
-  const progress = parseProgress(value.progress)
-  if (progress === null) throw new PuzzleRequestError('unavailable')
-  return { attempt: parseAttempt(value.attempt), progress }
+  return json<VariationPuzzlesNextResponse>(await send(`${variationPath(source, phase)}/attempts`))
 }
 
 export async function restartVariationPackage(source: VariationSource, phase: VariationPhase): Promise<void> {

@@ -68,9 +68,9 @@ export interface CategoriesResponse {
 export interface CategoryResponse {
     group: string;
     key: string;
-    kind: string;
+    kind: CategoryKind;
     name: string;
-    parentKey: string;
+    parentKey: string | null;
     puzzles: number;
 }
 
@@ -520,7 +520,7 @@ export interface LinesResponse {
 }
 
 export interface ListCountResponse {
-    list: string;
+    list: TrainingList;
     puzzles: number;
 }
 
@@ -668,7 +668,7 @@ export interface OpeningsPuzzlesOpeningResponse {
     key: string;
     name: string;
     percentDone: number;
-    side: string;
+    side: Side;
     variations: OpeningsPuzzlesVariationResponse[];
 }
 
@@ -683,7 +683,7 @@ export interface OpeningsPuzzlesPackageResponse {
     done: number;
     percentDone: number;
     percentSolvedClean: number;
-    phase: string;
+    phase: VariationPhase;
     puzzles: number;
     solvedClean: number;
 }
@@ -699,7 +699,7 @@ export interface OpeningsPuzzlesVariationResponse {
 export interface OpeningSummary {
     key: string;
     name: string;
-    side: string;
+    side: Side;
 }
 
 export interface Opponent {
@@ -747,9 +747,9 @@ export interface OwnPuzzleTrainingOverviewResponse {
 }
 
 export interface PackagesResponse {
-    opening: string;
+    opening: string | null;
     packages: VariationPuzzlesPackageResponse[];
-    source: SourceResponse;
+    source: SourceResponse | null;
 }
 
 export interface PageResponse {
@@ -764,9 +764,9 @@ export interface PatternFamilyNextResponse {
 
 export interface PatternFamilyPackageResponse {
     high: number;
-    key: string;
+    key: FamilyBand;
     low: number;
-    progress: PatternFamilyProgressResponse;
+    progress: PatternFamilyProgressResponse | null;
     puzzles: number;
 }
 
@@ -782,9 +782,9 @@ export interface PatternLadderNextResponse {
 
 export interface PatternLadderPackageResponse {
     high: number;
-    key: string;
+    key: RatingPackage;
     low: number;
-    progress: PatternLadderProgressResponse;
+    progress: PatternLadderProgressResponse | null;
     puzzles: number;
 }
 
@@ -879,7 +879,7 @@ export interface ProfileProfileResponse {
 
 export interface PuzzleAttemptAttemptResponse {
     attemptId: number;
-    currentList: string;
+    currentList: TrainingList | null;
     externalId: string;
     fastSolveLimitMillis: number;
     ownerMoves: number;
@@ -894,8 +894,8 @@ export interface PuzzleAttemptCompletionResponse {
     fastSolveLimitMillis: number;
     gameUrl: string;
     hintUsed: boolean;
-    list: string;
-    previousList: string;
+    list: TrainingList;
+    previousList: TrainingList | null;
     strikes: number;
     successes: number;
     themes: string[];
@@ -903,14 +903,14 @@ export interface PuzzleAttemptCompletionResponse {
 }
 
 export interface PuzzleAttemptMoveResponse<C> {
-    completion: C;
-    opponentReply: string;
-    outcome: string;
+    completion: C | null;
+    opponentReply: string | null;
+    outcome: MoveOutcome;
     wrongMoves: number;
 }
 
 export interface PuzzleAttemptSessionResponse {
-    list: string;
+    list: TrainingList;
     sessionId: number;
     total: number;
 }
@@ -1035,7 +1035,7 @@ export interface SourceGameResponse {
 
 export interface SourceResponse {
     key: string;
-    kind: string;
+    kind: SourceKind;
     name: string;
 }
 
@@ -1088,9 +1088,9 @@ export interface StatusResponse {
 }
 
 export interface StepResponse {
-    combinedWith: PatternResponse;
-    ratingHigh: number;
-    ratingLow: number;
+    combinedWith: PatternResponse | null;
+    ratingHigh: number | null;
+    ratingLow: number | null;
 }
 
 export interface StorageResponse {
@@ -1195,8 +1195,8 @@ export interface VariationPuzzlesNextResponse {
 export interface VariationPuzzlesPackageResponse {
     high: number;
     low: number;
-    phase: string;
-    progress: VariationPuzzlesProgressResponse;
+    phase: VariationPhase;
+    progress: VariationPuzzlesProgressResponse | null;
     puzzles: number;
 }
 
@@ -1221,8 +1221,24 @@ export interface VersionResponse {
     id: number;
 }
 
+export type CategoryKind = "theme" | "opening-family" | "opening-variation";
+
+export type FamilyBand = "1500-1700" | "1700-1900" | "1900-2100" | "2100-2300";
+
 export type IssueKind = "rejected" | "conflict";
+
+export type MoveOutcome = "correct" | "solved" | "wrong";
 
 export type Phase = "downloading" | "importing" | "finalizing" | "paused" | "failed" | "verified";
 
+export type RatingPackage = "up-to-1000" | "1000-1400" | "1400-1800" | "1800-2200" | "2200-2600" | "2600-plus";
+
+export type Side = "white" | "black";
+
+export type SourceKind = "opening_family" | "opening_variation";
+
 export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";
+
+export type TrainingList = "hard_to_solve" | "wrong_moves" | "worth_repeating" | "retiring" | "mastered";
+
+export type VariationPhase = "opening" | "middlegame";

@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -193,7 +195,7 @@ public final class PatternLadderController {
     private static PackageResponse ratingPackage(PatternLadders.PackageEntry entry) {
         PatternLadders.RatingPackage value = entry.ratingPackage();
         return new PackageResponse(
-                value.key(), value.low(), value.high(), entry.puzzles(), progress(entry.progress()));
+                RatingPackage.of(value), value.low(), value.high(), entry.puzzles(), progress(entry.progress()));
     }
 
     private static StepResponse step(PatternLadders.FastStep step) {
@@ -203,7 +205,7 @@ public final class PatternLadderController {
         return new StepResponse(step.range().low(), step.range().high(), null);
     }
 
-    private static ProgressResponse progress(PatternLadders.Progress progress) {
+    private static @Nullable ProgressResponse progress(PatternLadders.Progress progress) {
         return progress == null ? null
                 : new ProgressResponse(progress.presented(), progress.lastRating());
     }
@@ -214,7 +216,7 @@ public final class PatternLadderController {
 
     /** {@code high} is exclusive; {@code progress} is null until the package is started. */
     public record PackageResponse(
-            String key, int low, int high, int puzzles, ProgressResponse progress) {}
+            RatingPackage key, int low, int high, int puzzles, @Nullable ProgressResponse progress) {}
 
     public record ProgressResponse(int presented, int lastRating) {}
 
@@ -225,11 +227,31 @@ public final class PatternLadderController {
     public record FastLadderResponse(long fastLadderId, int total) {}
 
     /** A rating step has {@code ratingLow} and exclusive {@code ratingHigh}; a combination step names the other pattern. */
-    public record StepResponse(Integer ratingLow, Integer ratingHigh, PatternResponse combinedWith) {}
+    public record StepResponse(
+            @Nullable Integer ratingLow, @Nullable Integer ratingHigh, @Nullable PatternResponse combinedWith) {}
 
     public record FastAttemptResponse(
             PuzzleAttemptResponses.AttemptResponse attempt, int position, int total, StepResponse step) {}
 
     public record NextResponse(
             PuzzleAttemptResponses.AttemptResponse attempt, ProgressResponse progress) {}
+
+    /** A rating package, written in its URL form. */
+    public enum RatingPackage {
+        UP_TO_1000,
+        FROM_1000,
+        FROM_1400,
+        FROM_1800,
+        FROM_2200,
+        FROM_2600;
+
+        static RatingPackage of(PatternLadders.RatingPackage value) {
+            return valueOf(value.name());
+        }
+
+        @JsonValue
+        String json() {
+            return PatternLadders.RatingPackage.valueOf(name()).key();
+        }
+    }
 }

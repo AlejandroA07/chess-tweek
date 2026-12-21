@@ -3,6 +3,7 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.CacheControl;
@@ -49,7 +50,7 @@ public final class OpeningsPuzzlesController {
             OpeningsPuzzles.Overview overview = puzzles.overview(account);
             return TrainingRequests.ok(new OverviewResponse(puzzles.preparing(), overview.low(), overview.high(),
                     overview.openings().stream().map(entry -> new OpeningResponse(
-                            entry.opening().key(), entry.opening().displayName(), entry.opening().side().key(),
+                            entry.opening().key(), entry.opening().displayName(), Side.of(entry.opening().side()),
                             entry.percentDone(),
                             entry.variations().stream().map(OpeningsPuzzlesController::variation).toList()))
                             .toList()));
@@ -72,7 +73,7 @@ public final class OpeningsPuzzlesController {
                     String fen = line.map(played -> played.end().fen()).orElse(START_FEN);
                     return TrainingRequests.ok(new VariationDetailResponse(puzzles.preparing(),
                             new OpeningSummary(detail.opening().key(), detail.opening().displayName(),
-                                    detail.opening().side().key()),
+                                    Side.of(detail.opening().side())),
                             OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
                             variation(detail.variation()), moves, fen));
                 })
@@ -121,19 +122,20 @@ public final class OpeningsPuzzlesController {
     }
 
     private static PackageResponse pack(OpeningsPuzzles.PackageEntry entry) {
-        return new PackageResponse(entry.phase().key(), entry.puzzles(), entry.done(), entry.solvedClean(),
+        return new PackageResponse(VariationPuzzlesController.VariationPhase.of(entry.phase()), entry.puzzles(),
+                entry.done(), entry.solvedClean(),
                 entry.percentDone(), entry.percentSolvedClean());
     }
 
     public record PackageResponse(
-            String phase, int puzzles, int done, int solvedClean, int percentDone, int percentSolvedClean) {}
+            VariationPuzzlesController.VariationPhase phase, int puzzles, int done, int solvedClean, int percentDone, int percentSolvedClean) {}
 
     public record VariationResponse(
             String key, String name, int puzzles, int percentDone, List<PackageResponse> packages) {}
 
     /** {@code side} is the owner's side, white or black. */
     public record OpeningResponse(
-            String key, String name, String side, int percentDone, List<VariationResponse> variations) {}
+            String key, String name, Side side, int percentDone, List<VariationResponse> variations) {}
 
     /**
      * {@code preparing}: the index is being built after startup, so the sizes are not yet the
@@ -141,7 +143,7 @@ public final class OpeningsPuzzlesController {
      */
     public record OverviewResponse(boolean preparing, int low, int high, List<OpeningResponse> openings) {}
 
-    public record OpeningSummary(String key, String name, String side) {}
+    public record OpeningSummary(String key, String name, Side side) {}
 
     public record MoveResponse(String uci, String san) {}
 
@@ -152,4 +154,19 @@ public final class OpeningsPuzzlesController {
 
     /** {@code position} is the started Puzzle's place in its package, from 1. */
     public record NextResponse(PuzzleAttemptResponses.AttemptResponse attempt, int position, PackageResponse progress) {}
+
+    /** The owner's side in an opening, written in lower case. */
+    public enum Side {
+        WHITE,
+        BLACK;
+
+        static Side of(OpeningsPuzzles.Side side) {
+            return valueOf(side.name());
+        }
+
+        @JsonValue
+        String json() {
+            return OpeningsPuzzles.Side.valueOf(name()).key();
+        }
+    }
 }

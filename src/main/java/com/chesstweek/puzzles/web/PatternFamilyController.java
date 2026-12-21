@@ -3,7 +3,9 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -124,17 +126,17 @@ public final class PatternFamilyController {
 
     private static FamilySummaryResponse summary(PatternFamilies.FamilySummary summary) {
         return new FamilySummaryResponse(summary.key(), summary.puzzles(), summary.packages().stream()
-                .map(size -> new PackageResponse(size.band().key(), size.band().low(), size.band().high(),
+                .map(size -> new PackageResponse(FamilyBand.of(size.band()), size.band().low(), size.band().high(),
                         size.puzzles(), null))
                 .toList());
     }
 
     private static PackageResponse entry(PatternFamilies.PackageEntry entry) {
         PatternFamilies.Band band = entry.band();
-        return new PackageResponse(band.key(), band.low(), band.high(), entry.puzzles(), progress(entry.progress()));
+        return new PackageResponse(FamilyBand.of(band), band.low(), band.high(), entry.puzzles(), progress(entry.progress()));
     }
 
-    private static ProgressResponse progress(PatternFamilies.Progress progress) {
+    private static @Nullable ProgressResponse progress(PatternFamilies.Progress progress) {
         return progress == null ? null : new ProgressResponse(progress.presented(), progress.lastRating());
     }
 
@@ -145,9 +147,27 @@ public final class PatternFamilyController {
     public record FamilyResponse(String motif, String key, List<PackageResponse> packages) {}
 
     /** {@code high} is exclusive; {@code progress} is null until the package is started. */
-    public record PackageResponse(String key, int low, int high, int puzzles, ProgressResponse progress) {}
+    public record PackageResponse(
+            FamilyBand key, int low, int high, int puzzles, @Nullable ProgressResponse progress) {}
 
     public record ProgressResponse(int presented, int lastRating) {}
 
     public record NextResponse(PuzzleAttemptResponses.AttemptResponse attempt, ProgressResponse progress) {}
+
+    /** A family package's rating band, written in its URL form. */
+    public enum FamilyBand {
+        FROM_1500,
+        FROM_1700,
+        FROM_1900,
+        FROM_2100;
+
+        static FamilyBand of(PatternFamilies.Band band) {
+            return valueOf(band.name());
+        }
+
+        @JsonValue
+        String json() {
+            return PatternFamilies.Band.valueOf(name()).key();
+        }
+    }
 }

@@ -3,6 +3,9 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
+
 import com.chesstweek.puzzles.api.PuzzleTraining;
 
 /**
@@ -26,7 +29,7 @@ final class PuzzleAttemptResponses {
                 value.rating(),
                 value.ownerMoves(),
                 value.fastSolveLimitMillis(),
-                value.currentList() == null ? null : lower(value.currentList()));
+                value.currentList() == null ? null : TrainingList.of(value.currentList()));
     }
 
     static CompletionResponse completion(PuzzleTraining.Completion completion) {
@@ -34,8 +37,8 @@ final class PuzzleAttemptResponses {
             return null;
         }
         return new CompletionResponse(
-                completion.previousList() == null ? null : lower(completion.previousList()),
-                lower(completion.performance().list()),
+                completion.previousList() == null ? null : TrainingList.of(completion.previousList()),
+                TrainingList.of(completion.performance().list()),
                 completion.performance().successes(),
                 completion.performance().strikes(),
                 completion.wrongMoves(),
@@ -46,9 +49,6 @@ final class PuzzleAttemptResponses {
                 completion.themes());
     }
 
-    private static String lower(Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
-    }
 
     public record AttemptResponse(
             long attemptId,
@@ -59,11 +59,11 @@ final class PuzzleAttemptResponses {
             int rating,
             int ownerMoves,
             long fastSolveLimitMillis,
-            String currentList) {}
+            @Nullable TrainingList currentList) {}
 
     public record CompletionResponse(
-            String previousList,
-            String list,
+            @Nullable TrainingList previousList,
+            TrainingList list,
             int successes,
             int strikes,
             int wrongMoves,
@@ -75,17 +75,52 @@ final class PuzzleAttemptResponses {
 
     public record MoveRequest(String move) {}
 
-    public record ListCountResponse(String list, int puzzles) {}
+    public record ListCountResponse(TrainingList list, int puzzles) {}
 
     public record RepetitionResponse(List<ListCountResponse> lists) {}
 
-    public record SessionResponse(long sessionId, String list, int total) {}
+    public record SessionResponse(long sessionId, TrainingList list, int total) {}
 
     public record SessionAttemptResponse<A>(A attempt, int position, int total) {}
 
-    public record MoveResponse<C>(String outcome, String opponentReply, int wrongMoves, C completion) {}
+    public record MoveResponse<C>(
+            MoveOutcome outcome, @Nullable String opponentReply, int wrongMoves, @Nullable C completion) {}
 
     public record HintResponse(String fromSquare) {}
 
     public record RevealResponse<C>(List<String> remainingMoves, C completion) {}
+
+    /** A Training List, written in lower case. */
+    public enum TrainingList {
+        HARD_TO_SOLVE,
+        WRONG_MOVES,
+        WORTH_REPEATING,
+        RETIRING,
+        MASTERED;
+
+        static TrainingList of(PuzzleTraining.TrainingList list) {
+            return valueOf(list.name());
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** What a legal move did, written in lower case; the other outcomes answer with an error. */
+    public enum MoveOutcome {
+        CORRECT,
+        SOLVED,
+        WRONG;
+
+        static MoveOutcome of(PuzzleTraining.MoveOutcome outcome) {
+            return valueOf(outcome.name());
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

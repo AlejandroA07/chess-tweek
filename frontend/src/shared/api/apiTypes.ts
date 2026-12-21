@@ -1,0 +1,1228 @@
+
+export interface Account {
+    id: string;
+    ratings: Ratings;
+    ratingsCheckedAt: string;
+    username: string;
+}
+
+export interface AccountResponse {
+    id: string;
+    perfs: Perfs;
+    username: string;
+}
+
+export interface Analysis {
+    eligible: boolean;
+    myMoves: Version;
+    opponentMoves: Version;
+    status: string;
+}
+
+export interface Answer {
+    notSure: boolean;
+    text: string;
+}
+
+export interface AnswerResponse {
+    notSure: boolean;
+    text: string;
+}
+
+export interface ApiError {
+    error: string;
+}
+
+export interface BotGroupResponse {
+    aiLevel: number;
+    draws: number;
+    games: number;
+    losses: number;
+    ratingFrom: number;
+    ratingTo: number;
+    type: string;
+    wins: number;
+}
+
+export interface BotRecordResponse {
+    draws: number;
+    games: number;
+    groups: BotGroupResponse[];
+    highestRating: number;
+    losses: number;
+    lowestRating: number;
+    wins: number;
+}
+
+export interface CatalogResponse {
+    games: GameCard[];
+    limit: number;
+    offset: number;
+    total: number;
+}
+
+export interface CategoriesResponse {
+    categories: CategoryResponse[];
+}
+
+export interface CategoryResponse {
+    group: string;
+    key: string;
+    kind: string;
+    name: string;
+    parentKey: string;
+    puzzles: number;
+}
+
+export interface CheckResponse {
+    checkedAt: string;
+    remoteBytes: number;
+    remoteSnapshotDate: string;
+    updateAvailable: boolean;
+}
+
+export interface ChessComPlayerResponse {
+    username: string;
+}
+
+export interface ChessComRetrievalResponse {
+    before: string;
+    created: number;
+    mode: string;
+    moreAvailable: boolean;
+    received: number;
+    rejected: number;
+    requested: number;
+    unchanged: number;
+    updated: number;
+}
+
+export interface CorpusResponse {
+    issues: IssueResponse[];
+    lastCheck: CheckResponse | null;
+    latestImport: ImportResponse | null;
+    storage: StorageResponse;
+    stored: StoredResponse | null;
+}
+
+export interface CountsResponse {
+    counts: { [index: string]: number };
+}
+
+export interface EngineLineResponse {
+    centipawns: number;
+    mate: number;
+    moves: StudyMoveResponse[];
+}
+
+export interface EngineProfileResponse {
+    benchmarkNodesPerPosition: number;
+    benchmarkPositions: number;
+    createdAt: string;
+    deepNodes: number;
+    deepTargetMs: number;
+    engineName: string;
+    hashMb: number;
+    id: number;
+    multiPv: number;
+    nodesPerSecond: number;
+    quickNodes: number;
+    quickTargetMs: number;
+    threads: number;
+}
+
+export interface EngineResponse {
+    engineName: string;
+    path: string;
+    profile: EngineProfileResponse;
+    state: string;
+}
+
+export interface EvaluationResponse {
+    centipawns: number;
+    mate: number;
+    whiteExpected: number;
+}
+
+export interface FamiliesResponse {
+    families: FamilySummaryResponse[];
+    motif: string;
+}
+
+export interface FamilyResponse {
+    key: string;
+    motif: string;
+    packages: PatternFamilyPackageResponse[];
+}
+
+export interface FamilySummaryResponse {
+    key: string;
+    packages: PatternFamilyPackageResponse[];
+    puzzles: number;
+}
+
+export interface FastAttemptResponse {
+    attempt: PuzzleAttemptAttemptResponse;
+    position: number;
+    step: StepResponse;
+    total: number;
+}
+
+export interface FastLadderResponse {
+    fastLadderId: number;
+    total: number;
+}
+
+export interface FavoritesResponse {
+    games: GameRefResponse[];
+}
+
+export interface GameCard {
+    analysis: Analysis;
+    id: string;
+    moves: number;
+    opening: Opening;
+    opponent: Opponent;
+    ownerColor: string;
+    ownerRating: number;
+    ownerRatingChange: number;
+    playedAt: string;
+    rated: boolean;
+    result: string;
+    source: string;
+    speed: string;
+    timeControl: TimeControl;
+    variant: string;
+}
+
+export interface GameRefResponse {
+    id: string;
+    source: string;
+}
+
+export interface GameResponse {
+    ending: string;
+    fen: string;
+    id: number;
+    lastMove: string;
+    lastMoveSan: string;
+    moves: GuidedGameMoveResponse[];
+    openingPlies: number;
+    opponent: OpponentResponse;
+    ownerSide: string;
+    phase: string;
+    ply: number;
+    previousFen: string;
+    rating: number;
+    result: string;
+    retriedHere: GuidedGameAttemptResponse[];
+    saved: boolean;
+    startFen: string;
+    title: string;
+}
+
+export interface GameReviewOpeningResponse {
+    eco: string;
+    name: string;
+    ply: number;
+}
+
+export interface GameReviewReviewResponse {
+    game: GameCard;
+    initialFen: string;
+    myMoves: VersionResponse;
+    openings: GameReviewOpeningResponse[];
+    opponentMoves: VersionResponse;
+    phases: Phases;
+    plies: Ply[];
+    selected: SelectedResponse;
+}
+
+export interface GameSummaryResponse {
+    black: StudyPlayerResponse;
+    id: string;
+    white: StudyPlayerResponse;
+    winner: string;
+    year: number;
+}
+
+export interface GroupCountResponse {
+    key: string;
+    puzzles: number;
+}
+
+export interface GroupsResponse {
+    openings: GroupCountResponse[];
+    phases: GroupCountResponse[];
+    tactics: GroupCountResponse[];
+    total: number;
+}
+
+export interface GuidedGameAttemptResponse {
+    answers: { [index: string]: AnswerResponse };
+    attemptNumber: number;
+    helpLevel: string;
+    move: string;
+    moveSan: string;
+    review: GuidedGameReviewResponse;
+    state: string;
+}
+
+export interface GuidedGameMoveResponse {
+    attempts: GuidedGameAttemptResponse[];
+    byOwner: boolean;
+    fen: string;
+    manual: boolean;
+    move: string;
+    ply: number;
+    reply: GuidedGameReplyResponse;
+    san: string;
+}
+
+export interface GuidedGameReplyResponse {
+    games: number;
+    listed: number;
+    rank: number;
+}
+
+export interface GuidedGameReviewResponse {
+    answerLine: string[];
+    answerLineSan: string[];
+    bestLine: string[];
+    bestLineSan: string[];
+    label: string;
+    lossPercentagePoints: number;
+    mateEvent: string;
+    secondLine: string[];
+    secondLineSan: string[];
+    whiteCpAfter: number;
+    whiteExpectedAfter: number;
+    whiteExpectedBefore: number;
+    whiteMateAfter: number;
+}
+
+export interface GuidedGameSavedResponse {
+    games: GuidedGameSummaryResponse[];
+    ratings: RatingLimitsResponse;
+}
+
+export interface GuidedGameSummaryResponse {
+    blunders: number;
+    id: number;
+    inaccuracies: number;
+    mistakes: number;
+    opponent: OpponentResponse;
+    ownerSide: string;
+    phase: string;
+    plies: number;
+    rating: number;
+    result: string;
+    retries: number;
+    savedAtMs: number;
+    title: string;
+}
+
+export interface HealthResponse {
+    status: string;
+}
+
+export interface HintResponse {
+    fromSquare: string;
+}
+
+export interface ImportResponse {
+    completedAt: string | null;
+    conflictingRecords: number;
+    consumedBytes: number;
+    downloadedBytes: number;
+    failureCode: string | null;
+    id: number;
+    insertedPuzzles: number;
+    phase: Phase;
+    processedRecords: number;
+    rejectedRecords: number;
+    removedPuzzles: number;
+    retainedPuzzles: number;
+    snapshotDate: string;
+    sourceBytes: number;
+    sourceDeleted: boolean;
+    startedAt: string;
+    unchangedPuzzles: number;
+    updatedAt: string;
+    updatedPuzzles: number;
+}
+
+export interface IndexEntryBody {
+    excerpt: string;
+    fen: string;
+    moves: string[];
+    opening: string;
+    source: string;
+    title: string;
+    uciMoves: string[];
+}
+
+export interface IndexResponse {
+    entries: IndexEntryBody[];
+}
+
+export interface IssueResponse {
+    externalId: string | null;
+    kind: IssueKind;
+    reason: string;
+    recordNumber: number;
+}
+
+export interface JobResponse {
+    failure: string;
+    finishedAt: string;
+    gameId: string;
+    judged: number;
+    pass: string;
+    perspective: string;
+    source: string;
+    startedAt: string;
+    state: string;
+    total: number;
+    versionIds: number[];
+}
+
+export interface JudgedMove {
+    after: Line[];
+    afterTerminal: string;
+    before: Line[];
+    bestMove: string;
+    bestMoveSan: string;
+    expectedAfter: number;
+    expectedBefore: number;
+    fenBefore: string;
+    label: string;
+    loss: number;
+    mateEvent: string;
+    onlyMove: OnlyMove;
+    pass: string;
+    phase: string;
+    playedBest: boolean;
+    ply: number;
+    positional: Positional;
+    san: string;
+    tactics: Tactic[];
+    uci: string;
+}
+
+export interface JudgementResponse {
+    answerLine: PlaythroughMoveResponse[];
+    bestLine: PlaythroughMoveResponse[];
+    ending: string;
+    label: string;
+    lossPercentagePoints: number;
+    mateEvent: string;
+    playedBest: boolean;
+    review: JudgedMove;
+    scoreAfter: ScoreResponse;
+    scoreBefore: ScoreResponse;
+    whiteExpectedAfter: number;
+    whiteExpectedBefore: number;
+}
+
+export interface LadderResponse {
+    packages: PatternLadderPackageResponse[];
+    pattern: PatternResponse;
+}
+
+export interface LeftMoveResponse {
+    byOwner: boolean;
+    color: string;
+    fenBefore: string;
+    mainMoves: MainMoveResponse[];
+    playedGames: number;
+    ply: number;
+    positionGames: number;
+    san: string;
+    uci: string;
+}
+
+export interface LeftTheoryResponse {
+    checkedPlies: number;
+    move: LeftMoveResponse;
+    stale: boolean;
+    status: string;
+}
+
+export interface LichessExplorerResponse {
+    fetchedAt: Date;
+    moves: LichessMoveResponse[];
+    opening: OpeningExplorerOpeningResponse;
+    results: ResultsResponse;
+    stale: boolean;
+    topGames: TopGameResponse[];
+}
+
+export interface LichessGameRetrievalRetrievalResponse {
+    before: string;
+    created: number;
+    received: number;
+    rejected: number;
+    requested: number;
+    unchanged: number;
+    updated: number;
+}
+
+export interface LichessMoveResponse {
+    averageRating: number;
+    opening: OpeningExplorerOpeningResponse;
+    results: ResultsResponse;
+    san: string;
+    uci: string;
+}
+
+export interface LichessSessionSessionResponse {
+    account: Account;
+    connected: boolean;
+}
+
+export interface Line {
+    cp: number;
+    draw: number;
+    loss: number;
+    mate: number;
+    move: string;
+    moveSan: string;
+    pv: string[];
+    pvSan: string[];
+    win: number;
+}
+
+export interface LineBody {
+    card: string;
+    cardStartPly: number;
+    fen: string;
+    id: number;
+    keptAt: Date;
+    moves: MoveBody[];
+    side: string;
+}
+
+export interface LineMoveResponse {
+    fen: string;
+    san: string;
+    uci: string;
+}
+
+export interface LineResponse {
+    fen: string;
+    moves: LineMoveResponse[];
+    start: string;
+}
+
+export interface LinesResponse {
+    lines: LineBody[];
+}
+
+export interface ListCountResponse {
+    list: string;
+    puzzles: number;
+}
+
+export interface MainLineMoveResponse {
+    fen: string;
+    games: number;
+    san: string;
+    uci: string;
+}
+
+export interface MainMoveResponse {
+    games: number;
+    san: string;
+    uci: string;
+}
+
+export interface MasteredResponse {
+    categories: CategoryResponse[];
+    total: number;
+}
+
+export interface MastersGameResponse {
+    black: StudyPlayerResponse;
+    event: string;
+    id: string;
+    moves: StudyMoveResponse[];
+    result: string;
+    totalPlies: number;
+    white: StudyPlayerResponse;
+    year: number;
+}
+
+export interface MoveBody {
+    fen: string;
+    san: string;
+    uci: string;
+}
+
+export interface MovePlayedResponse {
+    judgement: JudgementResponse;
+    lichessFailed: boolean;
+    move: PlaythroughMoveResponse;
+    reply: PlaythroughReplyResponse;
+    theory: boolean;
+}
+
+export interface MyGamesGameResponse {
+    id: string;
+    nextSan: string;
+    opponentName: string;
+    opponentRating: number;
+    ownerColor: string;
+    ownerResult: string;
+    playedAt: Date;
+    source: string;
+    speed: string;
+}
+
+export interface MyGamesMoveResponse {
+    results: ResultsResponse;
+    san: string;
+    uci: string;
+}
+
+export interface MyGamesResponse {
+    moves: MyGamesMoveResponse[];
+    recentGames: MyGamesGameResponse[];
+    results: ResultsResponse;
+}
+
+export interface NewBySourceResponse {
+    chesscom: number;
+    lichess: number;
+}
+
+export interface NoteBody {
+    opening: string;
+    source: string;
+    starter: StarterBody;
+    text: string;
+    title: string;
+    updatedAt: Date;
+}
+
+export interface NoteResponse {
+    note: NoteBody;
+}
+
+export interface Observation {
+    best: number;
+    feature: string;
+    played: number;
+    side: string;
+    squares: string[];
+}
+
+export interface OnlyMove {
+    gap: number;
+    nextBestMove: string;
+    nextBestSan: string;
+}
+
+export interface OpenedMove {
+    by: string;
+    judgement: JudgementResponse;
+    lichessFailed: boolean;
+    move: PlaythroughMoveResponse;
+    reply: PlaythroughReplyResponse;
+    theory: boolean;
+}
+
+export interface OpenedResponse {
+    moves: OpenedMove[];
+    playthrough: SavedPlaythroughsSummaryResponse;
+}
+
+export interface Opening {
+    eco: string;
+    name: string;
+}
+
+export interface OpeningExplorerOpeningResponse {
+    eco: string;
+    name: string;
+}
+
+export interface OpeningExplorerPlayerResponse {
+    name: string;
+    rating: number;
+    title: string;
+}
+
+export interface OpeningsPuzzlesMoveResponse {
+    san: string;
+    uci: string;
+}
+
+export interface OpeningsPuzzlesNextResponse {
+    attempt: PuzzleAttemptAttemptResponse;
+    position: number;
+    progress: OpeningsPuzzlesPackageResponse;
+}
+
+export interface OpeningsPuzzlesOpeningResponse {
+    key: string;
+    name: string;
+    percentDone: number;
+    side: string;
+    variations: OpeningsPuzzlesVariationResponse[];
+}
+
+export interface OpeningsPuzzlesOverviewResponse {
+    high: number;
+    low: number;
+    openings: OpeningsPuzzlesOpeningResponse[];
+    preparing: boolean;
+}
+
+export interface OpeningsPuzzlesPackageResponse {
+    done: number;
+    percentDone: number;
+    percentSolvedClean: number;
+    phase: string;
+    puzzles: number;
+    solvedClean: number;
+}
+
+export interface OpeningsPuzzlesVariationResponse {
+    key: string;
+    name: string;
+    packages: OpeningsPuzzlesPackageResponse[];
+    percentDone: number;
+    puzzles: number;
+}
+
+export interface OpeningSummary {
+    key: string;
+    name: string;
+    side: string;
+}
+
+export interface Opponent {
+    aiLevel: number;
+    name: string;
+    rating: number;
+    title: string;
+    type: string;
+}
+
+export interface OpponentResponse {
+    from: number;
+    kind: string;
+    to: number;
+}
+
+export interface OwnPuzzleTrainingAttemptResponse {
+    attemptId: number;
+    currentList: string;
+    fastSolveLimitMillis: number;
+    ownerMoves: number;
+    positionFen: string;
+    previousMove: string;
+    puzzle: PuzzleResponse;
+}
+
+export interface OwnPuzzleTrainingCompletionResponse {
+    elapsedMillis: number;
+    fastSolveLimitMillis: number;
+    hintUsed: boolean;
+    list: string;
+    previousList: string;
+    sourceGame: SourceGameResponse;
+    strikes: number;
+    successes: number;
+    wrongMoves: number;
+}
+
+export interface OwnPuzzleTrainingOverviewResponse {
+    discarded: number;
+    groups: GroupsResponse;
+    lists: ListCountResponse[];
+    newBySource: NewBySourceResponse;
+    newPuzzles: number;
+}
+
+export interface PackagesResponse {
+    opening: string;
+    packages: VariationPuzzlesPackageResponse[];
+    source: SourceResponse;
+}
+
+export interface PageResponse {
+    puzzles: PuzzleResponse[];
+    total: number;
+}
+
+export interface PatternFamilyNextResponse {
+    attempt: PuzzleAttemptAttemptResponse;
+    progress: PatternFamilyProgressResponse;
+}
+
+export interface PatternFamilyPackageResponse {
+    high: number;
+    key: string;
+    low: number;
+    progress: PatternFamilyProgressResponse;
+    puzzles: number;
+}
+
+export interface PatternFamilyProgressResponse {
+    lastRating: number;
+    presented: number;
+}
+
+export interface PatternLadderNextResponse {
+    attempt: PuzzleAttemptAttemptResponse;
+    progress: PatternLadderProgressResponse;
+}
+
+export interface PatternLadderPackageResponse {
+    high: number;
+    key: string;
+    low: number;
+    progress: PatternLadderProgressResponse;
+    puzzles: number;
+}
+
+export interface PatternLadderProgressResponse {
+    lastRating: number;
+    presented: number;
+}
+
+export interface PatternResponse {
+    group: string;
+    key: string;
+    name: string;
+    puzzles: number;
+}
+
+export interface PatternsResponse {
+    patterns: PatternResponse[];
+}
+
+export interface Perf {
+    rating: number;
+}
+
+export interface Perfs {
+    blitz: Perf;
+    bullet: Perf;
+    classical: Perf;
+    correspondence: Perf;
+    rapid: Perf;
+}
+
+export interface Phases {
+    endgameStart: number;
+    middlegameStart: number;
+    source: string;
+}
+
+export interface PhaseStatistics {
+    averageCentipawnLoss: number;
+    averageLoss: number;
+    blunders: number;
+    inaccuracies: number;
+    mistakes: number;
+    moves: number;
+}
+
+export interface PlaythroughMoveResponse {
+    fen: string;
+    san: string;
+    uci: string;
+}
+
+export interface PlaythroughReplyResponse {
+    ending: string;
+    evaluation: EvaluationResponse;
+    fen: string;
+    games: number;
+    san: string;
+    source: string;
+    uci: string;
+}
+
+export interface Ply {
+    color: string;
+    fen: string;
+    ply: number;
+    san: string;
+    uci: string;
+}
+
+export interface Positional {
+    observations: Observation[];
+    plies: number;
+}
+
+export interface PositionEvaluation {
+    index: number;
+    whiteCp: number;
+    whiteExpected: number;
+    whiteMate: number;
+}
+
+export interface ProfileBody {
+    createdAt: Date;
+    displayName: string;
+    lichessAccount: string;
+}
+
+export interface ProfileProfileResponse {
+    profile: ProfileBody;
+}
+
+export interface PuzzleAttemptAttemptResponse {
+    attemptId: number;
+    currentList: string;
+    externalId: string;
+    fastSolveLimitMillis: number;
+    ownerMoves: number;
+    positionFen: string;
+    puzzleId: number;
+    rating: number;
+    setupMove: string;
+}
+
+export interface PuzzleAttemptCompletionResponse {
+    elapsedMillis: number;
+    fastSolveLimitMillis: number;
+    gameUrl: string;
+    hintUsed: boolean;
+    list: string;
+    previousList: string;
+    strikes: number;
+    successes: number;
+    themes: string[];
+    wrongMoves: number;
+}
+
+export interface PuzzleAttemptMoveResponse<C> {
+    completion: C;
+    opponentReply: string;
+    outcome: string;
+    wrongMoves: number;
+}
+
+export interface PuzzleAttemptSessionResponse {
+    list: string;
+    sessionId: number;
+    total: number;
+}
+
+export interface PuzzleResponse {
+    gamePlayedAt: string;
+    id: number;
+    label: string;
+    openingFamily: string;
+    openingName: string;
+    phase: string;
+    sourceGame: SourceGameResponse;
+    tactics: TacticResponse[];
+}
+
+export interface RatingContextResponse {
+    botRecord: BotRecordResponse;
+    ratings: SpeedRatingResponse[];
+}
+
+export interface RatingLimitsResponse {
+    highest: number;
+    lowest: number;
+    standard: number;
+}
+
+export interface RatingPointResponse {
+    playedAt: string;
+    rating: number;
+}
+
+export interface Ratings {
+    blitz: number;
+    bullet: number;
+    classical: number;
+    correspondence: number;
+    rapid: number;
+}
+
+export interface RepertoireListResponse {
+    limit: number;
+    repertoires: SummaryBody[];
+}
+
+export interface RepetitionResponse {
+    lists: ListCountResponse[];
+}
+
+export interface ReplyPlayedResponse {
+    lichessFailed: boolean;
+    reply: PlaythroughReplyResponse;
+    theory: boolean;
+}
+
+export interface Response {
+    answers: { [P in Step]?: Answer };
+    move: string;
+    moveNotSure: boolean;
+}
+
+export interface ResultsResponse {
+    black: number;
+    draws: number;
+    white: number;
+}
+
+export interface RevealResponse<C> {
+    completion: C;
+    remainingMoves: string[];
+}
+
+export interface SavedPlaythroughsListResponse {
+    playthroughs: SavedPlaythroughsSummaryResponse[];
+}
+
+export interface SavedPlaythroughsSavedResponse {
+    id: number;
+}
+
+export interface SavedPlaythroughsSummaryResponse {
+    blunders: number;
+    id: number;
+    inaccuracies: number;
+    mistakes: number;
+    ownerSide: string;
+    plies: number;
+    savedAt: Date;
+    startFen: string;
+    title: string;
+}
+
+export interface ScoreResponse {
+    centipawns: number;
+    mate: number;
+}
+
+export interface SelectedResponse {
+    analyzedColor: string;
+    completedAt: string;
+    currentProfile: boolean;
+    deepNodes: number;
+    engineName: string;
+    evaluations: PositionEvaluation[];
+    moves: JudgedMove[];
+    quickNodes: number;
+    side: string;
+    statistics: Statistics;
+    versionId: number;
+}
+
+export interface SessionAttemptResponse<A> {
+    attempt: A;
+    position: number;
+    total: number;
+}
+
+export interface SourceGameResponse {
+    gameId: string;
+    ply: number;
+    source: string;
+}
+
+export interface SourceResponse {
+    key: string;
+    kind: string;
+    name: string;
+}
+
+export interface SpeedRatingResponse {
+    gamesCounted: number;
+    latestChange: number;
+    points: RatingPointResponse[];
+    speed: string;
+}
+
+export interface StarterBody {
+    moves: string[];
+    opening: string;
+    text: string;
+    title: string;
+}
+
+export interface StartGameResponse {
+    favorite: boolean;
+    game: GameCard;
+}
+
+export interface StartGamesResponse {
+    favorites: StartGameResponse[];
+    recent: StartGameResponse[];
+}
+
+export interface Statistics {
+    averageCentipawnLoss: number;
+    averageLoss: number;
+    blunders: number;
+    byPhase: { [index: string]: PhaseStatistics };
+    inaccuracies: number;
+    mistakes: number;
+    moves: number;
+}
+
+export interface StatusResponse {
+    analyzed: number;
+    currentGameId: string;
+    eligible: number;
+    judged: number;
+    pass: string;
+    problem: string;
+    resumesAt: string;
+    skipped: number;
+    state: string;
+    total: number;
+    waitReason: string;
+}
+
+export interface StepResponse {
+    combinedWith: PatternResponse;
+    ratingHigh: number;
+    ratingLow: number;
+}
+
+export interface StorageResponse {
+    databaseBytes: number;
+    requiredFreeBytes: number;
+    usableBytes: number;
+}
+
+export interface StoredResponse {
+    downloadChecksum: string;
+    importedAt: string;
+    importerVersion: string;
+    recordCount: number;
+    snapshotDate: string;
+    sourceUrl: string;
+}
+
+export interface StudyMoveResponse {
+    fen: string;
+    san: string;
+    uci: string;
+}
+
+export interface StudyOpeningResponse {
+    eco: string;
+    name: string;
+}
+
+export interface StudyPlayerResponse {
+    name: string;
+    rating: number;
+    title: string;
+}
+
+export interface StudyVariationResponse {
+    ending: string;
+    fen: string;
+    games: GameSummaryResponse[];
+    mainLine: MainLineMoveResponse[];
+    opening: StudyOpeningResponse;
+    positionGames: number;
+    stale: boolean;
+    start: string;
+    variation: StudyMoveResponse[];
+}
+
+export interface SummaryBody {
+    color: string;
+    coverageTarget: number;
+    id: number;
+    moveCount: number;
+    name: string;
+    startMoves: string[];
+    updatedAt: Date;
+}
+
+export interface Tactic {
+    kind: string;
+    lineIndex: number;
+    piece: string;
+    square: string;
+    targets: string[];
+    theme: string;
+}
+
+export interface TacticResponse {
+    kind: string;
+    theme: string;
+}
+
+export interface TimeControl {
+    daysPerTurn: number;
+    incrementSeconds: number;
+    initialSeconds: number;
+    label: string;
+}
+
+export interface TopGameResponse {
+    black: OpeningExplorerPlayerResponse;
+    id: string;
+    uci: string;
+    white: OpeningExplorerPlayerResponse;
+    winner: string;
+    year: number;
+}
+
+export interface VariationDetailResponse {
+    high: number;
+    low: number;
+    opening: OpeningSummary;
+    preparing: boolean;
+    startingFen: string;
+    startingLine: OpeningsPuzzlesMoveResponse[];
+    variation: OpeningsPuzzlesVariationResponse;
+}
+
+export interface VariationPuzzlesNextResponse {
+    attempt: PuzzleAttemptAttemptResponse;
+    progress: VariationPuzzlesProgressResponse;
+}
+
+export interface VariationPuzzlesPackageResponse {
+    high: number;
+    low: number;
+    phase: string;
+    progress: VariationPuzzlesProgressResponse;
+    puzzles: number;
+}
+
+export interface VariationPuzzlesProgressResponse {
+    lastRating: number;
+    presented: number;
+}
+
+export interface Version {
+    blunders: number;
+    completedAt: string;
+    currentProfile: boolean;
+    id: number;
+    inaccuracies: number;
+    mistakes: number;
+    moves: number;
+}
+
+export interface VersionResponse {
+    completedAt: string;
+    currentProfile: boolean;
+    id: number;
+}
+
+export type IssueKind = "rejected" | "conflict";
+
+export type Phase = "downloading" | "importing" | "finalizing" | "paused" | "failed" | "verified";
+
+export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";

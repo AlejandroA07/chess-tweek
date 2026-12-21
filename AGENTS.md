@@ -9,6 +9,7 @@ Use Java 25, Node 24 and pnpm. Analysis needs Stockfish on the PATH or in Homebr
 - Start with `./scripts/start.sh`. For live UI edits, also run `pnpm frontend:dev` and open `http://127.0.0.1:5173`.
 - Backend tests and packaging — `./mvnw clean verify`.
 - Frontend — `pnpm frontend:test`, `pnpm frontend:lint`, `pnpm frontend:build`. Build before `pnpm frontend:e2e` (Playwright mocks every `/api` request).
+- After changing an API response record, run `pnpm api:types`. `ApiTypesTest` fails until `frontend/src/shared/api/apiTypes.ts` matches.
 - `node scripts/verify.mjs` checks only docs and whitespace for local edits limited to `README.md`, `GLOSSARY.md` and approved Markdown under `docs/`. Otherwise it runs the full suite, including for `AGENTS.md`.
 - Full verification on a clean commit — `node scripts/verify.mjs --full`. Use `--verbose` for diagnosis. GitHub requires `Verify (macOS)` in `.github/workflows/verify.yml`.
 

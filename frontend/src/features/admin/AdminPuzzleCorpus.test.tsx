@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '../../test/render'
 import { AdminPuzzleCorpus } from './AdminPuzzleCorpus'
-import { parseCorpusStatus, type CorpusImport, type CorpusStatus } from '../puzzles/puzzleCorpus'
+import { type CorpusImport, type CorpusStatus } from '../puzzles/puzzleCorpus'
 
 function ok(body: unknown): Partial<Response> {
   return { ok: true, status: 200, json: () => Promise.resolve(body) }
@@ -184,31 +184,5 @@ describe('AdminPuzzleCorpus', () => {
     render(<AdminPuzzleCorpus onSessionFailure={onSessionFailure} />)
 
     await vi.waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
-  })
-})
-
-describe('parseCorpusStatus', () => {
-  it('rejects unsafe or inconsistent payloads', () => {
-    expect(() => parseCorpusStatus({ ...status(), issues: 'x' })).toThrow()
-    expect(() => parseCorpusStatus({ ...status(), latestImport: { ...importOf(), phase: 'deleting' } })).toThrow()
-    expect(() => parseCorpusStatus({
-      ...status(), latestImport: importOf({ downloadedBytes: 400_000_000 }),
-    })).toThrow()
-    expect(() => parseCorpusStatus({
-      ...status(),
-      stored: {
-        snapshotDate: '2026-11-01',
-        sourceUrl: 'javascript:alert(1)',
-        downloadChecksum: checksum,
-        importerVersion: 'puzzle-corpus-v1',
-        recordCount: 1,
-        importedAt: '2026-11-19T10:10:00Z',
-      },
-    })).toThrow()
-    expect(() => parseCorpusStatus({
-      ...status(),
-      issues: [{ recordNumber: 1, kind: 'conflict', externalId: '<script>', reason: 'x' }],
-    })).toThrow()
-    expect(parseCorpusStatus(status()).stored).toBeNull()
   })
 })

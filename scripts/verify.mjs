@@ -38,8 +38,6 @@ function committedRange() {
 async function frontend(run) {
   await run('frontend-tests', 'pnpm', ['frontend:test'])
   await run('lint', 'pnpm', ['frontend:lint'])
-  // Known vulnerabilities in any locked package, at any severity, fail the gate.
-  await run('audit', 'pnpm', ['audit'])
   await run('chromium', 'pnpm', ['--dir', 'frontend', 'exec', 'playwright', 'install', 'chromium'])
   // Playwright sets FORCE_COLOR for workers. Do not pass a conflicting color preference.
   await run('browser-tests', 'pnpm', ['frontend:e2e'], { env: { NO_COLOR: undefined } })
@@ -62,6 +60,12 @@ async function verify(run) {
   if (!head && !ci && docsOnly(files) && !names('ls-files', '-u', '-z').length) return 'Documentation passed.'
 
   await run('verification-tests', process.execPath, ['--test', 'scripts/verification.test.mjs'])
+  // Known vulnerabilities in the backend's resolved Maven dependencies (test scope excluded) or any
+  // locked pnpm package, at any severity, fail the gate. The pom is our own, so the scanner's
+  // advice to trust it before resolving is left out of the log with --verbosity error.
+  await run('vulnerabilities', 'osv-scanner', [
+    'scan', 'source', '--verbosity', 'error', '--lockfile=pom.xml', '--lockfile=pnpm-lock.yaml',
+  ])
   await build(run, frontend)
   await run('final-whitespace', 'git', ['diff', '--check'])
   if (head && head !== cleanCommit()) throw new Error('The commit changed during verification.')

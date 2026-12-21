@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { requestUrl, settle } from '../../test/fetchStub'
@@ -54,7 +54,7 @@ describe('Own Puzzles', () => {
 
   it('shows New, Repetition, Discarded, the Training Lists, and every category with counts', async () => {
     stubFetch(() => ({}))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('heading', { name: 'New Own Puzzles 4' })).toBeInTheDocument()
     expect(screen.getByText(/3 from Lichess and 1 from chess.com/)).toBeInTheDocument()
@@ -89,7 +89,7 @@ describe('Own Puzzles', () => {
         }),
       }
       : {})
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('heading', { name: 'No Own Puzzles yet' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Games' })).toHaveAttribute('href', '#/games')
   })
@@ -98,7 +98,7 @@ describe('Own Puzzles', () => {
     const calls = stubFetch((call) => call.url.startsWith('/api/training/own-puzzles/new?')
       ? { body: { total: 25, puzzles: [puzzle(), puzzle({ id: 42, label: 'inaccuracy', openingName: null, tactics: [] })] } }
       : {})
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'own-new', site: 'chesscom', order: 'random' }}
@@ -138,7 +138,7 @@ describe('Own Puzzles', () => {
   ])('ignores unknown %s values and still accepts a valid selection', async (label, valid, destination) => {
     stubFetch(() => ({}))
     window.history.replaceState(null, '', '#/puzzles/own/new/all/newest')
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'own-new', site: 'all', order: 'newest' }}
@@ -164,7 +164,7 @@ describe('Own Puzzles', () => {
       }
       return {}
     })
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-new', site: 'all', order: 'newest' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-new', site: 'all', order: 'newest' }} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /^Discard Blunder at move 12 \(Black\)/ }))
     const confirm = screen.getByRole('group', { name: /Discard Blunder at move 12 \(Black\)/ })
@@ -192,7 +192,7 @@ describe('Own Puzzles', () => {
       if (call.url === '/api/training/own-puzzles/41/restore') return { status: 204 }
       return {}
     })
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-discarded' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-discarded' }} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /^Restore Blunder/ }))
     expect(await screen.findByRole('status')).toHaveTextContent('restored to New Own Puzzles.')
@@ -213,7 +213,7 @@ describe('Own Puzzles', () => {
       }
       return {}
     })
-    render(
+    renderWithRouter(
       <StrictMode>
         <PuzzleTraining
           connectionState="connected"
@@ -254,7 +254,7 @@ describe('Own Puzzles', () => {
       if (call.url === '/api/training/own-puzzles/41/discard') return { status: 204 }
       return {}
     })
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'own-solve', site: 'lichess', order: 'newest', first: null }}
@@ -279,7 +279,7 @@ describe('Own Puzzles', () => {
       if (call.url.startsWith('/api/training/own-puzzles/new/attempts')) return { status: 201, body: attempt() }
       return {}
     })
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'own-solve', site: 'all', order: 'newest', first: 41 }}
@@ -306,7 +306,7 @@ describe('Own Puzzles', () => {
       }
       return {}
     })
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-session', list: 'hard_to_solve' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-session', list: 'hard_to_solve' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('1 of 2')).toBeInTheDocument()
     expect(screen.getByText('Own Repetition · Practice Session')).toBeInTheDocument()
@@ -324,7 +324,7 @@ describe('Own Puzzles', () => {
       }
       return {}
     })
-    const { unmount } = render(
+    const { unmount } = renderWithRouter(
       <PuzzleTraining connectionState="connected" route={{ kind: 'own-repetition' }} onSessionFailure={vi.fn()} />,
     )
     expect(await screen.findByRole('link', { name: 'Practice Worth Repeating' }))
@@ -333,7 +333,7 @@ describe('Own Puzzles', () => {
     expect(screen.getByRole('link', { name: 'Browse Mastered' })).toHaveAttribute('href', '#/puzzles/own/repetition/mastered')
     unmount()
 
-    const mastered = render(
+    const mastered = renderWithRouter(
       <PuzzleTraining connectionState="connected" route={{ kind: 'own-mastered' }} onSessionFailure={vi.fn()} />,
     )
     expect(await screen.findByRole('link', { name: 'Indian Game' }))
@@ -342,7 +342,7 @@ describe('Own Puzzles', () => {
     expect(screen.getByRole('link', { name: 'Fork' })).toHaveAttribute('href', '#/puzzles/own/repetition/mastered/tactic/fork')
     mastered.unmount()
 
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'own-mastered-practice', group: 'opening', key: 'Indian Game' }}
@@ -360,7 +360,7 @@ describe('Own Puzzles', () => {
     stubFetch((call) => call.url === '/api/training/own-puzzles'
       ? { body: overview({ lists: lists().map((entry) => ({ ...entry, puzzles: 0 })) }) }
       : {})
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
     const card = (await screen.findByRole('heading', { name: 'Practice your Own Puzzles' })).closest('section') as HTMLElement
     expect(within(card).queryByRole('link')).not.toBeInTheDocument()
     expect(card).toHaveTextContent('No Own Puzzles in a Training List yet.')
@@ -369,7 +369,7 @@ describe('Own Puzzles', () => {
   it('reports a revoked session and rejects an unexpected response shape', async () => {
     const onSessionFailure = vi.fn()
     stubFetch((call) => call.url === '/api/training/own-puzzles' ? { status: 401, body: {} } : {})
-    const first = render(
+    const first = renderWithRouter(
       <PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={onSessionFailure} />,
     )
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
@@ -378,7 +378,7 @@ describe('Own Puzzles', () => {
     stubFetch((call) => call.url.startsWith('/api/training/own-puzzles/new?')
       ? { body: { total: 1, puzzles: [{ ...puzzle(), sourceGame: { source: 'chesscom', gameId: '../x', ply: 24 } }] } }
       : {})
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'own-new', site: 'all', order: 'newest' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-new', site: 'all', order: 'newest' }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('New Own Puzzles could not be loaded. Nothing has changed.')
     expect(screen.queryByRole('link', { name: /Open source game/ })).not.toBeInTheDocument()
   })

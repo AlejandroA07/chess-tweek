@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import styles from './GameReviewOpening.module.css'
 import { moveLabel } from './reviewText'
 import { explorerHref, START_FEN, studyHref } from '../openings/openingExplorer'
@@ -255,8 +257,8 @@ function LeftTheoryResult({
             Show Stockfish's reply
           </button>
         )}
-        <a className={styles.link} href={studyLink}>Study this variation</a>
-        <a className={styles.link} href={explorerLink}>Open in the explorer</a>
+        <Link className={styles.link} to={routePath(studyLink)}>Study this variation</Link>
+        <Link className={styles.link} to={routePath(explorerLink)}>Open in the explorer</Link>
       </div>
     </div>
   )

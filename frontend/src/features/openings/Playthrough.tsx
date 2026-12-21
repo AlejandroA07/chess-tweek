@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { BUSY_RETRY_MILLIS, useEngineRequest } from './useEngineRequest'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { EvaluationBar, formatEngineScore, type BarEvaluation } from '../../shared/chess/EvaluationBar'
@@ -302,7 +304,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
         <div aria-live="polite">
           {saving === 'saving' && <p role="status">Saving the line on the board…</p>}
           {saving === 'idle' && savedId !== null && savedKey === lineKey &&
-            <p className={panelStyles.muted}>This line is saved in <a href={SAVED_PLAYTHROUGHS}>Saved Playthroughs</a>.</p>}
+            <p className={panelStyles.muted}>This line is saved in <Link to={routePath(SAVED_PLAYTHROUGHS)}>Saved Playthroughs</Link>.</p>}
           {saving === 'idle' && savedId !== null && savedKey !== lineKey &&
             <p className={panelStyles.muted}>The line on the board differs from the saved one. Save changes to keep it.</p>}
         </div>

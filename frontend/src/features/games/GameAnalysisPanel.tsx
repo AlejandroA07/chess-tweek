@@ -7,6 +7,8 @@ import type {
   AnalysisPerspective,
   AnalysisRequestFailure,
 } from './analysis'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 
 const perspectiveLabels: Record<AnalysisPerspective, string> = {
   my_moves: 'your moves',
@@ -104,7 +106,7 @@ export function GameAnalysisPanel({
           {refused}
           <div className={styles.actions}>
             {startFailures[startFailure].admin && (
-              <a className={styles.secondary} href={SETTINGS}>Open Settings</a>
+              <Link className={styles.secondary} to={routePath(SETTINGS)}>Open Settings</Link>
             )}
             <button className={styles.tertiary} type="button" onClick={onDismiss}>Dismiss</button>
           </div>
@@ -197,7 +199,7 @@ export function GameAnalysisPanel({
         </div>
         <div className={styles.actions}>
           <button className={styles.secondary} type="button" onClick={onRetry}>Try Again</button>
-          {failure.admin && <a className={styles.secondary} href={SETTINGS}>Open Settings</a>}
+          {failure.admin && <Link className={styles.secondary} to={routePath(SETTINGS)}>Open Settings</Link>}
           <button className={styles.tertiary} type="button" onClick={onDismiss}>Dismiss</button>
         </div>
       </section>

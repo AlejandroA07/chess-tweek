@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '../../test/render'
+import { screen, waitFor, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningsDashboard, notesText, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
 import { START_FEN } from './openingExplorer'
@@ -9,7 +9,7 @@ describe('OpeningsDashboard', () => {
 
   it('shows Explorer, My Openings, Studies, and Repertoires cards with their status lines', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
-    render(<OpeningsDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningsDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
       .toEqual(['Explorer', 'My Openings', 'Studies', 'Repertoires'])
@@ -28,7 +28,7 @@ describe('OpeningsDashboard', () => {
 
   it('shows the connection line and requests nothing while disconnected', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<OpeningsDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningsDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
     expect(screen.getAllByText('Connect Lichess to explore openings')).toHaveLength(4)
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -37,7 +37,7 @@ describe('OpeningsDashboard', () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
       settle(() => respond(requestUrl(input), { '/api/study/sources': json({ error: 'not_connected' }, 401) }))))
-    render(<OpeningsDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<OpeningsDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
     expect(await screen.findByText('3 positions with notes in 2 openings')).toBeInTheDocument()

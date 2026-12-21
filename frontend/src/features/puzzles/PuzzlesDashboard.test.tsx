@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '../../test/render'
+import { screen, waitFor, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining } from './PuzzleTraining'
 import { completedText, newOwnText, repetitionText } from './PuzzlesDashboard'
@@ -11,7 +11,7 @@ describe('PuzzlesDashboard', () => {
 
   it('shows six equal cards, three across, each opening its Puzzles area with a status line', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
 
     const cards = screen.getByRole('list', { name: 'Puzzles areas' })
     expect(cards).toHaveAttribute('data-columns', '3')
@@ -42,7 +42,7 @@ describe('PuzzlesDashboard', () => {
 
   it('shows the connection line and requests nothing while disconnected', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<PuzzleTraining connectionState="disconnected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="disconnected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
     expect(screen.getAllByText('Connect Lichess to train puzzles')).toHaveLength(6)
     expect(screen.getByRole('link', { name: 'Open Random' })).toHaveAttribute('href', '#/puzzles/random')
     expect(fetch).not.toHaveBeenCalled()
@@ -50,7 +50,7 @@ describe('PuzzlesDashboard', () => {
 
   it('shows loading while the connection is checked and a failure when the session service is unavailable', () => {
     vi.stubGlobal('fetch', vi.fn())
-    const { rerender } = render(
+    const { rerender } = renderWithRouter(
       <PuzzleTraining connectionState="checking" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />,
     )
     expect(screen.getAllByText('Loading…')).toHaveLength(6)
@@ -63,7 +63,7 @@ describe('PuzzlesDashboard', () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
       settle(() => respond(requestUrl(input), { '/api/training/puzzles/ladders': json({ code: 'not_connected' }, 401) }))))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
     expect(await screen.findByText('4 new Own Puzzles')).toBeInTheDocument()

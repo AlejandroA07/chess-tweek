@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { BoardSteps, boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
@@ -181,7 +183,7 @@ function StudyPage({ route, onSessionFailure }: {
   ].join(': ')
 
   return <div className={styles.explorer}>
-    <a className={styles.backLink} href={explorerHref(route)}>Back to the explorer</a>
+    <Link className={styles.backLink} to={routePath(explorerHref(route))}>Back to the explorer</Link>
     <section className={styles.intro} aria-labelledby="study-title">
       <p className={styles.eyebrow}>Study this variation</p>
       <h2 id="study-title">{data?.opening?.name ?? 'This variation'}</h2>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Repertoires } from './Repertoires'
 import { positionKey } from '../../shared/chess/boardPosition'
@@ -109,7 +109,7 @@ describe('Repertoires', () => {
       if (url.startsWith('/api/explorer/line')) return response({ start: START_FEN, moves: [{ uci: 'e2e4', san: 'e4', fen: AFTER_E4 }], fen: AFTER_E4 })
       return undefined
     })
-    render(<Repertoires route={{ kind: 'list', start: ['e2e4'] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={{ kind: 'list', start: ['e2e4'] }} onSessionFailure={vi.fn()} />)
 
     const list = await screen.findByRole('list')
     expect(within(list).getByRole('link', { name: 'London System' })).toHaveAttribute('href', '#/openings/repertoires/3')
@@ -130,7 +130,7 @@ describe('Repertoires', () => {
       if (url === '/api/repertoires') return response({ repertoires: [], limit: 50 })
       return undefined
     })
-    render(<Repertoires route={{ kind: 'list', start: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={{ kind: 'list', start: [] }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText('No repertoires yet. Make one below.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'London System' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create repertoire' }))
@@ -141,7 +141,7 @@ describe('Repertoires', () => {
   it('marks prepared replies, gaps, and rare replies, and a played move only explores', async () => {
     const state = { detail: repertoire() as unknown }
     const requests = stub(builderHandler(state))
-    render(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('Opponent to move: no replies prepared yet.')).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Moves played in Lichess Rapid games rated 1600–1999' })
@@ -159,7 +159,7 @@ describe('Repertoires', () => {
   it('shows the prepared move and opens it', async () => {
     const state = { detail: repertoire() as unknown }
     stub(builderHandler(state))
-    render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText('Your move: you play 1. d4.')).toBeInTheDocument()
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Your move')
@@ -184,7 +184,7 @@ describe('Repertoires', () => {
       }
       return undefined
     }))
-    render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Check coverage' }))
 
     expect(await screen.findByText('71%')).toBeInTheDocument()
@@ -209,7 +209,7 @@ describe('Repertoires', () => {
     stub(builderHandler(state, (url) => url === '/api/repertoires/3/coverage'
       ? response({ target: 1000, startGames: 100_000, coveredPercent: 40, stop: 'rate_limited', retryAfterSeconds: 60, checkedPositions: 3, gaps: [] })
       : undefined))
-    render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Check coverage' }))
     expect(await screen.findByText('Lichess asked Chess Tweek to slow down, so the check stopped. Check again in 60 seconds to continue.')).toBeInTheDocument()
     // A stopped check has not found every gap, so its share is only an upper bound.
@@ -221,7 +221,7 @@ describe('Repertoires', () => {
     const state = { detail: repertoire() as unknown }
     const onSessionFailure = vi.fn()
     stub(builderHandler(state, (url) => url === '/api/repertoires/3/coverage' ? response({ error: 'not_connected' }, 401) : undefined))
-    render(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByRole('link', { name: 'Export as PGN' })).toHaveAttribute('href', '/api/repertoires/3/export')
     expect(screen.queryByLabelText('Or paste PGN')).not.toBeInTheDocument()

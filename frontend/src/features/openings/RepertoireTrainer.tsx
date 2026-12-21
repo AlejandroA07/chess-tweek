@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
@@ -130,7 +132,7 @@ export function RepertoireTrainer({ sessionId, onSessionFailure }: { sessionId: 
 
   if (loadFailure !== null) {
     return <div className={styles.explorer}>
-      <a className={styles.backLink} href={REPERTOIRES}>Back to Repertoires</a>
+      <Link className={styles.backLink} to={routePath(REPERTOIRES)}>Back to Repertoires</Link>
       <p role="alert">{failureText(loadFailure)}</p>
     </div>
   }
@@ -141,7 +143,7 @@ export function RepertoireTrainer({ sessionId, onSessionFailure }: { sessionId: 
   const toMove = drill.fen.split(' ')[1] === 'w' ? 'White' : 'Black'
 
   return <div className={styles.explorer}>
-    <a className={styles.backLink} href={repertoireHref(drill.repertoireId)}>Back to {drill.repertoireName}</a>
+    <Link className={styles.backLink} to={routePath(repertoireHref(drill.repertoireId))}>Back to {drill.repertoireName}</Link>
     <div className={styles.workspace}>
       <div className={styles.boardColumn} data-active-board>
         <InteractiveChessBoard
@@ -274,7 +276,7 @@ function SummaryPanel({ sessionId, repertoireId, onSessionFailure }: {
         <h3>Weakest positions</h3>
         <ol className={own.summaryList} aria-label="Weakest positions">
           {summary.weakest.map((weak, index) => <li key={index}>
-            <a href={repertoireHref(repertoireId, weak.line)}>Position {index + 1}</a>{' '}
+            <Link to={routePath(repertoireHref(repertoireId, weak.line))}>Position {index + 1}</Link>{' '}
             <span className={panelStyles.muted}>{weak.wrong} wrong, {weak.right} right</span>
           </li>)}
         </ol>
@@ -283,7 +285,7 @@ function SummaryPanel({ sessionId, repertoireId, onSessionFailure }: {
         For how much of the opening your repertoire covers, open the repertoire and press Check coverage.
       </p>
       <div className={styles.noteActions}>
-        <a className={styles.studyLink} href={repertoireHref(repertoireId)}>Open the repertoire</a>
+        <Link className={styles.studyLink} to={routePath(repertoireHref(repertoireId))}>Open the repertoire</Link>
       </div>
       <TrainButton repertoireId={repertoireId} onSessionFailure={onSessionFailure} />
     </>}

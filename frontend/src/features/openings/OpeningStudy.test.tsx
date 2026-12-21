@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from './OpeningStudy'
 import { parseStudyRoute, scoreText, START_FEN, studyHref } from './openingExplorer'
@@ -90,7 +90,7 @@ describe('OpeningStudy', () => {
 
   it('shows the main line until theory ends, then Stockfish, and steps through it', async () => {
     const requests = stub(api())
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
     expect(screen.getByText(/5,120 Masters games reached this position/)).toBeInTheDocument()
@@ -122,7 +122,7 @@ describe('OpeningStudy', () => {
 
   it('starts a playthrough from the shown position as the side at the bottom and ends it', async () => {
     const requests = stub(api())
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     const panel = await screen.findByRole('region', { name: 'Main line' })
     fireEvent.click(within(panel).getByRole('button', { name: '3. e3' }))
@@ -141,7 +141,7 @@ describe('OpeningStudy', () => {
 
   it('steps through a Masters game from the study position and returns to the main line', async () => {
     const requests = stub(api())
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'GM Carlsen, Magnus (2859) – GM Giri, Anish (2764)' }))
     const panel = await screen.findByRole('region', { name: 'Carlsen, Magnus – Giri, Anish, 2023' })
@@ -171,7 +171,7 @@ describe('OpeningStudy', () => {
       if (url === '/api/study/masters-games/EfGh5678') return response({ ...GAME, id: 'EfGh5678', white: second.white, black: second.black, year: 2024 })
       return handler(url, init)
     })
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /Carlsen/ }))
     fireEvent.click(screen.getByRole('button', { name: /Nakamura/ }))
@@ -195,7 +195,7 @@ describe('OpeningStudy', () => {
         : response({ error: 'engine_profile_missing' }, 409),
       game: () => response({ error: 'masters_game_not_found' }, 404),
     }))
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('Stockfish is busy with a game analysis. Try again when it finishes.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -207,7 +207,7 @@ describe('OpeningStudy', () => {
 
   it('ends a repeating main line without asking Stockfish', async () => {
     const requests = stub(api({ variation: () => response(variation({ ending: 'repetition' })) }))
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText(/the main line repeats a position/)).toBeInTheDocument()
     expect(requests.some((request) => request.includes('/api/study/engine-line'))).toBe(false)
@@ -215,7 +215,7 @@ describe('OpeningStudy', () => {
 
   it('asks Stockfish only when theory ended, and reports an interrupted main line', async () => {
     const requests = stub(api({ variation: () => response(variation({ ending: 'interrupted' })) }))
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('Lichess stopped answering, so the main line ends early.')).toBeInTheDocument()
     expect(requests.some((request) => request.includes('/api/study/engine-line'))).toBe(false)
@@ -224,7 +224,7 @@ describe('OpeningStudy', () => {
   it('names a rate limit, retries, and hands a lost session to the app', async () => {
     let calls = 0
     stub(api({ variation: () => ++calls === 1 ? response({ error: 'lichess_rate_limited' }, 429, { 'Retry-After': '45' }) : response(variation()) }))
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 45 seconds.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -233,13 +233,13 @@ describe('OpeningStudy', () => {
     vi.unstubAllGlobals()
     stub(api({ variation: () => response({ error: 'not_connected' }, 401) }))
     const onSessionFailure = vi.fn()
-    render(<OpeningStudy route={{ from: null, moves: [], puzzles: null }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<OpeningStudy route={{ from: null, moves: [], puzzles: null }} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 
   it('rejects a malformed answer', async () => {
     stub(api({ variation: () => response(variation({ mainLine: [{ ...NF6, games: -1 }] })) }))
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('The variation could not be studied.')).toBeInTheDocument()
   })

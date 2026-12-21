@@ -1,5 +1,7 @@
 import { SETTINGS } from '../../shared/ui/settingsRoute'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { storeResult } from '../../shared/api/queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './GameRetrievalPanel.module.css'
@@ -143,7 +145,7 @@ export function GameRetrievalPanel({
         <div className={styles.account} role="status">
           <p>No chess.com username is saved for this account yet.</p>
           <p>
-            <a ref={adminLink} href={SETTINGS} onClick={onClose}>Add your chess.com username in Settings</a>, then come back
+            <Link ref={adminLink} to={routePath(SETTINGS)} onClick={onClose}>Add your chess.com username in Settings</Link>, then come back
             to get games.
           </p>
         </div>

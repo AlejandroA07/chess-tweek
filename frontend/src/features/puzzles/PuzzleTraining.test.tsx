@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
@@ -35,14 +35,14 @@ describe('PuzzleTraining', () => {
 
   it('asks for a Lichess connection before training', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<PuzzleTraining connectionState="disconnected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="disconnected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Connect Lichess to train puzzles' })).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it('lists themes in Lichess order with counts, descriptions, and a By openings section', async () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({ categories: categories() }))))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'themes' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'themes' }} onSessionFailure={vi.fn()} />)
 
     const fork = await screen.findByRole('link', { name: /^Fork 1,234,567/ })
     expect(fork).toHaveAttribute('href', '#/puzzles/category/theme/fork')
@@ -64,7 +64,7 @@ describe('PuzzleTraining', () => {
 
   it('expands opening families and keeps sorting and filtering', async () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({ categories: categories() }))))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'openings' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'openings' }} onSessionFailure={vi.fn()} />)
 
     const families = async () => (await screen.findAllByRole('heading', { level: 3 })).map((heading) => heading.textContent)
     expect(await families()).toEqual(['Sicilian Defense 9,000', 'Caro-Kann Defense 4,321'])
@@ -97,7 +97,7 @@ describe('PuzzleTraining', () => {
   it('offers a retry when categories cannot load and reports a revoked session', async () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn(() => settle(() => new Response('{}', { status: 401 }))))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'themes' }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'themes' }} onSessionFailure={onSessionFailure} />)
     expect(await screen.findByText(/categories could not be loaded/)).toBeInTheDocument()
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
@@ -119,7 +119,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Random puzzle' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Loading a puzzle…' })).toBeInTheDocument()
@@ -172,7 +172,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'category', category: 'theme', key: 'fork' }}
@@ -211,7 +211,7 @@ describe('PuzzleTraining', () => {
       if (url.endsWith('/attempts/7/hint')) return response({ error: 'attempt_finished' }, 409)
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'every stored puzzle is already in one of your Training Lists, or the library is empty',
@@ -234,7 +234,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <StrictMode>
         <PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />
       </StrictMode>,
@@ -253,7 +253,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Show solution' }))
     expect(await screen.findByText('10.9 s, solution shown')).toBeInTheDocument()
   })
@@ -268,7 +268,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     await screen.findByRole('heading', { name: 'White to move' })
     play('b2', 'g7')
     expect(await screen.findByRole('alert')).toHaveTextContent('That action could not be completed')
@@ -282,7 +282,7 @@ describe('PuzzleTraining', () => {
       if (url.endsWith('/repetition')) return response({ lists: listCounts() })
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'repetition' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'repetition' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('link', { name: 'Practice Hard to Solve' }))
       .toHaveAttribute('href', '#/puzzles/repetition/hard-to-solve')
@@ -323,7 +323,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'session', list: 'worth_repeating' }}
@@ -368,7 +368,7 @@ describe('PuzzleTraining', () => {
       if (url.endsWith('/sessions/9/attempts')) return response({ error: 'session_not_found' }, 404)
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining connectionState="connected" route={{ kind: 'session', list: 'retiring' }} onSessionFailure={vi.fn()} />,
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('Retiring has no puzzles right now.')
@@ -404,7 +404,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'mastered' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'mastered' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('4 Mastered puzzles.')).toBeInTheDocument()
     const themes = within(screen.getByRole('region', { name: 'By theme' })).getAllByRole('link')
@@ -425,7 +425,7 @@ describe('PuzzleTraining', () => {
       if (url.endsWith('/repetition/mastered')) return response({ total: 0, categories: [] })
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'mastered' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'mastered' }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText(/No Mastered puzzles yet/)).toBeInTheDocument()
   })
 
@@ -448,7 +448,7 @@ describe('PuzzleTraining', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'mastered-practice', category: 'theme', key: 'fork' }}
@@ -473,7 +473,7 @@ describe('PuzzleTraining', () => {
       if (url.endsWith('/random/attempts')) return response({ ...attempt(), solutionMoves: ['b2g7'], rating: 99_999 }, 201)
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('A puzzle could not be started')
     expect(screen.queryByRole('heading', { name: 'White to move' })).not.toBeInTheDocument()
   })

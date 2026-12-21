@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningNotes, Openings } from './Openings'
 import { explorerHref, parseExplorerRoute, START_FEN } from './openingExplorer'
@@ -78,7 +78,7 @@ describe('Openings', () => {
         uciMoves: ['e2e4', 'c7c6', 'd2d4', 'd7d5', 'e4e5'], fen: START_FEN, excerpt: 'My plan.' },
       { source: 'owner', opening: null, title: null, moves: [], uciMoves: [], fen: AFTER_E4, excerpt: 'Sicilian thoughts.' },
     ] }) : undefined)
-    render(<OpeningNotes onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningNotes onSessionFailure={vi.fn()} />)
 
     // The page title names it: no eyebrow, heading, or introduction above the notes.
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
@@ -92,7 +92,7 @@ describe('Openings', () => {
 
   it('says how to write a first note when My Openings is empty', async () => {
     stub((url) => url === '/api/explorer/notes/index' ? response({ entries: [] }) : undefined)
-    render(<OpeningNotes onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningNotes onSessionFailure={vi.fn()} />)
     expect(await screen.findByText(/No notes yet\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Explorer' })).toHaveAttribute('href', '#/openings/explore')
   })
@@ -107,7 +107,7 @@ describe('Openings', () => {
       return undefined
     })
     window.location.hash = '#/openings/explore/line/e2e4,c7c6'
-    render(<Openings explore={{ from: null, moves: ['e2e4', 'c7c6'] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: ['e2e4', 'c7c6'] }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('B10')).toBeInTheDocument()
     expect(screen.getByText(/Caro-Kann Defense/, { selector: 'p' })).toBeInTheDocument()
@@ -145,7 +145,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
       return undefined
     })
-    render(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
     await screen.findByText(/games · White wins/)
 
     fireEvent.click(screen.getByRole('radio', { name: 'Lichess' }))
@@ -169,7 +169,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
       return undefined
     })
-    render(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText(/Lichess could not be reached, so these are the results saved on/)).toBeInTheDocument()
   })
@@ -192,7 +192,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/notes?')) return response({ note })
       return undefined
     })
-    render(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit note' }))
     const editor = screen.getByLabelText('Your note')
@@ -231,7 +231,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
       return undefined
     })
-    render(<Openings explore={{ from: null, moves: ['e2e4'] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: ['e2e4'] }} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add note' }))
     await screen.findByRole('button', { name: 'Play d4' })
@@ -255,7 +255,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
       return undefined
     })
-    render(<Openings explore={{ from, moves: ['e4e5'] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from, moves: ['e4e5'] }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('button', { name: '3. e5' })).toBeInTheDocument()
   })
@@ -273,7 +273,7 @@ describe('Openings', () => {
       } })
       return undefined
     })
-    render(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete note' }))
     const confirm = screen.getByRole('group', { name: 'Delete your note' })
@@ -291,7 +291,7 @@ describe('Openings', () => {
   it('reports a lost session to the app', async () => {
     const onSessionFailure = vi.fn()
     stub(() => response({ error: 'not_connected' }, 401))
-    render(<Openings explore={{ from: null, moves: [] }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={onSessionFailure} />)
 
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })

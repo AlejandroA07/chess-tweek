@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseSavedPlaythroughRoute, SavedPlaythroughPage, SavedPlaythroughsPanel, savedPlaythroughHref } from './SavedPlaythroughs'
 import { requestUrl, settle } from '../../test/fetchStub'
@@ -79,7 +79,7 @@ describe('Saved playthroughs', () => {
       if (url === '/api/playthroughs/7' && method === 'DELETE') return response(null, 204)
       return undefined
     })
-    render(<SavedPlaythroughsPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<SavedPlaythroughsPanel onSessionFailure={vi.fn()} />)
 
     const link = await screen.findByRole('link', { name: 'London System' })
     expect(link).toHaveAttribute('href', '#/openings/playthrough/7')
@@ -97,7 +97,7 @@ describe('Saved playthroughs', () => {
 
   it('opens a saved playthrough where it ended, with its verdicts, without asking Stockfish again', async () => {
     const requests = stub((url) => url === '/api/playthroughs/7' ? response(opened()) : undefined)
-    render(<SavedPlaythroughPage id={7} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<SavedPlaythroughPage id={7} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: /Playthrough board: after 3. e3: Black to move: You play Black/ })).toBeInTheDocument()
@@ -112,7 +112,7 @@ describe('Saved playthroughs', () => {
 
   it('says when a saved playthrough is gone', async () => {
     stub(() => response({ error: 'playthrough_not_found' }, 404))
-    render(<SavedPlaythroughPage id={7} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<SavedPlaythroughPage id={7} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This playthrough is no longer saved in Games.')
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()

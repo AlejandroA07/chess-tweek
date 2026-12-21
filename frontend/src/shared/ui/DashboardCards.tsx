@@ -1,4 +1,6 @@
 import styles from './DashboardCards.module.css'
+import { Link } from 'react-router'
+import { routePath } from './routePath'
 
 /** One card's status line: still loading, a sentence, or a failure to load. */
 export type CardStatus = { kind: 'loading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
@@ -84,7 +86,7 @@ export function DashboardCards({
           <p className={styles.status}>
             {card.status === null ? disconnectedText : statusText(card.status)}
           </p>
-          <a href={card.href} aria-label={`Open ${card.title}`}>Open</a>
+          <Link to={routePath(card.href)} aria-label={`Open ${card.title}`}>Open</Link>
         </li>
       ))}
     </ul>

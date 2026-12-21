@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { storeResult } from '../../shared/api/queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../../shared/api/queryKeys'
@@ -191,7 +193,7 @@ export function GuideCardScreen({ card, connectionState, onSessionFailure }: {
   }
 
   return <div className={layout.page}>
-    <a className={layout.backLink} href={THINKING_GUIDE}>Back to Thinking Guide</a>
+    <Link className={layout.backLink} to={routePath(THINKING_GUIDE)}>Back to Thinking Guide</Link>
     <div className={`${layout.playArea} ${styles.guideArea}`}>
       <div className={layout.board}>{play}</div>
       <div className={layout.sideBox} data-area="left">
@@ -266,7 +268,7 @@ function LineChoice({ previous, onChoose, onSessionFailure }: {
     return <div className={styles.waiting}>
       <h3>No lines to continue yet</h3>
       <p>This card continues a line you keep from {previous.title}. Finish a line there and press "Keep".</p>
-      <a href={guideCardHref(previous.key)}>Play {previous.title}</a>
+      <Link to={routePath(guideCardHref(previous.key))}>Play {previous.title}</Link>
     </div>
   }
   return <div className={styles.waiting} data-list>
@@ -420,7 +422,7 @@ function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
   }
 
   return <div className={layout.page}>
-    <a className={layout.backLink} href={THINKING_GUIDE}>Back to Thinking Guide</a>
+    <Link className={layout.backLink} to={routePath(THINKING_GUIDE)}>Back to Thinking Guide</Link>
     <div className={`${layout.playArea} ${styles.guideArea}`}>
       <div className={layout.board} data-active-board>
         <div className={layout.boardRow}>
@@ -510,7 +512,7 @@ function CardGame({ card, guidance, start, onNewGame, onSessionFailure }: {
             {keepable && next !== null && <div className={styles.keep}>
               {kept?.state === 'kept'
                 ? <p className={feedbackStyles.feedback}>
-                  Kept. Continue it in <a href={guideCardHref(next.key)}>{next.title}</a>.
+                  Kept. Continue it in <Link to={routePath(guideCardHref(next.key))}>{next.title}</Link>.
                 </p>
                 : <button type="button" className={layout.primaryButton} disabled={kept?.state === 'keeping'}
                   onClick={() => void keep()}>

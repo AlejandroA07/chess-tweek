@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '../../test/render'
+import { screen, renderWithRouter } from '../../test/render'
 import { NeedsPiece } from './NeedsPiece'
 
 describe('NeedsPiece', () => {
   it('names the piece and links to Settings', () => {
-    const { container } = render(<NeedsPiece piece="lichess" />)
+    const { container } = renderWithRouter(<NeedsPiece piece="lichess" />)
     expect(container).toHaveTextContent('Needs Lichess. Connect it in Settings.')
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/settings')
   })
 
   it('says how each piece is set up', () => {
     const lines = (['chesscom', 'stockfish', 'puzzles'] as const).map((piece) => {
-      const { container, unmount } = render(<NeedsPiece piece={piece} />)
+      const { container, unmount } = renderWithRouter(<NeedsPiece piece={piece} />)
       const text = container.textContent
       unmount()
       return text
@@ -24,12 +24,12 @@ describe('NeedsPiece', () => {
   })
 
   it('names the part that needs the piece when the rest still works', () => {
-    const { container } = render(<NeedsPiece piece="lichess" feature="Getting Lichess games" />)
+    const { container } = renderWithRouter(<NeedsPiece piece="lichess" feature="Getting Lichess games" />)
     expect(container).toHaveTextContent('Getting Lichess games needs Lichess. Connect it in Settings.')
   })
 
   it('points above instead of linking when it is on Settings', () => {
-    const { container } = render(<NeedsPiece piece="lichess" onSettings />)
+    const { container } = renderWithRouter(<NeedsPiece piece="lichess" onSettings />)
     expect(container).toHaveTextContent('Needs Lichess. Connect it above.')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })

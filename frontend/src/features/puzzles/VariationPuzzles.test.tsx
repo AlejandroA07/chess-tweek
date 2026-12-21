@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from '../openings/OpeningStudy'
 import { VariationPuzzlesPanel } from './VariationPuzzles'
@@ -52,7 +52,7 @@ describe('Puzzles of this variation', () => {
       }
       return undefined
     })
-    render(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
 
     const opening = await screen.findByRole('region', { name: 'Opening 412' })
     expect(within(opening).getByText('At puzzle 3 of 412. Last rating 2140.')).toBeInTheDocument()
@@ -70,7 +70,7 @@ describe('Puzzles of this variation', () => {
   it('never offers the family for a variation without its own puzzles', async () => {
     stub((url) => url.startsWith('/api/study/puzzles?')
       ? response({ opening: 'Caro-Kann Defense: Rare Line', source: null, packages: [] }) : undefined)
-    render(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText(/no puzzles tagged with Caro-Kann Defense: Rare Line/)).toBeInTheDocument()
     expect(screen.getByText(/Puzzles of the whole opening family are not used for a variation/)).toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('Puzzles of this variation', () => {
       return calls === 1 ? response({ error: 'training_unavailable' }, 503)
         : response({ opening: 'Caro-Kann Defense', source: null, packages: [] })
     })
-    render(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<VariationPuzzlesPanel route={ROUTE} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('The puzzles could not be loaded.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -110,7 +110,7 @@ describe('Puzzles of this variation', () => {
       }
       return undefined
     })
-    render(<OpeningStudy route={{ ...ROUTE, puzzles: 'opening' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={{ ...ROUTE, puzzles: 'opening' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
     expect(screen.getByText('Puzzles of this variation · Opening')).toBeInTheDocument()

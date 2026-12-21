@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
@@ -275,7 +276,7 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
     {fen !== null && state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
     {fen !== null && state.kind === 'failed' && <p role="alert">Your studies could not be searched.</p>}
     {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={panelStyles.muted}>
-      None of your studies reaches this position. <a href="#/openings/studies">Add studies on the Studies page</a>.
+      None of your studies reaches this position. <Link to="/openings/studies">Add studies on the Studies page</Link>.
     </p>}
     {fen !== null && state.kind === 'ready' && state.data.length > 0 && <ul className={studyStyles.matches}>
       {state.data.map((match) => <li key={`${match.study.id}:${match.chapterIndex}`}>

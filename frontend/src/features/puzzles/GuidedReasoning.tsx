@@ -4,6 +4,8 @@ import { lowerFirst, moveText, ownAttempt } from './OwnPuzzles'
 import { PuzzlePlayer, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import { ReasoningQuestions } from './ReasoningQuestions'
 import shared from './PuzzleTraining.module.css'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 
 /**
  * Guided Reasoning: the owner's hardest Own Puzzles, the ones in Hard to Solve after several wrong
@@ -51,9 +53,9 @@ export function GuidedReasoning({
         <p className={shared.muted}>
           The board stays open: move either side to play the position on. These moves are not checked or saved.
         </p>
-        <a className={shared.externalLink} href={gameReviewHref(completion.sourceGame, completion.sourceGame.ply)}>
+        <Link className={shared.externalLink} to={routePath(gameReviewHref(completion.sourceGame, completion.sourceGame.ply))}>
           Open the source game at {lowerFirst(moveText(completion.sourceGame.ply))}
-        </a>
+        </Link>
       </>
     ),
     aside: <ReasoningQuestions />,

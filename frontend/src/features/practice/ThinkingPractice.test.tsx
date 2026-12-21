@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QUESTION_COUNT } from '../puzzles/guidedReasoningQuestions'
@@ -82,7 +82,7 @@ describe('ThinkingPractice', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
     expect(await within(card('Guided Game')).findByText('No saved games yet')).toBeInTheDocument()
@@ -100,7 +100,7 @@ describe('ThinkingPractice', () => {
       requests.push(requestUrl(input))
       return response({})
     })))
-    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -109,7 +109,7 @@ describe('ThinkingPractice', () => {
 
   it('waits instead of asking for a connection while the connection is being checked', () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
-    render(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
     expect(screen.getAllByText('Loading…')).toHaveLength(5)
@@ -124,7 +124,7 @@ describe('ThinkingPractice', () => {
       }
       return response({}, 500)
     })))
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
 
     const openings = screen.getByRole('heading', { name: 'Openings Puzzles' }).closest('li')!
     expect(await within(openings).findByText('Could not be loaded')).toBeInTheDocument()
@@ -133,7 +133,7 @@ describe('ThinkingPractice', () => {
 
   it('is the Training dashboard: one card per destination, with no heading or introduction', () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     // The page title, "Training Dashboard", is the only heading above the cards.
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
@@ -162,7 +162,7 @@ describe('ThinkingPractice', () => {
   it('says when no Own Puzzle is in Hard to Solve on the dashboard card', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
       settle(() => requestUrl(input) === `${OWN}/repetition` ? response({ lists: lists(0) }) : response({}, 500))))
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     const card = screen.getByRole('heading', { name: 'Guided Reasoning' }).closest('li')!
     expect(await within(card).findByText('No Own Puzzles in Hard to Solve yet')).toBeInTheDocument()
@@ -174,7 +174,7 @@ describe('ThinkingPractice', () => {
       requests.push(requestUrl(input))
       return response({})
     })))
-    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Connect Lichess to use Guided Reasoning' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -190,7 +190,7 @@ describe('ThinkingPractice', () => {
       }
       return null
     })
-    render(
+    renderWithRouter(
       <StrictMode>
         <ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />
       </StrictMode>,
@@ -246,7 +246,7 @@ describe('ThinkingPractice', () => {
     stubOwnSession((call) => call.url === `${OWN}/repetition/hard_to_solve/sessions`
       ? { status: 404, body: { error: 'no_puzzle_available' } }
       : null)
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText(/No Own Puzzles are in Hard to Solve right now/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Questions before you move' })).not.toBeInTheDocument()

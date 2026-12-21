@@ -7,6 +7,8 @@ import type { PuzzleRoute } from './puzzleRoutes'
 
 export { PUZZLE_SECTIONS, puzzleRoute, type PuzzleRoute } from './puzzleRoutes'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { OwnPuzzles, type OwnRoute } from './OwnPuzzles'
 import { PatternLadders } from './PatternLadders'
 import {
@@ -202,7 +204,7 @@ function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: Sessio
   return (
     <div className={styles.page}>
       <section className={styles.categoryPage} aria-labelledby="mastered-title">
-        <a className={styles.backLink} href="#/puzzles/repetition">← Repetition</a>
+        <Link className={styles.backLink} to="/puzzles/repetition">← Repetition</Link>
         <header className={styles.categoryHeader}>
           <div>
             <p className={styles.eyebrow}>Repetition · Normal puzzles</p>
@@ -237,13 +239,13 @@ function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: Sessio
                   <ul className={styles.themeGrid}>
                     {themes.map((theme) => (
                       <li key={theme.key}>
-                        <a className={styles.themeLink} href={masteredHref(theme)}>
+                        <Link className={styles.themeLink} to={routePath(masteredHref(theme))}>
                           <span className={styles.themeText}>
                             <span className={styles.themeName}>
                               {theme.name} <span className={styles.count}>{formatCount(theme.puzzles)}</span>
                             </span>
                           </span>
-                        </a>
+                        </Link>
                       </li>
                     ))}
                   </ul>
@@ -255,14 +257,14 @@ function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: Sessio
                   {families.map((family) => (
                     <div key={family.key} className={styles.openingFamily}>
                       <h4>
-                        <a href={masteredHref(family)}>{family.name}</a>{' '}
+                        <Link to={routePath(masteredHref(family))}>{family.name}</Link>{' '}
                         <span className={styles.count}>{formatCount(family.puzzles)}</span>
                       </h4>
                       {family.variations.length > 0 && (
                         <ul className={styles.variationGrid}>
                           {family.variations.map((variation) => (
                             <li key={variation.key}>
-                              <a href={masteredHref(variation)}>{variation.name}</a>{' '}
+                              <Link to={routePath(masteredHref(variation))}>{variation.name}</Link>{' '}
                               <span className={styles.count}>{formatCount(variation.puzzles)}</span>
                             </li>
                           ))}
@@ -316,8 +318,8 @@ function CategoryPage({
               </p>
             )}
           </div>
-          {kind === 'openings' && <a className={styles.secondaryButton} href="#/puzzles/openings/mine">My Openings</a>}
-          {kind === 'my-openings' && <a className={styles.secondaryButton} href="#/puzzles/openings">All openings</a>}
+          {kind === 'openings' && <Link className={styles.secondaryButton} to="/puzzles/openings/mine">My Openings</Link>}
+          {kind === 'my-openings' && <Link className={styles.secondaryButton} to="/puzzles/openings">All openings</Link>}
         </header>
         {state === 'loading' && <p className={styles.muted} aria-live="polite">Loading categories…</p>}
         {state === 'failed' && (
@@ -359,7 +361,7 @@ function ThemeList({ categories }: { categories: PuzzleCategory[] }) {
             <ul className={styles.themeGrid}>
               {section.rows.map((theme) => (
                 <li key={`${section.title}/${theme.key}`}>
-                  <a className={styles.themeLink} href={`#/puzzles/category/theme/${encodeURIComponent(theme.key)}`}>
+                  <Link className={styles.themeLink} to={`/puzzles/category/theme/${encodeURIComponent(theme.key)}`}>
                     <PuzzleThemeIcon icon={theme.icon} />
                     <span className={styles.themeText}>
                       <span className={styles.themeName}>
@@ -367,7 +369,7 @@ function ThemeList({ categories }: { categories: PuzzleCategory[] }) {
                       </span>
                       <span className={styles.themeDescription}>{theme.description}</span>
                     </span>
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -375,19 +377,19 @@ function ThemeList({ categories }: { categories: PuzzleCategory[] }) {
           {section.title === OPENINGS_SECTION_AFTER && families.length > 0 && (
             <section className={styles.themeSection} aria-labelledby="themes-by-openings">
               <h3 id="themes-by-openings">
-                By openings <a className={styles.moreLink} href="#/puzzles/openings">More »</a>
+                By openings <Link className={styles.moreLink} to="/puzzles/openings">More »</Link>
               </h3>
               <ul className={styles.themeGrid}>
                 {families.map((family) => (
                   <li key={family.key}>
-                    <a className={styles.themeLink} href={categoryHref(family)}>
+                    <Link className={styles.themeLink} to={routePath(categoryHref(family))}>
                       <PuzzleThemeIcon icon="book" />
                       <span className={styles.themeText}>
                         <span className={styles.themeName}>
                           {family.name} <span className={styles.count}>{formatCount(family.puzzles)}</span>
                         </span>
                       </span>
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -482,12 +484,12 @@ function OpeningList({ categories }: { categories: PuzzleCategory[] }) {
               {family.name} <span className={styles.count}>{formatCount(family.puzzles)}</span>
             </button>
           </h3>
-          {expanded.includes(family.key) && <a href={categoryHref(family)}>Practice {family.name}</a>}
+          {expanded.includes(family.key) && <Link to={routePath(categoryHref(family))}>Practice {family.name}</Link>}
           {expanded.includes(family.key) && family.variations.length > 0 && (
             <ul className={styles.variationGrid}>
               {family.variations.map((variation) => (
                 <li key={variation.key}>
-                  <a href={categoryHref(variation)}>{variation.name}</a>{' '}
+                  <Link to={routePath(categoryHref(variation))}>{variation.name}</Link>{' '}
                   <span className={styles.count}>{formatCount(variation.puzzles)}</span>
                 </li>
               ))}

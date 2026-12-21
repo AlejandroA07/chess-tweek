@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 import { positionKey } from '../../shared/chess/boardPosition'
 import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
@@ -122,7 +124,7 @@ function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSe
       {list !== null && list.repertoires.length === 0 && <p className={panelStyles.muted}>No repertoires yet. Make one below.</p>}
       {list !== null && list.repertoires.length > 0 && <ul className={own.repertoireList}>
         {list.repertoires.map((repertoire) => <li key={repertoire.id}>
-          <a href={repertoireHref(repertoire.id)}>{repertoire.name}</a>
+          <Link to={routePath(repertoireHref(repertoire.id))}>{repertoire.name}</Link>
           <span className={styles.sourceLabel}>{colorName(repertoire.color)}</span>
           <span className={styles.technical}>{startText(repertoire.startMoves)}</span>
           <span className={panelStyles.muted}>
@@ -191,7 +193,7 @@ function NewRepertoire({ start, full, onSessionFailure }: {
         <span className={styles.technical}>{start.length === 0 ? 'From the first move' : line === null ? 'Loading…' : startText(startSans)}</span>
       </p>
       <p className={panelStyles.muted}>
-        To start later in the game, open the position in the <a href={explorerHref({ from: null, moves: [] })}>Explorer</a> and
+        To start later in the game, open the position in the <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Explorer</Link> and
         choose “New repertoire from here”. Coverage only counts from the start position.
       </p>
       {message !== null && <p role="alert">{message}</p>}
@@ -299,7 +301,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
 
   if (loadFailure !== null) {
     return <div className={styles.explorer}>
-      <a className={styles.backLink} href={REPERTOIRES}>Back to Repertoires</a>
+      <Link className={styles.backLink} to={routePath(REPERTOIRES)}>Back to Repertoires</Link>
       <p role="alert">{failureText(loadFailure)}</p>
     </div>
   }
@@ -346,10 +348,10 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
   const firstMove = line === null ? 1 : Number(line.start.split(' ')[5]) || 1
 
   return <div className={styles.explorer}>
-    <a className={styles.backLink} href={REPERTOIRES}>Back to Repertoires</a>
+    <Link className={styles.backLink} to={routePath(REPERTOIRES)}>Back to Repertoires</Link>
     <div className={styles.workspace}>
       <div className={styles.boardColumn} data-active-board>
-        {lineFailed && <p role="alert">This line could not be opened. <a href={repertoireHref(id)}>Back to the start of the repertoire</a>.</p>}
+        {lineFailed && <p role="alert">This line could not be opened. <Link to={routePath(repertoireHref(id))}>Back to the start of the repertoire</Link>.</p>}
         {fen !== null && <InteractiveChessBoard
           fen={fen}
           orientation={shownOrientation}
@@ -611,10 +613,10 @@ function LinesPanel({ repertoire, graph, currentKey }: { repertoire: Repertoire;
         const transposes = seen.has(childKey)
         const childPath = [...path, move.uci]
         return <li key={move.uci}>
-          <a href={repertoireHref(repertoire.repertoire.id, childPath)} className={styles.technical}
+          <Link to={routePath(repertoireHref(repertoire.repertoire.id, childPath))} className={styles.technical}
             aria-current={childKey === currentKey ? 'location' : undefined}>
             {moveText(move.from, move.san)}
-          </a>
+          </Link>
           {transposes && <span className={panelStyles.muted}> (transposes)</span>}
           {!transposes && render(move.to, childPath)}
         </li>

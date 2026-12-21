@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { storeResult } from '../../shared/api/queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Playthrough } from './Playthrough'
@@ -35,7 +37,7 @@ export function SavedPlaythroughPage({ id, onSessionFailure }: {
   const state: Load<OpenedPlaythrough> = failureView(opened, failure)
 
   return <div className={styles.explorer}>
-    <a className={styles.backLink} href={SAVED_PLAYTHROUGHS}>Back to Saved Playthroughs</a>
+    <Link className={styles.backLink} to={routePath(SAVED_PLAYTHROUGHS)}>Back to Saved Playthroughs</Link>
     {state.kind === 'loading' && <p role="status">Opening the saved playthrough…</p>}
     {state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
       <p>{state.failure.kind === 'playthrough_not_found'
@@ -106,7 +108,7 @@ export function SavedPlaythroughsPanel({ onSessionFailure }: { onSessionFailure:
     </p>}
     {state.kind === 'ready' && state.data.length > 0 && <ul className={styles.noteList}>
       {state.data.map((item) => <li key={item.id}>
-        <a href={savedPlaythroughHref(item.id)}>{item.title ?? 'Playthrough'}</a>
+        <Link to={routePath(savedPlaythroughHref(item.id))}>{item.title ?? 'Playthrough'}</Link>
         <span className={panelStyles.muted}>{summaryText(item)}</span>
         {confirming === item.id
           ? <div className={styles.confirm} role="group" aria-labelledby={`delete-playthrough-${item.id}`}>

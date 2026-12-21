@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThinkingPractice, type ThinkingRoute } from '../practice/ThinkingPractice'
 import { requestUrl, settle } from '../../test/fetchStub'
@@ -61,7 +61,7 @@ const ATTEMPT = {
 }
 
 function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'disconnected' = 'connected') {
-  render(<ThinkingPractice connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />)
+  renderWithRouter(<ThinkingPractice connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />)
   return onSessionFailure
 }
 

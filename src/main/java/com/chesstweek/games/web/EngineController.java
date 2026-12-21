@@ -134,7 +134,7 @@ public final class EngineController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new EngineResponse(
-                        EngineState.valueOf(status.state().name()),
+                        EngineState.from(status.state()),
                         status.path(),
                         status.engineName(),
                         profile == null ? null : new ProfileResponse(
@@ -184,6 +184,19 @@ public final class EngineController {
         UNSUPPORTED_ENGINE,
         NOT_RESPONDING,
         BUSY;
+
+        /** The value for EngineStatus.State; the compiler requires a case for each of its values. */
+        static EngineState from(EngineStatus.State value) {
+            return switch (value) {
+                case NOT_CHECKED -> NOT_CHECKED;
+                case READY -> READY;
+                case NOT_INSTALLED -> NOT_INSTALLED;
+                case NOT_EXECUTABLE -> NOT_EXECUTABLE;
+                case UNSUPPORTED_ENGINE -> UNSUPPORTED_ENGINE;
+                case NOT_RESPONDING -> NOT_RESPONDING;
+                case BUSY -> BUSY;
+            };
+        }
 
         @JsonValue
         String json() {

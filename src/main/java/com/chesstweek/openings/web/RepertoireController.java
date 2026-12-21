@@ -198,7 +198,7 @@ public final class RepertoireController {
             return new SummaryBody(
                     summary.id(),
                     summary.name(),
-                    RepertoireColor.valueOf(summary.color().name()),
+                    RepertoireColor.from(summary.color()),
                     summary.startSan(),
                     summary.moveCount(),
                     summary.coverageTarget(),
@@ -238,12 +238,12 @@ public final class RepertoireController {
                     coverage.target(),
                     coverage.startGames(),
                     coverage.coveredPercent(),
-                    CoverageStop.valueOf(coverage.stop().name()),
+                    CoverageStop.from(coverage.stop()),
                     coverage.retryAfterSeconds(),
                     coverage.checkedPositions(),
                     coverage.gaps().stream()
                             .map(gap -> new GapBody(
-                                    GapKind.valueOf(gap.kind().name()),
+                                    GapKind.from(gap.kind()),
                                     gap.path(),
                                     gap.fen(),
                                     gap.uci(),
@@ -258,6 +258,14 @@ public final class RepertoireController {
         WHITE,
         BLACK;
 
+        /** The value for Repertoires.Color; the compiler requires a case for each of its values. */
+        static RepertoireColor from(Repertoires.Color value) {
+            return switch (value) {
+                case WHITE -> WHITE;
+                case BLACK -> BLACK;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -269,6 +277,15 @@ public final class RepertoireController {
         OWN_MOVE,
         REPLY,
         UNLISTED;
+
+        /** The value for Repertoires.GapKind; the compiler requires a case for each of its values. */
+        static GapKind from(Repertoires.GapKind value) {
+            return switch (value) {
+                case OWN_MOVE -> OWN_MOVE;
+                case REPLY -> REPLY;
+                case UNLISTED -> UNLISTED;
+            };
+        }
 
         @JsonValue
         String json() {
@@ -282,6 +299,16 @@ public final class RepertoireController {
         RATE_LIMITED,
         UNAVAILABLE,
         UNFINISHED;
+
+        /** The value for Repertoires.CoverageStop; the compiler requires a case for each of its values. */
+        static CoverageStop from(Repertoires.CoverageStop value) {
+            return switch (value) {
+                case COMPLETE -> COMPLETE;
+                case RATE_LIMITED -> RATE_LIMITED;
+                case UNAVAILABLE -> UNAVAILABLE;
+                case UNFINISHED -> UNFINISHED;
+            };
+        }
 
         @JsonValue
         String json() {

@@ -162,12 +162,22 @@ public final class PatternFamilyController {
         FROM_2100;
 
         static FamilyBand of(PatternFamilies.Band band) {
-            return valueOf(band.name());
+            return switch (band) {
+                case FROM_1500 -> FROM_1500;
+                case FROM_1700 -> FROM_1700;
+                case FROM_1900 -> FROM_1900;
+                case FROM_2100 -> FROM_2100;
+            };
         }
 
         @JsonValue
         String json() {
-            return PatternFamilies.Band.valueOf(name()).key();
+            return switch (this) {
+                case FROM_1500 -> PatternFamilies.Band.FROM_1500.key();
+                case FROM_1700 -> PatternFamilies.Band.FROM_1700.key();
+                case FROM_1900 -> PatternFamilies.Band.FROM_1900.key();
+                case FROM_2100 -> PatternFamilies.Band.FROM_2100.key();
+            };
         }
     }
 }

@@ -102,7 +102,7 @@ public final class OpeningNotesController {
     }
 
     private static NoteSource sourceName(OpeningNotes.Source source) {
-        return NoteSource.valueOf(source.name());
+        return NoteSource.from(source);
     }
 
     public record SaveRequest(String fen, String text) {}
@@ -148,6 +148,14 @@ public final class OpeningNotesController {
     public enum NoteSource {
         STARTER,
         OWNER;
+
+        /** The value for OpeningNotes.Source; the compiler requires a case for each of its values. */
+        static NoteSource from(OpeningNotes.Source value) {
+            return switch (value) {
+                case STARTER -> STARTER;
+                case OWNER -> OWNER;
+            };
+        }
 
         @JsonValue
         String json() {

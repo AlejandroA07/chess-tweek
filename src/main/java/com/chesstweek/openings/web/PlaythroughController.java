@@ -375,8 +375,8 @@ public final class PlaythroughController {
                 MoveJudge.Judgement judgement, List<MoveResponse> bestLine, List<MoveResponse> answerLine) {
             return new JudgementResponse(
                     judgement.playedBest(),
-                    MoveLabel.valueOf(judgement.label().name()),
-                    MateEvent.valueOf(judgement.mateEvent().name()),
+                    MoveLabel.from(judgement.label()),
+                    MateEvent.from(judgement.mateEvent()),
                     Math.round(judgement.lossPercentagePoints() * 10) / 10.0,
                     judgement.whiteExpectedBefore(),
                     judgement.whiteExpectedAfter(),
@@ -384,7 +384,7 @@ public final class PlaythroughController {
                     bestLine,
                     ScoreResponse.from(judgement.scoreAfter()),
                     answerLine,
-                    PlaythroughEnding.valueOf(judgement.ending().name()),
+                    PlaythroughEnding.from(judgement.ending()),
                     judgement.review());
         }
     }
@@ -430,6 +430,16 @@ public final class PlaythroughController {
         MISTAKE,
         BLUNDER;
 
+        /** The value for MoveJudge.Label; the compiler requires a case for each of its values. */
+        static MoveLabel from(MoveJudge.Label value) {
+            return switch (value) {
+                case NONE -> NONE;
+                case INACCURACY -> INACCURACY;
+                case MISTAKE -> MISTAKE;
+                case BLUNDER -> BLUNDER;
+            };
+        }
+
         /** {@code json} as written; an unknown value is refused. */
         static MoveLabel of(String json) {
             MoveLabel value = valueOf(json.toUpperCase(Locale.ROOT));
@@ -451,6 +461,15 @@ public final class PlaythroughController {
         MISSED_MATE,
         ALLOWED_MATE;
 
+        /** The value for MoveJudge.MateEvent; the compiler requires a case for each of its values. */
+        static MateEvent from(MoveJudge.MateEvent value) {
+            return switch (value) {
+                case NONE -> NONE;
+                case MISSED_MATE -> MISSED_MATE;
+                case ALLOWED_MATE -> ALLOWED_MATE;
+            };
+        }
+
         /** {@code json} as written; an unknown value is refused. */
         static MateEvent of(String json) {
             MateEvent value = valueOf(json.toUpperCase(Locale.ROOT));
@@ -471,6 +490,15 @@ public final class PlaythroughController {
         NONE,
         CHECKMATE,
         STALEMATE;
+
+        /** The value for MoveJudge.Ending; the compiler requires a case for each of its values. */
+        static PlaythroughEnding from(MoveJudge.Ending value) {
+            return switch (value) {
+                case NONE -> NONE;
+                case CHECKMATE -> CHECKMATE;
+                case STALEMATE -> STALEMATE;
+            };
+        }
 
         /** {@code json} as written; an unknown value is refused. */
         static PlaythroughEnding of(String json) {

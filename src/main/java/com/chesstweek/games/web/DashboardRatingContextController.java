@@ -80,7 +80,7 @@ public final class DashboardRatingContextController {
         RatingContext.BotRecord record = context.botRecord();
         List<BotGroupResponse> groups = record.groups().stream()
                 .map(group -> new BotGroupResponse(
-                        BotGroupType.valueOf(group.kind().name()),
+                        BotGroupType.from(group.kind()),
                         group.ratingFrom(),
                         group.ratingTo(),
                         group.aiLevel(),
@@ -150,6 +150,15 @@ public final class DashboardRatingContextController {
         LICHESS_AI,
         BOT_RATING_BAND,
         BOT_UNRATED;
+
+        /** The value for RatingContext.BotGroup.Kind; the compiler requires a case for each of its values. */
+        static BotGroupType from(RatingContext.BotGroup.Kind value) {
+            return switch (value) {
+                case LICHESS_AI -> LICHESS_AI;
+                case BOT_RATING_BAND -> BOT_RATING_BAND;
+                case BOT_UNRATED -> BOT_UNRATED;
+            };
+        }
 
         @JsonValue
         String json() {

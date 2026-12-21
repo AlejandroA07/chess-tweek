@@ -152,7 +152,7 @@ public final class GameReviewController {
             return null;
         }
         return new SelectedResponse(
-                ReviewSide.valueOf(side.side().name()),
+                ReviewSide.from(side.side()),
                 side.versionId(),
                 GameJson.PlayerColor.of(side.analyzedColor()),
                 side.engineName(),
@@ -201,6 +201,14 @@ public final class GameReviewController {
     public enum ReviewSide {
         MY_MOVES,
         OPPONENT_MOVES;
+
+        /** The value for GameReviews.Side; the compiler requires a case for each of its values. */
+        static ReviewSide from(GameReviews.Side value) {
+            return switch (value) {
+                case MY_MOVES -> MY_MOVES;
+                case OPPONENT_MOVES -> OPPONENT_MOVES;
+            };
+        }
 
         @JsonValue
         String json() {

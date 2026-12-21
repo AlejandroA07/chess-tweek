@@ -225,8 +225,8 @@ public final class RepertoireTrainerController {
                     drill.sessionId(),
                     drill.repertoireId(),
                     drill.repertoireName(),
-                    RepertoireController.RepertoireColor.valueOf(drill.color().name()),
-                    TrainerStage.valueOf(drill.stage().name()),
+                    RepertoireController.RepertoireColor.from(drill.color()),
+                    TrainerStage.from(drill.stage()),
                     drill.startFen(),
                     drill.line(),
                     drill.fen(),
@@ -234,7 +234,7 @@ public final class RepertoireTrainerController {
                     drill.answered(),
                     drill.limit(),
                     FeedbackBody.from(drill.feedback()),
-                    drill.problem() == null ? null : TrainerProblem.valueOf(drill.problem().name()),
+                    drill.problem() == null ? null : TrainerProblem.from(drill.problem()),
                     drill.retryAfterSeconds(),
                     drill.note());
         }
@@ -276,6 +276,16 @@ public final class RepertoireTrainerController {
         PENDING,
         FINISHED;
 
+        /** The value for RepertoireTrainer.Stage; the compiler requires a case for each of its values. */
+        static TrainerStage from(RepertoireTrainer.Stage value) {
+            return switch (value) {
+                case YOUR_MOVE -> YOUR_MOVE;
+                case REPLAY -> REPLAY;
+                case PENDING -> PENDING;
+                case FINISHED -> FINISHED;
+            };
+        }
+
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -291,6 +301,19 @@ public final class RepertoireTrainerController {
         ENGINE_FAILED,
         LICHESS_RATE_LIMITED,
         LICHESS_UNAVAILABLE;
+
+        /** The value for RepertoireTrainer.Problem; the compiler requires a case for each of its values. */
+        static TrainerProblem from(RepertoireTrainer.Problem value) {
+            return switch (value) {
+                case ENGINE_NO_PROFILE -> ENGINE_NO_PROFILE;
+                case ENGINE_PROFILE_OUTDATED -> ENGINE_PROFILE_OUTDATED;
+                case ENGINE_BUSY -> ENGINE_BUSY;
+                case ENGINE_UNAVAILABLE -> ENGINE_UNAVAILABLE;
+                case ENGINE_FAILED -> ENGINE_FAILED;
+                case LICHESS_RATE_LIMITED -> LICHESS_RATE_LIMITED;
+                case LICHESS_UNAVAILABLE -> LICHESS_UNAVAILABLE;
+            };
+        }
 
         @JsonValue
         String json() {

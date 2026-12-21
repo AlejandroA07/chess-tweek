@@ -4,6 +4,8 @@ import java.time.Instant;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -134,8 +136,8 @@ public final class ProfileController {
 
     public record CreateRequest(String displayName) {}
 
-    public record ProfileResponse(ProfileBody profile) {}
+    public record ProfileResponse(@Nullable ProfileBody profile) {}
 
     /** {@code lichessAccount} is the Lichess account whose imports go into the profile, or null. */
-    public record ProfileBody(String displayName, Instant createdAt, String lichessAccount) {}
+    public record ProfileBody(String displayName, Instant createdAt, @Nullable String lichessAccount) {}
 }

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '../../test/render'
 import { AdminAutomaticAnalysis, AUTOMATIC_POLL_MS } from './AdminAutomaticAnalysis'
-import { parseAutomaticStatus } from './automaticAnalysis'
 
 const OFF = {
   state: 'off', eligible: 340, analyzed: 12, skipped: 0, currentGameId: null,
@@ -124,16 +123,5 @@ describe('AdminAutomaticAnalysis', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByText('Off.')).toBeInTheDocument()
-  })
-})
-
-describe('parseAutomaticStatus', () => {
-  it('refuses malformed status', () => {
-    expect(() => parseAutomaticStatus({ ...OFF, state: 'running' })).toThrow()
-    expect(() => parseAutomaticStatus({ ...OFF, analyzed: -1 })).toThrow()
-    expect(() => parseAutomaticStatus({ ...OFF, currentGameId: '<script>' })).toThrow()
-    expect(() => parseAutomaticStatus({ ...OFF, resumesAt: 'soon' })).toThrow()
-    expect(() => parseAutomaticStatus({ ...OFF, problem: 'melted' })).toThrow()
-    expect(() => parseAutomaticStatus(null)).toThrow()
   })
 })

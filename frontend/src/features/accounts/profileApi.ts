@@ -1,4 +1,4 @@
-import { isRecord, isText } from '../../shared/api/jsonChecks'
+import type { ProfileBody, ProfileProfileResponse } from '../../shared/api/apiTypes'
 
 /**
  * The local profile client (docs/specs/platform-upgrade.md, Parts 2.1 and 2.4): who uses this
@@ -6,7 +6,7 @@ import { isRecord, isText } from '../../shared/api/jsonChecks'
  */
 
 /** `lichessAccount` is the Lichess account whose imports go into the profile, or null before one is connected. */
-export type Profile = { displayName: string; createdAt: string; lichessAccount: string | null }
+export type Profile = ProfileBody
 
 /** The longest name the server accepts, in characters. */
 export const MAX_NAME_LENGTH = 40
@@ -23,9 +23,7 @@ export class ProfileRequestError extends Error {
 export async function readProfile(signal?: AbortSignal): Promise<Profile | null> {
   const response = await fetch('/api/profile', { credentials: 'same-origin', signal })
   if (!response.ok) throw new ProfileRequestError('unavailable')
-  const body: unknown = await response.json()
-  if (!isRecord(body) || !('profile' in body)) throw new ProfileRequestError('unavailable')
-  return body.profile === null ? null : parseProfile(body.profile)
+  return (await response.json() as ProfileProfileResponse).profile
 }
 
 /** Creates the profile with `displayName`: 1 to 40 characters, no control characters. */
@@ -38,10 +36,7 @@ export async function createProfile(displayName: string): Promise<Profile> {
   })
   if (response.status === 400) throw new ProfileRequestError('invalid_name')
   if (response.status === 409) throw new ProfileRequestError('exists')
-  if (!response.ok) throw new ProfileRequestError('unavailable')
-  const body: unknown = await response.json()
-  if (!isRecord(body)) throw new ProfileRequestError('unavailable')
-  return parseProfile(body.profile)
+  return readSaved(response)
 }
 
 /** Renames the profile: 1 to 40 characters, no control characters. */
@@ -61,20 +56,13 @@ export async function chooseConnectedLichessAccount(): Promise<Profile> {
 
 async function parseResponse(response: Response): Promise<Profile> {
   if (response.status === 400) throw new ProfileRequestError('invalid_name')
-  if (!response.ok) throw new ProfileRequestError('unavailable')
-  const body: unknown = await response.json()
-  if (!isRecord(body)) throw new ProfileRequestError('unavailable')
-  return parseProfile(body.profile)
+  return readSaved(response)
 }
 
-function parseProfile(value: unknown): Profile {
-  if (!isRecord(value) || !isText(value.displayName, 4 * MAX_NAME_LENGTH) || !isText(value.createdAt, 64) ||
-      !(value.lichessAccount === null || value.lichessAccount === undefined || isText(value.lichessAccount, 32))) {
-    throw new ProfileRequestError('unavailable')
-  }
-  return {
-    displayName: value.displayName,
-    createdAt: value.createdAt,
-    lichessAccount: typeof value.lichessAccount === 'string' ? value.lichessAccount : null,
-  }
+/** The profile a change answers with; the server always sends one. */
+async function readSaved(response: Response): Promise<Profile> {
+  if (!response.ok) throw new ProfileRequestError('unavailable')
+  const { profile } = await response.json() as ProfileProfileResponse
+  if (profile === null) throw new ProfileRequestError('unavailable')
+  return profile
 }

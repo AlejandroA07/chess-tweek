@@ -184,10 +184,10 @@ export interface EngineProfileResponse {
 }
 
 export interface EngineResponse {
-    engineName: string;
-    path: string;
-    profile: EngineProfileResponse;
-    state: string;
+    engineName: string | null;
+    path: string | null;
+    profile: EngineProfileResponse | null;
+    state: EngineState;
 }
 
 export interface EvaluationResponse {
@@ -396,7 +396,7 @@ export interface GuidedGameSummaryResponse {
 }
 
 export interface HealthResponse {
-    status: string;
+    status: HealthStatus;
 }
 
 export interface HintResponse {
@@ -550,7 +550,7 @@ export interface LichessMoveResponse {
 }
 
 export interface LichessSessionSessionResponse {
-    account: Account;
+    account: Account | null;
     connected: boolean;
 }
 
@@ -968,11 +968,11 @@ export interface PositionEvaluation {
 export interface ProfileBody {
     createdAt: DateAsString;
     displayName: string;
-    lichessAccount: string;
+    lichessAccount: string | null;
 }
 
 export interface ProfileProfileResponse {
-    profile: ProfileBody;
+    profile: ProfileBody | null;
 }
 
 export interface PuzzleAttemptAttemptResponse {
@@ -1041,11 +1041,11 @@ export interface RatingPointResponse {
 }
 
 export interface Ratings {
-    blitz: number;
-    bullet: number;
-    classical: number;
-    correspondence: number;
-    rapid: number;
+    blitz: number | null;
+    bullet: number | null;
+    classical: number | null;
+    correspondence: number | null;
+    rapid: number | null;
 }
 
 export interface RepertoireListResponse {
@@ -1212,16 +1212,16 @@ export interface Statistics {
 
 export interface StatusResponse {
     analyzed: number;
-    currentGameId: string;
+    currentGameId: string | null;
     eligible: number;
     judged: number;
-    pass: string;
-    problem: string;
-    resumesAt: string;
+    pass: JobPass | null;
+    problem: AutomaticProblem | null;
+    resumesAt: string | null;
     skipped: number;
-    state: string;
+    state: AutomaticState;
     total: number;
-    waitReason: string;
+    waitReason: AutomaticWaitReason | null;
 }
 
 export interface StepResponse {
@@ -1384,6 +1384,12 @@ export interface WikibooksBody {
     status: WikibooksStatus;
 }
 
+export type AutomaticProblem = "engine_unavailable" | "engine_failed" | "no_profile" | "profile_outdated" | "storage_failed";
+
+export type AutomaticState = "off" | "analyzing" | "waiting" | "finished" | "halted";
+
+export type AutomaticWaitReason = "rest" | "owner_using_engine";
+
 export type BotGroupType = "lichess_ai" | "bot_rating_band" | "bot_unrated";
 
 export type CategoryKind = "theme" | "opening-family" | "opening-variation";
@@ -1391,6 +1397,8 @@ export type CategoryKind = "theme" | "opening-family" | "opening-variation";
 export type CoverageStop = "complete" | "rate_limited" | "unavailable" | "unfinished";
 
 export type DateAsString = string;
+
+export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
 
 export type FamilyBand = "1500-1700" | "1700-1900" | "1900-2100" | "2100-2300";
 
@@ -1411,6 +1419,8 @@ export type GuidedHelpLevel = "full" | "cues" | "none";
 export type GuidedPhase = "owner_to_move" | "engine_to_move" | "finished";
 
 export type GuidedResult = "white_wins" | "black_wins" | "draw" | "stopped";
+
+export type HealthStatus = "ok";
 
 export type IssueKind = "rejected" | "conflict";
 

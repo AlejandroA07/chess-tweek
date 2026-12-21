@@ -45,6 +45,10 @@ const descriptions: Record<EngineState, { label: string; detail: string }> = {
     label: 'Not responding',
     detail: 'Stockfish started but did not complete the handshake in time. Try again, or reinstall it with Homebrew.',
   },
+  busy: {
+    label: 'Busy',
+    detail: 'Stockfish is running another task. Try again when it finishes.',
+  },
 }
 
 export function AdminEngine({

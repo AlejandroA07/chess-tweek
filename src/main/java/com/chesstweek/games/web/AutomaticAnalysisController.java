@@ -4,6 +4,9 @@ import java.util.Locale;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -98,21 +101,17 @@ public final class AutomaticAnalysisController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new StatusResponse(
-                        lower(status.state()),
+                        AutomaticState.valueOf(status.state().name()),
                         status.eligible(),
                         status.analyzed(),
                         status.skipped(),
                         status.current() == null ? null : status.current().id(),
-                        lower(status.pass()),
+                        status.pass() == null ? null : GameAnalysisController.JobPass.valueOf(status.pass().name()),
                         status.judged(),
                         status.total(),
-                        lower(status.waitReason()),
+                        status.waitReason() == null ? null : AutomaticWaitReason.valueOf(status.waitReason().name()),
                         status.resumesAt() == null ? null : status.resumesAt().toString(),
-                        lower(status.problem())));
-    }
-
-    private static String lower(Enum<?> value) {
-        return value == null ? null : value.name().toLowerCase(Locale.ROOT);
+                        status.problem() == null ? null : AutomaticProblem.valueOf(status.problem().name())));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -137,15 +136,54 @@ public final class AutomaticAnalysisController {
     }
 
     public record StatusResponse(
-            String state,
+            AutomaticState state,
             int eligible,
             int analyzed,
             int skipped,
-            String currentGameId,
-            String pass,
+            @Nullable String currentGameId,
+            GameAnalysisController.@Nullable JobPass pass,
             int judged,
             int total,
-            String waitReason,
-            String resumesAt,
-            String problem) {}
+            @Nullable AutomaticWaitReason waitReason,
+            @Nullable String resumesAt,
+            @Nullable AutomaticProblem problem) {}
+
+    /** Where the automatic analysis stands, written in lower case. */
+    public enum AutomaticState {
+        OFF,
+        ANALYZING,
+        WAITING,
+        FINISHED,
+        HALTED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why the automatic analysis waits, written in lower case. */
+    public enum AutomaticWaitReason {
+        REST,
+        OWNER_USING_ENGINE;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why the automatic analysis halted, written in lower case. */
+    public enum AutomaticProblem {
+        ENGINE_UNAVAILABLE,
+        ENGINE_FAILED,
+        NO_PROFILE,
+        PROFILE_OUTDATED,
+        STORAGE_FAILED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

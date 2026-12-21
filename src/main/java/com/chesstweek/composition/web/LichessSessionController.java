@@ -2,6 +2,8 @@ package com.chesstweek.composition.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -63,5 +65,5 @@ public final class LichessSessionController {
         return response.body(new SessionResponse(false, null));
     }
 
-    public record SessionResponse(boolean connected, LichessSessionService.Account account) {}
+    public record SessionResponse(boolean connected, LichessSessionService.@Nullable Account account) {}
 }

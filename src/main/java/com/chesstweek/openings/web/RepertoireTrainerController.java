@@ -6,7 +6,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -159,22 +161,19 @@ public final class RepertoireTrainerController {
         return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
     }
 
-    private static String code(Enum<?> value) {
-        return value == null ? null : value.name().toLowerCase(Locale.ROOT);
-    }
-
     public record MoveRequest(String uci) {}
 
     public record MoveBody(String uci, String san) {
 
-        static MoveBody from(RepertoireTrainer.PlayedMove move) {
+        static @Nullable MoveBody from(RepertoireTrainer.PlayedMove move) {
             return move == null ? null : new MoveBody(move.uci(), move.san());
         }
     }
 
-    public record ScoreBody(Integer centipawns, Integer mate) {
+    /** A score from the owner's side: centipawns or mate (positive when the owner mates). */
+    public record ScoreBody(@Nullable Integer centipawns, @Nullable Integer mate) {
 
-        static ScoreBody from(RepertoireTrainer.Score score) {
+        static @Nullable ScoreBody from(RepertoireTrainer.Score score) {
             return score == null ? null : new ScoreBody(score.centipawns(), score.mate());
         }
     }
@@ -183,14 +182,14 @@ public final class RepertoireTrainerController {
             boolean right,
             MoveBody played,
             MoveBody expected,
-            ScoreBody playedScore,
-            ScoreBody expectedScore,
-            String note,
-            MoveBody betterMove,
-            ScoreBody betterScore,
-            MoveBody reply) {
+            @Nullable ScoreBody playedScore,
+            @Nullable ScoreBody expectedScore,
+            @Nullable String note,
+            @Nullable MoveBody betterMove,
+            @Nullable ScoreBody betterScore,
+            @Nullable MoveBody reply) {
 
-        static FeedbackBody from(RepertoireTrainer.Feedback feedback) {
+        static @Nullable FeedbackBody from(RepertoireTrainer.Feedback feedback) {
             return feedback == null ? null : new FeedbackBody(
                     feedback.right(),
                     MoveBody.from(feedback.played()),
@@ -208,26 +207,26 @@ public final class RepertoireTrainerController {
             long sessionId,
             long repertoireId,
             String repertoireName,
-            String color,
-            String stage,
+            RepertoireController.RepertoireColor color,
+            TrainerStage stage,
             String startFen,
             List<String> line,
             String fen,
             boolean newLine,
             int answered,
             int limit,
-            FeedbackBody feedback,
-            String problem,
-            Long retryAfterSeconds,
-            String note) {
+            @Nullable FeedbackBody feedback,
+            @Nullable TrainerProblem problem,
+            @Nullable Long retryAfterSeconds,
+            @Nullable String note) {
 
         static DrillBody from(RepertoireTrainer.Drill drill) {
             return new DrillBody(
                     drill.sessionId(),
                     drill.repertoireId(),
                     drill.repertoireName(),
-                    drill.color().value(),
-                    code(drill.stage()),
+                    RepertoireController.RepertoireColor.valueOf(drill.color().name()),
+                    TrainerStage.valueOf(drill.stage().name()),
                     drill.startFen(),
                     drill.line(),
                     drill.fen(),
@@ -235,7 +234,7 @@ public final class RepertoireTrainerController {
                     drill.answered(),
                     drill.limit(),
                     FeedbackBody.from(drill.feedback()),
-                    code(drill.problem()),
+                    drill.problem() == null ? null : TrainerProblem.valueOf(drill.problem().name()),
                     drill.retryAfterSeconds(),
                     drill.note());
         }
@@ -267,6 +266,35 @@ public final class RepertoireTrainerController {
                     summary.weakest().stream()
                             .map(weak -> new WeakBody(weak.fen(), weak.line(), weak.wrong(), weak.right()))
                             .toList());
+        }
+    }
+
+    /** Where a drill stands, written in lower case. */
+    public enum TrainerStage {
+        YOUR_MOVE,
+        REPLAY,
+        PENDING,
+        FINISHED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why the trainer's next step could not be taken yet, written in lower case. */
+    public enum TrainerProblem {
+        ENGINE_NO_PROFILE,
+        ENGINE_PROFILE_OUTDATED,
+        ENGINE_BUSY,
+        ENGINE_UNAVAILABLE,
+        ENGINE_FAILED,
+        LICHESS_RATE_LIMITED,
+        LICHESS_UNAVAILABLE;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 }

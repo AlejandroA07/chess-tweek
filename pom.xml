@@ -146,6 +146,7 @@
           <jsonLibrary>jackson3</jsonLibrary>
           <classPatterns>
             <classPattern>com.chesstweek.**Response</classPattern>
+            <classPattern>com.chesstweek.**Body</classPattern>
           </classPatterns>
           <classes>
             <class>com.chesstweek.web.ApiError</class>
@@ -153,6 +154,8 @@
           <outputKind>module</outputKind>
           <outputFileType>implementationFile</outputFileType>
           <outputFile>${project.build.directory}/api-types/apiTypes.ts</outputFile>
+          <!-- Jackson writes an Instant as an ISO-8601 string, not a Date. -->
+          <mapDate>asString</mapDate>
           <!-- Controllers nest their records, and several share a name: each of those is named after
                its outer class without "Controller" or "Responses". A new clash fails the build. -->
           <customTypeNaming>
@@ -204,6 +207,13 @@
             <typeName>com.chesstweek.practice.web.GuidedGameController$SummaryResponse:GuidedGameSummaryResponse</typeName>
             <typeName>com.chesstweek.openings.web.StudyController$VariationResponse:StudyVariationResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$VariationResponse:OpeningsPuzzlesVariationResponse</typeName>
+            <typeName>com.chesstweek.practice.web.ThinkingGuideController$MoveBody:ThinkingGuideMoveBody</typeName>
+            <typeName>com.chesstweek.openings.web.RepertoireTrainerController$MoveBody:RepertoireTrainerMoveBody</typeName>
+            <typeName>com.chesstweek.openings.web.RepertoireController$MoveBody:RepertoireMoveBody</typeName>
+            <typeName>com.chesstweek.openings.web.RepertoireTrainerController$SummaryBody:RepertoireTrainerSummaryBody</typeName>
+            <typeName>com.chesstweek.openings.web.RepertoireController$SummaryBody:RepertoireSummaryBody</typeName>
+            <typeName>com.chesstweek.openings.web.OpeningNotesController$StarterBody:OpeningNotesStarterBody</typeName>
+            <typeName>com.chesstweek.openings.web.StudySourcesController$StarterBody:StudySourcesStarterBody</typeName>
           </customTypeNaming>
           <noFileComment>true</noFileComment>
           <noEslintDisable>true</noEslintDisable>

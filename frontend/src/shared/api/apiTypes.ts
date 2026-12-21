@@ -99,10 +99,10 @@ export interface ChessComRetrievalResponse {
 
 export interface CorpusResponse {
     issues: IssueResponse[];
-    lastCheck: CheckResponse;
-    latestImport: ImportResponse;
+    lastCheck: CheckResponse | null;
+    latestImport: ImportResponse | null;
     storage: StorageResponse;
-    stored: StoredResponse;
+    stored: StoredResponse | null;
 }
 
 export interface CountsResponse {
@@ -331,14 +331,14 @@ export interface HintResponse {
 }
 
 export interface ImportResponse {
-    completedAt: string;
+    completedAt: string | null;
     conflictingRecords: number;
     consumedBytes: number;
     downloadedBytes: number;
-    failureCode: string;
+    failureCode: string | null;
     id: number;
     insertedPuzzles: number;
-    phase: string;
+    phase: Phase;
     processedRecords: number;
     rejectedRecords: number;
     removedPuzzles: number;
@@ -367,8 +367,8 @@ export interface IndexResponse {
 }
 
 export interface IssueResponse {
-    externalId: string;
-    kind: string;
+    externalId: string | null;
+    kind: IssueKind;
     reason: string;
     recordNumber: number;
 }
@@ -1220,5 +1220,9 @@ export interface VersionResponse {
     currentProfile: boolean;
     id: number;
 }
+
+export type IssueKind = "rejected" | "conflict";
+
+export type Phase = "downloading" | "importing" | "finalizing" | "paused" | "failed" | "verified";
 
 export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";

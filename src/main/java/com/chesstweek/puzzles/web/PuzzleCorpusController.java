@@ -3,7 +3,9 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -151,7 +153,7 @@ public final class PuzzleCorpusController {
                         check.updateAvailable()),
                 progress == null ? null : new ImportResponse(
                         progress.importId(),
-                        lower(progress.phase()),
+                        Phase.valueOf(progress.phase().name()),
                         progress.failureCode(),
                         progress.snapshotDate().toString(),
                         progress.sourceBytes(),
@@ -172,14 +174,10 @@ public final class PuzzleCorpusController {
                 status.issues().stream()
                         .map(issue -> new IssueResponse(
                                 issue.recordNumber(),
-                                lower(issue.kind()),
+                                IssueKind.valueOf(issue.kind().name()),
                                 issue.externalId(),
                                 issue.reason()))
                         .toList());
-    }
-
-    private static String lower(Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -205,9 +203,9 @@ public final class PuzzleCorpusController {
 
     public record CorpusResponse(
             StorageResponse storage,
-            StoredResponse stored,
-            CheckResponse lastCheck,
-            ImportResponse latestImport,
+            @Nullable StoredResponse stored,
+            @Nullable CheckResponse lastCheck,
+            @Nullable ImportResponse latestImport,
             List<IssueResponse> issues) {}
 
     public record StorageResponse(long databaseBytes, long usableBytes, long requiredFreeBytes) {}
@@ -225,8 +223,8 @@ public final class PuzzleCorpusController {
 
     public record ImportResponse(
             long id,
-            String phase,
-            String failureCode,
+            Phase phase,
+            @Nullable String failureCode,
             String snapshotDate,
             long sourceBytes,
             long downloadedBytes,
@@ -242,7 +240,34 @@ public final class PuzzleCorpusController {
             boolean sourceDeleted,
             String startedAt,
             String updatedAt,
-            String completedAt) {}
+            @Nullable String completedAt) {}
 
-    public record IssueResponse(long recordNumber, String kind, String externalId, String reason) {}
+    public record IssueResponse(
+            long recordNumber, IssueKind kind, @Nullable String externalId, String reason) {}
+
+    /** An import's phase, written in lower case. */
+    public enum Phase {
+        DOWNLOADING,
+        IMPORTING,
+        FINALIZING,
+        PAUSED,
+        FAILED,
+        VERIFIED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why a source record was not applied, written in lower case. */
+    public enum IssueKind {
+        REJECTED,
+        CONFLICT;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

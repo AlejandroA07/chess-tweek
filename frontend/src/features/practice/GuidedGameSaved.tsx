@@ -1,5 +1,7 @@
 // The owner's saved Guided Games, each reopening on the board. Moved from GuidedGame.tsx.
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import type { SavedGames } from './guidedGameApi'
 import { savedGameHref } from './guidedGameRoute'
 import { opponentName, savedSummary, sideName } from './guidedGameText'
@@ -36,7 +38,7 @@ export function SavedGuidedGames({
         <ul className={styles.positionList}>
           {games.games.map((entry) => (
             <li key={entry.id}>
-              <a href={savedGameHref(entry.id)}>{entry.title ?? `Game as ${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}`}</a>
+              <Link to={routePath(savedGameHref(entry.id))}>{entry.title ?? `Game as ${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}`}</Link>
               <span>{savedSummary(entry)}</span>
               {confirmDelete === entry.id ? (
                 <span className={styles.actions}>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { queryKeys } from '../../shared/api/queryKeys'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import { PuzzleThemeIcon } from './PuzzleThemeIcon'
@@ -107,7 +109,7 @@ function LadderList({ onSessionFailure }: { onSessionFailure: (failure: SessionF
                 <ul className={styles.themeGrid}>
                   {section.rows.map((pattern) => (
                     <li key={pattern.key}>
-                      <a className={styles.themeLink} href={`#/puzzles/ladders/${encodeURIComponent(pattern.key)}`}>
+                      <Link className={styles.themeLink} to={`/puzzles/ladders/${encodeURIComponent(pattern.key)}`}>
                         <PuzzleThemeIcon icon={pattern.icon} />
                         <span className={styles.themeText}>
                           <span className={styles.themeName}>
@@ -117,7 +119,7 @@ function LadderList({ onSessionFailure }: { onSessionFailure: (failure: SessionF
                             <span className={styles.themeDescription}>{pattern.description}</span>
                           )}
                         </span>
-                      </a>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -167,7 +169,7 @@ function LadderView({
   return (
     <div className={styles.page}>
       <section className={styles.categoryPage} aria-labelledby="ladder-title">
-        <a className={styles.backLink} href="#/puzzles/ladders">← Pattern ladders</a>
+        <Link className={styles.backLink} to="/puzzles/ladders">← Pattern ladders</Link>
         <header className={styles.categoryHeader}>
           <div>
             <p className={styles.eyebrow}>Pattern ladder</p>
@@ -183,7 +185,7 @@ function LadderView({
         {state === 'failed' && (
           <div className={styles.inlineError} role="alert">
             <p>This ladder could not be loaded. Your place in it is unchanged.</p>
-            <a className={styles.secondaryButton} href="#/puzzles/ladders">Back to Pattern ladders</a>
+            <Link className={styles.secondaryButton} to="/puzzles/ladders">Back to Pattern ladders</Link>
             <button className={styles.secondaryButton} type="button" onClick={reload}>Retry</button>
           </div>
         )}
@@ -220,9 +222,9 @@ function FastLadderCard({ pattern }: { pattern: LadderPattern }) {
       {pattern.puzzles === 0 ? (
         <p className={styles.muted}>No puzzles of this pattern yet.</p>
       ) : (
-        <a className={styles.primaryLink} href={`#/puzzles/ladders/${encodeURIComponent(pattern.key)}/fast`}>
+        <Link className={styles.primaryLink} to={`/puzzles/ladders/${encodeURIComponent(pattern.key)}/fast`}>
           Start fast ladder
-        </a>
+        </Link>
       )}
     </section>
   )
@@ -325,9 +327,9 @@ function PackageCard({
         </div>
       ) : (
         <div className={styles.actions}>
-          <a className={styles.primaryLink} href={play} aria-label={`${entry.progress === null ? 'Start' : 'Continue'} ${label}`}>
+          <Link className={styles.primaryLink} to={routePath(play)} aria-label={`${entry.progress === null ? 'Start' : 'Continue'} ${label}`}>
             {entry.progress === null ? 'Start' : 'Continue'}
-          </a>
+          </Link>
           {entry.progress !== null && (
             <button
               ref={restartRef}

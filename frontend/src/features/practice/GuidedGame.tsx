@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
@@ -56,7 +58,7 @@ export function GuidedGame({
   if (!connected) {
     return (
       <div className={styles.page}>
-        <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
+        <Link className={styles.backLink} to="/training/thinking">Back to Training dashboard</Link>
         <p className={styles.notice} role="status">
           Sign in with Lichess to use Guided Game: your games are kept on this computer
           under your account. Nothing is played online; Stockfish runs on this computer.
@@ -78,7 +80,7 @@ export function GuidedGame({
         <p className={styles.eyebrow}>Guided Game</p>
         <h2>{loadState === 'missing' ? 'That game is not available' : 'The game could not be loaded'}</h2>
         <p>{loadState === 'missing' ? 'It may have been deleted, or it was never saved.' : 'Nothing has changed; try again later.'}</p>
-        <a className={styles.secondaryLink} href={GUIDED_GAME}>Return to Guided Game</a>
+        <Link className={styles.secondaryLink} to={routePath(GUIDED_GAME)}>Return to Guided Game</Link>
       </section>
     )
   }
@@ -181,7 +183,7 @@ function GuidedBoard({
 
   return (
     <div className={styles.page}>
-      <a className={styles.backLink} href="#/training/thinking">Back to Training dashboard</a>
+      <Link className={styles.backLink} to="/training/thinking">Back to Training dashboard</Link>
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
       <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea}>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { PuzzleCategory } from '../puzzles/puzzles'
 import styles from './MyOpenings.module.css'
 
@@ -116,12 +117,12 @@ export function MyOpenings({ categories, accountId }: { categories: PuzzleCatego
           <button type="button" onClick={() => save({ ...preferences, openings: preferences.openings.filter((id) => id !== key), favorites: preferences.favorites.filter((id) => id !== key) })}>Remove {family.name}</button>
         </div>
         {expanded.includes(key) && <div className={styles.variations}>
-          <a href={`#/puzzles/category/opening-family/${encodeURIComponent(key)}`}>Practice {family.name}</a>
+          <Link to={`/puzzles/category/opening-family/${encodeURIComponent(key)}`}>Practice {family.name}</Link>
           {variationKeys.map((id, position) => {
             const variation = variations.find((item) => item.key === id)!
             const name = variation.name.startsWith(`${family.name} `) ? variation.name.slice(family.name.length + 1) : variation.name
             return <div className={styles.row} key={id}>
-              <a href={`#/puzzles/category/opening-variation/${encodeURIComponent(id)}`}>{name}</a>
+              <Link to={`/puzzles/category/opening-variation/${encodeURIComponent(id)}`}>{name}</Link>
               <span>{variation.puzzles.toLocaleString()}</span>
               <button type="button" aria-pressed={preferences.variationFavorites.includes(id)} onClick={() => save({ ...preferences, variationFavorites: toggle(preferences.variationFavorites, id) })}>Favorite {name}</button>
               <button type="button" aria-label={`Move ${name} up`} disabled={position === 0 || preferences.variationFavorites.includes(id) !== preferences.variationFavorites.includes(variationKeys[position - 1])} onClick={() => save({ ...preferences, variationOrder: { ...preferences.variationOrder, [key]: relocate(keys, preferences.variationFavorites, id, -1, variationKeys) } })}>↑</button>

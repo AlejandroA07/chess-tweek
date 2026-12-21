@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '../../test/render'
+import { cleanup, fireEvent, screen, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GUIDE_CARDS } from './guideCards'
 import { START_FEN } from '../openings/openingExplorer'
@@ -94,7 +94,7 @@ function playMove(from: string, to: string) {
 const OPENING_READINESS = GUIDE_CARDS[0]
 
 function renderCard(card = OPENING_READINESS, connectionState: 'connected' | 'disconnected' = 'connected') {
-  render(<GuideCardScreen card={card} connectionState={connectionState} onSessionFailure={vi.fn()} />)
+  renderWithRouter(<GuideCardScreen card={card} connectionState={connectionState} onSessionFailure={vi.fn()} />)
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -102,7 +102,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('Thinking Guide', () => {
   it('lists the four cards in order, each opening its own screen, with what is kept from each', async () => {
     const requests = stub({ counts: { counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } } })
-    render(<ThinkingGuideHome connectionState="connected" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingGuideHome connectionState="connected" onSessionFailure={vi.fn()} />)
     const cards = within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('link').getAttribute('href'))).toEqual([
       '#/training/thinking-guide/opening-readiness',
@@ -119,7 +119,7 @@ describe('Thinking Guide', () => {
 
   it('says how to start each card while nothing is kept', async () => {
     stub({ counts: { counts: {} } })
-    render(<ThinkingGuideHome connectionState="connected" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingGuideHome connectionState="connected" onSessionFailure={vi.fn()} />)
     const cards = within(screen.getByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('listitem')
     expect(await within(cards[0]).findByText('Play until you castle, within 10 moves')).toBeInTheDocument()
     expect(within(cards[1]).getByText('Keep a line from Opening Readiness to start')).toBeInTheDocument()

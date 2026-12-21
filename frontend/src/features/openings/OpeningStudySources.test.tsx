@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from './OpeningStudy'
 import { StudySourcesPanel } from './OpeningStudySources'
@@ -59,7 +59,7 @@ describe('StudySourcesPanel', () => {
       }
       return undefined
     })
-    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ideas in the London System' })).toHaveAttribute('href', 'https://lichess.org/study/KjivNw7F')
@@ -90,7 +90,7 @@ describe('StudySourcesPanel', () => {
       if (url === '/api/study/sources/KjivNw7F' && method === 'DELETE') return response(null, 204)
       return undefined
     })
-    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.change(await screen.findByLabelText('Lichess study link'), { target: { value: 'https://lichess.org/study/AbCd1234' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add study' }))
@@ -116,7 +116,7 @@ describe('StudySourcesPanel', () => {
       if (url === '/api/study/sources/KjivNw7F') return response({ error: 'study_not_found' }, 404)
       return undefined
     })
-    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Ideas in the London System' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Remove Ideas in the London System' })).getByRole('button', { name: 'Remove' }))
@@ -153,7 +153,7 @@ describe('Study page sources', () => {
 
   it('shows the chapters at the position and steps through one with its comments', async () => {
     stub(api())
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     const panel = await screen.findByRole('region', { name: 'Studies at this position' })
     expect(await within(panel).findByRole('link', { name: 'Main ideas' })).toHaveAttribute('href', 'https://lichess.org/study/KjivNw7F/AbCdEfGh')
@@ -183,7 +183,7 @@ describe('Study page sources', () => {
         license: 'CC BY-SA 4.0',
       } })
     }))
-    render(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
 
     const panel = await screen.findByRole('region', { name: 'Wikibooks' })
     expect(requests.some((request) => request.includes('/api/study/wikibooks'))).toBe(false)
@@ -200,7 +200,7 @@ describe('Study page sources', () => {
 
   it('says there is no Wikibooks page for a saved start position', async () => {
     stub(api())
-    render(<OpeningStudy route={{ from: BF4.fen, moves: [], puzzles: null }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<OpeningStudy route={{ from: BF4.fen, moves: [], puzzles: null }} onSessionFailure={vi.fn()} />)
 
     const panel = await screen.findByRole('region', { name: 'Wikibooks' })
     expect(within(panel).getByText(/there is none for a saved position/)).toBeInTheDocument()
@@ -240,7 +240,7 @@ describe('Adding many studies', () => {
   it('waits out a Lichess pause, announcing it once, and continues with the same study', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const requests = batch(true)
-    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
     const status = await screen.findByText('Lichess asked for a pause. Continuing with Second in about 2 seconds.', {}, { timeout: 4_000 })
@@ -259,7 +259,7 @@ describe('Adding many studies', () => {
   it('stops after the most waits and names the study', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const requests = batch(false, true)
-    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add First' }))
     await vi.advanceTimersByTimeAsync(10_000)
@@ -272,7 +272,7 @@ describe('Adding many studies', () => {
   it('stops adding when asked', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const requests = batch(false, true)
-    render(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Stop adding' }))

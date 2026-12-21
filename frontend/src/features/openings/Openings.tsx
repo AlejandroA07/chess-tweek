@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { gameReviewHref } from '../games/gameRef'
@@ -97,7 +99,7 @@ export function OpeningNotes({ onSessionFailure }: { onSessionFailure: (failure:
   return <div className={styles.page}>
     <section className={panelStyles.panel} aria-label="Positions with notes">
       {entries !== null && entries.length === 0 &&
-        <p className={panelStyles.muted}>No notes yet. Open a position in the <a href={explorerHref({ from: null, moves: [] })}>Explorer</a> and write one.</p>}
+        <p className={panelStyles.muted}>No notes yet. Open a position in the <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Explorer</Link> and write one.</p>}
       {failed && <p role="alert">The notes could not be loaded. Reload the page to try again.</p>}
       {entries === null && !failed && <p role="status">Loading notes…</p>}
       {openings.map((opening) => <div key={opening} className={styles.noteGroup}>
@@ -120,7 +122,7 @@ function NoteLink({ entry }: { entry: NoteEntry }) {
     ? explorerHref({ from: null, moves: entry.uciMoves })
     : explorerHref({ from: entry.fen, moves: [] })
   return <li>
-    <a href={href}>{entry.title ?? 'Your note'}</a>
+    <Link to={routePath(href)}>{entry.title ?? 'Your note'}</Link>
     {entry.moves.length > 0 && <span className={styles.technical}>{movesText(entry.moves)}</span>}
     <span className={styles.sourceLabel}>{entry.source === 'starter' ? 'Starter note' : 'Your note'}</span>
     <p>{entry.excerpt}</p>
@@ -205,10 +207,10 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
   const toMove = fen === null ? null : fen.split(' ')[1] === 'w' ? 'White' : 'Black'
 
   return <div className={styles.explorer}>
-    <a className={styles.backLink} href="#/openings">Back to Openings</a>
+    <Link className={styles.backLink} to="/openings">Back to Openings</Link>
     <div className={styles.workspace}>
       <div className={styles.boardColumn} data-active-board>
-        {lineFailed && <p role="alert">This line could not be opened. <a href={explorerHref({ from: null, moves: [] })}>Start from the beginning</a>.</p>}
+        {lineFailed && <p role="alert">This line could not be opened. <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Start from the beginning</Link>.</p>}
         {fen !== null && <InteractiveChessBoard
           fen={fen}
           orientation={orientation}
@@ -235,13 +237,13 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
           <h2 id="line-title">Line</h2>
           {noteEditing
             ? <span className={styles.studyLink} aria-disabled="true">Study this variation</span>
-            : <a className={styles.studyLink} href={studyHref({ from: route.from, moves: line?.moves.slice(0, cursor).map((move) => move.uci) ?? route.moves })}>
+            : <Link className={styles.studyLink} to={routePath(studyHref({ from: route.from, moves: line?.moves.slice(0, cursor).map((move) => move.uci) ?? route.moves }))}>
               Study this variation
-            </a>}
+            </Link>}
           {route.from === null && !noteEditing && line !== null &&
-            <a className={styles.studyLink} href={newRepertoireHref(line.moves.slice(0, cursor).map((move) => move.uci))}>
+            <Link className={styles.studyLink} to={routePath(newRepertoireHref(line.moves.slice(0, cursor).map((move) => move.uci)))}>
               New repertoire from here
-            </a>}
+            </Link>}
           {sans.length === 0
             ? <p className={panelStyles.muted}>{route.from === null ? 'Starting position. Play a move on the board or choose one below.' : 'Saved position. Play a move on the board or choose one below.'}</p>
             : <ol className={styles.moveList}>
@@ -359,9 +361,9 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
       <h3>Your recent games here</h3>
       <ul className={styles.gameList}>
         {state.data.recentGames.map((game) => <li key={`${game.game.source}:${game.game.id}`}>
-          <a href={gameReviewHref(game.game)}>
+          <Link to={routePath(gameReviewHref(game.game))}>
             {game.ownerResult === 'win' ? 'Won' : game.ownerResult === 'loss' ? 'Lost' : 'Drew'} as {game.ownerColor} against {game.opponentName}{game.opponentRating === null ? '' : ` (${game.opponentRating})`}
-          </a>
+          </Link>
           <span className={panelStyles.muted}>{SPEED_LABELS[game.speed]} · {game.game.source === 'lichess' ? 'Lichess' : 'chess.com'} · {new Date(game.playedAt).toLocaleDateString()}</span>
           {game.nextSan !== null && <span className={styles.technical}>Next: {game.nextSan}</span>}
         </li>)}

@@ -11,11 +11,7 @@ import { PUZZLE_SECTIONS, puzzleRoute } from '../features/puzzles/puzzleRoutes'
 import { OPENINGS_SECTIONS } from '../features/openings/openingsRoutes'
 import { parseExplorerRoute } from '../features/openings/explorerRoutes'
 import { parseRepertoireRoute, REPERTOIRES } from '../features/openings/repertoireRoutes'
-
-/** The router path of a `#/…` address. */
-function path(href: string) {
-  return href.slice(1)
-}
+import { routePath } from '../shared/ui/routePath'
 
 /** `section` is the current page's destination; `hash` the address, `#/…`. */
 export function AppHeader({ section, hash }: { section: string; hash: string }) {
@@ -78,7 +74,7 @@ export function AppHeader({ section, hash }: { section: string; hash: string }) 
       <header className={styles.appHeader}>
         <Link
           className={styles.brand}
-          to={path(DASHBOARD)}
+          to={routePath(DASHBOARD)}
           aria-label="Chess Tweek Dashboard"
           onClick={() => setNavigationOpen(false)}
         >
@@ -140,7 +136,7 @@ export function AppHeader({ section, hash }: { section: string; hash: string }) 
                 >
                   <Link
                     className={styles.navLink}
-                    to={path(item.link ?? item.href)}
+                    to={routePath(item.link ?? item.href)}
                     aria-current={current ? (sections !== undefined ? 'true' : 'page') : undefined}
                     aria-expanded={sections === undefined ? undefined : expanded}
                     onPointerDown={sections && ((event) => {
@@ -172,7 +168,7 @@ export function AppHeader({ section, hash }: { section: string; hash: string }) 
                           ) : (
                             <Link
                               className={styles.subNavLink}
-                              to={path(entry.href)}
+                              to={routePath(entry.href)}
                               aria-current={entry.current ? 'page' : undefined}
                               onClick={() => {
                                 setNavigationOpen(false)

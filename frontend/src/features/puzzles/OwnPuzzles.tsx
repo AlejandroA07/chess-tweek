@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { queryKeys } from '../../shared/api/queryKeys'
@@ -88,7 +90,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
   const empty = overview !== null && overview.newPuzzles === 0 && overview.discarded === 0 && overview.groups.total === 0
   return (
     <div className={shared.page}>
-      <a className={shared.backLink} href="#/puzzles">← Puzzles</a>
+      <Link className={shared.backLink} to="/puzzles">← Puzzles</Link>
       <section className={shared.intro} aria-labelledby="own-title">
         <p className={shared.eyebrow}>Own Puzzles</p>
         <h2 id="own-title">Puzzles from your games</h2>
@@ -106,7 +108,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
             Open Games and choose Analyze My Moves on a game. When the analysis completes, each of
             your inaccuracies, mistakes, and blunders appears here as a New Own Puzzle.
           </p>
-          <a className={shared.primaryLink} href="#/games">Open Games</a>
+          <Link className={shared.primaryLink} to="/games">Open Games</Link>
         </section>
       ) : (
         <>
@@ -123,7 +125,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
               </p>
               {overview.newPuzzles === 0
                 ? <p className={shared.muted}>No New Own Puzzles right now.</p>
-                : <a className={shared.primaryLink} href="#/puzzles/own/new">Browse New puzzles</a>}
+                : <Link className={shared.primaryLink} to="/puzzles/own/new">Browse New puzzles</Link>}
             </section>
             <section className={shared.module} aria-labelledby="own-repetition-title">
               <p className={shared.eyebrow}>Repetition</p>
@@ -131,7 +133,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
               <p>Practice Sessions over each Training List, kept apart from normal puzzles.</p>
               {overview.lists.every((entry) => entry.puzzles === 0)
                 ? <p className={shared.muted}>No Own Puzzles in a Training List yet. Solve a New one to place it.</p>
-                : <a className={shared.primaryLink} href="#/puzzles/own/repetition">Open Own Repetition</a>}
+                : <Link className={shared.primaryLink} to="/puzzles/own/repetition">Open Own Repetition</Link>}
             </section>
             <section className={shared.module} aria-labelledby="own-discarded-title">
               <p className={shared.eyebrow}>Discarded</p>
@@ -141,7 +143,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
               <p>Discarded puzzles never enter a Training List. Restore returns one to New.</p>
               {overview.discarded === 0
                 ? <p className={shared.muted}>Nothing discarded.</p>
-                : <a className={shared.primaryLink} href="#/puzzles/own/discarded">View Discarded</a>}
+                : <Link className={shared.primaryLink} to="/puzzles/own/discarded">View Discarded</Link>}
             </section>
           </div>
           <section className={styles.panel} aria-labelledby="own-lists-title">
@@ -152,12 +154,12 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
                   <span>{LIST_LABELS[entry.list]}</span>{' '}
                   <span className={shared.count}>{formatCount(entry.puzzles)}</span>
                   {entry.puzzles > 0 && (
-                    <a
-                      href={`#/puzzles/own/lists/${LIST_SLUG_OR_MASTERED[entry.list]}`}
+                    <Link
+                      to={`/puzzles/own/lists/${LIST_SLUG_OR_MASTERED[entry.list]}`}
                       aria-label={`View ${LIST_LABELS[entry.list]}`}
                     >
                       View
-                    </a>
+                    </Link>
                   )}
                 </li>
               ))}
@@ -214,7 +216,7 @@ function GroupSummary({
                     <li key={count.key}>
                       {href === undefined
                         ? <span className={styles.groupName}>{name}</span>
-                        : <a className={styles.groupName} href={href(section.kind, count.key)}>{name}</a>}
+                        : <Link className={styles.groupName} to={routePath(href(section.kind, count.key))}>{name}</Link>}
                       <span className={shared.count}>{formatCount(count.puzzles)}</span>
                     </li>
                   )
@@ -343,7 +345,7 @@ function NewOwnPuzzles({
 
   return (
     <div className={shared.page}>
-      <a className={shared.backLink} href="#/puzzles/own">← Own Puzzles</a>
+      <Link className={shared.backLink} to="/puzzles/own">← Own Puzzles</Link>
       <section className={shared.intro} aria-labelledby="own-new-page-title">
         <p className={shared.eyebrow}>Own Puzzles · New</p>
         <h2 id="own-new-page-title" ref={headingRef} tabIndex={-1}>New Own Puzzles</h2>
@@ -384,9 +386,9 @@ function NewOwnPuzzles({
             </select>
           </div>
           {page !== null && page.total > 0 && (
-            <a className={shared.primaryLink} href={`#/puzzles/own/solve/${site}/${order}`}>
+            <Link className={shared.primaryLink} to={`/puzzles/own/solve/${site}/${order}`}>
               Solve New puzzles
-            </a>
+            </Link>
           )}
         </div>
       </section>
@@ -496,7 +498,7 @@ function NewRowActions({
   return (
     <>
       <div className={shared.actions}>
-        <a className={shared.primaryLink} href={solveHref} aria-label={`Solve ${describe(puzzle)}`}>Solve</a>
+        <Link className={shared.primaryLink} to={routePath(solveHref)} aria-label={`Solve ${describe(puzzle)}`}>Solve</Link>
         <button
           ref={discardRef}
           className={shared.textButton}
@@ -537,7 +539,7 @@ function DiscardedOwnPuzzles({ onSessionFailure }: { onSessionFailure: (failure:
 
   return (
     <div className={shared.page}>
-      <a className={shared.backLink} href="#/puzzles/own">← Own Puzzles</a>
+      <Link className={shared.backLink} to="/puzzles/own">← Own Puzzles</Link>
       <section className={shared.intro} aria-labelledby="own-discarded-page-title">
         <p className={shared.eyebrow}>Own Puzzles · Discarded</p>
         <h2 id="own-discarded-page-title" ref={headingRef} tabIndex={-1}>Discarded Own Puzzles</h2>
@@ -594,7 +596,7 @@ function OwnListPuzzles({
   const { page, state, offset, setOffset, reload } = usePaged(['own-puzzles', 'list', list], load, onSessionFailure)
   return (
     <div className={shared.page}>
-      <a className={shared.backLink} href="#/puzzles/own">← Own Puzzles</a>
+      <Link className={shared.backLink} to="/puzzles/own">← Own Puzzles</Link>
       <section className={shared.intro} aria-labelledby="own-list-title">
         <p className={shared.eyebrow}>Own Puzzles · Training List</p>
         <h2 id="own-list-title">{LIST_LABELS[list]}</h2>
@@ -603,14 +605,14 @@ function OwnListPuzzles({
             ? 'Own Puzzles that no longer need repetition. Practice them by group from Own Repetition.'
             : LIST_RULES[list]}
         </p>
-        <a
+        <Link
           className={shared.primaryLink}
-          href={list === 'mastered'
+          to={routePath(list === 'mastered'
             ? '#/puzzles/own/repetition/mastered'
-            : `#/puzzles/own/repetition/${LIST_SLUGS[list]}`}
+            : `#/puzzles/own/repetition/${LIST_SLUGS[list]}`)}
         >
           {list === 'mastered' ? 'Browse Mastered groups' : `Practice ${LIST_LABELS[list]}`}
-        </a>
+        </Link>
       </section>
       <LoadNotice state={state} what="This Training List" onRetry={reload} />
       {state === 'ready' && page !== null && (page.total === 0 ? (
@@ -644,13 +646,13 @@ function OwnPuzzleRow({ puzzle, actions }: { puzzle: OwnPuzzle; actions: ReactNo
         <p className={shared.muted}>
           {SITE_TEXT[puzzle.sourceGame.source]} game · {formatDate(puzzle.gamePlayedAt)} · {moveText(puzzle.sourceGame.ply)}
         </p>
-        <a
+        <Link
           className={styles.sourceLink}
-          href={gameReviewHref(puzzle.sourceGame, puzzle.sourceGame.ply)}
+          to={routePath(gameReviewHref(puzzle.sourceGame, puzzle.sourceGame.ply))}
           aria-label={`Open source game for ${describe(puzzle)}`}
         >
           Open source game
-        </a>
+        </Link>
       </div>
       {actions !== null && <div className={styles.rowActions}>{actions}</div>}
     </li>
@@ -662,7 +664,7 @@ function OwnRepetition({ onSessionFailure }: { onSessionFailure: (failure: Sessi
   const count = (list: TrainingList) => counts?.find((entry) => entry.list === list)?.puzzles ?? 0
   return (
     <div className={shared.page}>
-      <a className={shared.backLink} href="#/puzzles/own">← Own Puzzles</a>
+      <Link className={shared.backLink} to="/puzzles/own">← Own Puzzles</Link>
       <section className={shared.intro} aria-labelledby="own-repetition-page-title">
         <p className={shared.eyebrow}>Repetition · Own puzzles</p>
         <h2 id="own-repetition-page-title">Practice your Own Puzzles</h2>
@@ -706,7 +708,7 @@ function OwnMastered({ onSessionFailure }: { onSessionFailure: (failure: Session
   const { value: groups, state, reload } = useLoaded<OwnGroups>(queryKeys.ownMastered, loadOwnMastered, onSessionFailure)
   return (
     <div className={shared.page}>
-      <a className={shared.backLink} href="#/puzzles/own/repetition">← Own Repetition</a>
+      <Link className={shared.backLink} to="/puzzles/own/repetition">← Own Repetition</Link>
       <section className={shared.intro} aria-labelledby="own-mastered-title">
         <p className={shared.eyebrow}>Repetition · Own puzzles</p>
         <h2 id="own-mastered-title">Mastered Own Puzzles</h2>
@@ -804,9 +806,9 @@ function OwnPlayer({
         <p className={shared.muted}>
           The board stays open: keep moving pieces to explore. These moves are not checked or saved.
         </p>
-        <a className={shared.externalLink} href={gameReviewHref(completion.sourceGame, completion.sourceGame.ply)}>
+        <Link className={shared.externalLink} to={routePath(gameReviewHref(completion.sourceGame, completion.sourceGame.ply))}>
           Open the source game at {lowerFirst(moveText(completion.sourceGame.ply))}
-        </a>
+        </Link>
       </>
     ),
   }

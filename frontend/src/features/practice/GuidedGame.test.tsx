@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { act, fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestReview, type GameReview } from '../games/reviewData'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
@@ -486,20 +486,20 @@ describe('GuidedGame', () => {
 
   it('asks for a connection and hands a lost session to the shell', async () => {
     stub(() => undefined)
-    render(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Guided Game')
     expect(screen.getByRole('status')).toHaveTextContent('Nothing is played online')
 
     vi.unstubAllGlobals()
     stub((method, url) => url === GAMES ? json({ error: 'not_connected' }, 401) : undefined)
     const onSessionFailure = vi.fn()
-    render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId: null }} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId: null }} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })
 
 function renderGame(gameId: number | null = null) {
-  return render(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
+  return renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
 }
 
 function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown = { recent: [], favorites: [] }) {

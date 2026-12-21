@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DashboardCards } from '../../shared/ui/DashboardCards'
 import styles from './ForkFamilies.module.css'
@@ -77,7 +79,7 @@ function useFamily(family: ForkFamilyKey, onSessionFailure: (failure: SessionFai
 /** A loading line that keeps the way back. */
 function Loading({ text, back }: { text: string; back: { href: string; label: string } }) {
   return <div className={styles.page}>
-    <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
+    <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     <p role="status">{text}</p>
   </div>
 }
@@ -87,7 +89,7 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
     <p>{what} could not be loaded.</p>
     <div className={puzzleStyles.actions}>
       <button className={puzzleStyles.secondaryButton} type="button" onClick={onRetry}>Try again</button>
-      <a className={puzzleStyles.backLink} href={back.href}>{back.label}</a>
+      <Link className={puzzleStyles.backLink} to={routePath(back.href)}>{back.label}</Link>
     </div>
   </div>
 }
@@ -97,7 +99,7 @@ export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (fail
   const { state, reload } = useLoad<ForkFamily[]>([...FORK_FAMILIES_QUERY, 'list'], loadForkFamilies, onSessionFailure)
   const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }
   return <div className={styles.page}>
-    <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
+    <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     {state.kind === 'loading' && <p role="status">Loading the fork families…</p>}
     {state.kind === 'failed' && <LoadFailure what="Fork families" onRetry={reload} back={back} />}
     {state.kind === 'ready' && state.data.length === 0 && <p className={puzzleStyles.muted}>
@@ -126,7 +128,7 @@ export function ForkFamilyPage({ family, onSessionFailure }: {
   if (state.kind === 'loading') return <Loading text="Loading the family…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The family" onRetry={reload} back={back} />
   return <div className={styles.page}>
-    <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
+    <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     <section className={styles.family} aria-labelledby="fork-family-title">
       <h2 id="fork-family-title">{FAMILIES[family].name}</h2>
       <p className={puzzleStyles.muted}>
@@ -218,10 +220,10 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
       </div>
     ) : (
       <div className={puzzleStyles.actions}>
-        <a ref={playRef} className={puzzleStyles.primaryLink} href={forkFamilyHref(family, entry.key)}
+        <Link ref={playRef} className={puzzleStyles.primaryLink} to={routePath(forkFamilyHref(family, entry.key))}
           aria-label={`${started ? 'Continue' : 'Start'} the ${name}`}>
           {started ? 'Continue' : 'Start'}
-        </a>
+        </Link>
         {started && <button ref={restartRef} className={puzzleStyles.textButton} type="button"
           aria-label={`Restart the ${name}`} onClick={() => setConfirming(true)}>Restart</button>}
       </div>
@@ -286,7 +288,7 @@ export function ForkFamilyPlayer({ family, band, onSessionFailure }: {
     completionExtra: (completion) => <>
       <p className={puzzleStyles.muted}>The board stays open: keep moving pieces to explore. These moves are not checked or saved.</p>
       <div className={puzzleStyles.actions}>
-        <a className={puzzleStyles.backLink} href={back.href}>{back.label}</a>
+        <Link className={puzzleStyles.backLink} to={routePath(back.href)}>{back.label}</Link>
         <a className={puzzleStyles.externalLink} href={completion.gameUrl} target="_blank" rel="noreferrer">
           Open the source game on Lichess
         </a>

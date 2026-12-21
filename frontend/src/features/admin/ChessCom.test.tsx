@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '../../test/render'
+import { fireEvent, screen, waitFor, renderWithRouter } from '../../test/render'
 import { AdminChessCom } from './AdminChessCom'
 import { GameRetrievalPanel } from '../games/GameRetrievalPanel'
 import { openingLabel, parseGame } from '../games/gameCatalog'
@@ -44,7 +44,7 @@ describe('Chess.com account on Admin', () => {
       saved = null
       return { ok: true, status: 204 }
     })
-    render(<AdminChessCom onSessionFailure={vi.fn()} />)
+    renderWithRouter(<AdminChessCom onSessionFailure={vi.fn()} />)
 
     const input = await screen.findByLabelText('Chess.com username')
     expect(screen.getByText(/Required to get chess.com games/)).toBeInTheDocument()
@@ -65,7 +65,7 @@ describe('Chess.com account on Admin', () => {
 
   it('explains an invalid username without sending it', async () => {
     const calls = server(() => json(200, { username: null }))
-    render(<AdminChessCom onSessionFailure={vi.fn()} />)
+    renderWithRouter(<AdminChessCom onSessionFailure={vi.fn()} />)
 
     fireEvent.change(await screen.findByLabelText('Chess.com username'), { target: { value: 'a b' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save Username' }))
@@ -81,7 +81,7 @@ describe('Chess.com account on Admin', () => {
       attempts += 1
       return attempts === 1 ? json(503, { error: 'catalog_unavailable' }) : json(200, { username: 'owner' })
     })
-    render(<AdminChessCom onSessionFailure={vi.fn()} />)
+    renderWithRouter(<AdminChessCom onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
 
@@ -91,14 +91,14 @@ describe('Chess.com account on Admin', () => {
   it('returns to the connection prompt when the session has ended', async () => {
     server(() => json(401, { error: 'not_connected' }))
     const onSessionFailure = vi.fn()
-    render(<AdminChessCom onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<AdminChessCom onSessionFailure={onSessionFailure} />)
 
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })
 
 describe('Get Chess.com Games', () => {
-  const panel = (onComplete = vi.fn()) => render(
+  const panel = (onComplete = vi.fn()) => renderWithRouter(
     <GameRetrievalPanel
       site="chesscom"
       lichessUsername="ChessOwner"
@@ -133,7 +133,7 @@ describe('Get Chess.com Games', () => {
   it('returns to the connection prompt when the session has ended', async () => {
     server(() => json(401, { error: 'not_connected' }))
     const onSessionFailure = vi.fn()
-    render(
+    renderWithRouter(
       <GameRetrievalPanel
         site="chesscom"
         lichessUsername="ChessOwner"

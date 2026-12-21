@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChessBoard } from '../../shared/chess/ChessBoard'
 import { DashboardCards } from '../../shared/ui/DashboardCards'
@@ -90,7 +92,7 @@ function useVariationDetail(variationKey: string, onSessionFailure: (failure: Se
 /** A loading line that keeps the way back. */
 function Loading({ text, back }: { text: string; back: { href: string; label: string } }) {
   return <div className={styles.page}>
-    <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
+    <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     <p role="status">{text}</p>
   </div>
 }
@@ -100,7 +102,7 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
     <p>{what} could not be loaded.</p>
     <div className={puzzleStyles.actions}>
       <button className={puzzleStyles.secondaryButton} type="button" onClick={onRetry}>Try again</button>
-      <a className={puzzleStyles.backLink} href={back.href}>{back.label}</a>
+      <Link className={puzzleStyles.backLink} to={routePath(back.href)}>{back.label}</Link>
     </div>
   </div>
 }
@@ -109,7 +111,7 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
 export function OpeningsPuzzlesHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const { state, reload } = useLoad<OpeningsPuzzleOverview>([...OPENINGS_PUZZLES_QUERY, 'overview'], loadOpeningsPuzzles, onSessionFailure)
   return <div className={styles.page}>
-    <a className={puzzleStyles.backLink} href={TRAINING_DASHBOARD}>← Back to Training dashboard</a>
+    <Link className={puzzleStyles.backLink} to={routePath(TRAINING_DASHBOARD)}>← Back to Training dashboard</Link>
     {state.kind === 'loading' && <p role="status">Loading your openings…</p>}
     {state.kind === 'failed' && <LoadFailure what="Openings Puzzles" onRetry={reload}
       back={{ href: TRAINING_DASHBOARD, label: 'Back to Training dashboard' }} />}
@@ -148,7 +150,7 @@ export function OpeningsPuzzleVariation({ variationKey, onSessionFailure }: {
   if (state.kind === 'failed') return <LoadFailure what="The variation" onRetry={reload} back={back} />
   const detail = state.data
   return <div className={styles.page}>
-    <a className={puzzleStyles.backLink} href={back.href}>← {back.label}</a>
+    <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     <section className={styles.variation} aria-labelledby="openings-puzzle-variation">
       <div className={styles.variationText}>
         <p className={puzzleStyles.eyebrow}>{detail.opening.name} · you play {detail.opening.side}</p>
@@ -259,10 +261,10 @@ function PackageCard({ detail, entry, onRestarted, onSessionFailure }: {
         <div className={puzzleStyles.actions}>
           {finished
             ? <p className={puzzleStyles.muted}>Every puzzle of this package is done.</p>
-            : <a ref={playRef} className={puzzleStyles.primaryLink} href={openingsPuzzlesHref(detail.variation.key, entry.phase)}
+            : <Link ref={playRef} className={puzzleStyles.primaryLink} to={routePath(openingsPuzzlesHref(detail.variation.key, entry.phase))}
               aria-label={`${entry.done === 0 ? 'Start' : 'Continue'} the ${label} puzzles`}>
               {entry.done === 0 ? 'Start' : 'Continue'}
-            </a>}
+            </Link>}
           {entry.done > 0 && <button ref={restartRef} className={puzzleStyles.textButton} type="button"
             aria-label={`Restart the ${label} puzzles`} onClick={() => setConfirming(true)}>Restart</button>}
         </div>
@@ -328,7 +330,7 @@ export function OpeningsPuzzlePlayer({ variationKey, phase, onSessionFailure }: 
       <PackageProgress variationKey={variationKey} phase={phase} onSessionFailure={onSessionFailure} />
       <p className={puzzleStyles.muted}>The board stays open: keep moving pieces to explore. These moves are not checked or saved.</p>
       <div className={puzzleStyles.actions}>
-        <a className={puzzleStyles.backLink} href={variationHref}>Back to the variation</a>
+        <Link className={puzzleStyles.backLink} to={routePath(variationHref)}>Back to the variation</Link>
         <a className={puzzleStyles.externalLink} href={completion.gameUrl} target="_blank" rel="noreferrer">
           Open the source game on Lichess
         </a>

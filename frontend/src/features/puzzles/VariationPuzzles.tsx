@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { useQuery } from '@tanstack/react-query'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import styles from './PuzzleTraining.module.css'
@@ -154,10 +156,10 @@ function PackageCard({ route, source, entry, onRestarted, onSessionFailure }: {
       </div>
     ) : (
       <div className={styles.actions}>
-        <a ref={playRef} className={styles.primaryLink} href={studyHref({ ...route, puzzles: entry.phase })}
+        <Link ref={playRef} className={styles.primaryLink} to={routePath(studyHref({ ...route, puzzles: entry.phase }))}
           aria-label={`${entry.progress === null ? 'Start' : 'Continue'} the ${label} puzzles`}>
           {entry.progress === null ? 'Start' : 'Continue'}
-        </a>
+        </Link>
         {entry.progress !== null && <button ref={restartRef} className={styles.textButton} type="button"
           aria-label={`Restart the ${label} puzzles`} onClick={() => setConfirming(true)}>Restart</button>}
       </div>
@@ -182,7 +184,7 @@ export function VariationPuzzlePlayer({ route, onSessionFailure }: {
     return <div className={panelStyles.notice} role="alert">
       <p>{state.kind === 'failed' ? 'The puzzles could not be loaded.' : 'This variation has no puzzles.'}</p>
       {state.kind === 'failed' && <button type="button" onClick={reload}>Try again</button>}
-      <a href={back.href}>{back.label}</a>
+      <Link to={routePath(back.href)}>{back.label}</Link>
     </div>
   }
   const source = state.data.source

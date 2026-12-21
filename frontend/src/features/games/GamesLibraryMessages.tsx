@@ -4,6 +4,7 @@ import type { RefObject } from 'react'
 import { Link } from 'react-router'
 import styles from './GamesLibrary.module.css'
 import { gameCountText, type GameList } from './gameLists'
+import { routePath } from '../../shared/ui/routePath'
 
 /** No games in this list yet, with where to get some. */
 export function EmptyCatalog({
@@ -20,7 +21,7 @@ export function EmptyCatalog({
       <div className={styles.message}>
         <h3>{gameCountText(0, noun)}</h3>
         <p>{empty.text}</p>
-        <Link to={empty.href.slice(1)}>{empty.action}</Link>
+        <Link to={routePath(empty.href)}>{empty.action}</Link>
       </div>
     </section>
   )

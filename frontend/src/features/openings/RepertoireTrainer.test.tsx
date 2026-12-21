@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Repertoires } from './Repertoires'
 import { problemText, scoreText } from './RepertoireTrainer'
@@ -69,7 +69,7 @@ describe('Repertoire trainer', () => {
       }
       return undefined
     })
-    render(<Repertoires route={route} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText('Your move: play the move your repertoire plays here.')).toBeInTheDocument()
     expect(screen.getByText(/1 of 20 moves answered/)).toBeInTheDocument()
 
@@ -96,7 +96,7 @@ describe('Repertoire trainer', () => {
       if (url === '/api/repertoire-training/5/better-move') return response({ ...wrong, feedback: null, stage: 'replay' })
       return undefined
     })
-    render(<Repertoires route={route} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
     await screen.findByText('Your move: play the move your repertoire plays here.')
 
     play('g1', 'f3')
@@ -122,7 +122,7 @@ describe('Repertoire trainer', () => {
       }
       return undefined
     })
-    render(<Repertoires route={route} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
 
     // A waiting session is taken on at once.
     expect(await screen.findByText('Lichess asked Chess Tweek to slow down. Try again in 30 seconds.')).toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('Repertoire trainer', () => {
       }
       return undefined
     })
-    render(<Repertoires route={route} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'End the session' }))
 
     const summary = await screen.findByRole('region', { name: 'Session summary' })
@@ -156,7 +156,7 @@ describe('Repertoire trainer', () => {
   it('passes a lost session to the app', async () => {
     const onSessionFailure = vi.fn()
     stub(() => response({ error: 'not_connected' }, 401))
-    render(<Repertoires route={route} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<Repertoires route={route} onSessionFailure={onSessionFailure} />)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 

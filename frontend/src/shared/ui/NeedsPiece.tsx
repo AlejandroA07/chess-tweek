@@ -1,5 +1,7 @@
 import styles from './NeedsPiece.module.css'
 import { SETTINGS } from './settingsRoute'
+import { Link } from 'react-router'
+import { routePath } from './routePath'
 
 /** Something outside the app that a feature needs (docs/specs/platform-upgrade.md, Part 2.5). */
 export type Piece = 'lichess' | 'chesscom' | 'stockfish' | 'puzzles'
@@ -26,7 +28,7 @@ export function NeedsPiece({ piece, feature, onSettings = false }: {
   return (
     <p className={styles.needs}>
       {feature === undefined ? 'Needs' : `${feature} needs`} {name}. {action}{' '}
-      {onSettings ? 'above' : <>in <a href={SETTINGS}>Settings</a></>}.
+      {onSettings ? 'above' : <>in <Link to={routePath(SETTINGS)}>Settings</Link></>}.
     </p>
   )
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '../test/render'
+import { screen, waitFor, renderWithRouter } from '../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MainDashboard } from './MainDashboard'
 import { START_FEN } from '../features/openings/openingExplorer'
@@ -11,7 +11,7 @@ describe('MainDashboard', () => {
 
   it('shows each destination\'s status line while connected', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
-    render(<MainDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<MainDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     // Training shows the Openings Puzzles progress.
     expect(await screen.findByText('London System 12% · Caro-Kann Defense 3% done')).toBeInTheDocument()
@@ -23,7 +23,7 @@ describe('MainDashboard', () => {
 
   it('requests nothing while disconnected', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<MainDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<MainDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
     expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -32,7 +32,7 @@ describe('MainDashboard', () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
       settle(() => respond(requestUrl(input), { '/api/training/puzzles/repetition': json({}, 401) }))))
-    render(<MainDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<MainDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
     expect(await screen.findByText('120 stored games')).toBeInTheDocument()

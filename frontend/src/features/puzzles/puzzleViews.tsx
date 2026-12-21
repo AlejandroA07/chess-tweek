@@ -6,6 +6,8 @@ import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 export { LIST_SLUGS } from './puzzleRoutes'
 export { formatCount } from '../../shared/ui/countText'
 import { formatCount } from '../../shared/ui/countText'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 
 /** Views shared by the normal-Puzzle and Own Puzzle screens. */
 
@@ -64,7 +66,7 @@ export function ListCard({
         {title} <span className={styles.count}>{formatCount(puzzles)}</span>
       </h3>
       <p>{text}</p>
-      {puzzles === 0 ? <p className={styles.muted}>{empty}</p> : <a className={styles.primaryLink} href={href}>{action}</a>}
+      {puzzles === 0 ? <p className={styles.muted}>{empty}</p> : <Link className={styles.primaryLink} to={routePath(href)}>{action}</Link>}
     </section>
   )
 }

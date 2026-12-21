@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '../../test/render'
+import { fireEvent, screen, within, renderWithRouter } from '../../test/render'
 import { MyOpenings } from './MyOpenings'
 import type { PuzzleCategory } from '../puzzles/puzzles'
 
@@ -16,7 +16,7 @@ beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
 it('starts with London first, adds openings, favorites and reorders variations and persists per account', () => {
-  const view = render(<MyOpenings accountId="owner" categories={categories} />)
+  const view = renderWithRouter(<MyOpenings accountId="owner" categories={categories} />)
   expect(screen.getAllByRole('region').map((item) => item.getAttribute('aria-label'))).toEqual(['London System', 'Caro-Kann Defense'])
   const london = screen.getByRole('region', { name: 'London System' })
   expect(within(london).getByRole('button', { name: 'Favorite London System' })).toHaveAttribute('aria-pressed', 'true')
@@ -28,17 +28,17 @@ it('starts with London first, adds openings, favorites and reorders variations a
   fireEvent.click(screen.getByRole('button', { name: 'Move Sicilian Defense up' }))
   expect(screen.getAllByRole('region').map((item) => item.getAttribute('aria-label'))).toEqual(['London System', 'Sicilian Defense', 'Caro-Kann Defense'])
   view.unmount()
-  const other = render(<MyOpenings accountId="other" categories={categories} />)
+  const other = renderWithRouter(<MyOpenings accountId="other" categories={categories} />)
   expect(screen.queryByRole('region', { name: 'Sicilian Defense' })).not.toBeInTheDocument()
   other.unmount()
-  render(<MyOpenings accountId="owner" categories={categories} />)
+  renderWithRouter(<MyOpenings accountId="owner" categories={categories} />)
   expect(screen.getAllByRole('region').map((item) => item.getAttribute('aria-label'))).toEqual(['London System', 'Sicilian Defense', 'Caro-Kann Defense'])
   fireEvent.click(screen.getByRole('button', { name: 'London System' }))
   expect(screen.getByRole('button', { name: 'Favorite Beta' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 it('preserves choices when storage cannot be written', () => {
-  render(<MyOpenings accountId="owner" categories={categories} />)
+  renderWithRouter(<MyOpenings accountId="owner" categories={categories} />)
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('unavailable') })
   fireEvent.click(screen.getByRole('button', { name: 'Remove London System' }))
   expect(screen.getByRole('alert')).toHaveTextContent('could not be saved')
@@ -47,7 +47,7 @@ it('preserves choices when storage cannot be written', () => {
 
 it('handles malformed stored preferences safely', () => {
   localStorage.setItem('chess-tweek:my-openings:owner', '{"openings":["bad key"]}')
-  render(<MyOpenings accountId="owner" categories={categories} />)
+  renderWithRouter(<MyOpenings accountId="owner" categories={categories} />)
   expect(screen.getByRole('alert')).toHaveTextContent('could not be read')
   expect(screen.getByRole('region', { name: 'London System' })).toBeInTheDocument()
 })

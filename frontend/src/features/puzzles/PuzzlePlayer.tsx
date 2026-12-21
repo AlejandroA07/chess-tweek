@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { routePath } from '../../shared/ui/routePath'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import styles from './PuzzleTraining.module.css'
 import {
@@ -347,7 +349,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
 
   return (
     <article className={styles.playerPage}>
-      <a className={styles.backLink} href={source.back.href}>← {source.back.label}</a>
+      <Link className={styles.backLink} to={routePath(source.back.href)}>← {source.back.label}</Link>
       {source.noHeader ? (
         <h2 className={styles.visuallyHidden}>{source.title}</h2>
       ) : (
@@ -368,7 +370,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
           {notice && <p className={styles.muted} role="status">{notice}</p>}
           {error && <p className={styles.error} role="alert">{error}</p>}
           {phase.kind === 'ready' && endAction !== null && (
-            <a ref={endRef} className={styles.primaryLink} href={endAction.href}>{endAction.label}</a>
+            <Link ref={endRef} className={styles.primaryLink} to={routePath(endAction.href)}>{endAction.label}</Link>
           )}
           {phase.kind === 'ready' && endAction === null && (
             <button

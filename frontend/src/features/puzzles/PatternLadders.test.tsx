@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render'
+import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PuzzleTraining, puzzleRoute } from './PuzzleTraining'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
@@ -26,7 +26,7 @@ describe('Pattern ladders', () => {
 
   it('is offered from the Puzzles Dashboard', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Promise<Response>(() => {})))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('link', { name: 'Open Pattern ladders' })).toHaveAttribute('href', '#/puzzles/ladders')
   })
 
@@ -37,7 +37,7 @@ describe('Pattern ladders', () => {
       if (url.endsWith('/ladders')) return response({ patterns: patterns() })
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(<PuzzleTraining connectionState="connected" route={{ kind: 'ladders' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'ladders' }} onSessionFailure={vi.fn()} />)
 
     const opera = await screen.findByRole('link', { name: /^Opera mate 27,763/ })
     expect(opera).toHaveAttribute('href', '#/puzzles/ladders/operaMate')
@@ -67,7 +67,7 @@ describe('Pattern ladders', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder', pattern: 'operaMate' }}
@@ -117,7 +117,7 @@ describe('Pattern ladders', () => {
       throw new Error(`Unexpected request: ${url}`)
     })))
     window.location.hash = '#/puzzles/ladders/operaMate'
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder', pattern: 'operaMate' }}
@@ -180,7 +180,7 @@ describe('Pattern ladders', () => {
       }
       throw new Error(`Unexpected request: ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder-fast', pattern: 'operaMate' }}
@@ -211,7 +211,7 @@ describe('Pattern ladders', () => {
       if (url.endsWith('/categories')) return response({ categories: [] })
       return response(ladder(false))
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder', pattern: 'operaMate' }}
@@ -243,7 +243,7 @@ describe('Pattern ladders', () => {
       }
       throw new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder-play', pattern: 'operaMate', ratingPackage: '1000-1400' }}
@@ -270,7 +270,7 @@ describe('Pattern ladders', () => {
   it('offers a retry when a ladder cannot load and reports a revoked session', async () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn(() => settle(() => new Response('{}', { status: 401 }))))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder', pattern: 'operaMate' }}
@@ -290,7 +290,7 @@ describe('Pattern ladders', () => {
       broken.packages = broken.packages.slice(1)
       return response(broken)
     })))
-    render(
+    renderWithRouter(
       <PuzzleTraining
         connectionState="connected"
         route={{ kind: 'ladder', pattern: 'operaMate' }}

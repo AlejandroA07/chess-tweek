@@ -34,6 +34,12 @@ const outsideShared = {
   regex: '^\\.\\./\\.\\./(?!shared/)',
   message: 'Only shared and the feature folders sit below app; import shared, not app.',
 }
+// no-restricted-imports sees only static imports: an import() that leaves the folder, or whose
+// address is computed, is refused outright, so it cannot bypass publicFiles. Pages load lazily from app.
+const dynamicImportsStayInside = (message) => ['error',
+  { selector: 'ImportExpression[source.value=/^\\.\\./]', message },
+  { selector: "ImportExpression[source.type!='Literal']", message },
+]
 const featureBoundaries = {
   'no-restricted-imports': ['error', {
     patterns: [
@@ -44,6 +50,8 @@ const featureBoundaries = {
       },
     ],
   }],
+  'no-restricted-syntax': dynamicImportsStayInside(
+    'A feature loads only files in its own folder with import(); import the rest statically.'),
 }
 
 export default tseslint.config(
@@ -80,6 +88,8 @@ export default tseslint.config(
       'no-restricted-imports': ['error', {
         patterns: [{ regex: '^\\.\\./\\.\\./', message: 'shared depends on no feature and not on app.' }],
       }],
+      'no-restricted-syntax': dynamicImportsStayInside(
+        'shared loads only files in its own folder with import(); import the rest statically.'),
     },
   },
 )

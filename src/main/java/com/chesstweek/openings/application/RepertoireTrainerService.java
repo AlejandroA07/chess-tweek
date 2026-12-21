@@ -1,20 +1,14 @@
 package com.chesstweek.openings.application;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.random.RandomGenerator;
 
-import io.github.wolfraam.chessgame.ChessGame;
-import io.github.wolfraam.chessgame.move.Move;
-import io.github.wolfraam.chessgame.notation.NotationType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -41,14 +35,10 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 @Service
 public class RepertoireTrainerService implements RepertoireTrainer {
 
-    /** Days until a position comes back, by its streak of right answers (index = streak). */
-    private static final int[] INTERVAL_DAYS = {1, 1, 3, 7, 14, 30};
     /** The most lines one step may begin before it gives up, so a repertoire with nothing to ask ends. */
     private static final int MAX_LINE_STARTS = 12;
     private static final int MAX_LINE_MOVES = ExplorerLine.MAX_MOVES;
     private static final int WEAKEST = 5;
-    /** A mate outranks every centipawn score when two scores are compared. */
-    private static final int MATE_VALUE = 100_000;
 
     private final RepertoireStore repertoires;
     private final RepertoireTrainerStore store;
@@ -191,14 +181,14 @@ public class RepertoireTrainerService implements RepertoireTrainer {
         private final String accountId;
         private final StoredRepertoire repertoire;
         private final String token;
-        private final Engine engine;
+        private final RepertoireEngine engine;
         private final ExplorerLine startLine;
 
         Context(String accountId, StoredRepertoire repertoire, String token, Engine engine) {
             this.accountId = accountId;
             this.repertoire = repertoire;
             this.token = token;
-            this.engine = engine;
+            this.engine = new RepertoireEngine(engine, repertoire.color());
             this.startLine = RepertoireGraph.startLine(repertoire);
         }
 
@@ -233,7 +223,7 @@ public class RepertoireTrainerService implements RepertoireTrainer {
                     if (saved.isPresent()) {
                         expected = saved.get();
                     } else {
-                        Found found = findOwnerMove(position, session.line());
+                        RepertoireEngine.Found found = findOwnerMove(position, session.line());
                         if (found.problem() != null) {
                             return waiting(session, newLine, feedback, found.problem(), null);
                         }
@@ -253,7 +243,7 @@ public class RepertoireTrainerService implements RepertoireTrainer {
                 Optional<ExplorerLine.Step> reply;
                 if (token == null) {
                     // Without Lichess the stored lines are trained (owner decision 21).
-                    reply = storedReply(position, graph);
+                    reply = RepertoireMoves.storedReply(position, graph, random);
                 } else {
                     OpeningExplorer.Answer answer = explorer.lichess(
                             token, position, Repertoires.COVERAGE_SPEEDS, Repertoires.COVERAGE_RATINGS);
@@ -262,7 +252,7 @@ public class RepertoireTrainerService implements RepertoireTrainer {
                                 ? Problem.LICHESS_RATE_LIMITED : Problem.LICHESS_UNAVAILABLE;
                         return waiting(session, newLine, feedback, problem, answer.retryAfterSeconds());
                     }
-                    reply = chooseReply(position, answer.statistics());
+                    reply = RepertoireMoves.chooseReply(repertoire, position, answer.statistics(), random);
                 }
                 if (reply.isEmpty()) {
                     // Played too rarely to prepare further: the line is covered.
@@ -340,12 +330,13 @@ public class RepertoireTrainerService implements RepertoireTrainer {
             }
             store.addRetry(accountId, session.id(), new Return(position.key(), session.line()),
                     counted.answered() + RETRY_AFTER_ANSWERS);
-            Evaluation evaluation = evaluate(position, played.uci(), expected.uci());
+            RepertoireEngine.Evaluation evaluation = engine.evaluate(position, played.uci(), expected.uci());
             PlayedMove better = null;
             Score betterScore = null;
             if (evaluation.best() != null && !evaluation.best().uci().equals(expected.uci())
                     && evaluation.expectedScore() != null
-                    && value(evaluation.bestScore()) - value(evaluation.expectedScore()) >= BETTER_MOVE_CENTIPAWNS) {
+                    && RepertoireEngine.value(evaluation.bestScore()) - RepertoireEngine.value(evaluation.expectedScore())
+                            >= BETTER_MOVE_CENTIPAWNS) {
                 better = ExplorerLine.play(position, List.of(evaluation.best().uci()))
                         .map(line -> new PlayedMove(line.steps().getFirst().uci(), line.steps().getFirst().san()))
                         .orElse(null);
@@ -421,129 +412,19 @@ public class RepertoireTrainerService implements RepertoireTrainer {
         }
 
         /** The repertoire's fixed move for this turn when it is legal, otherwise Stockfish's best. */
-        private Found findOwnerMove(ExplorerPosition position, List<String> line) {
-            Optional<String> fixed = fixedMove(position, line);
+        private RepertoireEngine.Found findOwnerMove(ExplorerPosition position, List<String> line) {
+            Optional<String> fixed = RepertoireMoves.fixedMove(repertoire, startLine, position, line);
             if (fixed.isPresent()) {
-                return new Found(fixed.get(), null);
+                return new RepertoireEngine.Found(fixed.get(), null);
             }
-            Search search = engine.best(position, true);
-            if (search.status() != EngineStatus.READY) {
-                return new Found(null, problem(search.status()));
-            }
-            if (ExplorerLine.play(position, List.of(search.uci())).isEmpty()) {
-                // Engine output is untrusted: a move that is not legal here is not saved.
-                return new Found(null, Problem.ENGINE_FAILED);
-            }
-            return new Found(search.uci(), null);
-        }
-
-        private Optional<String> fixedMove(ExplorerPosition position, List<String> line) {
-            List<String> fixed = repertoire.fixedMoves().isEmpty()
-                    ? List.of() : Arrays.asList(repertoire.fixedMoves().split(","));
-            int plies = startLine.steps().size() + line.size();
-            // The owner's moves before this one: White moves on even plies, Black on odd ones.
-            int ownMovesBefore = repertoire.color() == Repertoires.Color.WHITE ? (plies + 1) / 2 : plies / 2;
-            if (ownMovesBefore >= fixed.size()) {
-                return Optional.empty();
-            }
-            try {
-                var game = new ChessGame(position.fen());
-                Move move = game.getMove(NotationType.SAN, fixed.get(ownMovesBefore));
-                return move != null && game.isLegalMove(move)
-                        ? Optional.of(game.getNotation(NotationType.UCI, move)) : Optional.empty();
-            } catch (RuntimeException notLegalHere) {
-                return Optional.empty();
-            }
-        }
-
-        /**
-         * Without Lichess, the other side's reply is one the repertoire already holds from this
-         * position, chosen at random; none means the stored line ends here.
-         */
-        private Optional<ExplorerLine.Step> storedReply(ExplorerPosition position, RepertoireGraph graph) {
-            List<ExplorerLine.Step> stored = graph.from(position.key()).stream()
-                    .flatMap(move -> ExplorerLine.play(position, List.of(move.uci())).stream())
-                    .map(line -> line.steps().getFirst())
-                    .toList();
-            return stored.isEmpty() ? Optional.empty() : Optional.of(stored.get(random.nextInt(stored.size())));
-        }
-
-        /** One of the most played replies that reach the target, at random by how often each is played. */
-        private Optional<ExplorerLine.Step> chooseReply(ExplorerPosition position, OpeningExplorer.Statistics statistics) {
-            if (games(statistics.results()) < repertoire.coverageTarget()) {
-                return Optional.empty();
-            }
-            var candidates = new ArrayList<ExplorerLine.Step>();
-            var weights = new ArrayList<Long>();
-            statistics.moves().stream()
-                    .sorted(Comparator.comparingLong((OpeningExplorer.NextMove move) -> games(move.results())).reversed())
-                    .filter(move -> games(move.results()) >= repertoire.coverageTarget())
-                    .limit(OPPONENT_REPLIES)
-                    .forEach(move -> ExplorerLine.play(position, List.of(move.uci())).ifPresent(line -> {
-                        candidates.add(line.steps().getFirst());
-                        weights.add(games(move.results()));
-                    }));
-            if (candidates.isEmpty()) {
-                return Optional.empty();
-            }
-            long total = weights.stream().mapToLong(Long::longValue).sum();
-            long pick = random.nextLong(total);
-            for (int i = 0; i < candidates.size(); i++) {
-                pick -= weights.get(i);
-                if (pick < 0) {
-                    return Optional.of(candidates.get(i));
-                }
-            }
-            return Optional.of(candidates.getLast());
+            return engine.bestMove(position);
         }
 
         /** Updates a position's spaced repetition after a first answer. */
         private void record(ExplorerPosition position, List<String> line, boolean right, Instant now) {
-            long today = Math.floorDiv(now.toEpochMilli(), Duration.ofDays(1).toMillis());
             Progress old = store.progress(accountId, repertoire.id(), position.key())
                     .orElse(new Progress(position.key(), line, 0, null, now, 0, 0));
-            Progress next;
-            if (right) {
-                // At most one step a day, so learning takes five different days.
-                boolean newDay = old.lastRightDay() == null || old.lastRightDay() != today;
-                int streak = newDay ? old.streak() + 1 : old.streak();
-                int days = INTERVAL_DAYS[Math.min(streak, INTERVAL_DAYS.length - 1)];
-                next = new Progress(position.key(), old.line(), streak, newDay ? Long.valueOf(today) : old.lastRightDay(),
-                        now.plus(Duration.ofDays(days)), old.rightTotal() + 1, old.wrongTotal());
-            } else {
-                next = new Progress(position.key(), old.line(), 0, old.lastRightDay(),
-                        now.plus(Duration.ofDays(1)), old.rightTotal(), old.wrongTotal() + 1);
-            }
-            store.saveProgress(accountId, repertoire.id(), next);
-        }
-
-        /** Stockfish's view of a mistake: its best move here, and the played and saved moves' scores. */
-        private Evaluation evaluate(ExplorerPosition position, String playedUci, String expectedUci) {
-            Search best = engine.best(position, true);
-            if (best.status() != EngineStatus.READY) {
-                return new Evaluation(null, null, null, null);
-            }
-            Score bestScore = ownerScore(best);
-            Score playedScore = scoreAfter(position, playedUci);
-            Score expectedScore = best.uci().equals(expectedUci) ? bestScore : scoreAfter(position, expectedUci);
-            return new Evaluation(best, bestScore, playedScore, expectedScore);
-        }
-
-        /** The owner's score after a move: Stockfish's quick search from the position it reaches. */
-        private Score scoreAfter(ExplorerPosition position, String uci) {
-            ExplorerPosition after = ExplorerLine.play(position, List.of(uci)).orElseThrow().end();
-            if (!after.hasLegalMove()) {
-                return null;
-            }
-            Search search = engine.best(after, false);
-            return search.status() == EngineStatus.READY ? ownerScore(search) : null;
-        }
-
-        private Score ownerScore(Search search) {
-            int sign = repertoire.color() == Repertoires.Color.WHITE ? 1 : -1;
-            return search.mate() != null
-                    ? new Score(null, sign * search.mate())
-                    : new Score(sign * search.centipawns(), null);
+            store.saveProgress(accountId, repertoire.id(), RepertoireSpacing.next(position.key(), old, right, now));
         }
 
         private void save(ExplorerPosition position, String uci) {
@@ -587,35 +468,9 @@ public class RepertoireTrainerService implements RepertoireTrainer {
         }
     }
 
-    private record Found(String uci, Problem problem) {}
-
-    private record Evaluation(Search best, Score bestScore, Score playedScore, Score expectedScore) {}
-
     private static List<String> append(List<String> line, String uci) {
         var next = new ArrayList<>(line);
         next.add(uci);
         return next;
-    }
-
-    private static long games(OpeningExplorer.Results results) {
-        return results.white() + results.draws() + results.black();
-    }
-
-    /** A score as one number for comparing: centipawns, or a mate beyond any centipawn score. */
-    private static int value(Score score) {
-        if (score.mate() == null) {
-            return score.centipawns();
-        }
-        return score.mate() > 0 ? MATE_VALUE - score.mate() : -MATE_VALUE - score.mate();
-    }
-
-    private static Problem problem(EngineStatus status) {
-        return switch (status) {
-            case NO_PROFILE -> Problem.ENGINE_NO_PROFILE;
-            case PROFILE_OUTDATED -> Problem.ENGINE_PROFILE_OUTDATED;
-            case ENGINE_BUSY -> Problem.ENGINE_BUSY;
-            case ENGINE_UNAVAILABLE -> Problem.ENGINE_UNAVAILABLE;
-            case READY, FAILED -> Problem.ENGINE_FAILED;
-        };
     }
 }

@@ -148,8 +148,10 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule only_approved_local_adapters_start_processes = noClasses()
-            .that().resideOutsideOfPackages(
-                    "com.chesstweek.games.infrastructure..")
+            .that().doNotHaveFullyQualifiedName(
+                    "com.chesstweek.games.infrastructure.NativeEngineProcessLauncher")
+            .and().doNotHaveFullyQualifiedName(
+                    "com.chesstweek.games.infrastructure.NativeEngineProcessLauncher$NativeProcess")
             .should().dependOnClassesThat().haveFullyQualifiedName("java.lang.ProcessBuilder")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Process")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Runtime");

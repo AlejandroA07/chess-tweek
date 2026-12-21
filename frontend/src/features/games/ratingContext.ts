@@ -1,3 +1,10 @@
+import type {
+  BotGroupResponse,
+  BotRecordResponse,
+  RatingContextResponse,
+  RatingPointResponse,
+  SpeedRatingResponse,
+} from '../../shared/api/apiTypes'
 import type { GameSource } from './gameRef'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
@@ -5,17 +12,11 @@ export type HistorySpeed = 'rapid' | 'blitz' | 'bullet' | 'classical'
 
 export const HISTORY_SPEEDS: readonly HistorySpeed[] = ['rapid', 'blitz', 'bullet', 'classical']
 
-const MAX_HISTORY_POINTS = 30
-const MAX_GAMES = 10_000_000
+// The answer's shapes are generated from the backend (spec 5.4).
+export type RatingPoint = RatingPointResponse
 
-export type RatingPoint = { playedAt: string; rating: number }
-
-export type SpeedRating = {
-  speed: HistorySpeed
-  gamesCounted: number
-  latestChange: number | null
-  points: RatingPoint[]
-}
+/** The backend sends one history for each of the four history speeds, in that order. */
+export type SpeedRating = Omit<SpeedRatingResponse, 'speed'> & { speed: HistorySpeed }
 
 export type BotGroup =
   | { type: 'lichess_ai'; aiLevel: number; wins: number; draws: number; losses: number; games: number }
@@ -30,15 +31,7 @@ export type BotGroup =
     }
   | { type: 'bot_unrated'; wins: number; draws: number; losses: number; games: number }
 
-export type BotRecord = {
-  wins: number
-  draws: number
-  losses: number
-  games: number
-  lowestRating: number | null
-  highestRating: number | null
-  groups: BotGroup[]
-}
+export type BotRecord = Omit<BotRecordResponse, 'groups'> & { groups: BotGroup[] }
 
 export type RatingContext = {
   ratings: SpeedRating[]
@@ -82,126 +75,24 @@ export async function requestRatingContext(
     }
     throw new RatingContextRequestError('rating_context_unavailable')
   }
-  return parseRatingContext(await response.json() as unknown)
+  return ratingContext(await response.json() as RatingContextResponse)
 }
 
-export function parseRatingContext(value: unknown): RatingContext {
-  if (!isRecord(value) || !Array.isArray(value.ratings) || !isRecord(value.botRecord)) {
-    throw new Error('Invalid rating context')
-  }
-  const ratings = value.ratings.map(parseSpeedRating)
-  if (
-    ratings.length !== HISTORY_SPEEDS.length ||
-    ratings.some((rating, index) => rating.speed !== HISTORY_SPEEDS[index])
-  ) {
-    throw new Error('Invalid rating speeds')
-  }
-  return { ratings, botRecord: parseBotRecord(value.botRecord) }
-}
-
-function parseSpeedRating(value: unknown): SpeedRating {
-  if (
-    !isRecord(value) ||
-    !isOneOf(value.speed, HISTORY_SPEEDS) ||
-    !isInteger(value.gamesCounted, 0, MAX_GAMES) ||
-    !(value.latestChange === null || isInteger(value.latestChange, -1_000, 1_000)) ||
-    !Array.isArray(value.points) ||
-    value.points.length > MAX_HISTORY_POINTS ||
-    value.points.length > value.gamesCounted
-  ) {
-    throw new Error('Invalid rating history')
-  }
-  const points = value.points.map((point: unknown) => {
-    if (
-      !isRecord(point) ||
-      typeof point.playedAt !== 'string' ||
-      point.playedAt.length > 40 ||
-      !Number.isFinite(Date.parse(point.playedAt)) ||
-      !isInteger(point.rating, 0, 6_000)
-    ) {
-      throw new Error('Invalid rating point')
-    }
-    return { playedAt: point.playedAt, rating: point.rating }
-  })
+/** The answer as the page reads it: each group of games against computers carries only its own fields. */
+function ratingContext(value: RatingContextResponse): RatingContext {
   return {
-    speed: value.speed,
-    gamesCounted: value.gamesCounted,
-    latestChange: value.latestChange,
-    points,
+    ratings: value.ratings as SpeedRating[],
+    botRecord: { ...value.botRecord, groups: value.botRecord.groups.flatMap(botGroup) },
   }
 }
 
-function parseBotRecord(value: Record<string, unknown>): BotRecord {
-  const tally = parseTally(value)
-  if (
-    !(value.lowestRating === null || isInteger(value.lowestRating, 0, 5_000)) ||
-    !(value.highestRating === null || isInteger(value.highestRating, 0, 5_000)) ||
-    (value.lowestRating === null) !== (value.highestRating === null) ||
-    (value.lowestRating !== null && value.highestRating !== null &&
-      value.lowestRating > value.highestRating) ||
-    !Array.isArray(value.groups) ||
-    value.groups.length > 64
-  ) {
-    throw new Error('Invalid bot record')
+/** A group of games against computers; one without the fields its type needs is left out. */
+function botGroup(value: BotGroupResponse): BotGroup[] {
+  const { type, wins, draws, losses, games, aiLevel, ratingFrom, ratingTo } = value
+  const tally = { wins, draws, losses, games }
+  if (type === 'lichess_ai') return aiLevel === null ? [] : [{ type, aiLevel, ...tally }]
+  if (type === 'bot_rating_band') {
+    return ratingFrom === null || ratingTo === null ? [] : [{ type, ratingFrom, ratingTo, ...tally }]
   }
-  const groups = value.groups.map(parseBotGroup)
-  if (groups.reduce((sum, group) => sum + group.games, 0) !== tally.games) {
-    throw new Error('Bot groups do not match the record')
-  }
-  return {
-    ...tally,
-    lowestRating: value.lowestRating,
-    highestRating: value.highestRating,
-    groups,
-  }
-}
-
-function parseBotGroup(value: unknown): BotGroup {
-  if (!isRecord(value)) throw new Error('Invalid bot group')
-  const tally = parseTally(value)
-  if (value.type === 'lichess_ai' && isInteger(value.aiLevel, 1, 8)) {
-    return { type: 'lichess_ai', aiLevel: value.aiLevel, ...tally }
-  }
-  if (
-    value.type === 'bot_rating_band' &&
-    isInteger(value.ratingFrom, 0, 5_000) &&
-    isInteger(value.ratingTo, 0, 5_200) &&
-    value.ratingFrom < value.ratingTo
-  ) {
-    return {
-      type: 'bot_rating_band',
-      ratingFrom: value.ratingFrom,
-      ratingTo: value.ratingTo,
-      ...tally,
-    }
-  }
-  if (value.type === 'bot_unrated') {
-    return { type: 'bot_unrated', ...tally }
-  }
-  throw new Error('Invalid bot group')
-}
-
-function parseTally(value: Record<string, unknown>) {
-  if (
-    !isInteger(value.wins, 0, MAX_GAMES) ||
-    !isInteger(value.draws, 0, MAX_GAMES) ||
-    !isInteger(value.losses, 0, MAX_GAMES) ||
-    !isInteger(value.games, 0, MAX_GAMES) ||
-    value.wins + value.draws + value.losses !== value.games
-  ) {
-    throw new Error('Invalid result tally')
-  }
-  return { wins: value.wins, draws: value.draws, losses: value.losses, games: value.games }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function isInteger(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
-}
-
-function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
-  return typeof value === 'string' && allowed.includes(value as T)
+  return [{ type, ...tally }]
 }

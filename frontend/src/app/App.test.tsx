@@ -1155,39 +1155,6 @@ describe('App', () => {
     expect(within(drawCard).getByText('1,750 · You 1,800 (\u00b10)')).toBeInTheDocument()
   })
 
-  it('rejects a catalog card with an invalid rating change instead of rendering it', async () => {
-    const invalid = {
-      ...catalogCard('game0001', 'InvalidPlayer', '2026-11-11T00:00:00Z'),
-      ownerRatingChange: 2.5,
-    }
-    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
-      const url = requestUrl(input)
-
-      if (url === '/api/health') {
-        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
-      }
-      if (url === '/api/lichess/session') {
-        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
-      }
-      if (url === '/api/games?offset=0&limit=50') {
-        return {
-          ok: true,
-          json: () => Promise.resolve({ total: 1, offset: 0, limit: 50, games: [invalid] }),
-        } as Response
-      }
-
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    render(<App />)
-    window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new PopStateEvent('popstate'))
-
-    expect(await screen.findByRole('heading', { name: 'Stored games could not be loaded' }))
-      .toBeInTheDocument()
-    expect(screen.queryByText('InvalidPlayer')).not.toBeInTheDocument()
-  })
-
   it('updates the shared session when the catalog discovers revoked access', async () => {
     vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
       const url = requestUrl(input)

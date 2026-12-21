@@ -63,7 +63,7 @@ export function GameReviewOpening({
   const current = openingAt(openings, index)
   const find = () => {
     setSearch({ kind: 'checking' })
-    requestLeftTheory(game, plies.length)
+    requestLeftTheory(game)
       .then((result) => {
         if (!mounted.current) return
         setSearch({ kind: 'found', result })

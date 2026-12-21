@@ -39,7 +39,7 @@ import type {
   WikibooksBody,
 } from '../../shared/api/apiTypes'
 import { isGameRef, type GameRef } from '../games/gameRef'
-import { parseJudgedMove, type JudgedMove } from '../games/reviewData'
+import type { JudgedMove } from '../games/reviewData'
 import { errorCode } from '../../shared/api/responseErrorCode'
 import { ExplorerRequestError, read, requireResponse, type ExplorerFailure } from './explorerNotes'
 import type { ExplorerRoute } from './explorerRoutes'
@@ -301,7 +301,7 @@ export async function playPlaythroughMove(
 ): Promise<PlayedMove> {
   const value = await post('/api/study/playthrough/move',
     { fen, move, depth, theory, ...(previous === null ? {} : { previous }) }, signal) as MovePlayedResponse
-  return { ...value, judgement: judgement(value.judgement, value.move.uci) }
+  return { ...value, judgement: judgement(value.judgement) }
 }
 
 /** The other side's move, for a playthrough that starts with the other side to move. */
@@ -311,19 +311,9 @@ export async function fetchPlaythroughReply(
   return await post('/api/study/playthrough/reply', { fen, depth, theory }, signal) as PlayedReply
 }
 
-/** The longest game whose plies a playthrough move can be numbered with (move 9999 of a FEN). */
-const MAX_PLAYTHROUGH_PLY = 20_000
-
-/** Stockfish's judgement of the move `uci`, with the Game Review's finding read as the Game Review reads it. */
-function judgement(value: JudgementResponse, uci: string): MoveJudgement {
-  let review: JudgedMove
-  try {
-    review = parseJudgedMove(value.review, MAX_PLAYTHROUGH_PLY)
-  } catch {
-    throw studyInvalid()
-  }
-  if (review.uci !== uci) throw studyInvalid()
-  return { ...value, review }
+/** Stockfish's judgement, with the Game Review's finding in the Game Review's types. */
+function judgement(value: JudgementResponse): MoveJudgement {
+  return { ...value, review: value.review as JudgedMove }
 }
 
 /** A playthrough saved to Games, as the list shows it. */
@@ -346,7 +336,7 @@ export async function openPlaythrough(id: number, signal?: AbortSignal): Promise
     moves: value.moves.map((item): SavedLineMove => {
       const { move, theory, lichessFailed } = item
       if (item.by === 'owner' && item.judgement !== null) {
-        return { move, by: 'owner', judgement: judgement(item.judgement, move.uci), theory, lichessFailed }
+        return { move, by: 'owner', judgement: judgement(item.judgement), theory, lichessFailed }
       }
       if (item.by === 'other' && item.reply !== null) return { move, by: 'other', reply: item.reply, theory, lichessFailed }
       throw studyInvalid()

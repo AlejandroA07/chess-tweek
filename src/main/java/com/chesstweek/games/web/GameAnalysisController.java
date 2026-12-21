@@ -3,7 +3,9 @@ package com.chesstweek.games.web;
 import java.util.List;
 import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -23,6 +25,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.web.ApiError;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
@@ -130,20 +133,16 @@ public final class GameAnalysisController {
     private static JobResponse job(GameAnalysis.Job job) {
         return new JobResponse(
                 job.game().id(),
-                job.game().source().value(),
-                lower(job.perspective()),
-                lower(job.state()),
-                lower(job.pass()),
+                GameJson.GameSite.of(job.game().source().value()),
+                JobPerspective.valueOf(job.perspective().name()),
+                JobState.valueOf(job.state().name()),
+                JobPass.valueOf(job.pass().name()),
                 job.judged(),
                 job.total(),
-                job.failure() == null ? null : lower(job.failure()),
+                job.failure() == null ? null : JobFailure.valueOf(job.failure().name()),
                 job.startedAt().toString(),
                 job.finishedAt() == null ? null : job.finishedAt().toString(),
                 job.versionIds());
-    }
-
-    private static String lower(Enum<?> value) {
-        return value.name().toLowerCase(Locale.ROOT);
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -173,14 +172,66 @@ public final class GameAnalysisController {
 
     public record JobResponse(
             String gameId,
-            String source,
-            String perspective,
-            String state,
-            String pass,
+            GameJson.GameSite source,
+            JobPerspective perspective,
+            JobState state,
+            JobPass pass,
             int judged,
             int total,
-            String failure,
+            @Nullable JobFailure failure,
             String startedAt,
-            String finishedAt,
+            @Nullable String finishedAt,
             List<Long> versionIds) {}
+
+    /** Whose moves an analysis judges, written in lower case. */
+    public enum JobPerspective {
+        MY_MOVES,
+        OPPONENT_MOVES,
+        BOTH;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Where an analysis stands, written in lower case. */
+    public enum JobState {
+        RUNNING,
+        COMPLETED,
+        FAILED,
+        CANCELED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** The pass an analysis is in, written in lower case. */
+    public enum JobPass {
+        STARTING,
+        QUICK,
+        DEEP,
+        SAVING;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Why an analysis failed, written in lower case. */
+    public enum JobFailure {
+        ENGINE_BUSY,
+        ENGINE_UNAVAILABLE,
+        ENGINE_FAILED,
+        PROFILE_OUTDATED,
+        STORAGE_FAILED;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

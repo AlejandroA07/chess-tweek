@@ -7,6 +7,8 @@ import java.time.ZoneOffset;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.jspecify.annotations.Nullable;
+
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -117,7 +119,7 @@ public final class LichessGameRetrievalController {
             int created,
             int updated,
             int unchanged,
-            String before) {}
+            @Nullable String before) {}
 
     private record ValidatedRequest(int count, String beforeText, Instant beforeInstant) {}
 }

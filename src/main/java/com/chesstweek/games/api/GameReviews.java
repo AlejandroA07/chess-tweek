@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * One stored game prepared for review: every position, the phases, and the newest analysis of
  * one side. Owner and opponent findings are always reviewed separately, never combined.
@@ -53,7 +55,7 @@ public interface GameReviews {
     record Ply(int ply, String color, String san, String uci, String fen) {}
 
     /** Position indexes; a move belongs to the phase of the position it was played from. */
-    record Phases(String source, int middlegameStart, Integer endgameStart) {}
+    record Phases(String source, int middlegameStart, @Nullable Integer endgameStart) {}
 
     record VersionInfo(
             long id,
@@ -103,7 +105,7 @@ public interface GameReviews {
      * Only positions around the selected side's moves are present, so the start or final position
      * can be missing.
      */
-    record PositionEvaluation(int index, int whiteExpected, Integer whiteCp, Integer whiteMate) {}
+    record PositionEvaluation(int index, int whiteExpected, @Nullable Integer whiteCp, @Nullable Integer whiteMate) {}
 
     record JudgedMove(
             int ply,
@@ -116,7 +118,7 @@ public interface GameReviews {
             String mateEvent,
             boolean playedBest,
             String bestMove,
-            String bestMoveSan,
+            @Nullable String bestMoveSan,
             int expectedBefore,
             int expectedAfter,
             int loss,
@@ -124,8 +126,8 @@ public interface GameReviews {
             List<Line> before,
             List<Line> after,
             List<Tactic> tactics,
-            Positional positional,
-            OnlyMove onlyMove) {}
+            @Nullable Positional positional,
+            @Nullable OnlyMove onlyMove) {}
 
     /**
      * Measured differences between the end of the engine's best line and the end of the played
@@ -174,7 +176,12 @@ public interface GameReviews {
      * the pattern is on the board, or null when the theme has no single such move.
      */
     record Tactic(
-            String theme, String kind, String piece, String square, List<String> targets, Integer lineIndex) {
+            String theme,
+            String kind,
+            @Nullable String piece,
+            @Nullable String square,
+            List<String> targets,
+            @Nullable Integer lineIndex) {
 
         public Tactic {
             targets = targets == null ? List.of() : List.copyOf(targets);
@@ -190,8 +197,8 @@ public interface GameReviews {
     record Line(
             String move,
             String moveSan,
-            Integer cp,
-            Integer mate,
+            @Nullable Integer cp,
+            @Nullable Integer mate,
             int win,
             int draw,
             int loss,

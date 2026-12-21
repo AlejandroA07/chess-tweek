@@ -1,3 +1,4 @@
+import type { GameCard } from '../../shared/api/apiTypes'
 import { parseGame as parseCatalogGame, type CatalogGame } from '../games/gameCatalog'
 import type { GameRef } from '../games/gameRef'
 import { STEPS, type Answer, type HelpLevel, type Step } from './thinkingPracticeApi'
@@ -423,7 +424,7 @@ function parseReview(value: unknown): Review {
 function parseStartGame(value: unknown): StartGame {
   if (!isRecord(value) || typeof value.favorite !== 'boolean') throw new GameRequestError('unavailable')
   try {
-    return { game: parseCatalogGame(value.game), favorite: value.favorite }
+    return { game: parseCatalogGame(value.game as GameCard), favorite: value.favorite }
   } catch {
     throw new GameRequestError('unavailable')
   }

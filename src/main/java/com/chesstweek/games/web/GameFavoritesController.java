@@ -20,6 +20,7 @@ import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameShortlists;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -46,7 +47,7 @@ public final class GameFavoritesController {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> TrainingRequests.ok(
                 new FavoritesResponse(shortlists.favorites(accountId).stream()
                         .map(CatalogGame::ref)
-                        .map(ref -> new GameRefResponse(ref.source().value(), ref.id()))
+                        .map(ref -> new GameRefResponse(GameJson.GameSite.of(ref.source().value()), ref.id()))
                         .toList())));
     }
 
@@ -79,7 +80,7 @@ public final class GameFavoritesController {
         });
     }
 
-    public record GameRefResponse(String source, String id) {}
+    public record GameRefResponse(GameJson.GameSite source, String id) {}
 
     public record FavoritesResponse(List<GameRefResponse> games) {}
 }

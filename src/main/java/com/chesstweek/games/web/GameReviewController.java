@@ -2,6 +2,10 @@ package com.chesstweek.games.web;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -24,6 +28,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.shared.chess.OpeningTable;
 import com.chesstweek.web.ApiError;
+import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 
 /** Reads one stored game and the newest analysis of one side for review. */
@@ -147,9 +152,9 @@ public final class GameReviewController {
             return null;
         }
         return new SelectedResponse(
-                side.side() == GameReviews.Side.MY_MOVES ? "my_moves" : "opponent_moves",
+                ReviewSide.valueOf(side.side().name()),
                 side.versionId(),
-                side.analyzedColor(),
+                GameJson.PlayerColor.of(side.analyzedColor()),
                 side.engineName(),
                 side.quickNodes(),
                 side.deepNodes(),
@@ -172,17 +177,17 @@ public final class GameReviewController {
             String initialFen,
             List<GameReviews.Ply> plies,
             List<OpeningResponse> openings,
-            GameReviews.Phases phases,
-            VersionResponse myMoves,
-            VersionResponse opponentMoves,
-            SelectedResponse selected) {}
+            GameReviews.@Nullable Phases phases,
+            @Nullable VersionResponse myMoves,
+            @Nullable VersionResponse opponentMoves,
+            @Nullable SelectedResponse selected) {}
 
     public record VersionResponse(long id, String completedAt, boolean currentProfile) {}
 
     public record SelectedResponse(
-            String side,
+            ReviewSide side,
             long versionId,
-            String analyzedColor,
+            GameJson.PlayerColor analyzedColor,
             String engineName,
             long quickNodes,
             long deepNodes,
@@ -191,4 +196,15 @@ public final class GameReviewController {
             GameReviews.Statistics statistics,
             List<GameReviews.PositionEvaluation> evaluations,
             List<GameReviews.JudgedMove> moves) {}
+
+    /** Whose moves a review judges, written in lower case. */
+    public enum ReviewSide {
+        MY_MOVES,
+        OPPONENT_MOVES;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 }

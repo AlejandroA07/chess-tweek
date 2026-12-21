@@ -14,8 +14,8 @@ export interface AccountResponse {
 
 export interface Analysis {
     eligible: boolean;
-    myMoves: Version;
-    opponentMoves: Version;
+    myMoves: Version | null;
+    opponentMoves: Version | null;
     status: string;
 }
 
@@ -34,13 +34,13 @@ export interface ApiError {
 }
 
 export interface BotGroupResponse {
-    aiLevel: number;
+    aiLevel: number | null;
     draws: number;
     games: number;
     losses: number;
-    ratingFrom: number;
-    ratingTo: number;
-    type: string;
+    ratingFrom: number | null;
+    ratingTo: number | null;
+    type: BotGroupType;
     wins: number;
 }
 
@@ -48,9 +48,9 @@ export interface BotRecordResponse {
     draws: number;
     games: number;
     groups: BotGroupResponse[];
-    highestRating: number;
+    highestRating: number | null;
     losses: number;
-    lowestRating: number;
+    lowestRating: number | null;
     wins: number;
 }
 
@@ -99,13 +99,13 @@ export interface CheckResponse {
 }
 
 export interface ChessComPlayerResponse {
-    username: string;
+    username: string | null;
 }
 
 export interface ChessComRetrievalResponse {
-    before: string;
+    before: string | null;
     created: number;
-    mode: string;
+    mode: RetrievalMode | null;
     moreAvailable: boolean;
     received: number;
     rejected: number;
@@ -245,11 +245,11 @@ export interface GameCard {
     analysis: Analysis;
     id: string;
     moves: number;
-    opening: Opening;
+    opening: Opening | null;
     opponent: Opponent;
     ownerColor: string;
-    ownerRating: number;
-    ownerRatingChange: number;
+    ownerRating: number | null;
+    ownerRatingChange: number | null;
     playedAt: string;
     rated: boolean;
     result: string;
@@ -261,7 +261,7 @@ export interface GameCard {
 
 export interface GameRefResponse {
     id: string;
-    source: string;
+    source: GameSite;
 }
 
 export interface GameResponse {
@@ -294,12 +294,12 @@ export interface GameReviewOpeningResponse {
 export interface GameReviewReviewResponse {
     game: GameCard;
     initialFen: string;
-    myMoves: VersionResponse;
+    myMoves: VersionResponse | null;
     openings: GameReviewOpeningResponse[];
-    opponentMoves: VersionResponse;
-    phases: Phases;
+    opponentMoves: VersionResponse | null;
+    phases: Phases | null;
     plies: Ply[];
-    selected: SelectedResponse;
+    selected: SelectedResponse | null;
 }
 
 export interface GameSummaryResponse {
@@ -447,15 +447,15 @@ export interface IssueResponse {
 }
 
 export interface JobResponse {
-    failure: string;
-    finishedAt: string;
+    failure: JobFailure | null;
+    finishedAt: string | null;
     gameId: string;
     judged: number;
-    pass: string;
-    perspective: string;
-    source: string;
+    pass: JobPass;
+    perspective: JobPerspective;
+    source: GameSite;
     startedAt: string;
-    state: string;
+    state: JobState;
     total: number;
     versionIds: number[];
 }
@@ -465,19 +465,19 @@ export interface JudgedMove {
     afterTerminal: string;
     before: Line[];
     bestMove: string;
-    bestMoveSan: string;
+    bestMoveSan: string | null;
     expectedAfter: number;
     expectedBefore: number;
     fenBefore: string;
     label: string;
     loss: number;
     mateEvent: string;
-    onlyMove: OnlyMove;
+    onlyMove: OnlyMove | null;
     pass: string;
     phase: string;
     playedBest: boolean;
     ply: number;
-    positional: Positional;
+    positional: Positional | null;
     san: string;
     tactics: Tactic[];
     uci: string;
@@ -505,10 +505,10 @@ export interface LadderResponse {
 
 export interface LeftMoveResponse {
     byOwner: boolean;
-    color: string;
+    color: PlayerColor;
     fenBefore: string;
     mainMoves: MainMoveResponse[];
-    playedGames: number;
+    playedGames: number | null;
     ply: number;
     positionGames: number;
     san: string;
@@ -517,9 +517,9 @@ export interface LeftMoveResponse {
 
 export interface LeftTheoryResponse {
     checkedPlies: number;
-    move: LeftMoveResponse;
+    move: LeftMoveResponse | null;
     stale: boolean;
-    status: string;
+    status: TheoryStatus;
 }
 
 export interface LichessExplorerResponse {
@@ -532,7 +532,7 @@ export interface LichessExplorerResponse {
 }
 
 export interface LichessGameRetrievalRetrievalResponse {
-    before: string;
+    before: string | null;
     created: number;
     received: number;
     rejected: number;
@@ -555,10 +555,10 @@ export interface LichessSessionSessionResponse {
 }
 
 export interface Line {
-    cp: number;
+    cp: number | null;
     draw: number;
     loss: number;
-    mate: number;
+    mate: number | null;
     move: string;
     moveSan: string;
     pv: string[];
@@ -720,7 +720,7 @@ export interface OpenedResponse {
 
 export interface Opening {
     eco: string;
-    name: string;
+    name: string | null;
 }
 
 export interface OpeningExplorerOpeningResponse {
@@ -791,10 +791,10 @@ export interface OpeningSummary {
 }
 
 export interface Opponent {
-    aiLevel: number;
+    aiLevel: number | null;
     name: string;
-    rating: number;
-    title: string;
+    rating: number | null;
+    title: string | null;
     type: string;
 }
 
@@ -915,7 +915,7 @@ export interface Perfs {
 }
 
 export interface Phases {
-    endgameStart: number;
+    endgameStart: number | null;
     middlegameStart: number;
     source: string;
 }
@@ -960,9 +960,9 @@ export interface Positional {
 
 export interface PositionEvaluation {
     index: number;
-    whiteCp: number;
+    whiteCp: number | null;
     whiteExpected: number;
-    whiteMate: number;
+    whiteMate: number | null;
 }
 
 export interface ProfileBody {
@@ -1146,7 +1146,7 @@ export interface ScoreResponse {
 }
 
 export interface SelectedResponse {
-    analyzedColor: string;
+    analyzedColor: PlayerColor;
     completedAt: string;
     currentProfile: boolean;
     deepNodes: number;
@@ -1154,7 +1154,7 @@ export interface SelectedResponse {
     evaluations: PositionEvaluation[];
     moves: JudgedMove[];
     quickNodes: number;
-    side: string;
+    side: ReviewSide;
     statistics: Statistics;
     versionId: number;
 }
@@ -1185,9 +1185,9 @@ export interface SourcesBody {
 
 export interface SpeedRatingResponse {
     gamesCounted: number;
-    latestChange: number;
+    latestChange: number | null;
     points: RatingPointResponse[];
-    speed: string;
+    speed: GameSpeed;
 }
 
 export interface StartGameResponse {
@@ -1294,9 +1294,9 @@ export interface StudyVariationResponse {
 
 export interface Tactic {
     kind: string;
-    lineIndex: number;
-    piece: string;
-    square: string;
+    lineIndex: number | null;
+    piece: string | null;
+    square: string | null;
     targets: string[];
     theme: string;
 }
@@ -1313,9 +1313,9 @@ export interface ThinkingGuideMoveBody {
 }
 
 export interface TimeControl {
-    daysPerTurn: number;
-    incrementSeconds: number;
-    initialSeconds: number;
+    daysPerTurn: number | null;
+    incrementSeconds: number | null;
+    initialSeconds: number | null;
     label: string;
 }
 
@@ -1384,6 +1384,8 @@ export interface WikibooksBody {
     status: WikibooksStatus;
 }
 
+export type BotGroupType = "lichess_ai" | "bot_rating_band" | "bot_unrated";
+
 export type CategoryKind = "theme" | "opening-family" | "opening-variation";
 
 export type CoverageStop = "complete" | "rate_limited" | "unavailable" | "unfinished";
@@ -1401,6 +1403,14 @@ export type GameSpeed = "ultraBullet" | "bullet" | "blitz" | "rapid" | "classica
 export type GapKind = "own_move" | "reply" | "unlisted";
 
 export type IssueKind = "rejected" | "conflict";
+
+export type JobFailure = "engine_busy" | "engine_unavailable" | "engine_failed" | "profile_outdated" | "storage_failed";
+
+export type JobPass = "starting" | "quick" | "deep" | "saving";
+
+export type JobPerspective = "my_moves" | "opponent_moves" | "both";
+
+export type JobState = "running" | "completed" | "failed" | "canceled";
 
 export type MastersResult = "1-0" | "0-1" | "1/2-1/2" | "*";
 
@@ -1434,6 +1444,10 @@ export type RepertoireColor = "white" | "black";
 
 export type ReplySource = "masters" | "stockfish";
 
+export type RetrievalMode = "new";
+
+export type ReviewSide = "my_moves" | "opponent_moves";
+
 export type Side = "white" | "black";
 
 export type SourceKind = "opening_family" | "opening_variation";
@@ -1441,6 +1455,8 @@ export type SourceKind = "opening_family" | "opening_variation";
 export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";
 
 export type StudyEnding = "left_theory" | "repetition" | "ply_limit" | "interrupted";
+
+export type TheoryStatus = "in_theory" | "left_theory";
 
 export type TrainerProblem = "engine_no_profile" | "engine_profile_outdated" | "engine_busy" | "engine_unavailable" | "engine_failed" | "lichess_rate_limited" | "lichess_unavailable";
 

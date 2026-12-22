@@ -53,6 +53,12 @@ public class JdbcPuzzleLibraryStore implements PuzzleLibraryStore {
 
     @Transactional
     @Override
+    public void refreshIndexes() {
+        categories.refreshCounts();
+    }
+
+    @Transactional
+    @Override
     public PuzzleLibrary.ImportResult persist(PuzzleImportBatch batch) {
         try {
             return persistBatch(batch);

@@ -87,17 +87,22 @@ class ResponseSecurityTest {
         HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(base + "/api/lichess/callback")).GET());
 
         assertThat(response.statusCode()).isEqualTo(303);
-        assertSecurityHeaders(response);
+        assertSecurityHeaders(response, "no-referrer");
     }
 
     private static void assertSecurityHeaders(HttpResponse<String> response) {
+        assertSecurityHeaders(response, "same-origin");
+    }
+
+    /** The OAuth callback keeps its stricter referrer policy, so its address never leaves the app. */
+    private static void assertSecurityHeaders(HttpResponse<String> response, String referrerPolicy) {
         var headers = response.headers();
         assertThat(headers.allValues("Content-Security-Policy"))
                 .containsExactly(RequestGuardFilter.CONTENT_SECURITY_POLICY);
         assertThat(RequestGuardFilter.CONTENT_SECURITY_POLICY)
                 .contains("frame-ancestors 'none'", "script-src 'self'", "object-src 'none'");
         assertThat(headers.allValues("X-Content-Type-Options")).containsExactly("nosniff");
-        assertThat(headers.allValues("Referrer-Policy")).containsExactly("no-referrer");
+        assertThat(headers.allValues("Referrer-Policy")).containsExactly(referrerPolicy);
         assertThat(headers.allValues("Cross-Origin-Resource-Policy")).containsExactly("same-origin");
     }
 

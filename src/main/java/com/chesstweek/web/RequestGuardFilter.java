@@ -99,7 +99,9 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
     private static void addSecurityHeaders(HttpServletResponse response) {
         response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
         response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("Referrer-Policy", "no-referrer");
+        // Not "no-referrer": with it, browsers send "Origin: null" on the app's own form posts
+        // (the Lichess connect form), and the same-origin guard would refuse them.
+        response.setHeader("Referrer-Policy", "same-origin");
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     }
 

@@ -84,6 +84,8 @@ function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure
 export function OpeningNotes({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // Raised by Try again: the notes are read once more.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -91,16 +93,24 @@ export function OpeningNotes({ onSessionFailure }: { onSessionFailure: (failure:
       if (otherFailure(error, onSessionFailure) !== null) setFailed(true)
     })
     return () => controller.abort()
-  }, [onSessionFailure])
+  }, [onSessionFailure, attempt])
 
   const openings = entries === null ? [] : [...new Set(entries.flatMap((entry) => entry.opening === null ? [] : [entry.opening]))]
   const others = entries?.filter((entry) => entry.opening === null) ?? []
 
   return <div className={styles.page}>
-    <section className={panelStyles.panel} aria-label="Positions with notes">
+    <section className={panelStyles.panel} aria-labelledby="notes-title">
+      {/* Hidden: the page title is the only visible heading, and the outline should not skip a level. */}
+      <h2 id="notes-title" className={styles.visuallyHidden}>Positions with notes</h2>
       {entries !== null && entries.length === 0 &&
         <p className={panelStyles.muted}>No notes yet. Open a position in the <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Explorer</Link> and write one.</p>}
-      {failed && <p role="alert">The notes could not be loaded. Reload the page to try again.</p>}
+      {failed && <div className={panelStyles.notice} role="alert">
+        <p>The notes could not be loaded.</p>
+        <button type="button" onClick={() => {
+          setFailed(false)
+          setAttempt((count) => count + 1)
+        }}>Try again</button>
+      </div>}
       {entries === null && !failed && <p role="status">Loading notes…</p>}
       {openings.map((opening) => <div key={opening} className={styles.noteGroup}>
         <h3 className={styles.noteGroupTitle}>{opening}</h3>

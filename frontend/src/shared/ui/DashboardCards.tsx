@@ -62,6 +62,7 @@ export function DashboardCards({
   disconnectedText,
   columns,
   compact = false,
+  heading,
   onRetry,
 }: {
   label: string
@@ -73,6 +74,12 @@ export function DashboardCards({
   /** Smaller cards that share out the height they are given, so a set of them fits the window. */
   compact?: boolean
   /**
+   * A hidden second-level heading over the cards, for a page whose title is the only heading above
+   * them: the cards' own titles are third-level, and the outline should not skip a level
+   * (docs/specs/accessibility.md).
+   */
+  heading?: string
+  /**
    * Reads the failed statuses again; with it, a failed card offers Try again under the cards
    * (docs/specs/screen-states.md). Left out while the Lichess connection is unavailable: the
    * connection panel offers its own Try again.
@@ -81,6 +88,7 @@ export function DashboardCards({
 }) {
   const failed = cards.some((card) => card.status?.kind === 'failed')
   return (<>
+    {heading !== undefined && <h2 className={styles.visuallyHidden}>{heading}</h2>}
     {/* Three across when the cards come in threes, otherwise two; a short last row sits centred. */}
     <ul
       className={styles.grid}

@@ -272,6 +272,39 @@
   line-height: 1.25;
 }
 
+/* Focused by Skip to content: marked only when focus arrives by keyboard. */
+.pageTitle h1:focus {
+  outline: none;
+}
+
+.pageTitle h1:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+/* Out of sight until it has focus, then over the top-left corner of the header. */
+.skipLink {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  color: var(--color-surface);
+  background: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transform: translateY(-200%);
+}
+
+.skipLink:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  transform: none;
+}
+
 .workspace {
   position: relative;
   isolation: isolate;

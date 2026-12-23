@@ -47,6 +47,18 @@ describe('App', () => {
     expect(screen.queryByText('Backend ready')).not.toBeInTheDocument()
   })
 
+  it('starts with Skip to content, which moves focus past the menu without changing the page', () => {
+    window.history.replaceState(null, '', '/#/games')
+    render(<App />)
+
+    const skip = screen.getByRole('button', { name: 'Skip to content' })
+    // First in the page, before the logo and the menu.
+    expect(document.body.querySelector('button, a, [tabindex="0"]')).toBe(skip)
+    fireEvent.click(skip)
+    expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' })).toHaveFocus()
+    expect(window.location.hash).toBe('#/games')
+  })
+
   it('asks for a reload instead of showing the app when the install cookie is missing', async () => {
     vi.stubGlobal(
       'fetch',
@@ -346,9 +358,10 @@ describe('App', () => {
     fireEvent(window, new PopStateEvent('popstate'))
 
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
-    // The list is named by the page title alone; getting games lives on Admin.
+    // The list is named by the page title alone; getting games lives on Admin. Its one
+    // second-level heading is hidden, for screen readers, so the outline does not skip a level.
     expect(screen.getByRole('heading', { level: 1, name: 'All Games' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Stored games' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Stored games' })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByRole('button', { name: 'Get Chess.com Games' })).not.toBeInTheDocument()
     const botCard = screen.getByRole('article', { name: 'Win against StudyBot' })
     expect(within(botCard).getByRole('heading', { name: "C20 · King's Pawn Game" })).toBeInTheDocument()

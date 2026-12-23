@@ -46,6 +46,7 @@ export function OpeningsDashboard({
     <DashboardCards
       onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
       label="Openings areas"
+      heading="Openings areas"
       disconnectedText="Connect Lichess to explore openings"
       cards={[
         {

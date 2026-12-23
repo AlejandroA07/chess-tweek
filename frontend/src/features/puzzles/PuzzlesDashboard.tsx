@@ -138,6 +138,7 @@ export function PuzzlesDashboard({
     <DashboardCards
       onRetry={connected ? retry : undefined}
       label="Puzzles areas"
+      heading="Puzzles areas"
       disconnectedText="Connect Lichess to train puzzles"
       cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}
     />

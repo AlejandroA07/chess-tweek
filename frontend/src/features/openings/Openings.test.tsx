@@ -80,8 +80,9 @@ describe('Openings', () => {
     ] }) : undefined)
     renderWithRouter(<OpeningNotes onSessionFailure={vi.fn()} />)
 
-    // The page title names it: no eyebrow, heading, or introduction above the notes.
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    // The page title names it: no eyebrow, visible heading, or introduction above the notes. The
+    // one second-level heading is hidden, for screen readers, so the outline does not skip a level.
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
     const london = await screen.findByRole('link', { name: 'The London setup' })
     expect(london).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
     expect(screen.getByText('1. d4 d5 2. Bf4')).toBeInTheDocument()

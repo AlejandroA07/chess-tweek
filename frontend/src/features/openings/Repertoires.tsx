@@ -107,6 +107,8 @@ function colorName(color: RepertoireColor) {
 function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSessionFailure: Props['onSessionFailure'] }) {
   const [list, setList] = useState<RepertoireList | null>(null)
   const [failed, setFailed] = useState(false)
+  // Raised by Try again: the repertoires are read once more.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -114,12 +116,18 @@ function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSe
       if (otherFailure(error, onSessionFailure) !== null) setFailed(true)
     })
     return () => controller.abort()
-  }, [onSessionFailure])
+  }, [onSessionFailure, attempt])
 
   return <div className={styles.page}>
     <section className={panelStyles.panel} aria-labelledby="repertoires-title">
       <h2 id="repertoires-title">Your repertoires</h2>
-      {failed && <p role="alert">The repertoires could not be loaded. Reload the page to try again.</p>}
+      {failed && <div className={panelStyles.notice} role="alert">
+        <p>The repertoires could not be loaded.</p>
+        <button type="button" onClick={() => {
+          setFailed(false)
+          setAttempt((count) => count + 1)
+        }}>Try again</button>
+      </div>}
       {list === null && !failed && <p role="status">Loading repertoires…</p>}
       {list !== null && list.repertoires.length === 0 && <p className={panelStyles.muted}>No repertoires yet. Make one below.</p>}
       {list !== null && list.repertoires.length > 0 && <ul className={own.repertoireList}>

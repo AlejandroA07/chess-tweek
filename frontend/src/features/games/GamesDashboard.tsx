@@ -43,6 +43,7 @@ export function GamesDashboard({
     <DashboardCards
       onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
       label="Games lists"
+      heading="Games lists"
       disconnectedText="Connect Lichess to see your games"
       cards={[
         ...GAME_LISTS.map((list) => ({

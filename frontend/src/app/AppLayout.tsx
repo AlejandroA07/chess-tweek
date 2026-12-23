@@ -1,6 +1,6 @@
 // The layout route around every page: the header, the page title, and the workspace the current
 // route's page renders into. It owns the Lichess session and hands it to pages through `<Outlet>`.
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useMatches } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { storeResult } from '../shared/api/queryClient'
@@ -18,6 +18,8 @@ export function AppLayout() {
   const handle = useMatches().at(-1)?.handle as PageHandle | undefined
   const page = handle?.page(hash) ?? DASHBOARD_PAGE
 
+  // The page title, where Skip to content moves focus.
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const queryClient = useQueryClient()
   const sessionQuery = useQuery({ queryKey: SESSION_QUERY, queryFn: ({ signal }) => readSession(signal) })
   // Checking while the session is read, also again after Try again; unavailable when it cannot be read.
@@ -101,11 +103,15 @@ export function AppLayout() {
   const centered = page.centered ?? false
   return (
     <div className={styles.shell}>
+      {/* The first Tab stop: past the menu to the page's title (docs/specs/accessibility.md). */}
+      <button className={styles.skipLink} type="button" onClick={() => titleRef.current?.focus()}>
+        Skip to content
+      </button>
       <AppHeader section={page.section} hash={hash} />
 
       <div className={styles.mainFrame}>
         <div className={styles.pageTitle} data-centered={centered}>
-          <h1>{page.title}</h1>
+          <h1 ref={titleRef} tabIndex={-1}>{page.title}</h1>
         </div>
 
         <main className={styles.workspace}>

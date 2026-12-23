@@ -151,6 +151,7 @@ function PracticeHome({
     <DashboardCards
       onRetry={connectionState === 'connected' ? () => setAttempt((count) => count + 1) : undefined}
       label="Training destinations"
+      heading="Training destinations"
       columns={3}
       disconnectedText="Connect Lichess to see your progress"
       cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({

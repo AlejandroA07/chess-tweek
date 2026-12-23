@@ -38,6 +38,45 @@ cd chess-tweek
 
 The first start installs the frontend packages and builds the app, which takes a few minutes; later starts skip the build when nothing has changed. Open `http://127.0.0.1:8080`, and press `Ctrl+C` in the terminal when you want to stop it. The app listens only on this computer, and keeps its data in `var/` inside the clone.
 
+## Running it day to day
+
+### Your data
+
+Everything lives in `var/` inside the clone, readable only by your user. Git ignores it.
+
+- `chess-tweek.db` is the database: games, analyses, Puzzles, training history, repertoires, notes and studies. With the full Puzzle library it is about 2.8 GB.
+- `backups/` holds the backups made in Settings.
+- The other files are keys the app makes itself: one lets your browser read your data, one seals the Lichess login. Never share or commit them. If they are deleted, the app makes new ones at the next start. You then reload the page and connect Lichess again; no data is lost.
+
+### Backups
+
+- In Settings, **Back up now** writes a backup of everything you made or earned, about 20 MB. It skips the Lichess Puzzle library, which can be downloaded again at any time. Nothing is backed up on its own.
+- The newest three backups are kept in `var/backups`. They sit on the same disk as the database, so copy one elsewhere now and then, for example with Time Machine or to a USB drive.
+- To restore, pick a backup in Settings and confirm. It is applied at the next start, after a safety backup of the current data; until then it can be cancelled. If anything goes wrong, the current data stays as it was, and Settings says what happened.
+- After a restore, Settings asks you to download the Puzzle library again. Your Puzzle progress returns with it.
+
+The rules are in `docs/specs/backup-restore.md`.
+
+### Updating
+
+1. Press **Back up now** in Settings, then stop the app.
+2. `git pull` in the clone.
+3. `./scripts/start.sh`. It rebuilds the app, and the database is upgraded on its own at that start.
+
+An upgraded database cannot be opened by an older version of the app, and a backup made by a newer version cannot be restored into an older one.
+
+### Moving to another Mac
+
+Install the requirements above and clone the repository on the new Mac. Then, with the app stopped on both, copy the whole `var/` folder into the new clone. A copy can lose its owner-only access, which the app requires, so run `chmod -R go-rwx var` in the new clone before the first start. Copying only a backup works too: start the app once on the new Mac, put the backup file in `var/backups` without renaming it (Settings lists only files named as the app names them, such as `chess-tweek-20261224T091500000Z.db`), and restore it in Settings.
+
+### When something goes wrong
+
+- **"Port 8080 was already in use" when starting:** Chess Tweek, or something else, is already running. Find the terminal where it runs and press `Ctrl+C`, or open `http://127.0.0.1:8080` if it is the app itself.
+- **The page says "Reload Chess Tweek":** the browser lost the app's cookie, usually after cookies were cleared. Reload the page.
+- **Lichess shows as not connected, or the connection fails:** connect again in Settings. Your games and training stay available meanwhile, because the app no longer needs Lichess to open your data.
+- **Analysis is unavailable:** Settings says whether Stockfish was found. Install it with `brew install stockfish` and start the app again.
+- **Anything else:** the app writes what it does to the terminal it runs in. Copy the last lines from there when you report a problem.
+
 ## Product principles
 
 - Game data, analysis results, training history, and backups stay on the local computer.

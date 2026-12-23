@@ -217,6 +217,134 @@ describe('InteractiveChessBoard', () => {
     expect(screen.getByRole('button', { name: 'd8, black king' })).toBeInTheDocument()
   })
 
+  it('is one Tab stop, where the arrow keys move between squares', () => {
+    const onMove = vi.fn()
+    render(
+      <InteractiveChessBoard fen={fen} orientation="white" label="Training position" disabled={false} solution={null} onMove={onMove} />,
+    )
+    const group = screen.getByRole('group', { name: 'Training position' })
+    expect(group).toHaveAccessibleDescription(/Arrow keys move between squares/)
+    // Only one square is in the Tab order: with no move shown, the bottom-left corner.
+    const tabbable = group.querySelectorAll('button[data-square][tabindex="0"]')
+    expect(tabbable).toHaveLength(1)
+    expect(tabbable[0]).toHaveAccessibleName('a1, empty')
+    expect(group).toHaveAttribute('tabindex', '-1')
+
+    const a1 = screen.getByRole('button', { name: 'a1, empty' })
+    a1.focus()
+    fireEvent.keyDown(a1, { key: 'ArrowUp' })
+    expect(screen.getByRole('button', { name: 'a2, empty' })).toHaveFocus()
+    // At the edge the focus stays put; the arrow keys do not step through the moves from a square.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'a2, empty' }), { key: 'ArrowLeft' })
+    expect(screen.getByRole('button', { name: 'a2, empty' })).toHaveFocus()
+    for (let file = 0; file < 4; file += 1) fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    const king = screen.getByRole('button', { name: 'e1, white king' })
+    expect(king).toHaveFocus()
+    // The square the keys reached is the board's Tab stop from now on.
+    expect(king).toHaveAttribute('tabindex', '0')
+    expect(group.querySelectorAll('button[data-square][tabindex="0"]')).toHaveLength(1)
+
+    // Enter or Space presses the focused square, as a click does: the king, then its target.
+    fireEvent.click(king)
+    fireEvent.keyDown(king, { key: 'ArrowLeft' })
+    const d1 = screen.getByRole('button', { name: 'd1, empty' })
+    expect(d1).toHaveFocus()
+    fireEvent.click(d1)
+    expect(onMove).toHaveBeenCalledWith('e1d1')
+  })
+
+  it('moves between squares as they are shown when Black is at the bottom', () => {
+    render(
+      <InteractiveChessBoard fen={fen} orientation="black" label="Training position" disabled={false} solution={null} onMove={vi.fn()} />,
+    )
+    const group = screen.getByRole('group', { name: 'Training position' })
+    const corner = group.querySelector<HTMLButtonElement>('button[data-square][tabindex="0"]')!
+    expect(corner).toHaveAccessibleName('h8, empty')
+    corner.focus()
+    fireEvent.keyDown(corner, { key: 'ArrowUp' })
+    expect(screen.getByRole('button', { name: 'h7, empty' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: 'g7, empty' })).toHaveFocus()
+  })
+
+  it('keeps the focus on the board when a browser focuses a clicked square', () => {
+    render(
+      <InteractiveChessBoard fen={fen} orientation="white" label="Training position" disabled={false} solution="e1e2" onMove={vi.fn()} />,
+    )
+    const group = screen.getByRole('group', { name: 'Training position' })
+    const square = screen.getByRole('button', { name: 'a1, empty' })
+    // Chrome focuses a pressed button after the press; the board takes the focus back.
+    fireEvent.mouseDown(square)
+    square.focus()
+    expect(group).toHaveFocus()
+    // So the arrow keys still step through the moves after a click.
+    fireEvent.keyDown(group, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: 'e2, white king' })).toBeInTheDocument()
+  })
+
+  it('hands focus to the board a page draws in its place after a move', () => {
+    const board = (key: string, lastMove: string | null) => (
+      <InteractiveChessBoard key={key} fen={fen} orientation="white" label="Explorer" disabled={false} solution={null} onMove={vi.fn()} initialLastMove={lastMove} />
+    )
+    const { rerender, unmount } = render(board('start', null))
+    screen.getByRole('button', { name: 'e1, white king' }).focus()
+    rerender(board('after', 'e3e2'))
+    // The new board's Tab stop, the last move's square, has the focus.
+    expect(screen.getByRole('button', { name: /^e2, black rook/ })).toHaveFocus()
+
+    // A board drawn a little later, once the page has loaded the new line, still takes it.
+    rerender(<p>Loading the line…</p>)
+    rerender(board('loaded', null))
+    expect(screen.getByRole('button', { name: 'a1, empty' })).toHaveFocus()
+    unmount()
+  })
+
+  it('leaves focus that has moved on, or waited too long, where it is', () => {
+    // The page keeps one Elsewhere button throughout, with a board above it or none.
+    const page = (key: string | null) => <>
+      {key !== null && <InteractiveChessBoard key={key} fen={fen} orientation="white" label="Explorer" disabled={false} solution={null} onMove={vi.fn()} />}
+      <button type="button">Elsewhere</button>
+    </>
+    const { rerender } = render(page('first'))
+    screen.getByRole('button', { name: 'a1, empty' }).focus()
+    rerender(page(null))
+    screen.getByRole('button', { name: 'Elsewhere' }).focus()
+    rerender(page('second'))
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus()
+
+    vi.useFakeTimers()
+    try {
+      screen.getByRole('button', { name: 'a1, empty' }).focus()
+      rerender(page(null))
+      vi.advanceTimersByTime(6_000)
+      rerender(page('third'))
+      expect(document.body).toHaveFocus()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is itself the Tab stop while its squares are disabled, so the keys still step through the moves', () => {
+    render(
+      <InteractiveChessBoard fen={fen} orientation="white" label="Training position" disabled solution="e1e2" onMove={vi.fn()} />,
+    )
+    const group = screen.getByRole('group', { name: 'Training position' })
+    expect(group).toHaveAttribute('tabindex', '0')
+    expect(group).not.toHaveAccessibleDescription()
+    group.focus()
+    fireEvent.keyDown(group, { key: 'ArrowRight' })
+    expect(screen.getByRole('button', { name: 'e2, white king' })).toBeInTheDocument()
+  })
+
+  it('starts the Tab stop on the last move’s square', () => {
+    render(
+      <InteractiveChessBoard fen={fen} orientation="white" label="Training position" disabled={false} solution={null} onMove={vi.fn()} initialLastMove="e3e2" />,
+    )
+    const group = screen.getByRole('group', { name: 'Training position' })
+    expect(group.querySelector('button[data-square][tabindex="0"]')).toHaveAccessibleName(/^e2, black rook/)
+  })
+
   it('steps through the page’s own moves when the page keeps them', () => {
     const onStep = vi.fn<(step: string) => void>()
     const { rerender } = render(

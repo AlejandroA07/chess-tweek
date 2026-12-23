@@ -36,8 +36,8 @@ describe('PuzzlesDashboard', () => {
     expect(await screen.findByText('3 patterns')).toBeInTheDocument()
     expect(await screen.findByText('1,210 puzzles to repeat; 3 Mastered')).toBeInTheDocument()
     expect(await screen.findByText('4 new Own Puzzles')).toBeInTheDocument()
-    // No introduction above the cards.
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    // No introduction above the cards: their only second-level heading is hidden, for screen readers.
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
   })
 
   it('shows the connection line and requests nothing while disconnected', () => {

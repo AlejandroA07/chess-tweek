@@ -23,17 +23,31 @@ type CatalogState =
 type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 
 /** One Games list: all stored games, one site's, the analyzed ones, or the favorites. */
-export function GamesLibrary({
-  list: listKey,
-  accountId,
-  connectionState,
-  onSessionFailure,
-}: {
+type LibraryProps = {
   list: GameListKey
   accountId: string | null
   connectionState: ConnectionState
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
-}) {
+}
+
+/**
+ * The stored games under a hidden second-level heading: the page title is the only visible heading
+ * above the library, whose messages and cards use third-level headings, and the outline should
+ * not skip a level.
+ */
+export function GamesLibrary(props: LibraryProps) {
+  return <>
+    <h2 className={styles.visuallyHidden}>Stored games</h2>
+    <Library {...props} />
+  </>
+}
+
+function Library({
+  list: listKey,
+  accountId,
+  connectionState,
+  onSessionFailure,
+}: LibraryProps) {
   // The list as last loaded, and the request it was loaded for.
   const [stored, setCatalog] = useState<CatalogState>({ kind: 'idle' })
   const [storedFor, setStoredFor] = useState<string | null>(null)

@@ -42,6 +42,20 @@ function starter(id: string, opening: string, name: string, added = false) {
 describe('StudySourcesPanel', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('offers Try again when the studies could not be loaded, and reads them again', async () => {
+    let failing = true
+    stub((url) => url === '/api/study/sources'
+      ? failing ? response({ error: 'internal_error' }, 500) : response({ starters: [], studies: [], limit: 40 })
+      : undefined)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    expect(screen.getByRole('heading', { level: 2, name: 'Studies' })).toHaveClass(/visuallyHidden/)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The studies could not be loaded.')
+    failing = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Starter studies' })).toBeInTheDocument()
+    expect(screen.queryByText('The studies could not be loaded.')).not.toBeInTheDocument()
+  })
+
   it('adds every missing starter study one at a time and lists saved studies', async () => {
     let saved = false
     const requests = stub((url, init) => {

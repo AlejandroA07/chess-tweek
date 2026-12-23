@@ -135,8 +135,9 @@ describe('ThinkingPractice', () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
     renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    // The page title, "Training Dashboard", is the only heading above the cards.
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    // The page title, "Training Dashboard", is the only visible heading above the cards; the one
+    // second-level heading is hidden, for screen readers, so the outline does not skip a level.
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
     // Five cards sit in a row of three and a centred row of two.

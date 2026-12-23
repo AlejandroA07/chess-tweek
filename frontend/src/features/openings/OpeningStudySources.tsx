@@ -186,8 +186,16 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
   const openings = [...new Set(sources?.starters.map((starter) => starter.opening) ?? [])]
 
   // The page title names it; the panel takes focus after a batch or a removal.
-  return <section className={panelStyles.panel} aria-label="Studies" ref={panelRef} tabIndex={-1}>
-    {loadFailed && <p role="alert">The studies could not be loaded. Reload the page to try again.</p>}
+  return <section className={panelStyles.panel} aria-labelledby="studies-title" ref={panelRef} tabIndex={-1}>
+    {/* Hidden: the page title already says Studies, and the outline should not skip a level. */}
+    <h2 id="studies-title" className={styles.visuallyHidden}>Studies</h2>
+    {loadFailed && <div className={panelStyles.notice} role="alert">
+      <p>The studies could not be loaded.</p>
+      <button type="button" onClick={() => {
+        setLoadFailed(false)
+        setReload((value) => value + 1)
+      }}>Try again</button>
+    </div>}
     {sources === null && !loadFailed && <p role="status">Loading studies…</p>}
     {busy?.kind === 'adding' && <p role="status">Downloading {busy.label} from Lichess…</p>}
     {busy?.kind === 'waiting' && <>

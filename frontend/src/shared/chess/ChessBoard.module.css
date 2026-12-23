@@ -227,7 +227,8 @@
   opacity: 0.45;
 }
 
-/* The board takes focus, by Tab or a click, so the arrow keys step through its moves. */
+/* The board takes focus from a click, so the arrow keys step through its moves; by keyboard, Tab
+   reaches one square instead, and the arrow keys move between squares. */
 .frame:focus {
   outline: none;
 }
@@ -273,4 +274,14 @@
   border-radius: var(--radius-panel);
   background: var(--color-surface);
   color: var(--color-error);
+}
+
+/* Read by screen readers, not shown. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

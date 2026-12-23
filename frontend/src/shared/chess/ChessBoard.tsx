@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import styles from './ChessBoard.module.css'
 import { type BoardOrientation, type Piece, type BoardStep, FILES, parsePlacement, squareName, pieceForSquare, NO_MOVES, firstShown, createHistory, isChessMovementVector, applyMove, isLegalMove, squareLabel } from './boardRules'
 import { ArrowOverlay } from './BoardArrows'
@@ -65,6 +65,19 @@ export function ChessBoard({
   )
 }
 
+/** Where a board that just went had focus, and when, for the board drawn in its place (see below). */
+let handedFocus: { target: 'frame' | 'square'; at: number } | null = null
+/** How long a board's focus waits for the next board: about as long as a line takes to load. */
+const HANDOVER_MS = 5_000
+
+/** The arrow keys' moves between squares on screen, as rows and columns. */
+const SQUARE_KEYS: Record<string, readonly [number, number]> = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+}
+
 /**
  * A move-entry board. Click, keyboard, and drag all produce one UCI move; the server remains
  * responsible for legality and answer validation while accepted moves update the displayed board.
@@ -123,6 +136,31 @@ export function InteractiveChessBoard({
   const [annotationMessage, setAnnotationMessage] = useState<string | null>(null)
   // A pawn move to the last rank, as from and to squares, waiting for the owner to choose a piece.
   const [promotionMove, setPromotionMove] = useState<string | null>(null)
+  // The square the arrow keys last moved to: with the squares one Tab stop, it is where Tab returns.
+  const [cursor, setCursor] = useState<string | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  // Set by a mouse press, so a clicked square hands focus to the board and the arrow keys step.
+  const pressed = useRef(false)
+  const instructionsId = useId()
+
+  // A page may draw a new board for each move, as the Explorer does once the new line has
+  // loaded. A board that goes while it has focus hands it to the next board drawn soon after,
+  // if nothing else has taken focus meanwhile, so a move made by keyboard does not send focus
+  // back to the top of the page.
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    const handed = handedFocus
+    handedFocus = null
+    const unclaimed = document.activeElement === null || document.activeElement === document.body
+    if (frame !== null && handed !== null && unclaimed && Date.now() - handed.at <= HANDOVER_MS) {
+      if (handed.target === 'square') frame.querySelector<HTMLButtonElement>('button[data-square][tabindex="0"]')?.focus({ preventScroll: true })
+      else frame.focus({ preventScroll: true })
+    }
+    return () => {
+      if (frame === null || !frame.contains(document.activeElement)) return
+      handedFocus = { target: document.activeElement === frame ? 'frame' : 'square', at: Date.now() }
+    }
+  }, [])
 
   // Reset during render, and only when the inputs change: a reset in an effect would run after
   // the board is shown and could discard a selection the owner made in the meantime.
@@ -147,6 +185,10 @@ export function InteractiveChessBoard({
   const { placement, side, lastMove } = step
   const ranks = orientation === 'white' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0]
   const files = orientation === 'white' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0]
+  // The one square in the Tab order (docs/specs/accessibility.md): where the arrow keys left off,
+  // else the chosen piece, else the last move's square, else the shown board's bottom-left corner.
+  const tabSquare = cursor ?? selected ?? (lastMove === null ? null : lastMove.slice(2, 4))
+    ?? squareName(ranks[7], files[0])
 
   const submit = async (move: string) => {
     if (!isLegalMove(step, move)) {
@@ -300,8 +342,25 @@ export function InteractiveChessBoard({
     },
   }
 
-  // The arrow keys, Home, and End step through the moves while the board has focus.
+  // From a square, the arrow keys move to the next square on screen, whatever the orientation.
+  const moveFromSquare = (event: ReactKeyboardEvent<HTMLDivElement>, square: string) => {
+    const offset = SQUARE_KEYS[event.key]
+    if (offset === undefined || event.altKey || event.ctrlKey || event.metaKey) return false
+    event.preventDefault()
+    const row = ranks.indexOf(8 - Number(square[1])) + offset[0]
+    const column = files.indexOf(FILES.indexOf(square[0])) + offset[1]
+    if (row < 0 || row > 7 || column < 0 || column > 7) return true
+    const next = squareName(ranks[row], files[column])
+    setCursor(next)
+    frameRef.current?.querySelector<HTMLButtonElement>(`[data-square="${next}"]`)?.focus()
+    return true
+  }
+
+  // The arrow keys move between squares while a square has focus. On the board itself, as after
+  // a click, the arrow keys, Home, and End step through the moves.
   const stepByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const square = event.target instanceof HTMLElement ? event.target.dataset.square : undefined
+    if (square !== undefined && promotionMove === null && moveFromSquare(event, square)) return
     if (promotionMove !== null) {
       // While the piece choice is open, Escape cancels it and the step keys do nothing.
       if (event.key === 'Escape') {
@@ -316,20 +375,40 @@ export function InteractiveChessBoard({
     if ((kind === 'back' || kind === 'start') ? !steps.atStart : !steps.atEnd) steps.onStep(kind)
   }
 
-  // A click on the board gives it focus, even where a browser does not focus a clicked button.
+  // A click on the board gives the board focus, even where a browser would focus the clicked
+  // square instead, so the arrow keys step through the moves after a click.
   const focusBoard = (event: ReactMouseEvent<HTMLDivElement>) => {
     const frame = event.currentTarget
-    if (!frame.contains(document.activeElement)) frame.focus({ preventScroll: true })
+    pressed.current = true
+    window.setTimeout(() => {
+      pressed.current = false
+    }, 0)
+    if (document.activeElement !== frame) frame.focus({ preventScroll: true })
+  }
+
+  // A square focused by a mouse press hands focus back to the board; one reached by keyboard keeps it.
+  const squareFocused = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const square = event.target instanceof HTMLElement ? event.target.dataset.square : undefined
+    if (square === undefined) return
+    if (pressed.current) {
+      event.currentTarget.focus({ preventScroll: true })
+      return
+    }
+    setCursor(square)
   }
 
   return (
     <div
+      ref={frameRef}
       className={styles.frame}
       role="group"
       aria-label={label}
-      tabIndex={0}
+      aria-describedby={disabled ? undefined : instructionsId}
+      // While its squares are disabled, Tab reaches the board itself, to step through the moves.
+      tabIndex={disabled ? 0 : -1}
       onKeyDown={stepByKey}
       onMouseDown={focusBoard}
+      onFocus={squareFocused}
     >
       <div
         className={styles.board}
@@ -352,6 +431,8 @@ export function InteractiveChessBoard({
                 data-selected={selected === square || (annotationMode && arrowStart === square)}
                 data-hint={hintSquare === square}
                 disabled={disabled}
+                data-square={square}
+                tabIndex={square === tabSquare ? 0 : -1}
                 aria-pressed={selected === square || (annotationMode && arrowStart === square)}
                 aria-label={hintSquare === square
                   ? `${squareLabel(square, piece)}, hint: move this piece`
@@ -420,6 +501,9 @@ export function InteractiveChessBoard({
             : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}
         </span>
       </div>
+      {!disabled && <p id={instructionsId} className={styles.visuallyHidden}>
+        Arrow keys move between squares. Enter or Space picks a piece, then the square to move it to.
+      </p>}
     </div>
   )
 }

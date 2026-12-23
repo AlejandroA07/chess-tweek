@@ -114,6 +114,28 @@ The Puzzle Library and its indexes are about 99% of the file.
 - **Lichess:** the 60-second session check adds about 160 ms to the first request after each idle minute and fails the app when Lichess is unreachable. Phase 2 removes it.
 - **Analysis:** about 72 s per game by hand and 2.5 minutes in the background are the numbers the browser engine (Phase 4) has to be compared with.
 
+## Recheck at Stage 13
+
+Issue #157, part 6, measured on 2026-12-23 on `main` at `4a81a07`, with the same machine, method and browser as above. The data was a fresh copy of the owner's database, taken with the app stopped and an empty `-wal` file: 2,833,928,192 bytes, 6,193,530 Puzzles and 173 games. No code was changed. The app answers faster than at the baseline everywhere it waited on Lichess, and Puzzle starts are faster. Start time is the same within 0.1 s. A cached reload paints about 30 ms later than before, still under 100 ms, because the page now loads its code as several files, the trade made for a smaller first load.
+
+| Measure | 2026-12-13 baseline | 2026-12-23 |
+|---|---|---|
+| Launch to the first `200` on `/` (warm file cache) | 1.96–2.08 s | 2.06–2.12 s; 2.36 s on the first run, which read a just-written copy |
+| Spring Boot "Started ... in" | 1.70–1.83 s | 1.80–1.99 s (process running for about 2.05 s) |
+| Dashboard first load, JavaScript | 1 file, 718,663 bytes, 201,000 compressed | 6 files, 416,725 bytes, 129,725 compressed: under the 200 KB target (decision 27), up from Phase 4's 102,595 by React Router (decision 33) |
+| Dashboard reload, cached | first paint 56 ms, requests done by 30 ms | first paint 84–92 ms, 13 requests done by 43–54 ms |
+| Pages opened in turn | 28 pages, all within 177 ms; the Explorer waited on Lichess | 60 pages, all within 49 ms; the Explorer's saved statistics answer locally |
+| Slowest local endpoint | 34 ms (Puzzle categories) | 41 ms (a game review, 29–43 ms over 3 games opened twice) |
+| First request after 65 idle seconds | 167 ms (the Lichess session check) | 18 ms: Phase 2 removed the check |
+| Puzzle start (`POST .../attempts`) | 2–14 ms | 1–5 ms: random, Fork, Mate in 2, London System opening and middlegame, knight forks 1500–1700 |
+| Database | 2.8 GB, Puzzle Library 99% | 2.8 GB, 691,877 pages; the same tables lead, with the same sizes |
+
+All 320 requests in the session succeeded. The slowest were a game review (41 ms), the Puzzle Library status (33 ms), the Dashboard's rating context (28 ms) and the Puzzle categories (27 ms); every other request took at most 21 ms.
+
+Game analysis was not rerun: the copy has one analysis since the baseline (29 moves in 110 s), against 150 s on average before. The browser engine of Phase 4 was set aside by the owner, so native Stockfish stays the only engine, and these times stand.
+
+A true cold start, the first launch after a reboot with nothing in the file cache, could not be measured here. It is read from the line Spring Boot prints at every start, `Started ChessTweekApplication in ... seconds (process running for ...)`: the second number counts from Java's launch to ready. `./scripts/start.sh` builds before it starts, which warms the app's own files but not the database.
+
 ## How to measure again
 
 1. Build: `node scripts/verify.mjs`.

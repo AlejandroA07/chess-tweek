@@ -20,7 +20,10 @@ concurrency:
 jobs:
   macos:
     name: Verify (macOS)
-    runs-on: macos-15
+    # Intel, not Apple Silicon: hosted macos-15 (arm64) jobs repeatedly found no runner and were
+    # cancelled after 15 minutes (PRs #218 and #220, 2026-12-23, owner decision). The check's name
+    # stays the same, so branch protection still requires it.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Check out
@@ -83,13 +86,13 @@ jobs:
         shell: bash
         env:
           OSV_SCANNER_VERSION: v2.8.0
-          OSV_SCANNER_SHA256: 43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8
+          OSV_SCANNER_SHA256: 50661472be93586c427e9bcb285663570e1498f1fa6524e3de539cf6fe23b784
         run: |
           bin="$RUNNER_TEMP/osv-scanner-bin"
           mkdir -p "$bin"
           curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
             --output "$bin/osv-scanner" \
-            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_darwin_arm64"
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_darwin_amd64"
           echo "$OSV_SCANNER_SHA256  $bin/osv-scanner" | shasum -a 256 --check
           chmod +x "$bin/osv-scanner"
           echo "$bin" >> "$GITHUB_PATH"

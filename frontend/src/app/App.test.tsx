@@ -1107,7 +1107,7 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Stored games could not be loaded' }))
       .toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'All Games' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     const emptyHeading = await screen.findByRole('heading', { name: 'No stored games yet' })
     expect(emptyHeading).toBeInTheDocument()
@@ -1600,7 +1600,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Open Dashboard' }))
     expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' }))
       .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' })).toBeInTheDocument()
     expect(sessionRequests).toBe(2)

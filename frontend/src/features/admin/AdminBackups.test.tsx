@@ -95,7 +95,7 @@ describe('AdminBackups', () => {
     stubFetch(failed(503, 'backup_unavailable'), ok(backups()))
     render(<AdminBackups onSessionFailure={vi.fn()} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByText('No backups yet.')).toBeInTheDocument()
   })

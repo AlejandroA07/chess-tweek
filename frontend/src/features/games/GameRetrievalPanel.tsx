@@ -154,7 +154,7 @@ export function GameRetrievalPanel({
         <div className={styles.account} role="alert">
           <p>Your chess.com username could not be read. Nothing was changed.</p>
           <div className={styles.actions}>
-            <button type="button" onClick={() => void stored.refetch()}>Retry</button>
+            <button type="button" onClick={() => void stored.refetch()}>Try again</button>
           </div>
         </div>
       )}

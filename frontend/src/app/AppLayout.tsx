@@ -20,7 +20,7 @@ export function AppLayout() {
 
   const queryClient = useQueryClient()
   const sessionQuery = useQuery({ queryKey: SESSION_QUERY, queryFn: ({ signal }) => readSession(signal) })
-  // Checking while the session is read, also again after Retry; unavailable when it cannot be read.
+  // Checking while the session is read, also again after Try again; unavailable when it cannot be read.
   const session: SessionState = sessionQuery.isFetching || sessionQuery.isPending
     ? { kind: 'checking' }
     : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data

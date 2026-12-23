@@ -31,6 +31,8 @@ export function MainDashboard({
   const [puzzles, setPuzzles] = useState<CardStatus>(LOADING)
   const [openings, setOpenings] = useState<CardStatus>(LOADING)
 
+  // Raised by Try again: every status is read once more.
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
@@ -44,13 +46,14 @@ export function MainDashboard({
       (counts) => completedText(counts.reduce((sum, count) => sum + count.puzzles, 0)))
     settle(fetchNoteIndex(controller.signal), setOpenings, notesText)
     return () => controller.abort()
-  }, [connected, onSessionFailure])
+  }, [connected, onSessionFailure, attempt])
 
   return (
     // Its own heading keeps the cards out from under "Ratings" in the page's heading outline.
     <section className={styles.destinations} aria-labelledby="destinations-title">
       <h2 id="destinations-title" className={styles.visuallyHidden}>Destinations</h2>
       <DashboardCards
+        onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
         label="Destinations"
         disconnectedText="Connect Lichess to see your progress"
         columns={3}

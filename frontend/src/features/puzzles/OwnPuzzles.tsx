@@ -236,7 +236,7 @@ function LoadNotice({ state, what, onRetry }: { state: string; what: string; onR
   return (
     <div className={shared.inlineError} role="alert">
       <p>{what} could not be loaded. Nothing has changed.</p>
-      <button className={shared.secondaryButton} type="button" onClick={onRetry}>Retry</button>
+      <button className={shared.secondaryButton} type="button" onClick={onRetry}>Try again</button>
     </div>
   )
 }

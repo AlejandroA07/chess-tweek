@@ -29,6 +29,8 @@ export function OpeningsDashboard({
   const [studies, setStudies] = useState<CardStatus>(LOADING)
   const [repertoires, setRepertoires] = useState<CardStatus>(LOADING)
 
+  // Raised by Try again: every status is read once more.
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
@@ -38,10 +40,11 @@ export function OpeningsDashboard({
     settle(fetchSources(controller.signal), setStudies, (sources) => studiesText(sources.studies.length, sources.limit))
     settle(loadRepertoires(controller.signal), setRepertoires, repertoiresText)
     return () => controller.abort()
-  }, [connected, onSessionFailure])
+  }, [connected, onSessionFailure, attempt])
 
   return (
     <DashboardCards
+      onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
       label="Openings areas"
       disconnectedText="Connect Lichess to explore openings"
       cards={[

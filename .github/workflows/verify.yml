@@ -1,6 +1,8 @@
-# Runs the repository verification gate (node scripts/verify.mjs) on macOS, the only system the
-# app runs on (docs/specs/platform-upgrade.md, Part 1.1 and owner decision 16). The check must
-# pass: a red check always means something broke.
+# Runs the repository verification gate (node scripts/verify.mjs) on Linux. The app runs only on
+# macOS (owner decision 16), but GitHub's hosted macOS runners often found no machine at all, so CI
+# runs on Linux and the full gate runs on the owner's Mac before every push
+# (docs/specs/platform-upgrade.md, Part 1.1 and owner decision 35). The check must pass: a red
+# check always means something broke.
 # Only known prose changes on pull requests can skip the build.
 name: Verify
 
@@ -18,9 +20,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  macos:
-    name: Verify (macOS)
-    runs-on: macos-15
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Check out
@@ -83,16 +85,24 @@ jobs:
         shell: bash
         env:
           OSV_SCANNER_VERSION: v2.8.0
-          OSV_SCANNER_SHA256: 43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8
+          OSV_SCANNER_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
         run: |
           bin="$RUNNER_TEMP/osv-scanner-bin"
           mkdir -p "$bin"
           curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
             --output "$bin/osv-scanner" \
-            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_darwin_arm64"
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_linux_amd64"
           echo "$OSV_SCANNER_SHA256  $bin/osv-scanner" | shasum -a 256 --check
           chmod +x "$bin/osv-scanner"
           echo "$bin" >> "$GITHUB_PATH"
+
+      # The browser tests' Chromium needs system libraries that a fresh Linux runner may lack. The
+      # packages are installed first, as the gate installs them, to reach the pinned Playwright.
+      - name: Install Chromium's system libraries
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir frontend exec playwright install-deps chromium
 
       - name: Verify
         if: steps.scope.outputs.docs_only != 'true'

@@ -67,11 +67,14 @@ export function PuzzlesDashboard({
   connectionState,
   categories,
   categoriesState,
+  onRetryCategories,
   onSessionFailure,
 }: {
   connectionState: ConnectionState
   categories: PuzzleCategory[] | null
   categoriesState: LoadState
+  /** Reads the categories again; the page above owns that read. */
+  onRetryCategories: () => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
@@ -123,8 +126,17 @@ export function PuzzlesDashboard({
     own,
   }
 
+  // Try again reads only what failed: the others keep their counts on screen.
+  const retry = () => {
+    for (const query of [listsQuery, laddersQuery, ownQuery]) {
+      if (query.isError) void query.refetch()
+    }
+    if (categoriesState === 'failed') onRetryCategories()
+  }
+
   return (
     <DashboardCards
+      onRetry={connected ? retry : undefined}
       label="Puzzles areas"
       disconnectedText="Connect Lichess to train puzzles"
       cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}

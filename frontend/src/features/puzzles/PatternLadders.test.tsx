@@ -278,7 +278,7 @@ describe('Pattern ladders', () => {
       />,
     )
     expect(await screen.findByText(/This ladder could not be loaded/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
 })

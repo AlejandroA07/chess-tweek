@@ -1,4 +1,5 @@
 import styles from './DashboardCards.module.css'
+import panelStyles from './Panel.module.css'
 import { Link } from 'react-router'
 import { routePath } from './routePath'
 
@@ -61,6 +62,7 @@ export function DashboardCards({
   disconnectedText,
   columns,
   compact = false,
+  onRetry,
 }: {
   label: string
   cards: DashboardCard[]
@@ -70,9 +72,16 @@ export function DashboardCards({
   columns?: 2 | 3
   /** Smaller cards that share out the height they are given, so a set of them fits the window. */
   compact?: boolean
+  /**
+   * Reads the failed statuses again; with it, a failed card offers Try again under the cards
+   * (docs/specs/screen-states.md). Left out while the Lichess connection is unavailable: the
+   * connection panel offers its own Try again.
+   */
+  onRetry?: () => void
 }) {
-  return (
-    // Three across when the cards come in threes, otherwise two; a short last row sits centred.
+  const failed = cards.some((card) => card.status?.kind === 'failed')
+  return (<>
+    {/* Three across when the cards come in threes, otherwise two; a short last row sits centred. */}
     <ul
       className={styles.grid}
       aria-label={label}
@@ -90,7 +99,13 @@ export function DashboardCards({
         </li>
       ))}
     </ul>
-  )
+    {failed && onRetry !== undefined && (
+      <div className={panelStyles.notice} role="alert">
+        <p>Some of these could not be loaded.</p>
+        <button type="button" onClick={onRetry}>Try again</button>
+      </div>
+    )}
+  </>)
 }
 
 function statusText(status: CardStatus) {

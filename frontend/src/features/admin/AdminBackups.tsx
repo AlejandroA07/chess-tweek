@@ -67,7 +67,7 @@ export function AdminBackups({ onSessionFailure }: { onSessionFailure: (failure:
           <p className={styles.muted}>Check the local backend and try again.</p>
           <div className={styles.actions}>
             <button className={styles.secondaryButton} type="button" onClick={() => void query.refetch()}>
-              Retry
+              Try again
             </button>
           </div>
         </div>

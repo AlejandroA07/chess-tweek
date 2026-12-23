@@ -486,7 +486,10 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
     <h2 id="note-title" ref={headingRef} tabIndex={-1}>Note for this position</h2>
     {message && <p role="status" className={panelStyles.muted}>{message}</p>}
     {state.kind === 'loading' && <p role="status">Loading the note…</p>}
-    {state.kind === 'failed' && <p role="alert">The note could not be loaded.</p>}
+    {state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
+      <p>The note could not be loaded.</p>
+      <button type="button" onClick={() => void noteQuery.refetch()}>Try again</button>
+    </div>}
     {state.kind === 'ready' && editing === null && <>
       {note === null && <p className={panelStyles.muted}>No note for this position.</p>}
       {hidden && <p className={panelStyles.muted}>You hid the starter note “{note.starter!.title}” here.</p>}

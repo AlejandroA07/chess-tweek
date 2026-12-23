@@ -127,7 +127,7 @@ export function AdminPuzzleCorpus({
           <h3 className={styles.subheading}>Puzzle Library status could not be loaded</h3>
           <p className={styles.muted}>Check the local backend and try again.</p>
           <button className={styles.secondaryButton} type="button" onClick={() => void corpus.refetch()}>
-            Retry
+            Try again
           </button>
         </div>
       )}

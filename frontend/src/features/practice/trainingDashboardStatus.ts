@@ -30,9 +30,12 @@ const FAILED: CardStatus = { kind: 'failed' }
 export function useDashboardStatus({
   connectionState,
   onSessionFailure,
+  attempt,
 }: {
   connectionState: ConnectionState
   onSessionFailure: SessionFailure
+  /** Raised by Try again: every status is read once more. */
+  attempt: number
 }): DashboardStatus | null {
   const connected = connectionState === 'connected'
   const [game, setGame] = useState<CardStatus>(LOADING)
@@ -64,7 +67,7 @@ export function useDashboardStatus({
     settle(loadForkFamilies(controller.signal), setFamilies, familiesText)
     settle(loadGuideCounts(controller.signal), setGuide, guideText)
     return () => controller.abort()
-  }, [connected, onSessionFailure])
+  }, [connected, onSessionFailure, attempt])
 
   if (!connected) return null
   return { game, reasoning, openings, families, guide }

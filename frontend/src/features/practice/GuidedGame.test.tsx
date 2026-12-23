@@ -484,6 +484,45 @@ describe('GuidedGame', () => {
     expect(await screen.findByRole('heading', { name: 'That game is not available' })).toBeInTheDocument()
   })
 
+  it('reads the owner’s games again on Try again after a failed read', async () => {
+    let reads = 0
+    stub((method, url) => {
+      if (method !== 'GET' || url !== '/api/training/guided-game/start-games') return undefined
+      reads += 1
+      return reads === 1 ? json({ error: 'internal_error' }, 500) : undefined
+    }, [], { recent: [start(card('game0001', 'Rival'), false)], favorites: [] })
+    renderGame()
+
+    const failure = await screen.findByText('Your games could not be loaded.')
+    fireEvent.click(within(failure.parentElement!).getByRole('button', { name: 'Try again' }))
+
+    const recent = await screen.findByRole('region', { name: 'Your last 10 analyzed games' })
+    expect(within(recent).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByText('Your games could not be loaded.')).not.toBeInTheDocument()
+  })
+
+  it('deletes a saved game once, however often Delete this game is pressed', async () => {
+    let deletes = 0
+    const requests = stub((method, url) => {
+      if (method !== 'DELETE' || url !== `${GAMES}/4`) return undefined
+      deletes += 1
+      return new Response(null, { status: 204 })
+    }, [saved()])
+    renderGame()
+    await ready()
+
+    const savedGames = screen.getByRole('region', { name: 'Saved games' })
+    fireEvent.click(within(savedGames).getByRole('button', { name: 'Delete' }))
+    const confirm = within(savedGames).getByRole('button', { name: 'Delete this game' })
+    fireEvent.click(confirm)
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveTextContent('Deleting…')
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(requests.filter((request) => request.startsWith(`GET ${GAMES}`)).length).toBe(2))
+    expect(deletes).toBe(1)
+  })
+
   it('asks for a connection and hands a lost session to the shell', async () => {
     stub(() => undefined)
     renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)

@@ -21,6 +21,8 @@ export function GamesDashboard({
   const [counts, setCounts] = useState<Partial<Record<GameListKey, CardStatus>>>({})
   const [playthroughs, setPlaythroughs] = useState<CardStatus>({ kind: 'loading' })
 
+  // Raised by Try again: every status is read once more.
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!connected) return
     const controller = new AbortController()
@@ -35,10 +37,11 @@ export function GamesDashboard({
     }
     settle(listPlaythroughs(controller.signal), setPlaythroughs, (saved) => playthroughCountText(saved.length))
     return () => controller.abort()
-  }, [connected, onSessionFailure])
+  }, [connected, onSessionFailure, attempt])
 
   return (
     <DashboardCards
+      onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
       label="Games lists"
       disconnectedText="Connect Lichess to see your games"
       cards={[

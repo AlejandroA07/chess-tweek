@@ -274,7 +274,10 @@ export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailu
     <h2 id="study-sources-title">Studies at this position</h2>
     {fen === null && <p className={panelStyles.muted}>Studies are shown once the board shows a position.</p>}
     {fen !== null && state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
-    {fen !== null && state.kind === 'failed' && <p role="alert">Your studies could not be searched.</p>}
+    {fen !== null && state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
+      <p>Your studies could not be searched.</p>
+      <button type="button" onClick={() => void matches.refetch()}>Try again</button>
+    </div>}
     {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={panelStyles.muted}>
       None of your studies reaches this position. <Link to="/openings/studies">Add studies on the Studies page</Link>.
     </p>}

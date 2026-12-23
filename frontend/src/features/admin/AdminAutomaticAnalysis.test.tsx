@@ -120,7 +120,7 @@ describe('AdminAutomaticAnalysis', () => {
     stubFetch({ ok: false, status: 503, json: () => Promise.resolve({ error: 'analysis_unavailable' }) }, ok(OFF))
 
     render(<AdminAutomaticAnalysis onSessionFailure={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByText('Off.')).toBeInTheDocument()
   })

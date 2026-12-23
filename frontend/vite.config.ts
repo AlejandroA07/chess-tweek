@@ -29,5 +29,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // Above the 10 s wait in setup.ts, so a slow page fails on its own message, not the test limit.
+    testTimeout: 30_000,
   },
 })

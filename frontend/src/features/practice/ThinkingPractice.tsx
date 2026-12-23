@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { GuidedReasoning } from '../puzzles/GuidedReasoning'
 import styles from './ThinkingPractice.module.css'
@@ -144,9 +145,11 @@ function PracticeHome({
   connectionState: ConnectionState
   onSessionFailure: SessionFailure
 }) {
-  const status = useDashboardStatus({ connectionState, onSessionFailure })
+  const [attempt, setAttempt] = useState(0)
+  const status = useDashboardStatus({ connectionState, onSessionFailure, attempt })
   return (
     <DashboardCards
+      onRetry={connectionState === 'connected' ? () => setAttempt((count) => count + 1) : undefined}
       label="Training destinations"
       columns={3}
       disconnectedText="Connect Lichess to see your progress"

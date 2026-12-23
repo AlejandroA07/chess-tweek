@@ -21,6 +21,8 @@ export function CommonMoves({
   onChoose: ((move: string) => void) | null
 }) {
   const [state, setState] = useState<ExplorerMove[] | 'loading' | 'failed'>('loading')
+  // Raised by Try again: the moves are asked for once more.
+  const [attempt, setAttempt] = useState(0)
   const id = useId()
 
   useEffect(() => {
@@ -33,14 +35,22 @@ export function CommonMoves({
         if (!controller.signal.aborted) setState('failed')
       })
     return () => controller.abort()
-  }, [fen])
+  }, [fen, attempt])
 
   const total = typeof state === 'object' ? state.reduce((sum, move) => sum + gameCount(move.results), 0) : 0
   return (
     <section className={styles.commonMovesBlock} aria-labelledby={id}>
       <h4 id={id}>{title}</h4>
       {state === 'loading' && <p className={styles.reason} role="status">Loading the most played moves…</p>}
-      {state === 'failed' && <p className={styles.reason} role="status">The most played moves could not be loaded from Lichess.</p>}
+      {state === 'failed' && (
+        <div role="status">
+          <p className={styles.reason}>The most played moves could not be loaded from Lichess.</p>
+          <button className={styles.textButton} type="button" onClick={() => {
+            setState('loading')
+            setAttempt((count) => count + 1)
+          }}>Try again</button>
+        </div>
+      )}
       {typeof state === 'object' && state.length === 0 && (
         <p className={styles.reason}>No players at {COMMON_REPLY_RANGE} reached this position in Lichess Rapid games.</p>
       )}

@@ -93,7 +93,7 @@ function LadderList({ onSessionFailure }: { onSessionFailure: (failure: SessionF
         {state === 'failed' && (
           <div className={styles.inlineError} role="alert">
             <p>The pattern ladders could not be loaded. Your Training Lists are unchanged.</p>
-            <button className={styles.secondaryButton} type="button" onClick={reload}>Retry</button>
+            <button className={styles.secondaryButton} type="button" onClick={reload}>Try again</button>
           </div>
         )}
         {state === 'ready' && sections.length === 0 && (
@@ -186,7 +186,7 @@ function LadderView({
           <div className={styles.inlineError} role="alert">
             <p>This ladder could not be loaded. Your place in it is unchanged.</p>
             <Link className={styles.secondaryButton} to="/puzzles/ladders">Back to Pattern ladders</Link>
-            <button className={styles.secondaryButton} type="button" onClick={reload}>Retry</button>
+            <button className={styles.secondaryButton} type="button" onClick={reload}>Try again</button>
           </div>
         )}
         {state === 'ready' && ladder !== null && (

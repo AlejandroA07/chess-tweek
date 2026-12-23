@@ -367,7 +367,7 @@ export function GamesLibrary({
               setRefreshKey((key) => key + 1)
             }}
           >
-            Retry
+            Try again
           </button>
         </div>
       </section>

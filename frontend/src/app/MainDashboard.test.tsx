@@ -1,4 +1,4 @@
-import { screen, waitFor, renderWithRouter } from '../test/render'
+import { fireEvent, screen, waitFor, renderWithRouter } from '../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MainDashboard } from './MainDashboard'
 import { START_FEN } from '../features/openings/openingExplorer'
@@ -37,6 +37,23 @@ describe('MainDashboard', () => {
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
     expect(await screen.findByText('120 stored games')).toBeInTheDocument()
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
+  it('reads the statuses again on Try again after a failure', async () => {
+    let puzzleReads = 0
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/training/puzzles/repetition' && ++puzzleReads === 1) return json({ error: 'internal_error' }, 500)
+      return respond(url, {})
+    })))
+    renderWithRouter(<MainDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('15 puzzles completed')).toBeInTheDocument()
+    expect(screen.queryByText('Could not be loaded')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 })
 

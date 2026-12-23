@@ -88,6 +88,7 @@ export function PuzzleTraining({
         connectionState={connectionState}
         categories={categories}
         categoriesState={categoriesState}
+        onRetryCategories={() => void categoriesQuery.refetch()}
         onSessionFailure={onSessionFailure}
       />
     )
@@ -157,7 +158,7 @@ function RepetitionDashboard({ onSessionFailure }: { onSessionFailure: (failure:
       {state === 'failed' && (
         <div className={styles.inlineError} role="alert">
           <p>Your Training Lists could not be loaded. Nothing has changed.</p>
-          <button className={styles.secondaryButton} type="button" onClick={reload}>Retry</button>
+          <button className={styles.secondaryButton} type="button" onClick={reload}>Try again</button>
         </div>
       )}
       {state === 'ready' && counts !== null && (
@@ -220,7 +221,7 @@ function MasteredView({ onSessionFailure }: { onSessionFailure: (failure: Sessio
         {state === 'failed' && (
           <div className={styles.inlineError} role="alert">
             <p>Mastered puzzles could not be loaded. Nothing has changed.</p>
-            <button className={styles.secondaryButton} type="button" onClick={reload}>Retry</button>
+            <button className={styles.secondaryButton} type="button" onClick={reload}>Try again</button>
           </div>
         )}
         {state === 'ready' && summary !== null && (
@@ -325,7 +326,7 @@ function CategoryPage({
         {state === 'failed' && (
           <div className={styles.inlineError} role="alert">
             <p>The categories could not be loaded. Your Training Lists are unchanged.</p>
-            <button className={styles.secondaryButton} type="button" onClick={onRetry}>Retry</button>
+            <button className={styles.secondaryButton} type="button" onClick={onRetry}>Try again</button>
           </div>
         )}
         {state === 'ready' && categories !== null && categories.length === 0 && (

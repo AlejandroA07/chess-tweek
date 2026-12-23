@@ -101,6 +101,8 @@ function reviewSessionFailure(error: unknown, onSessionFailure: SessionFailure) 
 export function useStartGames(onSessionFailure: SessionFailure, setMessage: (message: string | null) => void) {
   const [startGames, setStartGames] = useState<StartGames | 'loading' | 'failed'>('loading')
   const [starring, setStarring] = useState<string | null>(null)
+  // Raised by Try again: the games are read once more.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -115,7 +117,11 @@ export function useStartGames(onSessionFailure: SessionFailure, setMessage: (mes
     return () => {
       active = false
     }
-  }, [onSessionFailure])
+  }, [onSessionFailure, attempt])
+  const retryStartGames = () => {
+    setStartGames('loading')
+    setAttempt((count) => count + 1)
+  }
 
   /** Stars or unstars a game in both lists, and puts the star back if the change fails. */
   const toggleFavorite = async (entry: CatalogGame) => {
@@ -146,5 +152,5 @@ export function useStartGames(onSessionFailure: SessionFailure, setMessage: (mes
     }
   }
 
-  return { startGames, starring, toggleFavorite }
+  return { startGames, starring, toggleFavorite, retryStartGames }
 }

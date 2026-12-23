@@ -75,7 +75,7 @@ describe('Chess.com account on Admin', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('offers Retry when the saved username cannot be loaded', async () => {
+  it('offers Try again when the saved username cannot be loaded', async () => {
     let attempts = 0
     server(() => {
       attempts += 1
@@ -83,7 +83,7 @@ describe('Chess.com account on Admin', () => {
     })
     renderWithRouter(<AdminChessCom onSessionFailure={vi.fn()} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByDisplayValue('owner')).toBeInTheDocument()
   })
@@ -117,7 +117,7 @@ describe('Get Chess.com Games', () => {
     expect(screen.queryByRole('button', { name: 'Get Games' })).not.toBeInTheDocument()
   })
 
-  it('offers Retry when the saved username cannot be read', async () => {
+  it('offers Try again when the saved username cannot be read', async () => {
     let reads = 0
     server(() => {
       reads += 1
@@ -125,7 +125,7 @@ describe('Get Chess.com Games', () => {
     })
     panel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByRole('button', { name: 'Get Games' })).toBeInTheDocument()
   })

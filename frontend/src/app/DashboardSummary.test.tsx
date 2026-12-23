@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '../test/render'
+import { fireEvent, render, screen, waitFor, within } from '../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSummary } from './DashboardSummary'
 import { requestUrl, settle } from '../test/fetchStub'
@@ -86,6 +86,33 @@ describe('DashboardSummary', () => {
       .toHaveTextContent('Could not be loaded'))
     expect(await fact('Games analyzed')).toHaveTextContent('12')
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
+  it('reads the facts again on Try again after a failure', async () => {
+    let corpusReads = 0
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/admin/puzzle-corpus') {
+        corpusReads += 1
+        return corpusReads === 1 ? json({}, 503) : json(corpus(6_193_530))
+      }
+      return respond(url, {})
+    })))
+    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+
+    expect(await fact('Lichess puzzles imported')).toHaveTextContent('Could not be loaded')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await fact('Lichess puzzles imported')).toHaveTextContent('6,193,530')
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+
+  it('offers no Try again while everything loads', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
+    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+
+    expect(await fact('Own Puzzles')).toHaveTextContent('6')
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
   it('asks for the connection and requests nothing while disconnected', () => {

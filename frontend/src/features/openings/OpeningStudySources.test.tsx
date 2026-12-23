@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningStudy } from './OpeningStudy'
-import { StudySourcesPanel } from './OpeningStudySources'
+import { StudiesAtPosition, StudySourcesPanel } from './OpeningStudySources'
 import { START_FEN } from './openingExplorer'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 
@@ -267,6 +267,22 @@ describe('Adding many studies', () => {
     expect(await screen.findByText('First: Lichess asked Chess Tweek to slow down. Try again in 2 seconds.')).toBeInTheDocument()
     // The first try and three waits.
     expect(requests.filter((request) => request.startsWith('POST'))).toHaveLength(4)
+  })
+
+  it('searches the studies again on Try again after a failed search', async () => {
+    let searches = 0
+    stub((url) => {
+      if (!url.startsWith('/api/study/sources/at?')) return undefined
+      searches += 1
+      return searches === 1 ? response({ error: 'study_unavailable' }, 503) : response({ matches: [] })
+    })
+    renderWithRouter(<StudiesAtPosition fen={START_FEN} disabled={false} onOpenChapter={vi.fn()} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your studies could not be searched.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText(/None of your studies reaches this position/)).toBeInTheDocument()
+    expect(searches).toBe(2)
   })
 
   it('stops adding when asked', async () => {

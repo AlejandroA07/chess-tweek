@@ -90,7 +90,7 @@ export function AdminEngine({
           <h3 className={styles.subheading}>Engine status could not be loaded</h3>
           <p className={styles.muted}>Check the local backend and try again.</p>
           <button className={styles.secondaryButton} type="button" onClick={() => void engine.refetch()}>
-            Retry
+            Try again
           </button>
         </div>
       )}

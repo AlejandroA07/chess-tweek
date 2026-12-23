@@ -131,6 +131,26 @@ describe('Openings', () => {
     expect(screen.getByRole('link', { name: 'Study this variation' })).toHaveAttribute('href', '#/openings/study/line/e2e4')
   })
 
+  it('reads the note again on Try again after a failed read', async () => {
+    let noteReads = 0
+    stub((url) => {
+      if (url.startsWith('/api/explorer/line')) return response(line([]))
+      if (url.startsWith('/api/explorer/masters')) return response(statistics())
+      if (url.startsWith('/api/explorer/notes?')) {
+        noteReads += 1
+        return noteReads === 1 ? response({ error: 'notes_unavailable' }, 503) : response({ note: STARTER })
+      }
+      return undefined
+    })
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
+
+    const failure = await screen.findByText('The note could not be loaded.')
+    fireEvent.click(within(failure.parentElement!).getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('Starter note')).toBeInTheDocument()
+    expect(screen.queryByText('The note could not be loaded.')).not.toBeInTheDocument()
+  })
+
   it('asks Lichess with the default rapid, strongest-group filter and keeps My games usable when rate limited', async () => {
     const requests = stub((url) => {
       if (url.startsWith('/api/explorer/line')) return response(line([]))

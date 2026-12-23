@@ -153,6 +153,31 @@ describe('Repertoire trainer', () => {
     expect(within(summary).getByRole('button', { name: 'Train this repertoire' })).toBeInTheDocument()
   })
 
+  it('reads the summary again on Try again after a failed read', async () => {
+    let summaryReads = 0
+    stub((url) => {
+      if (url === '/api/repertoire-training/5') return response(drill())
+      if (url === '/api/repertoire-training/5/stop') return response(drill({ stage: 'finished' }))
+      if (url === '/api/repertoire-training/5/summary') {
+        summaryReads += 1
+        return summaryReads === 1 ? response({ error: 'catalog_unavailable' }, 503) : response({
+          sessionId: 5, repertoireId: 3, finished: true, answered: 4, rightFirst: 4, newPositions: 0, learned: 1, known: 9,
+          weakest: [],
+        })
+      }
+      return undefined
+    })
+    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'End the session' }))
+
+    const summary = await screen.findByRole('region', { name: 'Session summary' })
+    expect(await within(summary).findByRole('alert')).toHaveTextContent('The summary could not be loaded.')
+    fireEvent.click(within(summary).getByRole('button', { name: 'Try again' }))
+
+    expect(await within(summary).findByText(/right first time/)).toHaveTextContent('100% right first time · 4 of 4')
+    expect(within(summary).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('passes a lost session to the app', async () => {
     const onSessionFailure = vi.fn()
     stub(() => response({ error: 'not_connected' }, 401))

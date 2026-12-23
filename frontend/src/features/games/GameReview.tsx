@@ -172,7 +172,7 @@ function ReviewFailureNotice({
       <h2>{message.title}</h2>
       <p>{message.text}</p>
       {message.retry && (
-        <button className={styles.secondaryButton} type="button" onClick={onRetry}>Retry</button>
+        <button className={styles.secondaryButton} type="button" onClick={onRetry}>Try again</button>
       )}
     </section>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import styles from './DashboardSummary.module.css'
+import panelStyles from '../shared/ui/Panel.module.css'
 import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from '../features/games/gameCatalog'
 import { loadOverview } from '../features/puzzles/ownPuzzleApi'
 import { CorpusRequestError, requestCorpusStatus } from '../features/puzzles/puzzleCorpus'
@@ -30,6 +31,9 @@ type Facts = {
 }
 
 const LOADING = { kind: 'loading' } as const
+const ALL_LOADING: Facts = {
+  storedLichessRapid: LOADING, chessComRapid: LOADING, library: LOADING, games: LOADING, analyzed: LOADING, ownPuzzles: LOADING,
+}
 
 /**
  * The Dashboard's summary card: the Rapid rating of both sites in one small box, each with when
@@ -50,9 +54,15 @@ export function DashboardSummary({
 }) {
   const connected = connectionState === 'connected'
   const storedLichess = lichessRapid === 'stored'
-  const [facts, setFacts] = useState<Facts>({
-    storedLichessRapid: LOADING, chessComRapid: LOADING, library: LOADING, games: LOADING, analyzed: LOADING, ownPuzzles: LOADING,
-  })
+  const [facts, setFacts] = useState<Facts>(ALL_LOADING)
+  // Raised by Try again: every fact is read once more.
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setFacts(ALL_LOADING)
+    setAttempt((count) => count + 1)
+  }
+  const failed = Object.entries(facts).some(([key, fact]) =>
+    fact.kind === 'failed' && (key !== 'storedLichessRapid' || storedLichess))
 
   useEffect(() => {
     if (!connected) return
@@ -86,7 +96,7 @@ export function DashboardSummary({
       (total) => total)
     settle('ownPuzzles', loadOverview(controller.signal), (overview) => overview.groups.total)
     return () => controller.abort()
-  }, [connected, storedLichess, onSessionFailure])
+  }, [connected, storedLichess, onSessionFailure, attempt])
 
   return (
     <section className={styles.summary} aria-label="Summary">
@@ -112,6 +122,12 @@ export function DashboardSummary({
           <Fact label="Games analyzed" value={shown(facts.analyzed, (count) => count.toLocaleString('en-US'))} />
           <Fact label="Own Puzzles" value={shown(facts.ownPuzzles, (count) => count.toLocaleString('en-US'))} />
         </dl>
+      )}
+      {connected && failed && (
+        <div className={panelStyles.notice} role="alert">
+          <p>Some of these could not be loaded.</p>
+          <button type="button" onClick={retry}>Try again</button>
+        </div>
       )}
     </section>
   )

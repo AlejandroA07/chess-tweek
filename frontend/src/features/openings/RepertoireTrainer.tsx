@@ -250,6 +250,8 @@ function SummaryPanel({ sessionId, repertoireId, onSessionFailure }: {
 }) {
   const [summary, setSummary] = useState<TrainerSummary | null>(null)
   const [failed, setFailed] = useState(false)
+  // Raised by Try again: the summary is read once more.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -257,11 +259,18 @@ function SummaryPanel({ sessionId, repertoireId, onSessionFailure }: {
       if (otherFailure(error, onSessionFailure) !== null) setFailed(true)
     })
     return () => controller.abort()
-  }, [sessionId, onSessionFailure])
+  }, [sessionId, onSessionFailure, attempt])
+  const retry = () => {
+    setFailed(false)
+    setAttempt((count) => count + 1)
+  }
 
   return <section className={panelStyles.panel} aria-labelledby="summary-title">
     <h2 id="summary-title">Session summary</h2>
-    {failed && <p role="alert">The summary could not be loaded.</p>}
+    {failed && <div className={panelStyles.notice} role="alert">
+      <p>The summary could not be loaded.</p>
+      <button type="button" onClick={retry}>Try again</button>
+    </div>}
     {summary === null && !failed && <p role="status">Loading the summary…</p>}
     {summary !== null && <>
       <p className={own.coverageLine}>

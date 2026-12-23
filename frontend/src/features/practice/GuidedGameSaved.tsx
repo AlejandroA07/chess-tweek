@@ -20,8 +20,16 @@ export function SavedGuidedGames({
   onDelete: (id: number) => Promise<boolean>
 }) {
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
+  // The game being deleted: its buttons wait, so a second press cannot send a second delete.
+  const [deleting, setDeleting] = useState<number | null>(null)
   const remove = async (id: number) => {
-    if (await onDelete(id)) setConfirmDelete(null)
+    if (deleting !== null) return
+    setDeleting(id)
+    try {
+      if (await onDelete(id)) setConfirmDelete(null)
+    } finally {
+      setDeleting(null)
+    }
   }
   return (
     <section className={styles.panel} aria-labelledby="saved-games-title">
@@ -30,7 +38,7 @@ export function SavedGuidedGames({
       {state === 'failed' && (
         <div role="alert">
           <p>Saved games could not be loaded.</p>
-          <button className={styles.textButton} type="button" onClick={onRetry}>Retry</button>
+          <button className={styles.textButton} type="button" onClick={onRetry}>Try again</button>
         </div>
       )}
       {state === 'ready' && games !== null && games.games.length === 0 && <p>No saved games yet.</p>}
@@ -42,10 +50,12 @@ export function SavedGuidedGames({
               <span>{savedSummary(entry)}</span>
               {confirmDelete === entry.id ? (
                 <span className={styles.actions}>
-                  <button className={styles.textButton} type="button" onClick={() => void remove(entry.id)}>
-                    Delete this game
+                  <button className={styles.textButton} type="button" disabled={deleting === entry.id}
+                    onClick={() => void remove(entry.id)}>
+                    {deleting === entry.id ? 'Deleting…' : 'Delete this game'}
                   </button>
-                  <button className={styles.textButton} type="button" onClick={() => setConfirmDelete(null)}>
+                  <button className={styles.textButton} type="button" disabled={deleting === entry.id}
+                    onClick={() => setConfirmDelete(null)}>
                     Keep it
                   </button>
                 </span>

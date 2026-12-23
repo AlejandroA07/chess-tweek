@@ -118,7 +118,7 @@ function GuidedBoard({
     busy, message, setMessage, replyError, boardKey,
     play, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
   } = useGuidedPlay({ initialGame, settings: replySettings, loadSaved, onSessionFailure })
-  const { startGames, starring, toggleFavorite } = useStartGames(onSessionFailure, setMessage)
+  const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
   // Hidden until asked for (owner request, 2026-12-09): the reply settings, the Lichess list in
   // Auto, and the most played moves beside Stockfish's two best before the owner's last move. Each
   // stays as the owner left it for the rest of the visit.
@@ -303,7 +303,12 @@ function GuidedBoard({
           No games of yours to start from yet. Analyze your games under Games, or star one there as a favorite.
         </p>
       )}
-      {startGames === 'failed' && <p className={styles.reason} role="status">Your games could not be loaded.</p>}
+      {startGames === 'failed' && (
+        <div role="alert">
+          <p className={styles.reason}>Your games could not be loaded.</p>
+          <button className={styles.textButton} type="button" onClick={retryStartGames}>Try again</button>
+        </div>
+      )}
       <SavedGuidedGames state={savedState} games={savedGames} onRetry={() => void loadSaved()} onDelete={remove} />
     </div>
   )

@@ -49,7 +49,7 @@ export function ConnectionPanel({ session, action, error, onConnect, onLogout, o
         <h2>Lichess is temporarily unavailable</h2>
         <p>Your local data is safe. Check your connection and try again.</p>
         <button className={styles.secondaryButton} type="button" onClick={onRetry}>
-          Retry
+          Try again
         </button>
       </section>
     )

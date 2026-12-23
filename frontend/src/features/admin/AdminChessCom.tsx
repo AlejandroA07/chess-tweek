@@ -114,7 +114,7 @@ export function AdminChessCom({
           <h3 className={styles.subheading}>The saved username could not be loaded</h3>
           <p className={styles.muted}>Your settings were not changed. Check the local backend and try again.</p>
           <button className={styles.secondaryButton} type="button" onClick={() => void stored.refetch()}>
-            Retry
+            Try again
           </button>
         </div>
       )}

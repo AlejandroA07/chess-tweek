@@ -103,6 +103,7 @@ export function ThinkingGuideHome({ connectionState, onSessionFailure }: {
 
   return (
     <DashboardCards
+      onRetry={connectionState === 'connected' ? () => void countsQuery.refetch() : undefined}
       label="Thinking Guide cards"
       disconnectedText="Connect Lichess to play"
       cards={GUIDE_CARDS.map((card) => ({

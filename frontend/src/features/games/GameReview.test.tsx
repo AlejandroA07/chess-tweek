@@ -725,7 +725,7 @@ describe('Game review', () => {
     reviews[''] = { status: 404, body: { error: 'game_not_found' } }
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'This game is not stored' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
   it('recovers from an unavailable review with Retry', async () => {
@@ -733,7 +733,7 @@ describe('Game review', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'This review could not be loaded' })).toBeInTheDocument()
     reviews[''] = { status: 200, body: review() }
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('button', { name: 'View mistake 3… Nf6' })).toBeInTheDocument()
   })
 

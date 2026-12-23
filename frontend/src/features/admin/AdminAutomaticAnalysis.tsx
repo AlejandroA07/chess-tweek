@@ -92,7 +92,7 @@ export function AdminAutomaticAnalysis({
           <h3 className={styles.subheading}>Automatic analysis could not be checked</h3>
           <p className={styles.muted}>Check the local backend and try again.</p>
           <button className={styles.secondaryButton} type="button" onClick={() => setAttempt((value) => value + 1)}>
-            Retry
+            Try again
           </button>
         </div>
       )}

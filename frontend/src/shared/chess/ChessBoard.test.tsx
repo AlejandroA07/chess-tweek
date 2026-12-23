@@ -337,6 +337,41 @@ describe('InteractiveChessBoard', () => {
     expect(screen.getByRole('button', { name: 'e2, white king' })).toBeInTheDocument()
   })
 
+  it('holds keyboard focus while it waits, and gives it back to the square once it takes moves', () => {
+    // A board that waits for a reply disables its squares, and a disabled button loses focus: the
+    // drive of 2026-12-24 found focus back at the top of the page after a Guided Game move.
+    const board = (disabled: boolean) => (
+      <InteractiveChessBoard fen={fen} orientation="white" label="Guided Game" disabled={disabled} solution={null} onMove={vi.fn()} />
+    )
+    const { rerender } = render(board(false))
+    const group = screen.getByRole('group', { name: 'Guided Game' })
+    const king = screen.getByRole('button', { name: 'e1, white king' })
+    king.focus()
+
+    rerender(board(true))
+    expect(group).toHaveFocus()
+
+    rerender(board(false))
+    expect(screen.getByRole('button', { name: 'e1, white king' })).toHaveFocus()
+  })
+
+  it('leaves focus on the board after a click while it waits', () => {
+    const board = (disabled: boolean) => (
+      <InteractiveChessBoard fen={fen} orientation="white" label="Guided Game" disabled={disabled} solution={null} onMove={vi.fn()} />
+    )
+    const { rerender } = render(board(false))
+    const group = screen.getByRole('group', { name: 'Guided Game' })
+    const square = screen.getByRole('button', { name: 'a1, empty' })
+    fireEvent.mouseDown(square)
+    square.focus()
+    expect(group).toHaveFocus()
+
+    rerender(board(true))
+    rerender(board(false))
+    // A click keeps the arrow keys on the moves, so focus stays on the board.
+    expect(group).toHaveFocus()
+  })
+
   it('starts the Tab stop on the last move’s square', () => {
     render(
       <InteractiveChessBoard fen={fen} orientation="white" label="Training position" disabled={false} solution={null} onMove={vi.fn()} initialLastMove="e3e2" />,

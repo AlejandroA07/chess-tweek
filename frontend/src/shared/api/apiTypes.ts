@@ -33,6 +33,20 @@ export interface ApiError {
     error: string;
 }
 
+export interface BackupResponse {
+    beforeRestore: boolean;
+    bytes: number;
+    createdAt: DateAsString;
+    name: string;
+}
+
+export interface BackupsResponse {
+    backups: BackupResponse[];
+    kept: number;
+    lastRestore: LastRestoreResponse | null;
+    pendingRestore: string | null;
+}
+
 export interface BotGroupResponse {
     aiLevel: number | null;
     draws: number;
@@ -501,6 +515,13 @@ export interface JudgementResponse {
 export interface LadderResponse {
     packages: PatternLadderPackageResponse[];
     pattern: PatternResponse;
+}
+
+export interface LastRestoreResponse {
+    at: DateAsString;
+    backup: string;
+    failure: RestoreFailure | null;
+    safetyBackup: string | null;
 }
 
 export interface LeftMoveResponse {
@@ -1467,6 +1488,8 @@ export type RatingPackage = "up-to-1000" | "1000-1400" | "1400-1800" | "1800-220
 export type RepertoireColor = "white" | "black";
 
 export type ReplySource = "masters" | "stockfish";
+
+export type RestoreFailure = "backup_missing" | "backup_damaged" | "backup_newer" | "safety_backup_failed" | "replace_failed";
 
 export type RetrievalMode = "new";
 

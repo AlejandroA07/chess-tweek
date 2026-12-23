@@ -110,6 +110,40 @@ class DatabaseFoundationTest {
                 .containsExactlyInAnyOrderElementsOf(unsafePermissions);
     }
 
+    @Test
+    void aRestoreRequestedWhileRunningIsAppliedAtTheNextStart(@TempDir Path temporaryDirectory) throws Exception {
+        var databasePath = BackupFixture.database(temporaryDirectory);
+        String forkCount = "SELECT puzzle_count FROM training_puzzle_category "
+                + "WHERE kind = 'theme' AND classification_key = 'fork'";
+        int forksBefore;
+        try (var running = start(databasePath)) {
+            var backups = running.getBean(DatabaseBackups.class);
+            var jdbc = running.getBean(JdbcTemplate.class);
+            String backup = backups.create().name();
+            forksBefore = jdbc.queryForObject(forkCount, Integer.class);
+            jdbc.update("UPDATE accounts_profile SET display_name = 'Renamed'");
+            assertThat(backups.requestRestore(backup)).isTrue();
+            assertThat(running.getBean(RestoreAtStart.class).restored()).isFalse();
+        }
+
+        try (var restarted = start(databasePath)) {
+            var jdbc = restarted.getBean(JdbcTemplate.class);
+            assertThat(restarted.getBean(RestoreAtStart.class).restored()).isTrue();
+            assertThat(jdbc.queryForObject("SELECT display_name FROM accounts_profile", String.class))
+                    .isEqualTo("Owner");
+            // Only the Puzzles the owner's history uses, and the built-in ones, came back; the
+            // category counts were rebuilt from them, and the corpus can be downloaded again.
+            String puzzle = "SELECT COUNT(*) FROM training_puzzle WHERE id = ?";
+            assertThat(jdbc.queryForObject(puzzle, Integer.class, BackupFixture.ATTEMPTED)).isOne();
+            assertThat(jdbc.queryForObject(puzzle, Integer.class, BackupFixture.BUILT_IN)).isOne();
+            assertThat(jdbc.queryForObject(puzzle, Integer.class, BackupFixture.CORPUS_ONLY)).isZero();
+            assertThat(jdbc.queryForObject(forkCount, Integer.class)).isEqualTo(forksBefore - 1);
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM training_puzzle_corpus_import", Integer.class)).isZero();
+            assertThat(restarted.getBean(DatabaseBackups.class).lastRestore().orElseThrow().restored()).isTrue();
+        }
+    }
+
     private void startAndStop(Path databasePath) {
         // Closing the context simulates the application being stopped normally.
         start(databasePath).close();

@@ -46,4 +46,10 @@ public interface PuzzleLibraryStore {
     PuzzleLibrary.CatalogSummary summary();
 
     Map<String, String> themeNames();
+
+    /**
+     * Recounts the categories and rebuilds every index derived from the library, as an import does;
+     * used after a restore, whose backup holds none of them (docs/specs/backup-restore.md).
+     */
+    void refreshIndexes();
 }

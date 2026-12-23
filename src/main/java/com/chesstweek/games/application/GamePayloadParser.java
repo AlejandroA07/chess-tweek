@@ -41,9 +41,10 @@ final class GamePayloadParser {
         objectMapper = JsonMapper.builder().build();
     }
 
-    CatalogGame parse(String accountId, ExportedGame exportedGame) {
+    /** The game as the owner played it; the owner is the player with the Lichess ID {@code ownerLichessId}. */
+    CatalogGame parse(String ownerLichessId, ExportedGame exportedGame) {
         try {
-            return parseValidated(accountId, exportedGame);
+            return parseValidated(ownerLichessId, exportedGame);
         } catch (GamePayloadException exception) {
             throw exception;
         } catch (RuntimeException exception) {

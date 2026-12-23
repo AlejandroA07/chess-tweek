@@ -83,6 +83,8 @@ class ProfileAuthorizerTest {
         var connected = authorizer.authorizeConnected("sealed");
         assertThat(connected.type()).isEqualTo(Type.CONNECTED);
         assertThat(connected.accountId()).isEqualTo("main-account");
+        // Lichess still names the owner by the connected account, so its ID is kept for that.
+        assertThat(connected.lichessAccountId()).isEqualTo("alestream");
         assertThat(connected.<String>useAccessToken(token -> token)).isEqualTo("token");
         assertThat(store.lichess).isEqualTo("alestream");
 

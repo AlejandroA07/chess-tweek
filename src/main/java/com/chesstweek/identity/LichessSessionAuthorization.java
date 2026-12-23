@@ -20,6 +20,7 @@ public final class LichessSessionAuthorization {
 
     private final Type type;
     private final String accountId;
+    private final String lichessAccountId;
     private final String username;
     private final String accessToken;
     private final boolean clearCookie;
@@ -28,12 +29,14 @@ public final class LichessSessionAuthorization {
     private LichessSessionAuthorization(
             Type type,
             String accountId,
+            String lichessAccountId,
             String username,
             String accessToken,
             boolean clearCookie,
             Long retryAfterSeconds) {
         this.type = type;
         this.accountId = accountId;
+        this.lichessAccountId = lichessAccountId;
         this.username = username;
         this.accessToken = accessToken;
         this.clearCookie = clearCookie;
@@ -45,6 +48,7 @@ public final class LichessSessionAuthorization {
         return new LichessSessionAuthorization(
                 Type.CONNECTED,
                 Objects.requireNonNull(accountId),
+                accountId,
                 Objects.requireNonNull(username),
                 Objects.requireNonNull(accessToken),
                 false,
@@ -52,7 +56,7 @@ public final class LichessSessionAuthorization {
     }
 
     public static LichessSessionAuthorization local(String accountId) {
-        return new LichessSessionAuthorization(Type.LOCAL, Objects.requireNonNull(accountId), null, null, false, null);
+        return new LichessSessionAuthorization(Type.LOCAL, Objects.requireNonNull(accountId), null, null, null, false, null);
     }
 
     /** Whether the account is known, with or without Lichess. */
@@ -60,27 +64,31 @@ public final class LichessSessionAuthorization {
         return type == Type.CONNECTED || type == Type.LOCAL;
     }
 
-    /** The same Lichess connection, for the local profile's {@code accountId}. */
+    /**
+     * The same Lichess connection, for the local profile's {@code accountId}. The Lichess account's
+     * own ID is kept: the profile's ID need not be the same (owner decision 14).
+     */
     public LichessSessionAuthorization forAccount(String accountId) {
         if (type != Type.CONNECTED) {
             throw new IllegalStateException("Lichess session is not connected");
         }
-        return connected(accountId, username, accessToken);
+        return new LichessSessionAuthorization(
+                Type.CONNECTED, Objects.requireNonNull(accountId), lichessAccountId, username, accessToken, false, null);
     }
 
     public static LichessSessionAuthorization disconnected(boolean clearCookie) {
         return new LichessSessionAuthorization(
-                Type.DISCONNECTED, null, null, null, clearCookie, null);
+                Type.DISCONNECTED, null, null, null, null, clearCookie, null);
     }
 
     public static LichessSessionAuthorization rateLimited(Long retryAfterSeconds) {
         return new LichessSessionAuthorization(
-                Type.RATE_LIMITED, null, null, null, false, retryAfterSeconds);
+                Type.RATE_LIMITED, null, null, null, null, false, retryAfterSeconds);
     }
 
     public static LichessSessionAuthorization unavailable() {
         return new LichessSessionAuthorization(
-                Type.UPSTREAM_UNAVAILABLE, null, null, null, false, null);
+                Type.UPSTREAM_UNAVAILABLE, null, null, null, null, false, null);
     }
 
     public Type type() {
@@ -89,6 +97,14 @@ public final class LichessSessionAuthorization {
 
     public String accountId() {
         return accountId;
+    }
+
+    /**
+     * The connected Lichess account's own ID, as Lichess names its players. It differs from
+     * {@link #accountId()} when the data is the local profile's under another ID.
+     */
+    public String lichessAccountId() {
+        return lichessAccountId;
     }
 
     public String username() {

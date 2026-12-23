@@ -39,7 +39,7 @@ class LichessGameRetrievalControllerTest {
                 LichessSessionAuthorization.connected(
                         "owner-id", "ChessOwner", "liu_private_token_123");
         var requestSeen = new AtomicReference<RecordedRetrieval>();
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) -> {
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
             requestSeen.set(new RecordedRetrieval(
                     accessToken, accountId, username, count, before));
             return GameRetrievalResult.success(new GameCatalogWriteResult(1, 1, 0), 0);
@@ -74,11 +74,28 @@ class LichessGameRetrievalControllerTest {
     }
 
     @Test
+    void storesUnderTheProfileAndNamesTheOwnerByTheConnectedLichessAccount() throws Exception {
+        // The profile's data is under its own ID; Lichess names the owner by the connected account.
+        LichessSessionAuthorizer authorizer = sealedSession ->
+                LichessSessionAuthorization.connected("alestream", "Alestream", "liu_private_token_123")
+                        .forAccount("main-account");
+        var ids = new AtomicReference<String>();
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
+            ids.set(accountId + " " + lichessAccountId + " " + username);
+            return GameRetrievalResult.success(new GameCatalogWriteResult(1, 0, 0), 0);
+        };
+
+        mockMvc(authorizer, retrieval).perform(validRequest()).andExpect(status().isOk());
+
+        assertThat(ids.get()).isEqualTo("main-account alestream Alestream");
+    }
+
+    @Test
     void deniesRetrievalWithoutAConnectedOwnerSession() throws Exception {
         var retrievalCalls = new AtomicInteger();
         LichessSessionAuthorizer authorizer = sealedSession ->
                 LichessSessionAuthorization.disconnected(false);
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) -> {
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
             retrievalCalls.incrementAndGet();
             throw new AssertionError("Logged-out requests must not reach Lichess");
         };
@@ -99,7 +116,7 @@ class LichessGameRetrievalControllerTest {
             authorizationCalls.incrementAndGet();
             throw new AssertionError("Foreign origins must not open the session");
         };
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) -> {
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
             throw new AssertionError("Foreign origins must not reach Lichess");
         };
         MockMvc mockMvc = mockMvc(authorizer, retrieval);
@@ -122,7 +139,7 @@ class LichessGameRetrievalControllerTest {
             authorizationCalls.incrementAndGet();
             throw new AssertionError("Invalid input must not open the session");
         };
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) -> {
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
             throw new AssertionError("Invalid input must not reach Lichess");
         };
         MockMvc mockMvc = mockMvc(authorizer, retrieval);
@@ -149,7 +166,7 @@ class LichessGameRetrievalControllerTest {
         LichessSessionAuthorizer authorizer = sealedSession ->
                 LichessSessionAuthorization.connected(
                         "owner-id", "ChessOwner", "liu_private_token_123");
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) ->
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) ->
                 GameRetrievalResult.failed(GameRetrievalResult.Status.UNAUTHORIZED, null);
         MockMvc mockMvc = mockMvc(authorizer, retrieval);
 
@@ -165,7 +182,7 @@ class LichessGameRetrievalControllerTest {
         LichessSessionAuthorizer authorizer = sealedSession ->
                 LichessSessionAuthorization.connected(
                         "owner-id", "ChessOwner", "liu_private_token_123");
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) ->
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) ->
                 GameRetrievalResult.failed(GameRetrievalResult.Status.RATE_LIMITED, 73L);
         MockMvc mockMvc = mockMvc(authorizer, retrieval);
 
@@ -195,7 +212,7 @@ class LichessGameRetrievalControllerTest {
                         GameRetrievalResult.Status.STORAGE_UNAVAILABLE,
                         503,
                         "catalog_unavailable"))) {
-            GameRetrieval retrieval = (accessToken, accountId, username, count, before) ->
+            GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) ->
                     GameRetrievalResult.failed(failure.status(), null);
 
             mockMvc(authorizer, retrieval)
@@ -225,7 +242,7 @@ class LichessGameRetrievalControllerTest {
             return LichessSessionAuthorization.connected(
                     "owner-id", "ChessOwner", "liu_private_token_123");
         };
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) ->
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) ->
                 GameRetrievalResult.success(new GameCatalogWriteResult(1, 0, 0), 0);
         var facade = new LichessGameRetrievalFacade(
                 authorizer, retrieval, Clock.systemUTC());
@@ -257,7 +274,7 @@ class LichessGameRetrievalControllerTest {
                     "owner-id", "ChessOwner", "liu_private_token_123");
         };
         var retrievalCalls = new AtomicInteger();
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) -> {
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
             retrievalCalls.incrementAndGet();
             return GameRetrievalResult.failed(GameRetrievalResult.Status.RATE_LIMITED, 73L);
         };
@@ -282,7 +299,7 @@ class LichessGameRetrievalControllerTest {
             return LichessSessionAuthorization.rateLimited(73L);
         };
         var retrievalCalls = new AtomicInteger();
-        GameRetrieval retrieval = (accessToken, accountId, username, count, before) -> {
+        GameRetrieval retrieval = (accessToken, accountId, lichessAccountId, username, count, before) -> {
             retrievalCalls.incrementAndGet();
             throw new AssertionError("A rate-limited account check must not export games");
         };

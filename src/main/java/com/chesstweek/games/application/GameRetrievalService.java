@@ -46,6 +46,7 @@ public final class GameRetrievalService implements GameRetrieval {
     public GameRetrievalResult retrieve(
             String accessToken,
             String accountId,
+            String lichessAccountId,
             String username,
             int count,
             Instant before) {
@@ -58,7 +59,7 @@ public final class GameRetrievalService implements GameRetrieval {
             int rejected = batch.rejected();
             for (ExportedGame exportedGame : batch.games()) {
                 try {
-                    accepted.add(parser.parse(accountId, exportedGame));
+                    accepted.add(parser.parse(lichessAccountId, exportedGame));
                 } catch (GamePayloadParser.GamePayloadException exception) {
                     rejected += 1;
                 }

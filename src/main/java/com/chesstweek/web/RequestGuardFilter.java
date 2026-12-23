@@ -33,6 +33,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       cookie is not sent, and the callback is guarded by its OAuth state instead.</li>
  *   <li>Every API change must come from the app's own origin.</li>
  * </ol>
+ * Every response, refused ones included, carries the browser security headers of Part 2.2.
  * Controllers keep their own session, origin, and input checks.
  */
 @Component
@@ -45,6 +46,22 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
     /** The longest lifetime browsers accept for a cookie. */
     private static final Duration COOKIE_AGE = Duration.ofDays(400);
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
+    /**
+     * Only the app's own files run, load, or are fetched; nothing may frame the app. The fonts
+     * carry a few inline {@code data:} files. The Lichess form posts to the app, which redirects
+     * to Lichess to sign in, so Lichess is an allowed form target.
+     */
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self' https://lichess.org",
+            "frame-ancestors 'none'");
 
     private final InstallKey installKey;
 
@@ -56,6 +73,7 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        addSecurityHeaders(response);
         if (!LoopbackRequestPolicy.isLocalHost(request)) {
             refuse(response);
             return;
@@ -76,6 +94,15 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
             response.addHeader(HttpHeaders.SET_COOKIE, installCookie().toString());
         }
         chain.doFilter(request, response);
+    }
+
+    private static void addSecurityHeaders(HttpServletResponse response) {
+        response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        // Not "no-referrer": with it, browsers send "Origin: null" on the app's own form posts
+        // (the Lichess connect form), and the same-origin guard would refuse them.
+        response.setHeader("Referrer-Policy", "same-origin");
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     }
 
     private ResponseCookie installCookie() {

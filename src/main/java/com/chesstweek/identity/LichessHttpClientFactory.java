@@ -6,7 +6,12 @@ import java.time.Duration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import com.chesstweek.shared.http.ResponseSizeLimit;
+
 final class LichessHttpClientFactory {
+
+    /** Lichess account and token answers are a few kilobytes; anything far larger is refused. */
+    static final long MAX_RESPONSE_BYTES = 256 * 1024;
 
     private LichessHttpClientFactory() {}
 
@@ -17,6 +22,9 @@ final class LichessHttpClientFactory {
                 .build();
         var requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(Duration.ofSeconds(10));
-        return RestClient.builder().requestFactory(requestFactory).build();
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .requestInterceptor(new ResponseSizeLimit(MAX_RESPONSE_BYTES))
+                .build();
     }
 }

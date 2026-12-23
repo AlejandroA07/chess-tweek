@@ -150,6 +150,36 @@ class PuzzleLibraryPersistenceTest {
         }
     }
 
+    @Test
+    void readsACorpusPuzzleThatARestoredBackupKeptWithoutItsImport(@TempDir Path directory) {
+        // A backup keeps the corpus Puzzles the owner's history uses, without their import or
+        // snapshot (docs/specs/backup-restore.md). Random served one after a restore and failed
+        // on its missing snapshot date: the drive of 2026-12-24 found it.
+        try (var application = start(directory.resolve("runtime/chess-tweek.db"))) {
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            jdbc.update("""
+                    INSERT INTO training_puzzle (
+                        id, provider, external_id, source_fen, source_moves_uci, setup_move_uci,
+                        position_fen, solution_uci, game_url, license, created_at_ms
+                    ) VALUES (900001, 'lichess-puzzle-database', 'kept1', ?, ?, 'g3f3',
+                        '5rk1/5pb1/B1p4p/2p5/8/5qPP/PQ4P1/R5K1 w - - 0 27', 'b2g7 g8g7 g2f3',
+                        'https://lichess.org/abcdefgh', 'CC0-1.0', 0)
+                    """, FEN, MOVES);
+            jdbc.update("""
+                    INSERT INTO training_puzzle_current (
+                        puzzle_id, corpus_import_id, rating, rating_deviation, popularity,
+                        play_count, source_themes, source_opening_tags
+                    ) VALUES (900001, NULL, 1500, 80, 90, 100, 'fork', '')
+                    """);
+
+            PuzzleLibrary.Puzzle kept = application.getBean(PuzzleLibrary.class).puzzle(900001).orElseThrow();
+
+            assertThat(kept.externalId()).isEqualTo("kept1");
+            assertThat(kept.snapshotDate()).isNull();
+            assertThat(kept.solutionMoves()).containsExactly("b2g7", "g8g7", "g2f3");
+        }
+    }
+
     private static ConfigurableApplicationContext start(Path database) {
         return new SpringApplicationBuilder(ChessTweekApplication.class)
                 .web(WebApplicationType.NONE)

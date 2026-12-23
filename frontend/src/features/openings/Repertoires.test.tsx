@@ -124,6 +124,19 @@ describe('Repertoires', () => {
     expect(requests).toContain('POST /api/repertoires {"name":"Scandinavian","color":"black","startMoves":["e2e4"]}')
   })
 
+  it('offers Try again when the repertoires could not be loaded, and reads them again', async () => {
+    let failing = true
+    stub((url) => url === '/api/repertoires'
+      ? failing ? response({ error: 'internal_error' }, 500) : response({ repertoires: [], limit: 50 })
+      : undefined)
+    renderWithRouter(<Repertoires route={{ kind: 'list', start: [] }} onSessionFailure={vi.fn()} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The repertoires could not be loaded.')
+    failing = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('No repertoires yet. Make one below.')).toBeInTheDocument()
+    expect(screen.queryByText('The repertoires could not be loaded.')).not.toBeInTheDocument()
+  })
+
   it('names a taken name and keeps the form', async () => {
     stub((url, init) => {
       if (url === '/api/repertoires' && init?.method === 'POST') return response({ error: 'repertoire_name_taken' }, 409)

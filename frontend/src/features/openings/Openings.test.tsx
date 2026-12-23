@@ -70,6 +70,19 @@ describe('Openings', () => {
     expect(parseExplorerRoute('#/openings/explore/from/%E0%A4%A')).toBeNull()
   })
 
+  it('offers Try again when the notes could not be loaded, and reads them again', async () => {
+    let failing = true
+    stub((url) => url === '/api/explorer/notes/index'
+      ? failing ? response({ error: 'internal_error' }, 500) : response({ entries: [] })
+      : undefined)
+    renderWithRouter(<OpeningNotes onSessionFailure={vi.fn()} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The notes could not be loaded.')
+    failing = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(/No notes yet/)).toBeInTheDocument()
+    expect(screen.queryByText('The notes could not be loaded.')).not.toBeInTheDocument()
+  })
+
   it('lists starter and owner notes on My Openings and links to their positions', async () => {
     stub((url) => url === '/api/explorer/notes/index' ? response({ entries: [
       { source: 'starter', opening: 'London System', title: 'The London setup', moves: ['d4', 'd5', 'Bf4'],

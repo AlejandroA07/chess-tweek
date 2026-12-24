@@ -242,5 +242,19 @@ describe('Repertoires', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Check coverage' }))
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+    // The check says what it needs instead of going quiet (drive of 2026-12-24).
+    expect(await screen.findByText(/Checking coverage needs Lichess\. Connect it in/)).toBeInTheDocument()
+  })
+
+  it('says Lichess is needed where its games would be, and the repertoire still shows', async () => {
+    const state = { detail: repertoire() as unknown }
+    const onSessionFailure = vi.fn()
+    stub(builderHandler(state, (url) => url.startsWith('/api/explorer/lichess') ? response({ error: 'not_connected' }, 401) : undefined))
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={onSessionFailure} />)
+
+    expect(await screen.findByText('Opponent to move: no replies prepared yet.')).toBeInTheDocument()
+    expect(await screen.findByText(/Needs Lichess\. Connect it in/)).toBeInTheDocument()
+    expect(screen.queryByText('Loading Lichess games…')).not.toBeInTheDocument()
+    expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
 })

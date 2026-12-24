@@ -91,6 +91,11 @@ function drawSentence(ending: GuidedGame['ending']) {
   }
 }
 
+/** "1 mistake", "2 mistakes". */
+function count(value: number, singular: string, pluralForm = `${singular}s`) {
+  return `${value} ${value === 1 ? singular : pluralForm}`
+}
+
 export function savedSummary(entry: SavedGame) {
   const moves = entry.plies === 1 ? '1 move' : `${entry.plies} moves`
   const status = entry.phase === 'finished'
@@ -99,7 +104,7 @@ export function savedSummary(entry: SavedGame) {
   const errors = entry.inaccuracies + entry.mistakes + entry.blunders
   const marks = errors === 0
     ? 'no errors among kept moves'
-    : `${entry.inaccuracies} inaccuracies, ${entry.mistakes} mistakes, ${entry.blunders} blunders`
+    : [count(entry.inaccuracies, 'inaccuracy', 'inaccuracies'), count(entry.mistakes, 'mistake'), count(entry.blunders, 'blunder')].join(', ')
   const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
   return `${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}; ${moves}, ${status}; ${marks}${retries}`
 }
@@ -128,7 +133,9 @@ export function replyNote(move: GameMove, game: GuidedGame) {
   if (move.reply !== null) {
     const games = move.reply.games === 1 ? '1 game' : `${move.reply.games.toLocaleString('en-US')} games`
     const rank = move.reply.rank === 1 ? 'most played' : `${ordinal(move.reply.rank)} most played`
-    return `${rank} of ${move.reply.listed}, ${games}`
+    // The reply count and the game count read as two numbers, not one ("of 12, 240,528,673").
+    const listed = move.reply.listed === 1 ? '1 reply' : `${move.reply.listed} replies`
+    return `${rank} of ${listed} · ${games}`
   }
   return game.opponent.kind === 'common_replies' ? `Stockfish: no games at ${COMMON_REPLY_RANGE}` : ''
 }

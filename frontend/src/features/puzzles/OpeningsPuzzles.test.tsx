@@ -231,7 +231,9 @@ describe('Openings Puzzles', () => {
 
     expect(await screen.findByRole('heading', { name: 'Black to move' })).toBeInTheDocument()
     expect(screen.getByText('Caro-Kann Defense · Opening puzzles')).toBeInTheDocument()
-    expect(screen.getByText('Puzzle 1 of 125 · 0% done')).toBeInTheDocument()
+    // The place only: the percentage is shown live once the puzzle is done (drive of 2026-12-24).
+    expect(screen.getByText('Puzzle 1 of 125')).toBeInTheDocument()
+    expect(screen.queryByText(/of 125 · /)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Back to the variation' }))
       .toHaveAttribute('href', `#/training/openings-puzzles/${ADVANCE}`)
 

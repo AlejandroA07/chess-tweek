@@ -165,6 +165,13 @@ export function useGuidedPlay({
     try {
       update(await requestReply(current, opponent, ratingValue))
     } catch (failure) {
+      // Auto asks Lichess for the most played replies; the profile plays on without it (decision 14),
+      // so the panel says so and Manual still works.
+      if (failure instanceof GameRequestError && failure.code === 'not_connected') {
+        onSessionFailure('not_connected')
+        setReplyError('Auto replies need Lichess. Connect it in Settings, or choose Manual and pick the reply.')
+        return
+      }
       await fail(failure, 'Your opponent could not move.', setReplyError, current)
     } finally {
       setBusy(null)

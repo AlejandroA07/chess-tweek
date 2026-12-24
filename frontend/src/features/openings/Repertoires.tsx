@@ -10,6 +10,7 @@ import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
+import { NeedsPiece } from '../../shared/ui/NeedsPiece'
 import own from './Repertoires.module.css'
 import {
   explorerHref,
@@ -81,6 +82,20 @@ function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure
     return null
   }
   return code
+}
+
+/**
+ * As {@link otherFailure}, but a missing Lichess connection is also shown where the Lichess games
+ * would be: the profile works without Lichess, so the repertoire goes on (decision 14).
+ */
+function statsFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): Failure | null {
+  const lichessMissing = error instanceof ExplorerRequestError ? error.failure.kind === 'not_connected'
+    : error instanceof RepertoireRequestError && error.code === 'not_connected'
+  if (lichessMissing) {
+    onSessionFailure('not_connected')
+    return 'not_connected'
+  }
+  return otherFailure(error, onSessionFailure)
 }
 
 function failureText(code: Failure): string {
@@ -269,7 +284,7 @@ function useBuilderData(id: number, moves: string[], onSessionFailure: Props['on
     queryKey: ['repertoire', 'lichess', fen],
     queryFn: fen === null ? skipToken : ({ signal }) => fetchLichess(fen, [...COVERAGE_SPEEDS], [...COVERAGE_RATINGS], signal),
   })
-  const statsCode = useReadFailure(statsQuery, otherFailure, onSessionFailure, ignoreFailure)
+  const statsCode = useReadFailure(statsQuery, statsFailure, onSessionFailure, ignoreFailure)
   const statsView = failureView(statsQuery, statsCode)
   const statsError = statsQuery.error
   const stats: StatsState = statsView.kind === 'failed'
@@ -340,7 +355,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
     try {
       setCoverage({ kind: 'ready', coverage: await loadCoverage(id), changed: false })
     } catch (error: unknown) {
-      const code = otherFailure(error, onSessionFailure)
+      const code = statsFailure(error, onSessionFailure)
       setCoverage(code === null ? { kind: 'idle' } : { kind: 'failed', code })
     }
   }
@@ -482,6 +497,7 @@ function ExplorerMoves({ state, target, inRepertoire, ownerToMove, prepared, nod
   onRetry: () => void
 }) {
   if (state.kind === 'loading') return <p role="status">Loading Lichess games…</p>
+  if (state.kind === 'failed' && state.code === 'not_connected') return <NeedsPiece piece="lichess" />
   if (state.kind === 'failed') {
     return <div className={panelStyles.notice} role="alert">
       <p>{state.code === 'rate_limited'
@@ -567,7 +583,9 @@ function CoveragePanel({ state, target, gapIndex, disabled, onCheck, onGoToGap }
       </>}
     </div>
     {state.kind === 'checking' && <p role="status">Checking each position with Lichess. The first check can take up to half a minute; positions already checked come from the saved answers.</p>}
-    {state.kind === 'failed' && <p role="alert">{failureText(state.code)}</p>}
+    {state.kind === 'failed' && (state.code === 'not_connected'
+      ? <NeedsPiece piece="lichess" feature="Checking coverage" />
+      : <p role="alert">{failureText(state.code)}</p>)}
     {coverage !== null && <div role="status">
       <p className={own.coverageLine}>
         {coverage.stop === 'complete'

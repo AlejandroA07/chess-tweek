@@ -59,6 +59,8 @@ export function ReviewWorkspace({
     [selected],
   )
   const findings = (selected?.moves ?? []).filter((move) => move.label !== 'none')
+  // Opponent Moves judges the other side's moves, so the captions name the opponent.
+  const ownMoves = selected?.side === 'my_moves'
   const focused = focusedPly === null ? null : judgedByPly.get(focusedPly) ?? null
   const lineFinding = lineView === null ? null : judgedByPly.get(lineView.ply) ?? null
   const line = lineView !== null && lineFinding !== null ? resolveLine(lineView, lineFinding, plies) : null
@@ -83,7 +85,7 @@ export function ReviewWorkspace({
     arrow = mark.arrow
     positionText = mark.caption
   } else if (showingFinding && focused) {
-    positionText = `Position after your ${SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>].toLowerCase()} ${moveLabel(focused.ply, focused.san)}. Best was ${moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}.`
+    positionText = `Position after ${ownMoves ? 'your' : 'your opponent’s'} ${SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>].toLowerCase()} ${moveLabel(focused.ply, focused.san)}. Best was ${moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}.`
   }
 
   const goTo = (next: number) => {
@@ -181,7 +183,7 @@ export function ReviewWorkspace({
             {showingFinding && focused && (
               <div className={styles.findingCaption}>
                 <p>
-                  You played <span className={styles.notation}>{moveLabel(focused.ply, focused.san)}</span>
+                  {ownMoves ? 'You' : 'Your opponent'} played <span className={styles.notation}>{moveLabel(focused.ply, focused.san)}</span>
                   {' · '}{SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>]}
                   {' · '}{(focused.loss / 20).toFixed(1)} pts lost
                 </p>
@@ -191,13 +193,13 @@ export function ReviewWorkspace({
                   </button>
                   {focused.after[0] && focused.after[0].pvSan.length > 0 && (
                     <button type="button" className={styles.secondaryButton} onClick={() => openLine(focused, 'reply', 1)}>
-                      Show Their Best Reply
+                      {ownMoves ? 'Show Their Best Reply' : 'Show Your Best Reply'}
                     </button>
                   )}
                 </div>
                 <CoachPanel
                   key={focused.ply}
-                  card={coachCard(focused, plies, selected?.side === 'my_moves')}
+                  card={coachCard(focused, plies, ownMoves)}
                 />
               </div>
             )}

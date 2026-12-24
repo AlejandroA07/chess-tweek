@@ -105,7 +105,7 @@ describe('GuidedGame', () => {
     expect(within(recent).getAllByRole('listitem')).toHaveLength(2)
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
-    expect(screen.getByText('White against Stockfish 1700; 12 moves, in progress; 1 inaccuracies, 0 mistakes, 0 blunders; 1 retry'))
+    expect(screen.getByText('White against Stockfish 1700; 12 moves, in progress; 1 inaccuracy, 0 mistakes, 0 blunders; 1 retry'))
       .toBeInTheDocument()
     expect(window.localStorage.length).toBe(0)
   })
@@ -140,7 +140,7 @@ describe('GuidedGame', () => {
     expect(screen.queryByRole('region', { name: 'Coach' })).not.toBeInTheDocument()
     expect(screen.queryByText('Why?')).not.toBeInTheDocument()
     // In Auto, no Lichess list is shown or read until asked for.
-    expect(await screen.findByText('2nd most played of 3, 2,000 games')).toBeInTheDocument()
+    expect(await screen.findByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('GET /api/explorer/lichess'))).toEqual([])
     // On request: the list the reply came from, with the reply marked; the record says how it was chosen.
@@ -149,7 +149,7 @@ describe('GuidedGame', () => {
     expect(within(replies).getAllByRole('row').map((row) => row.textContent)).toEqual([
       'RankMoveGamesShare', '1e5 played2,00063%', '2c590028%', '3e63009%',
     ])
-    expect(screen.getByText('2nd most played of 3, 2,000 games')).toBeInTheDocument()
+    expect(screen.getByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
     // Lichess is asked about the exact positions the server sent, castling rights included: a
     // position rebuilt without them is a different one to Lichess, with no games.
     const lookup = (fen: string) => `GET /api/explorer/lichess?${new URLSearchParams({ fen, speeds: 'rapid', ratings: '1400,1600,1800' })}`
@@ -209,6 +209,23 @@ describe('GuidedGame', () => {
     expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1500,"opponent":${COMMON_1}}`)
     expect(await screen.findByText('Your move: play it on the board.')).toBeInTheDocument()
     expect(screen.getByLabelText(/^Guided Game: you play black/)).toBeInTheDocument()
+  })
+
+  it('says Auto replies need Lichess without a connection, and keeps Manual open', async () => {
+    // Before, the board waited on "Your opponent is to move." with no word (drive of 2026-12-24).
+    stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
+      if (url === `${GAMES}/1/replies/1`) return json({ error: 'not_connected' }, 401)
+      return undefined
+    })
+    renderGame()
+    await ready()
+
+    play('e2', 'white pawn', 'e4')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Auto replies need Lichess. Connect it in Settings, or choose Manual and pick the reply.')
+    expect(screen.getByRole('button', { name: 'Manual' })).toBeEnabled()
   })
 
   it('flipping the board during a game switches sides', async () => {
@@ -316,7 +333,7 @@ describe('GuidedGame', () => {
     expect(await screen.findByText(/Lichess asked for a short pause/)).toBeInTheDocument()
     paused = false
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
-    expect(await screen.findByText('2nd most played of 5, 1,200 games')).toBeInTheDocument()
+    expect(await screen.findByText('2nd most played of 5 replies · 1,200 games')).toBeInTheDocument()
   })
 
   it('takes back a move, from its review or the record, and hides that review until the next move', async () => {
@@ -450,6 +467,32 @@ describe('GuidedGame', () => {
       await new Promise((resolve) => setTimeout(resolve, 200))
     })
     expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
+  })
+
+  it('lists a game under Saved games as soon as it is saved', async () => {
+    let isSaved = false
+    stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterE5({ phase: 'owner_to_move', ply: 2 }))
+      if (url === `${GAMES}/1/save`) {
+        isSaved = true
+        return json(afterE5({ saved: true, title: 'Morning game' }))
+      }
+      if (method === 'GET' && url === GAMES) {
+        const list = isSaved ? [{ ...saved(), id: 1, title: 'Morning game' }] : []
+        return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: list })
+      }
+      return undefined
+    })
+    renderGame()
+    await ready()
+    expect(await screen.findByText('No saved games yet.')).toBeInTheDocument()
+    play('e2', 'white pawn', 'e4')
+    fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
+    const list = screen.getByRole('region', { name: 'Saved games' })
+    expect(await within(list).findByText('Morning game')).toBeInTheDocument()
+    expect(within(list).queryByText('No saved games yet.')).not.toBeInTheDocument()
   })
 
   it('stops a game and states the result', async () => {

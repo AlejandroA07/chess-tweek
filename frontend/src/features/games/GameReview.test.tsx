@@ -498,6 +498,21 @@ describe('Game review', () => {
     expect(screen.getByText('White at the bottom')).toBeInTheDocument()
   })
 
+  it('names the opponent in the captions of an Opponent Moves finding', async () => {
+    // The drive of 2026-12-24 found "your blunder" and "You played" on the opponent's own moves.
+    reviews[''] = { status: 200, body: review({ opponent: true }) }
+    const opponentReview: Review = review({ opponent: true })
+    if (opponentReview.selected) opponentReview.selected = { ...opponentReview.selected, side: 'opponent_moves', versionId: 13 }
+    reviews['?side=opponent_moves'] = { status: 200, body: opponentReview }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Opponent Moves' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'View mistake 3… Nf6' }))
+
+    expect(screen.getByRole('img', { name: /Position after your opponent’s blunder 3… Nf6\. Best was 3… Qe7\./ })).toBeInTheDocument()
+    expect(screen.getByText(/Your opponent played/)).toHaveTextContent('Your opponent played 3… Nf6 · Blunder · 45.0 pts lost')
+    expect(screen.queryByText(/^You played/)).not.toBeInTheDocument()
+  })
+
   it('offers every analysis when the game has not been analyzed', async () => {
     reviews[''] = { status: 200, body: review({ my: false }) }
     render(<App />)

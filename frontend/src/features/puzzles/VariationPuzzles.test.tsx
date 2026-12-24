@@ -89,7 +89,7 @@ describe('Puzzles of this variation', () => {
 
     expect(await screen.findByText('The puzzles could not be loaded.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/The Puzzle Library has no puzzles tagged with Caro-Kann Defense\./)).toBeInTheDocument()
+    expect(await screen.findByText(/The Puzzle Library has no puzzles tagged with Caro-Kann Defense\..*import them in Settings\./)).toBeInTheDocument()
   })
 
   it('plays a package with the shared player and returns to the variation at the end', async () => {

@@ -3,7 +3,9 @@ package com.chesstweek.openings.application;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -159,6 +161,8 @@ public class RepertoireService implements Repertoires {
         private final String token;
         private final Instant deadline;
         private final Set<String> visited = new HashSet<>();
+        /** The SAN of each move in the path being visited, in step with it. */
+        private final Deque<String> sans = new ArrayDeque<>();
         /** Gaps in repertoire order; reply gaps by the position they reach, so each is counted once. */
         private final Map<String, Gap> gaps = new LinkedHashMap<>();
         private Long startGames;
@@ -200,7 +204,7 @@ public class RepertoireService implements Repertoires {
             List<StoredMove> prepared = graph.from(position.key());
             if (ownerToMove(repertoire, position)) {
                 if (prepared.isEmpty()) {
-                    gaps.put("own " + position.key(), new Gap(GapKind.OWN_MOVE, path, position.fen(), null, null, games));
+                    gaps.put("own " + position.key(), new Gap(GapKind.OWN_MOVE, path, position.fen(), sans.peekLast(), null, null, games));
                     return;
                 }
             } else {
@@ -223,15 +227,18 @@ public class RepertoireService implements Repertoires {
                     if (!answered) {
                         // Replies from different positions into one position are one gap: preparing one answers all.
                         gaps.merge("reply " + step.get().position().key(),
-                                new Gap(GapKind.REPLY, path, position.fen(), step.get().uci(), step.get().san(), replyGames),
-                                (first, second) -> new Gap(first.kind(), first.path(), first.fen(), first.uci(), first.san(),
+                                new Gap(GapKind.REPLY, path, position.fen(), sans.peekLast(), step.get().uci(), step.get().san(),
+                                        replyGames),
+                                (first, second) -> new Gap(first.kind(), first.path(), first.fen(), first.afterSan(), first.uci(), first.san(),
                                         first.games() + second.games()));
                     }
                 }
             }
             for (StoredMove move : prepared) {
                 path.add(move.uci());
+                sans.addLast(move.san());
                 visit(RepertoireGraph.after(position, move), path);
+                sans.removeLast();
                 path.removeLast();
             }
         }
@@ -249,7 +256,7 @@ public class RepertoireService implements Repertoires {
             long listed = replies.stream().mapToLong(reply -> games(reply.results())).sum();
             long left = games - listed;
             if (left >= repertoire.coverageTarget()) {
-                gaps.put("unlisted " + position.key(), new Gap(GapKind.UNLISTED, path, position.fen(), null, null, left));
+                gaps.put("unlisted " + position.key(), new Gap(GapKind.UNLISTED, path, position.fen(), sans.peekLast(), null, null, left));
             }
         }
     }

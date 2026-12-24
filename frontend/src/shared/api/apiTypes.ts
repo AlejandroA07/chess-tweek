@@ -325,6 +325,7 @@ export interface GameSummaryResponse {
 }
 
 export interface GapBody {
+    afterSan: string | null;
     fen: string;
     games: number;
     kind: GapKind;

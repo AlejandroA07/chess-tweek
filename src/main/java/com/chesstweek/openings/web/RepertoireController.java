@@ -222,7 +222,8 @@ public final class RepertoireController {
     }
 
     public record GapBody(
-            GapKind kind, List<String> path, String fen, @Nullable String uci, @Nullable String san, long games) {}
+            GapKind kind, List<String> path, String fen, @Nullable String afterSan, @Nullable String uci, @Nullable String san,
+            long games) {}
 
     public record CoverageBody(
             long target,
@@ -246,6 +247,7 @@ public final class RepertoireController {
                                     GapKind.from(gap.kind()),
                                     gap.path(),
                                     gap.fen(),
+                                    gap.afterSan(),
                                     gap.uci(),
                                     gap.san(),
                                     gap.games()))

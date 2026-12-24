@@ -58,7 +58,7 @@ export function coachCardAfter(finding: JudgedMove, afterFen: string | null, own
       why.push('No tactic or measured feature explains the difference. The engine’s line keeps a better position for reasons this review cannot name.')
     } else {
       const observed = positional.observations.map((observation) => observe(observation, words)).join('; ')
-      why.push(`Compared with the engine’s line at the same point, ${positional.plies} half-moves on, after ${played}: ${observed}. These are observations; the engine does not say they are the reason.`)
+      why.push(`Compared with the engine’s line at the same point, after ${played}: ${observed}. These are observations; the engine does not say they are the reason.`)
     }
   }
 

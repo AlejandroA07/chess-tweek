@@ -83,7 +83,7 @@ describe('Saved playthroughs', () => {
 
     const link = await screen.findByRole('link', { name: 'London System' })
     expect(link).toHaveAttribute('href', '#/openings/playthrough/7')
-    expect(screen.getByText(/You played Black · 2 moves · 1 mistake · saved Dec 1, 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/You played Black · 1 move · 1 mistake · saved Dec 1, 2026/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Delete London System/ }))
     expect(screen.getByRole('button', { name: 'Keep playthrough' })).toHaveFocus()

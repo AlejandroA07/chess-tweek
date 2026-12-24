@@ -1,7 +1,6 @@
 package com.chesstweek.accounts.application;
 
 import java.nio.file.Path;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,24 +13,23 @@ import com.chesstweek.MigratedDatabase;
 import com.chesstweek.accounts.api.Profiles;
 import com.chesstweek.identity.LichessSessionAuthorization.Type;
 import com.chesstweek.identity.LichessSessionAuthorizer;
-import com.chesstweek.practice.api.ThinkingGuideLines;
-import com.chesstweek.practice.api.ThinkingGuideLines.Card;
-import com.chesstweek.practice.api.ThinkingGuideLines.Side;
+import com.chesstweek.openings.api.OpeningNotes;
+import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The owner's copy: data stored under their Lichess account before the profile existed. */
 class ProfileSettlementPersistenceTest {
 
-    /** 1.Nf3 Nf6 2.g3 g6 3.Bg2 Bg7 4.O-O: White castles on the owner's fourth move. */
-    private static final List<String> WHITE_CASTLES = List.of("g1f3", "g8f6", "g2g3", "g7g6", "f1g2", "f8g7", "e1g1");
+    /** The position after 1.a3, where no starter note is written. */
+    private static final ExplorerPosition AFTER_A3 = ExplorerPosition.parse(
+            "rnbqkbnr/pppppppp/8/8/8/P7/1PPPPPPP/RNBQKBNR b KQkq - 0 1").orElseThrow();
 
     @Test
     void theProfileAdoptsTheAccountTheDataIsUnderAndKeepsItAcrossRestarts(@TempDir Path directory) {
         Path database = directory.resolve("runtime/chess-tweek.db");
         try (var application = start(database)) {
-            application.getBean(ThinkingGuideLines.class)
-                    .keep("lichess-owner", Card.OPENING_READINESS, Side.WHITE, null, WHITE_CASTLES);
+            application.getBean(OpeningNotes.class).save("lichess-owner", AFTER_A3, "A quiet start.");
             assertThat(application.getBean(AccountDataStore.class).rowsByAccount()).containsOnlyKeys("lichess-owner");
             application.getBean(Profiles.class).create("Owner");
 
@@ -45,8 +43,8 @@ class ProfileSettlementPersistenceTest {
             assertThat(application.getBean(ProfileStore.class).settledId()).contains("lichess-owner");
             var answer = application.getBean(LichessSessionAuthorizer.class).authorize(null);
             assertThat(answer.accountId()).isEqualTo("lichess-owner");
-            assertThat(application.getBean(ThinkingGuideLines.class).counts(answer.accountId()))
-                    .containsEntry(Card.OPENING_READINESS, 1);
+            assertThat(application.getBean(OpeningNotes.class).note(answer.accountId(), AFTER_A3))
+                    .map(OpeningNotes.Note::text).contains("A quiet start.");
         }
     }
 

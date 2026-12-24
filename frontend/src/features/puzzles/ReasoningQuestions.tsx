@@ -3,7 +3,7 @@ import { REASONING_QUESTIONS } from './guidedReasoningQuestions'
 
 /**
  * Every question to ask before a move, in groups, to read through while thinking. Guided Reasoning
- * and the Thinking Guide show the same questions beside the board.
+ * shows them beside the board.
  */
 export function ReasoningQuestions() {
   return (

@@ -203,7 +203,7 @@ public class PuzzleTrainingService implements PuzzleTraining {
         return state.performance(accountId, puzzleId);
     }
 
-    /** Starts a category attempt on one chosen Puzzle; used by the pattern ladders. */
+    /** Starts a category attempt on one chosen Puzzle; used by the package-based Puzzle pages. */
     Optional<Attempt> startInCategory(String accountId, long puzzleId) {
         requireAccount(accountId);
         return start(accountId, puzzleId, Entry.CATEGORY);

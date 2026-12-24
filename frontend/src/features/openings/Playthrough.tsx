@@ -357,7 +357,7 @@ export function Verdict({ judgement, played, better, arrowShown }: {
  * reply's own evaluation after the other side's move, otherwise the search after the owner's move
  * that led to it. Null before any position was searched.
  */
-export function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluation | null {
+function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarEvaluation | null {
   const judgedChild = node.children.map((id) => tree.nodes[id]).find((child) => child.judgement !== null)
   if (judgedChild?.judgement != null) {
     const judgement = judgedChild.judgement
@@ -376,7 +376,7 @@ export function evaluationAt(tree: PlaythroughTree, node: PlaythroughNode): BarE
 }
 
 /** How many moves lead from the start to {@code node}. */
-export function depthOf(tree: PlaythroughTree, node: PlaythroughNode) {
+function depthOf(tree: PlaythroughTree, node: PlaythroughNode) {
   let count = 0
   for (let item = node; item.parent !== null; item = tree.nodes[item.parent]) count++
   return count
@@ -390,7 +390,7 @@ export function titleCase(side: Side) {
   return side === 'white' ? 'White' : 'Black'
 }
 
-export function playthroughFailureText(failure: StudyFailure) {
+function playthroughFailureText(failure: StudyFailure) {
   switch (failure.kind) {
     case 'engine_profile_missing':
     case 'engine_profile_outdated':

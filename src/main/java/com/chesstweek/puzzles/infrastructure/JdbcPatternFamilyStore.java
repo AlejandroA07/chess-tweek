@@ -18,7 +18,7 @@ import com.chesstweek.puzzles.application.PatternFamilyStore;
 /**
  * Pattern-family fingerprints, packages, and each account's place (migration V43). Fingerprints are
  * written inside every import and, when missing, at startup; the packages are rebuilt from them and
- * the pattern ladder index,
+ * the pattern index ({@code training_puzzle_ladder_member}),
  * so a package holds only current, quality-gated Puzzles of the motif's Theme. Requests only seek
  * the member primary key and read stored package sizes.
  */

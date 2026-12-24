@@ -9,20 +9,19 @@ const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'm
 describe('PuzzlesDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows six equal cards, three across, each opening its Puzzles area with a status line', async () => {
+  it('shows five equal cards, three across then two, each opening its Puzzles area with a status line', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
     renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
 
     const cards = screen.getByRole('list', { name: 'Puzzles areas' })
     expect(cards).toHaveAttribute('data-columns', '3')
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
-      'Random', 'Themes', 'Openings', 'Pattern ladders', 'Repetition', 'Own Puzzles',
+      'Random', 'Themes', 'Openings', 'Repetition', 'Own Puzzles',
     ])
     for (const [title, href] of [
       ['Random', '#/puzzles/random'],
       ['Themes', '#/puzzles/themes'],
       ['Openings', '#/puzzles/openings'],
-      ['Pattern ladders', '#/puzzles/ladders'],
       ['Repetition', '#/puzzles/repetition'],
       ['Own Puzzles', '#/puzzles/own'],
     ]) {
@@ -33,7 +32,6 @@ describe('PuzzlesDashboard', () => {
     expect(await screen.findByText('1,213 puzzles completed')).toBeInTheDocument()
     expect(await screen.findByText('2 themes')).toBeInTheDocument()
     expect(await screen.findByText('1 opening family')).toBeInTheDocument()
-    expect(await screen.findByText('3 patterns')).toBeInTheDocument()
     expect(await screen.findByText('1,210 puzzles to repeat; 3 Mastered')).toBeInTheDocument()
     expect(await screen.findByText('4 new Own Puzzles')).toBeInTheDocument()
     // No introduction above the cards: their only second-level heading is hidden, for screen readers.
@@ -43,7 +41,7 @@ describe('PuzzlesDashboard', () => {
   it('shows the connection line and requests nothing while disconnected', () => {
     vi.stubGlobal('fetch', vi.fn())
     renderWithRouter(<PuzzleTraining connectionState="disconnected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Connect Lichess to train puzzles')).toHaveLength(6)
+    expect(screen.getAllByText('Connect Lichess to train puzzles')).toHaveLength(5)
     expect(screen.getByRole('link', { name: 'Open Random' })).toHaveAttribute('href', '#/puzzles/random')
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -53,41 +51,41 @@ describe('PuzzlesDashboard', () => {
     const { rerender } = renderWithRouter(
       <PuzzleTraining connectionState="checking" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />,
     )
-    expect(screen.getAllByText('Loading…')).toHaveLength(6)
+    expect(screen.getAllByText('Loading…')).toHaveLength(5)
     rerender(<PuzzleTraining connectionState="unavailable" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Could not be loaded')).toHaveLength(6)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(5)
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it('marks only the card whose request failed, and reports a lost session', async () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
-      settle(() => respond(requestUrl(input), { '/api/training/puzzles/ladders': json({ code: 'not_connected' }, 401) }))))
+      settle(() => respond(requestUrl(input), { '/api/training/own-puzzles': json({ code: 'not_connected' }, 401) }))))
     renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
-    expect(await screen.findByText('4 new Own Puzzles')).toBeInTheDocument()
+    expect(await screen.findByText('1,210 puzzles to repeat; 3 Mastered')).toBeInTheDocument()
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 
   it('reads only the failed counts again on Try again', async () => {
     const reads: string[] = []
-    let ladderReads = 0
+    let ownReads = 0
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
       const url = requestUrl(input)
       reads.push(url)
-      if (url === '/api/training/puzzles/ladders' && ++ladderReads === 1) return json({ error: 'internal_error' }, 500)
+      if (url === '/api/training/own-puzzles' && ++ownReads === 1) return json({ error: 'internal_error' }, 500)
       return respond(url, {})
     })))
     renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
-    expect(await screen.findByText('4 new Own Puzzles')).toBeInTheDocument()
+    expect(await screen.findByText('1,210 puzzles to repeat; 3 Mastered')).toBeInTheDocument()
     const before = reads.length
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-    expect(await screen.findByText('3 patterns')).toBeInTheDocument()
-    expect(reads.slice(before)).toEqual(['/api/training/puzzles/ladders'])
+    expect(await screen.findByText('4 new Own Puzzles')).toBeInTheDocument()
+    expect(reads.slice(before)).toEqual(['/api/training/own-puzzles'])
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
@@ -107,15 +105,6 @@ function respond(url: string, overrides: Record<string, Response>) {
   if (url === '/api/training/puzzles/categories') return json({ categories: categories() })
   if (url === '/api/training/puzzles/repetition') {
     return json({ lists: LISTS.map((list, index) => ({ list, puzzles: [1_000, 200, 10, 0, 3][index] })) })
-  }
-  if (url === '/api/training/puzzles/ladders') {
-    return json({
-      patterns: [
-        { key: 'fork', name: 'Fork', group: 'Motifs', puzzles: 10 },
-        { key: 'pin', name: 'Pin', group: 'Motifs', puzzles: 8 },
-        { key: 'operaMate', name: 'Opera mate', group: 'Mates', puzzles: 2 },
-      ],
-    })
   }
   if (url === '/api/training/own-puzzles') {
     return json({

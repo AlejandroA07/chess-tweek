@@ -16,7 +16,7 @@ describe('MainDashboard', () => {
     // Training shows the Openings Puzzles progress.
     expect(await screen.findByText('London System 12% · Caro-Kann Defense 3% done')).toBeInTheDocument()
     expect(await screen.findByText('120 stored games')).toBeInTheDocument()
-    expect(screen.getByText('No reports yet')).toBeInTheDocument()
+    expect(screen.queryByText('No reports yet')).not.toBeInTheDocument()
     expect(await screen.findByText('15 puzzles completed')).toBeInTheDocument()
     expect(await screen.findByText('1 position with notes in 1 opening')).toBeInTheDocument()
   })
@@ -24,7 +24,7 @@ describe('MainDashboard', () => {
   it('requests nothing while disconnected', () => {
     vi.stubGlobal('fetch', vi.fn())
     renderWithRouter(<MainDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
+    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
     expect(fetch).not.toHaveBeenCalled()
   })
 

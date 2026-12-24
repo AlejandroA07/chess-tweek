@@ -258,7 +258,7 @@ class PatternFamilyTest {
     private record Fixture(List<Long> knightOrder) {}
 
     /**
-     * Replaces the fork ladder with inserted Puzzles. Knight forks at 1500-1699: one 12-piece Puzzle
+     * Replaces the fork Puzzles of the pattern index with inserted Puzzles. Knight forks at 1500-1699: one 12-piece Puzzle
      * (1650), two 13-piece (1550 and 1600), and eight 14-piece (1500 to 1570, two of them
      * mirrored), plus one below the popularity gate; at 1700-1899: three (hidden); after a check
      * (aIyXQ): ten at 1950, one at 1400 and one at 2300 (outside every band). Pawn forks: ten at

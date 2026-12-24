@@ -12,9 +12,9 @@ export type EngineRequest =
   | { kind: 'waiting'; what: 'move' | 'reply' }
 
 /**
- * One Stockfish request at a time for a board played against Stockfish (the playthrough and the
- * Thinking Guide): a new request cancels the last, a busy engine is asked again every
- * {@link BUSY_RETRY_MILLIS}, a lost session goes to the app, and any other failure offers Try again.
+ * One Stockfish request at a time for a board played against Stockfish (the playthrough): a new
+ * request cancels the last, a busy engine is asked again every {@link BUSY_RETRY_MILLIS}, a lost
+ * session goes to the app, and any other failure offers Try again.
  */
 export function useEngineRequest(onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void) {
   const [request, setRequest] = useState<EngineRequest>({ kind: 'idle' })

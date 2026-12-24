@@ -5,18 +5,14 @@ import styles from './ThinkingPractice.module.css'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { OPENINGS_PUZZLES, OpeningsPuzzlePlayer, OpeningsPuzzlesHome, OpeningsPuzzleVariation } from '../puzzles/OpeningsPuzzles'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
-import { GuideCardScreen, ThinkingGuideHome } from './ThinkingGuide'
 import { ForkFamiliesHome, ForkFamilyPage, ForkFamilyPlayer } from '../puzzles/ForkFamilies'
-import { guideCard, THINKING_GUIDE } from './guideCards'
 import type { ConnectionState, SessionFailure } from './thinkingPracticeParts'
 
 export {
   FORK_FAMILIES,
   GUIDED,
-  OLD_COURSE,
   OPENINGS_PUZZLES,
   PUZZLE_LOOP,
-  THINKING_GUIDE,
   THINKING_HOME,
   thinkingRoute,
   trainingRedirect,
@@ -40,11 +36,6 @@ export function ThinkingPractice({
     // Guided Reasoning practises the account's own Hard to Solve puzzles, so it needs the connection.
     if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
     return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
-  }
-  if (route.kind === 'guide') {
-    const card = route.card === null ? null : guideCard(route.card)
-    if (card === null) return <ThinkingGuideHome connectionState={connectionState} onSessionFailure={onSessionFailure} />
-    return <GuideCardScreen key={card.key} card={card} connectionState={connectionState} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'families') {
     // Fork families keeps the place in each package for the connected account.
@@ -130,12 +121,6 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     href: FORK_FAMILIES,
     status: 'families',
   },
-  {
-    title: 'Thinking Guide',
-    detail: 'Play your London System or Caro-Kann Defense against Stockfish\'s best moves, phase by phase, with the questions to ask before a move beside the board.',
-    href: THINKING_GUIDE,
-    status: 'guide',
-  },
 ]
 
 function PracticeHome({
@@ -152,7 +137,7 @@ function PracticeHome({
       onRetry={connectionState === 'connected' ? () => setAttempt((count) => count + 1) : undefined}
       label="Training destinations"
       heading="Training destinations"
-      columns={3}
+      columns={2}
       disconnectedText="Connect Lichess to see your progress"
       cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
         ...card,

@@ -1,7 +1,7 @@
 // The Puzzles addresses and how a hash reads as a Puzzles screen. Kept apart from the screens,
 // so the shell can read routes without loading the screens' code.
 import { isGroupKey, isNewOrder, isSiteFilter, type GroupKind, type NewOrder, type SiteFilter } from './ownPuzzleApi'
-import { ACTIVE_LISTS, isPackageKey, type ActiveList, type CategoryKind, type RatingPackageKey, type TrainingList } from './puzzles'
+import { ACTIVE_LISTS, type ActiveList, type CategoryKind, type TrainingList } from './puzzles'
 
 /** The hash segment of each list a Practice Session covers. */
 export const LIST_SLUGS: Record<ActiveList, string> = {
@@ -13,28 +13,6 @@ export const LIST_SLUGS: Record<ActiveList, string> = {
 
 export const LIST_SLUG_OR_MASTERED: Record<TrainingList, string> = { ...LIST_SLUGS, mastered: 'mastered' }
 const MAX_PUZZLE_ID = Number.MAX_SAFE_INTEGER
-
-export type LadderRoute =
-  | { kind: 'ladders' }
-  | { kind: 'ladder'; pattern: string }
-  | { kind: 'ladder-play'; pattern: string; ratingPackage: RatingPackageKey }
-  | { kind: 'ladder-fast'; pattern: string }
-
-const PATTERN = '([A-Za-z0-9_-]{1,120})'
-
-/** The pattern-ladder route for a hash, or null when the hash is not one. */
-export function ladderRoute(hash: string): LadderRoute | null {
-  if (hash === '#/puzzles/ladders') return { kind: 'ladders' }
-  const ladder = new RegExp(`^#/puzzles/ladders/${PATTERN}$`).exec(hash)
-  if (ladder !== null) return { kind: 'ladder', pattern: ladder[1] }
-  const fast = new RegExp(`^#/puzzles/ladders/${PATTERN}/fast$`).exec(hash)
-  if (fast !== null) return { kind: 'ladder-fast', pattern: fast[1] }
-  const play = new RegExp(`^#/puzzles/ladders/${PATTERN}/([a-z0-9-]{1,20})$`).exec(hash)
-  if (play !== null && isPackageKey(play[2])) {
-    return { kind: 'ladder-play', pattern: play[1], ratingPackage: play[2] }
-  }
-  return null
-}
 
 export type OwnRoute =
   | { kind: 'own-dashboard' }
@@ -96,7 +74,6 @@ export type PuzzleRoute =
   | { kind: 'mastered' }
   | { kind: 'session'; list: ActiveList }
   | { kind: 'mastered-practice'; category: CategoryKind; key: string }
-  | LadderRoute
   | OwnRoute
 
 /** The Puzzles sub-navigation; Planned entries are listed but not linked until they exist. */
@@ -104,7 +81,6 @@ export const PUZZLE_SECTIONS: { label: string; href: string | null }[] = [
   { label: 'Puzzles Dashboard', href: '#/puzzles' },
   { label: 'Themes', href: '#/puzzles/themes' },
   { label: 'Openings', href: '#/puzzles/openings' },
-  { label: 'Pattern ladders', href: '#/puzzles/ladders' },
   { label: 'Own Puzzles', href: '#/puzzles/own' },
   { label: 'Repetition: normal puzzles', href: '#/puzzles/repetition' },
   { label: 'Repetition: own puzzles', href: '#/puzzles/own/repetition' },
@@ -113,7 +89,6 @@ export const PUZZLE_SECTIONS: { label: string; href: string | null }[] = [
 /** The Puzzles route for a hash, or null when the hash is not a Puzzles route. */
 export function puzzleRoute(hash: string): PuzzleRoute | null {
   if (hash === '#/puzzles/own' || hash.startsWith('#/puzzles/own/')) return ownPuzzleRoute(hash)
-  if (hash === '#/puzzles/ladders' || hash.startsWith('#/puzzles/ladders/')) return ladderRoute(hash)
   if (hash === '#/puzzles') return { kind: 'dashboard' }
   if (hash === '#/puzzles/themes') return { kind: 'themes' }
   if (hash === '#/puzzles/openings') return { kind: 'openings' }

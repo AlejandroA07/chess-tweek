@@ -27,7 +27,8 @@ import com.chesstweek.web.TrainingRequests;
  * Pattern families for the connected owner (Stage 9B). Reads need the session; starting the next
  * Puzzle and restarting a package change account state, so they are same-origin {@code POST}s.
  * The attempt's moves, hint, and Show solution use the normal Puzzle attempt endpoints. A finished
- * package and an unknown family use the ladder error codes, which mean the same.
+ * package and an unknown family use the shared package error codes ({@code ladder_complete} and
+ * {@code pattern_not_found}), named after the removed pattern ladders that first used them.
  */
 @RestController
 @RequestMapping("/api/training/puzzles/families")

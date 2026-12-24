@@ -48,7 +48,7 @@ class DatabaseFoundationTest {
                             PosixFilePermission.OWNER_WRITE);
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                    Integer.class)).isEqualTo(47);
+                    Integer.class)).isEqualTo(48);
             // V46 added the local profile's table, and V47 when its account ID became final.
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'accounts_profile'",
@@ -65,6 +65,11 @@ class DatabaseFoundationTest {
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'training_thinking_%'",
                     Integer.class)).isZero();
+            // V48 retired the pattern ladders' and the Thinking Guide's tables; the pattern index stays.
+            assertThat(jdbc.queryForList(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'training_puzzle_%ladder%' "
+                            + "OR name = 'training_guide_line')",
+                    String.class)).containsExactly("training_puzzle_ladder_member");
             assertThat(jdbc.queryForObject(
                     "SELECT COUNT(*) FROM sqlite_master "
                             + "WHERE type = 'table' AND name = 'game_review_game'",

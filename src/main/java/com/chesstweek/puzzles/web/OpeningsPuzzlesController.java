@@ -95,7 +95,7 @@ public final class OpeningsPuzzlesController {
                                 .cacheControl(CacheControl.noStore())
                                 .body(new NextResponse(PuzzleAttemptResponses.attempt(next.attempt()),
                                         next.position(), pack(next.entry())));
-                        // The player treats a finished package like a used-up ladder package.
+                        // The player treats a finished package like any used-up package.
                         case COMPLETE -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.LADDER_COMPLETE);
                         case NOT_FOUND -> TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND);
                     };

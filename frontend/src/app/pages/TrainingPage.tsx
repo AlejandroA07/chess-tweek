@@ -1,4 +1,4 @@
-// Training: Guided Game, Guided Reasoning, Openings Puzzles, Fork families, and the Thinking Guide.
+// Training: Guided Game, Guided Reasoning, Openings Puzzles, and Fork families.
 import { lazy } from 'react'
 import { thinkingRoute } from '../../features/practice/trainingRoutes'
 import { THINKING_TITLES } from '../navigation'
@@ -14,8 +14,7 @@ export const trainingHandle: PageHandle = {
     return {
       section: '#/training',
       title: THINKING_TITLES[view.kind],
-      centered: view.kind === 'home' || (view.kind === 'openings' && view.variation === null) ||
-        (view.kind === 'guide' && view.card === null),
+      centered: view.kind === 'home' || (view.kind === 'openings' && view.variation === null),
       wide: true,
     }
   },

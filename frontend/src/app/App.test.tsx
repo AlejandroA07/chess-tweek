@@ -34,7 +34,6 @@ describe('App', () => {
       'Dashboard',
       'Training',
       'Games',
-      'Reports',
       'Puzzles',
       'Openings',
       'Settings',
@@ -197,54 +196,35 @@ describe('App', () => {
       .toEqual([
         ['Open Training', '#/training/thinking'],
         ['Open Games', '#/games'],
-        ['Open Reports', '#/reports'],
         ['Open Puzzles', '#/puzzles'],
         ['Open Openings', '#/openings'],
       ])
-    // Beside the summary card: three, then two centred, compact so all five fit beside it.
-    expect(cards).toHaveAttribute('data-columns', '3')
+    // Beside the summary card: two by two, compact so all four fit beside it.
+    expect(cards).toHaveAttribute('data-columns', '2')
     expect(cards).toHaveAttribute('data-compact', 'true')
-    expect(within(cards).getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
+    expect(within(cards).getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
     const summary = screen.getByRole('region', { name: 'Summary' })
     expect(within(summary).getByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
     expect(within(summary).getByText('Connect Lichess to see your ratings')).toBeInTheDocument()
   })
 
-  it('opens the Thinking Guide from the Training sub-menu', async () => {
+  // Reports, the Thinking Guide and Pattern ladders were removed (issues #229, #231, #232). Their
+  // addresses, and the old course's that led to the Thinking Guide, are unknown addresses now.
+  it.each([
+    '#/reports',
+    '#/training',
+    '#/training/lessons/read-the-last-move',
+    '#/training/thinking-guide',
+    '#/training/thinking-guide/opening-readiness',
+    '#/puzzles/ladders',
+    '#/puzzles/ladders/fork',
+    '#/puzzles/ladders/fork/fast',
+  ])('shows the Dashboard for the removed address %s, as for any unknown address', (hash) => {
+    window.location.hash = hash
     render(<App />)
-    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
-    fireEvent.click(within(screen.getByRole('list', { name: 'Training' }))
-      .getByRole('link', { name: 'Thinking Guide' }))
-
-    await waitFor(() => expect(window.location.hash).toBe('#/training/thinking-guide'))
-    // Training is the current section; the Thinking Guide is the current page inside it.
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Training' }))
-      .toHaveAttribute('aria-current', 'true'))
-    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
-    expect(within(screen.getByRole('list', { name: 'Training' }))
-      .getByRole('link', { name: 'Thinking Guide' })).toHaveAttribute('aria-current', 'page')
-    const title = screen.getByRole('heading', { level: 1 })
-    expect(title).toHaveTextContent(/^Thinking Guide$/)
-    // Its cards page is a dashboard, centred, with the four cards in order and nothing of the old course.
-    expect(title.parentElement).toHaveAttribute('data-centered', 'true')
-    expect(within(await screen.findByRole('list', { name: 'Thinking Guide cards' })).getAllByRole('heading')
-      .map((heading) => heading.textContent)).toEqual([
-      'Opening Readiness', 'Active Middlegame Play', 'Calculation, Attack and Defense, and Plans',
-      'Conversion and Endgame',
-    ])
-    expect(screen.queryByText('Five questions before you commit')).not.toBeInTheDocument()
-    expect(screen.queryByText(/lessons completed/)).not.toBeInTheDocument()
+    expect(window.location.hash).toBe(hash)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Dashboard$/)
   })
-
-  it.each(['#/training', '#/training/lessons/read-the-last-move'])(
-    "opens the Thinking Guide from the old course's address %s",
-    (hash) => {
-      window.location.hash = hash
-      render(<App />)
-      expect(window.location.hash).toBe('#/training/thinking-guide')
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Thinking Guide$/)
-    },
-  )
 
   it('renders stored games as safe catalog cards for the connected account', async () => {
     const favoriteRequests: string[] = []
@@ -1221,7 +1201,6 @@ describe('App', () => {
     const destinations = [
       ['Dashboard', 'Connect your Lichess account'],
       ['Games', 'Games Dashboard'],
-      ['Reports', 'No saved reports yet'],
       ['Puzzles', 'Puzzles Dashboard'],
       ['Settings', 'Connect Lichess to change your settings'],
     ] as const
@@ -1277,7 +1256,7 @@ describe('App', () => {
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'Puzzles' }).closest('li')!)
     const sections = screen.getByRole('list', { name: 'Puzzles' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Puzzles Dashboard', 'Themes', 'Openings', 'Pattern ladders', 'Own Puzzles',
+      'Puzzles Dashboard', 'Themes', 'Openings', 'Own Puzzles',
       'Repetition: normal puzzles', 'Repetition: own puzzles',
     ])
     expect(within(sections).getByRole('link', { name: 'Puzzles Dashboard' })).toHaveAttribute('aria-current', 'page')
@@ -1327,16 +1306,16 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families', 'Thinking Guide',
+      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
-      '#/training/openings-puzzles', '#/training/fork-families', '#/training/thinking-guide',
+      '#/training/openings-puzzles', '#/training/fork-families',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
-    expect(within(sections).getByRole('link', { name: 'Thinking Guide' }))
-      .toHaveAttribute('href', '#/training/thinking-guide')
+    expect(within(sections).getByRole('link', { name: 'Fork families' }))
+      .toHaveAttribute('href', '#/training/fork-families')
     // The Training item itself opens the dashboard.
     expect(training).toHaveAttribute('href', '#/training/thinking')
 
@@ -1375,7 +1354,7 @@ describe('App', () => {
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Training' })
     expect(within(sections).getByRole('link', { name: 'Training Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(within(sections).getByRole('link', { name: 'Thinking Guide' })).not.toHaveAttribute('aria-current')
+    expect(within(sections).getByRole('link', { name: 'Fork families' })).not.toHaveAttribute('aria-current')
   })
 
   it.each([
@@ -1388,9 +1367,6 @@ describe('App', () => {
     ['#/training/fork-families', 'Fork families'],
     ['#/training/fork-families/knight', 'Fork families'],
     ['#/training/fork-families/knight/1500-1700', 'Fork families'],
-    ['#/training/thinking-guide', 'Thinking Guide'],
-    ['#/training/thinking-guide/opening-readiness', 'Thinking Guide'],
-    ['#/training/thinking-guide/active-middlegame', 'Thinking Guide'],
   ])('marks %s as %s in the Training sub-menu', (hash, section) => {
     window.location.hash = hash
     render(<App />)

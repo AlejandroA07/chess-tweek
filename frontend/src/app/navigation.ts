@@ -2,7 +2,7 @@
 import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
-import { FORK_FAMILIES, GUIDED, OPENINGS_PUZZLES, THINKING_GUIDE, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
+import { FORK_FAMILIES, GUIDED, OPENINGS_PUZZLES, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -10,7 +10,6 @@ type EmptyState = { eyebrow: string; title: string; description: string }
 export type Destination = { href: string; link?: string; icon: IconName; label: string; emptyState: EmptyState }
 
 export const DASHBOARD = '#/dashboard'
-export const REPORTS = '#/reports'
 
 export const navigation: Destination[] = [
   {
@@ -21,7 +20,7 @@ export const navigation: Destination[] = [
       eyebrow: 'Your private chess workspace',
       title: 'No chess activity yet',
       description:
-        'Ratings, recent games, reports, and training will appear here after you connect Lichess. Everything stays local on this Mac.',
+        'Ratings, recent games, and training will appear here after you connect Lichess. Everything stays local on this Mac.',
     },
   },
   {
@@ -32,7 +31,7 @@ export const navigation: Destination[] = [
     emptyState: {
       eyebrow: 'Guided chess study',
       title: 'Training could not be loaded',
-      description: 'Guided Game, Guided Reasoning, Openings Puzzles, and the Thinking Guide will appear here.',
+      description: 'Guided Game, Guided Reasoning, Openings Puzzles, and Fork families will appear here.',
     },
   },
   {
@@ -46,17 +45,6 @@ export const navigation: Destination[] = [
     },
   },
   {
-    href: REPORTS,
-    icon: 'reports',
-    label: 'Reports',
-    emptyState: {
-      eyebrow: 'Overall Games Analysis',
-      title: 'No saved reports yet',
-      description:
-        'Reports will appear here after exactly 10 eligible games have completed My Moves analysis.',
-    },
-  },
-  {
     href: '#/puzzles',
     icon: 'puzzles',
     label: 'Puzzles',
@@ -64,7 +52,7 @@ export const navigation: Destination[] = [
       eyebrow: 'Private chess training',
       title: 'No puzzle training yet',
       description:
-        'Daily, mixed, and report-owned puzzle training will appear here as its source material becomes available.',
+        'Puzzle training will appear here as its source material becomes available.',
     },
   },
   {
@@ -98,7 +86,6 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
   families: 'Fork families',
-  guide: 'Thinking Guide',
 }
 
 /**
@@ -111,7 +98,6 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
   { label: 'Fork families', href: FORK_FAMILIES, kinds: ['families'] },
-  { label: 'Thinking Guide', href: THINKING_GUIDE, kinds: ['guide'] },
 ]
 
 /** Each Openings page's title; explorer positions are titled "Explorer". */

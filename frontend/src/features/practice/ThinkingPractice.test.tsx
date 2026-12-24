@@ -20,16 +20,12 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/thinking/guided')).toEqual({ kind: 'guided' })
     // The curated positions of the earlier Guided Reasoning are gone.
     expect(thinkingRoute('#/training/thinking/guided/threat-full-routine')).toBeNull()
-    // The Thinking Guide: its cards page and one screen per card; the old course's addresses open the page.
-    expect(thinkingRoute('#/training/thinking-guide')).toEqual({ kind: 'guide', card: null })
-    expect(thinkingRoute('#/training/thinking-guide/opening-readiness')).toEqual({ kind: 'guide', card: 'opening-readiness' })
-    expect(thinkingRoute('#/training/thinking-guide/conversion-and-endgame'))
-      .toEqual({ kind: 'guide', card: 'conversion-and-endgame' })
-    expect(thinkingRoute('#/training/thinking-guide/endgame')).toBeNull()
-    expect(thinkingRoute('#/training/thinking-guide/repeatable-move-routine')).toBeNull()
-    expect(thinkingRoute('#/training')).toEqual({ kind: 'guide', card: null })
-    expect(thinkingRoute('#/training/lessons/read-the-last-move')).toEqual({ kind: 'guide', card: null })
-    expect(thinkingRoute('#/training/lessons/Bad_Key')).toBeNull()
+    // The Thinking Guide was removed (issue #231): its addresses, and the old course's that led to
+    // it, are no Training screen now.
+    expect(thinkingRoute('#/training/thinking-guide')).toBeNull()
+    expect(thinkingRoute('#/training/thinking-guide/opening-readiness')).toBeNull()
+    expect(thinkingRoute('#/training')).toBeNull()
+    expect(thinkingRoute('#/training/lessons/read-the-last-move')).toBeNull()
     // Openings Puzzles: the page, a variation, and a package; Puzzle Loop's old address opens the page.
     expect(thinkingRoute('#/training/openings-puzzles')).toEqual({ kind: 'openings', variation: null, phase: null })
     expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'openings', variation: null, phase: null })
@@ -72,9 +68,6 @@ describe('ThinkingPractice', () => {
           ],
         })
       }
-      if (url === '/api/training/thinking-guide/counts') {
-        return response({ counts: { 'opening-readiness': 2, 'active-middlegame': 1, 'calculation-and-plans': 0 } })
-      }
       if (url === '/api/training/puzzles/families/fork') {
         return response({ motif: 'fork', families: ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'].map((key) => ({
           key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
@@ -90,8 +83,6 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
     expect(await within(card('Fork families')).findByText('6 families by forking piece')).toBeInTheDocument()
-    // The Thinking Guide counts the lines kept across its cards.
-    expect(await within(card('Thinking Guide')).findByText('3 lines kept')).toBeInTheDocument()
   })
 
   it('asks for the Lichess connection instead of loading progress while disconnected', async () => {
@@ -102,7 +93,7 @@ describe('ThinkingPractice', () => {
     })))
     renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
+    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
   })
@@ -112,7 +103,7 @@ describe('ThinkingPractice', () => {
     renderWithRouter(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Loading…')).toHaveLength(5)
+    expect(screen.getAllByText('Loading…')).toHaveLength(4)
   })
 
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
@@ -140,15 +131,13 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
-    // Five cards sit in a row of three and a centred row of two.
-    expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '3')
+    // Four cards sit two by two.
+    expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families', 'Thinking Guide'])
+      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Fork families'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
-    expect(screen.getByRole('link', { name: 'Open Thinking Guide' }))
-      .toHaveAttribute('href', '#/training/thinking-guide')
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
       .toHaveAttribute('href', '#/training/thinking/guided')
     expect(screen.getByRole('link', { name: 'Open Openings Puzzles' }))

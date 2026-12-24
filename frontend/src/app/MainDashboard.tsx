@@ -16,7 +16,7 @@ const LOADING: CardStatus = { kind: 'loading' }
 
 /**
  * The Dashboard's cards: one per navigation destination except Dashboard and Settings, in the
- * navigation's order, beside the summary card: three, then two centred. Saved progress needs the Lichess connection, so nothing is requested without it.
+ * navigation's order, beside the summary card, two by two. Saved progress needs the Lichess connection, so nothing is requested without it.
  */
 export function MainDashboard({
   connectionState,
@@ -56,12 +56,12 @@ export function MainDashboard({
         onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
         label="Destinations"
         disconnectedText="Connect Lichess to see your progress"
-        columns={3}
+        columns={2}
         compact
         cards={[
           {
             title: 'Training',
-            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and the Thinking Guide.',
+            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and Fork families.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },
@@ -70,12 +70,6 @@ export function MainDashboard({
             detail: 'Your Lichess and Chess.com games, analyzed games, favorites, and saved playthroughs.',
             href: '#/games',
             status: connectedStatus(connectionState, games),
-          },
-          {
-            title: 'Reports',
-            detail: 'Reports on your play, once there is enough analyzed material for them.',
-            href: '#/reports',
-            status: connectedStatus(connectionState, { kind: 'ready', text: 'No reports yet' }),
           },
           {
             title: 'Puzzles',

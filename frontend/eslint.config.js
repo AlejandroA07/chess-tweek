@@ -15,12 +15,10 @@ const publicFiles = {
     'CoachPanel', 'FavoriteStar', 'GameRetrievalPanel', 'chessComPlayer', 'coach', 'favoriteGames',
     'gameCatalog', 'gameLists', 'gameRef', 'gameRetrieval', 'reviewData', 'tacticText',
   ],
-  openings: [
-    'MyOpenings', 'Playthrough', 'openingExplorer', 'playthroughTree', 'studyText', 'useEngineRequest',
-  ],
+  openings: ['MyOpenings', 'openingExplorer'],
   practice: ['thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [
-    'ForkFamilies', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer', 'ReasoningQuestions',
+    'ForkFamilies', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer',
     'VariationPuzzles', 'dashboardText', 'forkFamiliesApi', 'openingsPuzzlesApi', 'ownPuzzleApi',
     'puzzleCorpus', 'puzzles',
   ],

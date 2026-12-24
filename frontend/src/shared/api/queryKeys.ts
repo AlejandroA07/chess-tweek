@@ -4,11 +4,9 @@
  */
 export const queryKeys = {
   puzzleLists: ['puzzles', 'lists'],
-  puzzleLadders: ['puzzles', 'ladders'],
   puzzleMastered: ['puzzles', 'mastered'],
   puzzleCategories: ['puzzles', 'categories'],
   ownOverview: ['own-puzzles', 'overview'],
   ownLists: ['own-puzzles', 'lists'],
   ownMastered: ['own-puzzles', 'mastered'],
-  thinkingGuideCounts: ['thinking-guide', 'counts'],
 } as const

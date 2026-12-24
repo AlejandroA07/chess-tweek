@@ -1306,6 +1306,7 @@ export interface StudyVariationResponse {
     fen: string;
     games: GameSummaryResponse[];
     mainLine: MainLineMoveResponse[];
+    mainLineOpening: StudyOpeningResponse | null;
     opening: StudyOpeningResponse | null;
     positionGames: number;
     stale: boolean;

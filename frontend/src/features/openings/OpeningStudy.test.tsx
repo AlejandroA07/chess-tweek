@@ -36,6 +36,7 @@ function variation(extra: Record<string, unknown> = {}) {
     variation: [D4, D5, BF4],
     fen: BF4.fen,
     opening: { eco: 'D02', name: 'London System' },
+    mainLineOpening: { eco: 'D02', name: 'London System' },
     positionGames: 5120,
     mainLine: [{ ...NF6, games: 3100 }, { ...E3, games: 2400 }],
     ending: 'left_theory',
@@ -118,6 +119,25 @@ describe('OpeningStudy', () => {
     fireEvent.keyDown(board, { key: 'ArrowLeft' })
     expect(screen.getByRole('img', { name: 'Study board, main line: after 3. e3: Black to move' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the explorer' })).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
+  })
+
+  it('names the chosen position in the title and the main line’s deeper opening apart', async () => {
+    stub(api({ variation: () => response(variation({
+      opening: { eco: 'D00', name: 'Queen’s Pawn Game: Accelerated London System' },
+      mainLineOpening: { eco: 'D43', name: 'Semi-Slav Defense: Anti-Moscow Gambit' },
+    })) }))
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: 'Queen’s Pawn Game: Accelerated London System' })).toBeInTheDocument()
+    expect(screen.getByText(/The main line goes on into/)).toHaveTextContent('The main line goes on into D43 Semi-Slav Defense: Anti-Moscow Gambit.')
+  })
+
+  it('says nothing more when the main line keeps the position’s name', async () => {
+    stub(api())
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
+    expect(screen.queryByText(/The main line goes on into/)).not.toBeInTheDocument()
   })
 
   it('starts a playthrough from the shown position as the side at the bottom and ends it', async () => {

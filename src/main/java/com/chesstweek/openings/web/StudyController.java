@@ -28,6 +28,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.shared.chess.OpeningTable;
 import com.chesstweek.web.ApiError;
 import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
@@ -249,12 +250,19 @@ public final class StudyController {
 
     public record OpeningResponse(String eco, String name) {}
 
-    /** {@code games} are the Masters games that reached the variation's position, most relevant first. */
+    /**
+     * {@code opening} names the variation's own position: the deepest position along its moves that
+     * the bundled Lichess opening table names, or null when none is named. {@code mainLineOpening}
+     * is the deepest named opening the main line reaches, shown apart (owner decision, 2026-12-24,
+     * docs/specs/study-variation.md). {@code games} are the Masters games that reached the
+     * variation's position, most relevant first.
+     */
     public record VariationResponse(
             String start,
             List<MoveResponse> variation,
             String fen,
             @Nullable OpeningResponse opening,
+            @Nullable OpeningResponse mainLineOpening,
             long positionGames,
             List<MainLineMoveResponse> mainLine,
             StudyEnding ending,
@@ -268,6 +276,7 @@ public final class StudyController {
                             .map(MoveResponse::from)
                             .toList(),
                     line.end().fen(),
+                    positionOpening(line),
                     walk.opening() == null ? null : new OpeningResponse(walk.opening().eco(), walk.opening().name()),
                     walk.positionGames(),
                     walk.steps().stream()
@@ -283,6 +292,19 @@ public final class StudyController {
                                     game.year()))
                             .toList(),
                     walk.stale());
+        }
+
+        /** The deepest position from the line's start to its end that the opening table names. */
+        static @Nullable OpeningResponse positionOpening(ExplorerLine line) {
+            OpeningTable table = OpeningTable.bundled();
+            Optional<OpeningTable.Opening> named = table.at(line.start());
+            for (ExplorerLine.Step step : line.steps()) {
+                Optional<OpeningTable.Opening> here = table.at(step.position());
+                if (here.isPresent()) {
+                    named = here;
+                }
+            }
+            return named.map(opening -> new OpeningResponse(opening.eco(), opening.name())).orElse(null);
         }
     }
 

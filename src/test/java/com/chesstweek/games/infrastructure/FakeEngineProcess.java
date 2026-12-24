@@ -34,13 +34,6 @@ final class FakeEngineProcess implements EngineProcess {
         return new FakeEngineProcess(command -> handshake(name, command));
     }
 
-    /** Like {@link #stockfish}, and a search ends only when told to stop, as {@code go infinite}. */
-    static FakeEngineProcess searchingStockfish(String name) {
-        return new FakeEngineProcess(command -> "stop".equals(command)
-                ? List.of("bestmove e2e4")
-                : handshake(name, command));
-    }
-
     private static List<String> handshake(String name, String command) {
         return switch (command) {
             case "uci" -> List.of(

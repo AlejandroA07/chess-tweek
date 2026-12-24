@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The public interface for the reusable training Puzzle Library. Imported source material is
  * immutable; methods and collections reference its stable internal puzzle IDs.
@@ -41,6 +43,11 @@ public interface PuzzleLibrary {
 
     ImportResult importSnapshot(ImportRequest request);
 
+    /**
+     * One Puzzle as last observed. {@code snapshotDate} is null for a corpus Puzzle kept by a
+     * restored backup, which keeps no import, until the corpus is downloaded again
+     * (docs/specs/backup-restore.md).
+     */
     record Puzzle(
             long id,
             String provider,
@@ -52,7 +59,7 @@ public interface PuzzleLibrary {
             List<String> solutionMoves,
             String gameUrl,
             String license,
-            LocalDate snapshotDate,
+            @Nullable LocalDate snapshotDate,
             int rating,
             int ratingDeviation,
             int popularity,

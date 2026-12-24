@@ -63,6 +63,7 @@ final class LichessGameRetrievalFacade {
                         gameRetrieval.retrieve(
                                 accessToken,
                                 authorization.accountId(),
+                                authorization.lichessAccountId(),
                                 authorization.username(),
                                 count,
                                 before)));

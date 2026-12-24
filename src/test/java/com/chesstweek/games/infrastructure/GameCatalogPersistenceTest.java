@@ -42,9 +42,9 @@ class GameCatalogPersistenceTest {
             GameCatalog catalog = application.getBean(GameCatalog.class);
 
             GameRetrievalResult first = retrieval.retrieve(
-                    "liu_private_token_123", "ownerid", "ChessOwner", 3, null);
+                    "liu_private_token_123", "ownerid", "ownerid", "ChessOwner", 3, null);
             GameRetrievalResult repeated = retrieval.retrieve(
-                    "liu_private_token_123", "ownerid", "ChessOwner", 3, null);
+                    "liu_private_token_123", "ownerid", "ownerid", "ChessOwner", 3, null);
 
             assertThat(first.status()).isEqualTo(GameRetrievalResult.Status.SUCCESS);
             assertThat(first.received()).isEqualTo(2);

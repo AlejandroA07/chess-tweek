@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -443,10 +444,15 @@ public class JdbcPuzzleLibraryStore implements PuzzleLibraryStore {
                 row.getString("source_fen"), split(row.getString("source_moves_uci")),
                 row.getString("setup_move_uci"), row.getString("position_fen"),
                 split(row.getString("solution_uci")), row.getString("game_url"),
-                row.getString("license"), java.time.LocalDate.parse(row.getString("snapshot_date")),
+                row.getString("license"), snapshotDate(row.getString("snapshot_date")),
                 row.getInt("rating"), row.getInt("rating_deviation"),
                 row.getInt("popularity"), row.getInt("play_count"),
                 split(row.getString("source_themes")), split(row.getString("source_opening_tags")));
+    }
+
+    /** None for a Puzzle a restored backup kept, which has neither an import nor an observation. */
+    private static java.time.@Nullable LocalDate snapshotDate(@Nullable String value) {
+        return value == null ? null : java.time.LocalDate.parse(value);
     }
 
     private static String join(List<String> values) {

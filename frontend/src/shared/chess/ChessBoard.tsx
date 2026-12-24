@@ -141,6 +141,10 @@ export function InteractiveChessBoard({
   const frameRef = useRef<HTMLDivElement>(null)
   // Set by a mouse press, so a clicked square hands focus to the board and the arrow keys step.
   const pressed = useRef(false)
+  // Whether a square has keyboard focus, and whether the board holds it while its squares are
+  // disabled: a disabled button loses focus, which would send it back to the top of the page.
+  const onSquare = useRef(false)
+  const held = useRef(false)
   const instructionsId = useId()
 
   // A page may draw a new board for each move, as the Explorer does once the new line has
@@ -158,9 +162,26 @@ export function InteractiveChessBoard({
     }
     return () => {
       if (frame === null || !frame.contains(document.activeElement)) return
-      handedFocus = { target: document.activeElement === frame ? 'frame' : 'square', at: Date.now() }
+      handedFocus = { target: document.activeElement === frame && !held.current ? 'frame' : 'square', at: Date.now() }
     }
   }, [])
+
+  // While the board waits, as for a reply, it holds a square's keyboard focus itself, and gives
+  // it back to its Tab stop once the squares take moves again (docs/specs/accessibility.md).
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (frame === null) return
+    const active = document.activeElement
+    if (disabled && onSquare.current && (active === null || active === document.body || frame.contains(active))) {
+      held.current = true
+      frame.focus({ preventScroll: true })
+    } else if (!disabled && held.current) {
+      held.current = false
+      if (document.activeElement === frame) {
+        frame.querySelector<HTMLButtonElement>('button[data-square][tabindex="0"]')?.focus({ preventScroll: true })
+      }
+    }
+  }, [disabled])
 
   // Reset during render, and only when the inputs change: a reset in an effect would run after
   // the board is shown and could discard a selection the owner made in the meantime.
@@ -389,12 +410,25 @@ export function InteractiveChessBoard({
   // A square focused by a mouse press hands focus back to the board; one reached by keyboard keeps it.
   const squareFocused = (event: ReactFocusEvent<HTMLDivElement>) => {
     const square = event.target instanceof HTMLElement ? event.target.dataset.square : undefined
-    if (square === undefined) return
+    if (square === undefined) {
+      // Focus moved elsewhere in the board, such as a step button, by the owner and not by a wait.
+      if (event.target !== event.currentTarget || !held.current) onSquare.current = false
+      return
+    }
     if (pressed.current) {
+      onSquare.current = false
       event.currentTarget.focus({ preventScroll: true })
       return
     }
+    onSquare.current = true
     setCursor(square)
+  }
+
+  // Leaving the board ends a square's focus, unless the square lost it by being disabled.
+  const squareBlurred = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const left = event.target instanceof HTMLButtonElement && event.target.disabled
+    const next = event.relatedTarget
+    if (!left && (next === null || !event.currentTarget.contains(next))) onSquare.current = false
   }
 
   return (
@@ -409,6 +443,7 @@ export function InteractiveChessBoard({
       onKeyDown={stepByKey}
       onMouseDown={focusBoard}
       onFocus={squareFocused}
+      onBlur={squareBlurred}
     >
       <div
         className={styles.board}

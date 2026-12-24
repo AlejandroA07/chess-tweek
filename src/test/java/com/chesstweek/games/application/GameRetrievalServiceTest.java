@@ -43,6 +43,7 @@ class GameRetrievalServiceTest {
                     .retrieve(
                             "liu_private_token_123",
                             "ownerid",
+                            "ownerid",
                             "ChessOwner",
                             1,
                             null);
@@ -60,7 +61,7 @@ class GameRetrievalServiceTest {
                         2);
 
         GameRetrievalResult result = service(client).retrieve(
-                "liu_private_token_123", "ownerid", "ChessOwner", 3, null);
+                "liu_private_token_123", "ownerid", "ownerid", "ChessOwner", 3, null);
 
         assertThat(result.status()).isEqualTo(GameRetrievalResult.Status.SUCCESS);
         assertThat(result.received()).isZero();
@@ -89,11 +90,12 @@ class GameRetrievalServiceTest {
 
         try {
             var first = executor.submit(() -> service.retrieve(
-                    "liu_private_token_123", "ownerid", "ChessOwner", 1, null));
+                    "liu_private_token_123", "ownerid", "ownerid", "ChessOwner", 1, null));
             assertThat(enteredClient.await(1, TimeUnit.SECONDS)).isTrue();
 
             assertThat(service.retrieve(
                             "liu_private_token_123",
+                            "ownerid",
                             "ownerid",
                             "ChessOwner",
                             1,
@@ -107,6 +109,49 @@ class GameRetrievalServiceTest {
             releaseClient.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void storesTheGamesUnderTheProfileAndFindsTheOwnerByTheirLichessId() {
+        // The local profile keeps its data under its own ID, while Lichess names the owner by the
+        // connected account's ID (owner decision 14): the drive of 2026-12-24 skipped every game.
+        String game = """
+                {"id":"game0001","rated":true,"variant":"standard","speed":"blitz",
+                 "createdAt":1794355200000,"lastMoveAt":1794355500000,"status":"mate","winner":"white",
+                 "players":{"white":{"user":{"id":"alestream","name":"Alestream"},"rating":1800},
+                            "black":{"user":{"id":"opponent","name":"Opponent"},"rating":1750}},
+                 "moves":"e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#"}
+                """.replace("\n", "");
+        LichessGameClient client = (accessToken, username, count, before) ->
+                new GameExportBatch(List.of(new ExportedGame("game0001", "mate", game)), 0);
+        var stored = new java.util.ArrayList<String>();
+        GameCatalogStore catalog = new GameCatalogStore() {
+            @Override
+            public GameCatalogWriteResult save(
+                    String accountId, List<CatalogGame> games, java.time.Instant retrievedAt) {
+                games.forEach(saved -> stored.add(accountId + " " + saved.ownerColor()));
+                return new GameCatalogWriteResult(games.size(), 0, 0);
+            }
+
+            @Override
+            public java.util.Optional<java.time.Instant> latestEndedAt(
+                    String accountId, GameRef.Source source) {
+                throw new AssertionError("Lichess retrieval does not read the newest stored game");
+            }
+        };
+
+        GameRetrievalResult result = new GameRetrievalService(client, new GamePayloadParser(), catalog, Clock.systemUTC())
+                .retrieve("liu_private_token_123", "mainaccount", "alestream", "Alestream", 1, null);
+
+        assertThat(result.status()).isEqualTo(GameRetrievalResult.Status.SUCCESS);
+        assertThat(result.rejected()).isZero();
+        assertThat(stored).containsExactly("mainaccount WHITE");
+
+        // A game the connected account did not play is still refused.
+        GameRetrievalResult other = new GameRetrievalService(client, new GamePayloadParser(), catalog, Clock.systemUTC())
+                .retrieve("liu_private_token_123", "mainaccount", "mainaccount", "Main", 1, null);
+        assertThat(other.rejected()).isEqualTo(1);
+        assertThat(stored).hasSize(1);
     }
 
     private static GameRetrievalService service(LichessGameClient client) {

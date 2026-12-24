@@ -15,7 +15,7 @@ export function completedText(completed: number) {
 export function openingsText(overview: OpeningsPuzzleOverview) {
   if (overview.preparing) return 'Preparing, ready in a few seconds'
   if (overview.openings.every((opening) => opening.variations.every((variation) => variation.puzzles === 0))) {
-    return 'No puzzles yet: import the Lichess puzzles in Admin'
+    return 'No puzzles yet: import the Lichess puzzles in Settings'
   }
   return `${overview.openings.map((opening) => `${opening.name} ${opening.percentDone}%`).join(' · ')} done`
 }

@@ -91,8 +91,8 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
         jdbc.update("DELETE FROM training_openings_puzzle_member");
         List<Object> arguments = new ArrayList<>(List.of(
                 OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
-                PuzzleCategoryIndex.LADDER_MAX_RATING_DEVIATION, PuzzleCategoryIndex.LADDER_MIN_POPULARITY,
-                PuzzleCategoryIndex.LADDER_MIN_PLAYS, "%London%", "%" + OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
+                PuzzleCategoryIndex.QUALITY_MAX_RATING_DEVIATION, PuzzleCategoryIndex.QUALITY_MIN_POPULARITY,
+                PuzzleCategoryIndex.QUALITY_MIN_PLAYS, "%London%", "%" + OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
         arguments.addAll(OpeningsPuzzles.LONDON_TAGS);
         arguments.add(CARO_KANN_PREFIX.length());
         arguments.add(CARO_KANN_PREFIX.length());

@@ -39,7 +39,7 @@ The owner's quoted comment states the rule: it is a checklist. First check for f
 - **Restrict** the opponent: take squares from their pieces, stop their next idea (prophylaxis).
 - **Prepare** your next forcing move or pawn break.
 
-The Thinking Guide cards carry these principles per phase of the game ([thinking-guide](../specs/thinking-guide.md)), and the Guided Reasoning questions already ask "If no forcing move works, which active move improves my position?" (`frontend/src/features/puzzles/guidedReasoningQuestions.ts`).
+The Thinking Guide cards carried these principles per phase of the game until they were removed (#231), and the Guided Reasoning questions already ask "If no forcing move works, which active move improves my position?" (`frontend/src/features/puzzles/guidedReasoningQuestions.ts`).
 
 ## Multi-purpose moves
 

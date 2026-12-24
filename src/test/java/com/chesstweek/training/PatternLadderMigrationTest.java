@@ -12,7 +12,11 @@ import org.sqlite.SQLiteDataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** V17 builds the pattern-ladder index and band counts of an existing library. */
+/**
+ * V17 builds the pattern index and band counts of an existing library, for the pattern ladders;
+ * V48 drops what only the ladders and the Thinking Guide used and keeps the index, which Fork
+ * families build on.
+ */
 class PatternLadderMigrationTest {
 
     private static final String FEN = "5rk1/5pb1/B1p4p/2p5/8/5RqP/PQ4P1/R5K1 b - - 0 26";
@@ -32,7 +36,7 @@ class PatternLadderMigrationTest {
         // A quality Puzzle in a Theme outside the pattern groups.
         insertPuzzle(jdbc, "L0007", 1250, 80, 90, 300, "mateIn1");
 
-        migrate(dataSource, null);
+        migrate(dataSource, "17");
 
         assertThat(jdbc.queryForList("""
                 SELECT p.external_id FROM training_puzzle_ladder_member l
@@ -45,6 +49,33 @@ class PatternLadderMigrationTest {
                 JOIN training_puzzle_category category ON category.id = band.category_id
                 ORDER BY 1
                 """, String.class)).isEqualTo(List.of("fork:12:2", "operaMate:17:1"));
+    }
+
+    @Test
+    void dropsTheLadderAndThinkingGuideDataAndKeepsThePatternIndex(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "47");
+        var jdbc = new JdbcTemplate(dataSource);
+        insertPuzzle(jdbc, "L0001", 1250, 80, 90, 300, "fork");
+        jdbc.update("""
+                INSERT INTO training_puzzle_ladder_member (category_id, rating, puzzle_id)
+                SELECT category_id, 1250, puzzle_id FROM training_puzzle_category_member
+                """);
+        jdbc.update("""
+                INSERT INTO training_guide_line (
+                    account_id, card, owner_side, moves, card_start_ply, kept_at_ms
+                ) VALUES ('owner', 'opening-readiness', 'white', 'e2e4 e7e5', 0, 0)
+                """);
+
+        migrate(dataSource, null);
+
+        assertThat(jdbc.queryForList(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?)", String.class,
+                "training_puzzle_fast_ladder_item", "training_puzzle_fast_ladder", "training_puzzle_ladder_progress",
+                "training_puzzle_ladder_band", "training_guide_line", "training_puzzle_ladder_member"))
+                .containsExactly("training_puzzle_ladder_member");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_ladder_member", Integer.class))
+                .isEqualTo(1);
     }
 
     private static void insertPuzzle(

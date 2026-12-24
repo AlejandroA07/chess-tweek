@@ -1,7 +1,6 @@
 // The Training addresses and how a hash reads as a Training screen. Kept apart from the screens,
 // so the shell can read routes without loading the screens' code.
 import { GUIDED_GAME } from './guidedGameRoute'
-import { isGuideCardKey, THINKING_GUIDE, type GuideCardKey } from './guideCardKeys'
 import { isForkBandKey, isForkFamilyKey, type ForkBandKey, type ForkFamilyKey } from '../puzzles/forkFamiliesApi'
 import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
 
@@ -16,22 +15,16 @@ export type ThinkingRoute =
   | { kind: 'guided' }
   | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
-  | { kind: 'guide'; card: GuideCardKey | null }
   | { kind: 'families'; family: ForkFamilyKey | null; band: ForkBandKey | null }
 
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
-export { THINKING_GUIDE }
 /** Puzzle Loop's old address; Openings Puzzles replaced it (docs/specs/openings-puzzles.md). */
 export const PUZZLE_LOOP = '#/training/thinking/loop'
-/** The Grandmaster Thinking Method's old address; the Thinking Guide replaced it (docs/specs/thinking-guide.md). */
-export const OLD_COURSE = '#/training'
-const OLD_LESSON = /^#\/training\/lessons\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** The address a retired Training address now opens, or null when the hash is not one. */
 export function trainingRedirect(hash: string): string | null {
   if (hash === PUZZLE_LOOP) return OPENINGS_PUZZLES
-  if (hash === OLD_COURSE || OLD_LESSON.test(hash)) return THINKING_GUIDE
   return null
 }
 
@@ -53,17 +46,12 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
-  if (hash === THINKING_GUIDE) return { kind: 'guide', card: null }
   if (hash === FORK_FAMILIES) return { kind: 'families', family: null, band: null }
   const family = FORK_FAMILY_PAGE.exec(hash)
   if (family !== null) {
     if (!isForkFamilyKey(family[1])) return null
     if (family[2] === undefined) return { kind: 'families', family: family[1], band: null }
     return isForkBandKey(family[2]) ? { kind: 'families', family: family[1], band: family[2] } : null
-  }
-  if (hash.startsWith(`${THINKING_GUIDE}/`)) {
-    const card = hash.slice(THINKING_GUIDE.length + 1)
-    return isGuideCardKey(card) ? { kind: 'guide', card } : null
   }
   const openings = OPENINGS_PUZZLE_PAGE.exec(hash)
   if (openings !== null) {

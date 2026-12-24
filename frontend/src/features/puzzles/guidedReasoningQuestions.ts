@@ -1,8 +1,8 @@
 /**
  * The questions Guided Reasoning shows beside the board: what to ask before a move, in the order a
  * careful player asks them. They extend the Read, Choose, Test, Verify routine with the checks a
- * hard position needs, so they still help when the move will not come. Guided Reasoning and the
- * Thinking Guide show them; six come from the retired course's lessons (docs/specs/thinking-guide.md, decision 14).
+ * hard position needs, so they still help when the move will not come. Guided Reasoning shows them;
+ * six come from the lessons of the retired Grandmaster Thinking Method course.
  */
 export type QuestionGroup = { key: string; title: string; questions: string[] }
 

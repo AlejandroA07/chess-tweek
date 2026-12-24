@@ -33,7 +33,7 @@ export type PlayerAttempt = {
   discardable: boolean
   /** Names a discardable puzzle in its confirmation, for example "Blunder at move 12 (Black), Nov 20, 2026". */
   title?: string
-  /** One more fact beside the board, for example a pattern ladder's place: "Puzzle 35 in 1000–1399". */
+  /** One more fact beside the board, for example a package's place: "Puzzle 35 of the 1500–1699 puzzles". */
   fact?: { label: string; value: string }
 }
 
@@ -74,15 +74,15 @@ export type PlayerSource<C extends PlayerCompletion> = {
   unavailableText?: string
   /** The explanation when a session source was replaced by a newer one; Practice Session wording by default. */
   replacedText?: string
-  /** The explanation when a used-up source ends (`ladder_complete`); `emptyText` by default. */
+  /** The explanation when a used-up package ends (`ladder_complete`); `emptyText` by default. */
   completeText?: string
   /** Labels the action that creates a new session after one ended; "Start a new session" by default. */
   newSessionLabel?: string
   /** Names a session source's position fact; "Session" by default. */
   progressLabel?: string
   /**
-   * Offered instead of trying again when a pattern ladder package has no puzzle left, because
-   * trying again cannot help; the explanation is `emptyText`.
+   * Offered instead of trying again when a package has no puzzle left, because trying again
+   * cannot help; the explanation is `emptyText`.
    */
   endAction?: { href: string; label: string }
   move: (attemptId: number, uci: string) => Promise<MoveResult<C>>
@@ -343,7 +343,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
 
   const attempt = phase.kind === 'playing' || phase.kind === 'complete' ? phase.attempt : null
   const side = attempt === null ? null : sideToMove(attempt.positionFen)
-  // A used-up pattern ladder package offers its end action, since trying again cannot help.
+  // A used-up package offers its end action, since trying again cannot help.
   const endAction = ended ? source.endAction ?? null : null
   const canDiscard = phase.kind === 'playing' && phase.attempt.discardable && source.discard !== undefined
 

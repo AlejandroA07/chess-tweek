@@ -1,5 +1,4 @@
-// The intentional empty state of a destination without content yet, such as Reports, or one that
-// needs a connection. Moved from App.tsx.
+// The intentional empty state of a destination that needs a connection. Moved from App.tsx.
 import styles from '../App.module.css'
 import { NavIcon } from '../NavIcon'
 import { destination } from '../navigation'

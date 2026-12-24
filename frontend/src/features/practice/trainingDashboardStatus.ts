@@ -7,7 +7,6 @@ import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
 import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
 import { loadForkFamilies, type ForkFamily } from '../puzzles/forkFamiliesApi'
 import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
-import { KEEPING_CARDS, loadGuideCounts, type GuideCounts } from './thinkingGuideApi'
 import { openingsText } from '../puzzles/dashboardText'
 
 export { openingsText } from '../puzzles/dashboardText'
@@ -17,7 +16,6 @@ export type DashboardStatus = {
   reasoning: CardStatus
   openings: CardStatus
   families: CardStatus
-  guide: CardStatus
 }
 
 const LOADING: CardStatus = { kind: 'loading' }
@@ -42,7 +40,6 @@ export function useDashboardStatus({
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [openings, setOpenings] = useState<CardStatus>(LOADING)
   const [families, setFamilies] = useState<CardStatus>(LOADING)
-  const [guide, setGuide] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
     if (!connected) return
@@ -65,12 +62,11 @@ export function useDashboardStatus({
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
     settle(loadForkFamilies(controller.signal), setFamilies, familiesText)
-    settle(loadGuideCounts(controller.signal), setGuide, guideText)
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
   if (!connected) return null
-  return { game, reasoning, openings, families, guide }
+  return { game, reasoning, openings, families }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
@@ -84,13 +80,6 @@ function hardToSolveText(counts: ListCount[]) {
 export function familiesText(families: ForkFamily[]) {
   if (families.length === 0) return 'No fork families yet'
   return families.length === 1 ? '1 family by forking piece' : `${families.length} families by forking piece`
-}
-
-/** The Thinking Guide status: how many lines are kept across its cards. */
-export function guideText(counts: GuideCounts) {
-  const total = KEEPING_CARDS.reduce((sum, card) => sum + counts[card], 0)
-  if (total === 0) return 'Start with Opening Readiness'
-  return total === 1 ? '1 line kept' : `${total} lines kept`
 }
 
 export function savedGamesText(count: number) {

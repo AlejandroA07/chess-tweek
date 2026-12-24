@@ -23,7 +23,6 @@ final class BackupContents {
             "training_puzzle_corpus_import",
             "training_puzzle_corpus_issue",
             "training_puzzle_ladder_member",
-            "training_puzzle_ladder_band",
             "training_puzzle_variation_member",
             "training_puzzle_variation_count",
             "training_openings_puzzle_member",
@@ -39,12 +38,10 @@ final class BackupContents {
             new Column("training_openings_puzzle_attempt", "puzzle_id"),
             new Column("training_puzzle_attempt", "puzzle_id"),
             new Column("training_puzzle_collection_member", "puzzle_id"),
-            new Column("training_puzzle_fast_ladder_item", "puzzle_id"),
             new Column("training_puzzle_observation", "puzzle_id"),
             new Column("training_puzzle_performance", "puzzle_id"),
             new Column("training_puzzle_session_item", "puzzle_id"),
             new Column("training_puzzle_family_progress", "last_puzzle_id"),
-            new Column("training_puzzle_ladder_progress", "last_puzzle_id"),
             new Column("training_puzzle_variation_progress", "last_puzzle_id"));
 
     /**

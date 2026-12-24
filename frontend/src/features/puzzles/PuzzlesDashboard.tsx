@@ -11,10 +11,10 @@ import { countText } from '../../shared/ui/countText'
 import { completedText } from './dashboardText'
 
 export { completedText } from './dashboardText'
-import { ACTIVE_LISTS, loadLadderPatterns, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
+import { ACTIVE_LISTS, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
 import type { ConnectionState } from '../practice/thinkingPracticeParts'
 
-type StatusKey = 'random' | 'themes' | 'openings' | 'ladders' | 'repetition' | 'own'
+type StatusKey = 'random' | 'themes' | 'openings' | 'repetition' | 'own'
 
 const CARDS: { title: string; detail: string; href: string; statusKey: StatusKey }[] = [
   {
@@ -34,12 +34,6 @@ const CARDS: { title: string; detail: string; href: string; statusKey: StatusKey
     detail: 'Every opening family with all of its variations, by popularity or alphabetically.',
     href: '#/puzzles/openings',
     statusKey: 'openings',
-  },
-  {
-    title: 'Pattern ladders',
-    detail: 'One mate or tactic in a rating package, climbed from its lowest rating to its highest. Your place is saved.',
-    href: '#/puzzles/ladders',
-    statusKey: 'ladders',
   },
   {
     title: 'Repetition',
@@ -84,28 +78,18 @@ export function PuzzlesDashboard({
     queryFn: ({ signal }) => loadListCounts(signal),
     enabled: connected,
   })
-  const laddersQuery = useQuery({
-    queryKey: queryKeys.puzzleLadders,
-    queryFn: ({ signal }) => loadLadderPatterns(signal),
-    enabled: connected,
-  })
   const ownQuery = useQuery({
     queryKey: queryKeys.ownOverview,
     queryFn: ({ signal }) => loadOverview(signal),
     enabled: connected,
   })
   useReadFailure(listsQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
-  useReadFailure(laddersQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   useReadFailure(ownQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const listsView = queryView(listsQuery, false)
-  const laddersView = queryView(laddersQuery, false)
   const ownView = queryView(ownQuery, false)
   const lists: ListCount[] | 'loading' | 'failed' = listsView.kind === 'ready'
     ? listsView.data
     : listsView.kind === 'error' ? 'failed' : 'loading'
-  const ladders: CardStatus = laddersView.kind === 'ready'
-    ? { kind: 'ready', text: countText(laddersView.data.length, 'pattern', 'patterns') }
-    : laddersView.kind === 'error' ? FAILED : LOADING
   const own: CardStatus = ownView.kind === 'ready'
     ? { kind: 'ready', text: newOwnText(ownView.data.newPuzzles) }
     : ownView.kind === 'error' ? FAILED : LOADING
@@ -118,7 +102,6 @@ export function PuzzlesDashboard({
     openings: fromCategories(categories, categoriesState, (all) =>
       countText(all.filter((category) => category.kind === 'opening-family').length,
         'opening family', 'opening families')),
-    ladders,
     repetition: fromLists(lists, (counts) => repetitionText(
       total(counts.filter((count) => (ACTIVE_LISTS as string[]).includes(count.list))),
       total(counts.filter((count) => count.list === 'mastered')),
@@ -128,7 +111,7 @@ export function PuzzlesDashboard({
 
   // Try again reads only what failed: the others keep their counts on screen.
   const retry = () => {
-    for (const query of [listsQuery, laddersQuery, ownQuery]) {
+    for (const query of [listsQuery, ownQuery]) {
       if (query.isError) void query.refetch()
     }
     if (categoriesState === 'failed') onRetryCategories()
@@ -139,6 +122,8 @@ export function PuzzlesDashboard({
       onRetry={connected ? retry : undefined}
       label="Puzzles areas"
       heading="Puzzles areas"
+      // Five cards: three across, then two centred.
+      columns={3}
       disconnectedText="Connect Lichess to train puzzles"
       cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}
     />

@@ -1,5 +1,5 @@
-/* Feedback on a move and the actions after it, shared by the Openings playthrough and the
-   Thinking Guide. Moved from Playthrough.module.css (issue #192), whose classes compose these. */
+/* Feedback on a move and the actions after it, for the Openings playthrough. Moved from
+   Playthrough.module.css (issue #192), whose classes compose these. */
 
 .feedback {
   margin: 0 0 var(--space-2);

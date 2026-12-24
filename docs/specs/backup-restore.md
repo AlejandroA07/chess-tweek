@@ -4,9 +4,9 @@ Owner decisions of 2026-12-22 for issue #157 (Stage 13, part 1): a simple local 
 
 ## What a backup holds
 
-- Everything the owner made or earned: games, analyses, Own Puzzles, repertoires, notes, studies, Guided Games, Thinking Guide lines, the profile, and all training history and progress.
+- Everything the owner made or earned: games, analyses, Own Puzzles, repertoires, notes, studies, Guided Games, the profile, and all training history and progress.
 - Not the Lichess Puzzle corpus or the indexes rebuilt from it. The corpus can be downloaded again in Settings at any time, so a backup stays small (about 20 MB, against 2.6 GB for the whole database).
-- The corpus Puzzles the owner's history points at are kept, with their ratings and Themes, so attempts, sessions, lists, packages and ladder places keep their Puzzle after a restore. The built-in Puzzles are kept too.
+- The corpus Puzzles the owner's history points at are kept, with their ratings and Themes, so attempts, sessions, lists and package places keep their Puzzle after a restore. The built-in Puzzles are kept too.
 - Never the Lichess token or any key: those live outside the database (ADR 0004).
 
 A backup is a complete SQLite database with the same schema as the live one. Tables:
@@ -15,7 +15,7 @@ A backup is a complete SQLite database with the same schema as the live one. Tab
 |---|---|---|
 | Corpus | `training_puzzle`, `training_puzzle_current`, `training_puzzle_category_member` | Only the Puzzles the owner's rows reference, plus the built-in Puzzles. A kept Puzzle's current observation loses its import, so the next corpus download takes it over. |
 | Corpus bookkeeping | `training_puzzle_corpus_import`, `training_puzzle_corpus_issue` | Empty: after a restore Settings shows no corpus. |
-| Rebuilt indexes | ladder, variation, Openings Puzzles and pattern-family members, counts, fingerprints and packages | Empty: rebuilt at the first start after a restore and after every corpus download. |
+| Rebuilt indexes | pattern, variation, Openings Puzzles and pattern-family members, counts, fingerprints and packages | Empty: rebuilt at the first start after a restore and after every corpus download. |
 | Everything else | all other tables, including `flyway_schema_history` | Copied whole. |
 
 The Puzzle references are the columns listed in `BackupContents`; a test fails when a new column whose name ends in `puzzle_id` is not classified there.

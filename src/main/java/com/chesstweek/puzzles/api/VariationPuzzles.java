@@ -10,7 +10,7 @@ import java.util.Optional;
  * Puzzles tagged with the variation's opening and with the Opening or Middlegame Theme, rated
  * 1800-2199, with the guided-course quality gates, played hardest first; a package holds at most
  * its {@value #MAX_PUZZLES} hardest Puzzles. Each package remembers
- * where the owner stopped, like a pattern ladder, and skips Mastered Puzzles. Attempts are
+ * where the owner stopped and skips Mastered Puzzles. Attempts are
  * ordinary Puzzle attempts, so they count in the Training Lists.
  */
 public interface VariationPuzzles {

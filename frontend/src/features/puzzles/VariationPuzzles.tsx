@@ -68,7 +68,7 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
     {state.kind === 'ready' && state.data.source === null && <p className={panelStyles.muted}>
       {state.data.opening === null
         ? 'This position has no named opening yet, so there are no puzzles of it.'
-        : `The Puzzle Library has no puzzles tagged with ${state.data.opening}. Puzzles of the whole opening family are not used for a variation. If the Lichess puzzles are not imported yet, import them in Admin.`}
+        : `The Puzzle Library has no puzzles tagged with ${state.data.opening}. Puzzles of the whole opening family are not used for a variation. If the Lichess puzzles are not imported yet, import them in Settings.`}
     </p>}
     {state.kind === 'ready' && source !== null && <>
       <p className={panelStyles.muted}>

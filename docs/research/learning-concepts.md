@@ -79,7 +79,7 @@ Before releasing a move, ask what the opponent can do in reply, especially their
 
 ### What it is
 
-Each move should improve the position in a way you can name: it develops a piece, gains time by attacking something, prepares a tactic or a pawn break, improves the worst-placed piece, or stops the opponent's plan. A move that does none of these, or that moves the same piece back and forth without reason, wastes a tempo. When nothing forcing works, the usual advice is to find your **least active piece** and give it a better square (the "worst piece" idea). The Thinking Guide card "Active Middlegame Play" already carries this rule of thumb ([thinking-guide](../specs/thinking-guide.md)).
+Each move should improve the position in a way you can name: it develops a piece, gains time by attacking something, prepares a tactic or a pawn break, improves the worst-placed piece, or stops the opponent's plan. A move that does none of these, or that moves the same piece back and forth without reason, wastes a tempo. When nothing forcing works, the usual advice is to find your **least active piece** and give it a better square (the "worst piece" idea). The Thinking Guide card "Active Middlegame Play" carried this rule of thumb until the Thinking Guide was removed (#231).
 
 ### Why it matters at this stage
 
@@ -122,7 +122,7 @@ Each move should improve the position in a way you can name: it develops a piece
 ### Free online resources
 
 - Hanging Pawns' *Middlegame Strategy* playlist [V11].
-- The existing Thinking Guide card guiding texts in the app (original wording, [thinking-guide](../specs/thinking-guide.md)).
+- The Thinking Guide card guiding texts the app had (original wording), removed with the Thinking Guide (#231).
 
 ## 3. Pawn structures
 
@@ -376,5 +376,5 @@ The defensive Puzzle sets (`defensiveMove`, `equality`) are the smallest change 
 
 - Gobet and Jansen, "Training in chess: A scientific approach": only an unofficial copy was found, so it is not cited.
 - Heisman's *Novice Nook* column: no free article titled for the blunder check could be confirmed; his ChessCafe and Chess.com articles [W1][W2] are cited instead.
-- GM Igor Smirnov's public videos: no specific video on blundering or the worst piece could be confirmed, so none is linked. His principles already appear, in original words, in the Thinking Guide ([thinking-guide](../specs/thinking-guide.md)).
+- GM Igor Smirnov's public videos: no specific video on blundering or the worst piece could be confirmed, so none is linked. His principles appeared, in original words, in the Thinking Guide until it was removed (#231).
 - The exact sections of Lichess Practice and Lichess pawn-structure studies: Lichess refused automated fetches, so these come from search results [W10].

@@ -173,7 +173,6 @@
             <typeName>com.chesstweek.puzzles.web.PuzzleAttemptResponses$MoveResponse:PuzzleAttemptMoveResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$NextResponse:OpeningsPuzzlesNextResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PatternFamilyController$NextResponse:PatternFamilyNextResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.PatternLadderController$NextResponse:PatternLadderNextResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.VariationPuzzlesController$NextResponse:VariationPuzzlesNextResponse</typeName>
             <typeName>com.chesstweek.games.web.GameReviewController$OpeningResponse:GameReviewOpeningResponse</typeName>
             <typeName>com.chesstweek.openings.web.OpeningExplorerController$OpeningResponse:OpeningExplorerOpeningResponse</typeName>
@@ -183,7 +182,6 @@
             <typeName>com.chesstweek.puzzles.web.OwnPuzzleTrainingController$OverviewResponse:OwnPuzzleTrainingOverviewResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$PackageResponse:OpeningsPuzzlesPackageResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PatternFamilyController$PackageResponse:PatternFamilyPackageResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.PatternLadderController$PackageResponse:PatternLadderPackageResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.VariationPuzzlesController$PackageResponse:VariationPuzzlesPackageResponse</typeName>
             <typeName>com.chesstweek.games.web.ChessComController$PlayerResponse:ChessComPlayerResponse</typeName>
             <typeName>com.chesstweek.openings.web.OpeningExplorerController$PlayerResponse:OpeningExplorerPlayerResponse</typeName>
@@ -191,7 +189,6 @@
             <typeName>com.chesstweek.accounts.web.ProfileController$ProfileResponse:ProfileProfileResponse</typeName>
             <typeName>com.chesstweek.games.web.EngineController$ProfileResponse:EngineProfileResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PatternFamilyController$ProgressResponse:PatternFamilyProgressResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.PatternLadderController$ProgressResponse:PatternLadderProgressResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.VariationPuzzlesController$ProgressResponse:VariationPuzzlesProgressResponse</typeName>
             <typeName>com.chesstweek.openings.web.PlaythroughController$ReplyResponse:PlaythroughReplyResponse</typeName>
             <typeName>com.chesstweek.practice.web.GuidedGameController$ReplyResponse:GuidedGameReplyResponse</typeName>
@@ -207,7 +204,6 @@
             <typeName>com.chesstweek.practice.web.GuidedGameController$SummaryResponse:GuidedGameSummaryResponse</typeName>
             <typeName>com.chesstweek.openings.web.StudyController$VariationResponse:StudyVariationResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$VariationResponse:OpeningsPuzzlesVariationResponse</typeName>
-            <typeName>com.chesstweek.practice.web.ThinkingGuideController$MoveBody:ThinkingGuideMoveBody</typeName>
             <typeName>com.chesstweek.openings.web.RepertoireTrainerController$MoveBody:RepertoireTrainerMoveBody</typeName>
             <typeName>com.chesstweek.openings.web.RepertoireController$MoveBody:RepertoireMoveBody</typeName>
             <typeName>com.chesstweek.openings.web.RepertoireTrainerController$SummaryBody:RepertoireTrainerSummaryBody</typeName>

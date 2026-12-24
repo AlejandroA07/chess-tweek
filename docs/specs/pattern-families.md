@@ -6,7 +6,7 @@ Status: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example
 
 Inside one motif, for example Fork, play several puzzles back to back where the position is relatively the same: the same pieces doing the same thing. Only the noise changes: more pieces on the board, more moves before the pattern, or the pattern on another part of the board.
 
-Pattern ladders (Stage 9) do not do this. A ladder holds every puzzle of one Lichess theme ordered by rating, so a knight fork of king and queen can be followed by a pawn fork of two minor pieces. The Lichess theme says "fork" but not which piece forks, what it hits, or how the fork is prepared.
+The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A ladder held every puzzle of one Lichess theme ordered by rating, so a knight fork of king and queen can be followed by a pawn fork of two minor pieces. The Lichess theme says "fork" but not which piece forks, what it hits, or how the fork is prepared.
 
 ## Definitions
 
@@ -28,11 +28,11 @@ Pattern ladders (Stage 9) do not do this. A ladder holds every puzzle of one Lic
 6. **Wider fork rules (2026-12-14):** the rules that find the fork are widened in the first part, so that fewer fork-tagged puzzles are left without a family (see "Findings"). As built in Part 1, a fork also counts when the forking piece is taken and the recapture on its square wins more, when the fork gives check and the solution ends in mate (a family of its own), and when the solution ends on the fork. Measured over all Fork puzzles, the share without a family fell from 23.5% to 7.8%. The owner confirmed after Part 1 that a capturing fork move and a fork that wins by mate may be told apart in the fingerprint.
 7. **A Fork family is the forking piece (2026-12-14, after Part 1):** with the full fingerprint, Fork alone had 701 families (61 kinds of fork, multiplied by the moves before them), too many to browse. The owner chose to group by the piece that forks, not by what it forks or the moves before it, and to change this later if the puzzles feel too different. On the owner's library this gives six families and 24 packages holding 151,986 Puzzles, 87% of the fork Puzzles rated 1500–2299 (Knight forks 59,193; Queen forks 52,949; Rook forks 14,687; Bishop forks 14,046; Pawn forks 10,780; King forks 331).
 8. **Placement (2026-12-14):** Fork families is under Training, with its own card on the Training Dashboard.
-9. **Place in a package (2026-12-14):** as in pattern ladders, the place moves when a Puzzle is started, so an unfinished Puzzle is skipped until the package is restarted (owner confirmed).
+9. **Place in a package (2026-12-14):** as in the former pattern ladders, the place moves when a Puzzle is started, so an unfinished Puzzle is skipped until the package is restarted (owner confirmed).
 
-## Carried over from pattern ladders
+## Shared rules
 
-These follow the Stage 9 decisions unless the owner says otherwise when reviewing this plan:
+These follow the Stage 9 decisions, first made for the pattern ladders:
 
 - Only quality-gated corpus puzzles: rating deviation at most 90, popularity at least 80, at least 200 plays. Positions are never generated or altered.
 - Each package remembers where the owner stopped, and can be restarted. Mastered puzzles are skipped.
@@ -60,7 +60,7 @@ From the owner's library, 2026-11-01 snapshot: 456,127 quality-gated Fork puzzle
 
 Owner decisions 7 and 8 (2026-12-14). They follow the shared tokens and module cards of Openings Puzzles, the closest existing Training page.
 
-- **Training.** Fork families is in the Training sub-menu and on the Training Dashboard after Openings Puzzles: Guided Game, Guided Reasoning, Openings Puzzles, Fork families, Thinking Guide. With five cards the dashboard shows a row of three and a centred row of two, as the main Dashboard does. The card's status line is "6 families by forking piece" (or "No fork families yet"). The pages need the Lichess connection, because the place is kept per account, and are titled "Fork families" in the page title, with no eyebrow or introduction at the top.
+- **Training.** Fork families is in the Training sub-menu and on the Training Dashboard after Openings Puzzles: Guided Game, Guided Reasoning, Openings Puzzles, Fork families. With four cards the dashboard shows them two by two. The card's status line is "6 families by forking piece" (or "No fork families yet"). The pages need the Lichess connection, because the place is kept per account, and are titled "Fork families" in the page title, with no eyebrow or introduction at the top.
 - **The Fork families page** (centred like a dashboard) opens with "Back to Training dashboard", then the shared dashboard cards, one per family, largest first: the family's name ("Knight forks"), its packages as the description ("1500–1699 25,659 · 1700–1899 15,675 · 1900–2099 12,363 · 2100–2299 5,496"), its size as the status line ("59,193 puzzles"), and "Open". With no families it says that they appear after the Lichess Puzzle database is imported from Settings.
 - **A family's page** opens with "Back to Fork families", then the family's name as the heading and one muted line: "Every fork by a knight, whatever it hits and whatever comes before it. Each package starts with the fewest pieces on the board." Below it, one package card per shown band in rating order, side by side (two across, stacked on narrow windows), in the shared module-card style: the eyebrow "Fewest pieces first", the band ("1500–1699") with its size, the place in words ("At puzzle 34 of 25,659. Last rating 1612." or "Not started."), then Start (not started) or Continue as the primary link and, once started, Restart as a text button with an inline confirmation ("Keep my place" with initial focus / "Restart package") that says only the place is forgotten and the Training Lists are unchanged. A band with fewer than 10 puzzles has no card.
 - **A package** is the shared puzzle player with its header (the eyebrow "Fork families · 1500–1699", the family's name as the title, and one line on the order and that every attempt counts in the Training Lists), "Back to Knight forks", the place as the fact beside the board ("Puzzle 35 of 25,659"), and "Next fork" as the next action. After a puzzle, as in Openings Puzzles, one muted line says the board stays open to explore, followed by the way back and "Open the source game on Lichess". When nothing is left after the place it says so and offers "Back to Knight forks" (with focus) instead of trying again.

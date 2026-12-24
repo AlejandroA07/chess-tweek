@@ -10,7 +10,6 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { OwnPuzzles, type OwnRoute } from './OwnPuzzles'
-import { PatternLadders } from './PatternLadders'
 import {
   PuzzlePlayer,
   reportSessionFailure,
@@ -113,9 +112,6 @@ export function PuzzleTraining({
 
   if (route.kind.startsWith('own-')) {
     return <OwnPuzzles route={route as OwnRoute} onSessionFailure={onSessionFailure} />
-  }
-  if (route.kind === 'ladders' || route.kind === 'ladder' || route.kind === 'ladder-play' || route.kind === 'ladder-fast') {
-    return <PatternLadders route={route} categories={categories} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'repetition') return <RepetitionDashboard onSessionFailure={onSessionFailure} />
   if (route.kind === 'mastered') return <MasteredView onSessionFailure={onSessionFailure} />

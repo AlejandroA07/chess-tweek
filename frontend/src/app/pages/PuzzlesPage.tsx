@@ -1,4 +1,4 @@
-// Puzzles: the dashboard, themes, openings, pattern ladders, Own Puzzles, and repetition.
+// Puzzles: the dashboard, themes, openings, Own Puzzles, and repetition.
 import { lazy } from 'react'
 import { puzzleRoute } from '../../features/puzzles/puzzleRoutes'
 import { useHashAddress, useShell, type PageHandle } from '../shell'

@@ -2,28 +2,18 @@ import type {
   CategoriesResponse,
   CategoryKind as CategoryKindResponse,
   CategoryResponse,
-  FastAttemptResponse,
-  FastLadderResponse,
   HintResponse,
-  LadderResponse,
   ListCountResponse,
   MasteredResponse,
   PackagesResponse,
-  PatternLadderNextResponse,
-  PatternLadderPackageResponse,
-  PatternLadderProgressResponse,
-  PatternResponse,
-  PatternsResponse,
   PuzzleAttemptAttemptResponse,
   PuzzleAttemptCompletionResponse,
   PuzzleAttemptMoveResponse,
   PuzzleAttemptSessionResponse,
-  RatingPackage,
   RepetitionResponse,
   RevealResponse,
   SessionAttemptResponse,
   SourceResponse,
-  StepResponse,
   TrainingList as TrainingListResponse,
   VariationPhase as VariationPhaseResponse,
   VariationPuzzlesNextResponse,
@@ -146,90 +136,6 @@ export async function startCategoryPuzzle(kind: CategoryKind, key: string): Prom
   return json<PuzzleAttempt>(await send(`${base}/categories/${kind}/${encodeURIComponent(key)}/attempts`))
 }
 
-/** A fixed rating package of a pattern ladder; `high` is exclusive. */
-export type RatingPackageKey = RatingPackage
-
-export const RATING_PACKAGES: { key: RatingPackageKey; label: string }[] = [
-  { key: 'up-to-1000', label: 'Below 1000' },
-  { key: '1000-1400', label: '1000–1399' },
-  { key: '1400-1800', label: '1400–1799' },
-  { key: '1800-2200', label: '1800–2199' },
-  { key: '2200-2600', label: '2200–2599' },
-  { key: '2600-plus', label: '2600 and above' },
-]
-
-export type LadderPattern = PatternResponse
-
-/** How many puzzles were presented since the package was started or restarted, and the last rating. */
-export type LadderProgress = PatternLadderProgressResponse
-
-export type LadderPackage = PatternLadderPackageResponse
-
-export type Ladder = LadderResponse
-
-export type LadderStep = PatternLadderNextResponse | VariationPuzzlesNextResponse
-
-export async function loadLadderPatterns(signal?: AbortSignal): Promise<LadderPattern[]> {
-  return (await read<PatternsResponse>(`${base}/ladders`, signal)).patterns
-}
-
-export async function loadLadder(pattern: string, signal?: AbortSignal): Promise<Ladder> {
-  if (!isCategoryKey(pattern)) throw new PuzzleRequestError('unavailable')
-  return read<LadderResponse>(`${base}/ladders/${encodeURIComponent(pattern)}`, signal)
-}
-
-export async function nextLadderPuzzle(pattern: string, ratingPackage: RatingPackageKey): Promise<LadderStep> {
-  if (!isCategoryKey(pattern) || !isPackageKey(ratingPackage)) throw new PuzzleRequestError('unavailable')
-  return json<PatternLadderNextResponse>(
-    await send(`${base}/ladders/${encodeURIComponent(pattern)}/${ratingPackage}/attempts`))
-}
-
-export async function restartLadder(pattern: string, ratingPackage: RatingPackageKey): Promise<void> {
-  if (!isCategoryKey(pattern) || !isPackageKey(ratingPackage)) throw new PuzzleRequestError('unavailable')
-  await send(`${base}/ladders/${encodeURIComponent(pattern)}/${ratingPackage}/restart`)
-}
-
-/** Moves the place so the package's next puzzle is the one at `position` (1-based). */
-export async function jumpInLadder(pattern: string, ratingPackage: RatingPackageKey, position: number): Promise<void> {
-  if (!isCategoryKey(pattern) || !isPackageKey(ratingPackage) || !isInteger(position, 1, 100_000_000)) {
-    throw new PuzzleRequestError('unavailable')
-  }
-  await send(`${base}/ladders/${encodeURIComponent(pattern)}/${ratingPackage}/jump`, { position })
-}
-
-export type FastLadder = FastLadderResponse
-
-/** A rating step names its range (`ratingHigh` exclusive); a combination step names the other pattern. */
-export type FastStep =
-  | { kind: 'rating'; ratingLow: number; ratingHigh: number }
-  | { kind: 'combination'; key: string; name: string }
-
-export type FastLadderStep = { attempt: PuzzleAttempt; position: number; total: number; step: FastStep }
-
-export async function startFastLadder(pattern: string): Promise<FastLadder> {
-  if (!isCategoryKey(pattern)) throw new PuzzleRequestError('unavailable')
-  return json<FastLadder>(await send(`${base}/ladders/${encodeURIComponent(pattern)}/fast`))
-}
-
-export async function nextFastLadderPuzzle(fastLadderId: number): Promise<FastLadderStep> {
-  if (!isInteger(fastLadderId, 1, Number.MAX_SAFE_INTEGER)) throw new PuzzleRequestError('unavailable')
-  const value = await json<FastAttemptResponse>(await send(`${base}/ladders/fast/${fastLadderId}/attempts`))
-  return { attempt: value.attempt, position: value.position, total: value.total, step: fastStep(value.step) }
-}
-
-/** A step carries either the other pattern or a rating range. */
-function fastStep(step: StepResponse): FastStep {
-  if (step.combinedWith !== null) {
-    return { kind: 'combination', key: step.combinedWith.key, name: step.combinedWith.name }
-  }
-  if (step.ratingLow === null || step.ratingHigh === null) throw new PuzzleRequestError('unavailable')
-  return { kind: 'rating', ratingLow: step.ratingLow, ratingHigh: step.ratingHigh }
-}
-
-export function isPackageKey(value: unknown): value is RatingPackageKey {
-  return RATING_PACKAGES.some((entry) => entry.key === value)
-}
-
 export async function submitPuzzleMove(attemptId: number, move: string): Promise<PuzzleMoveResult> {
   return moveResult(await json<PuzzleAttemptMoveResponse<PuzzleCompletion>>(
     await send(`${base}/attempts/${attemptId}/moves`, { move })))
@@ -338,7 +244,7 @@ function variationPath(source: VariationSource, phase: VariationPhase) {
   return `/api/study/puzzles/${source.kind}/${encodeURIComponent(source.key)}/${phase}`
 }
 
-export async function nextVariationPuzzle(source: VariationSource, phase: VariationPhase): Promise<LadderStep> {
+export async function nextVariationPuzzle(source: VariationSource, phase: VariationPhase): Promise<VariationPuzzlesNextResponse> {
   return json<VariationPuzzlesNextResponse>(await send(`${variationPath(source, phase)}/attempts`))
 }
 

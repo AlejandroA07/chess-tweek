@@ -101,7 +101,7 @@ public final class VariationPuzzlesController {
                                 .body(new NextResponse(
                                         PuzzleAttemptResponses.attempt(next.attempt()),
                                         new ProgressResponse(next.progress().presented(), next.progress().lastRating())));
-                        // The player treats a used-up package like a used-up ladder package.
+                        // The player treats a used-up package like any other.
                         case COMPLETE -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.LADDER_COMPLETE);
                         case NOT_FOUND -> TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND);
                     };

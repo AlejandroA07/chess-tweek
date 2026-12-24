@@ -136,10 +136,6 @@ export interface CorpusResponse {
     stored: StoredResponse | null;
 }
 
-export interface CountsResponse {
-    counts: { [index: string]: number };
-}
-
 export interface CoverageBody {
     checkedPositions: number;
     coveredPercent: number;
@@ -225,18 +221,6 @@ export interface FamilySummaryResponse {
     key: string;
     packages: PatternFamilyPackageResponse[];
     puzzles: number;
-}
-
-export interface FastAttemptResponse {
-    attempt: PuzzleAttemptAttemptResponse;
-    position: number;
-    step: StepResponse;
-    total: number;
-}
-
-export interface FastLadderResponse {
-    fastLadderId: number;
-    total: number;
 }
 
 export interface FavoritesResponse {
@@ -513,11 +497,6 @@ export interface JudgementResponse {
     whiteExpectedBefore: number;
 }
 
-export interface LadderResponse {
-    packages: PatternLadderPackageResponse[];
-    pattern: PatternResponse;
-}
-
 export interface LastRestoreResponse {
     at: DateAsString;
     backup: string;
@@ -588,16 +567,6 @@ export interface Line {
     win: number;
 }
 
-export interface LineBody {
-    card: KeptCard;
-    cardStartPly: number;
-    fen: string;
-    id: number;
-    keptAt: DateAsString;
-    moves: ThinkingGuideMoveBody[];
-    side: PlayerColor;
-}
-
 export interface LineMoveResponse {
     fen: string;
     san: string;
@@ -608,10 +577,6 @@ export interface LineResponse {
     fen: string;
     moves: LineMoveResponse[];
     start: string;
-}
-
-export interface LinesResponse {
-    lines: LineBody[];
 }
 
 export interface ListCountResponse {
@@ -893,35 +858,6 @@ export interface PatternFamilyPackageResponse {
 export interface PatternFamilyProgressResponse {
     lastRating: number;
     presented: number;
-}
-
-export interface PatternLadderNextResponse {
-    attempt: PuzzleAttemptAttemptResponse;
-    progress: PatternLadderProgressResponse;
-}
-
-export interface PatternLadderPackageResponse {
-    high: number;
-    key: RatingPackage;
-    low: number;
-    progress: PatternLadderProgressResponse | null;
-    puzzles: number;
-}
-
-export interface PatternLadderProgressResponse {
-    lastRating: number;
-    presented: number;
-}
-
-export interface PatternResponse {
-    group: string;
-    key: string;
-    name: string;
-    puzzles: number;
-}
-
-export interface PatternsResponse {
-    patterns: PatternResponse[];
 }
 
 export interface Perf {
@@ -1246,12 +1182,6 @@ export interface StatusResponse {
     waitReason: AutomaticWaitReason | null;
 }
 
-export interface StepResponse {
-    combinedWith: PatternResponse | null;
-    ratingHigh: number | null;
-    ratingLow: number | null;
-}
-
 export interface StorageResponse {
     databaseBytes: number;
     requiredFreeBytes: number;
@@ -1327,12 +1257,6 @@ export interface Tactic {
 export interface TacticResponse {
     kind: OwnTacticKind;
     theme: string;
-}
-
-export interface ThinkingGuideMoveBody {
-    fen: string;
-    san: string;
-    uci: string;
 }
 
 export interface TimeControl {
@@ -1455,8 +1379,6 @@ export type JobPerspective = "my_moves" | "opponent_moves" | "both";
 
 export type JobState = "running" | "completed" | "failed" | "canceled";
 
-export type KeptCard = "opening-readiness" | "active-middlegame" | "calculation-and-plans";
-
 export type MastersResult = "1-0" | "0-1" | "1/2-1/2" | "*";
 
 export type MateEvent = "none" | "missed_mate" | "allowed_mate";
@@ -1484,8 +1406,6 @@ export type Phase = "downloading" | "importing" | "finalizing" | "paused" | "fai
 export type PlayerColor = "white" | "black";
 
 export type PlaythroughEnding = "none" | "checkmate" | "stalemate";
-
-export type RatingPackage = "up-to-1000" | "1000-1400" | "1400-1800" | "1800-2200" | "2200-2600" | "2600-plus";
 
 export type RepertoireColor = "white" | "black";
 

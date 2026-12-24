@@ -13,7 +13,7 @@ An immutable chess position and validated solution line with provenance, rating,
 _Avoid_: Exercise, lesson position
 
 **Normal Puzzle**:
-A Puzzle imported from the canonical Lichess Puzzle Library and trained through Random, By Category, ladders, families, Openings Puzzles, or the Normal Puzzles repetition dashboard.
+A Puzzle imported from the canonical Lichess Puzzle Library and trained through Random, By Category, families, Openings Puzzles, or the Normal Puzzles repetition dashboard.
 _Avoid_: Course puzzle, copied puzzle
 
 **Own Puzzle**:
@@ -38,11 +38,11 @@ _Avoid_: Cluster, similar puzzles, motif group
 
 **Motif**:
 A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork is the first; Pin, Skewer, and Discovered attack are planned.
-_Avoid_: Pattern (the Pattern Ladder term)
+_Avoid_: Pattern (the term of the removed Pattern Ladders)
 
 **Family Package**:
 A Pattern Family within one band: a 200-point rating range from 1500 to 2299 (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
-_Avoid_: Ladder, rating package (the Pattern Ladder term)
+_Avoid_: Ladder, rating package (the terms of the removed Pattern Ladders)
 
 **Exercise**:
 A training presentation that references one Puzzle and supplies context-specific instructions, hints, and explanation.

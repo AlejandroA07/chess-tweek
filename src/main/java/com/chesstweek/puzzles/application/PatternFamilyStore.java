@@ -11,14 +11,14 @@ import com.chesstweek.puzzles.api.PatternFamilies;
 /**
  * Pattern-family fingerprints, packages, and each account's place (migration V43). Fingerprints are
  * written inside every import and, when missing, at startup; the packages are rebuilt from them and
- * the pattern ladder index,
+ * the pattern index ({@code training_puzzle_ladder_member}),
  * so a package holds only current, quality-gated Puzzles of the motif's Theme. Requests only seek
  * the member primary key and read stored package sizes.
  */
 public interface PatternFamilyStore {
 
     /**
-     * The motif's ladder Puzzles within the bands' rating range that have no fingerprint of
+     * The motif's Puzzles in the pattern index within the bands' rating range that have no fingerprint of
      * {@code rulesVersion}, by Puzzle ID.
      */
     List<Long> pendingFingerprints(String motif, int rulesVersion);
@@ -30,7 +30,7 @@ public interface PatternFamilyStore {
     void saveFingerprints(String motif, int rulesVersion, List<Fingerprint> fingerprints);
 
     /**
-     * Rebuilds the motif's packages from its ladder Puzzles and their fingerprints of
+     * Rebuilds the motif's packages from its Puzzles in the pattern index and their fingerprints of
      * {@code rulesVersion}, one family per forking piece, keeping only packages of at least
      * {@link PatternFamilies#MIN_PACKAGE_SIZE}.
      */

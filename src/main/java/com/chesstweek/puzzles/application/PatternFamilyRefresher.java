@@ -13,11 +13,11 @@ import com.chesstweek.puzzles.application.PatternFamilyStore;
 import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
 
 /**
- * Keeps the fork families up to date. Fingerprints are computed for the fork ladder Puzzles that
+ * Keeps the fork families up to date. Fingerprints are computed for the fork Puzzles of the pattern index that
  * have none of the current {@link ForkFingerprints#RULES_VERSION}, then the packages are rebuilt:
  *
  * <ul>
- *   <li>after every import, inside the import, like the ladder index, so no second writer ever
+ *   <li>after every import, inside the import, like the pattern index, so no second writer ever
  *       races a request; only the import's new Puzzles need fingerprints;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
  *       V43, about 10 seconds on the full library, and after a rules change), and the packages are

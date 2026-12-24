@@ -93,7 +93,7 @@ class PuzzleCategoryIndex {
 
     /**
      * Recounts every category's Puzzles in one pass over the membership primary key, then rebuilds
-     * the pattern-ladder index and its rating-band counts, the variation packages, and the Openings
+     * the pattern index, the variation packages, and the Openings
      * Puzzles index, and announces the change so the pattern families, which need the chess rules
      * and live in another package, are rebuilt in the same transaction ({@link PuzzleLibraryChanged}).
      * Call once after an import changes membership, never on a request.
@@ -105,7 +105,7 @@ class PuzzleCategoryIndex {
                     SELECT COUNT(*) FROM training_puzzle_category_member m
                     WHERE m.category_id = training_puzzle_category.id)
                 """);
-        refreshLadders();
+        refreshPatternIndex();
         refreshVariationPackages();
         openingsPuzzles.rebuild();
         events.publishEvent(new PuzzleLibraryChanged());
@@ -148,7 +148,7 @@ class PuzzleCategoryIndex {
                   ON opening.kind IN ('opening_family', 'opening_variation') AND opening.classification_key = s.tag
                 WHERE s.tag <> ''
                 """,
-                VARIATION_LOW, VARIATION_HIGH, LADDER_MAX_RATING_DEVIATION, LADDER_MIN_POPULARITY, LADDER_MIN_PLAYS);
+                VARIATION_LOW, VARIATION_HIGH, QUALITY_MAX_RATING_DEVIATION, QUALITY_MIN_POPULARITY, QUALITY_MIN_PLAYS);
         trimVariationPackages(VARIATION_CAP);
         jdbc.update("""
                 INSERT INTO training_puzzle_variation_count (category_id, phase, puzzle_count)
@@ -184,11 +184,12 @@ class PuzzleCategoryIndex {
     static final int VARIATION_HIGH = 2200;
 
     /**
-     * Rebuilds the quality-gated, rating-ordered members of every pattern Theme and their counts
-     * per 100-point rating band (migration V17 holds the same definition for existing libraries).
+     * Rebuilds the pattern index: the quality-gated, rating-ordered members of every pattern Theme,
+     * which the Fork families build their packages from (migration V17 holds the same definition for
+     * existing libraries). Its table keeps the name of the removed pattern ladders that first used
+     * it (migration V48).
      */
-    private void refreshLadders() {
-        jdbc.update("DELETE FROM training_puzzle_ladder_band");
+    private void refreshPatternIndex() {
         jdbc.update("DELETE FROM training_puzzle_ladder_member");
         jdbc.update("""
                 INSERT INTO training_puzzle_ladder_member (category_id, rating, puzzle_id)
@@ -204,31 +205,25 @@ class PuzzleCategoryIndex {
                   AND c.rating_deviation <= ?
                   AND c.popularity >= ?
                   AND c.play_count >= ?
-                """.formatted(LADDER_GROUP_PLACEHOLDERS),
-                ladderGateArguments());
-        jdbc.update("""
-                INSERT INTO training_puzzle_ladder_band (category_id, band, puzzle_count)
-                SELECT category_id, rating / 100, COUNT(*)
-                FROM training_puzzle_ladder_member
-                GROUP BY category_id, rating / 100
-                """);
+                """.formatted(PATTERN_GROUP_PLACEHOLDERS),
+                patternGateArguments());
     }
 
-    /** The Theme catalog groups whose Themes are pattern ladders (owner decision, 2026-11-26). */
-    static final List<String> LADDER_GROUPS = List.of("Mate themes", "Motifs", "Advanced");
-    /** One {@code ?} per ladder group, for an {@code IN (...)} over {@link #LADDER_GROUPS}. */
-    static final String LADDER_GROUP_PLACEHOLDERS =
-            String.join(", ", java.util.Collections.nCopies(LADDER_GROUPS.size(), "?"));
-    /** The guided-course quality gates that every ladder Puzzle meets. */
-    static final int LADDER_MAX_RATING_DEVIATION = 90;
-    static final int LADDER_MIN_POPULARITY = 80;
-    static final int LADDER_MIN_PLAYS = 200;
+    /** The Theme catalog groups whose Themes are patterns (owner decision, 2026-11-26). */
+    static final List<String> PATTERN_GROUPS = List.of("Mate themes", "Motifs", "Advanced");
+    /** One {@code ?} per pattern group, for an {@code IN (...)} over {@link #PATTERN_GROUPS}. */
+    static final String PATTERN_GROUP_PLACEHOLDERS =
+            String.join(", ", java.util.Collections.nCopies(PATTERN_GROUPS.size(), "?"));
+    /** The guided-course quality gates that every Puzzle in the pattern index meets. */
+    static final int QUALITY_MAX_RATING_DEVIATION = 90;
+    static final int QUALITY_MIN_POPULARITY = 80;
+    static final int QUALITY_MIN_PLAYS = 200;
 
-    private static Object[] ladderGateArguments() {
-        List<Object> arguments = new ArrayList<>(LADDER_GROUPS);
-        arguments.add(LADDER_MAX_RATING_DEVIATION);
-        arguments.add(LADDER_MIN_POPULARITY);
-        arguments.add(LADDER_MIN_PLAYS);
+    private static Object[] patternGateArguments() {
+        List<Object> arguments = new ArrayList<>(PATTERN_GROUPS);
+        arguments.add(QUALITY_MAX_RATING_DEVIATION);
+        arguments.add(QUALITY_MIN_POPULARITY);
+        arguments.add(QUALITY_MIN_PLAYS);
         return arguments.toArray();
     }
 

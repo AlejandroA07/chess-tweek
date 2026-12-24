@@ -11,7 +11,7 @@ import com.chesstweek.MigratedDatabase;
 /**
  * A migrated database holding a little of everything a backup sorts: an owner profile, a corpus
  * import with three Puzzles (one the owner attempted, one built in, one only in the corpus), their
- * current observations and memberships, and a rebuilt ladder index.
+ * current observations and memberships, and a rebuilt pattern index.
  */
 final class BackupFixture {
 

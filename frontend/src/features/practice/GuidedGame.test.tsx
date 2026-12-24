@@ -140,7 +140,7 @@ describe('GuidedGame', () => {
     expect(screen.queryByRole('region', { name: 'Coach' })).not.toBeInTheDocument()
     expect(screen.queryByText('Why?')).not.toBeInTheDocument()
     // In Auto, no Lichess list is shown or read until asked for.
-    expect(await screen.findByText('2nd most played of 3, 2,000 games')).toBeInTheDocument()
+    expect(await screen.findByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('GET /api/explorer/lichess'))).toEqual([])
     // On request: the list the reply came from, with the reply marked; the record says how it was chosen.
@@ -149,7 +149,7 @@ describe('GuidedGame', () => {
     expect(within(replies).getAllByRole('row').map((row) => row.textContent)).toEqual([
       'RankMoveGamesShare', '1e5 played2,00063%', '2c590028%', '3e63009%',
     ])
-    expect(screen.getByText('2nd most played of 3, 2,000 games')).toBeInTheDocument()
+    expect(screen.getByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
     // Lichess is asked about the exact positions the server sent, castling rights included: a
     // position rebuilt without them is a different one to Lichess, with no games.
     const lookup = (fen: string) => `GET /api/explorer/lichess?${new URLSearchParams({ fen, speeds: 'rapid', ratings: '1400,1600,1800' })}`
@@ -333,7 +333,7 @@ describe('GuidedGame', () => {
     expect(await screen.findByText(/Lichess asked for a short pause/)).toBeInTheDocument()
     paused = false
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
-    expect(await screen.findByText('2nd most played of 5, 1,200 games')).toBeInTheDocument()
+    expect(await screen.findByText('2nd most played of 5 replies · 1,200 games')).toBeInTheDocument()
   })
 
   it('takes back a move, from its review or the record, and hides that review until the next move', async () => {

@@ -128,7 +128,9 @@ export function replyNote(move: GameMove, game: GuidedGame) {
   if (move.reply !== null) {
     const games = move.reply.games === 1 ? '1 game' : `${move.reply.games.toLocaleString('en-US')} games`
     const rank = move.reply.rank === 1 ? 'most played' : `${ordinal(move.reply.rank)} most played`
-    return `${rank} of ${move.reply.listed}, ${games}`
+    // The reply count and the game count read as two numbers, not one ("of 12, 240,528,673").
+    const listed = move.reply.listed === 1 ? '1 reply' : `${move.reply.listed} replies`
+    return `${rank} of ${listed} · ${games}`
   }
   return game.opponent.kind === 'common_replies' ? `Stockfish: no games at ${COMMON_REPLY_RANGE}` : ''
 }

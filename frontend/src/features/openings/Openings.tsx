@@ -367,7 +367,7 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
         <p className={styles.summary}>
           <span className={styles.technical}>{total.toLocaleString()}</span> games · White wins {percent(data.results.white, total)} · Draws {percent(data.results.draws, total)} · Black wins {percent(data.results.black, total)}
         </p>
-        <MovesTable moves={data.moves} canPlay={canPlay} showRating={state.kind === 'lichess'} label={`Moves played in ${DATABASE_LABELS[database]} games`} onPlay={onPlay} />
+        <MovesTable moves={data.moves} canPlay={canPlay} showRating={state.kind === 'lichess'} label={database === 'mine' ? 'Moves played in your games' : `Moves played in ${DATABASE_LABELS[database]} games`} onPlay={onPlay} />
       </>}
     {state.kind === 'lichess' && state.data.topGames.length > 0 && <div>
       <h3>Top games</h3>

@@ -192,6 +192,7 @@ describe('Openings', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'My games' }))
     const link = await screen.findByRole('link', { name: 'Won as white against Rival (1500)' })
     expect(link).toHaveAttribute('href', '#/games/lichess/game0001')
+    expect(screen.getByRole('table', { name: 'Moves played in your games' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Played as'), { target: { value: 'black' } })
     await waitFor(() => expect(requests).toContain(`GET /api/explorer/my-games?fen=${START_FEN}&color=black`))
   })

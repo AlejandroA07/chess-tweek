@@ -105,7 +105,7 @@ describe('GuidedGame', () => {
     expect(within(recent).getAllByRole('listitem')).toHaveLength(2)
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
-    expect(screen.getByText('White against Stockfish 1700; 12 moves, in progress; 1 inaccuracies, 0 mistakes, 0 blunders; 1 retry'))
+    expect(screen.getByText('White against Stockfish 1700; 12 moves, in progress; 1 inaccuracy, 0 mistakes, 0 blunders; 1 retry'))
       .toBeInTheDocument()
     expect(window.localStorage.length).toBe(0)
   })

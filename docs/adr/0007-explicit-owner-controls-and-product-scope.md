@@ -4,6 +4,8 @@ The app helps after games; it never plays or assists during them. There is no Bo
 
 Amended 2026-12-11 by owner request: automatic analysis of the owner's moves in Chess.com games, behind an Admin switch that is off at every start, one game at a time on one low-priority thread, giving way whenever the owner uses the engine.
 
+Amended 2026-12-25 by owner request (#228): automatic analysis is removed. Every analysis again starts from an explicit owner control, one game at a time.
+
 Out of scope: hosting or deployment, multiple users, a chatbot, Puzzle results written back to Lichess, variants other than standard chess, and a Chess Tweek rating.
 
 Reopen when the owner starts a separately planned feature whose fair-play, permission, and resource decisions are settled from scratch.

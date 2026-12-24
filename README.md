@@ -80,6 +80,6 @@ Install the requirements above and clone the repository on the new Mac. Then, wi
 ## Product principles
 
 - Game data, analysis results, training history, and backups stay on the local computer.
-- Lichess retrieval and Stockfish analysis happen only when explicitly requested; the one exception is the Settings switch for automatic analysis of Chess.com games, off at every start.
+- Lichess retrieval and Stockfish analysis happen only when explicitly requested.
 - Analysis findings remain reproducible through versioned engine settings and immutable analysis versions.
 - Features are delivered as small, testable vertical slices.

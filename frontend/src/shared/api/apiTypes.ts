@@ -1168,20 +1168,6 @@ export interface Statistics {
     moves: number;
 }
 
-export interface StatusResponse {
-    analyzed: number;
-    currentGameId: string | null;
-    eligible: number;
-    judged: number;
-    pass: JobPass | null;
-    problem: AutomaticProblem | null;
-    resumesAt: string | null;
-    skipped: number;
-    state: AutomaticState;
-    total: number;
-    waitReason: AutomaticWaitReason | null;
-}
-
 export interface StorageResponse {
     databaseBytes: number;
     requiredFreeBytes: number;
@@ -1330,12 +1316,6 @@ export interface WikibooksBody {
     page: PageBody | null;
     status: WikibooksStatus;
 }
-
-export type AutomaticProblem = "engine_unavailable" | "engine_failed" | "no_profile" | "profile_outdated" | "storage_failed";
-
-export type AutomaticState = "off" | "analyzing" | "waiting" | "finished" | "halted";
-
-export type AutomaticWaitReason = "rest" | "owner_using_engine";
 
 export type BotGroupType = "lichess_ai" | "bot_rating_band" | "bot_unrated";
 

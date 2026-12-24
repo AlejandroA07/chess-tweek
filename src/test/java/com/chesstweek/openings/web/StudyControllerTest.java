@@ -57,7 +57,10 @@ class StudyControllerTest {
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.variation[2].san").value("Bf4"))
                 .andExpect(jsonPath("$.fen").value(AFTER_BF4))
-                .andExpect(jsonPath("$.opening.name").value("London System"))
+                // The variation is named from its own moves; the main line's name is kept apart.
+                .andExpect(jsonPath("$.opening.name").value("Queen's Pawn Game: Accelerated London System"))
+                .andExpect(jsonPath("$.opening.eco").value("D00"))
+                .andExpect(jsonPath("$.mainLineOpening.name").value("London System"))
                 .andExpect(jsonPath("$.positionGames").value(500))
                 .andExpect(jsonPath("$.mainLine[0].san").value("Nf6"))
                 .andExpect(jsonPath("$.mainLine[0].games").value(300))
@@ -70,6 +73,17 @@ class StudyControllerTest {
 
         assertThat(calls).containsExactly("masters " + AFTER_BF4, "masters "
                 + "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3");
+    }
+
+    @Test
+    void namesAnUnnamedPositionAfterTheDeepestNamedOneOnTheWayAndTheStartAsNone() throws Exception {
+        // 1. d4 d5 2. Bf4 Nf6 is not in the table itself: the name of 1. d4 d5 2. Bf4 is kept.
+        mvc(connected()).perform(variation("{\"moves\":[\"d2d4\",\"d7d5\",\"c1f4\",\"g8f6\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.opening.name").value("Queen's Pawn Game: Accelerated London System"));
+        mvc(connected()).perform(variation("{\"moves\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.opening").doesNotExist());
     }
 
     @Test

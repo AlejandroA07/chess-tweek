@@ -192,6 +192,10 @@ function StudyPage({ route, onSessionFailure }: {
         {data.variation.length === 0 ? 'Starting position.' : <span className={styles.technical}>{movesText(data.variation, whiteFirst, firstMove)}</span>}
         {' '}{data.positionGames.toLocaleString('en-US')} Masters {data.positionGames === 1 ? 'game reached' : 'games reached'} this position.
       </p>}
+      {/* The title names the position chosen; the main line's deeper name is shown apart (docs/specs/study-variation.md). */}
+      {data !== null && data.mainLineOpening !== null && data.mainLineOpening.name !== data.opening?.name && <p>
+        The main line goes on into <span className={styles.technical}>{data.mainLineOpening.eco}</span> {data.mainLineOpening.name}.
+      </p>}
       {variation.kind === 'loading' && <p role="status">Following the most played Masters moves…</p>}
       {variation.kind === 'failed' && <div className={panelStyles.notice} role="alert">
         <p>{failureText(variation.failure, 'The variation could not be studied.')}</p>

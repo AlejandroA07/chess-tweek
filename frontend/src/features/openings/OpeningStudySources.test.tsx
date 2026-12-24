@@ -146,7 +146,7 @@ describe('Study page sources', () => {
       const custom = extra(url, init)
       if (custom !== undefined) return custom
       if (url === '/api/study/variation') return response({
-        start: START_FEN, variation: [D4, D5, BF4], fen: BF4.fen, opening: { eco: 'D02', name: 'London System' },
+        start: START_FEN, variation: [D4, D5, BF4], fen: BF4.fen, opening: { eco: 'D02', name: 'London System' }, mainLineOpening: null,
         positionGames: 5000, mainLine: [{ ...NF6, games: 3000 }], ending: 'ply_limit', games: [], stale: false,
       })
       if (url.startsWith('/api/explorer/notes?')) return response({ note: null })

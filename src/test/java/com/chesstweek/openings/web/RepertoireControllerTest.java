@@ -141,6 +141,7 @@ class RepertoireControllerTest {
                 .andExpect(jsonPath("$.retryAfterSeconds").value(60))
                 .andExpect(jsonPath("$.gaps[0].kind").value("reply"))
                 .andExpect(jsonPath("$.gaps[0].path[0]").value("d2d4"))
+                .andExpect(jsonPath("$.gaps[0].afterSan").value("d4"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("liu_token"))));
         assertThat(repertoires.calls).containsExactly("export owner-id 7", "coverage owner-id 7 liu_token");
     }
@@ -233,7 +234,7 @@ class RepertoireControllerTest {
         public Coverage coverage(String accountId, long id, String accessToken) {
             calls.add("coverage " + accountId + " " + id + " " + accessToken);
             return new Coverage(1000, 100_000, 71, CoverageStop.RATE_LIMITED, 60L, 3, List.of(
-                    new Gap(GapKind.REPLY, List.of("d2d4"), START, "e7e6", "e6", 9_000)));
+                    new Gap(GapKind.REPLY, List.of("d2d4"), START, "d4", "e7e6", "e6", 9_000)));
         }
     }
 }

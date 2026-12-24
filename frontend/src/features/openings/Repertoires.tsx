@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 import { positionKey } from '../../shared/chess/boardPosition'
+import { lastMoveText } from '../../shared/chess/moveCount'
 import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
@@ -613,8 +614,8 @@ function CoveragePanel({ state, target, gapIndex, disabled, onCheck, onGoToGap }
 }
 
 function GapText({ gap }: { gap: Gap }) {
-  const moves = gap.path.length
-  const after = <span className={styles.technical}>{moves === 0 ? 'the start' : moves === 1 ? '1 move' : `${moves} moves`}</span>
+  // Named by the move the gap comes after, not by a count of half-moves (docs/specs/move-counts.md).
+  const after = <span className={styles.technical}>{gap.afterSan === null ? 'the start' : lastMoveText(gap.fen, gap.afterSan)}</span>
   if (gap.kind === 'reply' && gap.san !== null) return <>No answer to <span className={styles.technical}>{moveText(gap.fen, gap.san)}</span></>
   if (gap.kind === 'unlisted') return <>Rarer replies Lichess does not list, after {after}</>
   return <>No move prepared after {after}</>

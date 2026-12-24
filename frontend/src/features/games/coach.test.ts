@@ -77,7 +77,7 @@ describe('coach cards', () => {
     }
     expect(coachCard(observed, plies, true).why).toBe(
       '6… e6 lowered your expected score from 48% to 29% (19.1 points). The engine preferred 6… Bf5, which keeps it near 48%. '
-      + 'Compared with the engine’s line at the same point, 4 half-moves on, after 6… e6: your king has 2 pawns in front of it instead of 3; '
+      + 'Compared with the engine’s line at the same point, after 6… e6: your king has 2 pawns in front of it instead of 3; '
       + 'your opponent has 1 passed pawn instead of 0 (on d5). These are observations; the engine does not say they are the reason.',
     )
     expect(coachCard(observed, plies, false).why).toContain('Black’s king has 2 pawns in front of it instead of 3; White has 1 passed pawn instead of 0 (on d5).')

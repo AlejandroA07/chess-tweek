@@ -121,6 +121,9 @@ class RepertoireServiceTest {
         assertThat(coverage.gaps().get(0).path()).containsExactly("d2d4");
         assertThat(coverage.gaps().get(2).kind()).isEqualTo(Repertoires.GapKind.OWN_MOVE);
         assertThat(coverage.gaps().get(2).path()).containsExactly("d2d4", "d7d5", "g1f3", "g8f6");
+        // Each gap names the move it comes after, for "after 3… Nf6" rather than "after 4 moves".
+        assertThat(coverage.gaps().get(0).afterSan()).isEqualTo("d4");
+        assertThat(coverage.gaps().get(2).afterSan()).isEqualTo("Nf6");
         assertThat(coverage.coveredPercent()).isEqualTo(71);
         assertThat(explorer.tokens).containsOnly("token");
 

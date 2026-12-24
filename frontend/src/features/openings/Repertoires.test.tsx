@@ -189,9 +189,9 @@ describe('Repertoires', () => {
         return response({
           target: 1000, startGames: 100_000, coveredPercent: 71, stop: 'complete', retryAfterSeconds: null, checkedPositions: 6,
           gaps: [
-            { kind: 'reply', path: ['d2d4'], fen: AFTER_D4, uci: 'e7e6', san: 'e6', games: 9000 },
-            { kind: 'own_move', path: ['d2d4', 'd7d5'], fen: AFTER_D4_D5, uci: null, san: null, games: 15000 },
-            { kind: 'unlisted', path: ['d2d4'], fen: AFTER_D4, uci: null, san: null, games: 4000 },
+            { kind: 'reply', path: ['d2d4'], fen: AFTER_D4, afterSan: 'd4', uci: 'e7e6', san: 'e6', games: 9000 },
+            { kind: 'own_move', path: ['d2d4', 'd7d5'], fen: AFTER_D4_D5, afterSan: 'd5', uci: null, san: null, games: 15000 },
+            { kind: 'unlisted', path: ['d2d4'], fen: AFTER_D4, afterSan: 'd4', uci: null, san: null, games: 4000 },
           ],
         })
       }
@@ -204,8 +204,8 @@ describe('Repertoires', () => {
     expect(screen.getByText(/3 gaps · 6 positions checked/)).toBeInTheDocument()
     const gaps = screen.getByRole('list', { name: 'Gaps, in repertoire order' })
     expect(within(gaps).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'No answer to 1… e69,000 games', 'No move prepared after 2 moves15,000 games',
-      'Rarer replies Lichess does not list, after 1 move4,000 games',
+      'No answer to 1… e69,000 games', 'No move prepared after 1… d515,000 games',
+      'Rarer replies Lichess does not list, after 1. d44,000 games',
     ])
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to biggest gap' }))

@@ -9,6 +9,7 @@ import {
   type Side,
 } from './guidedGameApi'
 import type { CatalogGame } from '../games/gameCatalog'
+import { movesText } from '../../shared/chess/moveCount'
 
 /** How each review label reads: on its own, and in a sentence about a move. */
 const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
@@ -97,7 +98,7 @@ function count(value: number, singular: string, pluralForm = `${singular}s`) {
 }
 
 export function savedSummary(entry: SavedGame) {
-  const moves = entry.plies === 1 ? '1 move' : `${entry.plies} moves`
+  const moves = movesText(entry.plies)
   const status = entry.phase === 'finished'
     ? entry.result === 'stopped' ? 'stopped' : 'finished'
     : 'in progress'

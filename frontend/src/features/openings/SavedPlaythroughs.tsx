@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
+import { movesText } from '../../shared/chess/moveCount'
 import { storeResult } from '../../shared/api/queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Playthrough } from './Playthrough'
@@ -134,7 +135,7 @@ function summaryText(item: SavedPlaythroughSummary) {
   ].filter((part) => part !== null)
   return [
     `You played ${item.ownerSide === 'white' ? 'White' : 'Black'}`,
-    `${item.plies} ${item.plies === 1 ? 'move' : 'moves'}`,
+    movesText(item.plies),
     labels.length === 0 ? 'no inaccuracy, mistake, or blunder' : labels.join(', '),
     `saved ${dateText(item.savedAt)}`,
   ].join(' · ')

@@ -129,12 +129,14 @@ public interface Repertoires {
     }
 
     /**
-     * A gap. {@code path} is the moves (UCI) from the repertoire's start to {@code fen}; a reply gap
+     * A gap. {@code path} is the moves (UCI) from the repertoire's start to {@code fen}, and
+     * {@code afterSan} the last of them in SAN, null at the start, so a gap can be named by the move
+     * it comes after ("after 2. Bf4") rather than by a count of half-moves (docs/specs/move-counts.md); a reply gap
      * also names the reply, which is not yet in the repertoire. Replies from different positions
      * that reach the same position are one gap, with their games added up: preparing one answers
      * all of them.
      */
-    record Gap(GapKind kind, List<String> path, String fen, String uci, String san, long games) {
+    record Gap(GapKind kind, List<String> path, String fen, String afterSan, String uci, String san, long games) {
 
         public Gap {
             Objects.requireNonNull(kind);

@@ -325,6 +325,7 @@ export interface GameSummaryResponse {
 }
 
 export interface GapBody {
+    afterSan: string | null;
     fen: string;
     games: number;
     kind: GapKind;
@@ -1306,6 +1307,7 @@ export interface StudyVariationResponse {
     fen: string;
     games: GameSummaryResponse[];
     mainLine: MainLineMoveResponse[];
+    mainLineOpening: StudyOpeningResponse | null;
     opening: StudyOpeningResponse | null;
     positionGames: number;
     stale: boolean;

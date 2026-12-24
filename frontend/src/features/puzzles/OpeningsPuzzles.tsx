@@ -314,9 +314,10 @@ export function OpeningsPuzzlePlayer({ variationKey, phase, onSessionFailure }: 
           name: `Puzzle ${attempt.externalId}`,
           detail: `Lichess ${attempt.rating}`,
           discardable: false,
+          // The package's percentage is shown live under the solved puzzle; a copy here would go stale.
           fact: {
             label: 'Package',
-            value: `Puzzle ${formatCount(step.position)} of ${formatCount(step.progress.puzzles)} · ${step.progress.percentDone}% done`,
+            value: `Puzzle ${formatCount(step.position)} of ${formatCount(step.progress.puzzles)}`,
           },
         }
       },

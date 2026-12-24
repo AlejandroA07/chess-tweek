@@ -469,6 +469,32 @@ describe('GuidedGame', () => {
     expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
   })
 
+  it('lists a game under Saved games as soon as it is saved', async () => {
+    let isSaved = false
+    stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterE5({ phase: 'owner_to_move', ply: 2 }))
+      if (url === `${GAMES}/1/save`) {
+        isSaved = true
+        return json(afterE5({ saved: true, title: 'Morning game' }))
+      }
+      if (method === 'GET' && url === GAMES) {
+        const list = isSaved ? [{ ...saved(), id: 1, title: 'Morning game' }] : []
+        return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: list })
+      }
+      return undefined
+    })
+    renderGame()
+    await ready()
+    expect(await screen.findByText('No saved games yet.')).toBeInTheDocument()
+    play('e2', 'white pawn', 'e4')
+    fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
+    const list = screen.getByRole('region', { name: 'Saved games' })
+    expect(await within(list).findByText('Morning game')).toBeInTheDocument()
+    expect(within(list).queryByText('No saved games yet.')).not.toBeInTheDocument()
+  })
+
   it('stops a game and states the result', async () => {
     stub((method, url) => {
       if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))

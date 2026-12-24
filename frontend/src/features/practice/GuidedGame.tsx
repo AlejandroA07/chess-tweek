@@ -269,7 +269,11 @@ function GuidedBoard({
               key={game.id}
               game={game}
               busy={busy !== null}
-              onGame={update}
+              // Saving or stopping a saved game changes the Saved games list below.
+              onGame={(next) => {
+                update(next)
+                if (next.saved) void loadSaved()
+              }}
               onTakeBack={(ply) => void takeBackTo(ply)}
               onSessionFailure={onSessionFailure}
             />

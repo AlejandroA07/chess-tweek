@@ -196,6 +196,28 @@ describe('Openings', () => {
     await waitFor(() => expect(requests).toContain(`GET /api/explorer/my-games?fen=${START_FEN}&color=black`))
   })
 
+  it('says Lichess is needed in its panel without a connection, and My games still works', async () => {
+    // Before, the panel said "Loading Lichess games…" for ever (drive of 2026-12-24).
+    const onSessionFailure = vi.fn()
+    stub((url) => {
+      if (url.startsWith('/api/explorer/line')) return response(line([]))
+      if (url.startsWith('/api/explorer/masters') || url.startsWith('/api/explorer/lichess')) return response({ error: 'not_connected' }, 401)
+      if (url.startsWith('/api/explorer/my-games')) return response({ results: { white: 0, draws: 0, black: 0 }, moves: [], recentGames: [] })
+      if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
+      return undefined
+    })
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={onSessionFailure} />)
+
+    expect(await screen.findByText(/Needs Lichess\. Connect it in/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/settings')
+    expect(screen.queryByText(/Loading .* games…/)).not.toBeInTheDocument()
+    expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
+    fireEvent.click(screen.getByRole('radio', { name: 'Lichess' }))
+    expect(await screen.findByText(/Needs Lichess\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'My games' }))
+    await waitFor(() => expect(screen.queryByText(/Needs Lichess\./)).not.toBeInTheDocument())
+  })
+
   it('shows a stale answer with its saved date', async () => {
     stub((url) => {
       if (url.startsWith('/api/explorer/line')) return response(line([]))

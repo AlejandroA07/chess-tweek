@@ -211,6 +211,23 @@ describe('GuidedGame', () => {
     expect(screen.getByLabelText(/^Guided Game: you play black/)).toBeInTheDocument()
   })
 
+  it('says Auto replies need Lichess without a connection, and keeps Manual open', async () => {
+    // Before, the board waited on "Your opponent is to move." with no word (drive of 2026-12-24).
+    stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
+      if (url === `${GAMES}/1/replies/1`) return json({ error: 'not_connected' }, 401)
+      return undefined
+    })
+    renderGame()
+    await ready()
+
+    play('e2', 'white pawn', 'e4')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Auto replies need Lichess. Connect it in Settings, or choose Manual and pick the reply.')
+    expect(screen.getByRole('button', { name: 'Manual' })).toBeEnabled()
+  })
+
   it('flipping the board during a game switches sides', async () => {
     const requests = stub((method, url) => {
       if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))

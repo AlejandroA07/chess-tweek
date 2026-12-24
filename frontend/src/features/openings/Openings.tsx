@@ -9,6 +9,7 @@ import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
+import { NeedsPiece } from '../../shared/ui/NeedsPiece'
 import {
   explorerHref,
   ExplorerRequestError,
@@ -78,6 +79,16 @@ function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure
     return null
   }
   return failure
+}
+
+/**
+ * As {@link otherFailure}, but a missing Lichess connection is also shown where the Lichess games
+ * would be: the profile works without Lichess, so the rest of the page goes on (decision 14).
+ */
+function statsFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): ExplorerFailure | null {
+  const failure = failureOf(error)
+  if (failure?.kind === 'not_connected') onSessionFailure(failure.kind)
+  return failure?.kind === 'not_connected' ? failure : otherFailure(error, onSessionFailure)
 }
 
 /** My Openings: the positions with notes, starter notes grouped by opening, then the owner's other notes. */
@@ -198,8 +209,8 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
           : fetchMyGames(at, mineFilter, signal).then((data): ReadyStats => ({ kind: 'mine', data }))
     },
   })
-  const statsFailure = useReadFailure(statsQuery, otherFailure, onSessionFailure, ignoreFailure)
-  const statsView = failureView(statsQuery, statsFailure)
+  const statsCode = useReadFailure(statsQuery, statsFailure, onSessionFailure, ignoreFailure)
+  const statsView = failureView(statsQuery, statsCode)
   const stats: StatsState = statsView.kind === 'ready' ? statsView.data : statsView
 
   const play = (uci: string) => {
@@ -329,6 +340,7 @@ function Statistics({ database, state, canPlay, onPlay, onRetry }: {
   onRetry: () => void
 }) {
   if (state.kind === 'loading') return <p role="status">Loading {DATABASE_LABELS[database]} games…</p>
+  if (state.kind === 'failed' && state.failure.kind === 'not_connected') return <NeedsPiece piece="lichess" />
   if (state.kind === 'failed') {
     const message = state.failure.kind === 'rate_limited'
       ? `Lichess asked Chess Tweek to slow down. Try again in ${state.failure.retryAfterSeconds} seconds. My games still works.`

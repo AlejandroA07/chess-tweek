@@ -2,7 +2,7 @@
 import styles from './GameReview.module.css'
 import { tacticLabel } from './coach'
 import { type JudgedMove, type Severity } from './reviewData'
-import { afterScore, formatLineScore, moveLabel, PHASE_TEXT, SEVERITY_TEXT } from './reviewText'
+import { afterScore, formatLineScore, moveLabel, PHASE_TEXT, SEVERITY_TEXT, timePressureText } from './reviewText'
 import { type LineView } from './reviewLines'
 
 /** The numbered moves of an engine line as buttons; step k shows the position after move k. */
@@ -47,12 +47,15 @@ export function LineMoves({
 /** One judged move: its severity, phase, Stockfish's better line, and its answer to the move. */
 export function FindingCard({
   finding,
+  secondsLeft,
   selected,
   activeLine,
   onView,
   onOpenLine,
 }: {
   finding: JudgedMove
+  /** The time left when the owner began this move in time pressure, or null. */
+  secondsLeft: number | null
   selected: boolean
   activeLine: LineView | null
   onView: () => void
@@ -70,6 +73,7 @@ export function FindingCard({
         <span className={styles.notation}>{moveLabel(finding.ply, finding.san)}</span>
         <span className={styles.phase}>{PHASE_TEXT[finding.phase]}</span>
       </div>
+      {secondsLeft !== null && <p className={styles.hurriedNote}>{timePressureText(secondsLeft)}</p>}
       {finding.tactics.length > 0 && (
         <ul className={styles.tactics} aria-label="Tactic labels">
           {finding.tactics.map((tactic) => (

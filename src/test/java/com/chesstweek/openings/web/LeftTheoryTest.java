@@ -29,7 +29,7 @@ class LeftTheoryTest {
         masters.answers.put(fenBefore(review, 10), statistics(
                 move("e8g8", "O-O", 60), move("c7c5", "c5", 50), move("b7b6", "b6", 30), move("b8d7", "Nbd7", 0)));
 
-        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome.ply()).isEqualTo(10);
         assertThat(outcome.color()).isEqualTo("black");
@@ -59,7 +59,7 @@ class LeftTheoryTest {
                 move("e4e5", "e5", 900), move("b1c3", "Nc3", 700), move("e4d5", "exd5", 400),
                 move("g1f3", "Nf3", 0), move("f2f3", "f3", 1)));
 
-        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome.ply()).isEqualTo(5);
         assertThat(outcome.color()).isEqualTo("white");
@@ -78,7 +78,7 @@ class LeftTheoryTest {
         masters.answers.put(fenBefore(review, 5), statistics(
                 move("e4e5", "e5", 900), move("f2f3", "f3", 1), move("b1c3", "Nc3", 700)));
 
-        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome.san()).isEqualTo("f3");
         assertThat(outcome.playedGames()).isEqualTo(1L);
@@ -99,7 +99,7 @@ class LeftTheoryTest {
         }
         masters.answers.put(fenBefore(review, 1), statistics(listed.toArray(OpeningExplorer.NextMove[]::new)));
 
-        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = (LeftTheory.Left) LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome.ply()).isEqualTo(1);
         assertThat(outcome.playedGames()).isNull();
@@ -112,7 +112,7 @@ class LeftTheoryTest {
         var masters = new FakeMasters(review);
         masters.answers.put(fenBefore(review, 7), statistics(move("e1h1", "O-O", 300), move("c2c3", "c3", 500)));
 
-        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome).isEqualTo(new LeftTheory.StayedInTheory(8, false));
         assertThat(LeftTheory.standardUci("e8a8", "O-O-O")).isEqualTo("e8c8");
@@ -129,7 +129,7 @@ class LeftTheoryTest {
         var review = GameReviewControllerTest.reviewOf(moves.toArray(String[]::new));
         var masters = new FakeMasters(review);
 
-        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome).isEqualTo(new LeftTheory.StayedInTheory(30, false));
         assertThat(masters.asked).hasSize(30);
@@ -139,7 +139,7 @@ class LeftTheoryTest {
     void aShortGameInTheoryChecksEveryMove() {
         var review = GameReviewControllerTest.reviewOf("e2e4", "c7c6", "d2d4");
 
-        var outcome = LeftTheory.search(review.initialFen(), review.plies(), new FakeMasters(review));
+        var outcome = LeftTheory.search(review.initialFen(), review.plies(), new FakeMasters(review), LeftTheory.MASTERS);
 
         assertThat(outcome).isEqualTo(new LeftTheory.StayedInTheory(3, false));
     }
@@ -151,7 +151,7 @@ class LeftTheoryTest {
         var limited = OpeningExplorer.Answer.failed(OpeningExplorer.Answer.Status.RATE_LIMITED, 90L);
         masters.failures.put(fenBefore(review, 3), limited);
 
-        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome).isEqualTo(new LeftTheory.Failed(limited));
         assertThat(masters.asked).containsExactly(fenBefore(review, 1), fenBefore(review, 2), fenBefore(review, 3));
@@ -163,7 +163,7 @@ class LeftTheoryTest {
         var masters = new FakeMasters(review);
         masters.answers.put(fenBefore(review, 3), statistics(move("d2d4", "d4", 800)).asStale());
 
-        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters);
+        var outcome = LeftTheory.search(review.initialFen(), review.plies(), masters, LeftTheory.MASTERS);
 
         assertThat(outcome).isEqualTo(new LeftTheory.StayedInTheory(3, true));
     }

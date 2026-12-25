@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '../../test/render'
 import { App } from '../../app/App'
 import { formatVariation, moveLabel } from './reviewText'
 import { openingAt, type NamedOpening } from './reviewData'
-import { requestUrl, settle } from '../../test/fetchStub'
+import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 
 const GAME_ID = 'game0001'
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -59,6 +59,7 @@ function card(analyzed: { my: boolean; opponent: boolean }, overrides: Record<st
       status: analyzed.my || analyzed.opponent ? 'analyzed' : 'not_analyzed',
       myMoves: analyzed.my ? version(12) : null,
       opponentMoves: analyzed.opponent ? version(13) : null,
+      puzzlesSolved: false,
     },
     ...overrides,
   }
@@ -116,6 +117,7 @@ function review(options: { my?: boolean; opponent?: boolean } = {}) {
     plies: PLIES.map(([color, san, uci, fen], index) => ({ ply: index + 1, color, san, uci, fen })),
     openings: [] as { ply: number; eco: string; name: string }[],
     phases: { source: 'inferred', middlegameStart: 20, endgameStart: null },
+    lowClocks: [] as { ply: number; secondsLeft: number }[],
     myMoves: my ? { id: 12, completedAt: '2026-11-14T12:02:00Z', currentProfile: true } : null,
     opponentMoves: opponent ? { id: 13, completedAt: '2026-11-14T12:03:00Z', currentProfile: true } : null,
     selected: my
@@ -171,9 +173,17 @@ describe('Game review', () => {
   let requests: { url: string; init?: RequestInit }[]
   let startResponse: { status: number; body: unknown }
   let leftTheory: Response[]
+  let extras: Record<string, unknown>
+  let noteStatus: number
+  let holdNotes: Promise<void> | null
+  let deleteStatus: number
 
   beforeEach(() => {
     leftTheory = []
+    extras = { '/notes': { notes: [] }, '/repertoire-check': { departure: null }, '/puzzles': { puzzles: [] } }
+    noteStatus = 204
+    holdNotes = null
+    deleteStatus = 204
     window.history.replaceState(null, '', `/#/games/lichess/${GAME_ID}`)
     requests = []
     reviews = { '': { status: 200, body: review() } }
@@ -214,6 +224,16 @@ describe('Game review', () => {
       if (url.startsWith('/api/games?')) {
         return json(200, { total: 1, offset: 0, limit: 50, games: [card({ my: true, opponent: false })] })
       }
+      if (url.startsWith(`/api/games/lichess/${GAME_ID}/notes/`)) {
+        const answer = () => json(noteStatus, {})
+        return holdNotes === null ? answer() : holdNotes.then(answer)
+      }
+      if (url === `/api/games/lichess/${GAME_ID}` && init?.method === 'DELETE') {
+        return json(deleteStatus, deleteStatus === 409 ? { error: 'analysis_busy' } : {})
+      }
+      // The view's side reads: notes, the repertoire comparison, and the game's puzzles.
+      const extra = Object.entries(extras).find(([suffix]) => url.endsWith(suffix))
+      if (extra !== undefined) return json(200, extra[1])
       throw new Error(`Unexpected request: ${url}`)
     })))
   })
@@ -241,7 +261,7 @@ describe('Game review', () => {
     expect(requests.some((request) => request.url.includes('/lichess/145200000001'))).toBe(false)
   })
 
-  it('opens from Games with Open Game and shows the game, statistics, and findings', async () => {
+  it('opens from its card in Games and shows the game, statistics, and findings', async () => {
     window.history.replaceState(null, '', '/#/games/all')
     render(<App />)
     const link = await screen.findByRole('link', {
@@ -276,6 +296,22 @@ describe('Game review', () => {
     expect(findings[0]).toHaveTextContent('+0.4 → #1')
 
     expect(screen.getByRole('button', { name: '3… Nf6, Blunder' })).toBeInTheDocument()
+  })
+
+  it('leads back to the list the game was opened from, with its filters', async () => {
+    window.history.replaceState(null, '', '/#/games/lichess')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Result' }), { target: { value: 'loss' } })
+    await screen.findByText('1 matching game')
+    fireEvent.click(screen.getByRole('link', { name: /^Open game against/ }))
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to Lichess Games' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lichess Games' })).toBeInTheDocument()
+    expect(await screen.findByText('1 matching game')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter 1 on' })).toBeInTheDocument()
+    expect(requests.filter((request) => request.url.startsWith('/api/games?')).at(-1)?.url)
+      .toBe('/api/games?offset=0&limit=50&source=lichess&result=loss')
   })
 
   it('opens an Own Puzzle source link at its move in My Moves with the finding in view', async () => {
@@ -414,7 +450,7 @@ describe('Game review', () => {
     expect(screen.getByRole('img', { name: /Position after 4\. Qxf7#\./ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next move' })).toBeDisabled()
     fireEvent.keyDown(panel, { key: 'ArrowLeft' })
-    expect(screen.getByRole('img', { name: /Position after 3… Nf6\./ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Position after your blunder 3… Nf6\. Best was 3… Qe7\./ })).toBeInTheDocument()
     fireEvent.keyDown(panel, { key: 'Home' })
     expect(screen.getByRole('img', { name: /Starting position/ })).toBeInTheDocument()
 
@@ -502,23 +538,35 @@ describe('Game review', () => {
     // The drive of 2026-12-24 found "your blunder" and "You played" on the opponent's own moves.
     reviews[''] = { status: 200, body: review({ opponent: true }) }
     const opponentReview: Review = review({ opponent: true })
-    if (opponentReview.selected) opponentReview.selected = { ...opponentReview.selected, side: 'opponent_moves', versionId: 13 }
+    if (opponentReview.selected) {
+      opponentReview.selected = {
+        ...opponentReview.selected,
+        side: 'opponent_moves',
+        versionId: 13,
+        analyzedColor: 'white',
+        moves: [judged(5, 'blunder', { playedBest: false, bestMove: 'g1f3', bestMoveSan: 'Nf3', loss: 900 })],
+      }
+    }
     reviews['?side=opponent_moves'] = { status: 200, body: opponentReview }
     render(<App />)
     fireEvent.click(await screen.findByRole('tab', { name: 'Opponent Moves' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'View mistake 3… Nf6' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'View mistake 3. Qh5' }))
 
-    expect(screen.getByRole('img', { name: /Position after your opponent’s blunder 3… Nf6\. Best was 3… Qe7\./ })).toBeInTheDocument()
-    expect(screen.getByText(/Your opponent played/)).toHaveTextContent('Your opponent played 3… Nf6 · Blunder · 45.0 pts lost')
+    expect(screen.getByRole('img', { name: /Position after your opponent’s blunder 3. Qh5\. Best was 3. Nf3\./ })).toBeInTheDocument()
+    expect(screen.getByText(/Your opponent played/)).toHaveTextContent('Your opponent played 3. Qh5 · Blunder · 45.0 pts lost')
     expect(screen.queryByText(/^You played/)).not.toBeInTheDocument()
   })
 
-  it('offers every analysis when the game has not been analyzed', async () => {
+  it('offers one Analyze button for both sides when the game has not been analyzed', async () => {
     reviews[''] = { status: 200, body: review({ my: false }) }
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Not analyzed yet' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Analyze My Moves' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Analyze Both Sides' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+    await waitFor(() => {
+      const start = requests.find((request) => request.url === `/api/games/lichess/${GAME_ID}/analyses`)
+      expect(start?.init).toMatchObject({ method: 'POST', body: JSON.stringify({ perspective: 'both' }) })
+    })
+    expect(screen.queryByRole('button', { name: /Test mode/ })).not.toBeInTheDocument()
   })
 
   it('names the opening at the shown move from the bundled table without asking Lichess', async () => {
@@ -543,6 +591,8 @@ describe('Game review', () => {
     reviews[''] = { status: 200, body: { ...review(), openings: OPENINGS } }
     leftTheory = [json(200, {
       status: 'left_theory',
+      database: 'masters',
+      ratingGroup: null,
       checkedPlies: 3,
       stale: false,
       move: {
@@ -578,7 +628,7 @@ describe('Game review', () => {
       .toHaveAttribute('href', '#/openings/study/line/e2e4,e7e5')
 
     // The move list marks the move that left theory.
-    expect(screen.getByRole('button', { name: '2. Bc4, left Masters theory' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '2. Bc4, left theory' })).toBeInTheDocument()
     expect(screen.getByText('Left theory')).toBeInTheDocument()
 
     fireEvent.click(within(result).getByRole('button', { name: 'Show Nc3 on the board' }))
@@ -611,6 +661,8 @@ describe('Game review', () => {
   it('shows Stockfish reply when the owner reply was not its best move', async () => {
     leftTheory = [json(200, {
       status: 'left_theory',
+      database: 'masters',
+      ratingGroup: null,
       checkedPlies: 5,
       stale: false,
       move: {
@@ -640,6 +692,8 @@ describe('Game review', () => {
   it('judges the owner leaving theory and shows the Stockfish move', async () => {
     leftTheory = [json(200, {
       status: 'left_theory',
+      database: 'masters',
+      ratingGroup: null,
       checkedPlies: 6,
       stale: false,
       move: {
@@ -666,6 +720,8 @@ describe('Game review', () => {
     reviews[''] = { status: 200, body: review({ my: false }) }
     leftTheory = [json(200, {
       status: 'left_theory',
+      database: 'masters',
+      ratingGroup: null,
       checkedPlies: 1,
       stale: true,
       move: {
@@ -680,7 +736,7 @@ describe('Game review', () => {
 
     expect(result).toHaveTextContent('It is not among the 12 most played Masters moves there.')
     expect(result).toHaveTextContent("Analyze this game to see Stockfish's verdict on this move.")
-    expect(result).toHaveTextContent("Analyze My Moves to see Stockfish's verdict on your reply 1… e5.")
+    expect(result).toHaveTextContent("Analyze this game to see Stockfish's verdict on your reply 1… e5.")
     expect(result).toHaveTextContent('Some answers are saved copies, because Lichess could not be reached.')
     expect(within(result).queryByText(/Main Masters moves/)).not.toBeInTheDocument()
     expect(within(result).getByRole('link', { name: 'Open in the explorer' })).toHaveAttribute('href', '#/openings/explore')
@@ -694,7 +750,7 @@ describe('Game review', () => {
         headers: new Headers({ 'Retry-After': '30' }),
         json: () => Promise.resolve({ error: 'lichess_rate_limited' }),
       } as Response,
-      json(200, { status: 'in_theory', checkedPlies: 7, stale: false, move: null }),
+      json(200, { status: 'in_theory', database: 'masters', ratingGroup: null, checkedPlies: 7, stale: false, move: null }),
     ]
     render(<App />)
     const opening = await openingPanel()
@@ -708,13 +764,151 @@ describe('Game review', () => {
     expect(requests.filter((entry) => entry.url.endsWith('/left-theory'))).toHaveLength(2)
   })
 
-  it('reports Lichess Masters as unreachable', async () => {
+  it('reports the Lichess explorer as unreachable', async () => {
     leftTheory = [json(503, { error: 'lichess_unavailable' })]
     render(<App />)
     const opening = await openingPanel()
     fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
     expect(await within(opening).findByRole('alert'))
-      .toHaveTextContent('Lichess Masters could not be reached. The opening name does not need Lichess.')
+      .toHaveTextContent('The Lichess explorer could not be reached. The opening name does not need Lichess.')
+  })
+
+  it('names Lichess games at the owner rating as the source when they were asked', async () => {
+    leftTheory = [json(200, {
+      status: 'left_theory', database: 'lichess', ratingGroup: 1200, checkedPlies: 3, stale: false,
+      move: {
+        ply: 3, color: 'white', byOwner: false, san: 'Bc4', uci: 'f1c4', fenBefore: PLIES[1][3], playedGames: 90,
+        positionGames: 12000, mainMoves: [{ uci: 'g1f3', san: 'Nf3', games: 9000 }],
+      },
+    })]
+    render(<App />)
+    const opening = await openingPanel()
+    fireEvent.click(within(opening).getByRole('button', { name: 'Find where theory ended' }))
+    const result = await within(opening).findByRole('status')
+    expect(result).toHaveTextContent('Your opponent left known theory with 2. Bc4.')
+    expect(result).toHaveTextContent('90 of 12,000 Lichess games rated 1200 and up near your rating have this move there.')
+    expect(within(result).getByText('Main moves at your rating instead of 2. Bc4')).toBeInTheDocument()
+  })
+
+  it('marks where the game left a repertoire, without asking Lichess', async () => {
+    extras['/repertoire-check'] = {
+      departure: { repertoireId: 2, name: 'Open Games', lineEnded: false, ply: 4, byOwner: true, san: 'Nc6', prepared: ['Nf6'] },
+    }
+    render(<App />)
+    const opening = await openingPanel()
+    expect(await within(opening).findByText('Your repertoire Open Games: you left it with 2… Nc6. You prepared Nf6.'))
+      .toBeInTheDocument()
+    expect(screen.getByText('Left your repertoire')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '2… Nc6, left your repertoire' })).toBeInTheDocument()
+  })
+
+  it('shows the opponent moves beside mine, with the evaluation and best move of each', async () => {
+    reviews[''] = { status: 200, body: review({ opponent: true }) }
+    const opponentReview: Review = review({ opponent: true })
+    if (opponentReview.selected) {
+      opponentReview.selected = {
+        ...opponentReview.selected, side: 'opponent_moves', versionId: 13, analyzedColor: 'white',
+        moves: [judged(1, 'none', { playedBest: false, bestMove: 'd2d4', bestMoveSan: 'd4', before: [line('d2d4', 'd4', { cp: 30 }, ['d2d4'], ['d4'])] })],
+      }
+    }
+    reviews['?side=opponent_moves'] = { status: 200, body: opponentReview }
+    render(<App />)
+    await screen.findByRole('tab', { name: 'My Moves', selected: true })
+    fireEvent.click(await screen.findByRole('button', { name: '1. e4' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show Best Move: 1. d4' }))
+    expect(screen.getByRole('img', { name: /Engine line, not played in the game: 1\. d4\./ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'My Moves' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the Game' }))
+    fireEvent.click(screen.getByRole('button', { name: '1… e5' }))
+    expect(screen.getByText(/this was its best move/)).toBeInTheDocument()
+  })
+
+  it('asks the review questions at my mistake, flags time pressure, and counts the causes', async () => {
+    reviews[''] = { status: 200, body: { ...review(), lowClocks: [{ ply: 6, secondsLeft: 24 }] } }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '3… Nf6, Blunder, in time pressure' }))
+    expect(screen.getAllByText('Time pressure: 24 seconds left when this move began.')).toHaveLength(2)
+
+    const questions = await screen.findByRole('region', { name: 'Questions about 3… Nf6' })
+    fireEvent.click(within(questions).getByRole('button', { name: 'Did not see the threat' }))
+    expect(await within(questions).findByText('Saved.')).toBeInTheDocument()
+    const takeaway = within(questions).getByRole('textbox', { name: 'Is there a takeaway?' })
+    fireEvent.change(takeaway, { target: { value: 'Look at f7 first.' } })
+    fireEvent.blur(takeaway)
+    await waitFor(() => expect(requests.filter((request) => request.init?.method === 'PUT').map((request) => [
+      request.url, requestBody(request.init),
+    ])).toEqual([
+      [`/api/games/lichess/${GAME_ID}/notes/6`, JSON.stringify({ whyPlayed: '', whyBad: '', whyBetter: '', takeaway: '', causes: ['missed_threat'] })],
+      [`/api/games/lichess/${GAME_ID}/notes/6`, JSON.stringify({ whyPlayed: '', whyBad: '', whyBetter: '', takeaway: 'Look at f7 first.', causes: ['missed_threat'] })],
+    ]))
+    expect(await screen.findByRole('region', { name: 'Most common causes' })).toHaveTextContent('Did not see the threat 1 move')
+
+    // The answers are still there after stepping away and back; the opponent's moves have no questions.
+    fireEvent.click(screen.getByRole('button', { name: '3. Qh5' }))
+    expect(screen.queryByRole('region', { name: /Questions about/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^3… Nf6, Blunder/ }))
+    expect(await screen.findByRole('textbox', { name: 'Is there a takeaway?' })).toHaveValue('Look at f7 first.')
+  })
+
+  it('keeps a failed answer and sends it again on request, and saves one still being written', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '3… Nf6, Blunder' }))
+    noteStatus = 503
+    const why = await screen.findByRole('textbox', { name: 'Why did I make this move?' })
+    fireEvent.change(why, { target: { value: 'Developing' } })
+    fireEvent.blur(why)
+    expect(await screen.findByText(/Not saved\./)).toBeInTheDocument()
+    noteStatus = 204
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Saved.')).toBeInTheDocument()
+
+    fireEvent.change(why, { target: { value: 'Developing a piece' } })
+    fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
+    await waitFor(() => expect(requestBody(requests.filter((request) => request.init?.method === 'PUT').at(-1)?.init))
+      .toContain('Developing a piece'))
+  })
+
+  it('shows an answer still being saved when the owner comes back to its move', async () => {
+    let release = () => {}
+    holdNotes = new Promise((resolve) => { release = resolve })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '3… Nf6, Blunder' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Is there a takeaway?' }), { target: { value: 'Guard f7.' } })
+    fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
+    await waitFor(() => expect(requests.some((request) => request.init?.method === 'PUT')).toBe(true))
+    fireEvent.click(screen.getByRole('button', { name: '3… Nf6, Blunder' }))
+    expect(await screen.findByRole('textbox', { name: 'Is there a takeaway?' })).toHaveValue('Guard f7.')
+    release()
+  })
+
+  it('opens Test mode once the game has puzzles, and leaves it again', async () => {
+    extras['/puzzles'] = { puzzles: [{ id: 5, ply: 6, list: null }] }
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Test mode: 1 puzzle' }))
+    expect(screen.getByRole('region', { name: 'Test mode' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Test mode' }))
+    expect(screen.getByRole('region', { name: 'Analysis' })).toBeInTheDocument()
+  })
+
+  it('deletes the game after a confirmation and goes back to its list', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete game against/ }))
+    expect(screen.getByRole('button', { name: 'Keep game' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep game' }))
+    expect(requests.some((request) => request.init?.method === 'DELETE')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: /^Delete game against/ }))
+    deleteStatus = 409
+    fireEvent.click(screen.getByRole('button', { name: 'Delete game' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This game is being analyzed.')
+
+    deleteStatus = 204
+    fireEvent.click(screen.getByRole('button', { name: /^Delete game against/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete game' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/games'))
+    expect(requests.filter((request) => request.init?.method === 'DELETE').map((request) => request.url))
+      .toEqual([`/api/games/lichess/${GAME_ID}`, `/api/games/lichess/${GAME_ID}`])
   })
 
   it('explains that catalog-only games have no moves to replay', async () => {

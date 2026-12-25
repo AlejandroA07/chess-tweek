@@ -32,8 +32,7 @@ export type CatalogFilters = {
   speed: '' | 'ultraBullet' | 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence'
   from: string
   to: string
-  /** Eligible is not offered as a field; it narrows Select All Filtered to games that can be analyzed. */
-  analysis: '' | 'analyzed' | 'not_analyzed' | 'eligible'
+  analysis: '' | 'analyzed' | 'not_analyzed'
   /** Only starred games; not a field, it is the Favorite Games list's own condition. */
   favorite: boolean
   sort: 'newest' | 'oldest'
@@ -87,15 +86,6 @@ export async function requestCatalog(
   filters: CatalogFilters = EMPTY_CATALOG_FILTERS,
 ): Promise<CatalogPage> {
   return requestCatalogPage(offset, PAGE_SIZE, signal, filters)
-}
-
-export async function requestEligibleSelectionTotal(
-  signal: AbortSignal,
-  filters: CatalogFilters,
-): Promise<number> {
-  // Analyzed and not-yet-analyzed games are always analysis-eligible.
-  const page = await requestCatalogPage(0, 1, signal, { ...filters, analysis: filters.analysis || 'eligible' })
-  return page.total
 }
 
 /** How many stored games match the filters, without loading a page of them. */

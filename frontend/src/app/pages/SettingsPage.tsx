@@ -11,6 +11,7 @@ const AdminChessCom = lazy(() => import('../../features/admin/AdminChessCom').th
 const AdminEngine = lazy(() => import('../../features/admin/AdminEngine').then((m) => ({ default: m.AdminEngine })))
 const AdminGames = lazy(() => import('../../features/admin/AdminGames').then((m) => ({ default: m.AdminGames })))
 const AdminPuzzleCorpus = lazy(() => import('../../features/admin/AdminPuzzleCorpus').then((m) => ({ default: m.AdminPuzzleCorpus })))
+const DeletedGames = lazy(() => import('../../features/admin/DeletedGames').then((m) => ({ default: m.DeletedGames })))
 const ProfileSettings = lazy(() => import('../../features/admin/ProfileSettings').then((m) => ({ default: m.ProfileSettings })))
 const SetupStatus = lazy(() => import('../../features/admin/SetupStatus').then((m) => ({ default: m.SetupStatus })))
 
@@ -39,6 +40,7 @@ export function SettingsPage() {
         lichessUsername={session.kind === 'connected' ? session.account.username : null}
         onSessionFailure={onSessionFailure}
       />
+      <DeletedGames onSessionFailure={onSessionFailure} />
       <AdminEngine onSessionFailure={onSessionFailure} />
       <AdminBackups onSessionFailure={onSessionFailure} />
       <AdminPuzzleCorpus onSessionFailure={onSessionFailure} />

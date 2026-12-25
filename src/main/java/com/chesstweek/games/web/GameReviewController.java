@@ -22,6 +22,8 @@ import com.chesstweek.games.api.GameAnalysisSummaries;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.games.api.GameCard;
+import com.chesstweek.games.api.SolvedGames;
+import com.chesstweek.games.api.TimePressure;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
@@ -40,10 +42,13 @@ public final class GameReviewController {
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final GameReviews gameReviews;
+    private final SolvedGames solvedGames;
 
-    GameReviewController(LichessSessionAuthorizer sessionAuthorizer, GameReviews gameReviews) {
+    GameReviewController(
+            LichessSessionAuthorizer sessionAuthorizer, GameReviews gameReviews, SolvedGames solvedGames) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.gameReviews = gameReviews;
+        this.solvedGames = solvedGames;
     }
 
     @GetMapping("/api/games/{source}/{gameId}/review")
@@ -81,8 +86,10 @@ public final class GameReviewController {
             }
         }
         GameReviews.GameReview review;
+        boolean solved;
         try {
             review = gameReviews.review(authorization.accountId(), game, side).orElse(null);
+            solved = solvedGames.isSolved(authorization.accountId(), game);
         } catch (DataAccessException | IllegalArgumentException | IllegalStateException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "review_unavailable");
         } catch (RuntimeException exception) {
@@ -94,20 +101,21 @@ public final class GameReviewController {
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(response(review));
+                .body(response(review, solved));
     }
 
-    private static ReviewResponse response(GameReviews.GameReview review) {
+    private static ReviewResponse response(GameReviews.GameReview review, boolean solved) {
         var summary = review.myMoves() == null && review.opponentMoves() == null
                 ? null
                 : new GameAnalysisSummaries.Summary(
-                        summaryVersion(review.myMoves()), summaryVersion(review.opponentMoves()));
+                        summaryVersion(review.myMoves()), summaryVersion(review.opponentMoves()), solved);
         return new ReviewResponse(
                 GameCard.of(review.game(), summary),
                 review.initialFen(),
                 review.plies(),
                 openings(review),
                 review.phases(),
+                TimePressure.of(review.game()),
                 version(review.myMoves()),
                 version(review.opponentMoves()),
                 selected(review.selected()));
@@ -172,12 +180,14 @@ public final class GameReviewController {
     /** A named position: {@code ply} is its position index, 0 for the start. */
     public record OpeningResponse(int ply, String eco, String name) {}
 
+    /** {@code lowClocks} are the owner's moves made in time pressure ({@link TimePressure}). */
     public record ReviewResponse(
             GameCard game,
             String initialFen,
             List<GameReviews.Ply> plies,
             List<OpeningResponse> openings,
             GameReviews.@Nullable Phases phases,
+            List<TimePressure.LowClock> lowClocks,
             @Nullable VersionResponse myMoves,
             @Nullable VersionResponse opponentMoves,
             @Nullable SelectedResponse selected) {}

@@ -53,13 +53,14 @@ public record GameCard(
     private static Analysis analysis(
             CatalogGame game, GameAnalysisSummaries.Summary summary) {
         if (!game.analysisEligible()) {
-            return new Analysis(false, "unsupported_variant", null, null);
+            return new Analysis(false, "unsupported_variant", null, null, false);
         }
         if (summary == null) {
-            return new Analysis(true, "not_analyzed", null, null);
+            return new Analysis(true, "not_analyzed", null, null, false);
         }
         return new Analysis(
-                true, "analyzed", version(summary.myMoves()), version(summary.opponentMoves()));
+                true, "analyzed", version(summary.myMoves()), version(summary.opponentMoves()),
+                summary.puzzlesSolved());
     }
 
     private static Version version(GameAnalysisSummaries.Version version) {
@@ -131,11 +132,13 @@ public record GameCard(
 
     public record Opening(String eco, @Nullable String name) {}
 
+    /** {@code puzzlesSolved} is the tag of a game whose puzzles were all solved in one Test mode run. */
     public record Analysis(
             boolean eligible,
             String status,
             @Nullable Version myMoves,
-            @Nullable Version opponentMoves) {}
+            @Nullable Version opponentMoves,
+            boolean puzzlesSolved) {}
 
     public record Version(
             long id,

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.EngineProfile;
 import com.chesstweek.games.api.GameAnalysis;
 import com.chesstweek.games.api.GameRef;
 
@@ -21,6 +22,7 @@ public interface AnalysisVersionStore {
             GameAnalysis.Perspective requestedPerspective,
             CatalogGame.Color analyzedColor,
             long profileId,
+            Budget budget,
             int rulesVersion,
             GamePhases phases,
             List<TwoPassAnalysis.MoveFinding> findings,
@@ -33,10 +35,27 @@ public interface AnalysisVersionStore {
             Objects.requireNonNull(side);
             Objects.requireNonNull(requestedPerspective);
             Objects.requireNonNull(analyzedColor);
+            Objects.requireNonNull(budget);
             Objects.requireNonNull(phases);
             Objects.requireNonNull(startedAt);
             Objects.requireNonNull(completedAt);
             findings = List.copyOf(findings);
+        }
+    }
+
+    /** The nodes each position was searched with in the quick and the deep pass. */
+    record Budget(long quickNodes, long deepNodes) {
+
+        /** A game's analysis gets one part in this many of the profile's budgets. */
+        private static final int SHARE = 4;
+
+        /**
+         * A game's budgets. The profile's budgets, about 0.75 and 3 seconds, suit one position at a
+         * time; a whole game of 40 moves would take over a minute. A quarter of each takes about 20 to
+         * 30 seconds (docs/specs/game-test-mode.md, decision 4).
+         */
+        public static Budget forGame(EngineProfile profile) {
+            return new Budget(Math.max(1, profile.quickNodes() / SHARE), Math.max(1, profile.deepNodes() / SHARE));
         }
     }
 

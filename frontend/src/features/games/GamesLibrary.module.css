@@ -69,6 +69,7 @@
 }
 
 .gameCard {
+  position: relative;
   min-width: 0;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
@@ -76,103 +77,8 @@
   background: var(--color-surface);
 }
 
-.gameCard[data-selected='true'] {
+.gameCard:hover {
   border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px var(--color-primary);
-}
-
-.selectionToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.selectionToggle[data-eligible='false'] {
-  color: var(--color-text-muted);
-  cursor: not-allowed;
-}
-
-.selectionToggle input {
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0;
-  accent-color: var(--color-primary);
-}
-
-.selectionToggle input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.selectionBar {
-  position: sticky;
-  /* Below the sticky app header. */
-  top: calc(var(--header-height) + var(--space-3));
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-panel);
-  color: var(--color-primary);
-  background: var(--color-surface);
-  /* It floats over the cards while it sticks, so it takes the popover shadow. */
-  box-shadow: var(--shadow-popover);
-}
-
-.selectionBar span {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.selectionActions {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.selectionActions > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.selectionActions button {
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-control);
-  color: var(--color-primary);
-  background: var(--color-surface);
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.selectionActions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.selectionActions button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.selectionActions p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.selectionActions p[role='alert'] {
-  color: var(--color-error);
-  font-weight: 700;
 }
 
 .cardHeading {
@@ -386,15 +292,6 @@
   .analysisGroup {
     grid-template-columns: 1fr;
   }
-
-  .selectionBar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .selectionActions button {
-    flex: 1 1 100%;
-  }
 }
 
 .analysis[data-analysis='analyzed'] {
@@ -435,92 +332,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-.analysisActions {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.analysisButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.analyzeButton,
-.moreButton,
-.moreOptions button {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.analyzeButton {
-  flex: 1 1 10rem;
-  border: 1px solid var(--color-primary);
-  color: var(--color-surface);
-  background: var(--color-primary);
-}
-
-.analyzeButton:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.moreButton,
-.moreOptions button {
-  border: 1px solid var(--color-primary);
-  color: var(--color-primary);
-  background: var(--color-surface);
-}
-
-.moreButton:hover:not(:disabled),
-.moreOptions button:hover {
-  background: var(--color-surface-subtle);
-}
-
-.analyzeButton:disabled,
-.moreButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-.analyzeButton:focus-visible,
-.moreButton:focus-visible,
-.moreOptions button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.moreOptions {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-}
-
-.analysisNote {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
+/* The link lies over the whole card. */
 .openGame {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: 2.75rem;
-  color: var(--color-primary);
-  font-weight: 700;
-  text-underline-offset: 0.2em;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
 .openGame:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.cardActions {
+  margin-top: var(--space-3);
+}
+
+/* The tag of a game whose puzzles were all solved in one Test mode run. */
+.solved {
+  width: fit-content;
+  margin-top: var(--space-2) !important;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-control);
+  color: var(--color-success);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
+/* The star and Delete stay above the card's link, so they keep their own clicks. */
+.cardActions,
+.cardMeta button {
+  position: relative;
+  z-index: 1;
 }
 
 /* Read by screen readers, not shown. */

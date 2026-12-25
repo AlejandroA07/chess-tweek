@@ -7,6 +7,7 @@ import { queryKeys } from '../../shared/api/queryKeys'
 import { gameReviewHref } from '../games/gameRef'
 import styles from './OwnPuzzles.module.css'
 import {
+  deleteAllOwnPuzzles,
   discardOwnPuzzle,
   groupText,
   isNewOrder,
@@ -95,7 +96,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
         <p className={shared.eyebrow}>Own Puzzles</p>
         <h2 id="own-title">Puzzles from your games</h2>
         <p>
-          Every inaccuracy, mistake, and blunder in a My Moves analysis becomes an Own Puzzle: the
+          Each of your inaccuracies, mistakes, and blunders in an analyzed game becomes an Own Puzzle: the
           position before your move, solved with the engine's best line. They follow the same
           Training List rules as Lichess puzzles but keep their own lists, sessions, and history.
         </p>
@@ -105,7 +106,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
         <section className={shared.statePanel} aria-labelledby="own-empty-title">
           <h2 id="own-empty-title">No Own Puzzles yet</h2>
           <p>
-            Open Games and choose Analyze My Moves on a game. When the analysis completes, each of
+            Open a game in Games and choose Analyze. When the analysis completes, each of
             your inaccuracies, mistakes, and blunders appears here as a New Own Puzzle.
           </p>
           <Link className={shared.primaryLink} to="/games">Open Games</Link>
@@ -171,9 +172,65 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
             text="Every Own Puzzle you have not discarded, including New ones. A puzzle with several tactics counts under each."
             groups={overview.groups}
           />
+          <DeleteAllOwnPuzzles onDeleted={reload} onSessionFailure={onSessionFailure} />
         </>
       ))}
     </div>
+  )
+}
+
+/** Deletes every Own Puzzle after a confirmation (docs/specs/game-test-mode.md, decision 1). */
+function DeleteAllOwnPuzzles({ onDeleted, onSessionFailure }: {
+  onDeleted: () => void
+  onSessionFailure: (failure: SessionFailure) => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (confirming) keepRef.current?.focus()
+  }, [confirming])
+
+  const remove = async () => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await deleteAllOwnPuzzles()
+      onDeleted()
+    } catch (error) {
+      reportSessionFailure(error, onSessionFailure)
+      setFailed(true)
+    } finally {
+      setBusy(false)
+      setConfirming(false)
+    }
+  }
+
+  return (
+    <section className={styles.panel} aria-labelledby="own-delete-title">
+      <h3 id="own-delete-title">Delete all Own Puzzles</h3>
+      <p className={shared.muted}>
+        Deletes every Own Puzzle with its attempts, sessions, and Training List places. Your games, their
+        analyses, notes, and tags stay. A game makes its puzzles again, as New, when you next open it.
+      </p>
+      {confirming ? (
+        <div className={shared.confirm} role="group" aria-label="Confirm deleting all Own Puzzles">
+          <p><strong>Delete all Own Puzzles?</strong> Your training results for them cannot be restored.</p>
+          <div className={shared.actions}>
+            <button ref={keepRef} className={shared.secondaryButton} type="button" disabled={busy} onClick={() => setConfirming(false)}>
+              Keep puzzles
+            </button>
+            <button className={shared.dangerButton} type="button" disabled={busy} onClick={() => void remove()}>
+              Delete all
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button className={shared.secondaryButton} type="button" onClick={() => setConfirming(true)}>Delete all Own Puzzles</button>
+      )}
+      {failed && <p className={shared.error} role="alert">The puzzles could not be deleted. Nothing has changed; try again.</p>}
+    </section>
   )
 }
 
@@ -397,7 +454,7 @@ function NewOwnPuzzles({
       {state === 'ready' && page !== null && (page.total === 0 ? (
         <p className={shared.muted}>
           {site === 'all'
-            ? 'No New Own Puzzles. Analyze My Moves of more games to create them, or restore one from Discarded.'
+            ? 'No New Own Puzzles. Analyze more games to create them, or restore one from Discarded.'
             : `No New Own Puzzles from ${SITE_TEXT[site]} games. Choose All sites to see the others.`}
         </p>
       ) : (
@@ -791,7 +848,7 @@ function OwnPlayer({
         },
       },
     emptyText: route.kind === 'own-solve'
-      ? `No New Own Puzzles${siteText} right now. Analyze My Moves of more games to create them, or restore one from Discarded.`
+      ? `No New Own Puzzles${siteText} right now. Analyze more games to create them, or restore one from Discarded.`
       : route.kind === 'own-session'
         ? `${LIST_LABELS[route.list]} has no Own Puzzles right now. Puzzles you practice move to other lists as your results change.`
         : 'You have no Mastered Own Puzzles in this group.',

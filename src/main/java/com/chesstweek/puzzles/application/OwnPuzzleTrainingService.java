@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.chesstweek.puzzles.api.GamePuzzles;
 import com.chesstweek.puzzles.api.OwnPuzzleTraining;
 import com.chesstweek.puzzles.api.PuzzleTraining.HintOutcome;
 import com.chesstweek.puzzles.api.PuzzleTraining.HintResult;
@@ -274,6 +275,29 @@ class OwnPuzzleTrainingService implements OwnPuzzleTraining {
                         begin(accountId, puzzle.get(), entry), item.position(), item.total());
             }
         }
+    }
+
+    /** One Own Puzzle with its Training List, or null for a New one; empty when it is gone. */
+    Optional<GamePuzzles.GamePuzzle> gamePuzzle(String accountId, long ownPuzzleId) {
+        requireAccount(accountId);
+        return store.puzzle(accountId, ownPuzzleId).map(row -> new GamePuzzles.GamePuzzle(
+                summary(row), state.performance(accountId, ownPuzzleId).map(Performance::list).orElse(null)));
+    }
+
+    /**
+     * Starts an attempt on an Own Puzzle whatever its state, under the entry that state has
+     * elsewhere: New, repetition of its Training List, or practice of a Mastered one.
+     */
+    Attempt startAny(String accountId, long ownPuzzleId) {
+        requireAccount(accountId);
+        return store.inTransaction(() -> {
+            PuzzleRow row = store.puzzle(accountId, ownPuzzleId)
+                    .orElseThrow(() -> new IllegalStateException("Own Puzzle is missing"));
+            String entry = state.performance(accountId, ownPuzzleId)
+                    .map(performance -> performance.list() == TrainingList.MASTERED ? MASTERED_PRACTICE : REPETITION)
+                    .orElse(NEW);
+            return begin(accountId, row, entry);
+        });
     }
 
     private Attempt begin(String accountId, PuzzleRow puzzle, String entry) {

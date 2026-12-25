@@ -19,9 +19,12 @@ import com.chesstweek.MigratedDatabase;
 import com.chesstweek.games.api.AnalysisCompletionListener;
 import com.chesstweek.games.api.CatalogGame;
 import com.chesstweek.games.api.GameAnalysis.Perspective;
+import com.chesstweek.games.api.GameDeletion;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews.JudgedMove;
 import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.application.GameCatalogStore;
+import com.chesstweek.puzzles.api.OwnPuzzleRemoval;
 import com.chesstweek.puzzles.api.OwnPuzzles;
 
 import io.github.wolfraam.chessgame.ChessGame;
@@ -88,6 +91,19 @@ class OwnPuzzleCreationTest {
             creation.completed(OWNER, GAME, Perspective.MY_MOVES);
 
             assertThat(count(application)).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void aGameDeletedWhileItsReviewWasReadKeepsNoPuzzles() {
+        try (var application = start()) {
+            application.getBean(GameCatalogStore.class).save(OWNER, List.of(catalogGame()), PLAYED);
+            assertThat(application.getBean(GameDeletion.class).delete(OWNER, GAME))
+                    .isEqualTo(GameDeletion.DeleteOutcome.DELETED);
+
+            creation(application).completed(OWNER, GAME, Perspective.MY_MOVES);
+
+            assertThat(count(application)).isZero();
         }
     }
 
@@ -285,7 +301,8 @@ class OwnPuzzleCreationTest {
     }
 
     private OwnPuzzleCreation creation(ConfigurableApplicationContext application) {
-        return new OwnPuzzleCreation(reviews, application.getBean(OwnPuzzles.class));
+        return new OwnPuzzleCreation(reviews, application.getBean(OwnPuzzles.class),
+                application.getBean(OwnPuzzleRemoval.class), application.getBean(GameDeletion.class));
     }
 
     /** Serves My Moves with two labelled owner moves and Opponent Moves with one labelled move. */

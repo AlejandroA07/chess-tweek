@@ -1,0 +1,90 @@
+/* The review questions under the board, and the causes counted from their answers. */
+.questions {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.questions h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.questions label {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+.questions textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.causes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.questions button {
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.questions button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  color: var(--color-surface);
+  background: var(--color-primary);
+}
+
+.questions textarea:focus-visible,
+.questions button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.status[data-failed] {
+  color: var(--color-error);
+}
+
+.summary ol {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.summary span {
+  color: var(--color-text-muted);
+  font-family: var(--font-technical);
+  font-size: 0.8125rem;
+}

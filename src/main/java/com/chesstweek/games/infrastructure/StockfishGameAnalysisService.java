@@ -36,7 +36,7 @@ import com.chesstweek.games.application.GameLookup;
 
 /**
  * Runs one owner-requested analysis at a time in the background. The engine runs with the
- * stored profile's settings and node budgets, and only when it is the engine that was
+ * stored profile's settings and a share of its node budgets, and only when it is the engine that was
  * benchmarked. Findings are stored only after every search succeeded, in one transaction, as
  * one new version per analyzed side; a failed or canceled analysis stores nothing. A side that
  * already has a stored version is never analyzed again. Completion listeners hear about each
@@ -219,8 +219,9 @@ class StockfishGameAnalysisService implements GameAnalysis {
         connection.awaitLine("readyok"::equals, line -> {}, SETTINGS_TIMEOUT);
         TwoPassAnalysis.PositionSearch search = (position, nodes) -> search(connection, job, position, nodes);
         try {
+            AnalysisVersionStore.Budget budget = AnalysisVersionStore.Budget.forGame(profile);
             List<TwoPassAnalysis.MoveFinding> findings =
-                    new TwoPassAnalysis(search, profile.quickNodes(), profile.deepNodes())
+                    new TwoPassAnalysis(search, budget.quickNodes(), budget.deepNodes())
                             .analyze(replay, phases, sides, job);
             return new EngineRun(EngineRun.Ending.COMPLETED, findings);
         } catch (TwoPassAnalysis.SearchFailedException exception) {
@@ -283,6 +284,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
                     job.perspective,
                     side == ReplayedGame.Color.WHITE ? CatalogGame.Color.WHITE : CatalogGame.Color.BLACK,
                     profile.id(),
+                    AnalysisVersionStore.Budget.forGame(profile),
                     MoveRules.RULES_VERSION,
                     phases,
                     findings.stream().filter(finding -> finding.move().mover() == side).toList(),

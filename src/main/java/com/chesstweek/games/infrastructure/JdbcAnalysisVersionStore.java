@@ -7,12 +7,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
@@ -38,7 +40,9 @@ public class JdbcAnalysisVersionStore
         implements AnalysisVersionStore, AnalysisVersionReader, GameAnalysisSummaries {
 
     private static final String NEWEST_VERSION = """
-            SELECT v.*, p.engine_name, p.quick_nodes, p.deep_nodes,
+            SELECT v.*, p.engine_name,
+                   COALESCE(v.quick_nodes, p.quick_nodes) AS used_quick_nodes,
+                   COALESCE(v.deep_nodes, p.deep_nodes) AS used_deep_nodes,
                    v.profile_id = (SELECT MAX(q.id) FROM game_review_engine_profile q)
                        AS current_profile
             FROM game_review_analysis_version v
@@ -84,11 +88,13 @@ public class JdbcAnalysisVersionStore
             INSERT INTO game_review_analysis_version (
                 account_id, source, game_id, side, requested_perspective, analyzed_color, profile_id, rules_version,
                 phase_source, middlegame_start, endgame_start, move_count, deep_move_count,
-                inaccuracies, mistakes, blunders, total_loss, started_at_ms, completed_at_ms
+                inaccuracies, mistakes, blunders, total_loss, started_at_ms, completed_at_ms,
+                quick_nodes, deep_nodes
             ) VALUES (
                 :accountId, :source, :gameId, :side, :perspective, :color, :profileId, :rulesVersion,
                 :phaseSource, :middlegameStart, :endgameStart, :moveCount, :deepMoveCount,
-                :inaccuracies, :mistakes, :blunders, :totalLoss, :startedAt, :completedAt
+                :inaccuracies, :mistakes, :blunders, :totalLoss, :startedAt, :completedAt,
+                :quickNodes, :deepNodes
             )
             """;
     private static final String INSERT_MOVE = """
@@ -142,7 +148,9 @@ public class JdbcAnalysisVersionStore
                 .addValue("blunders", labelled(findings, MoveRules.Label.BLUNDER))
                 .addValue("totalLoss", findings.stream().mapToInt(f -> f.verdict().loss()).sum())
                 .addValue("startedAt", version.startedAt().toEpochMilli())
-                .addValue("completedAt", version.completedAt().toEpochMilli()),
+                .addValue("completedAt", version.completedAt().toEpochMilli())
+                .addValue("quickNodes", version.budget().quickNodes())
+                .addValue("deepNodes", version.budget().deepNodes()),
                 keys,
                 new String[] {"id"});
         long versionId = keys.getKey().longValue();
@@ -177,8 +185,8 @@ public class JdbcAnalysisVersionStore
                             Instant.ofEpochMilli(row.getLong("completed_at_ms")),
                             row.getInt("current_profile") == 1,
                             row.getString("engine_name"),
-                            row.getLong("quick_nodes"),
-                            row.getLong("deep_nodes"),
+                            row.getLong("used_quick_nodes"),
+                            row.getLong("used_deep_nodes"),
                             row.getInt("move_count"),
                             row.getInt("inaccuracies"),
                             row.getInt("mistakes"),
@@ -322,15 +330,30 @@ public class JdbcAnalysisVersionStore
                     }
                 });
         }
+        Set<GameRef> solved = solved(accountId, idsBySource);
         var summaries = new HashMap<GameRef, Summary>();
         for (GameRef game : games) {
             Version mine = owner.get(game);
             Version theirs = opponent.get(game);
             if (mine != null || theirs != null) {
-                summaries.put(game, new Summary(mine, theirs));
+                summaries.put(game, new Summary(mine, theirs, solved.contains(game)));
             }
         }
         return Map.copyOf(summaries);
+    }
+
+    /** Which of the games carry the mark of a passed Test mode run. */
+    private Set<GameRef> solved(String accountId, Map<GameRef.Source, List<String>> idsBySource) {
+        var solved = new HashSet<GameRef>();
+        idsBySource.forEach((source, ids) -> namedJdbc.queryForList("""
+                SELECT game_id FROM game_review_solved_game
+                WHERE account_id = :accountId AND source = :source AND game_id IN (:gameIds)
+                """, new MapSqlParameterSource()
+                        .addValue("accountId", accountId)
+                        .addValue("source", source.value())
+                        .addValue("gameIds", ids), String.class)
+                .forEach(id -> solved.add(new GameRef(source, id))));
+        return solved;
     }
 
     private MapSqlParameterSource move(long versionId, TwoPassAnalysis.MoveFinding finding) {

@@ -59,13 +59,13 @@ export const GAME_LISTS: GameList[] = [
   },
   {
     key: 'analyzed',
-    title: 'Analyzed Games',
+    title: 'Reviewed Games',
     href: '#/games/analyzed',
-    detail: 'The games Stockfish has analyzed, with their inaccuracies, mistakes, and blunders.',
+    detail: 'The games you analyzed, with their errors, and a tag once you solved all their puzzles.',
     baseline: { ...EMPTY_CATALOG_FILTERS, analysis: 'analyzed' },
-    noun: 'analyzed games',
+    noun: 'reviewed games',
     empty: {
-      text: 'A game appears here once Stockfish has analyzed it: choose Analyze my moves on its card.',
+      text: 'A game appears here once Stockfish has analyzed it: open the game and choose Analyze.',
       href: '#/games/all',
       action: 'Open All Games',
     },

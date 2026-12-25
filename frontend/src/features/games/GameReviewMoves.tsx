@@ -12,14 +12,20 @@ export function MoveList({
   judgedByPly,
   phases,
   theoryPly,
+  repertoirePly,
+  hurried,
   onSelect,
 }: {
   plies: Review['plies']
   index: number
   judgedByPly: Map<number, JudgedMove>
   phases: Review['phases']
-  /** The move that left Masters theory, once the owner has asked. */
+  /** The move that left theory, once the owner has asked. */
   theoryPly: number | null
+  /** The move that left the owner's repertoire, or null. */
+  repertoirePly: number | null
+  /** The owner's moves made in time pressure. */
+  hurried: ReadonlySet<number>
   onSelect: (index: number) => void
 }) {
   const rows: { number: number; white?: Review['plies'][number]; black?: Review['plies'][number] }[] = []
@@ -53,10 +59,11 @@ export function MoveList({
         data-severity={severity ?? undefined}
         data-left-theory={leftTheory || undefined}
         onClick={() => onSelect(ply.ply)}
-        aria-label={`${moveLabel(ply.ply, ply.san)}${severity ? `, ${SEVERITY_TEXT[severity]}` : ''}${leftTheory ? ', left Masters theory' : ''}`}
+        aria-label={`${moveLabel(ply.ply, ply.san)}${severity ? `, ${SEVERITY_TEXT[severity]}` : ''}${ply.ply === repertoirePly ? ', left your repertoire' : ''}${leftTheory ? ', left theory' : ''}${severity && hurried.has(ply.ply) ? ', in time pressure' : ''}`}
       >
         {ply.san}
         {severity && <span className={styles.symbol} aria-hidden="true">{SEVERITY_SYMBOL[severity]}</span>}
+        {severity && hurried.has(ply.ply) && <span className={styles.hurried} aria-hidden="true" title="Time pressure">◷</span>}
       </button>
     )
   }
@@ -69,6 +76,9 @@ export function MoveList({
         const theoryHere = theoryPly !== null && (row.white?.ply === theoryPly || row.black?.ply === theoryPly)
         return (
           <li key={row.number} className={styles.moveRow}>
+            {repertoirePly !== null && (row.white?.ply === repertoirePly || row.black?.ply === repertoirePly) && (
+              <span className={styles.phaseMarker}>Left your repertoire</span>
+            )}
             {theoryHere && <span className={styles.phaseMarker}>Left theory</span>}
             {phaseStart && <span className={styles.phaseMarker}>{phaseStart}</span>}
             <span className={styles.moveNumber}>{row.number}.</span>

@@ -4,7 +4,7 @@
 
 ## How it was verified
 
-<!-- Commands run and results, including any skipped checks. -->
+<!-- Commands run and results, including any skipped checks, and the code and security reviews of the whole branch with what they found (AGENTS.md). -->
 
 ## Owner check
 

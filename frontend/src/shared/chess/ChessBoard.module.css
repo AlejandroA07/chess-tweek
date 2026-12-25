@@ -31,6 +31,9 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+  /* Pieces are dragged with pointer events: no text selection or touch scrolling meanwhile. */
+  user-select: none;
+  touch-action: none;
 }
 
 .moveSquare:disabled {
@@ -87,6 +90,18 @@
   color: var(--color-surface);
   -webkit-text-stroke: 1.5px var(--color-text);
   paint-order: stroke fill;
+}
+
+.moveSquare[data-dragging='true'] .piece {
+  opacity: 0.35;
+}
+
+/* The held piece, following the pointer above everything else on the page. */
+.draggedPiece {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 
 .piece[data-color='black'] {

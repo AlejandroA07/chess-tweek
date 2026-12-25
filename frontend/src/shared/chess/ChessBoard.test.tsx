@@ -105,13 +105,56 @@ describe('InteractiveChessBoard', () => {
       />,
     )
     const draggedKing = screen.getByRole('button', { name: 'e1, white king' })
-      .querySelector('span')
-    expect(draggedKing).not.toBeNull()
     const dropTarget = screen.getByRole('button', { name: 'e2, black rook' })
-    fireEvent.dragStart(draggedKing!)
-    fireEvent.dragOver(dropTarget)
-    fireEvent.drop(dropTarget)
+    fireEvent.pointerDown(draggedKing, { button: 0, isPrimary: true, pointerId: 1, clientX: 10, clientY: 10 })
+    // Once it moves, the held king follows the pointer and its own square shows it dimmed.
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 10, clientY: 40 })
+    expect(screen.getByTestId('dragged-piece')).toHaveStyle({ left: '10px', top: '40px' })
+    expect(draggedKing).toHaveAttribute('data-dragging', 'true')
+    fireEvent.pointerUp(dropTarget, { button: 0, isPrimary: true, pointerId: 1 })
     expect(onMove).toHaveBeenLastCalledWith('e1e2')
+    expect(screen.queryByTestId('dragged-piece')).not.toBeInTheDocument()
+  })
+
+  it('drags only the side to move, and a release off the board or on a disabled board plays nothing', () => {
+    const onMove = vi.fn()
+    const { rerender } = render(
+      <InteractiveChessBoard
+        fen={fen}
+        orientation="white"
+        label="Training position"
+        disabled={false}
+        solution={null}
+        onMove={onMove}
+      />,
+    )
+    const king = screen.getByRole('button', { name: 'e1, white king' })
+    const rook = screen.getByRole('button', { name: 'e2, black rook' })
+
+    // The opponent's rook cannot be held.
+    fireEvent.pointerDown(rook, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.pointerUp(king, { button: 0, isPrimary: true, pointerId: 1 })
+    // Let go off the board, the held king goes back and the next release plays nothing.
+    fireEvent.pointerDown(king, { button: 0, isPrimary: true, pointerId: 1, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 0, clientY: 50 })
+    fireEvent.pointerUp(document, { button: 0, isPrimary: true, pointerId: 1 })
+    expect(screen.queryByTestId('dragged-piece')).not.toBeInTheDocument()
+    fireEvent.pointerUp(rook, { button: 0, isPrimary: true, pointerId: 1 })
+    expect(onMove).not.toHaveBeenCalled()
+
+    rerender(
+      <InteractiveChessBoard
+        fen={fen}
+        orientation="white"
+        label="Training position"
+        disabled
+        solution={null}
+        onMove={onMove}
+      />,
+    )
+    fireEvent.pointerDown(king, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.pointerUp(rook, { button: 0, isPrimary: true, pointerId: 1 })
+    expect(onMove).not.toHaveBeenCalled()
   })
 
   it('shows the submitted move without drawing an automatic answer arrow', async () => {
@@ -658,11 +701,10 @@ describe('InteractiveChessBoard', () => {
     )
 
     const dragPawn = () => {
-      const pawn = screen.getByRole('button', { name: 'd2, black pawn' }).querySelector('span')
+      const pawn = screen.getByRole('button', { name: 'd2, black pawn' })
       const target = screen.getByRole('button', { name: 'd1, empty' })
-      fireEvent.dragStart(pawn!)
-      fireEvent.dragOver(target)
-      fireEvent.drop(target)
+      fireEvent.pointerDown(pawn, { button: 0, isPrimary: true, pointerId: 1 })
+      fireEvent.pointerUp(target, { button: 0, isPrimary: true, pointerId: 1 })
     }
 
     dragPawn()

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import styles from './ChessBoard.module.css'
 import { type BoardOrientation, type Piece, type BoardStep, FILES, parsePlacement, squareName, pieceForSquare, NO_MOVES, firstShown, createHistory, isChessMovementVector, applyMove, isLegalMove, squareLabel } from './boardRules'
 import { ArrowOverlay } from './BoardArrows'
@@ -78,6 +78,12 @@ const SQUARE_KEYS: Record<string, readonly [number, number]> = {
   ArrowRight: [0, 1],
 }
 
+/** How far, in pixels, a pressed piece must travel before it follows the pointer as a drag. */
+const DRAG_START_DISTANCE = 4
+
+/** A piece held down for a drag: where it was pressed, its size, and once it moves, where the pointer is. */
+type DragHold = { square: string; startX: number; startY: number; size: number; point: { x: number; y: number } | null }
+
 /**
  * A move-entry board. Click, keyboard, and drag all produce one UCI move; the server remains
  * responsible for legality and answer validation while accepted moves update the displayed board.
@@ -129,7 +135,9 @@ export function InteractiveChessBoard({
   const [historyIndex, setHistoryIndex] = useState(() => firstShown(history.length, shownMoves))
   const [syncedKey, setSyncedKey] = useState(inputKey)
   const [selected, setSelected] = useState<string | null>(null)
-  const [dragged, setDragged] = useState<string | null>(null)
+  // A piece pressed for a drag. Drags use pointer events: a browser never starts its own
+  // drag-and-drop from inside a button, which every square is.
+  const [dragged, setDragged] = useState<DragHold | null>(null)
   const [arrowStart, setArrowStart] = useState<string | null>(null)
   const [userArrows, setUserArrows] = useState<string[]>([])
   const [annotationMode, setAnnotationMode] = useState(false)
@@ -183,6 +191,32 @@ export function InteractiveChessBoard({
     }
   }, [disabled])
 
+  // While a piece is held, the pointer's moves anywhere carry it, and a release or cancel anywhere
+  // ends the hold; a release over a square was already handled by that square.
+  const holding = dragged !== null
+  useEffect(() => {
+    if (!holding) return
+    const follow = (event: PointerEvent) => {
+      setDragged((current) => {
+        if (current === null) return null
+        const moved = Math.hypot(event.clientX - current.startX, event.clientY - current.startY)
+        if (current.point === null && moved < DRAG_START_DISTANCE) return current
+        return { ...current, point: { x: event.clientX, y: event.clientY } }
+      })
+    }
+    const end = () => setDragged(null)
+    document.addEventListener('pointermove', follow)
+    document.addEventListener('pointerup', end)
+    document.addEventListener('pointercancel', end)
+    window.addEventListener('blur', end)
+    return () => {
+      document.removeEventListener('pointermove', follow)
+      document.removeEventListener('pointerup', end)
+      document.removeEventListener('pointercancel', end)
+      window.removeEventListener('blur', end)
+    }
+  }, [holding])
+
   // Reset during render, and only when the inputs change: a reset in an effect would run after
   // the board is shown and could discard a selection the owner made in the meantime.
   if (syncedKey !== inputKey) {
@@ -204,6 +238,10 @@ export function InteractiveChessBoard({
     return <p className={styles.unreadable} role="alert">This position could not be drawn.</p>
   }
   const { placement, side, lastMove } = step
+  // The held piece once it follows the pointer: its square and where to draw it.
+  const draggedPoint = dragged === null ? null : dragged.point
+  const draggingSquare = dragged !== null && draggedPoint !== null ? dragged.square : null
+  const draggedPiece = draggingSquare === null ? null : pieceForSquare(placement, draggingSquare)
   const ranks = orientation === 'white' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0]
   const files = orientation === 'white' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0]
   // The one square in the Tab order (docs/specs/accessibility.md): where the arrow keys left off,
@@ -301,15 +339,25 @@ export function InteractiveChessBoard({
     void submit(`${promotionMove}${piece}`)
   }
 
-  const drop = (event: DragEvent, square: string) => {
-    event.preventDefault()
-    if (disabled || dragged === null || dragged === square) {
-      setDragged(null)
-      return
-    }
+  // Pressing one's own piece holds it; it follows the pointer once moved a few pixels.
+  const holdPiece = (event: ReactPointerEvent<HTMLButtonElement>, square: string, piece: Piece | null) => {
+    if (event.button !== 0 || !event.isPrimary || disabled || annotationMode || piece?.color !== side) return
+    // Only a touch press captures the pointer to its square; release it so the release lands on the target.
+    if (event.pointerType === 'touch') event.currentTarget.releasePointerCapture(event.pointerId)
+    const size = event.currentTarget.getBoundingClientRect().width
+    setDragged({ square, startX: event.clientX, startY: event.clientY, size, point: null })
+  }
+
+  // Releasing a held piece over another square plays the move; over its own square, the click
+  // that follows picks the piece instead, as a click would.
+  const releaseOn = (event: ReactPointerEvent<HTMLButtonElement>, square: string) => {
+    if (event.button !== 0 || dragged === null) return
+    const from = dragged.square
     setDragged(null)
+    if (disabled || from === square) return
     setSelected(null)
-    requestMove(dragged, square)
+    setUserArrows([])
+    requestMove(from, square)
   }
 
   const startArrow = (event: ReactMouseEvent, square: string) => {
@@ -465,6 +513,7 @@ export function InteractiveChessBoard({
                 data-last-move={lastMoveRole}
                 data-selected={selected === square || (annotationMode && arrowStart === square)}
                 data-hint={hintSquare === square}
+                data-dragging={draggingSquare === square}
                 disabled={disabled}
                 data-square={square}
                 tabIndex={square === tabSquare ? 0 : -1}
@@ -475,20 +524,11 @@ export function InteractiveChessBoard({
                 onClick={() => choose(square, piece)}
                 onMouseDown={(event) => startArrow(event, square)}
                 onMouseUp={(event) => finishArrow(event, square)}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => drop(event, square)}
+                onPointerDown={(event) => holdPiece(event, square, piece)}
+                onPointerUp={(event) => releaseOn(event, square)}
               >
                 {piece && (
-                  <span
-                    className={styles.piece}
-                    data-color={piece.color}
-                    draggable={!disabled && piece.color === side}
-                    onDragStart={() => {
-                      setUserArrows([])
-                      setDragged(square)
-                    }}
-                    onDragEnd={() => setDragged(null)}
-                  >
+                  <span className={styles.piece} data-color={piece.color}>
                     {piece.glyph}{'︎'}
                   </span>
                 )}
@@ -497,6 +537,17 @@ export function InteractiveChessBoard({
               </button>
             )
           }),
+        )}
+        {dragged !== null && draggedPoint !== null && draggedPiece !== null && (
+          <span
+            className={`${styles.piece} ${styles.draggedPiece}`}
+            data-color={draggedPiece.color}
+            data-testid="dragged-piece"
+            aria-hidden="true"
+            style={{ left: draggedPoint.x, top: draggedPoint.y, fontSize: dragged.size * 0.78 }}
+          >
+            {draggedPiece.glyph}{'︎'}
+          </span>
         )}
         {userArrows.length > 0 && (
           <ArrowOverlay

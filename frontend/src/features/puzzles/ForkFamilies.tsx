@@ -106,7 +106,7 @@ export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (fail
       No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.
     </p>}
     {state.kind === 'ready' && state.data.length > 0 && <DashboardCards
-      label="Fork families"
+      label="Tactic patterns"
       disconnectedText="Connect Lichess to see your progress"
       cards={state.data.map((family) => ({
         title: FAMILIES[family.key].name,

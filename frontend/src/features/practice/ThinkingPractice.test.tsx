@@ -42,9 +42,17 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/tactic-patterns/pawn/2100-2300'))
       .toEqual({ kind: 'families', family: 'pawn', band: '2100-2300' })
     expect(thinkingRoute('#/training/tactic-patterns/dragon')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1600')).toBeNull()
+    // The last band of a library's range may be 100 points wide; no band is wider than 200 or starts in between.
+    expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1600'))
+      .toEqual({ kind: 'families', family: 'knight', band: '1500-1600' })
+    expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1800')).toBeNull()
+    expect(thinkingRoute('#/training/tactic-patterns/knight/1550-1700')).toBeNull()
     // The addresses from when the page was named Fork families read as the same pages.
     expect(thinkingRoute('#/training/fork-families')).toEqual({ kind: 'families', family: null, band: null })
+    // The bands follow the library's rating range.
+    expect(thinkingRoute('#/training/tactic-patterns/pawn/800-1000'))
+      .toEqual({ kind: 'families', family: 'pawn', band: '800-1000' })
+    expect(thinkingRoute('#/training/tactic-patterns/pawn/1700-1500')).toBeNull()
     expect(thinkingRoute('#/training/fork-families/pawn/2100-2300'))
       .toEqual({ kind: 'families', family: 'pawn', band: '2100-2300' })
     expect(thinkingRoute('#/training/fork-familiesx')).toBeNull()

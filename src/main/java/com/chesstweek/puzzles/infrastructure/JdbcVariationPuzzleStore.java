@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.VariationPuzzles.Kind;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 import com.chesstweek.puzzles.api.VariationPuzzles.Progress;
@@ -36,6 +37,11 @@ public class JdbcVariationPuzzleStore implements VariationPuzzleStore {
                 WHERE category.kind = ? AND category.classification_key = ?
                 """, (row, number) -> new Category(row.getInt(1), row.getString(2)),
                 kind.key(), key).stream().findFirst();
+    }
+
+    @Override
+    public PuzzleLibraryFilter.Range ratings() {
+        return PuzzleCategoryIndex.variationRatings(StoredLibraryFilter.current(jdbc));
     }
 
     @Transactional(readOnly = true)
@@ -80,8 +86,8 @@ public class JdbcVariationPuzzleStore implements VariationPuzzleStore {
                 WHERE account_id = ? AND category_id = ? AND phase = ?
                 """, (row, number) -> new Cursor(row.getInt(1), row.getLong(2), row.getInt(3)),
                 accountId, categoryId, phase.key()).stream().findFirst()
-                // Above every member: ratings are below 2200, so (2200, any id) starts at the top.
-                .orElse(new Cursor(PuzzleCategoryIndex.VARIATION_HIGH, Long.MAX_VALUE, 0));
+                // Above every member: no rating reaches the maximum, so this starts at the top.
+                .orElse(new Cursor(Integer.MAX_VALUE, Long.MAX_VALUE, 0));
         List<Found> found = jdbc.query("""
                 SELECT v.rating, v.puzzle_id FROM training_puzzle_variation_member v
                 WHERE v.category_id = ? AND v.phase = ?

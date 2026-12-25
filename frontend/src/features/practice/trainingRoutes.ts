@@ -41,7 +41,7 @@ function literal(text: string) {
 const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})(?:/(opening|middlegame))?$`)
 
 /** A family's page or one of its packages, below the Tactic patterns page. */
-const FORK_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z]{1,10})(?:/([0-9]{4}-[0-9]{4}))?$`)
+const FORK_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z]{1,10})(?:/([0-9]{3,4}-[0-9]{3,4}))?$`)
 
 /** The Thinking Practice route for a hash, or null when the hash is not one. A retired address reads as its replacement. */
 export function thinkingRoute(address: string): ThinkingRoute | null {

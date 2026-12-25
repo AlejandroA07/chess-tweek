@@ -4,7 +4,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-import com.chesstweek.puzzles.application.PuzzleImportBatch;
+import org.jspecify.annotations.Nullable;
+
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
 /**
  * Persistence for the full Lichess Puzzle corpus. Each source record is applied idempotently by
@@ -25,7 +27,20 @@ public interface PuzzleCorpusStore {
 
     Optional<ImportRow> latest();
 
-    List<ImportRow> verifiedWithSource();
+    /** Verified and failed imports whose snapshot file has not been recorded as deleted. */
+    List<ImportRow> finishedWithSource();
+
+    /** The library's filter; empty when none was ever chosen. */
+    Optional<PuzzleLibraryFilter> filter();
+
+    /** Gives an unfinished import that has read no record yet a filter. */
+    void choose(long id, PuzzleLibraryFilter filter, long nowMs);
+
+    /** The stored corpus Puzzles, by what a filter would do with them. */
+    StoredCounts counts(PuzzleLibraryFilter filter);
+
+    /** How many package places applying a filter would forget. */
+    long placesReset(PuzzleLibraryFilter filter);
 
     void recordDownload(long id, long downloadedBytes, long nowMs);
 
@@ -67,7 +82,8 @@ public interface PuzzleCorpusStore {
 
     /**
      * Verifies that every accepted record of the snapshot is stored exactly once, then records
-     * the auditable snapshot metadata. Throws when the stored corpus disagrees with the counts.
+     * the auditable snapshot metadata, makes the import's filter the library's, rebuilds the
+     * derived indexes for it, and forgets the package places that no longer fit. Throws when the stored corpus disagrees with the counts.
      */
     ImportRow verify(long importId, long nowMs);
 
@@ -90,13 +106,18 @@ public interface PuzzleCorpusStore {
             long unchangedPuzzles,
             long rejectedRecords,
             long conflictingRecords,
+            long filteredRecords,
             long removedPuzzles,
             long retainedPuzzles,
             Long recordCount,
             boolean sourceDeleted,
             long startedAtMs,
             long updatedAtMs,
-            Long completedAtMs) {}
+            Long completedAtMs,
+            @Nullable PuzzleLibraryFilter filter) {}
+
+    /** {@code keptOutside} are not accepted, but the owner's history or authored content uses them. */
+    record StoredCounts(long puzzles, long accepted, long keptOutside) {}
 
     record NewImport(
             String sourceUrl,
@@ -105,13 +126,17 @@ public interface PuzzleCorpusStore {
             LocalDate snapshotDate,
             long sourceBytes,
             String importerVersion,
+            @Nullable PuzzleLibraryFilter filter,
             long nowMs) {}
 
-    sealed interface Entry permits Accepted, Rejected {}
+    sealed interface Entry permits Accepted, Rejected, Filtered {}
 
     record Accepted(long recordNumber, PuzzleImportBatch.PuzzleRow row) implements Entry {}
 
     record Rejected(long recordNumber, String externalId, String reason) implements Entry {}
+
+    /** A readable record that the import's filter leaves out. */
+    record Filtered(long recordNumber) implements Entry {}
 
     record IssueRow(long recordNumber, String kind, String externalId, String reason) {}
 

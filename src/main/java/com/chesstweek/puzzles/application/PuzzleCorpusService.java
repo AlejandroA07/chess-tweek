@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.shared.database.DatabaseCompaction;
@@ -28,7 +30,8 @@ import com.chesstweek.shared.database.MaintenanceLock;
 /**
  * Runs the manual full-corpus lifecycle on one worker thread: download with resume, integrity and
  * checksum verification, chunked idempotent import with a durable cursor, removal of unreferenced
- * Puzzles missing from the new snapshot, final verification, and deletion of the source file.
+ * Puzzles missing from the new snapshot or outside the library's filter, and final verification.
+ * The newest verified snapshot is kept, so the filter can change without another download.
  * The same thread checks and compacts the database, so that never overlaps an import.
  * Startup only pauses an import that was interrupted; it never contacts Lichess.
  */
@@ -49,6 +52,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     private final CorpusRecordImport records;
     private final Clock clock;
     private final MaintenanceLock maintenance;
+    private final LibraryPreview previews;
     private final DatabaseCompaction compactor;
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
@@ -96,6 +100,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 store, source, files, TimeUnit.SECONDS.toMillis(stallSeconds), clock);
         this.records = new CorpusRecordImport(
                 store, files, chunkRecords, maximumRejectedRecords, clock);
+        this.previews = new LibraryPreview(store, files);
         this.clock = clock;
         this.maintenance = maintenance;
         this.compactor = compactor;
@@ -108,7 +113,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         if (interrupted > 0) {
             LOGGER.info("Paused {} interrupted Puzzle corpus import", interrupted);
         }
-        store.verifiedWithSource().forEach(row -> deleteSource(row.id()));
+        deleteOldSources();
     }
 
     // Public lifecycle ----------------------------------------------------------------------
@@ -135,7 +140,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                                         issue.externalId(), issue.reason()))
                                 .toList())
                         .orElse(List.of()),
-                compaction);
+                compaction,
+                store.filter().orElse(null),
+                verified.filter(this::kept).isPresent());
     }
 
     @Override
@@ -153,7 +160,12 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     }
 
     @Override
-    public synchronized StartResult startImport() {
+    public Preview preview(PuzzleLibraryFilter filter) {
+        return previews.of(filter);
+    }
+
+    @Override
+    public synchronized StartResult startImport(@Nullable PuzzleLibraryFilter filter) {
         if (active != null || shuttingDown) {
             return StartResult.ALREADY_RUNNING;
         }
@@ -163,6 +175,15 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         Optional<ImportRow> unfinished = store.unfinished();
         if (unfinished.isPresent()) {
             ImportRow row = unfinished.get();
+            if (filter == null && row.filter() == null && row.downloadChecksum() != null) {
+                return StartResult.FILTER_NEEDED;
+            }
+            if (filter != null && !filter.equals(row.filter())) {
+                if (row.processedRecords() > 0) {
+                    return replace(row, filter);
+                }
+                store.choose(row.id(), filter, now());
+            }
             long remaining = row.downloadChecksum() == null
                     ? row.sourceBytes() - Math.max(
                             CorpusFiles.existingBytes(files.partFile(row.id())),
@@ -175,8 +196,13 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             launch(row.id());
             return StartResult.RESUMED;
         }
+        Optional<ImportRow> verified = store.latestVerified();
+        boolean changed = filter != null && !verified.map(row -> filter.equals(row.filter())).orElse(false);
+        if (changed && verified.filter(this::kept).isPresent()) {
+            return replace(verified.get(), filter);
+        }
         Checked checked = lastCheck.get();
-        if (checked == null || !updateAvailable(checked.remote(), store.latestVerified())) {
+        if (checked == null || !(changed || updateAvailable(checked.remote(), verified))) {
             return StartResult.NO_UPDATE_AVAILABLE;
         }
         if (!files.enoughSpace(checked.remote().bytes())) {
@@ -185,9 +211,32 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         CorpusSource.RemoteSnapshot remote = checked.remote();
         ImportRow row = store.create(new PuzzleCorpusStore.NewImport(
                 remote.url(), remote.etag(), remote.lastModified().toEpochMilli(),
-                remote.snapshotDate(), remote.bytes(), IMPORTER_VERSION, now()));
+                remote.snapshotDate(), remote.bytes(), IMPORTER_VERSION,
+                filter == null ? store.filter().orElse(null) : filter, now()));
         launch(row.id());
         return StartResult.STARTED;
+    }
+
+    /** Imports the same snapshot again through another filter, reusing what is already downloaded. */
+    private StartResult replace(ImportRow earlier, PuzzleLibraryFilter filter) {
+        if (!files.enoughSpace(kept(earlier) ? 0 : earlier.sourceBytes())) {
+            return StartResult.INSUFFICIENT_DISK;
+        }
+        if (!"verified".equals(earlier.state())) {
+            store.transition(earlier.id(), "failed", "replaced", now());
+        }
+        ImportRow row = store.create(new PuzzleCorpusStore.NewImport(
+                earlier.sourceUrl(), earlier.sourceEtag(), earlier.sourceLastModifiedMs(),
+                earlier.snapshotDate(), earlier.sourceBytes(), IMPORTER_VERSION, filter, now()));
+        files.adopt(earlier.id(), row.id());
+        store.markSourceDeleted(earlier.id());
+        launch(row.id());
+        return StartResult.STARTED;
+    }
+
+    /** Whether an import's complete snapshot is still on this Mac. */
+    private boolean kept(ImportRow row) {
+        return CorpusFiles.existingBytes(files.sourceFile(row.id())) == row.sourceBytes();
     }
 
     @Override
@@ -252,6 +301,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             if ("downloading".equals(row.state())) {
                 downloads.download(running, row);
                 row = store.get(id).orElseThrow();
+            }
+            if (row.filter() == null) {
+                throw new ImportStop("filter_needed", false);
             }
             if ("importing".equals(row.state())) {
                 records.importRecords(running, row);
@@ -327,14 +379,14 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         } catch (IllegalStateException exception) {
             throw new ImportStop("verification_failed", false);
         }
-        deleteSource(row.id());
+        deleteOldSources();
         LOGGER.info(
                 "Puzzle corpus import {} verified {} Puzzles ({} inserted, {} updated, {} unchanged, "
-                        + "{} rejected, {} conflicts, {} removed, {} retained) in {} ms; "
+                        + "{} rejected, {} conflicts, {} filtered, {} removed, {} retained) in {} ms; "
                         + "database {} bytes",
                 row.id(), verified.recordCount(), verified.insertedPuzzles(),
                 verified.updatedPuzzles(), verified.unchangedPuzzles(), verified.rejectedRecords(),
-                verified.conflictingRecords(), verified.removedPuzzles(), verified.retainedPuzzles(),
+                verified.conflictingRecords(), verified.filteredRecords(), verified.removedPuzzles(), verified.retainedPuzzles(),
                 elapsedMillis(started), store.databaseBytes());
     }
 
@@ -384,7 +436,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 Math.min(downloaded, row.sourceBytes()), Math.min(consumed, row.sourceBytes()),
                 row.processedRecords(), row.insertedPuzzles(), row.updatedPuzzles(),
                 row.unchangedPuzzles(), row.rejectedRecords(), row.conflictingRecords(),
-                row.removedPuzzles(), row.retainedPuzzles(), row.sourceDeleted(),
+                row.filteredRecords(), row.removedPuzzles(), row.retainedPuzzles(), row.sourceDeleted(),
                 Instant.ofEpochMilli(row.startedAtMs()), Instant.ofEpochMilli(row.updatedAtMs()),
                 row.completedAtMs() == null ? null : Instant.ofEpochMilli(row.completedAtMs()));
     }
@@ -397,6 +449,16 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     }
 
     // Local files ---------------------------------------------------------------------------
+
+    /** Keeps only the newest verified snapshot's file, and an unfinished import's. */
+    private void deleteOldSources() {
+        long newest = store.latestVerified().map(ImportRow::id).orElse(-1L);
+        for (ImportRow row : store.finishedWithSource()) {
+            if (row.id() != newest) {
+                deleteSource(row.id());
+            }
+        }
+    }
 
     private void deleteSource(long importId) {
         if (files.deleteSource(importId)) {

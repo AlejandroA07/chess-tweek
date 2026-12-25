@@ -138,6 +138,8 @@ export interface CompactionResponse {
 
 export interface CorpusResponse {
     compaction: CompactionResponse | null;
+    fileKept: boolean;
+    filter: FilterResponse | null;
     issues: IssueResponse[];
     lastCheck: CheckResponse | null;
     latestImport: ImportResponse | null;
@@ -261,6 +263,14 @@ export interface FeedbackBody {
     playedScore: ScoreBody | null;
     reply: RepertoireTrainerMoveBody | null;
     right: boolean;
+}
+
+export interface FilterResponse {
+    highRating: number | null;
+    lowRating: number | null;
+    maxDeviation: number;
+    minPlays: number;
+    minPopularity: number;
 }
 
 export interface GameCard {
@@ -460,6 +470,7 @@ export interface ImportResponse {
     consumedBytes: number;
     downloadedBytes: number;
     failureCode: string | null;
+    filteredRecords: number;
     id: number;
     insertedPuzzles: number;
     phase: Phase;
@@ -921,7 +932,7 @@ export interface PatternFamilyNextResponse {
 
 export interface PatternFamilyPackageResponse {
     high: number;
-    key: FamilyBand;
+    key: string;
     low: number;
     progress: PatternFamilyProgressResponse | null;
     puzzles: number;
@@ -993,6 +1004,14 @@ export interface PositionEvaluation {
     whiteCp: number | null;
     whiteExpected: number;
     whiteMate: number | null;
+}
+
+export interface PreviewResponse {
+    databaseBytes: number | null;
+    keptForHistory: number;
+    placesReset: number;
+    puzzles: number | null;
+    removedPuzzles: number;
 }
 
 export interface ProfileBody {
@@ -1416,8 +1435,6 @@ export type CoverageStop = "complete" | "rate_limited" | "unavailable" | "unfini
 export type DateAsString = string;
 
 export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
-
-export type FamilyBand = "1500-1700" | "1700-1900" | "1900-2100" | "2100-2300";
 
 export type GameOutcome = "win" | "draw" | "loss";
 

@@ -4,8 +4,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * The manual Admin lifecycle of the complete official Lichess Puzzle corpus. Nothing here runs at
+ * The manual Admin lifecycle of the official Lichess Puzzle corpus, stored whole or through the
+ * owner's {@link PuzzleLibraryFilter}. Nothing here runs at
  * startup, in the background, or on a schedule: an update check sends one metadata request, and a
  * separate explicit start downloads, verifies, and imports the checked snapshot.
  */
@@ -16,8 +19,16 @@ public interface PuzzleCorpus {
     /** Sends one metadata request to the official source. It never downloads a snapshot. */
     UpdateCheckResult checkForUpdate();
 
-    /** Resumes the unfinished import, or starts the checked available update. */
-    StartResult startImport();
+    /**
+     * Without a filter: resumes the unfinished import, or starts the checked available update with
+     * the library's filter; when none was ever chosen, the import waits after its download. With a
+     * filter: stores the library through it, from the snapshot already on this Mac when there is
+     * one, and gives an unfinished import that filter.
+     */
+    StartResult startImport(@Nullable PuzzleLibraryFilter filter);
+
+    /** What storing the library through a filter would keep and remove. It changes nothing. */
+    Preview preview(PuzzleLibraryFilter filter);
 
     /** Requests cancellation of the active import; its source file is kept for resume. */
     boolean cancelImport();
@@ -31,7 +42,22 @@ public interface PuzzleCorpus {
             UpdateCheck lastCheck,
             ImportProgress latestImport,
             List<Issue> issues,
-            Compaction compaction) {}
+            Compaction compaction,
+            @Nullable PuzzleLibraryFilter filter,
+            boolean fileKept) {}
+
+    /**
+     * {@code puzzles} and {@code databaseBytes} are about what the library would hold, null when no
+     * snapshot on this Mac can tell. {@code keptForHistory} Puzzles stay although the filter leaves
+     * them out, because the owner's history uses them. {@code placesReset} counts the package
+     * places that would be forgotten.
+     */
+    record Preview(
+            @Nullable Long puzzles,
+            @Nullable Long databaseBytes,
+            long removedPuzzles,
+            long keptForHistory,
+            long placesReset) {}
 
     /**
      * {@code reclaimableBytes} is the part of the database that compacting gives back, and
@@ -94,6 +120,7 @@ public interface PuzzleCorpus {
             long unchangedPuzzles,
             long rejectedRecords,
             long conflictingRecords,
+            long filteredRecords,
             long removedPuzzles,
             long retainedPuzzles,
             boolean sourceDeleted,
@@ -129,6 +156,8 @@ public interface PuzzleCorpus {
         RESUMED,
         ALREADY_RUNNING,
         COMPACTING,
+        /** The snapshot is downloaded and waits for a filter. */
+        FILTER_NEEDED,
         NO_UPDATE_AVAILABLE,
         INSUFFICIENT_DISK
     }

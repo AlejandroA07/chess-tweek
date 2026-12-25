@@ -7,7 +7,7 @@ Status: owner decisions recorded 2026-12-10 (see the end). Parts 1 and 2 are bui
 - Rename **Puzzle Loop** to **Openings Puzzles**.
 - Use only Lichess library Puzzles that come from the owner's openings: the **London System** (as White) and the **Caro-Kann Defense** (as Black). No own mistakes, no ordinary moves, no other openings.
 - Split the Puzzles by **variation**. Each variation has **two packages**: **Opening** and **Middlegame** (decision 10).
-- Rate the Puzzles **1600–1999** for now. The range must be easy to change later.
+- Rate the Puzzles **1600–1999** for now. The range must be easy to change later. Since 2026-12-25 (#238) this is the range of a whole library; when the owner keeps a rating range, the packages use it (`docs/specs/puzzle-library-filter.md`).
 - Track each package's progress as a **percentage done**.
 - Navigation: Openings Puzzles page → both openings with their variations → a variation's two packages → a package's board.
 - While solving, show the Puzzle board, with a **second board on the right** showing the variation's **starting position** (the position that gives the variation its name), not the Puzzle.
@@ -136,7 +136,7 @@ Each part is its own `feature/<topic>` branch passing `node scripts/verify.mjs`.
 1. **No thinking routine.** Openings Puzzles are solved as normal Puzzles with the shared Puzzle player. No Read / Choose / Test / Verify questions.
 2. **Owner's side only.** A package holds only Puzzles where the side playing the opening is to move: White in the London System, Black in the Caro-Kann Defense.
 3. **Easiest first**, then Puzzle ID.
-4. **Study this variation packages stay separate and unchanged** (Opening and Middlegame, 1800–2199, on the Study this variation page under Openings). Openings Puzzles has its own index, and the two never share packages or progress.
+4. **Study this variation packages stay separate and unchanged** (Opening and Middlegame, 1800–2199 or the library's own range, on the Study this variation page under Openings). Openings Puzzles has its own index, and the two never share packages or progress.
 5. **Five separate London cards.** Each of the five Lichess London names is its own variation, with its own packages and starting position: "Queen's Pawn Game: London System", "Queen's Pawn Game: Accelerated London System", "Indian Defense: London System", "Indian Defense: Accelerated London System", and "London System" (which also holds `Other_variations` and `Poisoned_Pawn_Variation`).
 6. **One "Other Caro-Kann lines" card.** Lichess's `Other_variations` is one card. (The 30-Puzzle grouping first decided here was replaced by decision 9.)
 7. **Same rules as every Puzzle.** Each attempt is an ordinary Puzzle attempt: Wrong Moves, hints, Show solution, and Solve Time update the Puzzle Training Lists, and the Puzzle shows up there as any other does. A Puzzle counts as **done** for the percentage once its attempt is finished, whatever the result.

@@ -2,9 +2,11 @@ import type {
   CheckResponse,
   CompactionResponse,
   CorpusResponse,
+  FilterResponse,
   ImportResponse,
   IssueResponse,
   Phase,
+  PreviewResponse,
   StorageResponse,
   StoredResponse,
 } from '../../shared/api/apiTypes'
@@ -22,6 +24,9 @@ export type CorpusImport = ImportResponse
 export type CorpusIssue = IssueResponse
 export type CorpusCompaction = CompactionResponse
 export type CorpusStatus = CorpusResponse
+/** Which Puzzles the library keeps; `highRating` is exclusive, and both ratings are null for all. */
+export type LibraryFilter = FilterResponse
+export type LibraryPreview = PreviewResponse
 
 export type CorpusFailure =
   | 'not_connected'
@@ -29,6 +34,7 @@ export type CorpusFailure =
   | 'update_check_failed'
   | 'import_running'
   | 'compaction_running'
+  | 'filter_needed'
   | 'no_update_available'
   | 'insufficient_disk'
   | 'no_active_import'
@@ -40,6 +46,7 @@ const FAILURES: readonly CorpusFailure[] = [
   'update_check_failed',
   'import_running',
   'compaction_running',
+  'filter_needed',
   'no_update_available',
   'insufficient_disk',
   'no_active_import',
@@ -65,8 +72,23 @@ export function checkCorpusUpdate(): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/update-checks', { method: 'POST' })
 }
 
-export function startCorpusImport(): Promise<CorpusStatus> {
-  return send('/api/admin/puzzle-corpus/imports', { method: 'POST' })
+/** Without a filter, resumes the import or downloads the checked update with the saved one. */
+export function startCorpusImport(filter?: LibraryFilter): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/imports', filter === undefined ? { method: 'POST' } : {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(filter),
+  })
+}
+
+export function previewLibrary(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryPreview> {
+  const query = new URLSearchParams()
+  if (filter.lowRating !== null) query.set('lowRating', String(filter.lowRating))
+  if (filter.highRating !== null) query.set('highRating', String(filter.highRating))
+  query.set('maxDeviation', String(filter.maxDeviation))
+  query.set('minPopularity', String(filter.minPopularity))
+  query.set('minPlays', String(filter.minPlays))
+  return send<LibraryPreview>(`/api/admin/puzzle-corpus/preview?${query}`, { method: 'GET', signal })
 }
 
 export function cancelCorpusImport(): Promise<CorpusStatus> {
@@ -77,11 +99,11 @@ export function compactDatabase(): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/compactions', { method: 'POST' })
 }
 
-async function send(url: string, init: RequestInit): Promise<CorpusStatus> {
+async function send<T = CorpusStatus>(url: string, init: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...init.headers },
   })
   if (!response.ok) {
     const error = await errorCode(response)
@@ -91,5 +113,5 @@ async function send(url: string, init: RequestInit): Promise<CorpusStatus> {
     }
     throw new CorpusRequestError('puzzle_corpus_unavailable')
   }
-  return await response.json() as CorpusStatus
+  return await response.json() as T
 }

@@ -11,6 +11,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
+import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleImportBatch;
 import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
@@ -113,9 +115,11 @@ class PuzzleCategoryIndex {
 
     /**
      * Rebuilds the Opening and Middlegame packages of every opening family and variation: the
-     * quality-gated members rated 1800-2199 (migration V24 holds the same definition).
+     * quality-gated members in the library's rating range (migration V24 holds the same definition
+     * for its first range, 1800-2199).
      */
     private void refreshVariationPackages() {
+        PuzzleLibraryFilter.Range ratings = variationRatings(StoredLibraryFilter.current(jdbc));
         jdbc.update("DELETE FROM training_puzzle_variation_count");
         jdbc.update("DELETE FROM training_puzzle_variation_member");
         // Driven from the gated Puzzles, whose opening tags are split from the current observation;
@@ -148,7 +152,7 @@ class PuzzleCategoryIndex {
                   ON opening.kind IN ('opening_family', 'opening_variation') AND opening.classification_key = s.tag
                 WHERE s.tag <> ''
                 """,
-                VARIATION_LOW, VARIATION_HIGH, QUALITY_MAX_RATING_DEVIATION, QUALITY_MIN_POPULARITY, QUALITY_MIN_PLAYS);
+                ratings.low(), ratings.high(), QUALITY_MAX_RATING_DEVIATION, QUALITY_MIN_POPULARITY, QUALITY_MIN_PLAYS);
         trimVariationPackages(VARIATION_CAP);
         jdbc.update("""
                 INSERT INTO training_puzzle_variation_count (category_id, phase, puzzle_count)
@@ -177,11 +181,12 @@ class PuzzleCategoryIndex {
     }
 
     /** The most Puzzles one variation package holds (owner decision, 2026-11-30). */
-    static final int VARIATION_CAP = com.chesstweek.puzzles.api.VariationPuzzles.MAX_PUZZLES;
+    static final int VARIATION_CAP = VariationPuzzles.MAX_PUZZLES;
 
-    /** The rating range of a variation's packages (owner decision, 2026-11-27); upper bound exclusive. */
-    static final int VARIATION_LOW = 1800;
-    static final int VARIATION_HIGH = 2200;
+    /** The rating range of a variation's packages in a library built with this filter. */
+    static PuzzleLibraryFilter.Range variationRatings(PuzzleLibraryFilter filter) {
+        return filter.range(new PuzzleLibraryFilter.Range(VariationPuzzles.LOW_RATING, VariationPuzzles.HIGH_RATING));
+    }
 
     /**
      * Rebuilds the pattern index: the quality-gated, rating-ordered members of every pattern Theme,

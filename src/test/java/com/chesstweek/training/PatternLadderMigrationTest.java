@@ -52,6 +52,37 @@ class PatternLadderMigrationTest {
     }
 
     @Test
+    void theLibraryFilterStartsWholeForAnImportedLibraryAndKeepsPlaces(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "51");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("""
+                INSERT INTO training_puzzle_corpus_import (
+                    provider, source_url, source_etag, source_last_modified_ms, snapshot_date, source_bytes,
+                    importer_version, state, record_count, completed_at_ms, started_at_ms, updated_at_ms
+                ) VALUES ('lichess-puzzle-database', 'https://database.lichess.org/x', 'e', 0, '2026-11-01', 1,
+                    'v1', 'verified', 1, 0, 0, 0)
+                """);
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_progress VALUES ('owner', 'fork', 'knight', 1500, 12, 3, 1650, 7, 4, 0)
+                """);
+        jdbc.update("INSERT INTO training_puzzle_family_package VALUES ('fork', 'knight', 1500, 10)");
+
+        migrate(dataSource, "52");
+
+        assertThat(jdbc.queryForMap("SELECT * FROM training_puzzle_library_filter"))
+                .containsEntry("low_rating", null).containsEntry("max_deviation", 500)
+                .containsEntry("min_popularity", -100).containsEntry("min_plays", 0);
+        assertThat(jdbc.queryForObject(
+                "SELECT filter_max_deviation FROM training_puzzle_corpus_import", Integer.class)).isEqualTo(500);
+        assertThat(jdbc.queryForObject("""
+                SELECT presented FROM training_puzzle_family_progress WHERE band = 1500 AND last_puzzle_id = 7
+                """, Integer.class)).isEqualTo(4);
+        assertThat(jdbc.queryForObject(
+                "SELECT puzzle_count FROM training_puzzle_family_package", Integer.class)).isEqualTo(10);
+    }
+
+    @Test
     void dropsTheLadderAndThinkingGuideDataAndKeepsThePatternIndex(@TempDir Path directory) {
         var dataSource = dataSource(directory);
         migrate(dataSource, "47");

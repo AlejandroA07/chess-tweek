@@ -13,9 +13,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
-import com.chesstweek.puzzles.api.PatternFamilies.Band;
 import com.chesstweek.puzzles.api.PatternFamilies.NextOutcome;
 import com.chesstweek.puzzles.api.PatternFamilies;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +27,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * fingerprints filled by every import and, when missing, at startup.
  */
 class PatternFamilyTest {
+
+    private static final PatternFamilies.Band FROM_1500 = new PatternFamilies.Band(1500, 1700);
+    private static final PatternFamilies.Band FROM_1700 = new PatternFamilies.Band(1700, 1900);
+    private static final PatternFamilies.Band FROM_1900 = new PatternFamilies.Band(1900, 2100);
 
     private static final String OWNER = "owner-id";
     private static final String OTHER = "other-id";
@@ -64,15 +68,15 @@ class PatternFamilyTest {
             // Knight forks with and without a check before them are one family; 1700-1899 has only three.
             assertThat(fork.families()).containsExactly(
                     new PatternFamilies.FamilySummary("knight", 21, List.of(
-                            new PatternFamilies.BandSize(Band.FROM_1500, 11),
-                            new PatternFamilies.BandSize(Band.FROM_1900, 10))),
+                            new PatternFamilies.BandSize(FROM_1500, 11),
+                            new PatternFamilies.BandSize(FROM_1900, 10))),
                     new PatternFamilies.FamilySummary("pawn", 10,
-                            List.of(new PatternFamilies.BandSize(Band.FROM_1500, 10))));
+                            List.of(new PatternFamilies.BandSize(FROM_1500, 10))));
 
             PatternFamilies.Family knight = families.family(OWNER, "fork", "knight").orElseThrow();
             assertThat(knight.packages()).containsExactly(
-                    new PatternFamilies.PackageEntry(Band.FROM_1500, 11, null),
-                    new PatternFamilies.PackageEntry(Band.FROM_1900, 10, null));
+                    new PatternFamilies.PackageEntry(FROM_1500, 11, null),
+                    new PatternFamilies.PackageEntry(FROM_1900, 10, null));
 
             assertThat(families.families("pin")).isEmpty();
             assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
@@ -88,37 +92,59 @@ class PatternFamilyTest {
             ready(families);
 
             List<Long> served = new ArrayList<>();
-            PatternFamilies.Next first = families.next(OWNER, "fork", "knight", Band.FROM_1500);
+            PatternFamilies.Next first = families.next(OWNER, "fork", "knight", FROM_1500);
             assertThat(first.outcome()).isEqualTo(NextOutcome.STARTED);
             assertThat(first.progress()).isEqualTo(new PatternFamilies.Progress(1, 1650));
             served.add(first.attempt().puzzleId());
             for (int count = 2; count <= 11; count++) {
-                PatternFamilies.Next next = families.next(OWNER, "fork", "knight", Band.FROM_1500);
+                PatternFamilies.Next next = families.next(OWNER, "fork", "knight", FROM_1500);
                 assertThat(next.progress().presented()).isEqualTo(count);
                 served.add(next.attempt().puzzleId());
             }
             assertThat(served).containsExactlyElementsOf(fixture.knightOrder());
-            assertThat(families.next(OWNER, "fork", "knight", Band.FROM_1500).outcome())
+            assertThat(families.next(OWNER, "fork", "knight", FROM_1500).outcome())
                     .isEqualTo(NextOutcome.COMPLETE);
             assertThat(families.family(OWNER, "fork", "knight").orElseThrow().packages().getFirst().progress())
                     .isEqualTo(new PatternFamilies.Progress(11, 1570));
 
             // Another account keeps its own place.
-            assertThat(families.next(OTHER, "fork", "knight", Band.FROM_1500).attempt().puzzleId())
+            assertThat(families.next(OTHER, "fork", "knight", FROM_1500).attempt().puzzleId())
                     .isEqualTo(fixture.knightOrder().getFirst());
 
-            assertThat(families.restart(OWNER, "fork", "knight", Band.FROM_1500)).isTrue();
+            assertThat(families.restart(OWNER, "fork", "knight", FROM_1500)).isTrue();
             assertThat(families.family(OWNER, "fork", "knight").orElseThrow().packages().getFirst().progress())
                     .isNull();
-            assertThat(families.next(OWNER, "fork", "knight", Band.FROM_1500).attempt().puzzleId())
+            assertThat(families.next(OWNER, "fork", "knight", FROM_1500).attempt().puzzleId())
                     .isEqualTo(fixture.knightOrder().getFirst());
 
             // A hidden package and an unknown family serve nothing.
-            assertThat(families.next(OWNER, "fork", "knight", Band.FROM_1700).outcome())
+            assertThat(families.next(OWNER, "fork", "knight", FROM_1700).outcome())
                     .isEqualTo(NextOutcome.NOT_FOUND);
-            assertThat(families.next(OWNER, "fork", "queen", Band.FROM_1500).outcome())
+            assertThat(families.next(OWNER, "fork", "queen", FROM_1500).outcome())
                     .isEqualTo(NextOutcome.NOT_FOUND);
-            assertThat(families.restart(OWNER, "pin", "knight", Band.FROM_1500)).isFalse();
+            assertThat(families.restart(OWNER, "pin", "knight", FROM_1500)).isFalse();
+        }
+    }
+
+    @Test
+    void bandsFollowTheLibrarysRangeAndTheLastOneMayBeNarrower() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            StoredLibraryFilter.save(jdbc, new PuzzleLibraryFilter(1400, 1700, 500, -100, 0));
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+
+            assertThat(ready(families(application)).families()).allSatisfy(family ->
+                    assertThat(family.packages()).extracting(PatternFamilies.BandSize::band).isSubsetOf(
+                            new PatternFamilies.Band(1400, 1600), new PatternFamilies.Band(1600, 1700)));
+            // Ten pawn forks at 1600: the narrow last band.
+            assertThat(families(application).family(OWNER, "fork", "pawn").orElseThrow().packages())
+                    .containsExactly(new PatternFamilies.PackageEntry(new PatternFamilies.Band(1600, 1700), 10, null));
+            // The former band is no longer part of the library.
+            assertThat(families(application).next(OWNER, "fork", "pawn", FROM_1500).outcome())
+                    .isEqualTo(NextOutcome.NOT_FOUND);
+            assertThat(families(application).next(OWNER, "fork", "pawn", new PatternFamilies.Band(1600, 1700)).outcome())
+                    .isEqualTo(NextOutcome.STARTED);
         }
     }
 
@@ -135,7 +161,7 @@ class PatternFamilyTest {
             PatternFamilies families = families(application);
             ready(families);
 
-            PatternFamilies.Next next = families.next(OWNER, "fork", "knight", Band.FROM_1500);
+            PatternFamilies.Next next = families.next(OWNER, "fork", "knight", FROM_1500);
             assertThat(next.attempt().puzzleId()).isEqualTo(fixture.knightOrder().get(1));
             // The place counts the skipped Puzzle.
             assertThat(next.progress().presented()).isEqualTo(2);
@@ -244,7 +270,7 @@ class PatternFamilyTest {
         return ready(families).families().stream()
                 .filter(family -> family.key().equals("knight"))
                 .flatMap(family -> family.packages().stream())
-                .filter(size -> size.band() == Band.FROM_1500)
+                .filter(size -> size.band().equals(FROM_1500))
                 .mapToInt(PatternFamilies.BandSize::puzzles)
                 .sum();
     }

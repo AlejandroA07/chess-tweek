@@ -12,6 +12,17 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 6. **Changing the library warns first.** Before a narrower filter is applied, the app says how many puzzles will be removed and which package progress and places will be reset. Then every feature's index is rebuilt.
 7. **History is never lost.** A puzzle with the owner's attempts or Training List state is kept, even outside the filter.
 
+## Filter
+
+- Both ends of a range are multiples of 100. The app shows 1400–1799 and stores 1400 to below 1800.
+- **A whole library has no range**, so each feature keeps the range it had: Tactic patterns 1500–2299, Openings Puzzles 1600–1999, Study this variation 1800–2199. Nothing changes until the owner chooses a range.
+- The features still require Standard quality themselves, whatever the library keeps.
+- Strict is provisionally rating deviation 80 or less, popularity 90 or more and at least 1,000 plays, until the owner has seen the counts.
+- With no choice made yet, the first import downloads the snapshot, then waits, so the preview comes before anything is stored.
+- Only the newest verified snapshot file is kept. A library imported before this feature has no file, so its first change downloads the snapshot again.
+- The database size in the preview is an estimate: 440 bytes for each puzzle, plus what the rest of the data uses now.
+- A place in a package is reset when its rating band or range changes. Other places stay, and their "puzzle X of Y" is counted again.
+
 ## Storage
 
 - Settings shows the database's size, the free disk space, and how much space deleted data still holds.

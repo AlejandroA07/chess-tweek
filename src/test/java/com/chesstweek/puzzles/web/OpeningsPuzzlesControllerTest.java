@@ -14,6 +14,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.puzzles.api.OpeningsPuzzles.PackageEntry;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 
@@ -184,7 +185,8 @@ class OpeningsPuzzlesControllerTest {
             public Optional<VariationDetail> variation(String accountId, String key) {
                 calls.add("variation " + accountId + " " + key);
                 return key.equals(ADVANCE)
-                        ? Optional.of(new VariationDetail(Opening.CARO_KANN, VARIATION,
+                        ? Optional.of(new VariationDetail(Opening.CARO_KANN,
+                                new PuzzleLibraryFilter.Range(1600, 2000), VARIATION,
                                 List.of("e2e4", "c7c6", "d2d4", "d7d5", "e4e5")))
                         : Optional.empty();
             }

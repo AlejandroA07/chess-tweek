@@ -534,6 +534,29 @@ class PuzzleCorpusLifecycleTest {
     }
 
     @Test
+    void aStopRightAfterTheFirstDownloadStillAsksForAFilterAndARefusedChoiceIsNotSaved() throws Exception {
+        lichess.publish(snapshot(record("W0001", 1500, "fork short", "")), "\"w1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            corpus.checkForUpdate();
+            corpus.startImport(null);
+            assertThat(awaitStopped(corpus).failureCode()).isEqualTo("filter_needed");
+            // As the database is when the app is killed before the import pauses.
+            application.getBean(JdbcTemplate.class).update(
+                    "UPDATE training_puzzle_corpus_import SET state = 'importing', failure_code = NULL");
+        }
+        try (var application = start(database(),
+                List.of("--chess-tweek.puzzle-corpus.required-free-bytes=" + Long.MAX_VALUE / 4))) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            assertThat(progress(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.PAUSED);
+            assertThat(progress(corpus).failureCode()).isEqualTo("filter_needed");
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE))
+                    .isEqualTo(PuzzleCorpus.StartResult.INSUFFICIENT_DISK);
+            assertThat(corpus.startImport(null)).isEqualTo(PuzzleCorpus.StartResult.FILTER_NEEDED);
+        }
+    }
+
+    @Test
     void aHalfDoneImportCanBeGivenAnotherFilterAndReusesItsDownload() throws Exception {
         int total = 3_000;
         List<String> rows = new ArrayList<>();

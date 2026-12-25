@@ -42,6 +42,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     static final long GIB = 1024L * 1024 * 1024;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PuzzleCorpusService.class);
+    private static final String FILTER_NEEDED = "filter_needed";
     private static final int REMOVAL_BATCH = 2_000;
     private static final int ISSUE_LIMIT = 20;
 
@@ -175,14 +176,11 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         Optional<ImportRow> unfinished = store.unfinished();
         if (unfinished.isPresent()) {
             ImportRow row = unfinished.get();
-            if (filter == null && row.filter() == null && row.downloadChecksum() != null) {
+            if (filter == null && waitsForFilter(row)) {
                 return StartResult.FILTER_NEEDED;
             }
-            if (filter != null && !filter.equals(row.filter())) {
-                if (row.processedRecords() > 0) {
-                    return replace(row, filter);
-                }
-                store.choose(row.id(), filter, now());
+            if (filter != null && !filter.equals(row.filter()) && row.processedRecords() > 0) {
+                return replace(row, filter);
             }
             long remaining = row.downloadChecksum() == null
                     ? row.sourceBytes() - Math.max(
@@ -191,6 +189,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                     : 0;
             if (!files.enoughSpace(remaining)) {
                 return StartResult.INSUFFICIENT_DISK;
+            }
+            if (filter != null && !filter.equals(row.filter())) {
+                store.choose(row.id(), filter, now());
             }
             store.transition(row.id(), resumePhase(row), null, now());
             launch(row.id());
@@ -303,7 +304,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 row = store.get(id).orElseThrow();
             }
             if (row.filter() == null) {
-                throw new ImportStop("filter_needed", false);
+                throw new ImportStop(FILTER_NEEDED, false);
             }
             if ("importing".equals(row.state())) {
                 records.importRecords(running, row);
@@ -432,13 +433,20 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                     case "verified" -> Phase.VERIFIED;
                     default -> throw new IllegalStateException("Unknown Puzzle corpus import state");
                 },
-                row.failureCode(), row.snapshotDate(), row.sourceBytes(),
+                // Also after a stop between the end of the download and the pause for the choice.
+                "paused".equals(row.state()) && waitsForFilter(row) ? FILTER_NEEDED : row.failureCode(),
+                row.snapshotDate(), row.sourceBytes(),
                 Math.min(downloaded, row.sourceBytes()), Math.min(consumed, row.sourceBytes()),
                 row.processedRecords(), row.insertedPuzzles(), row.updatedPuzzles(),
                 row.unchangedPuzzles(), row.rejectedRecords(), row.conflictingRecords(),
                 row.filteredRecords(), row.removedPuzzles(), row.retainedPuzzles(), row.sourceDeleted(),
                 Instant.ofEpochMilli(row.startedAtMs()), Instant.ofEpochMilli(row.updatedAtMs()),
                 row.completedAtMs() == null ? null : Instant.ofEpochMilli(row.completedAtMs()));
+    }
+
+    /** Whether an import is downloaded, but the owner has not chosen which Puzzles to keep. */
+    private static boolean waitsForFilter(ImportRow row) {
+        return row.filter() == null && row.downloadChecksum() != null;
     }
 
     private static String resumePhase(ImportRow row) {

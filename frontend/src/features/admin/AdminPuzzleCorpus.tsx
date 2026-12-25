@@ -23,7 +23,7 @@ import {
 } from '../puzzles/puzzleCorpus'
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; status: CorpusStatus } | { kind: 'error' }
-type Action = 'idle' | 'checking' | 'starting' | 'filtering' | 'cancelling' | 'compacting'
+type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting'
 
 const POLL_MS = 1_000
 
@@ -104,7 +104,7 @@ export function AdminPuzzleCorpus({
     try {
       const status = kind === 'checking'
         ? await checkCorpusUpdate()
-        : kind === 'starting' || kind === 'filtering'
+        : kind === 'starting'
           ? await startCorpusImport(filter)
           : kind === 'compacting'
             ? await compactDatabase()
@@ -151,7 +151,7 @@ export function AdminPuzzleCorpus({
           onStart={() => void runAction('starting')}
           onCancel={() => void runAction('cancelling')}
           onCompact={() => void runAction('compacting')}
-          onFilter={(filter) => void runAction('filtering', filter)}
+          onFilter={(filter) => void runAction('starting', filter)}
           onSessionFailure={onSessionFailure}
         />
       )}
@@ -277,11 +277,10 @@ function CorpusDetails({
         )}
       </section>
 
-      {(status.stored !== null || choosing) && (
+      {(status.stored !== null || status.filter !== null || choosing) && (
         <LibraryFilterForm
           status={status}
           disabled={busy || active}
-          starting={action === 'filtering'}
           onApply={onFilter}
           onSessionFailure={onSessionFailure}
         />

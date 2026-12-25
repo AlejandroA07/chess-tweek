@@ -290,6 +290,26 @@ describe('AdminPuzzleCorpus', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('ends a preview once it is applied, and shows the saved choice when no library is stored', async () => {
+    const fetchMock = stubFetch(
+      ok(status({ fileKept: true })),
+      ok(previewOf({ puzzles: 600_000, databaseBytes: 290_000_000, removedPuzzles: 5_593_000 })),
+      failed(409, 'insufficient_disk'),
+    )
+
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+    // As after restoring a backup: the choice is saved, the Puzzles are not.
+    fireEvent.change(await screen.findByLabelText('Quality'), { target: { value: 'strict' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove and rebuild' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is not enough free disk space.')
+    expect(screen.queryByText('Removes 5,593,000 stored Puzzles.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove and rebuild' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Preview' })).toBeEnabled()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
   it('drops a preview when the choice changes, and refuses values out of bounds', async () => {
     stubFetch(
       ok(status({ stored: storedSnapshot })),

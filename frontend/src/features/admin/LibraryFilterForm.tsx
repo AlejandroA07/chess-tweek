@@ -80,10 +80,9 @@ type Counting = { kind: 'idle' } | { kind: 'counting' } | { kind: 'failed' } | {
  * Chooses which Puzzles the library keeps (docs/specs/puzzle-library-filter.md). A choice is applied
  * only after its preview, which says what it would remove.
  */
-export function LibraryFilterForm({ status, disabled, starting, onApply, onSessionFailure }: {
+export function LibraryFilterForm({ status, disabled, onApply, onSessionFailure }: {
   status: CorpusStatus
   disabled: boolean
-  starting: boolean
   onApply: (filter: LibraryFilter) => void
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
@@ -202,7 +201,9 @@ export function LibraryFilterForm({ status, disabled, starting, onApply, onSessi
         </div>
       )}
       <div aria-live="polite">
-        {unchanged && <p className={styles.muted}>This is what your library keeps now.</p>}
+        {unchanged && status.stored !== null && (
+          <p className={styles.muted}>This is what your library keeps now.</p>
+        )}
         {counting.kind === 'counting' && <p className={styles.muted}>Counting Puzzles. This can take a minute.</p>}
         {counting.kind === 'failed' && <p className={styles.error}>The Puzzles could not be counted. Try again.</p>}
         {counting.kind === 'ready' && <PreviewText preview={counting.preview} />}
@@ -221,14 +222,17 @@ export function LibraryFilterForm({ status, disabled, starting, onApply, onSessi
             className={styles.primaryButton}
             type="button"
             disabled={disabled || needsCheck}
-            onClick={() => onApply(filter)}
+            onClick={() => {
+              // The preview describes the library before this change, so it ends here.
+              setCounting({ kind: 'idle' })
+              onApply(filter)
+            }}
           >
-            {starting ? 'Starting…' : counting.preview.removedPuzzles > 0 ? 'Remove and rebuild' : 'Keep these Puzzles'}
+            {counting.preview.removedPuzzles > 0 ? 'Remove and rebuild' : 'Keep these Puzzles'}
           </button>
           <button
             className={styles.secondaryButton}
             type="button"
-            disabled={starting}
             onClick={() => reset(draftOf(status.filter ?? WHOLE))}
           >
             {status.stored === null ? 'Choose again' : 'Keep current library'}

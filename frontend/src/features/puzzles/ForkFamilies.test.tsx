@@ -72,7 +72,7 @@ describe('Tactic patterns', () => {
     const requests = stub((url) => url === BASE ? response(LIST) : undefined)
     show({ kind: 'families', family: null, band: null })
 
-    const list = await screen.findByRole('list', { name: 'Fork families' })
+    const list = await screen.findByRole('list', { name: 'Tactic patterns' })
     const cards = within(list).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
       .toEqual(['Knight forks', 'Pawn forks', 'King forks'])
@@ -106,7 +106,7 @@ describe('Tactic patterns', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tactic patterns could not be loaded.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('list', { name: 'Fork families' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Tactic patterns' })).toBeInTheDocument()
   })
 
   it("shows a family's packages with the place in words, and restarts one after confirming", async () => {

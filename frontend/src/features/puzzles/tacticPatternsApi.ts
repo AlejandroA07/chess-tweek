@@ -10,8 +10,9 @@ import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 
 /**
  * The Tactic patterns client (docs/specs/pattern-families.md): the families of each motif (forks by
- * the forking piece, pins by the pinning piece and what the pin does), each with a package per rating band. Requests go through the Puzzle client, so a lost
- * session and a finished package (`ladder_complete`) are reported the same way.
+ * the forking piece, pins by the pinning piece and what the pin does), each with a package per rating
+ * band. Requests go through the Puzzle client, so a lost session and a finished package
+ * (`ladder_complete`) are reported the same way.
  */
 
 const FORK_FAMILY_KEYS = ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'] as const

@@ -23,7 +23,7 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
  *   <li>after every import, inside the import, like the pattern index, so no second writer ever
  *       races a request; only the import's new Puzzles need fingerprints;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
- *       V43 for forks and V54 for pins, and after a rules change), and the packages are
+ *       V43 for forks and V55 for pins, and after a rules change), and the packages are
  *       rebuilt after a fill or when they are stale (built under an older grouping, or never built
  *       after a fill). It runs after the migrations and before the web server accepts requests, so
  *       no request can race it. Otherwise startup writes nothing. A failure there is logged and

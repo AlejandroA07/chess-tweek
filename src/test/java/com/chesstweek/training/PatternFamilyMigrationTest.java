@@ -96,7 +96,7 @@ class PatternFamilyMigrationTest {
             before.add(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + table));
         }
 
-        migrate(dataSource, "54");
+        migrate(dataSource, "55");
 
         for (int index = 0; index < tables.length; index++) {
             assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))

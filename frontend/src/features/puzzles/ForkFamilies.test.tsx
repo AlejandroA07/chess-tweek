@@ -65,7 +65,7 @@ function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState:
   return onSessionFailure
 }
 
-describe('Fork families', () => {
+describe('Tactic patterns', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('lists one card per forking piece, largest first, with its packages', async () => {
@@ -81,17 +81,17 @@ describe('Fork families', () => {
     expect(within(cards[0]).getByText('59,193 puzzles')).toBeInTheDocument()
     expect(within(cards[2]).getByText('1500–1699 140')).toBeInTheDocument()
     expect(within(cards[0]).getByRole('link', { name: 'Open Knight forks' }))
-      .toHaveAttribute('href', '#/training/fork-families/knight')
+      .toHaveAttribute('href', '#/training/tactic-patterns/knight')
     expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
     expect(requests).toEqual([`GET ${BASE}`])
   })
 
-  it('says how fork families appear when there are none yet', async () => {
+  it('says how tactic patterns appear when there are none yet', async () => {
     stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByText(
-      'No fork families yet. They appear after the Lichess Puzzle database is imported in Settings.',
+      'No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.',
     )).toBeInTheDocument()
   })
 
@@ -104,7 +104,7 @@ describe('Fork families', () => {
     })
     show({ kind: 'families', family: null, band: null })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Fork families could not be loaded.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tactic patterns could not be loaded.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('list', { name: 'Fork families' })).toBeInTheDocument()
   })
@@ -125,13 +125,13 @@ describe('Fork families', () => {
     expect(screen.getByText(
       'Every fork by a knight, whatever it hits and whatever comes before it. Each package starts with the fewest pieces on the board.',
     )).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back to Fork families' })).toHaveAttribute('href', '#/training/fork-families')
+    expect(screen.getByRole('link', { name: '← Back to Tactic patterns' })).toHaveAttribute('href', '#/training/tactic-patterns')
 
     const started = screen.getByRole('region', { name: '1500–1699 25,659' })
     expect(within(started).getByText('Fewest pieces first')).toBeInTheDocument()
     expect(within(started).getByText('At puzzle 34 of 25,659. Last rating 1612.')).toBeInTheDocument()
     expect(within(started).getByRole('link', { name: 'Continue the 1500–1699 knight forks' }))
-      .toHaveAttribute('href', '#/training/fork-families/knight/1500-1700')
+      .toHaveAttribute('href', '#/training/tactic-patterns/knight/1500-1700')
 
     // A hidden band has no card; a new package offers Start and no Restart.
     expect(screen.queryByRole('region', { name: /1700–1899/ })).not.toBeInTheDocument()
@@ -168,10 +168,10 @@ describe('Fork families', () => {
     show({ kind: 'families', family: 'knight', band: '1500-1700' })
 
     expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
-    expect(screen.getByText('Fork families · 1500–1699')).toBeInTheDocument()
+    expect(screen.getByText('Tactic patterns · 1500–1699')).toBeInTheDocument()
     expect(screen.getByText('Puzzle 35 of 25,659')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Back to Knight forks' }))
-      .toHaveAttribute('href', '#/training/fork-families/knight')
+      .toHaveAttribute('href', '#/training/tactic-patterns/knight')
 
     fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Next fork' }))
@@ -183,7 +183,7 @@ describe('Fork families', () => {
   it('asks for the Lichess connection while disconnected and reports a lost session', async () => {
     const requests = stub(() => undefined)
     show({ kind: 'families', family: null, band: null }, vi.fn(), 'disconnected')
-    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Fork families' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Tactic patterns' })).toBeInTheDocument()
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 

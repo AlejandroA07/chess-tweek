@@ -21,9 +21,9 @@ import {
 } from './forkFamiliesApi'
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
-import { FORK_FAMILIES, THINKING_HOME } from '../practice/trainingRoutes'
+import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
 
-/** Fork families (Stage 9B, docs/specs/pattern-families.md): one family per forking piece. */
+/** Tactic patterns (Stage 9B, docs/specs/pattern-families.md): for forks, one family per forking piece. */
 
 /** Each family's name, and its piece in a sentence ("Every fork by a knight…"). */
 const FAMILIES: Record<ForkFamilyKey, { name: string; piece: string }> = {
@@ -37,7 +37,7 @@ const FAMILIES: Record<ForkFamilyKey, { name: string; piece: string }> = {
 
 /** The page of one family, or of one of its packages. */
 export function forkFamilyHref(family: ForkFamilyKey, band: ForkBandKey | null = null) {
-  return band === null ? `${FORK_FAMILIES}/${family}` : `${FORK_FAMILIES}/${family}/${band}`
+  return band === null ? `${TACTIC_PATTERNS}/${family}` : `${TACTIC_PATTERNS}/${family}/${band}`
 }
 
 /** The band as the owner reads it, such as "1500–1699". */
@@ -94,16 +94,16 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
   </div>
 }
 
-/** The Fork families page: one card per forking piece, largest first. */
+/** The Tactic patterns page: one card per forking piece, largest first. */
 export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const { state, reload } = useLoad<ForkFamily[]>([...FORK_FAMILIES_QUERY, 'list'], loadForkFamilies, onSessionFailure)
   const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }
   return <div className={styles.page}>
     <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
-    {state.kind === 'loading' && <p role="status">Loading the fork families…</p>}
-    {state.kind === 'failed' && <LoadFailure what="Fork families" onRetry={reload} back={back} />}
+    {state.kind === 'loading' && <p role="status">Loading the tactic patterns…</p>}
+    {state.kind === 'failed' && <LoadFailure what="Tactic patterns" onRetry={reload} back={back} />}
     {state.kind === 'ready' && state.data.length === 0 && <p className={puzzleStyles.muted}>
-      No fork families yet. They appear after the Lichess Puzzle database is imported in Settings.
+      No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.
     </p>}
     {state.kind === 'ready' && state.data.length > 0 && <DashboardCards
       label="Fork families"
@@ -124,7 +124,7 @@ export function ForkFamilyPage({ family, onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const { state, reload } = useFamily(family, onSessionFailure)
-  const back = { href: FORK_FAMILIES, label: 'Back to Fork families' }
+  const back = { href: TACTIC_PATTERNS, label: 'Back to Tactic patterns' }
   if (state.kind === 'loading') return <Loading text="Loading the family…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The family" onRetry={reload} back={back} />
   return <div className={styles.page}>
@@ -249,7 +249,7 @@ export function ForkFamilyPlayer({ family, band, onSessionFailure }: {
   const player: PlayerSource<PuzzleCompletion> = {
     key: `fork-families/${family}/${band}`,
     back,
-    eyebrow: `Fork families · ${range}`,
+    eyebrow: `Tactic patterns · ${range}`,
     title: name,
     description: 'Fewest pieces on the board first, then the shorter solution, then the lower rating. Every attempt counts in your Training Lists.',
     practice: false,

@@ -7,8 +7,10 @@ import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuz
 /** The Openings Puzzles page, which replaced Puzzle Loop. */
 export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
 
-/** The Fork families page: one family per forking piece (docs/specs/pattern-families.md). */
-export const FORK_FAMILIES = '#/training/fork-families'
+/** The Tactic patterns page: for forks, one family per forking piece (docs/specs/pattern-families.md). */
+export const TACTIC_PATTERNS = '#/training/tactic-patterns'
+/** The page's address while it was named Fork families (issue #234). */
+const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/
 
 export type ThinkingRoute =
   | { kind: 'home' }
@@ -25,6 +27,8 @@ export const PUZZLE_LOOP = '#/training/thinking/loop'
 /** The address a retired Training address now opens, or null when the hash is not one. */
 export function trainingRedirect(hash: string): string | null {
   if (hash === PUZZLE_LOOP) return OPENINGS_PUZZLES
+  const forkFamilies = OLD_FORK_FAMILIES.exec(hash)
+  if (forkFamilies !== null) return `${TACTIC_PATTERNS}${forkFamilies[1] ?? ''}`
   return null
 }
 
@@ -36,8 +40,8 @@ function literal(text: string) {
 /** A variation's page or one of its packages, below the Openings Puzzles page. */
 const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})(?:/(opening|middlegame))?$`)
 
-/** A family's page or one of its packages, below the Fork families page. */
-const FORK_FAMILY_PAGE = new RegExp(`^${literal(FORK_FAMILIES)}/([a-z]{1,10})(?:/([0-9]{4}-[0-9]{4}))?$`)
+/** A family's page or one of its packages, below the Tactic patterns page. */
+const FORK_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z]{1,10})(?:/([0-9]{4}-[0-9]{4}))?$`)
 
 /** The Thinking Practice route for a hash, or null when the hash is not one. A retired address reads as its replacement. */
 export function thinkingRoute(address: string): ThinkingRoute | null {
@@ -46,7 +50,7 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
-  if (hash === FORK_FAMILIES) return { kind: 'families', family: null, band: null }
+  if (hash === TACTIC_PATTERNS) return { kind: 'families', family: null, band: null }
   const family = FORK_FAMILY_PAGE.exec(hash)
   if (family !== null) {
     if (!isForkFamilyKey(family[1])) return null

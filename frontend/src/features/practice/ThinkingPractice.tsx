@@ -9,16 +9,16 @@ import { ForkFamiliesHome, ForkFamilyPage, ForkFamilyPlayer } from '../puzzles/F
 import type { ConnectionState, SessionFailure } from './thinkingPracticeParts'
 
 export {
-  FORK_FAMILIES,
   GUIDED,
   OPENINGS_PUZZLES,
   PUZZLE_LOOP,
+  TACTIC_PATTERNS,
   THINKING_HOME,
   thinkingRoute,
   trainingRedirect,
   type ThinkingRoute,
 } from './trainingRoutes'
-import { FORK_FAMILIES, GUIDED, THINKING_HOME, type ThinkingRoute } from './trainingRoutes'
+import { GUIDED, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from './trainingRoutes'
 
 export function ThinkingPractice({
   connectionState,
@@ -38,7 +38,7 @@ export function ThinkingPractice({
     return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'families') {
-    // Fork families keeps the place in each package for the connected account.
+    // Tactic patterns keeps the place in each package for the connected account.
     if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
     if (route.family === null) return <ForkFamiliesHome onSessionFailure={onSessionFailure} />
     if (route.band === null) {
@@ -80,7 +80,7 @@ function ConnectPanel({ connectionState, route }: { connectionState: ConnectionS
           {route.kind === 'openings'
             ? 'Openings Puzzles keeps your progress through each package for your connected account on this Mac.'
             : route.kind === 'families'
-              ? 'Fork families keeps your place in each package for your connected account on this Mac.'
+              ? 'Tactic patterns keeps your place in each package for your connected account on this Mac.'
               : 'Guided Reasoning practises your own Hard to Solve puzzles, which are saved for your connected account on this Mac.'}
           {' '}Connect Lichess from Dashboard to start.
         </p>
@@ -91,7 +91,7 @@ function ConnectPanel({ connectionState, route }: { connectionState: ConnectionS
 
 function modeName(route: ThinkingRoute) {
   if (route.kind === 'openings') return 'Openings Puzzles'
-  if (route.kind === 'families') return 'Fork families'
+  if (route.kind === 'families') return 'Tactic patterns'
   return route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
 }
 
@@ -116,9 +116,9 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     status: 'openings',
   },
   {
-    title: 'Fork families',
-    detail: 'Lichess fork puzzles grouped by the piece that forks, each family in four rating packages that start with the fewest pieces on the board.',
-    href: FORK_FAMILIES,
+    title: 'Tactic patterns',
+    detail: 'Lichess tactic puzzles grouped by pattern, forks first: one family per forking piece, each in four rating packages that start with the fewest pieces on the board.',
+    href: TACTIC_PATTERNS,
     status: 'families',
   },
 ]

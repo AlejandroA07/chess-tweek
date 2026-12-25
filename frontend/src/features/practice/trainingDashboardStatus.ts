@@ -76,9 +76,9 @@ function hardToSolveText(counts: ListCount[]) {
   return count === 1 ? '1 Own Puzzle in Hard to Solve' : `${count} Own Puzzles in Hard to Solve`
 }
 
-/** The Fork families status: how many families there are to play. */
+/** The Tactic patterns status: how many families there are to play. */
 export function familiesText(families: ForkFamily[]) {
-  if (families.length === 0) return 'No fork families yet'
+  if (families.length === 0) return 'No tactic patterns yet'
   return families.length === 1 ? '1 family by forking piece' : `${families.length} families by forking piece`
 }
 

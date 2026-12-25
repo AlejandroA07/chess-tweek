@@ -61,7 +61,7 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and Fork families.',
+            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and Tactic patterns.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },

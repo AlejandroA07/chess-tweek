@@ -8,8 +8,9 @@ import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * Finds the first move of the game, by either side, that left known theory: by the Lichess rule, a
- * move with at most one Lichess Masters game. Only the first {@value #MAX_PLIES} plies (15 moves
+ * Finds the first move of the game, by either side, that left known theory. Against the Masters
+ * database that is, by the Lichess rule, a move with at most one game; against Lichess games it is
+ * a rarely played one ({@link #RARE}). Only the first {@value #MAX_PLIES} plies (15 moves
  * each) are checked. Each position is asked once, in game order, and the search stops at the first
  * such move or the first failed answer.
  */
@@ -19,18 +20,32 @@ final class LeftTheory {
     /** A move played in at most this many Masters games has left theory. */
     static final long MAX_GAMES_OUT_OF_THEORY = 1;
     static final int MAIN_MOVES = 3;
+    /** A Lichess move played in fewer games than this has left theory, however few reached the position. */
+    static final long MIN_LICHESS_GAMES = 100;
+    /** A Lichess move played in less than one in this many of the position's games has left theory. */
+    static final long LICHESS_SHARE = 100;
+
+    static final Rule MASTERS = (played, position) -> played == null || played <= MAX_GAMES_OUT_OF_THEORY;
+    /** Lichess has games for nearly any opening move, so there a move needs a real share of them. */
+    static final Rule RARE = (played, position) ->
+            played == null || played < MIN_LICHESS_GAMES || played * LICHESS_SHARE < position;
 
     private LeftTheory() {}
 
+    /** Whether a move has left theory; {@code playedGames} is null when it is not among the listed ones. */
+    interface Rule {
+        boolean left(Long playedGames, long positionGames);
+    }
+
     sealed interface Outcome {}
 
-    /** Every checked move was played in at least two Masters games. */
+    /** Every checked move is theory by the rule. */
     record StayedInTheory(int checkedPlies, boolean stale) implements Outcome {}
 
     /**
      * {@code playedGames} is null when the move is not among the moves the explorer listed, which
-     * are only the most played ones. {@code positionGames} counts the Masters games that reached the
-     * position before the move, and {@code mainMoves} are the most played Masters moves there.
+     * are only the most played ones. {@code positionGames} counts the games that reached the
+     * position before the move, and {@code mainMoves} are the most played moves there.
      */
     record Left(
             int ply,
@@ -51,14 +66,15 @@ final class LeftTheory {
 
     record MainMove(String uci, String san, long games) {}
 
-    /** A Masters answer that was not a success; the search stopped there. */
+    /** An explorer answer that was not a success; the search stopped there. */
     record Failed(OpeningExplorer.Answer answer) implements Outcome {}
 
-    /** {@code masters} answers one position. */
+    /** {@code explorer} answers one position. */
     static Outcome search(
             String initialFen,
             List<GameReviews.Ply> plies,
-            Function<ExplorerPosition, OpeningExplorer.Answer> masters) {
+            Function<ExplorerPosition, OpeningExplorer.Answer> explorer,
+            Rule rule) {
         int checked = 0;
         boolean stale = false;
         for (GameReviews.Ply ply : plies) {
@@ -68,7 +84,7 @@ final class LeftTheory {
             String fenBefore = ply.ply() == 1 ? initialFen : plies.get(ply.ply() - 2).fen();
             ExplorerPosition before = ExplorerPosition.parse(fenBefore)
                     .orElseThrow(() -> new IllegalStateException("A stored position is not valid"));
-            OpeningExplorer.Answer answer = masters.apply(before);
+            OpeningExplorer.Answer answer = explorer.apply(before);
             if (answer.status() != OpeningExplorer.Answer.Status.SUCCESS) {
                 return new Failed(answer);
             }
@@ -76,7 +92,7 @@ final class LeftTheory {
             OpeningExplorer.Statistics statistics = answer.statistics();
             stale |= statistics.stale();
             Long played = playedGames(statistics.moves(), ply);
-            if (played == null || played <= MAX_GAMES_OUT_OF_THEORY) {
+            if (rule.left(played, games(statistics.results()))) {
                 return new Left(
                         ply.ply(),
                         ply.color(),
@@ -99,7 +115,7 @@ final class LeftTheory {
     }
 
     /**
-     * The Masters games of the played move. Lichess lists only the most played moves, so a move
+     * The games of the played move. Lichess lists only the most played moves, so a move
      * missing from a full list has an unknown count (null); missing from a shorter list, it has none.
      */
     private static Long playedGames(List<OpeningExplorer.NextMove> moves, GameReviews.Ply ply) {

@@ -318,6 +318,7 @@ export interface GameReviewOpeningResponse {
 export interface GameReviewReviewResponse {
     game: GameCard;
     initialFen: string;
+    lowClocks: LowClock[];
     myMoves: VersionResponse | null;
     openings: GameReviewOpeningResponse[];
     opponentMoves: VersionResponse | null;
@@ -561,7 +562,9 @@ export interface LeftMoveResponse {
 
 export interface LeftTheoryResponse {
     checkedPlies: number;
+    database: TheoryDatabase;
     move: LeftMoveResponse | null;
+    ratingGroup: number | null;
     stale: boolean;
     status: TheoryStatus;
 }
@@ -627,6 +630,11 @@ export interface ListCountResponse {
     puzzles: number;
 }
 
+export interface LowClock {
+    ply: number;
+    secondsLeft: number;
+}
+
 export interface MainLineMoveResponse {
     fen: string;
     games: number;
@@ -668,6 +676,19 @@ export interface MatchBody {
 
 export interface MatchesBody {
     matches: MatchBody[];
+}
+
+export interface MoveNoteResponse {
+    causes: MoveCause[];
+    ply: number;
+    takeaway: string;
+    whyBad: string;
+    whyBetter: string;
+    whyPlayed: string;
+}
+
+export interface MoveNotesResponse {
+    notes: MoveNoteResponse[];
 }
 
 export interface MovePlayedResponse {
@@ -1049,6 +1070,20 @@ export interface Ratings {
     rapid: number | null;
 }
 
+export interface RepertoireCheckResponse {
+    departure: RepertoireDepartureResponse | null;
+}
+
+export interface RepertoireDepartureResponse {
+    byOwner: boolean;
+    lineEnded: boolean;
+    name: string;
+    ply: number;
+    prepared: string[];
+    repertoireId: number;
+    san: string;
+}
+
 export interface RepertoireListResponse {
     limit: number;
     repertoires: RepertoireSummaryBody[];
@@ -1408,6 +1443,8 @@ export type MateEvent = "none" | "missed_mate" | "allowed_mate";
 
 export type MoveBy = "owner" | "other";
 
+export type MoveCause = "missed_tactic" | "miscalculated" | "missed_threat" | "time_pressure" | "wrong_plan";
+
 export type MoveLabel = "none" | "inaccuracy" | "mistake" | "blunder";
 
 export type MoveOutcome = "correct" | "solved" | "wrong";
@@ -1447,6 +1484,8 @@ export type SourceKind = "opening_family" | "opening_variation";
 export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";
 
 export type StudyEnding = "left_theory" | "repetition" | "ply_limit" | "interrupted";
+
+export type TheoryDatabase = "lichess" | "masters";
 
 export type TheoryStatus = "in_theory" | "left_theory";
 

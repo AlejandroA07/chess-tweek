@@ -23,6 +23,7 @@ import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.games.api.GameCard;
 import com.chesstweek.games.api.SolvedGames;
+import com.chesstweek.games.api.TimePressure;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
@@ -114,6 +115,7 @@ public final class GameReviewController {
                 review.plies(),
                 openings(review),
                 review.phases(),
+                TimePressure.of(review.game()),
                 version(review.myMoves()),
                 version(review.opponentMoves()),
                 selected(review.selected()));
@@ -178,12 +180,14 @@ public final class GameReviewController {
     /** A named position: {@code ply} is its position index, 0 for the start. */
     public record OpeningResponse(int ply, String eco, String name) {}
 
+    /** {@code lowClocks} are the owner's moves made in time pressure ({@link TimePressure}). */
     public record ReviewResponse(
             GameCard game,
             String initialFen,
             List<GameReviews.Ply> plies,
             List<OpeningResponse> openings,
             GameReviews.@Nullable Phases phases,
+            List<TimePressure.LowClock> lowClocks,
             @Nullable VersionResponse myMoves,
             @Nullable VersionResponse opponentMoves,
             @Nullable SelectedResponse selected) {}

@@ -35,7 +35,7 @@ Automatic analysis was removed first (#237). Analysis starts only from the game 
 
 All twelve decisions are built (issue #228). The later summary of causes across games (decision 10) is not part of it. The notes below record the values chosen while building, which the owner can change.
 
-- **Analyze (3, 4).** One **Analyze** button analyzes both sides; a game with one side analyzed earlier is offered the other. A game's passes get a third of the engine profile's node budgets, and each analysis stores the budgets it ran with. Other features keep the profile's own budgets.
+- **Analyze (3, 4).** One **Analyze** button analyzes both sides; a game with one side analyzed earlier is offered the other. A game's passes get a quarter of the engine profile's node budgets, and each analysis stores the budgets it ran with. Other features keep the profile's own budgets.
 - **Puzzles of a game (1, 8).** Opening an analyzed game makes its puzzles when it has none, so they come back as New after "Delete all Own Puzzles". Discarded puzzles stay out of Test mode.
 - **Test mode (5).** Each move of the game stays 0.9 seconds on the board. A puzzle's Solve Time starts when the board reaches it. A run is kept until the next one starts. Show solution finishes the puzzle but not the test. The tag stays when puzzles are deleted and goes with the game. A game without errors has no Test mode and no tag.
 - **Delete (6).** A game cannot be deleted while it is being analyzed. Restoring brings back the game only, not its analysis, notes, puzzles, star or tag.

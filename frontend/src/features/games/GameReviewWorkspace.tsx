@@ -217,6 +217,13 @@ export function ReviewWorkspace({
                 arrow={arrow}
               />
             </div>
+            <div className={styles.boardControls} role="group" aria-label={line === null ? 'Move navigation' : 'Engine line navigation'}>
+              <button type="button" onClick={() => move(0)} disabled={position === 0} aria-label={line === null ? 'First position' : 'Start of the line'}>|&lt;</button>
+              <button type="button" onClick={() => move(position - 1)} disabled={position === 0} aria-label={line === null ? 'Previous move' : 'Previous line move'}>&lt;</button>
+              <button type="button" onClick={() => move(position + 1)} disabled={position === last} aria-label={line === null ? 'Next move' : 'Next line move'}>&gt;</button>
+              <button type="button" onClick={() => move(last)} disabled={position === last} aria-label={line === null ? 'Last position' : 'End of the line'}>&gt;|</button>
+              <button type="button" className={styles.flipButton} onClick={onFlip}>Flip Board</button>
+            </div>
             <p className={styles.positionText} aria-live="polite">{positionText}</p>
             {line === null && !showingMark && shown !== null && focused === null && (
               <div className={styles.findingCaption}>
@@ -270,13 +277,6 @@ export function ReviewWorkspace({
                 )}
               </div>
             )}
-            <div className={styles.boardControls} role="group" aria-label={line === null ? 'Move navigation' : 'Engine line navigation'}>
-              <button type="button" onClick={() => move(0)} disabled={position === 0} aria-label={line === null ? 'First position' : 'Start of the line'}>|&lt;</button>
-              <button type="button" onClick={() => move(position - 1)} disabled={position === 0} aria-label={line === null ? 'Previous move' : 'Previous line move'}>&lt;</button>
-              <button type="button" onClick={() => move(position + 1)} disabled={position === last} aria-label={line === null ? 'Next move' : 'Next line move'}>&gt;</button>
-              <button type="button" onClick={() => move(last)} disabled={position === last} aria-label={line === null ? 'Last position' : 'End of the line'}>&gt;|</button>
-              <button type="button" className={styles.flipButton} onClick={onFlip}>Flip Board</button>
-            </div>
             <p className={styles.orientation}>
               {orientation === 'white' ? 'White' : 'Black'} at the bottom
             </p>

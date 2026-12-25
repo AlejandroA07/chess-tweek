@@ -17,6 +17,7 @@ Use Java 25, Node 24 and pnpm. Analysis needs Stockfish on the PATH or in Homebr
 
 - Work only on `feature/<topic>` branches. After focused checks, commit coherent changes on the current branch. Keep application code off planning, documentation and wording branches.
 - Push only the current branch explicitly to `origin` on request. Only the owner merges.
+- Before a requested push that changes more than approved docs, review the branch's whole diff against `origin/main`: a code review, plus a security review when it touches endpoints, untrusted input, stored data, files, networking, dependencies or CI. Fix the findings, then run the full gate once on the final clean commit. List both reviews and their results in the PR.
 - Propose dependencies to the owner before adding them.
 - Never weaken or remove tests to pass a check. Fix every lint and compiler warning. No disable comments, `@SuppressWarnings` or relaxed rules.
 - Never edit a Flyway migration, even to fix a comment or link.

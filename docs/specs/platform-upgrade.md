@@ -47,7 +47,7 @@ Accepted as [ADR 0011](../adr/0011-layered-business-modules.md). The app stays *
 |---|---|---|
 | `accounts` | The local profile, linked Lichess and Chess.com accounts, settings (including the native Stockfish location), and which outside pieces are set up. | `identity`; session, authorization, and Chess.com username controllers. |
 | `games` | Game import from Lichess and Chess.com, the game library, favorites, Stockfish analysis, Game Review, tactic findings, and the My games position index. | `gamereview`; game catalog, retrieval, analysis, review, engine, and favorites controllers. |
-| `puzzles` | The Puzzle Library and full corpus import, Training Lists and attempts, Own Puzzles (built from `games`' public findings), Openings Puzzles, variation packages, Fork families, Guided Reasoning. Pattern ladders were removed on 2026-12-24 (#232). | `training/internal/{corpus,library,performance,ownpuzzles}`, their stores in `training/internal/persistence`, and the puzzle controllers. Puzzle Loop code is deleted, not moved. |
+| `puzzles` | The Puzzle Library and full corpus import, Training Lists and attempts, Own Puzzles (built from `games`' public findings), Openings Puzzles, variation packages, Tactic patterns (named Fork families until 2026-12-25, #234), Guided Reasoning. Pattern ladders were removed on 2026-12-24 (#232). | `training/internal/{corpus,library,performance,ownpuzzles}`, their stores in `training/internal/persistence`, and the puzzle controllers. Puzzle Loop code is deleted, not moved. |
 | `openings` | The explorer (with its Lichess cache), My Openings notes, studies and Wikibooks pages, repertoires, the repertoire trainer, PGN export, playthroughs. | `training/internal/{explorer,notes,studies,repertoire,pgn}`, their stores, and the openings controllers. |
 | `practice` | Guided Game. The Thinking Guide was removed on 2026-12-24 (#231). | `training/internal/{guidedgame,guide}`, their stores, and their controllers. The old Guided Reasoning (`training/internal/thinking`) is deleted, not moved. |
 
@@ -148,7 +148,7 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 | Training | Guided Game: judging moves, Stockfish's best moves | needs a piece | Stockfish |
 | Training | Guided Game: most played replies | needs a piece | Lichess |
 | Training | Guided Reasoning | local | Own Puzzles |
-| Training | Openings Puzzles, Fork families | local | the Puzzle download |
+| Training | Openings Puzzles, Tactic patterns | local | the Puzzle download |
 | Games | Every game list, favorites, saved playthroughs | local | — |
 | Games | Game Review of an analyzed game | local | — |
 | Games | Analyzing a game | needs a piece | Stockfish |

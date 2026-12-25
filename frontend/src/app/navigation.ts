@@ -2,7 +2,7 @@
 import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
-import { FORK_FAMILIES, GUIDED, OPENINGS_PUZZLES, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
+import { GUIDED, OPENINGS_PUZZLES, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -31,7 +31,7 @@ export const navigation: Destination[] = [
     emptyState: {
       eyebrow: 'Guided chess study',
       title: 'Training could not be loaded',
-      description: 'Guided Game, Guided Reasoning, Openings Puzzles, and Fork families will appear here.',
+      description: 'Guided Game, Guided Reasoning, Openings Puzzles, and Tactic patterns will appear here.',
     },
   },
   {
@@ -85,7 +85,7 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   game: 'Guided Game',
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
-  families: 'Fork families',
+  families: 'Tactic patterns',
 }
 
 /**
@@ -97,7 +97,7 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
   { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
-  { label: 'Fork families', href: FORK_FAMILIES, kinds: ['families'] },
+  { label: 'Tactic patterns', href: TACTIC_PATTERNS, kinds: ['families'] },
 ]
 
 /** Each Openings page's title; explorer positions are titled "Explorer". */

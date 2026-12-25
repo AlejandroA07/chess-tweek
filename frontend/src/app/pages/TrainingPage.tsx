@@ -1,4 +1,4 @@
-// Training: Guided Game, Guided Reasoning, Openings Puzzles, and Fork families.
+// Training: Guided Game, Guided Reasoning, Openings Puzzles, and Tactic patterns.
 import { lazy } from 'react'
 import { thinkingRoute } from '../../features/practice/trainingRoutes'
 import { THINKING_TITLES } from '../navigation'

@@ -41,6 +41,11 @@ public class OwnPuzzleCreation implements AnalysisCompletionListener {
         if (perspective == GameAnalysis.Perspective.OPPONENT_MOVES) {
             return;
         }
+        create(accountId, game);
+    }
+
+    /** Makes the game's missing Own Puzzles from its stored My Moves analysis, if it has one. */
+    void create(String accountId, GameRef game) {
         GameReviews.GameReview review =
                 reviews.review(accountId, game, GameReviews.Side.MY_MOVES).orElse(null);
         if (review == null || review.selected() == null

@@ -70,6 +70,8 @@ class StockfishGameAnalysisServiceTest {
         assertThat(version.requestedPerspective()).isEqualTo(Perspective.MY_MOVES);
         assertThat(version.analyzedColor()).isEqualTo(CatalogGame.Color.WHITE);
         assertThat(version.profileId()).isEqualTo(7);
+        // A game gets a third of the profile's budgets, and the version records what it used.
+        assertThat(version.budget()).isEqualTo(new AnalysisVersionStore.Budget(293_333, 1_180_000));
         assertThat(version.rulesVersion()).isEqualTo(MoveRules.RULES_VERSION);
         assertThat(version.findings()).extracting(finding -> finding.move().san())
                 .containsExactly("e4", "Nf3");
@@ -81,9 +83,9 @@ class StockfishGameAnalysisServiceTest {
                 "setoption name UCI_ShowWDL value true",
                 "ucinewgame",
                 "position startpos",
-                "go nodes 880000",
+                "go nodes 293333",
                 "position startpos moves e2e4",
-                "go nodes 880000");
+                "go nodes 293333");
         assertThat(engine.received().getLast()).isEqualTo("quit");
         assertThat(engine.stopped()).isTrue();
     }

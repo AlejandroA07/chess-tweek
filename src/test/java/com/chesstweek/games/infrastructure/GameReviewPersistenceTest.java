@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
@@ -62,7 +63,8 @@ class GameReviewPersistenceTest {
             assertThat(mine.side()).isEqualTo(GameReviews.Side.MY_MOVES);
             assertThat(mine.analyzedColor()).isEqualTo("white");
             assertThat(mine.engineName()).isEqualTo("Stockfish 19");
-            assertThat(mine.quickNodes()).isEqualTo(880_000);
+            assertThat(mine.quickNodes()).isEqualTo(293_333);
+            assertThat(mine.deepNodes()).isEqualTo(1_180_000);
             assertThat(mine.completedAt()).isEqualTo(COMPLETED);
             assertThat(mine.currentProfile()).isTrue();
             assertThat(mine.moves()).extracting(GameReviews.JudgedMove::ply).containsExactly(1, 3, 5, 7);
@@ -82,6 +84,23 @@ class GameReviewPersistenceTest {
             assertThat(beforeMate.whiteMate()).isEqualTo(1);
             assertThat(mine.evaluations().getLast().whiteExpected()).isEqualTo(2_000);
             assertThat(mine.statistics().blunders()).isZero();
+        }
+    }
+
+    @Test
+    void anAnalysisStoredWithoutItsOwnBudgetsReportsItsProfiles(@TempDir Path directory) throws Exception {
+        try (var application = start(directory)) {
+            storeAnalyzedGame(application);
+            // Versions are immutable, so an old one is imitated without the trigger that protects them.
+            var jdbc = application.getBean(JdbcTemplate.class);
+            jdbc.execute("DROP TRIGGER game_review_analysis_version_immutable");
+            jdbc.update("UPDATE game_review_analysis_version SET quick_nodes = NULL, deep_nodes = NULL");
+
+            GameReviews.SideReview mine =
+                    reviews(application).review(ACCOUNT, GAME, null).orElseThrow().selected();
+
+            assertThat(mine.quickNodes()).isEqualTo(880_000);
+            assertThat(mine.deepNodes()).isEqualTo(3_540_000);
         }
     }
 
@@ -249,7 +268,8 @@ class GameReviewPersistenceTest {
             List<TwoPassAnalysis.MoveFinding> findings,
             ReplayedGame.Color mover) {
         return new AnalysisVersionStore.NewVersion(
-                ACCOUNT, GAME, side, GameAnalysis.Perspective.BOTH, color, profileId, 1, phases,
+                ACCOUNT, GAME, side, GameAnalysis.Perspective.BOTH, color, profileId,
+                new AnalysisVersionStore.Budget(293_333, 1_180_000), 1, phases,
                 findings.stream().filter(finding -> finding.move().mover() == mover).toList(),
                 STARTED, COMPLETED);
     }

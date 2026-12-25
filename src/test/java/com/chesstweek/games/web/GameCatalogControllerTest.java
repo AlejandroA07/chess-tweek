@@ -53,7 +53,7 @@ class GameCatalogControllerTest {
             return java.util.Map.of(GameRef.lichess("game0001"), new GameAnalysisSummaries.Summary(
                     new GameAnalysisSummaries.Version(
                             12, Instant.parse("2026-11-14T13:00:00Z"), false, 40, 3, 1, 2),
-                    null));
+                    null, true));
         };
 
         MockMvcBuilders
@@ -72,6 +72,7 @@ class GameCatalogControllerTest {
                 .andExpect(jsonPath("$.games[0].analysis.myMoves.inaccuracies").value(3))
                 .andExpect(jsonPath("$.games[0].analysis.myMoves.mistakes").value(1))
                 .andExpect(jsonPath("$.games[0].analysis.myMoves.blunders").value(2))
+                .andExpect(jsonPath("$.games[0].analysis.puzzlesSolved").value(true))
                 .andExpect(jsonPath("$.games[0].analysis.opponentMoves").isEmpty());
 
         assertThat(requested).hasValue("owner-id [lichess:game0001]");

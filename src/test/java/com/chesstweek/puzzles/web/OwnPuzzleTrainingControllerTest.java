@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.puzzles.api.OwnPuzzleRemoval;
 import com.chesstweek.puzzles.api.OwnPuzzleTraining;
 import com.chesstweek.puzzles.api.PuzzleTraining.MoveResult;
 import com.chesstweek.puzzles.api.PuzzleTraining.RevealResult;
@@ -22,6 +24,7 @@ import com.chesstweek.puzzles.api.PuzzleTraining;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -39,6 +42,34 @@ class OwnPuzzleTrainingControllerTest {
             "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
 
     private final FakeTraining training = new FakeTraining();
+    private final List<String> removals = new ArrayList<>();
+    private final OwnPuzzleRemoval removal = new OwnPuzzleRemoval() {
+        @Override
+        public int removeGame(String accountId, GameRef game) {
+            throw new AssertionError("Only every Own Puzzle is removed here");
+        }
+
+        @Override
+        public int removeAll(String accountId) {
+            removals.add(accountId);
+            return 4;
+        }
+    };
+
+    @Test
+    void deletesEveryOwnPuzzleOnlyForASameOriginOwner() throws Exception {
+        mockMvc(connected()).perform(delete(BASE).cookie(SESSION)).andExpect(status().isForbidden());
+        mockMvc(connected()).perform(delete(BASE).cookie(SESSION).header("Origin", "https://example.com"))
+                .andExpect(status().isForbidden());
+        mockMvc(sealed -> LichessSessionAuthorization.disconnected(false))
+                .perform(delete(BASE).header("Origin", ORIGIN)).andExpect(status().isUnauthorized());
+        assertThat(removals).isEmpty();
+
+        mockMvc(connected()).perform(delete(BASE).cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        assertThat(removals).containsExactly("owner-id");
+    }
 
     @Test
     void reportsTheOverviewAndPagesWithoutSolutions() throws Exception {
@@ -263,7 +294,7 @@ class OwnPuzzleTrainingControllerTest {
     }
 
     private MockMvc mockMvc(LichessSessionAuthorizer authorizer) {
-        return MockMvcBuilders.standaloneSetup(new OwnPuzzleTrainingController(authorizer, training))
+        return MockMvcBuilders.standaloneSetup(new OwnPuzzleTrainingController(authorizer, training, removal))
                 .build();
     }
 

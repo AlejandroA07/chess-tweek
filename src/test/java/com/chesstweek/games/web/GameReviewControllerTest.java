@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.chesstweek.games.api.CatalogGame;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.games.api.SolvedGames;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.shared.chess.ExplorerLine;
@@ -179,7 +180,17 @@ public class GameReviewControllerTest {
             }
             return Optional.ofNullable(review);
         };
-        return MockMvcBuilders.standaloneSetup(new GameReviewController(authorizer, reviews)).build();
+        return MockMvcBuilders.standaloneSetup(new GameReviewController(authorizer, reviews, new SolvedGames() {
+            @Override
+            public void markSolved(String accountId, GameRef game) {
+                throw new AssertionError("A review never marks a game");
+            }
+
+            @Override
+            public boolean isSolved(String accountId, GameRef game) {
+                return true;
+            }
+        })).build();
     }
 
     private static LichessSessionAuthorizer connected() {

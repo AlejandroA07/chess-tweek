@@ -238,7 +238,8 @@ class AnalysisVersionPersistenceTest {
             ReplayedGame.Color mover) {
         ReplayedGame game = ReplayedGame.fromSan(MOVES);
         return new AnalysisVersionStore.NewVersion(
-                ACCOUNT, GAME, side, GameAnalysis.Perspective.BOTH, color, profileId, 1,
+                ACCOUNT, GAME, side, GameAnalysis.Perspective.BOTH, color, profileId,
+                new AnalysisVersionStore.Budget(293_333, 1_180_000), 1,
                 GamePhases.of(null, game),
                 findings.stream().filter(finding -> finding.move().mover() == mover).toList(),
                 STARTED, COMPLETED);

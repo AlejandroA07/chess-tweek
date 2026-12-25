@@ -14,6 +14,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
+import com.chesstweek.puzzles.api.OwnPuzzleRemoval;
 import com.chesstweek.puzzles.api.OwnPuzzleTraining;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.web.PuzzleAttemptResponses.HintResponse;
@@ -56,10 +58,13 @@ public final class OwnPuzzleTrainingController {
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final OwnPuzzleTraining training;
+    private final OwnPuzzleRemoval removal;
 
-    OwnPuzzleTrainingController(LichessSessionAuthorizer sessionAuthorizer, OwnPuzzleTraining training) {
+    OwnPuzzleTrainingController(
+            LichessSessionAuthorizer sessionAuthorizer, OwnPuzzleTraining training, OwnPuzzleRemoval removal) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.training = training;
+        this.removal = removal;
     }
 
     /** New and Discarded counts, Training List counts, and the groups; read-only. */
@@ -75,6 +80,21 @@ public final class OwnPuzzleTrainingController {
                     overview.discarded(),
                     lists(overview.lists()),
                     groups(overview.groups())));
+        });
+    }
+
+    /**
+     * Deletes every Own Puzzle of the account with its attempts and lists
+     * (docs/specs/game-test-mode.md, decision 1).
+     */
+    @DeleteMapping
+    public ResponseEntity<?> deleteAll(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        return write(request, sealedSession, true, account -> {
+            removal.removeAll(account);
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
         });
     }
 
@@ -341,7 +361,7 @@ public final class OwnPuzzleTrainingController {
                         HttpStatus.NOT_FOUND, TrainingErrorCodes.NO_PUZZLE_AVAILABLE));
     }
 
-    private static AttemptResponse attempt(OwnPuzzleTraining.Attempt value) {
+    static AttemptResponse attempt(OwnPuzzleTraining.Attempt value) {
         return new AttemptResponse(
                 value.attemptId(),
                 puzzle(value.puzzle()),

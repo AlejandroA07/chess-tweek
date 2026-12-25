@@ -52,6 +52,7 @@ final class BackupContents {
             new Column("training_own_puzzle_attempt", "puzzle_id"),
             new Column("training_own_puzzle_discard", "puzzle_id"),
             new Column("training_own_puzzle_performance", "puzzle_id"),
+            new Column("training_own_puzzle_run_item", "puzzle_id"),
             new Column("training_own_puzzle_session_item", "puzzle_id"),
             new Column("training_own_puzzle_tactic", "own_puzzle_id"),
             new Column("training_puzzle_tag", "puzzle_id"));

@@ -16,8 +16,11 @@ public interface GameAnalysisSummaries {
      */
     Map<GameRef, Summary> latest(String accountId, Collection<GameRef> games);
 
-    /** Either side is null when that side has never been analyzed. */
-    record Summary(Version myMoves, Version opponentMoves) {}
+    /**
+     * Either side is null when that side has never been analyzed. {@code puzzlesSolved} is true once
+     * every puzzle of the game was solved in one Test mode run ({@link SolvedGames}).
+     */
+    record Summary(Version myMoves, Version opponentMoves, boolean puzzlesSolved) {}
 
     /** {@code currentProfile} is false when a newer benchmark profile exists than the one used. */
     record Version(

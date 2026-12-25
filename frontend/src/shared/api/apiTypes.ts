@@ -16,6 +16,7 @@ export interface Analysis {
     eligible: boolean;
     myMoves: Version | null;
     opponentMoves: Version | null;
+    puzzlesSolved: boolean;
     status: string;
 }
 
@@ -272,6 +273,16 @@ export interface GameCard {
     variant: string;
 }
 
+export interface GamePuzzleResponse {
+    id: number;
+    list: TrainingList | null;
+    ply: number;
+}
+
+export interface GamePuzzlesResponse {
+    puzzles: GamePuzzleResponse[];
+}
+
 export interface GameRefResponse {
     id: string;
     source: GameSite;
@@ -313,6 +324,23 @@ export interface GameReviewReviewResponse {
     phases: Phases | null;
     plies: Ply[];
     selected: SelectedResponse | null;
+}
+
+export interface GameRunResponse {
+    runId: number;
+    total: number;
+}
+
+export interface GameRunResultResponse {
+    passed: boolean;
+    solved: number;
+}
+
+export interface GameRunStepResponse {
+    attempt: OwnPuzzleTrainingAttemptResponse | null;
+    position: number;
+    result: GameRunResultResponse | null;
+    total: number;
 }
 
 export interface GameSummaryResponse {

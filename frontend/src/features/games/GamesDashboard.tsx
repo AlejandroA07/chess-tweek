@@ -4,8 +4,9 @@ import { CatalogRequestError, requestCatalogTotal } from './gameCatalog'
 import { GAME_LISTS, PRACTICE_GAMES, SAVED_PLAYTHROUGHS, gameCountText, type GameListKey } from './gameLists'
 import { StudyRequestError, listPlaythroughs } from '../openings/openingExplorer'
 import { GameRequestError, loadSavedGames } from '../practice/guidedGameApi'
+import type { AccountAccess } from '../../shared/ui/AccountPending'
+import { reloadPage } from '../../shared/ui/reloadPage'
 
-type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 
 /**
  * The Games Dashboard: one card per games list, each with its number of games. The counts need
@@ -15,7 +16,7 @@ export function GamesDashboard({
   connectionState,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
   const connected = connectionState === 'connected'
@@ -44,10 +45,9 @@ export function GamesDashboard({
 
   return (
     <DashboardCards
-      onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
+      onRetry={connected ? () => setAttempt((count) => count + 1) : reloadPage}
       label="Games lists"
       heading="Games lists"
-      disconnectedText="Connect Lichess to see your games"
       cards={[
         ...GAME_LISTS.map((list) => ({
           title: list.title,

@@ -21,8 +21,16 @@ export const trainingHandle: PageHandle = {
 }
 
 export function TrainingPage() {
-  const { access, accountKey, onSessionFailure } = useShell()
+  const { access, accountKey, session, onSessionFailure } = useShell()
   const view = thinkingRoute(useHashAddress())
   if (view === null) return <DashboardPage />
-  return <ThinkingPractice key={accountKey} connectionState={access} route={view} onSessionFailure={onSessionFailure} />
+  return (
+    <ThinkingPractice
+      key={accountKey}
+      connectionState={access}
+      lichessMissing={session.kind === 'disconnected'}
+      route={view}
+      onSessionFailure={onSessionFailure}
+    />
+  )
 }

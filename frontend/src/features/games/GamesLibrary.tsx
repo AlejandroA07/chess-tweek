@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 import { useLocation } from 'react-router'
 import styles from './GamesLibrary.module.css'
 import { GameCatalogFilters } from './GameCatalogFilters'
@@ -8,7 +9,7 @@ import { jobGame } from './analysis'
 import { gameKey } from './gameRef'
 import { useGameAnalysis } from './useGameAnalysis'
 import { GameCard } from './GameCard'
-import { ConnectionMessage, EmptyCatalog } from './GamesLibraryMessages'
+import { LibraryMessage, EmptyCatalog } from './GamesLibraryMessages'
 import { readOrigin } from './gameListOrigin'
 import { useFavoriteStars } from './useFavoriteStars'
 
@@ -16,17 +17,15 @@ type CatalogState =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'ready'; total: number; games: CatalogGame[]; nextOffset: number }
-  | { kind: 'not-connected' }
-  | { kind: 'session-unavailable' }
+  | { kind: 'account-unavailable' }
   | { kind: 'error' }
 
-type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 
 /** One Games list: all stored games, one site's, the reviewed ones, or the favorites. */
 type LibraryProps = {
   list: GameListKey
   accountId: string | null
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }
 
@@ -193,10 +192,10 @@ function Library({
         setStoredFor(catalogRequest)
         if (error instanceof CatalogRequestError && error.failure === 'not_connected') {
           onSessionFailure(error.failure)
-          setCatalog({ kind: 'not-connected' })
+          setCatalog({ kind: 'account-unavailable' })
         } else if (error instanceof CatalogRequestError && error.failure === 'session_unavailable') {
           onSessionFailure(error.failure)
-          setCatalog({ kind: 'session-unavailable' })
+          setCatalog({ kind: 'account-unavailable' })
         } else {
           setCatalog({ kind: 'error' })
         }
@@ -256,10 +255,10 @@ function Library({
     } catch (error: unknown) {
       if (error instanceof CatalogRequestError && error.failure === 'not_connected') {
         onSessionFailure(error.failure)
-        setCatalog({ kind: 'not-connected' })
+        setCatalog({ kind: 'account-unavailable' })
       } else if (error instanceof CatalogRequestError && error.failure === 'session_unavailable') {
         onSessionFailure(error.failure)
-        setCatalog({ kind: 'session-unavailable' })
+        setCatalog({ kind: 'account-unavailable' })
       } else if (!(error instanceof DOMException && error.name === 'AbortError')) {
         setOlderError(true)
       }
@@ -287,32 +286,12 @@ function Library({
     return () => observer.disconnect()
   }, [moreToLoad, olderError, loadingOlder])
 
-  if (connectionState === 'checking') {
-    return <ConnectionMessage libraryRef={libraryRef} title="Checking Lichess connection…" />
-  }
-
-  if (connectionState === 'disconnected' || catalog.kind === 'not-connected') {
-    return (
-      <ConnectionMessage
-        libraryRef={libraryRef}
-        title="Connect Lichess to view stored games"
-        description="Open Dashboard to connect or reconnect your account. Your existing local games are unchanged."
-      />
-    )
-  }
-
-  if (connectionState === 'unavailable' || catalog.kind === 'session-unavailable') {
-    return (
-      <ConnectionMessage
-        libraryRef={libraryRef}
-        title="Lichess connection is unavailable"
-        description="Your stored games remain local and unchanged. Open Dashboard to retry the connection."
-      />
-    )
-  }
+  if (connectionState !== 'connected') return <AccountPending access={connectionState} />
+  // The server no longer knows the account, although this page had it open.
+  if (catalog.kind === 'account-unavailable') return <AccountPending access="unavailable" />
 
   if (accountId === null || catalog.kind === 'idle') {
-    return <ConnectionMessage libraryRef={libraryRef} title="Checking stored games…" />
+    return <LibraryMessage libraryRef={libraryRef} title="Checking stored games…" />
   }
 
   if (catalog.kind === 'loading') {

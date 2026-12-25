@@ -125,7 +125,6 @@ export function OpeningsPuzzlesHome({ onSessionFailure }: { onSessionFailure: (f
         </div>
         <DashboardCards
           label={`${opening.name} variations`}
-          disconnectedText="Connect Lichess to see your progress"
           cards={opening.variations.map((variation) => ({
             title: variation.name,
             detail: variation.packages.map((entry) => `${PHASE_LABELS[entry.phase]} ${formatCount(entry.puzzles)}`)

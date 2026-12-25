@@ -595,11 +595,25 @@ describe('GuidedGame', () => {
     expect(deletes).toBe(1)
   })
 
-  it('asks for a connection and hands a lost session to the shell', async () => {
+  it('says without Lichess who replies, and that the list needs it, while the board stays playable', async () => {
+    stub((method, url) => url.startsWith('/api/explorer/lichess') ? json({ error: 'not_connected' }, 401)
+      : method === 'POST' && url === GAMES ? json(game({}), 201)
+        : method === 'POST' && url === `${GAMES}/1/moves/0` ? json(afterOwnerE4()) : undefined)
+    renderWithRouter(<ThinkingPractice connectionState="connected" lichessMissing route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('Auto: Stockfish 1500 replies. The most played replies need Lichess.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Manual' }))
+    expect(screen.getByText('You play each reply on the board.')).toBeInTheDocument()
+    play('e2', 'white pawn', 'e4')
+    expect(await screen.findByText(/^Needs Lichess\. Connect it in/)).toBeInTheDocument()
+    expect(screen.queryByText(/could not be loaded from Lichess/)).not.toBeInTheDocument()
+  })
+
+  it('says when the account cannot be read and hands a lost session to the shell', async () => {
     stub(() => undefined)
-    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Practice positions')
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing is played online')
+    renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your data could not be opened')
+    expect(screen.queryByText(/Lichess/)).not.toBeInTheDocument()
 
     vi.unstubAllGlobals()
     stub((method, url) => url === GAMES ? json({ error: 'not_connected' }, 401) : undefined)

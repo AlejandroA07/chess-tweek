@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from '../../shared/ui/DashboardCards'
 import { ExplorerRequestError, StudyRequestError, fetchNoteIndex, fetchSources } from './openingExplorer'
 import { loadRepertoires, REPERTOIRES, RepertoireRequestError, type RepertoireList } from './repertoireApi'
-import type { ConnectionState } from '../practice/thinkingPracticeParts'
+import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { EXPLORER, MY_OPENINGS, STUDIES } from './openingsRoutes'
+import { reloadPage } from '../../shared/ui/reloadPage'
 
 export { notesText } from './dashboardText'
 import { notesText } from './dashboardText'
@@ -15,13 +16,13 @@ const LOADING: CardStatus = { kind: 'loading' }
 
 /**
  * The Openings Dashboard: the explorer, the owner's noted positions, and the saved Lichess studies.
- * Notes and studies need the Lichess connection, so nothing is requested without it.
+ * Nothing is requested until the local account is open.
  */
 export function OpeningsDashboard({
   connectionState,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
@@ -44,10 +45,9 @@ export function OpeningsDashboard({
 
   return (
     <DashboardCards
-      onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
+      onRetry={connected ? () => setAttempt((count) => count + 1) : reloadPage}
       label="Openings areas"
       heading="Openings areas"
-      disconnectedText="Connect Lichess to explore openings"
       cards={[
         {
           title: 'Explorer',

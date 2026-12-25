@@ -39,7 +39,10 @@ export const GAME_LISTS: GameList[] = [
     detail: 'Every stored game from Lichess, Chess.com, and Play a game, newest first, with filters, favorites, and analysis.',
     baseline: EMPTY_CATALOG_FILTERS,
     noun: 'stored games',
-    empty: GET_GAMES,
+    empty: {
+      ...GET_GAMES,
+      text: 'Games are stored on this Mac when you get them from Lichess or Chess.com in Settings, or finish one in Play a game.',
+    },
   },
   {
     key: 'lichess',

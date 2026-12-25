@@ -3,8 +3,7 @@
 import { lazy } from 'react'
 import { ConnectionPanel } from '../AccountPanels'
 import { useShell } from '../shell'
-import { EmptyPage } from './EmptyPage'
-import { SETTINGS } from '../../shared/ui/settingsRoute'
+import { AccountPending } from '../../shared/ui/AccountPending'
 
 const AdminBackups = lazy(() => import('../../features/admin/AdminBackups').then((m) => ({ default: m.AdminBackups })))
 const AdminChessCom = lazy(() => import('../../features/admin/AdminChessCom').then((m) => ({ default: m.AdminChessCom })))
@@ -21,7 +20,7 @@ export function SettingsPage() {
     return (
       <>
         <ConnectionPanel {...connection} />
-        <EmptyPage section={SETTINGS} />
+        <AccountPending access={access} />
       </>
     )
   }

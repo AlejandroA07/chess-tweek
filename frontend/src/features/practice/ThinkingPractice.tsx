@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
 import { PlayGame } from './PlayGame'
 import { GuidedReasoning } from '../puzzles/GuidedReasoning'
-import styles from './ThinkingPractice.module.css'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { OPENINGS_PUZZLES, OpeningsPuzzlePlayer, OpeningsPuzzlesHome, OpeningsPuzzleVariation } from '../puzzles/OpeningsPuzzles'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import { ForkFamiliesHome, ForkFamilyPage, ForkFamilyPlayer } from '../puzzles/ForkFamilies'
-import type { ConnectionState, SessionFailure } from './thinkingPracticeParts'
+import type { SessionFailure } from './thinkingPracticeParts'
+import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
+import { reloadPage } from '../../shared/ui/reloadPage'
 
 export {
   GUIDED,
@@ -23,10 +24,13 @@ import { GUIDED, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute
 
 export function ThinkingPractice({
   connectionState,
+  lichessMissing = false,
   route,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
+  /** Lichess is known not to be connected: Practice positions says what that changes. */
+  lichessMissing?: boolean
   route: ThinkingRoute
   onSessionFailure: SessionFailure
 }) {
@@ -34,18 +38,18 @@ export function ThinkingPractice({
     return <PracticeHome connectionState={connectionState} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'guided') {
-    // Guided Reasoning practises the account's own Hard to Solve puzzles, so it needs the connection.
-    if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
+    // Guided Reasoning practises the account's own Hard to Solve puzzles, so it needs the local account.
+    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
     return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'play') {
     // The games and the results at each rating are kept for the account.
-    if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
+    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
     return <PlayGame onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'families') {
-    // Tactic patterns keeps the place in each package for the connected account.
-    if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
+    // Tactic patterns keeps the place in each package for the local account.
+    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
     if (route.family === null) return <ForkFamiliesHome onSessionFailure={onSessionFailure} />
     if (route.band === null) {
       return <ForkFamilyPage key={route.family} family={route.family} onSessionFailure={onSessionFailure} />
@@ -54,8 +58,8 @@ export function ThinkingPractice({
       onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'openings') {
-    // Openings Puzzles keeps progress for the connected account.
-    if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
+    // Openings Puzzles keeps progress for the local account.
+    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
     if (route.variation === null) return <OpeningsPuzzlesHome onSessionFailure={onSessionFailure} />
     if (route.phase === null) {
       return <OpeningsPuzzleVariation key={route.variation} variationKey={route.variation} onSessionFailure={onSessionFailure} />
@@ -68,40 +72,11 @@ export function ThinkingPractice({
       // A different saved game starts fresh.
       key={route.gameId ?? 'new'}
       connectionState={connectionState}
+      lichessMissing={lichessMissing}
       gameId={route.gameId}
       onSessionFailure={onSessionFailure}
     />
   )
-}
-
-function ConnectPanel({ connectionState, route }: { connectionState: ConnectionState; route: ThinkingRoute }) {
-  return (
-    <section className={styles.panel} aria-live="polite">
-      <p className={styles.eyebrow}>Training</p>
-      <h2>
-        {connectionState === 'checking' ? 'Checking your Lichess connection…' : `Connect Lichess to use ${modeName(route)}`}
-      </h2>
-      {connectionState !== 'checking' && (
-        <p>
-          {route.kind === 'openings'
-            ? 'Openings Puzzles keeps your progress through each package for your connected account on this Mac.'
-            : route.kind === 'families'
-              ? 'Tactic patterns keeps your place in each package for your connected account on this Mac.'
-              : route.kind === 'play'
-                ? 'Play a game keeps your games and your results at each rating for your account on this Mac.'
-                : 'Guided Reasoning practises your own Hard to Solve puzzles, which are saved for your connected account on this Mac.'}
-          {' '}Connect Lichess from Dashboard to start.
-        </p>
-      )}
-    </section>
-  )
-}
-
-function modeName(route: ThinkingRoute) {
-  if (route.kind === 'openings') return 'Openings Puzzles'
-  if (route.kind === 'families') return 'Tactic patterns'
-  if (route.kind === 'play') return 'Play a game'
-  return route.kind === 'game' ? 'Practice positions' : 'Guided Reasoning'
 }
 
 /** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
@@ -142,18 +117,17 @@ function PracticeHome({
   connectionState,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   onSessionFailure: SessionFailure
 }) {
   const [attempt, setAttempt] = useState(0)
   const status = useDashboardStatus({ connectionState, onSessionFailure, attempt })
   return (
     <DashboardCards
-      onRetry={connectionState === 'connected' ? () => setAttempt((count) => count + 1) : undefined}
+      onRetry={connectionState === 'connected' ? () => setAttempt((count) => count + 1) : reloadPage}
       label="Training destinations"
       heading="Training destinations"
       columns={2}
-      disconnectedText="Connect Lichess to see your progress"
       cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
         ...card,
         status: status === null ? connectedStatus(connectionState, { kind: 'loading' }) : status[key],

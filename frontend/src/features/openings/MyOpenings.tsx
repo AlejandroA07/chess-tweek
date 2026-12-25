@@ -47,7 +47,7 @@ function ordered(keys: string[], favorites: string[]) {
 export function MyOpenings({ categories, accountId }: { categories: PuzzleCategory[]; accountId: string | null }) {
   const storageKey = `chess-tweek:my-openings:${encodeURIComponent(accountId ?? '')}`
   const [initial] = useState(() => accountId === null
-    ? { value: defaults(), error: 'Connect Lichess to save your openings.' }
+    ? { value: defaults(), error: 'Your data is not open, so your openings cannot be saved. Reload the page and try again.' }
     : readPreferences(storageKey))
   const [preferences, setPreferences] = useState(initial.value)
   const [error, setError] = useState(initial.error)

@@ -11,7 +11,7 @@ import {
   requestRatingContext,
   type RatingContext,
 } from '../features/games/ratingContext'
-import type { ConnectionState } from '../features/practice/thinkingPracticeParts'
+import type { AccountAccess } from '../shared/ui/AccountPending'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -47,7 +47,7 @@ export function DashboardSummary({
   lichessRapid,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   /** The live Lichess rating, or 'stored' when Lichess is not connected. */
   lichessRapid: DatedRating | 'stored'
   onSessionFailure: (failure: SessionFailure) => void
@@ -107,7 +107,7 @@ export function DashboardSummary({
             <Rating site="Chess.com" value={facts.chessComRapid} />
           </div>
         ) : (
-          <p className={styles.muted}>{disconnectedText(connectionState)}</p>
+          <p className={styles.muted}>{connectionState === 'checking' ? 'Loading…' : 'Could not be loaded'}</p>
         )}
       </div>
 
@@ -170,12 +170,6 @@ function shown<T>(loaded: Loaded<T>, text: (value: T) => string) {
   if (loaded.kind === 'loading') return 'Loading…'
   if (loaded.kind === 'failed') return 'Could not be loaded'
   return text(loaded.value)
-}
-
-function disconnectedText(connectionState: ConnectionState) {
-  if (connectionState === 'checking') return 'Loading…'
-  if (connectionState === 'unavailable') return 'Could not be loaded'
-  return 'Connect Lichess to see your ratings'
 }
 
 /** A lost or unavailable session from any of the summary's requests, or null for any other failure. */

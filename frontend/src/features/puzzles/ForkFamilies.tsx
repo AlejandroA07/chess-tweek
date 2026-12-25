@@ -107,7 +107,6 @@ export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (fail
     </p>}
     {state.kind === 'ready' && state.data.length > 0 && <DashboardCards
       label="Tactic patterns"
-      disconnectedText="Connect Lichess to see your progress"
       cards={state.data.map((family) => ({
         title: FAMILIES[family.key].name,
         detail: family.packages.map((entry) => `${bandText(entry)} ${formatCount(entry.puzzles)}`).join(' · '),

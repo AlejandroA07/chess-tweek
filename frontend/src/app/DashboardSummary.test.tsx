@@ -115,11 +115,11 @@ describe('DashboardSummary', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
-  it('asks for the connection and requests nothing while disconnected', () => {
+  it('says so and requests nothing while the account cannot be read', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<DashboardSummary connectionState="disconnected" lichessRapid={null} onSessionFailure={vi.fn()} />)
+    render(<DashboardSummary connectionState="unavailable" lichessRapid={null} onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
-    expect(screen.getByText('Connect Lichess to see your ratings')).toBeInTheDocument()
+    expect(screen.getByText('Could not be loaded')).toBeInTheDocument()
     expect(screen.queryByText('Games stored')).not.toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })

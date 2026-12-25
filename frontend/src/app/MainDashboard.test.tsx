@@ -21,10 +21,11 @@ describe('MainDashboard', () => {
     expect(await screen.findByText('1 position with notes in 1 opening')).toBeInTheDocument()
   })
 
-  it('requests nothing while disconnected', () => {
+  it('requests nothing while the account cannot be read, and offers Try again', () => {
     vi.stubGlobal('fetch', vi.fn())
-    renderWithRouter(<MainDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
+    renderWithRouter(<MainDashboard connectionState="unavailable" onSessionFailure={vi.fn()} />)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 

@@ -156,6 +156,48 @@ describe('App', () => {
     expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
   })
 
+  it.each(['#/training/thinking/play', '#/games/all', '#/puzzles/random', '#/openings/repertoires', '#/settings'])(
+    'waits for the local account on %s, and never asks for Lichess to open it', async (hash) => {
+      window.location.hash = hash
+      let open = () => {}
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+        const url = requestUrl(input)
+        if (url === '/api/lichess/session') {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ connected: false, account: null }) })
+        }
+        if (url === '/api/profile') {
+          return new Promise((resolve) => {
+            open = () => resolve({
+              ok: true,
+              json: () => Promise.resolve({ profile: { displayName: 'Player', createdAt: '2026-12-16T09:00:00Z', lichessAccount: null } }),
+            })
+          })
+        }
+        return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: 'internal' }) })
+      }))
+      render(<App />)
+
+      expect(await screen.findByRole('heading', { name: 'Opening your data…' })).toBeInTheDocument()
+      if (hash !== '#/settings') expect(screen.queryByText(/Connect.*Lichess/)).not.toBeInTheDocument()
+      open()
+      await waitFor(() => expect(screen.queryByText('Opening your data…')).not.toBeInTheDocument())
+      expect(screen.queryByText('Your data could not be opened')).not.toBeInTheDocument()
+    })
+
+  it('says the data could not be opened when the first start cannot create the profile', async () => {
+    window.location.hash = '#/games/all'
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
+      if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve({ connected: false, account: null }) }
+      if (url === '/api/profile' && init?.method !== 'POST') return { ok: true, json: () => Promise.resolve({ profile: null }) }
+      return { ok: false, status: 503, json: () => Promise.resolve({ error: 'unavailable' }) }
+    })))
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
   it('creates nothing when the profile cannot be read', async () => {
     const created = profileStub({ connected: false, account: null }, 'fails')
 
@@ -202,10 +244,10 @@ describe('App', () => {
     // Beside the summary card: two by two, compact so all four fit beside it.
     expect(cards).toHaveAttribute('data-columns', '2')
     expect(cards).toHaveAttribute('data-compact', 'true')
-    expect(within(cards).getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
+    expect(within(cards).getAllByText('Could not be loaded')).toHaveLength(4)
     const summary = screen.getByRole('region', { name: 'Summary' })
     expect(within(summary).getByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
-    expect(within(summary).getByText('Connect Lichess to see your ratings')).toBeInTheDocument()
+    expect(within(summary).getByText('Could not be loaded')).toBeInTheDocument()
   })
 
   // Reports, the Thinking Guide and Pattern ladders were removed (issues #229, #231, #232). Their
@@ -1044,11 +1086,11 @@ describe('App', () => {
     window.history.replaceState(null, '', '/#/games/all')
     fireEvent(window, new PopStateEvent('popstate'))
 
-    expect(await screen.findByRole('heading', { name: 'Connect Lichess to view stored games' }))
+    expect(await screen.findByRole('heading', { name: 'Your data could not be opened' }))
       .toBeInTheDocument()
     // The connection state lives on Dashboard and Admin, not in the header.
     expect(screen.queryByLabelText('Lichess account')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Open Dashboard' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' }))
       .toBeInTheDocument()
   })
@@ -1073,7 +1115,7 @@ describe('App', () => {
       ['Dashboard', 'Connect your Lichess account'],
       ['Games', 'Games Dashboard'],
       ['Puzzles', 'Puzzles Dashboard'],
-      ['Settings', 'Connect Lichess to change your settings'],
+      ['Settings', 'Your data could not be opened'],
     ] as const
 
     for (const [destination, emptyStateHeading] of destinations) {
@@ -1466,12 +1508,11 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).toBeInTheDocument()
     window.history.replaceState(null, '', '/#/games/all')
     fireEvent(window, new PopStateEvent('popstate'))
-    expect(await screen.findByRole('heading', { name: 'Lichess connection is unavailable' }))
+    expect(await screen.findByRole('heading', { name: 'Your data could not be opened' }))
       .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Open Dashboard' }))
-    expect(await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' }))
-      .toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    const lichess = (await screen.findByRole('heading', { name: 'Lichess is temporarily unavailable' })).closest('section')!
+    fireEvent.click(within(lichess).getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' })).toBeInTheDocument()
     expect(sessionRequests).toBe(2)

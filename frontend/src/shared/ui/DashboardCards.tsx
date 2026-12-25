@@ -2,22 +2,19 @@ import styles from './DashboardCards.module.css'
 import panelStyles from './Panel.module.css'
 import { Link } from 'react-router'
 import { routePath } from './routePath'
+import type { AccountAccess } from './AccountPending'
 
 /** One card's status line: still loading, a sentence, or a failure to load. */
 export type CardStatus = { kind: 'loading' } | { kind: 'ready'; text: string } | { kind: 'failed' }
 
-type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
-
 /**
- * A card's status for the Lichess connection: its own status while connected, loading while the
- * connection is checked, a failure while the connection service is unavailable, and null (the
- * dashboard's "Connect Lichess" line) only when Lichess is disconnected.
+ * A card's status for the local account: its own status once the account is open, loading while
+ * it opens, and a failure when it cannot be read.
  */
-export function connectedStatus(connectionState: ConnectionState, status: CardStatus): CardStatus | null {
+export function connectedStatus(connectionState: AccountAccess, status: CardStatus): CardStatus {
   if (connectionState === 'connected') return status
   if (connectionState === 'checking') return { kind: 'loading' }
-  if (connectionState === 'unavailable') return { kind: 'failed' }
-  return null
+  return { kind: 'failed' }
 }
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -48,8 +45,7 @@ export type DashboardCard = {
   title: string
   detail: string
   href: string
-  /** Null while disconnected: the card then says what the status needs. */
-  status: CardStatus | null
+  status: CardStatus
 }
 
 /**
@@ -59,7 +55,6 @@ export type DashboardCard = {
 export function DashboardCards({
   label,
   cards,
-  disconnectedText,
   columns,
   compact = false,
   heading,
@@ -67,8 +62,6 @@ export function DashboardCards({
 }: {
   label: string
   cards: DashboardCard[]
-  /** The status line while the Lichess connection is missing. */
-  disconnectedText: string
   /** A fixed number across, whatever the number of cards (Dashboard: three, then two centred). */
   columns?: 2 | 3
   /** Smaller cards that share out the height they are given, so a set of them fits the window. */
@@ -81,12 +74,11 @@ export function DashboardCards({
   heading?: string
   /**
    * Reads the failed statuses again; with it, a failed card offers Try again under the cards
-   * (docs/specs/screen-states.md). Left out while the Lichess connection is unavailable: the
-   * connection panel offers its own Try again.
+   * (docs/specs/screen-states.md).
    */
   onRetry?: () => void
 }) {
-  const failed = cards.some((card) => card.status?.kind === 'failed')
+  const failed = cards.some((card) => card.status.kind === 'failed')
   return (<>
     {heading !== undefined && <h2 className={styles.visuallyHidden}>{heading}</h2>}
     {/* Three across when the cards come in threes, otherwise two; a short last row sits centred. */}
@@ -100,9 +92,7 @@ export function DashboardCards({
         <li key={card.href} className={styles.card}>
           <h3>{card.title}</h3>
           <p>{card.detail}</p>
-          <p className={styles.status}>
-            {card.status === null ? disconnectedText : statusText(card.status)}
-          </p>
+          <p className={styles.status}>{statusText(card.status)}</p>
           <Link to={routePath(card.href)} aria-label={`Open ${card.title}`}>Open</Link>
         </li>
       ))}

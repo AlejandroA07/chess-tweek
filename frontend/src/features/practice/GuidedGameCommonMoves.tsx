@@ -1,6 +1,7 @@
 // The moves Lichess players chose in a position, shown by Guided Game. Moved from GuidedGame.tsx.
 import { useEffect, useId, useState } from 'react'
-import { fetchLichess, games as gameCount, percent, type ExplorerMove } from '../openings/openingExplorer'
+import { NeedsPiece } from '../../shared/ui/NeedsPiece'
+import { ExplorerRequestError, fetchLichess, games as gameCount, percent, type ExplorerMove } from '../openings/openingExplorer'
 import { normalCastling } from './guidedGamePosition'
 import { COMMON_REPLY_RANGE } from './guidedGameText'
 import styles from './ThinkingPractice.module.css'
@@ -20,7 +21,7 @@ export function CommonMoves({
   title: string
   onChoose: ((move: string) => void) | null
 }) {
-  const [state, setState] = useState<ExplorerMove[] | 'loading' | 'failed'>('loading')
+  const [state, setState] = useState<ExplorerMove[] | 'loading' | 'failed' | 'needs-lichess'>('loading')
   // Raised by Try again: the moves are asked for once more.
   const [attempt, setAttempt] = useState(0)
   const id = useId()
@@ -31,8 +32,9 @@ export function CommonMoves({
       .then((statistics) => setState(statistics.moves
         .filter((move) => gameCount(move.results) > 0)
         .sort((first, second) => gameCount(second.results) - gameCount(first.results))))
-      .catch(() => {
-        if (!controller.signal.aborted) setState('failed')
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setState(error instanceof ExplorerRequestError && error.failure.kind === 'not_connected' ? 'needs-lichess' : 'failed')
       })
     return () => controller.abort()
   }, [fen, attempt])
@@ -42,6 +44,7 @@ export function CommonMoves({
     <section className={styles.commonMovesBlock} aria-labelledby={id}>
       <h4 id={id}>{title}</h4>
       {state === 'loading' && <p className={styles.reason} role="status">Loading the most played moves…</p>}
+      {state === 'needs-lichess' && <NeedsPiece piece="lichess" />}
       {state === 'failed' && (
         <div role="status">
           <p className={styles.reason}>The most played moves could not be loaded from Lichess.</p>

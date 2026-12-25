@@ -8,7 +8,8 @@ import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePl
 import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
 import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
 import { loadForkFamilies, type ForkFamily } from '../puzzles/forkFamiliesApi'
-import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
+import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
+import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { openingsText } from '../puzzles/dashboardText'
 
 export { openingsText } from '../puzzles/dashboardText'
@@ -25,15 +26,15 @@ const LOADING: CardStatus = { kind: 'loading' }
 const FAILED: CardStatus = { kind: 'failed' }
 
 /**
- * The Training dashboard's status lines. Saved progress needs the Lichess connection, so nothing is
- * requested without it. Guided Reasoning counts the Own Puzzles in Hard to Solve, which it practises.
+ * The Training dashboard's status lines. Nothing is requested until the local account
+ * is open. Guided Reasoning counts the Own Puzzles in Hard to Solve, which it practises.
  */
 export function useDashboardStatus({
   connectionState,
   onSessionFailure,
   attempt,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   onSessionFailure: SessionFailure
   /** Raised by Try again: every status is read once more. */
   attempt: number

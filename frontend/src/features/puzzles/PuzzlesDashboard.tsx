@@ -12,7 +12,8 @@ import { completedText } from './dashboardText'
 
 export { completedText } from './dashboardText'
 import { ACTIVE_LISTS, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
-import type { ConnectionState } from '../practice/thinkingPracticeParts'
+import type { AccountAccess } from '../../shared/ui/AccountPending'
+import { reloadPage } from '../../shared/ui/reloadPage'
 
 type StatusKey = 'random' | 'themes' | 'openings' | 'repetition' | 'own'
 
@@ -53,8 +54,8 @@ const LOADING: CardStatus = { kind: 'loading' }
 const FAILED: CardStatus = { kind: 'failed' }
 
 /**
- * The Puzzles Dashboard: one card per Puzzles area, each with a status line in words. Saved
- * progress needs the Lichess connection, so nothing is requested without it. Themes and Openings
+ * The Puzzles Dashboard: one card per Puzzles area, each with a status line in words. Nothing
+ * is requested until the local account is open. Themes and Openings
  * reuse the categories the Puzzles screens already load.
  */
 export function PuzzlesDashboard({
@@ -64,7 +65,7 @@ export function PuzzlesDashboard({
   onRetryCategories,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   categories: PuzzleCategory[] | null
   categoriesState: LoadState
   /** Reads the categories again; the page above owns that read. */
@@ -119,12 +120,11 @@ export function PuzzlesDashboard({
 
   return (
     <DashboardCards
-      onRetry={connected ? retry : undefined}
+      onRetry={connected ? retry : reloadPage}
       label="Puzzles areas"
       heading="Puzzles areas"
       // Five cards: three across, then two centred.
       columns={3}
-      disconnectedText="Connect Lichess to train puzzles"
       cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}
     />
   )

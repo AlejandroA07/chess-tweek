@@ -2,6 +2,7 @@
 import { lazy } from 'react'
 import { gameKey, parseGameKey } from '../../features/games/gameRef'
 import { GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from '../../features/games/gameLists'
+import { IMPORTED } from '../../features/imported/importedRoutes'
 import { useHashAddress, useShell, type PageHandle } from '../shell'
 import { DashboardPage } from './DashboardPage'
 
@@ -27,7 +28,11 @@ export function reviewRoute(hash: string) {
 export const gamesHandle: PageHandle = {
   page: (hash) => {
     const list = gameListRoute(hash)
-    if (reviewRoute(hash) !== null) return { section: GAMES_HOME, title: 'Game Review', wide: true }
+    const review = reviewRoute(hash)
+    if (review !== null) {
+      // An imported game belongs to the Imported page (docs/specs/imported-page.md, decision 3).
+      return { section: review.source === 'import' ? IMPORTED : GAMES_HOME, title: 'Game Review', wide: true }
+    }
     if (list !== null) return { section: GAMES_HOME, title: gameList(list).title }
     if (hash === PRACTICE_GAMES) return { section: GAMES_HOME, title: 'Practice Games' }
     if (hash === SAVED_PLAYTHROUGHS) return { section: GAMES_HOME, title: 'Saved Playthroughs' }

@@ -21,7 +21,8 @@ import com.chesstweek.puzzles.application.PerformanceState;
 /**
  * Own Puzzle training state: New, Discarded, and the Own Puzzle rows the trainer reads, plus the
  * shared attempt, list, and session state over Own Puzzle tables. Every query is scoped to the
- * account that owns the puzzles.
+ * account that owns the puzzles. The puzzles of an imported game are played only in that game's
+ * Test mode, so no list or count here includes them (docs/specs/imported-page.md, decision 3).
  */
 @Repository
 public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
@@ -31,7 +32,8 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
             "training_own_puzzle_performance",
             "training_own_puzzle_session",
             "training_own_puzzle_session_item",
-            "group_key");
+            "group_key",
+            "AND puzzle_id NOT IN (SELECT id FROM training_own_puzzle WHERE game_source = 'import')");
 
     private static final String SELECT = """
             SELECT p.id, p.position_fen, p.previous_move_uci, p.solution_uci, p.label, p.phase,
@@ -48,6 +50,7 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
             EXISTS (SELECT 1 FROM training_own_puzzle_discard d
                     WHERE d.account_id = p.account_id AND d.puzzle_id = p.id)
             """;
+    private static final String LISTED = " AND p.game_source <> 'import'";
     /** Binds the site twice: a null site matches every source game. */
     private static final String SITE = " AND (? IS NULL OR p.game_source = ?)";
     private static final String NEWEST_FIRST = " ORDER BY p.game_played_at_ms DESC, p.id DESC";
@@ -81,7 +84,7 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
     @Override
     public boolean isNew(String accountId, long id) {
         return count(" WHERE p.account_id = ? AND p.id = ? AND " + UNCLASSIFIED
-                + " AND NOT " + DISCARDED, accountId, id) == 1;
+                + " AND NOT " + DISCARDED + LISTED, accountId, id) == 1;
     }
 
     @Override
@@ -92,7 +95,7 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
     @Override
     public Optional<Long> newAt(String accountId, String site, int index) {
         return jdbc.queryForList("SELECT p.id FROM training_own_puzzle p WHERE p.account_id = ? AND "
-                + UNCLASSIFIED + " AND NOT " + DISCARDED + SITE + NEWEST_FIRST + " LIMIT 1 OFFSET ?",
+                + UNCLASSIFIED + " AND NOT " + DISCARDED + LISTED + SITE + NEWEST_FIRST + " LIMIT 1 OFFSET ?",
                 Long.class, accountId, site, site, index).stream().findFirst();
     }
 
@@ -103,32 +106,32 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
 
     @Override
     public int countNew(String accountId, String site) {
-        return count(" WHERE p.account_id = ? AND " + UNCLASSIFIED + " AND NOT " + DISCARDED + SITE,
+        return count(" WHERE p.account_id = ? AND " + UNCLASSIFIED + " AND NOT " + DISCARDED + LISTED + SITE,
                 accountId, site, site);
     }
 
     @Override
     public int countDiscarded(String accountId) {
-        return count(" WHERE p.account_id = ? AND " + DISCARDED, accountId);
+        return count(" WHERE p.account_id = ? AND " + DISCARDED + LISTED, accountId);
     }
 
     @Override
     public List<PuzzleRow> newPage(String accountId, String site, int offset, int limit) {
         return jdbc.query(SELECT + " WHERE p.account_id = ? AND " + UNCLASSIFIED + " AND NOT "
-                        + DISCARDED + SITE + NEWEST_FIRST + " LIMIT ? OFFSET ?",
+                        + DISCARDED + LISTED + SITE + NEWEST_FIRST + " LIMIT ? OFFSET ?",
                 JdbcOwnPuzzleTrainingStore::row, accountId, site, site, limit, offset);
     }
 
     @Override
     public List<PuzzleRow> discardedPage(String accountId, int offset, int limit) {
-        return jdbc.query(SELECT + " WHERE p.account_id = ? AND " + DISCARDED + NEWEST_FIRST
+        return jdbc.query(SELECT + " WHERE p.account_id = ? AND " + DISCARDED + LISTED + NEWEST_FIRST
                         + " LIMIT ? OFFSET ?",
                 JdbcOwnPuzzleTrainingStore::row, accountId, limit, offset);
     }
 
     @Override
     public List<PuzzleRow> kept(String accountId) {
-        return jdbc.query(SELECT + " WHERE p.account_id = ? AND NOT " + DISCARDED + NEWEST_FIRST,
+        return jdbc.query(SELECT + " WHERE p.account_id = ? AND NOT " + DISCARDED + LISTED + NEWEST_FIRST,
                 JdbcOwnPuzzleTrainingStore::row, accountId);
     }
 
@@ -143,7 +146,7 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
                  JOIN training_own_puzzle_performance s
                    ON s.account_id = p.account_id AND s.puzzle_id = p.id AND s.list = ?
                  WHERE p.account_id = ?
-                """ + NEWEST_FIRST + " LIMIT ? OFFSET ?", JdbcOwnPuzzleTrainingStore::row,
+                """ + LISTED + NEWEST_FIRST + " LIMIT ? OFFSET ?", JdbcOwnPuzzleTrainingStore::row,
                 PerformanceState.databaseValue(list), accountId, limit, offset);
     }
 
@@ -153,14 +156,16 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
                  JOIN training_own_puzzle_performance s
                    ON s.account_id = p.account_id AND s.puzzle_id = p.id AND s.list = ?
                  WHERE p.account_id = ?
-                """ + NEWEST_FIRST, JdbcOwnPuzzleTrainingStore::row,
+                """ + LISTED + NEWEST_FIRST, JdbcOwnPuzzleTrainingStore::row,
                 PerformanceState.databaseValue(list), accountId);
     }
 
     @Override
     public ChangeOutcome discard(String accountId, long id, long nowMillis) {
         return transaction.execute(status -> {
-            if (puzzle(accountId, id).isEmpty()) {
+            PuzzleRow puzzle = puzzle(accountId, id).orElse(null);
+            // An imported game's puzzle is in no list to discard it from.
+            if (puzzle == null || puzzle.gameSource().equals("import")) {
                 return ChangeOutcome.NOT_FOUND;
             }
             if (state.performance(accountId, id).isPresent()) {

@@ -63,6 +63,26 @@ class BotGameMigrationTest {
         }
     }
 
+    /** V54 widens the same tables again, for imported games. */
+    @Test
+    void everySourceTableTakesImportedGamesAndKeepsItsRows(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "53");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update(GAME, "bot", "a1b2c3d4e5f6g7h8");
+        assertThatThrownBy(() -> jdbc.update(GAME, "import", "a1b2c3d4e5f6g7h8")).hasMessageContaining("constraint failed");
+
+        migrate(dataSource, null);
+
+        assertThat(jdbc.queryForList(SOURCE_TABLES + " AND m.sql LIKE '%''import''%'", String.class)).hasSize(10);
+        assertThat(jdbc.queryForObject("PRAGMA integrity_check", String.class)).isEqualTo("ok");
+        jdbc.update(GAME, "import", "a1b2c3d4e5f6g7h8");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM game_review_game", Integer.class)).isEqualTo(2);
+        for (String[] wrong : new String[][] {{"import", "short"}, {"import", "A1B2C3D4E5F6G7H8"}, {"other", "game0001"}}) {
+            assertThatThrownBy(() -> jdbc.update(GAME, wrong[0], wrong[1])).hasMessageContaining("constraint failed");
+        }
+    }
+
     @Test
     void practicePositionsTakesEveryRatingAndKeepsOldOnes(@TempDir Path directory) {
         var dataSource = dataSource(directory);

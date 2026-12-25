@@ -11,6 +11,9 @@ import { gameKey, type GameRef } from './gameRef'
 import { prepareGamePuzzles } from '../puzzles/ownPuzzleApi'
 import { PuzzleRequestError } from '../puzzles/puzzles'
 import { loadMoveNotes, type MoveNote } from './moveNotes'
+import { importKey, loadImport, loadImportedGame, ImportRequestError } from '../imported/importApi'
+import { IMPORTED } from '../imported/importedRoutes'
+import { routePath } from '../../shared/ui/routePath'
 import { GameTest } from './GameTest'
 import { ReviewRequestError, requestRepertoireCheck, requestReview, type GameReview as Review, type ReviewFailure, type ReviewSide } from './reviewData'
 import { useGameAnalysis } from './useGameAnalysis'
@@ -38,6 +41,7 @@ function reviewFailure(
 /** Reports a session lost while reading something the view can do without. */
 function reportLostSession(error: unknown, report: (failure: 'not_connected') => void) {
   if ((error instanceof ReviewRequestError && error.failure === 'not_connected') ||
+      (error instanceof ImportRequestError && error.code === 'not_connected') ||
       (error instanceof PuzzleRequestError && error.code === 'not_connected')) {
     report('not_connected')
   }
@@ -86,7 +90,16 @@ export function GameReview({
 
   const [testing, setTesting] = useState(false)
   const navigate = useNavigate()
-  const back = useBackTarget()
+  // An imported game's players and its import, which the catalog does not keep.
+  const isImport = source === 'import'
+  const importedQuery = useQuery({
+    queryKey: ['imports', 'game', id],
+    queryFn: ({ signal }) => loadImportedGame(id, signal),
+    enabled: isImport,
+  })
+  useReadFailure(importedQuery, reportLostSession, onSessionFailure, ignoreFailure)
+  const imported = importedQuery.data ?? null
+  const back = useBackTarget(source, imported)
 
   // The other side's analysis completes the move-by-move view; the page works without it.
   const loaded = reviewQuery.isPlaceholderData ? null : reviewQuery.data ?? null
@@ -98,22 +111,26 @@ export function GameReview({
   })
   useReadFailure(otherQuery, reportLostSession, onSessionFailure, ignoreFailure)
 
+  // Notes and repertoires are about the owner's own moves, which an imported game has none of.
   const notesKey = ['review-notes', source, id]
   const replayable = loaded !== null && loaded.plies.length > 0
   const notesQuery = useQuery({
     queryKey: notesKey,
     queryFn: ({ signal }) => loadMoveNotes({ source, id }, signal),
-    enabled: replayable,
+    enabled: replayable && !isImport,
   })
   useReadFailure(notesQuery, reportLostSession, onSessionFailure, ignoreFailure)
   const repertoireQuery = useQuery({
     queryKey: ['repertoire-check', source, id],
     queryFn: ({ signal }) => requestRepertoireCheck({ source, id }, signal),
-    enabled: replayable,
+    enabled: replayable && !isImport,
   })
   useReadFailure(repertoireQuery, reportLostSession, onSessionFailure, ignoreFailure)
   // Asking makes the puzzles of a game that was analyzed before it had any.
-  const analysisId = reviewQuery.data?.myMoves?.id ?? null
+  // An imported game has puzzles of both sides, so either side's analysis gives it some.
+  const ownAnalysis = reviewQuery.data?.myMoves?.id ?? null
+  const otherAnalysis = isImport ? reviewQuery.data?.opponentMoves?.id ?? null : null
+  const analysisId = otherAnalysis === null ? ownAnalysis : `${ownAnalysis ?? ''}/${otherAnalysis}`
   const puzzlesQuery = useQuery({
     queryKey: ['own-puzzles', 'game', source, id, analysisId],
     queryFn: () => prepareGamePuzzles({ source, id }),
@@ -138,24 +155,38 @@ export function GameReview({
     }
   }
 
+  /** Goes back to where the game was listed; deleting an import's last entry deletes the import too. */
+  const leaveDeleted = async () => {
+    let to = back.to
+    if (imported !== null) {
+      const { importId } = imported
+      try {
+        await queryClient.fetchQuery({ queryKey: importKey(importId), queryFn: ({ signal }) => loadImport(importId, signal) })
+      } catch {
+        to = routePath(IMPORTED)
+      }
+    }
+    await navigate(to, { state: back.state, replace: true })
+  }
+
   if (state.kind === 'loading') {
     return (
       <section className={styles.notice} aria-live="polite" aria-busy="true">
-        <BackLink />
+        <BackLink source={source} imported={imported} />
         <h2>Loading game review…</h2>
       </section>
     )
   }
 
   if (state.kind === 'failed') {
-    return <ReviewFailureNotice failure={state.failure} onRetry={reload} />
+    return <ReviewFailureNotice source={source} failure={state.failure} onRetry={reload} />
   }
 
   const { review } = state
   if (testing && puzzlesQuery.data !== undefined && puzzlesQuery.data.length > 0) {
     return (
       <div className={styles.review}>
-        <ReviewHeader review={review} />
+        <ReviewHeader review={review} imported={imported} />
         <GameTest
           review={review}
           puzzles={puzzlesQuery.data}
@@ -169,6 +200,7 @@ export function GameReview({
   return (
     <ReviewWorkspace
       review={review}
+      imported={imported}
       other={otherQuery.data?.selected ?? null}
       notes={notesQuery.data ?? null}
       repertoire={repertoireQuery.data}
@@ -213,22 +245,24 @@ export function GameReview({
       onTest={() => setTesting(true)}
       onNoteSaving={(note) => void storeResult<MoveNote[]>(queryClient, notesKey, (current) =>
         [...(current ?? []).filter((item) => item.ply !== note.ply), note].sort((a, b) => a.ply - b.ply))}
-      onDeleted={() => void navigate(back.to, { state: back.state, replace: true })}
+      onDeleted={() => void leaveDeleted()}
     />
   )
 }
 
 function ReviewFailureNotice({
+  source,
   failure,
   onRetry,
 }: {
+  source: GameRef['source']
   failure: Exclude<ReviewFailure, 'not_connected'>
   onRetry: () => void
 }) {
   const messages: Record<typeof failure, { title: string; text: string; retry: boolean }> = {
     game_not_found: {
       title: 'This game is not stored',
-      text: 'It may have been removed, or the link is wrong. Return to Games to choose another game.',
+      text: 'It may have been removed, or the link is wrong. Go back to choose another game.',
       retry: false,
     },
     session_unavailable: {
@@ -245,7 +279,7 @@ function ReviewFailureNotice({
   const message = messages[failure]
   return (
     <section className={styles.notice} role="alert">
-      <BackLink />
+      <BackLink source={source} />
       <h2>{message.title}</h2>
       <p>{message.text}</p>
       {message.retry && (

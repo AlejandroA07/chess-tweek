@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import com.chesstweek.openings.api.Repertoires.Color;
-import com.chesstweek.openings.application.PgnGames;
+import com.chesstweek.shared.chess.PgnGames;
 import com.chesstweek.openings.application.RepertoireStore.StoredMove;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;

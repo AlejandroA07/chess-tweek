@@ -1,4 +1,4 @@
-package com.chesstweek.openings.application;
+package com.chesstweek.shared.chess;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -8,11 +8,9 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.chesstweek.shared.chess.ExplorerPosition;
-
 /**
  * Splits untrusted PGN text into games and reads where each one starts. Shared by the Lichess
- * study reader and the repertoire import, which then walk each game's movetext with
+ * study reader, the repertoires and the Imported page, which then walk each game's movetext with
  * {@link PgnTokens}.
  */
 public final class PgnGames {
@@ -56,19 +54,23 @@ public final class PgnGames {
         var games = new ArrayList<Game>();
         Map<String, String> headers = new HashMap<>();
         var movetext = new StringBuilder();
+        // Kept as it goes: scanning the movetext at every header would make a long text take minutes.
+        boolean written = false;
         boolean inComment = false;
         for (String raw : pgn.replace("\r", "").split("\n", -1)) {
             Matcher header = inComment ? null : HEADER.matcher(raw.strip());
             if (header != null && header.matches()) {
-                if (!movetext.toString().isBlank()) {
+                if (written) {
                     games.add(new Game(headers, movetext.toString()));
                     headers = new HashMap<>();
                     movetext.setLength(0);
+                    written = false;
                 }
                 headers.putIfAbsent(header.group(1), header.group(2).replace("\\\"", "\"").replace("\\\\", "\\"));
                 continue;
             }
             movetext.append(raw).append('\n');
+            written |= !raw.isBlank();
             for (int i = 0; i < raw.length(); i++) {
                 char c = raw.charAt(i);
                 if (!inComment && c == ';') {
@@ -81,7 +83,7 @@ public final class PgnGames {
                 }
             }
         }
-        if (!movetext.toString().isBlank() || !headers.isEmpty()) {
+        if (written || !headers.isEmpty()) {
             games.add(new Game(headers, movetext.toString()));
         }
         return games;

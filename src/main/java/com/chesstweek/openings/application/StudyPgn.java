@@ -12,9 +12,9 @@ import io.github.wolfraam.chessgame.move.Move;
 import io.github.wolfraam.chessgame.notation.NotationType;
 
 import com.chesstweek.openings.api.OpeningStudies;
-import com.chesstweek.openings.application.PgnComments;
-import com.chesstweek.openings.application.PgnGames;
-import com.chesstweek.openings.application.PgnTokens;
+import com.chesstweek.shared.chess.PgnComments;
+import com.chesstweek.shared.chess.PgnGames;
+import com.chesstweek.shared.chess.PgnTokens;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**

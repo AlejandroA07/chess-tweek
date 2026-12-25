@@ -16,6 +16,13 @@ const perspectiveLabels: Record<AnalysisPerspective, string> = {
   both: 'both sides',
 }
 
+/** An imported game has no owner's side (docs/specs/imported-page.md, decision 7). */
+const importedLabels: Record<AnalysisPerspective, string> = {
+  my_moves: 'White’s moves',
+  opponent_moves: 'Black’s moves',
+  both: 'both sides',
+}
+
 type Explanation = { text: string; admin: boolean }
 
 const jobFailures: Record<AnalysisJobFailure, Explanation> = {
@@ -114,7 +121,9 @@ export function GameAnalysisPanel({
       )
     }
 
-    const subject = `${perspectiveLabels[job.perspective]} against ${opponentName ?? 'this opponent'}`
+    const subject = job.source === 'import'
+      ? `${importedLabels[job.perspective]} of an imported game`
+      : `${perspectiveLabels[job.perspective]} against ${opponentName ?? 'this opponent'}`
 
     if (job.state === 'running') {
       const scope = job.perspective === 'both' ? ' (both sides)' : ''

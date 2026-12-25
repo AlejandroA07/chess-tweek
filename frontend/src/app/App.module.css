@@ -492,6 +492,13 @@
   text-transform: uppercase;
 }
 
+/* Where the destinations with their icons would need a second row, the labels stand alone. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .navLink .navIcon {
+    display: none;
+  }
+}
+
 /* Below the full header width, the menu folds behind a toggle and lists sub-menus in place. */
 @media (max-width: 1099px) {
   .appHeader {

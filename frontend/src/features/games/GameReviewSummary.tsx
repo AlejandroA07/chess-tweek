@@ -2,32 +2,43 @@
 import styles from './GameReview.module.css'
 import { type AnalysisPerspective } from './analysis'
 import { type GameReview as Review, type Phase, type PhaseStatistics, type ReviewSide, type Severity } from './reviewData'
+import type { GameSource } from './gameRef'
 import { openingLabel } from './gameCatalog'
 import { Link, useLocation } from 'react-router'
 import { originState, readOrigin } from './gameListOrigin'
 import { gameList } from './gameLists'
 import { routePath } from '../../shared/ui/routePath'
-import { formatDate, PHASE_TEXT, SIDE_TEXT, titleCase } from './reviewText'
+import type { ImportedGameDetail } from '../imported/importApi'
+import { IMPORTED, importHref } from '../imported/importedRoutes'
+import { playerText } from '../imported/importText'
+import { formatDate, PHASE_TEXT, sideText, titleCase } from './reviewText'
 
-/** The list the game was opened from, with its filters, or else the Games Dashboard. */
-export function useBackTarget() {
+/** The list the game was opened from, with its filters, or else the Games Dashboard; an imported game's import. */
+export function useBackTarget(source: GameSource, imported: ImportedGameDetail | null) {
   const origin = readOrigin(useLocation().state)
+  if (source === 'import' && imported === null) return { to: routePath(IMPORTED), state: null, title: 'Imported' }
+  if (imported !== null) return { to: routePath(importHref(imported.importId)), state: null, title: imported.importTitle }
   if (origin === null) return { to: '/games', state: null, title: 'Games' }
   const list = gameList(origin.list)
   return { to: routePath(list.href), state: originState(origin), title: list.title }
 }
 
-export function BackLink() {
-  const { to, state, title } = useBackTarget()
+export function BackLink({ source, imported = null }: { source: GameSource; imported?: ImportedGameDetail | null }) {
+  const { to, state, title } = useBackTarget(source, imported)
   return <Link className={styles.backLink} to={to} state={state}>Back to {title}</Link>
 }
 
-export function ReviewHeader({ review }: { review: Review }) {
+export function ReviewHeader({ review, imported }: {
+  review: Review
+  /** What an imported game's PGN said; null for any other game, and until it is read. */
+  imported: ImportedGameDetail | null
+}) {
   const { game } = review
+  if (game.source === 'import') return <ImportedHeader review={review} imported={imported} />
   const opponent = game.opponent.title ? `${game.opponent.title} ${game.opponent.name}` : game.opponent.name
   return (
     <header className={styles.header}>
-      <BackLink />
+      <BackLink source={game.source} />
       <p className={styles.result} data-result={game.result}>{titleCase(game.result)}</p>
       {game.analysis.puzzlesSolved && <p className={styles.solved}>Puzzles solved</p>}
       <h2 className={styles.title}>
@@ -40,6 +51,30 @@ export function ReviewHeader({ review }: { review: Review }) {
       </p>
       <p className={styles.meta}>
         {game.opening ? openingLabel(game.opening) : 'Opening unavailable'}
+      </p>
+    </header>
+  )
+}
+
+/** An imported game by its two players: neither is the owner. */
+function ImportedHeader({ review, imported }: { review: Review; imported: ImportedGameDetail | null }) {
+  const { game } = review
+  const facts = imported === null ? [] : [imported.game.playedOn, imported.game.event].filter((fact) => fact !== null)
+  // The catalog names no opening for an import; the moves do.
+  const opening = game.opening ?? review.openings.at(-1) ?? null
+  return (
+    <header className={styles.header}>
+      <BackLink source={game.source} imported={imported} />
+      {imported !== null && imported.game.result !== '*' && <p className={styles.result}>{imported.game.result}</p>}
+      {game.analysis.puzzlesSolved && <p className={styles.solved}>Puzzles solved</p>}
+      <h2 className={styles.title}>
+        <span>{imported === null ? 'White' : playerText(imported.game.white, imported.game.whiteRating)}</span>
+        <span className={styles.versus}>vs</span>
+        <span>{imported === null ? 'Black' : playerText(imported.game.black, imported.game.blackRating)}</span>
+      </h2>
+      {facts.length > 0 && <p className={styles.meta}>{facts.join(' · ')}</p>}
+      <p className={styles.meta}>
+        {opening === null ? 'No named opening' : openingLabel(opening)}
       </p>
     </header>
   )
@@ -59,7 +94,7 @@ export function SideTabs({ review, onSelect }: { review: Review; onSelect: (side
           disabled={!analyzed(review, side)}
           onClick={() => onSelect(side)}
         >
-          {SIDE_TEXT[side]}
+          {sideText(review.game, side)}
           {!analyzed(review, side) && <span className={styles.tabNote}> · Not analyzed</span>}
         </button>
       ))}
@@ -100,7 +135,7 @@ export function GameActions({
           disabled={locked}
           onClick={() => onAnalyze(perspective)}
         >
-          {perspective === 'both' ? 'Analyze' : `Analyze ${SIDE_TEXT[perspective]}`}
+          {perspective === 'both' ? 'Analyze' : `Analyze ${sideText(review.game, perspective)}`}
         </button>
       )}
     </>
@@ -118,7 +153,7 @@ export function SideSummary({ review }: { review: Review }) {
   return (
     <div className={styles.summary}>
       <p className={styles.version}>
-        {SIDE_TEXT[selected.side]} · {titleCase(selected.analyzedColor)} · {selected.engineName}
+        {sideText(review.game, selected.side)}{review.game.source === 'import' ? '' : ` · ${titleCase(selected.analyzedColor)}`} · {selected.engineName}
         {' · '}analyzed {formatDate(selected.completedAt)}
       </p>
       {!selected.currentProfile && (

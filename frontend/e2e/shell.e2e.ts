@@ -115,3 +115,15 @@ test('the Dashboard loads without the code of the other pages', async ({ page })
   await puzzlesCode
   await expect(page.getByRole('heading', { level: 1, name: 'Puzzles Dashboard' })).toBeVisible()
 })
+
+test('the header keeps every destination in one row at every width that shows them', async ({ page }) => {
+  await stubApi(page, 'disconnected')
+  for (const width of [1100, 1279, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/#/imported')
+    const links = page.getByRole('navigation', { name: 'Primary' }).locator('ul > li > a')
+    await expect(links.last()).toBeVisible()
+    const tops = await links.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top))
+    expect(new Set(tops).size, `rows at ${width}px`).toBe(1)
+  }
+})

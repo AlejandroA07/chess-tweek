@@ -20,5 +20,5 @@ The owner's choice: **one Tab stop, and the arrow keys move between squares**.
 - A click gives focus to the board itself, not the clicked square. With the board focused, the arrow keys, Home and End step through the moves, as the step buttons under the board do.
 - After a move, focus stays on the board, also where the page draws a new board for each move, as the Explorer does once the new line has loaded. The new board's Tab stop, the move's target square, takes focus if it appears within 5 seconds and nothing else has taken focus meanwhile.
 - While the board takes no moves, its squares are disabled and Tab reaches the board itself instead, where the arrow keys, Home and End step through the moves.
-- While the board waits, as for a Guided Game reply or a Puzzle's next move, its squares are disabled. A square that had keyboard focus hands it to the board itself, and the board gives it back to its Tab stop once the squares take moves again, so the wait does not send focus to the top of the page.
+- While the board waits, as for the opponent's reply in Practice positions or a Puzzle's next move, its squares are disabled. A square that had keyboard focus hands it to the board itself, and the board gives it back to its Tab stop once the squares take moves again, so the wait does not send focus to the top of the page.
 - Escape still cancels a promotion choice.

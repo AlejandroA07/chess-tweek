@@ -87,7 +87,7 @@ export function GameRecord({
         {game.saved ? (
           <p className={styles.reason} role="status">
             {state === 'saved' ? 'Saved. ' : 'This game is saved. '}
-            It stays under Saved games until you delete it.
+            It stays in Games, under Practice Games, until you delete it.
           </p>
         ) : (
           <>

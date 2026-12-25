@@ -121,7 +121,7 @@ Renames: the Training sub-menu item, the Training Dashboard card and its status 
 ### What is removed
 
 - The Read / Choose / Test / Verify routine in this mode (owner decision 1).
-- Own-mistake and ordinary-move positions in this mode. They stay available in Guided Reasoning and Guided Game. `LoopPositionCollection` is no longer needed once nothing reads its positions.
+- Own-mistake and ordinary-move positions in this mode. They stay available in Guided Reasoning and Practice positions. `LoopPositionCollection` is no longer needed once nothing reads its positions.
 
 ## Delivery parts
 

@@ -74,6 +74,7 @@ export function openingLabel(opening: { eco: string; name: string | null }): str
 
 /** The site's name as shown in the interface. */
 export function sourceLabel(source: GameSource): string {
+  if (source === 'bot') return 'Bot game'
   return source === 'chesscom' ? 'Chess.com' : 'Lichess'
 }
 

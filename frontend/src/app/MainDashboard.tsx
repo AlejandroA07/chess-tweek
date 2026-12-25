@@ -61,13 +61,13 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Guided Game, Guided Reasoning, Openings Puzzles, and Tactic patterns.',
+            detail: 'Practice positions, games against Stockfish, Guided Reasoning, Openings Puzzles, and Tactic patterns.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },
           {
             title: 'Games',
-            detail: 'Your Lichess and Chess.com games, reviewed games, favorites, and saved playthroughs.',
+            detail: 'Your Lichess, Chess.com and bot games, reviewed games, favorites, and saved playthroughs.',
             href: '#/games',
             status: connectedStatus(connectionState, games),
           },

@@ -742,3 +742,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Play a game: the board between the two clocks, sized to fit the window. */
+.cleanGame {
+  display: grid;
+  gap: var(--space-2);
+  width: min(100%, 44rem, calc(100vh - var(--header-height) - 14rem));
+  min-width: min(100%, 20rem);
+  margin-inline: auto;
+}
+
+.clock {
+  justify-self: end;
+  min-width: 6rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-technical);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.clock[data-running] {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}

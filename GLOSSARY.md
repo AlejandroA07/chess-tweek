@@ -24,6 +24,26 @@ _Avoid_: My Puzzle, report puzzle
 A run through one game's Own Puzzles in move order, in which the game plays itself between them. Solving all of them without Show solution gives the game the Puzzles solved tag.
 _Avoid_: Exam, Practice Session
 
+**Practice positions**:
+An untimed game against Stockfish from the start or from a position in the owner's games, with a verdict on each move and take-backs. Called Guided Game until 2026-12-24; the code keeps that name.
+_Avoid_: Guided Game (in the interface), Play a game
+
+**Play a game**:
+A clean game against Stockfish at a chosen rating, with only the board and the clocks.
+_Avoid_: Guided Game, live game
+
+**Bot Game**:
+A finished Play a game stored in Games under its own source. It counts in no Lichess or Chess.com statistic.
+_Avoid_: Practice Game, engine game
+
+**Practice Game**:
+A game the owner saved in Practice positions. It is listed under Games but is not a stored game.
+_Avoid_: Bot Game, Saved Playthrough
+
+**Beaten rating**:
+A Stockfish rating at which the owner has won five games in a row.
+_Avoid_: Owner's rating, level reached
+
 **Theme**:
 A canonical Lichess classification describing a puzzle's motif, phase, goal, or solution characteristic. One puzzle may have several themes.
 _Avoid_: Category, pattern name

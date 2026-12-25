@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import styles from './DashboardSummary.module.css'
 import panelStyles from '../shared/ui/Panel.module.css'
-import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from '../features/games/gameCatalog'
+import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal, type CatalogFilters } from '../features/games/gameCatalog'
 import { loadOverview } from '../features/puzzles/ownPuzzleApi'
 import { CorpusRequestError, requestCorpusStatus } from '../features/puzzles/puzzleCorpus'
 import { PuzzleRequestError } from '../features/puzzles/puzzles'
@@ -88,12 +88,11 @@ export function DashboardSummary({
     if (storedLichess) settle('storedLichessRapid', requestRatingContext(controller.signal, 'lichess'), newestRapid)
     settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), newestRapid)
     settle('library', requestCorpusStatus(controller.signal), (status) => status.stored?.recordCount ?? null)
-    settle('games', Promise.all([
-      requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, source: 'lichess' }),
-      requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, source: 'chesscom' }),
-    ]), ([lichess, chesscom]) => ({ lichess, chesscom }))
-    settle('analyzed', requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, analysis: 'analyzed' }),
-      (total) => total)
+    // Both sites' games only: bot games stay out of the Dashboard (docs/specs/bot-games.md, decision 6).
+    const bothSites = (filters: Partial<CatalogFilters>) => Promise.all((['lichess', 'chesscom'] as const).map((source) =>
+      requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, ...filters, source })))
+    settle('games', bothSites({}), ([lichess, chesscom]) => ({ lichess, chesscom }))
+    settle('analyzed', bothSites({ analysis: 'analyzed' }), ([lichess, chesscom]) => lichess + chesscom)
     settle('ownPuzzles', loadOverview(controller.signal), (overview) => overview.groups.total)
     return () => controller.abort()
   }, [connected, storedLichess, onSessionFailure, attempt])

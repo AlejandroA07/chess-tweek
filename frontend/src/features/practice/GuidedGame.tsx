@@ -5,15 +5,15 @@ import { useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
 import { EvaluationBar } from '../../shared/chess/EvaluationBar'
+import { PRACTICE_GAMES } from '../games/gameLists'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
-import { deleteGame, GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
+import { GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
 import { GUIDED_GAME } from './guidedGameRoute'
 import { boardHint, evaluationAfter, lastOwnerMove } from './guidedGamePosition'
 import { GameRecord } from './GuidedGameRecord'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
-import { SavedGuidedGames } from './GuidedGameSaved'
 import { StartGameGrid, useStartGames } from './GuidedGameStart'
 import { GameStatus } from './GuidedGameStatus'
 import { useGuidedPlay } from './useGuidedPlay'
@@ -60,7 +60,7 @@ export function GuidedGame({
       <div className={styles.page}>
         <Link className={styles.backLink} to="/training/thinking">Back to Training dashboard</Link>
         <p className={styles.notice} role="status">
-          Sign in with Lichess to use Guided Game: your games are kept on this computer
+          Sign in with Lichess to use Practice positions: your games are kept on this computer
           under your account. Nothing is played online; Stockfish runs on this computer.
         </p>
       </div>
@@ -69,7 +69,7 @@ export function GuidedGame({
   if (loadState === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Guided Game</p>
+        <p className={styles.eyebrow}>Practice positions</p>
         <h2>Loading the game…</h2>
       </section>
     )
@@ -77,10 +77,10 @@ export function GuidedGame({
   if (loadState === 'missing' || loadState === 'failed') {
     return (
       <section className={styles.panel}>
-        <p className={styles.eyebrow}>Guided Game</p>
+        <p className={styles.eyebrow}>Practice positions</p>
         <h2>{loadState === 'missing' ? 'That game is not available' : 'The game could not be loaded'}</h2>
         <p>{loadState === 'missing' ? 'It may have been deleted, or it was never saved.' : 'Nothing has changed; try again later.'}</p>
-        <Link className={styles.secondaryLink} to={routePath(GUIDED_GAME)}>Return to Guided Game</Link>
+        <Link className={styles.secondaryLink} to={routePath(GUIDED_GAME)}>Return to Practice positions</Link>
       </section>
     )
   }
@@ -88,7 +88,7 @@ export function GuidedGame({
 }
 
 /**
- * Guided Game on one screen (owner request, 2026-12-09): a board ready to play from the starting
+ * Practice positions on one screen (owner request, 2026-12-09): a board ready to play from the starting
  * position, with Starting position and Flip board; beside it, a box as tall as the board with the
  * owner's turn, the verdict on their last move, the opponent's replies (Auto, by rank, or Manual,
  * chosen from the Lichess list), and the game record; the owner's games under it. A game begins
@@ -106,13 +106,12 @@ function GuidedBoard({
   const savedLost = useReadFailure(savedQuery, reportSessionFailure, onSessionFailure, ignoreFailure)
   const savedView = queryView(savedQuery, savedLost === true)
   const savedGames: SavedGames | null = savedView.kind === 'ready' ? savedView.data : null
-  const savedState: 'loading' | 'ready' | 'failed' = savedView.kind === 'error' ? 'failed' : savedView.kind
   const { refetch: refetchSaved } = savedQuery
   const loadSaved = useCallback(async () => {
     await refetchSaved()
   }, [refetchSaved])
   const replySettings = useReplySettings(initialGame, savedGames)
-  const { manual, setManual, reply, setReply, rating, setRating, limits, ratingError, rangeError } = replySettings
+  const { manual, setManual, reply, setReply, rating, setRating, limits, rangeError } = replySettings
   const {
     game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey,
@@ -125,18 +124,6 @@ function GuidedBoard({
   const [showSettings, setShowSettings] = useState(false)
   const [showReplyList, setShowReplyList] = useState(false)
   const [showMoveChoices, setShowMoveChoices] = useState(false)
-
-  /** Deletes a saved game; true once it is gone. */
-  const remove = async (id: number) => {
-    try {
-      await deleteGame(id)
-      await loadSaved()
-      return true
-    } catch (error) {
-      if (!reportSessionFailure(error, onSessionFailure)) setMessage('The game could not be deleted. Try again.')
-      return false
-    }
-  }
 
   const navigation = review === null ? null : {
     atStart: index === 0,
@@ -161,7 +148,6 @@ function GuidedBoard({
       manual={manual}
       reply={reply}
       rating={rating}
-      ratingError={ratingError}
       rangeError={rangeError}
       limits={limits}
       showSettings={showSettings}
@@ -205,7 +191,7 @@ function GuidedBoard({
                 key={boardKey}
                 fen={fen}
                 orientation={orientation}
-                label={`Guided Game: you play ${orientation}. ${hint}`}
+                label={`Practice positions: you play ${orientation}. ${hint}`}
                 disabled={!boardPlayable}
                 solution={null}
                 initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
@@ -313,7 +299,16 @@ function GuidedBoard({
           <button className={styles.textButton} type="button" onClick={retryStartGames}>Try again</button>
         </div>
       )}
-      <SavedGuidedGames state={savedState} games={savedGames} onRetry={() => void loadSaved()} onDelete={remove} />
+      {savedView.kind === 'error' && (
+        <div role="alert">
+          <p className={styles.reason}>Stockfish&rsquo;s ratings could not be loaded, so a game cannot start yet.</p>
+          <button className={styles.textButton} type="button" onClick={() => void loadSaved()}>Try again</button>
+        </div>
+      )}
+      <Link className={styles.backLink} to={routePath(PRACTICE_GAMES)}>
+        {savedGames === null || savedGames.games.length === 0 ? 'Saved games are kept in Games, under Practice Games'
+          : `Open your saved games in Games, under Practice Games (${savedGames.games.length})`}
+      </Link>
     </div>
   )
 }

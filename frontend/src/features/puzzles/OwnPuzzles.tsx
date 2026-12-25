@@ -27,6 +27,7 @@ import {
   restoreOwnPuzzle,
   revealOwnPuzzle,
   SITE_TEXT,
+  SITES,
   startNextNew,
   startOwnListSession,
   startOwnMasteredSession,
@@ -120,8 +121,9 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
                 New Own Puzzles <span className={shared.count}>{formatCount(overview.newPuzzles)}</span>
               </h3>
               <p>
-                {formatCount(overview.newBySource.lichess)} from Lichess and{' '}
-                {formatCount(overview.newBySource.chesscom)} from chess.com. Solve or discard each one;
+                {formatCount(overview.newBySource.lichess)} from Lichess,{' '}
+                {formatCount(overview.newBySource.chesscom)} from chess.com, and{' '}
+                {formatCount(overview.newBySource.bot)} from bot games. Solve or discard each one;
                 your first completed attempt places it in a Training List.
               </p>
               {overview.newPuzzles === 0
@@ -420,11 +422,11 @@ function NewOwnPuzzles({
               value={site}
               onChange={(event) => choose(event.currentTarget.value, order)}
             >
-              {(['all', 'lichess', 'chesscom'] as SiteFilter[]).map((value) => {
+              {SITES.map((value) => {
                 const total = count(value)
                 return (
                   <option key={value} value={value}>
-                    {value === 'all' ? 'All sites' : SITE_TEXT[value]}
+                    {value === 'all' ? 'All games' : SITE_TEXT[value]}
                     {total === null ? '' : ` (${formatCount(total)})`}
                   </option>
                 )
@@ -455,13 +457,13 @@ function NewOwnPuzzles({
         <p className={shared.muted}>
           {site === 'all'
             ? 'No New Own Puzzles. Analyze more games to create them, or restore one from Discarded.'
-            : `No New Own Puzzles from ${SITE_TEXT[site]} games. Choose All sites to see the others.`}
+            : `No New Own Puzzles from ${SITE_TEXT[site]} games. Choose All games to see the others.`}
         </p>
       ) : (
         <>
           <p className={shared.muted} aria-live="polite">
             {formatCount(page.total)} New {page.total === 1 ? 'puzzle' : 'puzzles'}
-            {site === 'all' ? '' : ` from ${SITE_TEXT[site]}`}.
+            {site === 'all' ? '' : ` from ${SITE_TEXT[site]} games`}.
           </p>
           <ul className={styles.rows}>
             {page.puzzles.map((puzzle) => (
@@ -804,7 +806,7 @@ function OwnPlayer({
   // A chosen puzzle opens first; Next puzzle then continues with New in the chosen order.
   const first = useRef(route.kind === 'own-solve' ? route.first : null)
   const backToNew = route.kind === 'own-solve' ? `#/puzzles/own/new/${route.site}/${route.order}` : ''
-  const siteText = route.kind === 'own-solve' && route.site !== 'all' ? ` from ${SITE_TEXT[route.site]}` : ''
+  const siteText = route.kind === 'own-solve' && route.site !== 'all' ? ` from ${SITE_TEXT[route.site]} games` : ''
 
   const source: PlayerSource<OwnCompletion> = {
     key: ownPlayerKey(route),

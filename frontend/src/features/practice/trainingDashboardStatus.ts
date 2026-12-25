@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { CardStatus } from '../../shared/ui/DashboardCards'
 import { loadSavedGames } from './guidedGameApi'
+import { loadBotGames } from './playApi'
+import { highestBeatenText } from './playText'
 import { loadOwnListCounts } from '../puzzles/ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
@@ -13,6 +15,7 @@ export { openingsText } from '../puzzles/dashboardText'
 
 export type DashboardStatus = {
   game: CardStatus
+  play: CardStatus
   reasoning: CardStatus
   openings: CardStatus
   families: CardStatus
@@ -37,6 +40,7 @@ export function useDashboardStatus({
 }): DashboardStatus | null {
   const connected = connectionState === 'connected'
   const [game, setGame] = useState<CardStatus>(LOADING)
+  const [play, setPlay] = useState<CardStatus>(LOADING)
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [openings, setOpenings] = useState<CardStatus>(LOADING)
   const [families, setFamilies] = useState<CardStatus>(LOADING)
@@ -59,6 +63,7 @@ export function useDashboardStatus({
         })
     }
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
+    settle(loadBotGames(controller.signal), setPlay, (home) => highestBeatenText(home.ratings))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
     settle(loadForkFamilies(controller.signal), setFamilies, familiesText)
@@ -66,7 +71,7 @@ export function useDashboardStatus({
   }, [connected, onSessionFailure, attempt])
 
   if (!connected) return null
-  return { game, reasoning, openings, families }
+  return { game, play, reasoning, openings, families }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestReview, type GameReview } from '../games/reviewData'
+import { PracticeGamesPanel } from './PracticeGames'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 
@@ -92,7 +93,14 @@ describe('GuidedGame', () => {
     fireEvent.click(settings)
     expect(settings).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByLabelText('Rank')).toHaveValue('1')
-    expect(screen.getByRole('spinbutton', { name: 'Stockfish rating where no games are left' })).toHaveValue(1500)
+    expect(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' })).toHaveValue('1500')
+    const ratings = within(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' }))
+      .getAllByRole('option').map((option) => option.textContent)
+    // Steps of 50 from 400, then full strength (docs/specs/bot-games.md, decisions 7 and 8).
+    expect(ratings).toHaveLength(57)
+    expect(ratings.slice(0, 2)).toEqual(['400 (estimated)', '450 (estimated)'])
+    expect(ratings.slice(18, 20)).toEqual(['1300 (estimated)', '1350'])
+    expect(ratings.slice(-2)).toEqual(['3150', 'Full strength'])
     fireEvent.click(settings)
     expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
     const list = screen.getByRole('button', { name: 'Most played moves' })
@@ -104,9 +112,10 @@ describe('GuidedGame', () => {
     const recent = screen.getByRole('region', { name: 'Your last 10 analyzed games' })
     expect(within(recent).getAllByRole('listitem')).toHaveLength(2)
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
-    expect(screen.getByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
-    expect(screen.getByText('White against Stockfish 1700; 6 moves, in progress; 1 inaccuracy, 0 mistakes, 0 blunders; 1 retry'))
-      .toBeInTheDocument()
+    // Saved games have their own page under Games (docs/specs/bot-games.md, decision 14).
+    expect(screen.queryByRole('link', { name: 'Italian try' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open your saved games in Games, under Practice Games (1)' }))
+      .toHaveAttribute('href', '#/games/practice')
     expect(window.localStorage.length).toBe(0)
   })
 
@@ -208,15 +217,15 @@ describe('GuidedGame', () => {
     await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/0 {"opponent":${COMMON_1},"rating":1500}`))
     expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1500,"opponent":${COMMON_1}}`)
     expect(await screen.findByText('Your move: play it on the board.')).toBeInTheDocument()
-    expect(screen.getByLabelText(/^Guided Game: you play black/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Practice positions: you play black/)).toBeInTheDocument()
   })
 
-  it('says Auto replies need Lichess without a connection, and keeps Manual open', async () => {
-    // Before, the board waited on "Your opponent is to move." with no word (drive of 2026-12-24).
-    stub((method, url) => {
+  it('plays on with Stockfish’s own reply when the server had no Lichess connection', async () => {
+    const requests = stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
       if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
-      if (url === `${GAMES}/1/replies/1`) return json({ error: 'not_connected' }, 401)
+      // A move without a rank is Stockfish's.
+      if (url === `${GAMES}/1/replies/1`) return json(afterE5({}, null))
       return undefined
     })
     renderGame()
@@ -224,8 +233,9 @@ describe('GuidedGame', () => {
 
     play('e2', 'white pawn', 'e4')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Auto replies need Lichess. Connect it in Settings, or choose Manual and pick the reply.')
-    expect(screen.getByRole('button', { name: 'Manual' })).toBeEnabled()
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"opponent":${COMMON_1},"rating":1500}`))
+    expect(await screen.findByText('Stockfish', { selector: 'li span' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('flipping the board during a game switches sides', async () => {
@@ -243,7 +253,7 @@ describe('GuidedGame', () => {
     // In Auto, the opponent, now White, replies at once; a busy Stockfish can be asked again.
     expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
     expect(screen.getByRole('button', { name: 'Ask again' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/^Guided Game: you play black/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Practice positions: you play black/)).toBeInTheDocument()
   })
 
   it('opens one of the owner’s games under the board just before the first mistake, and plays on from there', async () => {
@@ -456,7 +466,7 @@ describe('GuidedGame', () => {
     play('e2', 'white pawn', 'e4')
     fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: ' Morning game ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
-    expect(await screen.findByText(/It stays under Saved games until you delete it\./)).toBeInTheDocument()
+    expect(await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)).toBeInTheDocument()
     expect(requests).toContain(`POST ${GAMES}/1/save {"title":"Morning game"}`)
     expect(saved).toBe(true)
     // A saved game is kept on Starting position.
@@ -469,7 +479,7 @@ describe('GuidedGame', () => {
     expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
   })
 
-  it('lists a game under Saved games as soon as it is saved', async () => {
+  it('counts a game on the link to Practice Games as soon as it is saved', async () => {
     let isSaved = false
     stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json(game(), 201)
@@ -480,19 +490,17 @@ describe('GuidedGame', () => {
       }
       if (method === 'GET' && url === GAMES) {
         const list = isSaved ? [{ ...saved(), id: 1, title: 'Morning game' }] : []
-        return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: list })
+        return json({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: list })
       }
       return undefined
     })
     renderGame()
     await ready()
-    expect(await screen.findByText('No saved games yet.')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Saved games are kept in Games, under Practice Games' })).toBeInTheDocument()
     play('e2', 'white pawn', 'e4')
     fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
-    const list = screen.getByRole('region', { name: 'Saved games' })
-    expect(await within(list).findByText('Morning game')).toBeInTheDocument()
-    expect(within(list).queryByText('No saved games yet.')).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open your saved games in Games, under Practice Games (1)' })).toBeInTheDocument()
   })
 
   it('stops a game and states the result', async () => {
@@ -544,6 +552,27 @@ describe('GuidedGame', () => {
     expect(screen.queryByText('Your games could not be loaded.')).not.toBeInTheDocument()
   })
 
+  it('lists the saved games on their own page, each opening on the board', async () => {
+    stub(() => undefined, [saved()])
+    renderWithRouter(<PracticeGamesPanel onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
+    expect(screen.getByText('White against Stockfish 1700; 6 moves, in progress; 1 inaccuracy, 0 mistakes, 0 blunders; 1 retry'))
+      .toBeInTheDocument()
+  })
+
+  it('says how to save a game while there is none, and hands a lost session to the shell', async () => {
+    stub(() => undefined)
+    const first = renderWithRouter(<PracticeGamesPanel onSessionFailure={vi.fn()} />)
+    expect(await screen.findByText(/^No saved games yet\./)).toBeInTheDocument()
+    first.unmount()
+
+    stub((method, url) => url === GAMES ? json({ error: 'not_connected' }, 401) : undefined)
+    const onSessionFailure = vi.fn()
+    renderWithRouter(<PracticeGamesPanel onSessionFailure={onSessionFailure} />)
+    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
   it('deletes a saved game once, however often Delete this game is pressed', async () => {
     let deletes = 0
     const requests = stub((method, url) => {
@@ -551,8 +580,8 @@ describe('GuidedGame', () => {
       deletes += 1
       return new Response(null, { status: 204 })
     }, [saved()])
-    renderGame()
-    await ready()
+    renderWithRouter(<PracticeGamesPanel onSessionFailure={vi.fn()} />)
+    await screen.findByRole('link', { name: 'Italian try' })
 
     const savedGames = screen.getByRole('region', { name: 'Saved games' })
     fireEvent.click(within(savedGames).getByRole('button', { name: 'Delete' }))
@@ -569,7 +598,7 @@ describe('GuidedGame', () => {
   it('asks for a connection and hands a lost session to the shell', async () => {
     stub(() => undefined)
     renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Guided Game')
+    expect(await screen.findByRole('status')).toHaveTextContent('Sign in with Lichess to use Practice positions')
     expect(screen.getByRole('status')).toHaveTextContent('Nothing is played online')
 
     vi.unstubAllGlobals()
@@ -597,7 +626,7 @@ function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown 
       return json(explorer(decodeURIComponent(url.slice(url.indexOf('fen=') + 4).split('&')[0]).replace(/\+/g, ' ')))
     }
     if (method === 'GET' && url === GAMES) {
-      return json({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: savedGames })
+      return json({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: savedGames })
     }
     throw new Error(`Unexpected request: ${method} ${url}`)
   })))

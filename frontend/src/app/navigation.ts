@@ -1,8 +1,8 @@
 // The header's destinations and their sub-menus. Moved from App.tsx.
-import { GAME_LISTS, GAMES_HOME, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
+import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
-import { GUIDED, OPENINGS_PUZZLES, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
+import { GUIDED, OPENINGS_PUZZLES, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
 type EmptyState = { eyebrow: string; title: string; description: string }
@@ -31,7 +31,7 @@ export const navigation: Destination[] = [
     emptyState: {
       eyebrow: 'Guided chess study',
       title: 'Training could not be loaded',
-      description: 'Guided Game, Guided Reasoning, Openings Puzzles, and Tactic patterns will appear here.',
+      description: 'Practice positions, Play a game, Guided Reasoning, Openings Puzzles, and Tactic patterns will appear here.',
     },
   },
   {
@@ -82,7 +82,8 @@ export const navigation: Destination[] = [
 /** Each Training screen's page title: the dashboard or the mode's own name. */
 export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   home: 'Training Dashboard',
-  game: 'Guided Game',
+  game: 'Practice positions',
+  play: 'Play a game',
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
   families: 'Tactic patterns',
@@ -94,7 +95,8 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
  */
 export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
   { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
-  { label: 'Guided Game', href: GUIDED_GAME, kinds: ['game'] },
+  { label: 'Practice positions', href: GUIDED_GAME, kinds: ['game'] },
+  { label: 'Play a game', href: PLAY_A_GAME, kinds: ['play'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
   { label: 'Tactic patterns', href: TACTIC_PATTERNS, kinds: ['families'] },
@@ -103,10 +105,11 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
 /** Each Openings page's title; explorer positions are titled "Explorer". */
 export const OPENINGS_TITLES = { home: 'Openings Dashboard', mine: 'My Openings', studies: 'Studies' } as const
 
-/** The Games sub-menu: the Games Dashboard, each games list, then Saved Playthroughs. */
+/** The Games sub-menu: the Games Dashboard, each games list, then Practice Games and Saved Playthroughs. */
 export const GAMES_SECTIONS: { label: string; href: string }[] = [
   { label: 'Games Dashboard', href: GAMES_HOME },
   ...GAME_LISTS.map((list) => ({ label: list.title, href: list.href })),
+  { label: 'Practice Games', href: PRACTICE_GAMES },
   { label: 'Saved Playthroughs', href: SAVED_PLAYTHROUGHS },
 ]
 

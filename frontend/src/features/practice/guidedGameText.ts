@@ -9,6 +9,7 @@ import {
   type Side,
 } from './guidedGameApi'
 import type { CatalogGame } from '../games/gameCatalog'
+import { stockfishName } from './botRatings'
 import { movesText } from '../../shared/chess/moveCount'
 
 /** How each review label reads: on its own, and in a sentence about a move. */
@@ -122,7 +123,7 @@ export function ordinal(rank: number) {
 
 /** "Stockfish 1500", "the most played replies", "the 2nd most played replies", "replies ranked 1st to 3rd". */
 export function opponentName(opponent: Opponent, rating: number) {
-  if (opponent.kind === 'stockfish') return `Stockfish ${rating}`
+  if (opponent.kind === 'stockfish') return stockfishName(rating)
   if (opponent.from !== opponent.to) return `replies ranked ${ordinal(opponent.from)} to ${ordinal(opponent.to)} most played`
   return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
 }
@@ -138,7 +139,7 @@ export function replyNote(move: GameMove, game: GuidedGame) {
     const listed = move.reply.listed === 1 ? '1 reply' : `${move.reply.listed} replies`
     return `${rank} of ${listed} · ${games}`
   }
-  return game.opponent.kind === 'common_replies' ? `Stockfish: no games at ${COMMON_REPLY_RANGE}` : ''
+  return game.opponent.kind === 'common_replies' ? 'Stockfish' : ''
 }
 
 /**

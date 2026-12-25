@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import tools.jackson.core.type.TypeReference;
@@ -138,7 +139,9 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
         requireAccountId(accountId);
         Long latest = namedJdbc.queryForObject("""
                 SELECT MAX(last_move_at_ms)
-                FROM game_review_game
+                FROM (SELECT account_id, source, last_move_at_ms FROM game_review_game
+                      UNION ALL
+                      SELECT account_id, source, last_move_at_ms FROM game_review_deleted_game)
                 WHERE account_id = :accountId AND source = :source
                 """, new MapSqlParameterSource("accountId", accountId)
                         .addValue("source", source.value()), Long.class);
@@ -148,8 +151,10 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
     @Override
     @Transactional
     public GameCatalogWriteResult save(
-            String accountId, List<CatalogGame> games, Instant retrievedAt) {
+            String accountId, List<CatalogGame> retrieved, Instant retrievedAt) {
         requireAccountId(accountId);
+        Set<GameRef> deleted = deleted(accountId);
+        List<CatalogGame> games = retrieved.stream().filter(game -> !deleted.contains(game.ref())).toList();
         if (games.isEmpty()) {
             return new GameCatalogWriteResult(0, 0, 0);
         }
@@ -185,6 +190,14 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
             existing.put(game.ref(), game);
         }
         return new GameCatalogWriteResult(created, updated, unchanged);
+    }
+
+    /** The games the owner deleted, which a retrieval must not bring back. */
+    private Set<GameRef> deleted(String accountId) {
+        return Set.copyOf(namedJdbc.query("""
+                SELECT source, game_id FROM game_review_deleted_game WHERE account_id = :accountId
+                """, new MapSqlParameterSource("accountId", accountId), (row, number) -> new GameRef(
+                        GameRef.Source.fromValue(row.getString("source")).orElseThrow(), row.getString("game_id"))));
     }
 
     @Override

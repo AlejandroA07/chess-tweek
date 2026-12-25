@@ -10,8 +10,10 @@ import org.springframework.stereotype.Component;
 import com.chesstweek.games.api.AnalysisCompletionListener;
 import com.chesstweek.games.api.CatalogGame;
 import com.chesstweek.games.api.GameAnalysis;
+import com.chesstweek.games.api.GameDeletion;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
+import com.chesstweek.puzzles.api.OwnPuzzleRemoval;
 import com.chesstweek.puzzles.api.OwnPuzzles;
 
 /**
@@ -24,10 +26,14 @@ public class OwnPuzzleCreation implements AnalysisCompletionListener {
 
     private final GameReviews reviews;
     private final OwnPuzzles ownPuzzles;
+    private final OwnPuzzleRemoval removal;
+    private final GameDeletion deletion;
 
-    OwnPuzzleCreation(GameReviews reviews, OwnPuzzles ownPuzzles) {
+    OwnPuzzleCreation(GameReviews reviews, OwnPuzzles ownPuzzles, OwnPuzzleRemoval removal, GameDeletion deletion) {
         this.reviews = reviews;
         this.ownPuzzles = ownPuzzles;
+        this.removal = removal;
+        this.deletion = deletion;
     }
 
     @Override
@@ -44,6 +50,10 @@ public class OwnPuzzleCreation implements AnalysisCompletionListener {
         List<OwnPuzzles.NewOwnPuzzle> puzzles = puzzles(review);
         if (!puzzles.isEmpty()) {
             ownPuzzles.create(accountId, puzzles);
+            // The game may have been deleted since its review was read; its puzzles must not outlive it.
+            if (deletion.isDeleted(accountId, game)) {
+                removal.removeGame(accountId, game);
+            }
         }
     }
 

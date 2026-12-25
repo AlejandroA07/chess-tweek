@@ -146,6 +146,21 @@ export interface CoverageBody {
     target: number;
 }
 
+export interface DeletedGameResponse {
+    deletedAt: string;
+    id: string;
+    opponentName: string;
+    ownerColor: PlayerColor;
+    playedAt: string;
+    result: GameOutcome;
+    source: GameSite;
+}
+
+export interface DeletedGamesResponse {
+    games: DeletedGameResponse[];
+    total: number;
+}
+
 export interface DetailBody {
     moves: RepertoireMoveBody[];
     repertoire: RepertoireSummaryBody;

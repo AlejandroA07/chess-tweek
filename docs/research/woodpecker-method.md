@@ -2,13 +2,24 @@
 
 Researched on 2026-12-25 for issue #236: a Woodpecker training mode done as the book describes it, with quality material.
 
-This is research, not a feature decision. The owner chooses the material and structure afterwards, and those choices go in a new Woodpecker spec under `docs/specs/`. Nothing here is legal advice.
+This is research, not a feature decision. The owner's choices are in `docs/specs/woodpecker-method.md`. Nothing here is legal advice.
 
 ## Sources and how far each was read
 
 - **The book's own text.** The publisher's excerpt of *The Woodpecker Method* (Axel Smith and Hans Tikkanen, Quality Chess, 2018), [New in Chess PDF](https://www.newinchess.com/media/wysiwyg/product_pdf/7838.pdf). It holds the contents, "Woodpecker History" by Tikkanen, the General Introduction's sections on the exercises and on speed, and sample exercises and solutions. It does **not** hold the Quick Start Guide (page 5) or the Instructions (page 26), where the book gives its exact time limits per cycle.
 - **Second-hand descriptions.** Albert Silver for ChessBase, [The Woodpecker Method: how to get the best of both worlds](https://en.chessbase.com/post/the-woodpecker-method-how-to-get-the-best-of-both-worlds) (2022), and Chessable's [The Woodpecker Method Explained](https://www.chess.com/blog/Chessable/the-woodpecker-method-explained-turbocharge-your-tactical-and-strategic-vision) (updated 2025), which sells the course.
 - **Not readable here.** The Quality Chess blog posts on the method (the site refused the connection), and the book's Instructions section. Claims seen only in search summaries are marked as such below.
+
+## Why it is not random puzzles
+
+The method has two parts, and both matter.
+
+- **The repetition.** The book aims at making simple tactics automatic, as riding a bike is. The first cycle is solved by calculating, so it is slow. Later cycles are faster as the patterns are recognised, and the last one, the whole set in a day, also trains stamina. Michael de la Maza's "Seven Circles" (*Rapid Chess Improvement*, 2002) had the same idea, and Tikkanen credits it ("Woodpecker History").
+- **The set.** The book's set is chosen and ordered by hand: positions from real games, mostly simple ones, mixed motifs with no hint of what to look for (or whether there is anything), some red herrings where the obvious move fails, positions that win without a tactic or have several winning moves, and solutions checked by engine and by people.
+
+A set from the Lichess library can copy most of the second part: real games, graded difficulty, mixed themes, quality gates, no theme shown, a fixed order. It cannot copy the red herrings or the positions without a tactic: every Lichess puzzle has a winning solution, and it starts with the opponent's move, which hints that something is on.
+
+The evidence for the method is the authors' own account: three GM norms for Tikkanen within seven weeks in 2010. This research found no controlled study of the method itself.
 
 ## What the book says
 
@@ -81,8 +92,4 @@ Second-hand, not checked against the book: Chessable describes the first cycle a
 
 ## Questions for the owner
 
-1. **Speed.** Earlier research recorded that the owner wants untimed reasoning practice (`docs/research/grandmaster-questions.md`). Woodpecker is timed by cycle, not by puzzle. Is a cycle clock with a halving target wanted here?
-2. **Material.** Does the owner own the book, and in which format? If not, or if it cannot be exported, is the Lichess fallback set the plan?
-3. **Set size.** The owner's 200, or closer to the book's 1000? 400 to 500 is a middle ground.
-4. **Finish rule and number of cycles.** One day, seven cycles, or either?
-5. **Training Lists.** Should Woodpecker attempts count there too?
+Asked on 2026-12-25. The owner's answers, and what is still open, are in `docs/specs/woodpecker-method.md`.

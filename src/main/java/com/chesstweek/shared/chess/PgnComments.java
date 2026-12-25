@@ -1,9 +1,9 @@
-package com.chesstweek.openings.application;
+package com.chesstweek.shared.chess;
 
 import java.util.regex.Pattern;
 
 /**
- * Cleans comments from PGN text written by people: Lichess studies and imported repertoires. The
+ * Cleans comments from PGN text written by people: Lichess studies and imported games. The
  * text is untrusted, so drawing commands and control characters go, line breaks stay, and the
  * length is bounded.
  */

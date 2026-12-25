@@ -1,4 +1,4 @@
-package com.chesstweek.openings.application;
+package com.chesstweek.shared.chess;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -8,11 +8,9 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.chesstweek.shared.chess.ExplorerPosition;
-
 /**
  * Splits untrusted PGN text into games and reads where each one starts. Shared by the Lichess
- * study reader and the repertoire import, which then walk each game's movetext with
+ * study reader, the repertoires and the Imported page, which then walk each game's movetext with
  * {@link PgnTokens}.
  */
 public final class PgnGames {

@@ -1,4 +1,4 @@
-package com.chesstweek.openings.application;
+package com.chesstweek.shared.chess;
 
 import java.util.Optional;
 import java.util.regex.Matcher;

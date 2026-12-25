@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.chesstweek.openings.application.PgnGames;
+import com.chesstweek.shared.chess.PgnGames;
 import com.chesstweek.openings.application.RepertoireStore.StoredMove;
 import com.chesstweek.openings.application.RepertoireStore.StoredRepertoire;
 import com.chesstweek.shared.chess.ExplorerLine;

@@ -180,10 +180,10 @@ async function json<T>(response: Response): Promise<T> {
   return await response.json() as T
 }
 
-/** A same-origin JSON {@code POST}; shared with the Own Puzzles client. */
-export async function send(url: string, body?: unknown) {
+/** A same-origin JSON write, `POST` by default; shared with the Own Puzzles client. */
+export async function send(url: string, body?: unknown, method: 'POST' | 'DELETE' = 'POST') {
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     headers: {
       Accept: 'application/json',

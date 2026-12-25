@@ -11,6 +11,7 @@ import {
   type GameReview,
   type LeftTheory,
   type LeftTheoryFailure,
+  type RepertoireDeparture,
   type Severity,
 } from './reviewData'
 import { verdictFor, type Verdict } from './theoryVerdict'
@@ -34,18 +35,21 @@ const SEVERITY_TEXT: Record<Exclude<Severity, 'none'>, string> = {
 
 /**
  * The opening context of a reviewed game: the name from the bundled opening table at the shown
- * position, which needs no network, and, only when the owner asks, the first move by either side
- * that left Lichess Masters theory, with Stockfish's stored verdicts and marks on the board.
+ * position and the comparison with the owner's repertoires, which need no network, and, only when the
+ * owner asks, the first move by either side that left theory in the Lichess explorer, with Stockfish's stored verdicts and marks on the board.
  */
 export function GameReviewOpening({
   review,
   index,
+  repertoire,
   onShowOnBoard,
   onLeftTheory,
   onSessionFailure,
 }: {
   review: GameReview
   index: number
+  /** Where the game left the owner's repertoires; null when in none, undefined while unknown. */
+  repertoire: RepertoireDeparture | null | undefined
   onShowOnBoard: (mark: BoardMark) => void
   onLeftTheory: (ply: number | null) => void
   onSessionFailure: (failure: 'not_connected') => void
@@ -99,10 +103,14 @@ export function GameReviewOpening({
         </>
       )}
 
+      {repertoire !== undefined && (
+        <p>{repertoireText(repertoire, game.ownerColor, label)}</p>
+      )}
+
       {search.kind === 'found' ? (
         search.result.status === 'in_theory' ? (
           <div className={styles.result} role="status">
-            <p>{inTheoryText(search.result.checkedPlies)}</p>
+            <p>{inTheoryText(search.result)}</p>
             {search.result.stale && <StaleNote />}
           </div>
         ) : (
@@ -124,13 +132,14 @@ export function GameReviewOpening({
             disabled={search.kind === 'checking'}
             aria-busy={search.kind === 'checking'}
           >
-            {search.kind === 'checking' ? 'Checking Masters games…' : search.kind === 'failed' ? 'Try again' : 'Find where theory ended'}
+            {search.kind === 'checking' ? 'Checking the explorer…' : search.kind === 'failed' ? 'Try again' : 'Find where theory ended'}
           </button>
           {search.kind === 'failed' ? (
             <p className={styles.warning} role="alert">{failureText(search.failure)}</p>
           ) : (
             <p className={styles.muted}>
-              Asks the Lichess Masters database about the first 15 moves of both sides. Answers are saved, so asking again is quick.
+              Asks the Lichess explorer about the first 15 moves of both sides: games at your rating when
+              Lichess is connected, Masters games otherwise. Answers are saved, so asking again is quick.
             </p>
           )}
         </div>
@@ -155,6 +164,7 @@ function LeftTheoryResult({
   studyLink: string
 }) {
   const { move } = result
+  const lichess = result.database === 'lichess'
   const moveText = label(move.ply)
   const verdict = verdictFor(review, move.ply)
   const replyPly = move.byOwner || move.ply >= review.plies.length ? null : move.ply + 1
@@ -165,7 +175,7 @@ function LeftTheoryResult({
     index: move.ply - 1,
     highlight: move.uci,
     arrow: main.uci,
-    caption: `${before} Arrow: ${main.san}, a main Masters move.`,
+    caption: `${before} Arrow: ${main.san}, ${lichess ? 'a main move at your rating' : 'a main Masters move'}.`,
   })
   const showStockfish = (best: { san: string; uci: string }) => onShowOnBoard({
     index: move.ply - 1,
@@ -204,9 +214,9 @@ function LeftTheoryResult({
     <div className={styles.result} role="status">
       <p>
         <strong>
-          {move.byOwner ? 'You' : 'Your opponent'} left Masters theory with <span className={styles.notation}>{moveText}</span>.
+          {move.byOwner ? 'You' : 'Your opponent'} left {lichess ? 'known' : 'Masters'} theory with <span className={styles.notation}>{moveText}</span>.
         </strong>
-        {' '}{playedText(move.playedGames)}
+        {' '}{lichess ? playedAtRatingText(move, result.ratingGroup) : playedText(move.playedGames)}
       </p>
       <p>{verdictText(verdict)}</p>
       {replyPly !== null && (
@@ -216,7 +226,7 @@ function LeftTheoryResult({
 
       {move.mainMoves.length > 0 && (
         <>
-          <p className={styles.listTitle}>Main Masters moves instead of {moveText}</p>
+          <p className={styles.listTitle}>Main {lichess ? 'moves at your rating' : 'Masters moves'} instead of {moveText}</p>
           <ul className={styles.mainMoves}>
             {move.mainMoves.map((main) => (
               <li key={main.uci}>
@@ -282,6 +292,27 @@ function playedText(playedGames: number | null) {
   return 'Only 1 Masters game has this move there.'
 }
 
+function playedAtRatingText(move: LeftResult['move'], ratingGroup: number | null) {
+  const games = `Lichess games rated ${ratingGroup ?? 0} and up near your rating`
+  if (move.playedGames === null) return `It is not among the 12 most played moves there in ${games}.`
+  return `${move.playedGames.toLocaleString('en-US')} of ${move.positionGames.toLocaleString('en-US')} ${games} have this move there.`
+}
+
+function repertoireText(
+  departure: RepertoireDeparture | null,
+  ownerColor: 'white' | 'black',
+  label: (ply: number) => string,
+) {
+  if (departure === null) return `Your repertoires: none for ${ownerColor === 'white' ? 'White' : 'Black'} covers this game.`
+  if (departure.lineEnded) {
+    return `Your repertoire ${departure.name}: followed to ${label(departure.ply)}, where its line ends.`
+  }
+  const prepared = departure.prepared.join(', ')
+  return departure.byOwner
+    ? `Your repertoire ${departure.name}: you left it with ${label(departure.ply)}. You prepared ${prepared}.`
+    : `Your repertoire ${departure.name}: your opponent left it with ${label(departure.ply)}. You prepared for ${prepared}.`
+}
+
 function verdictText(verdict: Verdict | null) {
   if (verdict === null) return "Analyze this game to see Stockfish's verdict on this move."
   if (verdict.kind === 'swing') {
@@ -293,7 +324,7 @@ function verdictText(verdict: Verdict | null) {
 }
 
 function replyText(verdict: Verdict | null, reply: string) {
-  if (verdict === null) return `Analyze My Moves to see Stockfish's verdict on your reply ${reply}.`
+  if (verdict === null) return `Analyze this game to see Stockfish's verdict on your reply ${reply}.`
   if (verdict.kind === 'swing') {
     return `Your reply ${reply}: your expected score went from ${verdict.ownerBefore}% to ${verdict.ownerAfter}%.`
   }
@@ -302,8 +333,11 @@ function replyText(verdict: Verdict | null, reply: string) {
   return `Your reply ${reply}: ${SEVERITY_TEXT[verdict.label]}. Stockfish's best move was ${verdict.bestSan}.`
 }
 
-function inTheoryText(checkedPlies: number) {
+function inTheoryText({ checkedPlies, database }: LeftTheory) {
   if (checkedPlies === 0) return 'There were no moves to check.'
+  if (database === 'lichess') {
+    return `${checkedPlies === 30 ? 'The first 15 moves of both sides' : 'Every move of this game'} followed known theory: each is played in at least 1% of the Lichess games at your rating that reach its position.`
+  }
   if (checkedPlies === 30) return 'The first 15 moves of both sides followed Masters theory: each was played in at least 2 Masters games.'
   return 'Every move of this game followed Masters theory: each was played in at least 2 Masters games.'
 }
@@ -313,7 +347,7 @@ function failureText(failure: Exclude<LeftTheoryFailure, { kind: 'not_connected'
     case 'rate_limited':
       return `Lichess is limiting explorer requests. Try again in ${failure.retryAfterSeconds} seconds. The opening name does not need Lichess.`
     case 'lichess_unavailable':
-      return 'Lichess Masters could not be reached. The opening name does not need Lichess.'
+      return 'The Lichess explorer could not be reached. The opening name does not need Lichess.'
     case 'session_unavailable':
       return 'Lichess could not confirm your session. Try again shortly.'
     case 'unavailable':

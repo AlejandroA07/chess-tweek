@@ -3,6 +3,7 @@
 import styles from './GamesLibrary.module.css'
 import { openingLabel, sourceLabel, type AnalysisVersionSummary, type CatalogGame } from './gameCatalog'
 import { type AnalysisJob } from './analysis'
+import { DeleteGame } from './DeleteGame'
 import { FavoriteStar } from './FavoriteStar'
 import { gameKey } from './gameRef'
 import { originState, type GameListOrigin } from './gameListOrigin'
@@ -17,6 +18,8 @@ export function GameCard({
   favorite,
   starring,
   onFavorite,
+  onDeleted,
+  onSessionFailure,
 }: {
   game: CatalogGame
   /** The list and filters the card is shown in, which the game's view leads back to. */
@@ -28,6 +31,8 @@ export function GameCard({
   /** Whether a star change is being saved; every star waits until then. */
   starring: boolean
   onFavorite: () => void
+  onDeleted: () => void
+  onSessionFailure: (failure: 'not_connected') => void
 }) {
   const result = titleCase(game.result)
   const opponentName = game.opponent.title
@@ -51,6 +56,7 @@ export function GameCard({
         </span>
       </div>
       <h3>{opening}</h3>
+      {game.analysis.puzzlesSolved && <p className={styles.solved}>Puzzles solved</p>}
       <p className={styles.opponent}>vs {opponentName}</p>
       <p className={styles.rating}>
         {formatOpponent(game)} · You {formatRating(game.ownerRating)}
@@ -78,7 +84,7 @@ export function GameCard({
           <dd>{opponentType(game)}</dd>
         </div>
       </dl>
-      {/* Covers the card, so a click anywhere but the star opens the game. */}
+      {/* Covers the card, so a click anywhere but the star and Delete opens the game. */}
       <Link className={styles.openGame} to={`/games/${gameKey(game)}`} state={originState(origin)}>
         <span className={styles.visuallyHidden}>Open game against {game.opponent.name}</span>
       </Link>
@@ -100,6 +106,9 @@ export function GameCard({
           Catalog only — analysis unavailable
         </p>
       )}
+      <div className={styles.cardActions}>
+        <DeleteGame game={game} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
+      </div>
     </article>
   )
 }

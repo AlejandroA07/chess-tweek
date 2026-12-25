@@ -20,6 +20,10 @@ _Avoid_: Course puzzle, copied puzzle
 A game-derived Puzzle created from the owner's play that retains its relationship to the source game and remains separate from normal Puzzle Library practice.
 _Avoid_: My Puzzle, report puzzle
 
+**Test mode**:
+A run through one game's Own Puzzles in move order, in which the game plays itself between them. Solving all of them without Show solution gives the game the Puzzles solved tag.
+_Avoid_: Exam, Practice Session
+
 **Theme**:
 A canonical Lichess classification describing a puzzle's motif, phase, goal, or solution characteristic. One puzzle may have several themes.
 _Avoid_: Category, pattern name

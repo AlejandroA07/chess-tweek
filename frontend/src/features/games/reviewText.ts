@@ -52,6 +52,11 @@ export function afterScore(finding: JudgedMove, mover: 'white' | 'black') {
   return formatLineScore(line, mover === 'white' ? 'black' : 'white')
 }
 
+/** The flag of a labelled move made with little time left (docs/specs/game-test-mode.md, decision 11). */
+export function timePressureText(secondsLeft: number) {
+  return `Time pressure: ${secondsLeft} ${secondsLeft === 1 ? 'second' : 'seconds'} left when this move began.`
+}
+
 export function titleCase(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }

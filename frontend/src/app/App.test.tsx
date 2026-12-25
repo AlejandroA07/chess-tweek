@@ -180,7 +180,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' })).toBeInTheDocument()
     expect((await screen.findAllByRole('link', { name: /^Open / })).map((link) => link.getAttribute('aria-label')))
       .toEqual([
-        'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Analyzed Games',
+        'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Reviewed Games',
         'Open Favorite Games', 'Open Saved Playthroughs',
       ])
   })
@@ -678,7 +678,7 @@ describe('App', () => {
 
     window.history.replaceState(null, '', '/#/games/analyzed')
     render(<App />)
-    expect(await screen.findByText('1 analyzed game')).toBeInTheDocument()
+    expect(await screen.findByText('1 reviewed game')).toBeInTheDocument()
     expect(catalogUrls).toContain('/api/games?offset=0&limit=50&analysis=analyzed')
     expect(screen.queryByRole('button', { name: 'Analyzed only' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
@@ -755,7 +755,7 @@ describe('App', () => {
     expect(await screen.findByText('120 stored games')).toBeInTheDocument()
     expect(await screen.findByText('80 Lichess games')).toBeInTheDocument()
     expect(await screen.findByText('40 Chess.com games')).toBeInTheDocument()
-    expect(await screen.findByText('1 analyzed game')).toBeInTheDocument()
+    expect(await screen.findByText('1 reviewed game')).toBeInTheDocument()
     expect(await screen.findByText('3 favorite games')).toBeInTheDocument()
     expect(await screen.findByText('No saved playthroughs yet')).toBeInTheDocument()
     // Six cards sit three across.
@@ -767,7 +767,7 @@ describe('App', () => {
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'Games' }).closest('li')!)
     const sections = screen.getByRole('list', { name: 'Games' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Analyzed Games',
+      'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Reviewed Games',
       'Favorite Games', 'Saved Playthroughs',
     ])
     expect(within(sections).getByRole('link', { name: 'Games Dashboard' })).toHaveAttribute('aria-current', 'page')

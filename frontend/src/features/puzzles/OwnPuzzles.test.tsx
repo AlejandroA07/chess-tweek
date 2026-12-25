@@ -94,6 +94,27 @@ describe('Own Puzzles', () => {
     expect(screen.getByRole('link', { name: 'Open Games' })).toHaveAttribute('href', '#/games')
   })
 
+  it('deletes every Own Puzzle only after a confirmation', async () => {
+    let status = 503
+    const calls = stubFetch((call) => call.method === 'DELETE' ? { status, body: status === 204 ? undefined : {} } : {})
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete all Own Puzzles' }))
+    expect(screen.getByRole('button', { name: 'Keep puzzles' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep puzzles' }))
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all Own Puzzles' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The puzzles could not be deleted.')
+    status = 204
+    const reads = calls.filter((call) => call.method === 'GET').length
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all Own Puzzles' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all' }))
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET').length).toBeGreaterThan(reads))
+    expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url))
+      .toEqual(['/api/training/own-puzzles', '/api/training/own-puzzles'])
+  })
+
   it('lists New puzzles by site with their source links, solving choices, and pages', async () => {
     const calls = stubFetch((call) => call.url.startsWith('/api/training/own-puzzles/new?')
       ? { body: { total: 25, puzzles: [puzzle(), puzzle({ id: 42, label: 'inaccuracy', openingName: null, tactics: [] })] } }

@@ -344,7 +344,25 @@
   outline-offset: 2px;
 }
 
-/* The star stays above the card's link, so it keeps its own click. */
+.cardActions {
+  margin-top: var(--space-3);
+}
+
+/* The tag of a game whose puzzles were all solved in one Test mode run. */
+.solved {
+  width: fit-content;
+  margin-top: var(--space-2) !important;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-control);
+  color: var(--color-success);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
+/* The star and Delete stay above the card's link, so they keep their own clicks. */
+.cardActions,
 .cardMeta button {
   position: relative;
   z-index: 1;

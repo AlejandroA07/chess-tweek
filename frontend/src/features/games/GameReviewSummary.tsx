@@ -9,16 +9,17 @@ import { gameList } from './gameLists'
 import { routePath } from '../../shared/ui/routePath'
 import { formatDate, PHASE_TEXT, SIDE_TEXT, titleCase } from './reviewText'
 
-/** Back to the list the game was opened from, with its filters, or else to the Games Dashboard. */
-export function BackLink() {
+/** The list the game was opened from, with its filters, or else the Games Dashboard. */
+export function useBackTarget() {
   const origin = readOrigin(useLocation().state)
-  if (origin === null) return <Link className={styles.backLink} to="/games">Back to Games</Link>
+  if (origin === null) return { to: '/games', state: null, title: 'Games' }
   const list = gameList(origin.list)
-  return (
-    <Link className={styles.backLink} to={routePath(list.href)} state={originState(origin)}>
-      Back to {list.title}
-    </Link>
-  )
+  return { to: routePath(list.href), state: originState(origin), title: list.title }
+}
+
+export function BackLink() {
+  const { to, state, title } = useBackTarget()
+  return <Link className={styles.backLink} to={to} state={state}>Back to {title}</Link>
 }
 
 export function ReviewHeader({ review }: { review: Review }) {
@@ -28,6 +29,7 @@ export function ReviewHeader({ review }: { review: Review }) {
     <header className={styles.header}>
       <BackLink />
       <p className={styles.result} data-result={game.result}>{titleCase(game.result)}</p>
+      {game.analysis.puzzlesSolved && <p className={styles.solved}>Puzzles solved</p>}
       <h2 className={styles.title}>
         <span>You ({titleCase(game.ownerColor)}{game.ownerRating === null ? '' : `, ${game.ownerRating}`})</span>
         <span className={styles.versus}>vs</span>
@@ -43,60 +45,70 @@ export function ReviewHeader({ review }: { review: Review }) {
   )
 }
 
-export function SideTabs({
+/** Which side's findings and statistics are shown. */
+export function SideTabs({ review, onSelect }: { review: Review; onSelect: (side: ReviewSide) => void }) {
+  const sides: ReviewSide[] = ['my_moves', 'opponent_moves']
+  return (
+    <div className={styles.tabs} role="tablist" aria-label="Analyzed side">
+      {sides.map((side) => (
+        <button
+          key={side}
+          type="button"
+          role="tab"
+          aria-selected={review.selected?.side === side}
+          disabled={!analyzed(review, side)}
+          onClick={() => onSelect(side)}
+        >
+          {SIDE_TEXT[side]}
+          {!analyzed(review, side) && <span className={styles.tabNote}> · Not analyzed</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Analyze and Test mode. A game with one side analyzed earlier is offered the other one. */
+export function GameActions({
   review,
   locked,
-  onSelect,
+  puzzles,
   onAnalyze,
+  onTest,
 }: {
   review: Review
   locked: boolean
-  onSelect: (side: ReviewSide) => void
+  /** How many puzzles Test mode has; null before the analysis or while they are unknown. */
+  puzzles: number | null
   onAnalyze: (perspective: AnalysisPerspective) => void
+  onTest: () => void
 }) {
-  const sides: ReviewSide[] = ['my_moves', 'opponent_moves']
-  const analyzed = (side: ReviewSide) => (side === 'my_moves' ? review.myMoves : review.opponentMoves) !== null
-  const missing = sides.filter((side) => !analyzed(side))
+  const mine = analyzed(review, 'my_moves')
+  const theirs = analyzed(review, 'opponent_moves')
+  const perspective: AnalysisPerspective | null = mine && theirs ? null
+    : mine ? 'opponent_moves' : theirs ? 'my_moves' : 'both'
   return (
-    <div className={styles.sideControls}>
-      <div className={styles.tabs} role="tablist" aria-label="Analyzed side">
-        {sides.map((side) => (
-          <button
-            key={side}
-            type="button"
-            role="tab"
-            aria-selected={review.selected?.side === side}
-            disabled={!analyzed(side)}
-            onClick={() => onSelect(side)}
-          >
-            {SIDE_TEXT[side]}
-            {!analyzed(side) && <span className={styles.tabNote}> · Not analyzed</span>}
-          </button>
-        ))}
-      </div>
-      {review.game.analysis.eligible && missing.length > 0 && (
-        <div className={styles.analyzeActions}>
-          {missing.map((side) => (
-            <button
-              key={side}
-              type="button"
-              className={side === 'my_moves' ? styles.primaryButton : styles.secondaryButton}
-              disabled={locked}
-              onClick={() => onAnalyze(side)}
-            >
-              Analyze {SIDE_TEXT[side]}
-            </button>
-          ))}
-          {missing.length === 2 && (
-            <button type="button" className={styles.secondaryButton} disabled={locked} onClick={() => onAnalyze('both')}>
-              Analyze Both Sides
-            </button>
-          )}
-          {locked && <p className={styles.note}>Available when the current analysis finishes.</p>}
-        </div>
+    <>
+      {puzzles !== null && puzzles > 0 && (
+        <button type="button" className={styles.primaryButton} disabled={locked} onClick={onTest}>
+          Test mode: {puzzles} {puzzles === 1 ? 'puzzle' : 'puzzles'}
+        </button>
       )}
-    </div>
+      {review.game.analysis.eligible && perspective !== null && (
+        <button
+          type="button"
+          className={mine ? styles.secondaryButton : styles.primaryButton}
+          disabled={locked}
+          onClick={() => onAnalyze(perspective)}
+        >
+          {perspective === 'both' ? 'Analyze' : `Analyze ${SIDE_TEXT[perspective]}`}
+        </button>
+      )}
+    </>
   )
+}
+
+function analyzed(review: Review, side: ReviewSide) {
+  return (side === 'my_moves' ? review.myMoves : review.opponentMoves) !== null
 }
 
 export function SideSummary({ review }: { review: Review }) {

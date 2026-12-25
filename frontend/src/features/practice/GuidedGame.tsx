@@ -284,7 +284,7 @@ function GuidedBoard({
         <>
           <StartGameGrid
             title="Your last 10 analyzed games"
-            empty="No analyzed games yet. Analyze your moves in a game under Games to see it here."
+            empty="No analyzed games yet. Open a game under Games and choose Analyze to see it here."
             games={startGames.recent}
             chosen={game === null ? chosen : null}
             onChoose={choose}

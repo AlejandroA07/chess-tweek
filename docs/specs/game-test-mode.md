@@ -33,4 +33,12 @@ Automatic analysis was removed first (#237). Analysis starts only from the game 
 
 ## Building it
 
-Issue #228 tracks what is left. The first part covers the cards without analyze buttons or selection, and the back link (decision 9).
+All twelve decisions are built (issue #228). The later summary of causes across games (decision 10) is not part of it. The notes below record the values chosen while building, which the owner can change.
+
+- **Analyze (3, 4).** One **Analyze** button analyzes both sides; a game with one side analyzed earlier is offered the other. A game's passes get a third of the engine profile's node budgets, and each analysis stores the budgets it ran with. Other features keep the profile's own budgets.
+- **Puzzles of a game (1, 8).** Opening an analyzed game makes its puzzles when it has none, so they come back as New after "Delete all Own Puzzles". Discarded puzzles stay out of Test mode.
+- **Test mode (5).** Each move of the game stays 0.9 seconds on the board. A puzzle's Solve Time starts when the board reaches it. A run is kept until the next one starts. Show solution finishes the puzzle but not the test. The tag stays when puzzles are deleted and goes with the game. A game without errors has no Test mode and no tag.
+- **Delete (6).** A game cannot be deleted while it is being analyzed. Restoring brings back the game only, not its analysis, notes, puzzles, star or tag.
+- **Questions and causes (7, 10).** They appear at the owner's own labelled moves. A cause saves when tapped and an answer when its field is left; an answer holds up to 2,000 characters.
+- **Time pressure (11).** A labelled move is flagged when its turn began with at most a tenth of the starting time left, counted as at least 10 seconds and at most two minutes. Correspondence games and games without clock times have no flags.
+- **Left theory (12).** The repertoire comparison is local and always shown: the last position of the game that a repertoire of the owner's color has a move for, reached by any move order, in the first 30 moves of both sides. The Lichess comparison still runs on request. With Lichess connected it asks for blitz, rapid and classical games in the explorer's rating group of the owner's rating in that game, and a move has left theory when it was played in fewer than 100 of them or in under 1% of those that reached the position. Otherwise it asks Masters games, where a move with at most one game has left theory. A Chess.com rating is used as it is, although the two sites' ratings differ.

@@ -1,14 +1,20 @@
 import { useCallback, useRef, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './GameReview.module.css'
 import { failureView } from '../../shared/api/queryView'
+import { storeResult } from '../../shared/api/queryClient'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { jobGame, type AnalysisPerspective } from './analysis'
 import { gameKey, type GameRef } from './gameRef'
-import { ReviewRequestError, requestReview, type GameReview as Review, type ReviewFailure, type ReviewSide } from './reviewData'
+import { prepareGamePuzzles } from '../puzzles/ownPuzzleApi'
+import { PuzzleRequestError } from '../puzzles/puzzles'
+import { loadMoveNotes, type MoveNote } from './moveNotes'
+import { GameTest } from './GameTest'
+import { ReviewRequestError, requestRepertoireCheck, requestReview, type GameReview as Review, type ReviewFailure, type ReviewSide } from './reviewData'
 import { useGameAnalysis } from './useGameAnalysis'
-import { BackLink } from './GameReviewSummary'
+import { BackLink, ReviewHeader, useBackTarget } from './GameReviewSummary'
 import { ReviewWorkspace } from './GameReviewWorkspace'
 
 type LoadState =
@@ -27,6 +33,14 @@ function reviewFailure(
     return null
   }
   return failure
+}
+
+/** Reports a session lost while reading something the view can do without. */
+function reportLostSession(error: unknown, report: (failure: 'not_connected') => void) {
+  if ((error instanceof ReviewRequestError && error.failure === 'not_connected') ||
+      (error instanceof PuzzleRequestError && error.code === 'not_connected')) {
+    report('not_connected')
+  }
 }
 
 /**
@@ -62,9 +76,50 @@ export function GameReview({
   const failure = useReadFailure(reviewQuery, reviewFailure, onSessionFailure, ignoreFailure)
   const view = failureView(reviewQuery, failure)
   const state: LoadState = view.kind === 'ready' ? { kind: 'ready', review: view.data } : view
-  const { refetch } = reviewQuery
-  const reload = useCallback(() => void refetch(), [refetch])
+  const queryClient = useQueryClient()
+  // An analysis or a passed Test mode run changes both sides' reviews.
+  const reload = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ['review', source, id] }),
+    [queryClient, source, id],
+  )
   const analysis = useGameAnalysis({ enabled: true, onCompleted: reload, onSessionFailure })
+
+  const [testing, setTesting] = useState(false)
+  const navigate = useNavigate()
+  const back = useBackTarget()
+
+  // The other side's analysis completes the move-by-move view; the page works without it.
+  const loaded = reviewQuery.isPlaceholderData ? null : reviewQuery.data ?? null
+  const otherSide: ReviewSide = loaded?.selected?.side === 'my_moves' ? 'opponent_moves' : 'my_moves'
+  const otherQuery = useQuery({
+    queryKey: ['review', source, id, otherSide],
+    queryFn: ({ signal }) => requestReview({ source, id }, otherSide, signal),
+    enabled: loaded !== null && loaded.selected !== null && loaded.myMoves !== null && loaded.opponentMoves !== null,
+  })
+  useReadFailure(otherQuery, reportLostSession, onSessionFailure, ignoreFailure)
+
+  const notesKey = ['review-notes', source, id]
+  const replayable = loaded !== null && loaded.plies.length > 0
+  const notesQuery = useQuery({
+    queryKey: notesKey,
+    queryFn: ({ signal }) => loadMoveNotes({ source, id }, signal),
+    enabled: replayable,
+  })
+  useReadFailure(notesQuery, reportLostSession, onSessionFailure, ignoreFailure)
+  const repertoireQuery = useQuery({
+    queryKey: ['repertoire-check', source, id],
+    queryFn: ({ signal }) => requestRepertoireCheck({ source, id }, signal),
+    enabled: replayable,
+  })
+  useReadFailure(repertoireQuery, reportLostSession, onSessionFailure, ignoreFailure)
+  // Asking makes the puzzles of a game that was analyzed before it had any.
+  const analysisId = reviewQuery.data?.myMoves?.id ?? null
+  const puzzlesQuery = useQuery({
+    queryKey: ['own-puzzles', 'game', source, id, analysisId],
+    queryFn: () => prepareGamePuzzles({ source, id }),
+    enabled: analysisId !== null,
+  })
+  useReadFailure(puzzlesQuery, reportLostSession, onSessionFailure, ignoreFailure)
 
   // Each review that arrives places the board: at the pending move the first time, and
   // otherwise kept within the game.
@@ -97,9 +152,27 @@ export function GameReview({
   }
 
   const { review } = state
+  if (testing && puzzlesQuery.data !== undefined && puzzlesQuery.data.length > 0) {
+    return (
+      <div className={styles.review}>
+        <ReviewHeader review={review} />
+        <GameTest
+          review={review}
+          puzzles={puzzlesQuery.data}
+          onFinished={reload}
+          onExit={() => setTesting(false)}
+          onSessionFailure={onSessionFailure}
+        />
+      </div>
+    )
+  }
   return (
     <ReviewWorkspace
       review={review}
+      other={otherQuery.data?.selected ?? null}
+      notes={notesQuery.data ?? null}
+      repertoire={repertoireQuery.data}
+      puzzles={puzzlesQuery.data?.length ?? null}
       index={index}
       onIndexChange={(next) => {
         setIndex(next)
@@ -137,6 +210,10 @@ export function GameReview({
         if (perspective !== 'both') setSide(perspective)
         analysis.start(review.game, perspective)
       }}
+      onTest={() => setTesting(true)}
+      onNoteSaved={(note) => void storeResult<MoveNote[]>(queryClient, notesKey, (current) =>
+        [...(current ?? []).filter((item) => item.ply !== note.ply), note].sort((a, b) => a.ply - b.ply))}
+      onDeleted={() => void navigate(back.to, { state: back.state, replace: true })}
     />
   )
 }

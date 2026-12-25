@@ -4,20 +4,27 @@ import { useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject }
 import styles from './GameReview.module.css'
 import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { CoachPanel } from './CoachPanel'
+import { DeleteGame } from './DeleteGame'
+import { CauseSummary, MoveQuestions } from './MoveQuestions'
+import { emptyNote, type MoveNote } from './moveNotes'
 import { coachCard } from './coach'
 import { type AnalysisPerspective } from './analysis'
 import { gameKey } from './gameRef'
-import { type GameReview as Review, type JudgedMove, type ReviewSide, type Severity } from './reviewData'
+import { type GameReview as Review, type JudgedMove, type RepertoireDeparture, type ReviewSide, type SelectedSide, type Severity } from './reviewData'
 import { GameReviewOpening, type BoardMark } from './GameReviewOpening'
-import { formatVariation, moveLabel, SEVERITY_TEXT } from './reviewText'
+import { afterScore, formatVariation, moveLabel, SEVERITY_TEXT, timePressureText } from './reviewText'
 import { lineEvaluation, resolveLine, type LineView } from './reviewLines'
-import { ReviewHeader, SideSummary, SideTabs } from './GameReviewSummary'
+import { GameActions, ReviewHeader, SideSummary, SideTabs } from './GameReviewSummary'
 import { GameEvaluationBar, MoveList } from './GameReviewMoves'
 import { FindingCard, LineMoves } from './GameReviewFinding'
 
 /** The loaded review: the board with its evaluation bar, the move list, the side tabs and summary, and the findings. */
 export function ReviewWorkspace({
   review,
+  other,
+  notes,
+  repertoire,
+  puzzles,
   index,
   onIndexChange,
   flipped,
@@ -30,8 +37,17 @@ export function ReviewWorkspace({
   analysisPanel,
   analysisLocked,
   onAnalyze,
+  onTest,
+  onNoteSaved,
+  onDeleted,
 }: {
   review: Review
+  /** The analysis of the side that is not selected, once loaded. */
+  other: SelectedSide | null
+  /** The owner's review notes; null while unknown. */
+  notes: MoveNote[] | null
+  repertoire: RepertoireDeparture | null | undefined
+  puzzles: number | null
   index: number
   onIndexChange: (index: number) => void
   flipped: boolean
@@ -44,6 +60,9 @@ export function ReviewWorkspace({
   analysisPanel: ReactNode
   analysisLocked: boolean
   onAnalyze: (perspective: AnalysisPerspective) => void
+  onTest: () => void
+  onNoteSaved: (note: MoveNote) => void
+  onDeleted: () => void
 }) {
   const [lineView, setLineView] = useState<LineView | null>(null)
   // A position shown from the opening panel, with one move marked and one arrow.
@@ -54,18 +73,35 @@ export function ReviewWorkspace({
   const orientation: BoardOrientation = flipped
     ? (baseOrientation === 'white' ? 'black' : 'white')
     : baseOrientation
+  // Every judged move of both sides, whichever side's findings are listed.
+  const full = useMemo<Review>(() => selected === null || other === null ? review : {
+    ...review,
+    selected: {
+      ...selected,
+      moves: [...selected.moves, ...other.moves].sort((a, b) => a.ply - b.ply),
+      evaluations: [...selected.evaluations, ...other.evaluations],
+    },
+  }, [review, selected, other])
   const judgedByPly = useMemo(
-    () => new Map((selected?.moves ?? []).map((move) => [move.ply, move])),
-    [selected],
+    () => new Map((full.selected?.moves ?? []).map((move) => [move.ply, move])),
+    [full],
   )
+  const secondsLeft = useMemo(
+    () => new Map(review.lowClocks.map((clock) => [clock.ply, clock.secondsLeft])),
+    [review.lowClocks],
+  )
+  const hurried = useMemo(() => new Set(secondsLeft.keys()), [secondsLeft])
   const findings = (selected?.moves ?? []).filter((move) => move.label !== 'none')
-  // Opponent Moves judges the other side's moves, so the captions name the opponent.
-  const ownMoves = selected?.side === 'my_moves'
-  const focused = focusedPly === null ? null : judgedByPly.get(focusedPly) ?? null
+  // The move that led to the shown position. A labelled one is shown as a finding, however the
+  // owner came to it; a finding chosen from the list also stays selected there.
+  const shown = judgedByPly.get(index) ?? null
+  const focused = shown !== null && shown.label !== 'none' ? shown : null
+  const ownMove = (ply: number) => plies[ply - 1].color === game.ownerColor
+  const ownMoves = focused !== null && ownMove(focused.ply)
   const lineFinding = lineView === null ? null : judgedByPly.get(lineView.ply) ?? null
   const line = lineView !== null && lineFinding !== null ? resolveLine(lineView, lineFinding, plies) : null
   const showingMark = line === null && mark !== null && index === mark.index
-  const showingFinding = line === null && !showingMark && focused !== null && index === focused.ply
+  const showingFinding = line === null && !showingMark && focused !== null
 
   const lastPly = index === 0 ? null : plies[index - 1]
   let fen = index === 0 ? review.initialFen : plies[index - 1].fen
@@ -98,6 +134,7 @@ export function ReviewWorkspace({
     setLineView({ ...line.view, step: Math.max(0, Math.min(line.moves.length, next)) })
   }
   const openLine = (finding: JudgedMove, source: LineView['source'], step: number) => {
+    setMark(null)
     onViewFinding(finding)
     setLineView({ ply: finding.ply, source, step })
     boardPanel.current?.focus()
@@ -135,6 +172,7 @@ export function ReviewWorkspace({
         <section className={styles.notice}>
           <h2>Moves are not available for this game</h2>
           <p>Only standard chess games can be replayed and analyzed. This game stays in your catalog.</p>
+          <DeleteGame game={game} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
         </section>
       ) : (
         <div className={styles.workspace}>
@@ -142,7 +180,7 @@ export function ReviewWorkspace({
             {line !== null && (
               <div className={styles.lineBanner} role="status">
                 <p>
-                  <strong>{line.view.source === 'best' ? 'Best line' : 'After your move'}</strong>
+                  <strong>{line.view.source === 'best' ? 'Best line' : ownMove(line.finding.ply) ? 'After your move' : 'After your opponent’s move'}</strong>
                   {' · '}engine line, not played in the game
                 </p>
                 <LineMoves
@@ -166,7 +204,7 @@ export function ReviewWorkspace({
               aria-label="Board navigation. Use the arrow keys, Home, and End to move through the game or the shown engine line."
             >
               <GameEvaluationBar
-                review={review}
+                review={full}
                 index={index}
                 orientation={orientation}
                 override={line === null ? null : lineEvaluation(line)}
@@ -180,6 +218,21 @@ export function ReviewWorkspace({
               />
             </div>
             <p className={styles.positionText} aria-live="polite">{positionText}</p>
+            {line === null && !showingMark && shown !== null && focused === null && (
+              <div className={styles.findingCaption}>
+                <p>
+                  Stockfish: <span className={styles.notation}>{afterScore(shown, plies[shown.ply - 1].color)}</span>
+                  {shown.playedBest && ' · this was its best move'}
+                </p>
+                {!shown.playedBest && (
+                  <div className={styles.captionActions}>
+                    <button type="button" className={styles.secondaryButton} onClick={() => openLine(shown, 'best', 1)}>
+                      Show Best Move: {moveLabel(shown.ply, shown.bestMoveSan ?? shown.bestMove)}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             {showingFinding && focused && (
               <div className={styles.findingCaption}>
                 <p>
@@ -187,6 +240,9 @@ export function ReviewWorkspace({
                   {' · '}{SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>]}
                   {' · '}{(focused.loss / 20).toFixed(1)} pts lost
                 </p>
+                {ownMoves && secondsLeft.has(focused.ply) && (
+                  <p className={styles.hurriedNote}>{timePressureText(secondsLeft.get(focused.ply) ?? 0)}</p>
+                )}
                 <div className={styles.captionActions}>
                   <button type="button" className={styles.primaryButton} onClick={() => openLine(focused, 'best', 1)}>
                     Show Best Move: {moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}
@@ -201,6 +257,17 @@ export function ReviewWorkspace({
                   key={focused.ply}
                   card={coachCard(focused, plies, ownMoves)}
                 />
+                {ownMoves && notes !== null && (
+                  <MoveQuestions
+                    key={`questions-${focused.ply}`}
+                    game={game}
+                    note={notes.find((note) => note.ply === focused.ply) ?? emptyNote(focused.ply)}
+                    move={moveLabel(focused.ply, focused.san)}
+                    best={moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}
+                    onSaved={onNoteSaved}
+                    onSessionFailure={onSessionFailure}
+                  />
+                )}
               </div>
             )}
             <div className={styles.boardControls} role="group" aria-label={line === null ? 'Move navigation' : 'Engine line navigation'}>
@@ -219,8 +286,9 @@ export function ReviewWorkspace({
             <h2>Moves</h2>
             <GameReviewOpening
               key={gameKey(game)}
-              review={review}
+              review={full}
               index={index}
+              repertoire={repertoire}
               onShowOnBoard={(next) => {
                 setLineView(null)
                 onIndexChange(next.index)
@@ -236,19 +304,24 @@ export function ReviewWorkspace({
               judgedByPly={judgedByPly}
               phases={review.phases}
               theoryPly={theoryPly}
+              repertoirePly={repertoire?.lineEnded === false ? repertoire.ply : null}
+              hurried={hurried}
               onSelect={goTo}
             />
           </section>
 
           <section className={styles.analysisColumn} aria-label="Analysis">
+            <div className={styles.gameActions}>
+              <GameActions review={review} locked={analysisLocked} puzzles={puzzles} onAnalyze={onAnalyze} onTest={onTest} />
+              <DeleteGame game={game} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
+            </div>
+            {analysisLocked && <p className={styles.note}>Analyze and Test mode are available when the current analysis finishes.</p>}
             <SideTabs
               review={review}
-              locked={analysisLocked}
               onSelect={(next) => {
                 setLineView(null)
                 onSelectSide(next)
               }}
-              onAnalyze={onAnalyze}
             />
             {selected === null ? (
               <div className={styles.emptyAnalysis}>
@@ -258,6 +331,7 @@ export function ReviewWorkspace({
             ) : (
               <>
                 <SideSummary review={review} />
+                {selected.side === 'my_moves' && notes !== null && <CauseSummary notes={notes} />}
                 <h2 className={styles.findingsTitle}>
                   Findings <span className={styles.count}>{findings.length}</span>
                 </h2>
@@ -269,7 +343,8 @@ export function ReviewWorkspace({
                       <FindingCard
                         key={finding.ply}
                         finding={finding}
-                        selected={(showingFinding && focused?.ply === finding.ply) || line?.finding.ply === finding.ply}
+                        secondsLeft={ownMove(finding.ply) ? secondsLeft.get(finding.ply) ?? null : null}
+                        selected={(showingFinding && focusedPly === finding.ply && index === finding.ply) || line?.finding.ply === finding.ply}
                         activeLine={line?.finding.ply === finding.ply ? line.view : null}
                         onView={() => viewFinding(finding)}
                         onOpenLine={(source, step) => openLine(finding, source, step)}

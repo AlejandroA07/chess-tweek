@@ -12,10 +12,13 @@ import type {
   PositionEvaluation as PositionEvaluationRecord,
   Positional as PositionalRecord,
   GameReviewReviewResponse as ReviewResponse,
+  RepertoireCheckResponse,
+  RepertoireDepartureResponse,
   ReviewSide as ReviewSideResponse,
   SelectedResponse,
   Statistics as StatisticsRecord,
   Tactic as TacticRecord,
+  TheoryDatabase,
   VersionResponse,
 } from '../../shared/api/apiTypes'
 import { parseGame, type CatalogGame } from './gameCatalog'
@@ -200,9 +203,11 @@ type LeftTheoryMove = NonNullable<LeftTheoryResponse['move']>
  * `byOwner` is true when the owner played the move that left theory, false for the opponent;
  * `playedGames` is null when the move is not among the moves Lichess listed (only the most played).
  */
-export type LeftTheory =
-  | { status: 'in_theory'; checkedPlies: number; stale: boolean }
-  | { status: 'left_theory'; checkedPlies: number; stale: boolean; move: LeftTheoryMove }
+export type LeftTheory = TheorySource & { checkedPlies: number; stale: boolean }
+  & ({ status: 'in_theory' } | { status: 'left_theory'; move: LeftTheoryMove })
+
+/** Lichess games from the rating group `ratingGroup` starts at, or Masters games (null). */
+export type TheorySource = { database: TheoryDatabase; ratingGroup: number | null }
 
 export type LeftTheoryFailure =
   | { kind: 'not_connected' }
@@ -217,7 +222,7 @@ export class LeftTheoryRequestError extends Error {
   }
 }
 
-/** Asks the server for the first move, by either side, that left Masters theory (at most 30 Masters requests). */
+/** Asks the server for the first move, by either side, that left theory (at most 30 explorer requests). */
 export async function requestLeftTheory(game: GameRef): Promise<LeftTheory> {
   if (!isGameRef(game.source, game.id)) throw new LeftTheoryRequestError({ kind: 'unavailable' })
   const response = await fetch(`${gameApiPath(game)}/left-theory`, {
@@ -250,8 +255,24 @@ export async function requestLeftTheory(game: GameRef): Promise<LeftTheory> {
 
 /** The answer as the page reads it: the move is there exactly when the game left theory. */
 function leftTheory(value: LeftTheoryResponse): LeftTheory {
-  const { checkedPlies, stale, move } = value
-  if (value.status === 'left_theory' && move !== null) return { status: 'left_theory', checkedPlies, stale, move }
-  if (value.status === 'in_theory' && move === null) return { status: 'in_theory', checkedPlies, stale }
+  const { database, ratingGroup, checkedPlies, stale, move } = value
+  const shared = { database, ratingGroup, checkedPlies, stale }
+  if (value.status === 'left_theory' && move !== null) return { ...shared, status: 'left_theory', move }
+  if (value.status === 'in_theory' && move === null) return { ...shared, status: 'in_theory' }
   throw new Error('Invalid left theory')
+}
+
+/** Where the game left the owner's repertoires; null when it never entered one of their colour. */
+export type RepertoireDeparture = RepertoireDepartureResponse
+
+/** Compares the game with the owner's own repertoires; it needs no network. */
+export async function requestRepertoireCheck(game: GameRef, signal: AbortSignal): Promise<RepertoireDeparture | null> {
+  if (!isGameRef(game.source, game.id)) throw new ReviewRequestError('game_not_found')
+  const response = await fetch(`${gameApiPath(game)}/repertoire-check`, {
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  })
+  if (!response.ok) throw new ReviewRequestError(response.status === 401 ? 'not_connected' : 'review_unavailable')
+  return (await response.json() as RepertoireCheckResponse).departure
 }

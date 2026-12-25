@@ -168,7 +168,7 @@ export function GameAnalysisPanel({
           <p>
             Stockfish finished {subject}
             {job.finishedAt ? ` in ${formatElapsed(Date.parse(job.finishedAt) - Date.parse(job.startedAt))}` : ''}.
-            The results are shown on the game card.
+            The results are shown in the game’s view.
           </p>
           <div className={styles.actions}>
             <button className={styles.tertiary} type="button" onClick={onDismiss}>Dismiss</button>

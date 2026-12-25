@@ -1,4 +1,9 @@
 import type {
+  GamePuzzleResponse,
+  GamePuzzlesResponse,
+  GameRunResponse,
+  GameRunResultResponse,
+  GameRunStepResponse,
   GroupsResponse,
   HintResponse,
   OwnLabel as OwnLabelResponse,
@@ -224,6 +229,42 @@ export async function nextOwnSessionPuzzle(sessionId: number): Promise<OwnSessio
   const value = await json<SessionAttemptResponse<OwnPuzzleTrainingAttemptResponse>>(
     await send(`${base}/sessions/${sessionId}/attempts`))
   return { attempt: ownAttempt(value.attempt), position: value.position, total: value.total }
+}
+
+/** Deletes every Own Puzzle with its attempts and lists; the games and their analyses stay. */
+export async function deleteAllOwnPuzzles(): Promise<void> {
+  await send(base, undefined, 'DELETE')
+}
+
+/** One puzzle of a game: the owner's move it was made from, and its Training List (null while New). */
+export type GamePuzzle = GamePuzzleResponse
+/** How a finished Test mode run went; it passes when no solution was shown. */
+export type GameRunResult = GameRunResultResponse
+export type GameRunStep =
+  | { kind: 'puzzle'; attempt: OwnAttempt; position: number; total: number }
+  | { kind: 'finished'; result: GameRunResult; total: number }
+
+/** The game's puzzles in move order, made first when an earlier analysis has none yet. */
+export async function prepareGamePuzzles(game: GameRef): Promise<GamePuzzle[]> {
+  return (await json<GamePuzzlesResponse>(await send(`${gameTraining(game)}/puzzles`))).puzzles
+}
+
+/** Starts a Test mode run over the game's puzzles; it replaces the last one. */
+export async function startGameRun(game: GameRef): Promise<number> {
+  return (await json<GameRunResponse>(await send(`${gameTraining(game)}/runs`))).runId
+}
+
+/** Starts the run's next puzzle and its Solve Time, or gives the result once all are finished. */
+export async function nextGameRunStep(runId: number): Promise<GameRunStep> {
+  const step = await json<GameRunStepResponse>(await send(`/api/training/game-runs/${recordId(runId)}/next`))
+  if (step.result !== null) return { kind: 'finished', result: step.result, total: step.total }
+  if (step.attempt === null) throw new PuzzleRequestError('unavailable')
+  return { kind: 'puzzle', attempt: ownAttempt(step.attempt), position: step.position, total: step.total }
+}
+
+function gameTraining(game: GameRef) {
+  if (!isGameRef(game.source, game.id)) throw new PuzzleRequestError('unavailable')
+  return `/api/training/games/${game.source}/${encodeURIComponent(game.id)}`
 }
 
 function pageQuery(offset: number) {

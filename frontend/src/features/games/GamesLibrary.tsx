@@ -22,7 +22,7 @@ type CatalogState =
 
 type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 
-/** One Games list: all stored games, one site's, the analyzed ones, or the favorites. */
+/** One Games list: all stored games, one site's, the reviewed ones, or the favorites. */
 type LibraryProps = {
   list: GameListKey
   accountId: string | null
@@ -132,6 +132,26 @@ function Library({
     onCompleted: refreshAnalyzedCards,
     onSessionFailure,
   })
+
+  const [deleted, setDeleted] = useState<string | null>(null)
+  /** Takes a deleted game off the list; the stored list shrank by one, so the next page starts one earlier. */
+  const removeDeleted = (game: CatalogGame) => {
+    setDeleted(`The game against ${game.opponent.name} was deleted. Settings can restore it.`)
+    focusTarget.current = 'count'
+    if (catalog.kind === 'ready' && catalog.games.length === 1) {
+      focusTarget.current = 'library'
+      setRefreshKey((key) => key + 1)
+      return
+    }
+    setCatalog((current) => current.kind === 'ready'
+      ? {
+          ...current,
+          total: current.total - 1,
+          games: current.games.filter((shown) => gameKey(shown) !== gameKey(game)),
+          nextOffset: current.nextOffset - 1,
+        }
+      : current)
+  }
 
   const narrowed = hasNarrowingFilters(filters, baseline)
 
@@ -361,6 +381,7 @@ function Library({
         {catalogCount(catalog.games.length, catalog.total, narrowed, list.noun)}
       </p>
       {favoritesFailed && <p role="status">Favorites could not be loaded, so the stars are hidden. Reopen Games to try again.</p>}
+      {deleted !== null && <p role="status">{deleted}</p>}
       {favoriteMessage !== null && <p role="alert">{favoriteMessage}</p>}
       <div className={styles.gameGrid}>
         {catalog.games.map((game) => (
@@ -372,6 +393,8 @@ function Library({
             favorite={favorites === null ? null : favorites.has(gameKey(game))}
             starring={starring !== null}
             onFavorite={() => void toggleFavorite(game)}
+            onDeleted={() => removeDeleted(game)}
+            onSessionFailure={onSessionFailure}
           />
         ))}
       </div>

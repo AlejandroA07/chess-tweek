@@ -4,7 +4,7 @@ Owner decisions of 2026-12-22 for issue #157 (Stage 13, part 1): a simple local 
 
 ## What a backup holds
 
-- Everything the owner made or earned: games, analyses, Own Puzzles, repertoires, notes, studies, Guided Games, the profile, and all training history and progress.
+- Everything the owner made or earned: games, analyses, Own Puzzles, repertoires, notes, studies, Practice positions games, bot games and their results, the profile, and all training history and progress.
 - Not the Lichess Puzzle corpus or the indexes rebuilt from it. The corpus can be downloaded again in Settings at any time, so a backup stays small (about 20 MB, against 2.6 GB for the whole database).
 - The corpus Puzzles the owner's history points at are kept, with their ratings and Themes, so attempts, sessions, lists and package places keep their Puzzle after a restore. The built-in Puzzles are kept too.
 - Never the Lichess token or any key: those live outside the database (ADR 0004).

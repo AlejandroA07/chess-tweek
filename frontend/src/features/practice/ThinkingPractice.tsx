@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GUIDED_GAME, GuidedGame } from './GuidedGame'
+import { PlayGame } from './PlayGame'
 import { GuidedReasoning } from '../puzzles/GuidedReasoning'
 import styles from './ThinkingPractice.module.css'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
@@ -18,7 +19,7 @@ export {
   trainingRedirect,
   type ThinkingRoute,
 } from './trainingRoutes'
-import { GUIDED, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from './trainingRoutes'
+import { GUIDED, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from './trainingRoutes'
 
 export function ThinkingPractice({
   connectionState,
@@ -36,6 +37,11 @@ export function ThinkingPractice({
     // Guided Reasoning practises the account's own Hard to Solve puzzles, so it needs the connection.
     if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
     return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
+  }
+  if (route.kind === 'play') {
+    // The games and the results at each rating are kept for the account.
+    if (connectionState !== 'connected') return <ConnectPanel connectionState={connectionState} route={route} />
+    return <PlayGame onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'families') {
     // Tactic patterns keeps the place in each package for the connected account.
@@ -81,7 +87,9 @@ function ConnectPanel({ connectionState, route }: { connectionState: ConnectionS
             ? 'Openings Puzzles keeps your progress through each package for your connected account on this Mac.'
             : route.kind === 'families'
               ? 'Tactic patterns keeps your place in each package for your connected account on this Mac.'
-              : 'Guided Reasoning practises your own Hard to Solve puzzles, which are saved for your connected account on this Mac.'}
+              : route.kind === 'play'
+                ? 'Play a game keeps your games and your results at each rating for your account on this Mac.'
+                : 'Guided Reasoning practises your own Hard to Solve puzzles, which are saved for your connected account on this Mac.'}
           {' '}Connect Lichess from Dashboard to start.
         </p>
       )}
@@ -92,16 +100,23 @@ function ConnectPanel({ connectionState, route }: { connectionState: ConnectionS
 function modeName(route: ThinkingRoute) {
   if (route.kind === 'openings') return 'Openings Puzzles'
   if (route.kind === 'families') return 'Tactic patterns'
-  return route.kind === 'game' ? 'Guided Game' : 'Guided Reasoning'
+  if (route.kind === 'play') return 'Play a game'
+  return route.kind === 'game' ? 'Practice positions' : 'Guided Reasoning'
 }
 
 /** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
 const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: keyof DashboardStatus }[] = [
   {
-    title: 'Guided Game',
-    detail: 'An untimed game against Stockfish at a rating you choose, with the routine before each of your moves and a review you can keep or retry.',
+    title: 'Practice positions',
+    detail: 'An untimed game from a position in your own games or from the start, with a review of each of your moves that you can keep or retry.',
     href: GUIDED_GAME,
     status: 'game',
+  },
+  {
+    title: 'Play a game',
+    detail: 'A clean game against Stockfish at any rating from 400 to full strength: only the board and the clocks, with the openings you choose for it.',
+    href: PLAY_A_GAME,
+    status: 'play',
   },
   {
     title: 'Guided Reasoning',

@@ -7,7 +7,7 @@ Owner decisions of 2026-12-24 and 2026-12-25 for issue #228: analyze one game at
 - A card in a Games list shows the game's information and a **Delete** button. It has no analyze buttons and no selection.
 - Clicking the card opens the game view.
 - A game whose puzzles are all solved carries a tag on its card and in its view.
-- *As built:* the favorite star stays on the card, because Favorite Games and Guided Game depend on it. The card still says which sides are analyzed and when one is being analyzed.
+- *As built:* the favorite star stays on the card, because Favorite Games and Practice positions depend on it. The card still says which sides are analyzed and when one is being analyzed.
 
 ## Game view
 

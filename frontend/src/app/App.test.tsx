@@ -180,8 +180,8 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' })).toBeInTheDocument()
     expect((await screen.findAllByRole('link', { name: /^Open / })).map((link) => link.getAttribute('aria-label')))
       .toEqual([
-        'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Reviewed Games',
-        'Open Favorite Games', 'Open Saved Playthroughs',
+        'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Bot Games', 'Open Reviewed Games',
+        'Open Favorite Games', 'Open Practice Games', 'Open Saved Playthroughs',
       ])
   })
 
@@ -736,6 +736,7 @@ describe('App', () => {
       '/api/games?offset=0&limit=1': 120,
       '/api/games?offset=0&limit=1&source=lichess': 80,
       '/api/games?offset=0&limit=1&source=chesscom': 40,
+      '/api/games?offset=0&limit=1&source=bot': 2,
       '/api/games?offset=0&limit=1&analysis=analyzed': 1,
       '/api/games?offset=0&limit=1&favorite=true': 3,
     }
@@ -744,6 +745,9 @@ describe('App', () => {
       if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       if (url === '/api/playthroughs') return { ok: true, status: 200, json: () => Promise.resolve({ playthroughs: [] }) } as Response
+      if (url === '/api/training/guided-game/games') {
+        return { ok: true, status: 200, json: () => Promise.resolve({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: [] }) } as Response
+      }
       if (url in totals) {
         return { ok: true, json: () => Promise.resolve({ total: totals[url], offset: 0, limit: 1, games: [] }) } as Response
       }
@@ -757,9 +761,11 @@ describe('App', () => {
     expect(await screen.findByText('40 Chess.com games')).toBeInTheDocument()
     expect(await screen.findByText('1 reviewed game')).toBeInTheDocument()
     expect(await screen.findByText('3 favorite games')).toBeInTheDocument()
+    expect(await screen.findByText('2 bot games')).toBeInTheDocument()
+    expect(await screen.findByText('No practice games yet')).toBeInTheDocument()
     expect(await screen.findByText('No saved playthroughs yet')).toBeInTheDocument()
-    // Six cards sit three across.
-    expect(screen.getByRole('list', { name: 'Games lists' })).toHaveAttribute('data-columns', '3')
+    // Eight cards sit two by two.
+    expect(screen.getByRole('list', { name: 'Games lists' })).toHaveAttribute('data-columns', '2')
     expect(screen.getByRole('link', { name: 'Open Chess.com Games' })).toHaveAttribute('href', '#/games/chesscom')
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' }).parentElement)
       .toHaveAttribute('data-centered', 'true')
@@ -767,8 +773,8 @@ describe('App', () => {
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'Games' }).closest('li')!)
     const sections = screen.getByRole('list', { name: 'Games' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Reviewed Games',
-      'Favorite Games', 'Saved Playthroughs',
+      'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Bot Games', 'Reviewed Games',
+      'Favorite Games', 'Practice Games', 'Saved Playthroughs',
     ])
     expect(within(sections).getByRole('link', { name: 'Games Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
@@ -1171,10 +1177,10 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
+      'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '#/training/thinking', '#/training/thinking/game', '#/training/thinking/guided',
+      '#/training/thinking', '#/training/thinking/game', '#/training/thinking/play', '#/training/thinking/guided',
       '#/training/openings-puzzles', '#/training/tactic-patterns',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
@@ -1223,8 +1229,9 @@ describe('App', () => {
   })
 
   it.each([
-    ['#/training/thinking/game', 'Guided Game'],
-    ['#/training/thinking/game/4', 'Guided Game'],
+    ['#/training/thinking/game', 'Practice positions'],
+    ['#/training/thinking/play', 'Play a game'],
+    ['#/training/thinking/game/4', 'Practice positions'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
     ['#/training/openings-puzzles', 'Openings Puzzles'],
     ['#/training/openings-puzzles/London_System', 'Openings Puzzles'],

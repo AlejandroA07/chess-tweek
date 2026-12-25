@@ -109,7 +109,7 @@ function respond(url: string, overrides: Record<string, Response>) {
   if (url === '/api/training/own-puzzles') {
     return json({
       newPuzzles: 4,
-      newBySource: { lichess: 3, chesscom: 1 },
+      newBySource: { lichess: 3, chesscom: 1, bot: 0 },
       discarded: 0,
       lists: LISTS.map((list) => ({ list, puzzles: 0 })),
       groups: { total: 4, openings: [], phases: [], tactics: [] },

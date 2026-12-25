@@ -63,8 +63,9 @@ describe('ThinkingPractice', () => {
       const url = requestUrl(input)
       if (url === `${OWN}/repetition`) return response({ lists: lists(3) })
       if (url === '/api/training/guided-game/games') {
-        return response({ ratings: { lowest: 1320, highest: 3190, standard: 1500 }, games: [] })
+        return response({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: [] })
       }
+      if (url === '/api/training/bot-games') return response(botHome())
       if (url === '/api/training/openings-puzzles') {
         return response({
           preparing: false, low: 1600, high: 2000, openings: [
@@ -91,7 +92,8 @@ describe('ThinkingPractice', () => {
     renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
-    expect(await within(card('Guided Game')).findByText('No saved games yet')).toBeInTheDocument()
+    expect(await within(card('Practice positions')).findByText('No saved games yet')).toBeInTheDocument()
+    expect(await within(card('Play a game')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
@@ -106,7 +108,7 @@ describe('ThinkingPractice', () => {
     })))
     renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(4)
+    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
   })
@@ -116,7 +118,7 @@ describe('ThinkingPractice', () => {
     renderWithRouter(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Loading…')).toHaveLength(4)
+    expect(screen.getAllByText('Loading…')).toHaveLength(5)
   })
 
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
@@ -144,11 +146,11 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
-    // Four cards sit two by two.
+    // Five cards sit two by two, the last one centred.
     expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Guided Game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns'])
+      .toEqual(['Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
@@ -157,8 +159,10 @@ describe('ThinkingPractice', () => {
       .toHaveAttribute('href', '#/training/openings-puzzles')
     expect(screen.getByRole('link', { name: 'Open Tactic patterns' }))
       .toHaveAttribute('href', '#/training/tactic-patterns')
-    expect(screen.getByRole('link', { name: 'Open Guided Game' }))
+    expect(screen.getByRole('link', { name: 'Open Practice positions' }))
       .toHaveAttribute('href', '#/training/thinking/game')
+    expect(screen.getByRole('link', { name: 'Open Play a game' }))
+      .toHaveAttribute('href', '#/training/thinking/play')
     expect(screen.queryByText('Planned')).not.toBeInTheDocument()
   })
 
@@ -330,4 +334,19 @@ function completion() {
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function botHome() {
+  return {
+    game: null,
+    ratings: [
+      { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
+      { rating: 1500, wins: 1, draws: 0, losses: 0, streak: 1, beaten: false },
+    ],
+    repertoires: [],
+    choices: {
+      lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
+      minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+    },
+  }
 }

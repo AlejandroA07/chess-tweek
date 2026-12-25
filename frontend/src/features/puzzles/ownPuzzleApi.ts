@@ -47,7 +47,7 @@ import {
 export type OwnLabel = OwnLabelResponse
 export type GamePhase = OwnPhase
 export type GroupKind = 'opening' | 'phase' | 'tactic'
-/** Which source games New Own Puzzles come from; `all` is both sites. */
+/** Which source games New Own Puzzles come from; `all` is both sites and bot games. */
 export type SiteFilter = 'all' | GameSource
 /** Which New Own Puzzle solving starts next. */
 export type NewOrder = 'newest' | 'random'
@@ -86,7 +86,7 @@ export const PHASE_TEXT: Record<GamePhase, string> = {
   endgame: 'Endgame',
 }
 
-export const SITE_TEXT: Record<GameSource, string> = { lichess: 'Lichess', chesscom: 'chess.com' }
+export const SITE_TEXT: Record<GameSource, string> = { lichess: 'Lichess', chesscom: 'chess.com', bot: 'Bot' }
 
 export const PAGE_SIZE = 20
 
@@ -130,7 +130,7 @@ function capitalize(value: string) {
 const base = '/api/training/own-puzzles'
 const PHASES = Object.keys(PHASE_TEXT) as GamePhase[]
 const LISTS: TrainingList[] = [...ACTIVE_LISTS, 'mastered']
-const SITES: SiteFilter[] = ['all', 'lichess', 'chesscom']
+export const SITES: SiteFilter[] = ['all', 'lichess', 'chesscom', 'bot']
 const ORDERS: NewOrder[] = ['newest', 'random']
 const GROUP_KINDS: GroupKind[] = ['opening', 'phase', 'tactic']
 

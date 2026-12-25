@@ -26,7 +26,8 @@ export type GameRetrievalFailure =
   | 'no_stored_games'
   | 'unavailable'
 
-export type RetrievalSite = GameSource
+/** The sites games are retrieved from; bot games are played here. */
+export type RetrievalSite = Exclude<GameSource, 'bot'>
 
 const ENDPOINTS: Record<RetrievalSite, string> = {
   lichess: '/api/lichess/games/retrievals',

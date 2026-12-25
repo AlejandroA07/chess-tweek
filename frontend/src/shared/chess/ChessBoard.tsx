@@ -102,6 +102,7 @@ export function InteractiveChessBoard({
   shownMoves = null,
   navigation = null,
   actions = null,
+  plain = false,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -126,6 +127,8 @@ export function InteractiveChessBoard({
    * arrows. Null keeps Draw arrow.
    */
   actions?: ReactNode
+  /** Only the board and {@code actions}: no step buttons, and no line about arrows and history. */
+  plain?: boolean
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
@@ -569,7 +572,7 @@ export function InteractiveChessBoard({
         )}
       </div>
       <div className={styles.annotationControls}>
-        <BoardSteps navigation={steps} />
+        {!plain && <BoardSteps navigation={steps} />}
         {actions ?? (
           <button
             className={styles.annotationToggle}
@@ -584,7 +587,7 @@ export function InteractiveChessBoard({
         <span className={styles.annotationStatus} aria-live="polite">
           {annotationMessage ?? (annotationMode
             ? arrowStart === null ? 'Choose the start square' : 'Choose the end square'
-            : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}
+            : plain ? null : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}
         </span>
       </div>
       {!disabled && <p id={instructionsId} className={styles.visuallyHidden}>

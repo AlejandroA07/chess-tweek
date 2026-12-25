@@ -74,8 +74,8 @@ class GuidedGameControllerTest {
 
             mvc.perform(get(BASE + "/games").cookie(SESSION))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.ratings.lowest").value(1320))
-                    .andExpect(jsonPath("$.ratings.highest").value(3190))
+                    .andExpect(jsonPath("$.ratings.lowest").value(400))
+                    .andExpect(jsonPath("$.ratings.highest").value(3200))
                     .andExpect(jsonPath("$.ratings.standard").value(1500))
                     .andExpect(jsonPath("$.games").isEmpty());
             long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1700}"))
@@ -139,6 +139,30 @@ class GuidedGameControllerTest {
             mvc.perform(get(BASE + "/games/" + id).cookie(SESSION))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error").value("guided_game_not_found"));
+        }
+    }
+
+    @Test
+    void withoutLichessStockfishRepliesAtTheGamesRating() throws Exception {
+        try (var application = start()) {
+            // The local profile is known, but there is no Lichess connection to read replies with.
+            MockMvc mvc = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"black\",\"rating\":400}"))
+                    .andExpect(status().isCreated())
+                    .andReturn());
+
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/0"),
+                            "{\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":1},\"rating\":3200}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("e4"))
+                    .andExpect(jsonPath("$.moves[0].reply").isEmpty());
+            assertThat(explorer.tokens).isEmpty();
+            assertThat(engine.ratings).containsExactly(3200);
+
+            for (int rating : new int[] {350, 1525, 3250}) {
+                mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":" + rating + "}"))
+                        .andExpect(status().isBadRequest());
+            }
         }
     }
 
@@ -348,7 +372,7 @@ class GuidedGameControllerTest {
                     "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":-1}",
                     "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":201}",
                     "{\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"bad/id\"},\"ply\":0}",
-                    "{\"rating\":1000,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}",
+                    "{\"rating\":1025,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}",
                     "{\"side\":\"white\",\"rating\":1500,\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":0}")) {
                 owner.perform(write(post(BASE + "/games"), body))
                         .andExpect(status().isBadRequest())
@@ -512,7 +536,7 @@ class GuidedGameControllerTest {
     @Test
     void theGameRatingsAreTheEnginePlayersRange() {
         assertThat(GuidedGames.MIN_RATING).isEqualTo(EnginePlayer.MIN_RATING);
-        assertThat(GuidedGames.MAX_RATING).isEqualTo(EnginePlayer.MAX_RATING);
+        assertThat(GuidedGames.MAX_RATING).isEqualTo(EnginePlayer.FULL_STRENGTH);
         assertThat(GuidedGames.DEFAULT_RATING).isEqualTo(EnginePlayer.DEFAULT_RATING);
         assertThat(GuidedGames.MAX_LINE_MOVES).isEqualTo(MoveJudge.MAX_LINE_MOVES);
         assertThat(GuidedGames.MAX_REPLY_RANK).isEqualTo(OpeningExplorer.LISTED_MOVES);

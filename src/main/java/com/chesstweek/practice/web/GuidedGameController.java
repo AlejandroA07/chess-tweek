@@ -29,10 +29,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.EnginePlayer;
 import com.chesstweek.games.api.GameAnalysisSummaries;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameShortlists;
 import com.chesstweek.games.api.GameCard;
+import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.practice.api.GuidedGames;
@@ -89,7 +91,7 @@ public final class GuidedGameController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @RequestBody(required = false) StartRequest body) {
         boolean rated = body != null && body.rating() != null
-                && body.rating() >= GuidedGames.MIN_RATING && body.rating() <= GuidedGames.MAX_RATING;
+                && EnginePlayer.isStep(body.rating());
         GuidedGames.Opponent opponent = body == null ? null : opponent(body.opponent());
         rated = rated && opponent != null;
         if (body != null && body.game() != null) {
@@ -212,10 +214,13 @@ public final class GuidedGameController {
         GuidedGames.Opponent opponent = body == null || body.opponent() == null ? null : opponent(body.opponent());
         int rating = body == null || body.rating() == null ? 0 : body.rating();
         boolean settings = body == null || (body.opponent() == null && body.rating() == null)
-                || (opponent != null && rating >= GuidedGames.MIN_RATING && rating <= GuidedGames.MAX_RATING);
-        return TrainingRequests.writeConnected(request, sessionAuthorizer, sealedSession, valid && settings,
-                authorization -> played(authorization.accountId(), gameId, authorization.useAccessToken(
-                        token -> play.reply(authorization.accountId(), gameId, ply, token, opponent, rating))));
+                || (opponent != null && EnginePlayer.isStep(rating));
+        return TrainingRequests.writeLichessIfConnected(request, sessionAuthorizer, sealedSession, valid && settings,
+                authorization -> played(authorization.accountId(), gameId,
+                        authorization.type() == LichessSessionAuthorization.Type.CONNECTED
+                        ? authorization.useAccessToken(
+                                token -> play.reply(authorization.accountId(), gameId, ply, token, opponent, rating))
+                        : play.reply(authorization.accountId(), gameId, ply, null, opponent, rating)));
     }
 
     /** Gives the owner the other side from the position at {@code ply}. */

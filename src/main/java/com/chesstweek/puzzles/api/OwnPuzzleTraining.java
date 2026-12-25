@@ -90,7 +90,8 @@ public interface OwnPuzzleTraining {
     enum Site {
         ALL,
         LICHESS,
-        CHESSCOM
+        CHESSCOM,
+        BOT
     }
 
     /** Which New Own Puzzle {@link #startNext} picks. */
@@ -143,11 +144,12 @@ public interface OwnPuzzleTraining {
             List<GroupCount> phases,
             List<GroupCount> tactics) {}
 
-    /** {@code newLichess} and {@code newChessCom} split {@code newPuzzles} by source site. */
+    /** {@code newLichess}, {@code newChessCom} and {@code newBot} split {@code newPuzzles} by source site. */
     record Overview(
             int newPuzzles,
             int newLichess,
             int newChessCom,
+            int newBot,
             int discarded,
             List<ListCount> lists,
             Groups groups) {}

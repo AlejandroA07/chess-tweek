@@ -76,7 +76,7 @@ public final class OwnPuzzleTrainingController {
             OwnPuzzleTraining.Overview overview = training.overview(account);
             return TrainingRequests.ok(new OverviewResponse(
                     overview.newPuzzles(),
-                    new NewBySourceResponse(overview.newLichess(), overview.newChessCom()),
+                    new NewBySourceResponse(overview.newLichess(), overview.newChessCom(), overview.newBot()),
                     overview.discarded(),
                     lists(overview.lists()),
                     groups(overview.groups())));
@@ -440,6 +440,7 @@ public final class OwnPuzzleTrainingController {
             case "all" -> OwnPuzzleTraining.Site.ALL;
             case "lichess" -> OwnPuzzleTraining.Site.LICHESS;
             case "chesscom" -> OwnPuzzleTraining.Site.CHESSCOM;
+            case "bot" -> OwnPuzzleTraining.Site.BOT;
             default -> null;
         };
     }
@@ -482,7 +483,7 @@ public final class OwnPuzzleTrainingController {
             List<GroupCountResponse> phases,
             List<GroupCountResponse> tactics) {}
 
-    public record NewBySourceResponse(int lichess, int chesscom) {}
+    public record NewBySourceResponse(int lichess, int chesscom, int bot) {}
 
     public record OverviewResponse(
             int newPuzzles,
@@ -577,7 +578,8 @@ public final class OwnPuzzleTrainingController {
     /** The site of an Own Puzzle's source game, as stored. */
     public enum OwnGameSource {
         LICHESS,
-        CHESSCOM;
+        CHESSCOM,
+        BOT;
 
         static OwnGameSource of(String value) {
             return valueOf(value.toUpperCase(Locale.ROOT));

@@ -22,7 +22,8 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
  * Counts the owner's stored standard games through a position from the derived position index,
- * first indexing any game stored since the last request.
+ * first indexing any game stored since the last request. Bot games are left out: the bot's openings
+ * are chosen, so they would distort what opponents play (docs/specs/bot-games.md, decision 6).
  */
 @Repository
 public class JdbcMyGamesExplorer implements MyGamesExplorer {
@@ -34,6 +35,7 @@ public class JdbcMyGamesExplorer implements MyGamesExplorer {
             FROM game_review_game g
             WHERE g.account_id = :accountId
               AND g.variant = 'standard'
+              AND g.source <> 'bot'
               AND NOT EXISTS (
                   SELECT 1 FROM game_review_position_index_game i
                   WHERE i.account_id = g.account_id

@@ -41,7 +41,7 @@ export function SavedGuidedGames({
           <button className={styles.textButton} type="button" onClick={onRetry}>Try again</button>
         </div>
       )}
-      {state === 'ready' && games !== null && games.games.length === 0 && <p>No saved games yet.</p>}
+      {state === 'ready' && games !== null && games.games.length === 0 && <p>No saved games yet. Save one in Practice positions, under the board.</p>}
       {state === 'ready' && games !== null && games.games.length > 0 && (
         <ul className={styles.positionList}>
           {games.games.map((entry) => (

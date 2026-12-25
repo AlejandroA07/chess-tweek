@@ -1,7 +1,7 @@
 import { SETTINGS } from '../../shared/ui/settingsRoute'
 import { EMPTY_CATALOG_FILTERS, type CatalogFilters } from './gameCatalog'
 
-export type GameListKey = 'all' | 'lichess' | 'chesscom' | 'analyzed' | 'favorites'
+export type GameListKey = 'all' | 'lichess' | 'chesscom' | 'bot' | 'analyzed' | 'favorites'
 
 export type GameList = {
   key: GameListKey
@@ -25,6 +25,8 @@ const GET_GAMES = {
 }
 
 export const GAMES_HOME = '#/games'
+/** Games saved in Practice positions, after the lists (docs/specs/bot-games.md, decision 14). */
+export const PRACTICE_GAMES = '#/games/practice'
 /** Saved playthroughs have their own Games page, after the lists. */
 export const SAVED_PLAYTHROUGHS = '#/games/playthroughs'
 
@@ -34,7 +36,7 @@ export const GAME_LISTS: GameList[] = [
     key: 'all',
     title: 'All Games',
     href: '#/games/all',
-    detail: 'Every stored game from Lichess and Chess.com, newest first, with filters, favorites, and analysis.',
+    detail: 'Every stored game from Lichess, Chess.com, and Play a game, newest first, with filters, favorites, and analysis.',
     baseline: EMPTY_CATALOG_FILTERS,
     noun: 'stored games',
     empty: GET_GAMES,
@@ -58,6 +60,19 @@ export const GAME_LISTS: GameList[] = [
     empty: GET_GAMES,
   },
   {
+    key: 'bot',
+    title: 'Bot Games',
+    href: '#/games/bot',
+    detail: 'Your finished games against Stockfish, with the same filters, favorites, and analysis. They count in no rating.',
+    baseline: { ...EMPTY_CATALOG_FILTERS, source: 'bot' },
+    noun: 'bot games',
+    empty: {
+      text: 'A game appears here once you finish it in Play a game.',
+      href: '#/training/thinking/play',
+      action: 'Play a game',
+    },
+  },
+  {
     key: 'analyzed',
     title: 'Reviewed Games',
     href: '#/games/analyzed',
@@ -74,7 +89,7 @@ export const GAME_LISTS: GameList[] = [
     key: 'favorites',
     title: 'Favorite Games',
     href: '#/games/favorites',
-    detail: 'The games you starred, from both sites, with the same filters and analysis.',
+    detail: 'The games you starred, wherever you played them, with the same filters and analysis.',
     baseline: { ...EMPTY_CATALOG_FILTERS, favorite: true },
     noun: 'favorite games',
     empty: {

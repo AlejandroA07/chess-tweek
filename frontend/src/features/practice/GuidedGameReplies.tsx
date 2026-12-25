@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { MAX_REPLY_RANK, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
 import { COMMON_REPLY_RANGE, ordinal, plyNumber } from './guidedGameText'
 import { positionBefore, type Turn } from './guidedGamePosition'
+import { BOT_RATINGS, ratingText, stockfishName } from './botRatings'
 import { CommonMoves } from './GuidedGameCommonMoves'
 import styles from './ThinkingPractice.module.css'
 
@@ -25,7 +26,6 @@ export function RepliesPanel({
   manual,
   reply,
   rating,
-  ratingError,
   rangeError,
   limits,
   showSettings,
@@ -47,7 +47,6 @@ export function RepliesPanel({
   manual: boolean
   reply: ReplySettings
   rating: string
-  ratingError: string | null
   rangeError: string | null
   limits: SavedGames['ratings'] | null
   showSettings: boolean
@@ -77,7 +76,7 @@ export function RepliesPanel({
     : [...game.moves].reverse().find((move) => !move.byOwner && move.ply >= game.openingPlies)
   const lastReplyBefore = game !== null && lastReply !== undefined ? positionBefore(game, lastReply.ply) : null
   // A setting that needs fixing is never hidden.
-  const settingsOpen = !manual && (showSettings || ratingError !== null || rangeError !== null)
+  const settingsOpen = !manual && (showSettings || rangeError !== null)
   // In Manual the owner chooses from the list, so it is always there on the opponent's turn.
   const choosing = manual && turn === 'opponent'
   const listOpen = choosing || showList
@@ -102,7 +101,7 @@ export function RepliesPanel({
       <p className={styles.reason}>
         {manual
           ? 'You choose each reply from the most played moves, or play it on the board.'
-          : `Auto: ${auto} at ${COMMON_REPLY_RANGE}${ratingError === null && rating !== '' ? `; Stockfish ${rating} where none were played` : ''}.`}
+          : `Auto: ${auto} at ${COMMON_REPLY_RANGE}${rating !== '' ? `; ${stockfishName(Number(rating))} where none were played` : ''}.`}
       </p>
       <div className={styles.actions}>
         {!manual && (
@@ -149,21 +148,14 @@ export function RepliesPanel({
           {rangeError !== null && <p className={styles.error} role="alert">{rangeError}</p>}
           <label className={styles.field}>
             <span>Stockfish rating where no games are left</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={limits?.lowest}
-              max={limits?.highest}
-              value={rating}
-              disabled={limits === null}
-              onChange={(event) => onRating(event.target.value)}
-            />
+            <select value={rating} disabled={limits === null} onChange={(event) => onRating(event.target.value)}>
+              {BOT_RATINGS.map((value) => <option key={value} value={value}>{ratingText(value)}</option>)}
+            </select>
           </label>
           <small>
             Rank 1 is the move played most often. Where fewer replies were played, the least played of them is used.
-            {limits !== null && ` Stockfish's rating: ${limits.lowest} to ${limits.highest}.`}
+            {' '}Ratings below 1350 are estimated.
           </small>
-          {ratingError !== null && <p className={styles.error} role="alert">{ratingError}</p>}
         </fieldset>
       )}
       {asking && <p role="status">Looking up the most played replies at {COMMON_REPLY_RANGE}…</p>}

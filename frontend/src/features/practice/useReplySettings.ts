@@ -1,6 +1,7 @@
-// The opponent's reply settings in Guided Game and their checks. Moved from GuidedGame.tsx.
+// The opponent's reply settings in Practice positions and their checks. Moved from GuidedGame.tsx.
 import { useState } from 'react'
 import type { GuidedGame as Game, Opponent, SavedGames } from './guidedGameApi'
+import { nearestRating } from './botRatings'
 import type { ReplySettings } from './GuidedGameReplies'
 
 /**
@@ -15,22 +16,15 @@ export function useReplySettings(initialGame: Game | null, savedGames: SavedGame
     if (opponent?.kind !== 'common_replies') return { mode: 'rank', rank: 1, from: 1, to: 2 }
     return { mode: opponent.from === opponent.to ? 'rank' : 'range', rank: opponent.from, from: opponent.from, to: opponent.to }
   })
-  // What the owner typed; until they type, the rating of a reopened game or the standard rating.
-  const [typedRating, setRating] = useState<string | null>(initialGame === null ? null : String(initialGame.rating))
-  const rating = typedRating ?? (savedGames === null ? '' : String(savedGames.ratings.standard))
+  // What the owner chose; until they choose, the rating of a reopened game or the standard rating.
+  const [chosenRating, setRating] = useState<string | null>(initialGame === null ? null : String(nearestRating(initialGame.rating)))
+  const rating = chosenRating ?? (savedGames === null ? '' : String(savedGames.ratings.standard))
   const limits = savedGames?.ratings ?? null
   const ratingValue = Number(rating)
-  const ratingError = limits === null
-    ? null
-    : rating.trim() === '' || !Number.isInteger(ratingValue)
-      ? 'Enter a whole number.'
-      : ratingValue < limits.lowest || ratingValue > limits.highest
-        ? `Choose a rating from ${limits.lowest} to ${limits.highest}.`
-        : null
   const rangeError = reply.mode === 'range' && reply.from > reply.to ? 'The first rank cannot come after the last.' : null
-  const settingsReady = limits !== null && ratingError === null && rangeError === null
+  const settingsReady = limits !== null && rangeError === null
   const opponent: Opponent = reply.mode === 'rank'
     ? { kind: 'common_replies', from: reply.rank, to: reply.rank }
     : { kind: 'common_replies', from: reply.from, to: reply.to }
-  return { manual, setManual, reply, setReply, rating, setRating, limits, ratingValue, ratingError, rangeError, settingsReady, opponent }
+  return { manual, setManual, reply, setReply, rating, setRating, limits, ratingValue, rangeError, settingsReady, opponent }
 }

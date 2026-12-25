@@ -1,13 +1,14 @@
-// Games: the dashboard, the game lists, saved playthroughs, and a game's review.
+// Games: the dashboard, the game lists, practice games, saved playthroughs, and a game's review.
 import { lazy } from 'react'
 import { gameKey, parseGameKey } from '../../features/games/gameRef'
-import { GAMES_HOME, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from '../../features/games/gameLists'
+import { GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from '../../features/games/gameLists'
 import { useHashAddress, useShell, type PageHandle } from '../shell'
 import { DashboardPage } from './DashboardPage'
 
 const GameReview = lazy(() => import('../../features/games/GameReview').then((m) => ({ default: m.GameReview })))
 const GamesDashboard = lazy(() => import('../../features/games/GamesDashboard').then((m) => ({ default: m.GamesDashboard })))
 const GamesLibrary = lazy(() => import('../../features/games/GamesLibrary').then((m) => ({ default: m.GamesLibrary })))
+const PracticeGamesPanel = lazy(() => import('../../features/practice/PracticeGames').then((m) => ({ default: m.PracticeGamesPanel })))
 const SavedPlaythroughsPanel = lazy(() => import('../../features/openings/SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughsPanel })))
 
 /**
@@ -28,6 +29,7 @@ export const gamesHandle: PageHandle = {
     const list = gameListRoute(hash)
     if (reviewRoute(hash) !== null) return { section: GAMES_HOME, title: 'Game Review', wide: true }
     if (list !== null) return { section: GAMES_HOME, title: gameList(list).title }
+    if (hash === PRACTICE_GAMES) return { section: GAMES_HOME, title: 'Practice Games' }
     if (hash === SAVED_PLAYTHROUGHS) return { section: GAMES_HOME, title: 'Saved Playthroughs' }
     if (hash === GAMES_HOME) return { section: GAMES_HOME, title: 'Games Dashboard', centered: true }
     return null
@@ -40,6 +42,7 @@ export function GamesPage() {
   const review = reviewRoute(hash)
   const list = gameListRoute(hash)
   const playthroughs = hash === SAVED_PLAYTHROUGHS
+  const practice = hash === PRACTICE_GAMES
   if (review !== null && access === 'connected') {
     return (
       <GameReview
@@ -53,7 +56,8 @@ export function GamesPage() {
   if (playthroughs && access === 'connected') {
     return <SavedPlaythroughsPanel key={accountKey} onSessionFailure={onSessionFailure} />
   }
-  if (list !== null || review !== null || playthroughs) {
+  if (practice && access === 'connected') return <PracticeGamesPanel key={accountKey} onSessionFailure={onSessionFailure} />
+  if (list !== null || review !== null || playthroughs || practice) {
     // Without a connection these show the library's connection prompt.
     return (
       <GamesLibrary

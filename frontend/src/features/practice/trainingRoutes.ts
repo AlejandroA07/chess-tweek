@@ -12,9 +12,13 @@ export const TACTIC_PATTERNS = '#/training/tactic-patterns'
 /** The page's address while it was named Fork families (issue #234). */
 const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/
 
+/** Play a game against the bot (docs/specs/bot-games.md). */
+export const PLAY_A_GAME = '#/training/thinking/play'
+
 export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
+  | { kind: 'play' }
   | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
   | { kind: 'families'; family: ForkFamilyKey | null; band: ForkBandKey | null }
@@ -48,6 +52,7 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   const hash = trainingRedirect(address) ?? address
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
+  if (hash === PLAY_A_GAME) return { kind: 'play' }
   if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
   if (hash === TACTIC_PATTERNS) return { kind: 'families', family: null, band: null }

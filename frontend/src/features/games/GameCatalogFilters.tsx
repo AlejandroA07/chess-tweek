@@ -79,6 +79,7 @@ export function GameCatalogFilters({
                   <option value="">All sites</option>
                   <option value="lichess">Lichess</option>
                   <option value="chesscom">Chess.com</option>
+                  <option value="bot">Bot games</option>
                 </select>
               </label>
             )}

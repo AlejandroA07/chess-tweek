@@ -95,7 +95,7 @@ public final class GameCatalogController {
                         "fromPosition")
                 || !allowed(analysis, "", "eligible", "catalog_only", "analyzed", "not_analyzed")
                 || !allowed(sort, "newest", "oldest")
-                || !allowed(source, "", "lichess", "chesscom")
+                || !allowed(source, "", "lichess", "chesscom", "bot")
                 || !allowed(favorite, "", "true")) {
             return ResponseEntity.badRequest()
                     .cacheControl(CacheControl.noStore())

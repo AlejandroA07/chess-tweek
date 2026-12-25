@@ -149,14 +149,16 @@ function respond(url: string, overrides: Record<string, Response>) {
   }
   if (url === '/api/admin/puzzle-corpus') return json(corpus(6_193_530))
   if (url.startsWith('/api/games?')) {
-    const total = url.includes('source=lichess') ? 80 : url.includes('source=chesscom') ? 40
-      : url.includes('analysis=analyzed') ? 12 : 120
+    // Bot games are in the total of every game (125) and never in the Dashboard's figures.
+    const analyzed = url.includes('analysis=analyzed')
+    const total = url.includes('source=lichess') ? (analyzed ? 9 : 80)
+      : url.includes('source=chesscom') ? (analyzed ? 3 : 40) : 125
     return json({ total, offset: 0, limit: 1, games: [] })
   }
   if (url === '/api/training/own-puzzles') {
     return json({
       newPuzzles: 4,
-      newBySource: { lichess: 3, chesscom: 1 },
+      newBySource: { lichess: 3, chesscom: 1, bot: 0 },
       discarded: 0,
       lists: LISTS.map((list) => ({ list, puzzles: 0 })),
       groups: { total: 6, openings: [], phases: [], tactics: [] },

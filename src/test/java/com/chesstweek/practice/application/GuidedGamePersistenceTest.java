@@ -180,7 +180,7 @@ class GuidedGamePersistenceTest {
                     .isEqualTo(Outcome.INVALID);
             assertThat(games.propose(OWNER, id, 1, HelpLevel.FULL, answer("e2e4"), good)).isEqualTo(Outcome.STALE);
             assertThat(games.game(OWNER, id).orElseThrow().phase()).isEqualTo(Phase.OWNER_TO_MOVE);
-            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 1000, null, List.of(), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> games.start(OWNER, Side.WHITE, 399, null, List.of(), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> games.start("bad id!", Side.WHITE, 1500, null, List.of(), MOST_PLAYED)).isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -303,7 +303,7 @@ class GuidedGamePersistenceTest {
 
             // The opponent and Stockfish's rating can change for the rest of the game.
             assertThat(games.setOpponent(OWNER, id, GuidedGames.Opponent.commonReplies(2, 5), 1800)).isEqualTo(Outcome.DONE);
-            assertThat(games.setOpponent(OWNER, id, GuidedGames.Opponent.commonReplies(2, 5), 1000)).isEqualTo(Outcome.INVALID);
+            assertThat(games.setOpponent(OWNER, id, GuidedGames.Opponent.commonReplies(2, 5), 3201)).isEqualTo(Outcome.INVALID);
             assertThat(games.setOpponent(OTHER, id, GuidedGames.Opponent.stockfish(), 1500)).isEqualTo(Outcome.NOT_FOUND);
             game = games.game(OWNER, id).orElseThrow();
             assertThat(game.opponent()).isEqualTo(GuidedGames.Opponent.commonReplies(2, 5));

@@ -1,5 +1,5 @@
-/** The site a stored game came from. */
-export type GameSource = 'lichess' | 'chesscom'
+/** The site a stored game came from, or the bot games played here (docs/specs/bot-games.md). */
+export type GameSource = 'lichess' | 'chesscom' | 'bot'
 
 /** One game in the catalog: two sites can use the same ID, so a game is always its site and ID. */
 export type GameRef = { source: GameSource; id: string }
@@ -7,10 +7,11 @@ export type GameRef = { source: GameSource; id: string }
 const ID_PATTERNS: Record<GameSource, RegExp> = {
   lichess: /^[A-Za-z0-9]{8,32}$/,
   chesscom: /^[0-9]{1,20}$/,
+  bot: /^[a-z0-9]{16}$/,
 }
 
 export function isGameRef(source: unknown, id: unknown): boolean {
-  return (source === 'lichess' || source === 'chesscom') &&
+  return (source === 'lichess' || source === 'chesscom' || source === 'bot') &&
     typeof id === 'string' &&
     ID_PATTERNS[source].test(id)
 }

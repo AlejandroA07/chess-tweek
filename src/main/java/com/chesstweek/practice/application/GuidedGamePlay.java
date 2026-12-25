@@ -152,9 +152,10 @@ public class GuidedGamePlay {
     /**
      * Plays the opponent's move at {@code ply}: in a game against common replies, the move played
      * at the chosen rank in Lichess Rapid games rated 1400-1999, asked with the owner's
-     * {@code accessToken}; otherwise, or where no such games were played, Stockfish's move at the
-     * game's rating. The owner's current {@code opponent} and Stockfish's {@code rating} are kept
-     * for the rest of the game first; a null {@code opponent} keeps the game's own.
+     * {@code accessToken}; otherwise, where no such games were played, or without a token because
+     * Lichess is not connected, Stockfish's move at the game's rating (docs/specs/bot-games.md).
+     * The owner's current {@code opponent} and Stockfish's {@code rating} are kept for the rest of
+     * the game first; a null {@code opponent} keeps the game's own.
      */
     public Played reply(
             String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent, int rating) {
@@ -177,7 +178,7 @@ public class GuidedGamePlay {
             }
         }
         ExplorerPosition position = ExplorerPosition.parse(game.fen()).orElseThrow();
-        if (game.opponent().kind() == GuidedGames.Opponent.Kind.COMMON_REPLIES) {
+        if (accessToken != null && game.opponent().kind() == GuidedGames.Opponent.Kind.COMMON_REPLIES) {
             OpeningExplorer.Answer answer = explorer.lichess(
                     accessToken, position, GuidedGames.COMMON_REPLY_SPEEDS, GuidedGames.COMMON_REPLY_RATINGS);
             if (answer.status() != OpeningExplorer.Answer.Status.SUCCESS) {

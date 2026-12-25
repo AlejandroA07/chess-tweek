@@ -57,7 +57,7 @@ describe('Own Puzzles', () => {
     renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'own-dashboard' }} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('heading', { name: 'New Own Puzzles 4' })).toBeInTheDocument()
-    expect(screen.getByText(/3 from Lichess and 1 from chess.com/)).toBeInTheDocument()
+    expect(screen.getByText(/2 from Lichess, 1 from chess.com, and 1 from bot games/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Browse New puzzles' })).toHaveAttribute('href', '#/puzzles/own/new')
     expect(screen.getByRole('link', { name: 'Open Own Repetition' })).toHaveAttribute('href', '#/puzzles/own/repetition')
     expect(screen.getByRole('link', { name: 'View Discarded' })).toHaveAttribute('href', '#/puzzles/own/discarded')
@@ -83,7 +83,7 @@ describe('Own Puzzles', () => {
       ? {
         body: overview({
           newPuzzles: 0,
-          newBySource: { lichess: 0, chesscom: 0 },
+          newBySource: { lichess: 0, chesscom: 0, bot: 0 },
           discarded: 0,
           groups: { total: 0, openings: [], phases: [], tactics: [] },
         }),
@@ -139,7 +139,7 @@ describe('Own Puzzles', () => {
     expect(screen.getByText('Unknown opening')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Solve New puzzles' })).toHaveAttribute('href', '#/puzzles/own/solve/chesscom/random')
     expect(screen.getByRole('option', { name: 'chess.com (1)' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'All sites (4)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'All games (4)' })).toBeInTheDocument()
     expect(screen.getByLabelText('Solve in')).toHaveValue('random')
     expect(calls).toContainEqual({ method: 'GET', url: '/api/training/own-puzzles/new?offset=0&limit=20&source=chesscom' })
 
@@ -289,7 +289,7 @@ describe('Own Puzzles', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Keep solving' })).toHaveFocus())
     fireEvent.click(screen.getByRole('button', { name: 'Discard puzzle' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No New Own Puzzles from Lichess right now.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No New Own Puzzles from Lichess games right now.')
     expect(screen.getByRole('status')).toHaveTextContent('Blunder at move 12 (Black), Nov 20, 2026 discarded.')
     expect(calls).toContainEqual({ method: 'POST', url: '/api/training/own-puzzles/41/discard' })
   })
@@ -457,7 +457,7 @@ function groups() {
 function overview(overrides: Record<string, unknown> = {}) {
   return {
     newPuzzles: 4,
-    newBySource: { lichess: 3, chesscom: 1 },
+    newBySource: { lichess: 2, chesscom: 1, bot: 1 },
     discarded: 1,
     lists: lists(),
     groups: groups(),

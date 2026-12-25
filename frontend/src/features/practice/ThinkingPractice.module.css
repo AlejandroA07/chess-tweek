@@ -742,3 +742,76 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Play a game: the board between the two clocks, sized to fit the window. */
+.cleanGame {
+  display: grid;
+  gap: var(--space-2);
+  /* No wider than the board draws itself, so the clocks line up with its edge. */
+  width: min(100%, 34rem, max(20rem, calc(100vh - var(--header-height) - 14rem)));
+  margin-inline: auto;
+}
+
+.clock {
+  justify-self: end;
+  min-width: 6rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-technical);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.clock[data-running] {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+/* The bot's openings: the repertoires, the chosen names, and the search, one under the other. */
+.openings {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.openings legend {
+  font-weight: 700;
+}
+
+.openings p {
+  margin: 0;
+}
+
+.openings .field {
+  width: min(100%, 24rem);
+}
+
+.openingList {
+  display: grid;
+  width: min(100%, 46rem);
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.openingList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.openingResults {
+  width: 100%;
+}

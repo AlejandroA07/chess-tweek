@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 
@@ -14,6 +15,9 @@ import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
  * read it. Progress is read from the linked attempts, so no read writes.
  */
 public interface OpeningsPuzzleStore {
+
+    /** The rating range of every package, from the library's filter. */
+    PuzzleLibraryFilter.Range ratings();
 
     /** Whether the stored index was built with the current rules, rating range, and catalogue. */
     boolean current();

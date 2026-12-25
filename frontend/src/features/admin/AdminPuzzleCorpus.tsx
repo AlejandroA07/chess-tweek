@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { storeResult } from '../../shared/api/queryClient'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import styles from './AdminPuzzleCorpus.module.css'
+import { formatBytes, formatNumber } from './corpusFormat'
+import { LibraryFilterForm } from './LibraryFilterForm'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
@@ -9,16 +11,19 @@ import {
   CorpusRequestError,
   cancelCorpusImport,
   checkCorpusUpdate,
+  compactDatabase,
   isActive,
   requestCorpusStatus,
   startCorpusImport,
+  type CorpusCompaction,
   type CorpusImport,
   type CorpusIssue,
   type CorpusStatus,
+  type LibraryFilter,
 } from '../puzzles/puzzleCorpus'
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; status: CorpusStatus } | { kind: 'error' }
-type Action = 'idle' | 'checking' | 'starting' | 'cancelling'
+type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting'
 
 const POLL_MS = 1_000
 
@@ -31,10 +36,12 @@ const pausedReasons: Record<string, string> = {
   storage_unavailable: 'The local import folder could not be used. Check that var/puzzle-corpus is writable.',
   import_error: 'The import stopped unexpectedly. Saved progress is kept.',
   too_many_rejected: 'Too many records were invalid, so the snapshot was not accepted yet. The downloaded file is kept for a retry.',
+  filter_needed: 'The snapshot is downloaded. Choose which Puzzles to keep below; nothing is stored until then.',
   verification_failed: 'Final verification did not match the imported records. The downloaded file is kept for a retry.',
 }
 
 const failedReasons: Record<string, string> = {
+  replaced: 'You chose other Puzzles to keep, but the new import did not start.',
   source_changed: 'Lichess published a different file during the download, so the partial download was deleted.',
   source_corrupt: 'The downloaded file failed its integrity test and was deleted.',
   checksum_mismatch: 'The downloaded file changed after it was verified and was deleted.',
@@ -77,11 +84,12 @@ export function AdminPuzzleCorpus({
   const corpus = useQuery({
     queryKey: CORPUS_QUERY,
     queryFn: ({ signal }) => requestCorpusStatus(signal),
-    // While an import runs, its progress is read again every POLL_MS. A failed read keeps the
+    // While an import or a compaction runs, its progress is read again every POLL_MS. A failed read keeps the
     // last known progress on screen and is tried again on the next tick.
     refetchInterval: (query) => {
       const latest = query.state.data?.latestImport ?? null
-      return latest !== null && isActive(latest.phase) ? POLL_MS : false
+      const compacting = isCompacting(query.state.data?.compaction ?? null)
+      return compacting || (latest !== null && isActive(latest.phase)) ? POLL_MS : false
     },
   })
   const lostSession = useReadFailure(corpus, sessionFailure, onSessionFailure, ignoreFailure)
@@ -90,19 +98,21 @@ export function AdminPuzzleCorpus({
   const [action, setAction] = useState<Action>('idle')
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const runAction = async (kind: Exclude<Action, 'idle'>) => {
+  const runAction = async (kind: Exclude<Action, 'idle'>, filter?: LibraryFilter) => {
     setAction(kind)
     setActionError(null)
     try {
       const status = kind === 'checking'
         ? await checkCorpusUpdate()
         : kind === 'starting'
-          ? await startCorpusImport()
-          : await cancelCorpusImport()
+          ? await startCorpusImport(filter)
+          : kind === 'compacting'
+            ? await compactDatabase()
+            : await cancelCorpusImport()
       await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
-      setActionError(actionFailure(error, state.kind === 'ready' ? state.status : null))
+      setActionError(actionFailure(error, kind, state.kind === 'ready' ? state.status : null))
       if (error instanceof CorpusRequestError && error.failure === 'no_active_import') {
         void corpus.refetch()
       }
@@ -116,7 +126,8 @@ export function AdminPuzzleCorpus({
       <p className={styles.eyebrow}>Puzzle Library</p>
       <h2 id="puzzle-corpus-title">Lichess Puzzle database</h2>
       <p className={styles.muted}>
-        Chess Tweek stores the complete official Lichess Puzzle snapshot (CC0) once on this Mac.
+        Chess Tweek stores the official Lichess Puzzle snapshot (CC0) on this Mac: all of it, or only the
+        Puzzles you choose to keep.
         Updates happen only when you check and import here.
       </p>
 
@@ -139,6 +150,9 @@ export function AdminPuzzleCorpus({
           onCheck={() => void runAction('checking')}
           onStart={() => void runAction('starting')}
           onCancel={() => void runAction('cancelling')}
+          onCompact={() => void runAction('compacting')}
+          onFilter={(filter) => void runAction('starting', filter)}
+          onSessionFailure={onSessionFailure}
         />
       )}
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
@@ -152,16 +166,24 @@ function CorpusDetails({
   onCheck,
   onStart,
   onCancel,
+  onCompact,
+  onFilter,
+  onSessionFailure,
 }: {
   status: CorpusStatus
   action: Action
   onCheck: () => void
   onStart: () => void
   onCancel: () => void
+  onCompact: () => void
+  onFilter: (filter: LibraryFilter) => void
+  onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
   const latest = status.latestImport
   const active = latest !== null && isActive(latest.phase)
   const resumable = latest !== null && latest.phase === 'paused'
+  const choosing = resumable && latest.failureCode === 'filter_needed'
+  const firstDownload = status.filter === null && !resumable
   const updateAvailable = status.lastCheck?.updateAvailable === true
   const startReason = active
     ? null
@@ -172,7 +194,8 @@ function CorpusDetails({
         : updateAvailable
           ? null
             : 'The stored snapshot is already current.'
-  const busy = action !== 'idle'
+  const compacting = isCompacting(status.compaction)
+  const busy = action !== 'idle' || compacting
 
   return (
     <>
@@ -224,7 +247,7 @@ function CorpusDetails({
             <button className={styles.secondaryButton} type="button" disabled={busy} onClick={onCancel}>
               {action === 'cancelling' ? 'Cancelling…' : 'Cancel import'}
             </button>
-          ) : (
+          ) : !choosing && (
             <button
               className={styles.primaryButton}
               type="button"
@@ -232,7 +255,7 @@ function CorpusDetails({
               aria-describedby={startReason ? 'corpus-start-reason' : undefined}
               onClick={onStart}
             >
-              {action === 'starting' ? 'Starting…' : resumable ? 'Resume import' : 'Download and import'}
+              {action === 'starting' ? 'Starting…' : resumable ? 'Resume import' : firstDownload ? 'Download' : 'Download and import'}
             </button>
           )}
         </div>
@@ -246,15 +269,79 @@ function CorpusDetails({
           <p className={styles.muted}>
             The import downloads {formatBytes(status.lastCheck.remoteBytes)} and needs about{' '}
             {formatBytes(status.storage.requiredFreeBytes)} of additional free space while it builds
-            the library. The downloaded file is deleted after verification.
+            the library. {firstDownload
+              ? 'After the download you choose which Puzzles to keep.'
+              : 'It keeps the Puzzles you chose below.'}{' '}
+            The downloaded file stays on this Mac, so you can change that choice later.
           </p>
         )}
+      </section>
+
+      {(status.stored !== null || status.filter !== null || choosing) && (
+        <LibraryFilterForm
+          status={status}
+          disabled={busy || active}
+          onApply={onFilter}
+          onSessionFailure={onSessionFailure}
+        />
+      )}
+
+      <section className={styles.section} aria-labelledby="corpus-storage-title">
+        <h3 id="corpus-storage-title" className={styles.subheading}>Storage</h3>
+        <p className={styles.muted}>
+          Check and compact tests the whole database for damage, then gives back the space that deleted
+          data left behind: about {formatBytes(status.storage.reclaimableBytes)} now. It needs{' '}
+          {formatBytes(status.storage.compactFreeBytes)} of free disk space while it runs and can take a few
+          minutes. Do not train or change anything until it finishes.
+        </p>
+        <div className={styles.actions}>
+          <button className={styles.secondaryButton} type="button" disabled={busy || active} onClick={onCompact}>
+            {action === 'compacting' ? 'Starting…' : 'Check and compact'}
+          </button>
+        </div>
+        {active && <p className={styles.muted}>Check and compact is available when this import stops.</p>}
+        <div aria-live="polite">
+          {status.compaction && <CompactionState compaction={status.compaction} />}
+        </div>
       </section>
 
       {latest && <ImportSection latest={latest} />}
       {latest && status.issues.length > 0 && <IssueList issues={status.issues} latest={latest} />}
     </>
   )
+}
+
+function isCompacting(compaction: CorpusCompaction | null) {
+  return compaction !== null && compaction.finishedAt === null
+}
+
+function CompactionState({ compaction }: { compaction: CorpusCompaction }) {
+  switch (compaction.phase) {
+    case 'checking':
+      return <Progress label="Checking the database for damage" />
+    case 'compacting':
+      return <Progress label="Compacting the database" />
+    case 'compacted':
+      return (
+        <p className={styles.successText}>
+          <strong>Checked and compacted.</strong> No damage found. The database went from{' '}
+          {formatBytes(compaction.bytesBefore)} to {formatBytes(compaction.bytesAfter ?? compaction.bytesBefore)}.
+        </p>
+      )
+    case 'damaged':
+      return (
+        <p className={styles.errorText}>
+          <strong>The database is damaged.</strong> It was not compacted or changed. Restore a backup from
+          Backups above.
+        </p>
+      )
+    case 'failed':
+      return (
+        <p className={styles.warningText}>
+          <strong>Not compacted.</strong> Your data is as it was. Try again when nothing else is running.
+        </p>
+      )
+  }
 }
 
 function ImportSection({ latest }: { latest: CorpusImport }) {
@@ -270,6 +357,7 @@ function ImportSection({ latest }: { latest: CorpusImport }) {
         {formatNumber(latest.processedRecords)} records read · {formatNumber(latest.insertedPuzzles)} new ·{' '}
         {formatNumber(latest.updatedPuzzles)} updated · {formatNumber(latest.unchangedPuzzles)} unchanged ·{' '}
         {formatNumber(latest.rejectedRecords)} rejected · {formatNumber(latest.conflictingRecords)} conflicts
+        {latest.filteredRecords > 0 && <> · {formatNumber(latest.filteredRecords)} outside your choice</>}
         {latest.phase === 'verified' && (
           <>
             {' '}· {formatNumber(latest.removedPuzzles)} removed · {formatNumber(latest.retainedPuzzles)} kept
@@ -300,12 +388,12 @@ function ImportState({ latest }: { latest: CorpusImport }) {
         />
       )
     case 'finalizing':
-      return <Progress label="Removing Puzzles missing from this snapshot and verifying the library" />
+      return <Progress label="Removing Puzzles that are not in this import and verifying the library" />
     case 'paused':
       return (
         <p className={styles.warningText}>
           <strong>Paused.</strong> {pausedReasons[latest.failureCode ?? ''] ?? 'Saved progress is kept.'}{' '}
-          Resume import continues where it stopped.
+          {latest.failureCode !== 'filter_needed' && 'Resume import continues where it stopped.'}
         </p>
       )
     case 'failed':
@@ -319,7 +407,7 @@ function ImportState({ latest }: { latest: CorpusImport }) {
       return (
         <p className={styles.successText}>
           <strong>Verified.</strong> Completed {latest.completedAt ? formatInstant(latest.completedAt) : ''}.{' '}
-          {latest.sourceDeleted ? 'The downloaded file was deleted.' : 'The downloaded file is being removed.'}
+          {latest.sourceDeleted ? 'The downloaded file was deleted.' : 'The downloaded file is kept.'}
         </p>
       )
   }
@@ -369,18 +457,26 @@ function IssueList({ issues, latest }: { issues: CorpusIssue[]; latest: CorpusIm
   )
 }
 
-function actionFailure(error: unknown, status: CorpusStatus | null) {
+function actionFailure(error: unknown, action: Action, status: CorpusStatus | null) {
   const failure = error instanceof CorpusRequestError ? error.failure : null
   switch (failure) {
     case 'update_check_failed':
       return 'Lichess could not be reached for the file details. Nothing changed; try again later.'
     case 'import_running':
       return 'An import is already running.'
+    case 'compaction_running':
+      return 'The database is being checked and compacted. Try again when it finishes.'
     case 'no_update_available':
       return 'No update is available. Check for update first.'
     case 'insufficient_disk':
+      if (action === 'compacting') {
+        return `There is not enough free disk space. Compacting needs ${
+          formatBytes(status?.storage.compactFreeBytes ?? 0)} free.`
+      }
       return `There is not enough free disk space. The import needs the download plus about ${
         formatBytes(status?.storage.requiredFreeBytes ?? 0)} free.`
+    case 'filter_needed':
+      return 'Choose which Puzzles to keep first.'
     case 'no_active_import':
       return 'The import had already stopped.'
     default:
@@ -395,21 +491,6 @@ function readable(code: string) {
 
 function percent(value: number, max: number) {
   return max <= 0 ? '0%' : `${Math.min(100, Math.floor((value / max) * 100))}%`
-}
-
-function formatNumber(value: number) {
-  return value.toLocaleString('en-US')
-}
-
-function formatBytes(value: number) {
-  const units = ['bytes', 'KB', 'MB', 'GB', 'TB']
-  let amount = value
-  let unit = 0
-  while (amount >= 1000 && unit < units.length - 1) {
-    amount /= 1000
-    unit += 1
-  }
-  return unit === 0 ? `${value} bytes` : `${amount.toLocaleString('en-US', { maximumFractionDigits: 1 })} ${units[unit]}`
 }
 
 function formatDay(value: string) {

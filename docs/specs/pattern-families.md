@@ -21,7 +21,7 @@ The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A
 ## Owner decisions
 
 1. **Fingerprint (2026-12-14):** the lead-in and the fork, as defined above. A stricter fingerprint, which also fixes where every piece involved stands relative to the fork square, was tried and gave very alike families, but left 42% of the fork puzzles in families of one. The owner chose the looser rule. The strict rule is kept below for later.
-2. **Rating bands (2026-12-14):** 1500–1699, 1700–1899, 1900–2099, and 2100–2299. A package holds every puzzle of its family in its band; there is no fixed package size.
+2. **Rating bands (2026-12-14):** 1500–1699, 1700–1899, 1900–2099, and 2100–2299. A package holds every puzzle of its family in its band; there is no fixed package size. Since 2026-12-25 (#238) these are the bands of a whole library; when the owner keeps a rating range, the bands are 200 points wide from its lower end (`docs/specs/puzzle-library-filter.md`).
 3. **Smallest package (2026-12-14):** a package with fewer than 10 puzzles is not shown.
 4. **Motifs (2026-12-14):** Fork first. Then Pin, Skewer, and Discovered attack, each with its own fingerprint rules, which name the pieces involved in the same way. Themes without clear piece roles, such as Deflection or Quiet move, are not planned.
 5. **Order inside a package (2026-12-14):** fewest pieces on the board first, then the shorter solution, then the lower rating.

@@ -87,7 +87,10 @@ function stub(answers: Answers) {
 
 function corpus(stored: { snapshotDate: string } | null, running: { phase: string } | null = null) {
   return {
-    storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
+    storage: {
+      databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944,
+      reclaimableBytes: 200_000, compactFreeBytes: 2_000_000,
+    },
     stored: stored === null ? null : {
       snapshotDate: stored.snapshotDate,
       sourceUrl: 'https://database.lichess.org/lichess_db_puzzle.csv.zst',
@@ -119,6 +122,7 @@ function corpus(stored: { snapshotDate: string } | null, running: { phase: strin
       completedAt: null,
     },
     issues: [],
+    compaction: null,
   }
 }
 

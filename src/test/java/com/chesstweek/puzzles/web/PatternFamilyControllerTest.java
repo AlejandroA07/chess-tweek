@@ -26,6 +26,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class PatternFamilyControllerTest {
 
+    private static final PatternFamilies.Band FROM_1500 = new PatternFamilies.Band(1500, 1700);
+    private static final PatternFamilies.Band FROM_1900 = new PatternFamilies.Band(1900, 2100);
+    private static final PatternFamilies.Band FROM_2100 = new PatternFamilies.Band(2100, 2300);
+
     private static final jakarta.servlet.http.Cookie SESSION =
             new jakarta.servlet.http.Cookie("__Host-chess_tweek_session", "sealed-session");
     private static final String ORIGIN = "http://127.0.0.1:8080";
@@ -82,7 +86,7 @@ class PatternFamilyControllerTest {
                 .andExpect(jsonPath("$.attempt.rating").value(1588))
                 .andExpect(jsonPath("$.progress.presented").value(13))
                 .andExpect(content().string(not(containsString("e7f5"))));
-        assertThat(families.bands).containsExactly(PatternFamilies.Band.FROM_1500);
+        assertThat(families.bands).containsExactly(FROM_1500);
         assertThat(families.keys).containsExactly(FAMILY);
 
         families.outcome = PatternFamilies.NextOutcome.COMPLETE;
@@ -96,7 +100,7 @@ class PatternFamilyControllerTest {
 
         mockMvc.perform(post(BASE + "/fork/" + FAMILY + "/2100-2300/restart").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNoContent());
-        assertThat(families.bands).last().isEqualTo(PatternFamilies.Band.FROM_2100);
+        assertThat(families.bands).last().isEqualTo(FROM_2100);
         families.missing = true;
         mockMvc.perform(post(BASE + "/fork/q-kr/2100-2300/restart").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNotFound())
@@ -108,7 +112,8 @@ class PatternFamilyControllerTest {
         var authorizations = new AtomicInteger();
         MockMvc mockMvc = mockMvc(counting(authorizations));
         for (String path : List.of(
-                "/fork/" + FAMILY + "/1500-1600/attempts", "/fork/" + FAMILY + "/2300-2500/restart",
+                "/fork/" + FAMILY + "/1500-1750/attempts", "/fork/" + FAMILY + "/1700-1500/restart",
+                "/fork/" + FAMILY + "/1550-1700/attempts", "/fork/" + FAMILY + "/01500-1700/restart",
                 "/fork/N-KQ/1500-1700/attempts", "/fork/n%20kq/1500-1700/attempts",
                 "/fork/" + "n".repeat(401) + "/1500-1700/attempts", "/Fork/" + FAMILY + "/1500-1700/restart")) {
             mockMvc.perform(post(BASE + path).cookie(SESSION).header("Origin", ORIGIN))
@@ -185,7 +190,7 @@ class PatternFamilyControllerTest {
                 return Optional.empty();
             }
             return Optional.of(new FamilyList(motif, List.of(new FamilySummary(FAMILY, 1_814,
-                    List.of(new BandSize(Band.FROM_1500, 892), new BandSize(Band.FROM_1900, 922))))));
+                    List.of(new BandSize(FROM_1500, 892), new BandSize(FROM_1900, 922))))));
         }
 
         @Override
@@ -195,8 +200,8 @@ class PatternFamilyControllerTest {
                 return Optional.empty();
             }
             return Optional.of(new Family(motif, familyKey, List.of(
-                    new PackageEntry(Band.FROM_1500, 892, new Progress(12, 1588)),
-                    new PackageEntry(Band.FROM_1900, 922, null))));
+                    new PackageEntry(FROM_1500, 892, new Progress(12, 1588)),
+                    new PackageEntry(FROM_1900, 922, null))));
         }
 
         @Override

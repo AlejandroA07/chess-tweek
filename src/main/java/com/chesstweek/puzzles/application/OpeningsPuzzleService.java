@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 import com.chesstweek.puzzles.api.VariationPuzzles;
@@ -74,7 +75,8 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
             }
             openings.add(new OpeningEntry(opening, variations));
         }
-        return new Overview(LOW_RATING, HIGH_RATING, openings);
+        PuzzleLibraryFilter.Range ratings = store.ratings();
+        return new Overview(ratings.low(), ratings.high(), openings);
     }
 
     @Override
@@ -90,7 +92,7 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
         if (opening.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new VariationDetail(opening.get(), variation(key, snapshot),
+        return Optional.of(new VariationDetail(opening.get(), store.ratings(), variation(key, snapshot),
                 line(key).map(OpeningTable.Line::moves).orElse(List.of())));
     }
 

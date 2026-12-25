@@ -3,7 +3,6 @@ package com.chesstweek.puzzles.application;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +54,7 @@ public class PatternFamilyService implements PatternFamilies {
         List<FamilySummary> families = new ArrayList<>();
         for (Map.Entry<String, List<BandSize>> family : byFamily.entrySet()) {
             List<BandSize> packages = new ArrayList<>(family.getValue());
-            packages.sort(Comparator.comparing(BandSize::band));
+            packages.sort(Comparator.comparingInt(size -> size.band().low()));
             int puzzles = packages.stream().mapToInt(BandSize::puzzles).sum();
             families.add(new FamilySummary(family.getKey(), puzzles, List.copyOf(packages)));
         }
@@ -76,7 +75,7 @@ public class PatternFamilyService implements PatternFamilies {
         }
         Map<Band, Progress> progress = store.progress(accountId, motif, familyKey);
         List<PackageEntry> packages = new ArrayList<>();
-        for (Map.Entry<Band, Integer> size : new EnumMap<>(sizes).entrySet()) {
+        for (Map.Entry<Band, Integer> size : sizes.entrySet()) {
             packages.add(new PackageEntry(size.getKey(), size.getValue(), progress.get(size.getKey())));
         }
         return Optional.of(new Family(motif, familyKey, List.copyOf(packages)));

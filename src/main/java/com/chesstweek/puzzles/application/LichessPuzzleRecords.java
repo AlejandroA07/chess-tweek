@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
+
 import io.github.wolfraam.chessgame.ChessGame;
 import io.github.wolfraam.chessgame.move.Move;
 import io.github.wolfraam.chessgame.notation.NotationType;
@@ -80,6 +82,26 @@ public final class LichessPuzzleRecords {
                     "malformed_record", "Puzzle snapshot contains a malformed record");
         }
         return parse(fields);
+    }
+
+    /**
+     * Whether a filter accepts a source record, read from its four rating and quality fields only,
+     * so a whole snapshot can be counted quickly. A record whose fields cannot be read is not.
+     */
+    static boolean accepted(String line, PuzzleLibraryFilter filter) {
+        int[] values = new int[4];
+        // The rating is the fourth field; the ID, position, and moves before it hold no comma.
+        int start = line.indexOf(',', line.indexOf(',', line.indexOf(',') + 1) + 1) + 1;
+        try {
+            for (int index = 0; index < values.length; index++) {
+                int end = line.indexOf(',', start);
+                values[index] = Integer.parseInt(line, start, end, 10);
+                start = end + 1;
+            }
+        } catch (NumberFormatException | IndexOutOfBoundsException exception) {
+            return false;
+        }
+        return filter.accepts(values[0], values[1], values[2], values[3]);
     }
 
     /** Returns the stable external ID of a record when it can be read, for issue reporting. */

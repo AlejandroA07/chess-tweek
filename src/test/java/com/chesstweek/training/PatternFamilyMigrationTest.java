@@ -34,7 +34,7 @@ class PatternFamilyMigrationTest {
                           ?, 'c8e7 g8f7 e7f5', 'https://lichess.org/game4p7AO', 'CC0-1.0', 0)
                 """, FEN, FEN);
 
-        migrate(dataSource, null);
+        migrate(dataSource, "43");
 
         for (String table : new String[] {
                 "training_puzzle_family_fingerprint", "training_puzzle_family_member",
@@ -64,6 +64,20 @@ class PatternFamilyMigrationTest {
                 INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
                 VALUES ('fork', 'n-kq', 1700, 9)
                 """)).isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+
+        // V52 lets a band start wherever the library's rating range does, and nowhere else.
+        migrate(dataSource, null);
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
+                VALUES ('fork', 'n-kb', 1600, 12)
+                """);
+        for (String row : new String[] {"'n-kq', 0, 12", "'n-kq', 4000, 12", "'n-kq', 1700, 9"}) {
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
+                    VALUES ('fork', %s)
+                    """.formatted(row)))
+                    .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+        }
     }
 
     private static SQLiteDataSource dataSource(Path directory) {

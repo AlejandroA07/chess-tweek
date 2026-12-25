@@ -68,7 +68,8 @@ public class VariationPuzzleService implements VariationPuzzles {
             for (Phase phase : Phase.values()) {
                 entries.add(new PackageEntry(phase, sizes.get(phase), progress.get(phase)));
             }
-            return new Packages(new Source(source.kind(), source.key(), category.displayName()), entries);
+            return new Packages(new Source(source.kind(), source.key(), category.displayName()),
+                    store.ratings(), entries);
         });
     }
 

@@ -15,6 +15,7 @@ import java.util.Optional;
  */
 public interface VariationPuzzles {
 
+    /** The range while the library holds every rating; otherwise packages use the library's. */
     int LOW_RATING = 1800;
     /** The most Puzzles one package holds: its hardest ones (owner decision, 2026-11-30). */
     int MAX_PUZZLES = 1000;
@@ -113,7 +114,7 @@ public interface VariationPuzzles {
     /** How many Puzzles were presented since the package was (re)started, and the last rating. */
     record Progress(int presented, int lastRating) {}
 
-    record Packages(Source source, List<PackageEntry> packages) {
+    record Packages(Source source, PuzzleLibraryFilter.Range ratings, List<PackageEntry> packages) {
 
         public Packages {
             packages = List.copyOf(packages);

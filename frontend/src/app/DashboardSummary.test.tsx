@@ -179,7 +179,10 @@ function ratingContext(rapid: Array<{ playedAt: string; rating: number }>) {
 
 function corpus(recordCount: number | null) {
   return {
-    storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
+    storage: {
+      databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944,
+      reclaimableBytes: 200_000, compactFreeBytes: 2_000_000,
+    },
     stored: recordCount === null ? null : {
       snapshotDate: '2026-11-01',
       sourceUrl: 'https://database.lichess.org/lichess_db_puzzle.csv.zst',
@@ -191,6 +194,7 @@ function corpus(recordCount: number | null) {
     lastCheck: null,
     latestImport: null,
     issues: [],
+    compaction: null,
   }
 }
 

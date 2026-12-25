@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.shared.chess.ExplorerLine;
@@ -136,7 +137,7 @@ class VariationPuzzlesControllerTest {
                 if (!openingName.startsWith("Caro-Kann")) {
                     return Optional.empty();
                 }
-                return Optional.of(new Packages(SOURCE, List.of(
+                return Optional.of(new Packages(SOURCE, new PuzzleLibraryFilter.Range(1800, 2200), List.of(
                         new PackageEntry(Phase.OPENING, 40, new Progress(3, 2100)),
                         new PackageEntry(Phase.MIDDLEGAME, 12, null))));
             }

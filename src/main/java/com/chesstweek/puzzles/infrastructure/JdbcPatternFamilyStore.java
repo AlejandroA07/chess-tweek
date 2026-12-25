@@ -1,7 +1,8 @@
 package com.chesstweek.puzzles.infrastructure;
 
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.chesstweek.puzzles.api.PatternFamilies.Band;
 import com.chesstweek.puzzles.api.PatternFamilies.Progress;
 import com.chesstweek.puzzles.api.PatternFamilies;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PatternFamilyStore;
 
 /**
@@ -25,10 +27,7 @@ import com.chesstweek.puzzles.application.PatternFamilyStore;
 @Repository
 public class JdbcPatternFamilyStore implements PatternFamilyStore {
 
-    /** The rating range covered by the bands. */
-    private static final int LOW = Band.FROM_1500.low();
-    private static final int HIGH = Band.FROM_2100.high();
-    private static final int BAND_WIDTH = 200;
+    private static final int BAND_WIDTH = PuzzleLibraryFilter.BAND_WIDTH;
 
     /**
      * A family is the forking piece (owner decision, 2026-12-14): the piece letter after the moves
@@ -55,6 +54,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
 
     @Override
     public List<Long> pendingFingerprints(String motif, int rulesVersion) {
+        List<Band> bands = bands();
         return jdbc.queryForList("""
                 SELECT l.puzzle_id
                 FROM training_puzzle_category category
@@ -65,7 +65,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                   AND l.rating >= ? AND l.rating < ?
                   AND (f.puzzle_id IS NULL OR f.rules_version <> ?)
                 ORDER BY l.puzzle_id
-                """, Long.class, motif, motif, LOW, HIGH, rulesVersion);
+                """, Long.class, motif, motif, bands.getFirst().low(), bands.getLast().high(), rulesVersion);
     }
 
     @Override
@@ -107,6 +107,9 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
     @Transactional
     @Override
     public void rebuildPackages(String motif, int rulesVersion) {
+        List<Band> bands = bands();
+        int low = bands.getFirst().low();
+        int high = bands.getLast().high();
         jdbc.update("DELETE FROM training_puzzle_family_package WHERE motif = ?", motif);
         jdbc.update("DELETE FROM training_puzzle_family_member WHERE motif = ?", motif);
         jdbc.update("""
@@ -125,8 +128,8 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                       AND l.rating >= ? AND l.rating < ?
                       AND f.family_key IS NOT NULL)
                 WHERE size >= ?
-                """.formatted(FAMILY), motif, LOW, BAND_WIDTH, BAND_WIDTH, LOW, LOW, BAND_WIDTH, motif, rulesVersion,
-                motif, LOW, HIGH, PatternFamilies.MIN_PACKAGE_SIZE);
+                """.formatted(FAMILY), motif, low, BAND_WIDTH, BAND_WIDTH, low, low, BAND_WIDTH, motif, rulesVersion,
+                motif, low, high, PatternFamilies.MIN_PACKAGE_SIZE);
         jdbc.update("""
                 INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
                 SELECT motif, family_key, band, COUNT(*)
@@ -155,6 +158,19 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
         return Boolean.TRUE.equals(stale);
     }
 
+    /** The library's rating bands, lowest first; there is always at least one. */
+    private List<Band> bands() {
+        return StoredLibraryFilter.current(jdbc).bands();
+    }
+
+    private Map<Integer, Band> bandsByLow() {
+        Map<Integer, Band> bands = new HashMap<>();
+        for (Band band : bands()) {
+            bands.put(band.low(), band);
+        }
+        return bands;
+    }
+
     /** The first argument, then every family, then the rest, for a query with one family list. */
     private static Object[] withFamilies(String first, Object... rest) {
         List<Object> arguments = new java.util.ArrayList<>();
@@ -166,35 +182,44 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
 
     @Override
     public List<PackageRow> packages(String motif) {
+        Map<Integer, Band> bands = bandsByLow();
         return jdbc.query("""
                 SELECT family_key, band, puzzle_count FROM training_puzzle_family_package
                 WHERE motif = ?
                 """, (row, number) -> new PackageRow(
-                        row.getString(1), Band.fromLow(row.getInt(2)).orElseThrow(), row.getInt(3)),
-                motif);
+                        row.getString(1), bands.get(row.getInt(2)), row.getInt(3)),
+                motif).stream().filter(row -> row.band() != null).toList();
     }
 
     @Override
     public Map<Band, Integer> packageSizes(String motif, String familyKey) {
-        Map<Band, Integer> sizes = new EnumMap<>(Band.class);
+        Map<Integer, Band> bands = bandsByLow();
+        Map<Band, Integer> sizes = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT band, puzzle_count FROM training_puzzle_family_package
                 WHERE motif = ? AND family_key = ?
+                ORDER BY band
                 """, row -> {
-                    sizes.put(Band.fromLow(row.getInt(1)).orElseThrow(), row.getInt(2));
+                    Band band = bands.get(row.getInt(1));
+                    if (band != null) {
+                        sizes.put(band, row.getInt(2));
+                    }
                 }, motif, familyKey);
         return sizes;
     }
 
     @Override
     public Map<Band, Progress> progress(String accountId, String motif, String familyKey) {
-        Map<Band, Progress> progress = new EnumMap<>(Band.class);
+        Map<Integer, Band> bands = bandsByLow();
+        Map<Band, Progress> progress = new HashMap<>();
         jdbc.query("""
                 SELECT band, presented, last_rating FROM training_puzzle_family_progress
                 WHERE account_id = ? AND motif = ? AND family_key = ?
                 """, row -> {
-                    progress.put(Band.fromLow(row.getInt(1)).orElseThrow(),
-                            new Progress(row.getInt(2), row.getInt(3)));
+                    Band band = bands.get(row.getInt(1));
+                    if (band != null) {
+                        progress.put(band, new Progress(row.getInt(2), row.getInt(3)));
+                    }
                 }, accountId, motif, familyKey);
         return progress;
     }

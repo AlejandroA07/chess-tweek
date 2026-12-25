@@ -75,7 +75,7 @@ public final class VariationPuzzlesController {
                                 opening.get().name(),
                                 new SourceResponse(SourceKind.of(found.source().kind()), found.source().key(), found.source().name()),
                                 found.packages().stream().map(entry -> new PackageResponse(
-                                        VariationPhase.of(entry.phase()), VariationPuzzles.LOW_RATING, VariationPuzzles.HIGH_RATING,
+                                        VariationPhase.of(entry.phase()), found.ratings().low(), found.ratings().high(),
                                         entry.puzzles(),
                                         entry.progress() == null ? null
                                                 : new ProgressResponse(entry.progress().presented(), entry.progress().lastRating())))

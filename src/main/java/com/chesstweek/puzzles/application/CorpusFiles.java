@@ -6,6 +6,7 @@ import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -65,6 +66,22 @@ final class CorpusFiles {
         deleteQuietly(partFile(importId));
         deleteQuietly(sourceFile(importId));
         return existingBytes(partFile(importId)) == 0 && existingBytes(sourceFile(importId)) == 0;
+    }
+
+    /** Hands an import's files to a later import of the same snapshot, which then need not download it. */
+    void adopt(long fromImportId, long toImportId) {
+        move(partFile(fromImportId), partFile(toImportId));
+        move(sourceFile(fromImportId), sourceFile(toImportId));
+    }
+
+    private static void move(Path from, Path to) {
+        try {
+            if (Files.isRegularFile(from, LinkOption.NOFOLLOW_LINKS)) {
+                Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
+            }
+        } catch (IOException exception) {
+            LOGGER.warn("Puzzle corpus source file could not be reused; it is downloaded again");
+        }
     }
 
     static void deleteQuietly(Path file) {

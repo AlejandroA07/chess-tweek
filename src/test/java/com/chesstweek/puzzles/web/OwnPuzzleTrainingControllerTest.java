@@ -77,9 +77,10 @@ class OwnPuzzleTrainingControllerTest {
         mockMvc.perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.newPuzzles").value(4))
+                .andExpect(jsonPath("$.newPuzzles").value(6))
                 .andExpect(jsonPath("$.newBySource.lichess").value(3))
                 .andExpect(jsonPath("$.newBySource.chesscom").value(1))
+                .andExpect(jsonPath("$.newBySource.bot").value(2))
                 .andExpect(jsonPath("$.discarded").value(1))
                 .andExpect(jsonPath("$.lists[3].list").value("retiring"))
                 .andExpect(jsonPath("$.lists[3].puzzles").value(2))
@@ -330,7 +331,7 @@ class OwnPuzzleTrainingControllerTest {
             if (failure) {
                 throw new IllegalStateException("storage");
             }
-            return new Overview(4, 3, 1, 1, lists(), GROUPS);
+            return new Overview(6, 3, 1, 2, 1, lists(), GROUPS);
         }
 
         @Override

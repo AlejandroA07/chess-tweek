@@ -35,9 +35,10 @@ public interface GuidedGames {
     /** The most attempts at one owner move. */
     int MAX_ATTEMPTS = 50;
     int MAX_TITLE_LENGTH = 120;
-    /** Stockfish's limited-strength rating range, as the game-review engine player defines it. */
-    int MIN_RATING = 1320;
-    int MAX_RATING = 3190;
+    /** Stockfish's rating range, as the games module's engine player defines it. */
+    int MIN_RATING = 400;
+    /** Full strength, the step after 3150; new choices go in steps of 50 (docs/specs/bot-games.md, decision 7). */
+    int MAX_RATING = 3200;
     int DEFAULT_RATING = 1500;
     /** The most moves of a review line. */
     int MAX_LINE_MOVES = 8;

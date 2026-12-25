@@ -88,10 +88,11 @@ public final class GameJson {
         }
     }
 
-    /** The site a game was played on. */
+    /** The site a game was played on, or the bot games played here. */
     public enum GameSite {
         LICHESS("lichess"),
-        CHESSCOM("chesscom");
+        CHESSCOM("chesscom"),
+        BOT("bot");
 
         private final String json;
 

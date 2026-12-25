@@ -1,5 +1,6 @@
 package com.chesstweek.shared.chess;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -77,6 +78,12 @@ public final class ExplorerPosition {
     /** Whether the side to move has a legal move, so the game has not ended on the board. */
     public boolean hasLegalMove() {
         return !new ChessGame(fen).getLegalMoves().isEmpty();
+    }
+
+    /** Every legal move of the side to move, in UCI. */
+    public List<String> legalMoves() {
+        ChessGame game = new ChessGame(fen);
+        return game.getLegalMoves().stream().map(move -> game.getNotation(NotationType.UCI, move)).toList();
     }
 
     /** Whether the side to move is in check. */

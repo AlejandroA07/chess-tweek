@@ -135,6 +135,9 @@ class DashboardRatingContextControllerTest {
         mockMvc.perform(get("/api/dashboard/rating-context").queryParam("source", "chess.com").cookie(SESSION))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_rating_context_request"));
+        // Bot games count in no rating.
+        mockMvc.perform(get("/api/dashboard/rating-context").queryParam("source", "bot").cookie(SESSION))
+                .andExpect(status().isBadRequest());
         assertThat(authorizations).hasValue(1);
     }
 

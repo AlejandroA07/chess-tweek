@@ -48,6 +48,48 @@ export interface BackupsResponse {
     pendingRestore: string | null;
 }
 
+export interface BotGameChoicesResponse {
+    fullStrength: number;
+    lowestMeasuredRating: number;
+    lowestRating: number;
+    maxOpenings: number;
+    minutes: number[];
+    ratingStep: number;
+    standardMinutes: number;
+    standardRating: number;
+    winsToBeat: number;
+}
+
+export interface BotGameHomeResponse {
+    choices: BotGameChoicesResponse;
+    game: BotGameResponse | null;
+    ratings: BotRatingResponse[];
+    repertoires: BotRepertoireResponse[];
+}
+
+export interface BotGameOpeningResponse {
+    name: string | null;
+    repertoireId: number | null;
+}
+
+export interface BotGameResponse {
+    botMs: number;
+    clockRunning: boolean;
+    ending: BotGameEnding | null;
+    fen: string;
+    id: number;
+    lastMove: string | null;
+    minutes: number;
+    openings: BotGameOpeningResponse[];
+    ownerMs: number;
+    ownerSide: PlayerColor;
+    phase: BotGamePhase;
+    ply: number;
+    rating: number;
+    result: GameOutcome | null;
+    storedGameId: string | null;
+}
+
 export interface BotGroupResponse {
     aiLevel: number | null;
     draws: number;
@@ -59,6 +101,24 @@ export interface BotGroupResponse {
     wins: number;
 }
 
+export interface BotNamedOpeningResponse {
+    botSide: PlayerColor;
+    name: string;
+}
+
+export interface BotOpeningSearchResponse {
+    openings: BotNamedOpeningResponse[];
+}
+
+export interface BotRatingResponse {
+    beaten: boolean;
+    draws: number;
+    losses: number;
+    rating: number;
+    streak: number;
+    wins: number;
+}
+
 export interface BotRecordResponse {
     draws: number;
     games: number;
@@ -67,6 +127,12 @@ export interface BotRecordResponse {
     losses: number;
     lowestRating: number | null;
     wins: number;
+}
+
+export interface BotRepertoireResponse {
+    botSide: PlayerColor;
+    id: number;
+    name: string;
 }
 
 export interface CatalogResponse {
@@ -724,6 +790,7 @@ export interface MyGamesResponse {
 }
 
 export interface NewBySourceResponse {
+    bot: number;
     chesscom: number;
     lichess: number;
 }
@@ -1395,6 +1462,10 @@ export interface WikibooksBody {
     status: WikibooksStatus;
 }
 
+export type BotGameEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "resignation" | "timeout";
+
+export type BotGamePhase = "owner_to_move" | "bot_to_move" | "finished";
+
 export type BotGroupType = "lichess_ai" | "bot_rating_band" | "bot_unrated";
 
 export type CategoryKind = "theme" | "opening-family" | "opening-variation";
@@ -1409,7 +1480,7 @@ export type FamilyBand = "1500-1700" | "1700-1900" | "1900-2100" | "2100-2300";
 
 export type GameOutcome = "win" | "draw" | "loss";
 
-export type GameSite = "lichess" | "chesscom";
+export type GameSite = "lichess" | "chesscom" | "bot";
 
 export type GameSpeed = "ultraBullet" | "bullet" | "blitz" | "rapid" | "classical" | "correspondence";
 
@@ -1453,7 +1524,7 @@ export type NoteSource = "starter" | "owner";
 
 export type OpponentKind = "stockfish" | "common_replies";
 
-export type OwnGameSource = "lichess" | "chesscom";
+export type OwnGameSource = "lichess" | "chesscom" | "bot";
 
 export type OwnLabel = "inaccuracy" | "mistake" | "blunder";
 

@@ -14,6 +14,8 @@ class GameRefTest {
         assertThat(GameRef.parse("chesscom", "128564733217"))
                 .contains(new GameRef(GameRef.Source.CHESSCOM, "128564733217"));
         assertThat(GameRef.parse("chesscom", "7")).isPresent();
+        assertThat(GameRef.parse("bot", "a1b2c3d4e5f6g7h8"))
+                .contains(new GameRef(GameRef.Source.BOT, "a1b2c3d4e5f6g7h8"));
     }
 
     @Test
@@ -29,6 +31,8 @@ class GameRefTest {
         assertThat(GameRef.parse("chesscom", "")).isEmpty();
         assertThat(GameRef.parse("chesscom", "1".repeat(21))).isEmpty();
         assertThat(GameRef.parse("chesscom", "-12345")).isEmpty();
+        assertThat(GameRef.parse("bot", "a1b2c3d4")).isEmpty();
+        assertThat(GameRef.parse("bot", "A1B2C3D4E5F6G7H8")).isEmpty();
     }
 
     @Test

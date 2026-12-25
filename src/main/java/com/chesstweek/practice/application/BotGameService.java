@@ -1,0 +1,332 @@
+package com.chesstweek.practice.application;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.random.RandomGenerator;
+import java.util.regex.Pattern;
+
+import io.github.wolfraam.chessgame.ChessGame;
+import io.github.wolfraam.chessgame.board.Piece;
+import io.github.wolfraam.chessgame.board.PieceType;
+import io.github.wolfraam.chessgame.board.Square;
+import io.github.wolfraam.chessgame.move.Move;
+import io.github.wolfraam.chessgame.notation.NotationType;
+import io.github.wolfraam.chessgame.result.ChessGameResult;
+import io.github.wolfraam.chessgame.result.ChessGameResultType;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.chesstweek.games.api.BotGameArchive;
+import com.chesstweek.games.api.CatalogGame;
+import com.chesstweek.games.api.EnginePlayer;
+import com.chesstweek.games.api.GameRef;
+import com.chesstweek.practice.api.BotGames;
+import com.chesstweek.practice.application.BotGameStore.GameRow;
+import com.chesstweek.shared.chess.ExplorerLine;
+import com.chesstweek.shared.chess.ExplorerPosition;
+
+/** The rules of a bot game: its sides, openings, clocks, and ends (docs/specs/bot-games.md). */
+@Service
+class BotGameService implements BotGames {
+
+    private static final Pattern ACCOUNT_ID = Pattern.compile("[A-Za-z0-9_-]{1,32}");
+
+    private final BotGameStore store;
+    private final BotOpenings openings;
+    private final BotGameArchive archive;
+    private final Clock clock;
+    private final RandomGenerator random;
+
+    @Autowired
+    BotGameService(BotGameStore store, BotOpenings openings, BotGameArchive archive) {
+        this(store, openings, archive, Clock.systemUTC(), new SecureRandom());
+    }
+
+    BotGameService(BotGameStore store, BotOpenings openings, BotGameArchive archive, Clock clock, RandomGenerator random) {
+        this.store = store;
+        this.openings = openings;
+        this.archive = archive;
+        this.clock = clock;
+        this.random = random;
+    }
+
+    @Override
+    public Optional<Game> latest(String accountId) {
+        requireAccount(accountId);
+        return store.latest(accountId).map(this::view);
+    }
+
+    @Override
+    public Optional<Game> game(String accountId, long gameId) {
+        requireAccount(accountId);
+        return store.game(accountId, gameId).map(this::view);
+    }
+
+    @Override
+    public List<RatingRecord> records(String accountId) {
+        requireAccount(accountId);
+        return store.records(accountId);
+    }
+
+    @Override
+    public List<NamedOpening> searchOpenings(String text) {
+        return BotOpenings.search(text);
+    }
+
+    @Override
+    @Transactional
+    public Started start(String accountId, int rating, int minutes, List<Opening> chosen) {
+        requireAccount(accountId);
+        if (!EnginePlayer.isStep(rating) || !MINUTES.contains(minutes) || chosen.size() > MAX_OPENINGS) {
+            throw new IllegalArgumentException("Rating, minutes, or openings are invalid");
+        }
+        GameRow latest = store.latest(accountId).orElse(null);
+        // A game whose time ran out while nobody looked is over, so it does not hold up the next.
+        if (latest != null && latest.ending() == null && !finishIfTimeIsUp(accountId, latest)) {
+            return new Started(StartOutcome.IN_PROGRESS, null);
+        }
+        List<Side> botSides = new ArrayList<>();
+        for (Opening opening : chosen) {
+            Side side = openings.book(accountId, opening).map(BotOpenings.Book::botSide).orElse(null);
+            if (side == null) {
+                return new Started(opening.name() == null
+                        ? StartOutcome.REPERTOIRE_NOT_FOUND : StartOutcome.OPENING_NOT_FOUND, null);
+            }
+            botSides.add(side);
+        }
+        Integer position = chosen.isEmpty() ? null : random.nextInt(chosen.size());
+        Side ownerSide = position == null
+                ? random.nextBoolean() ? Side.WHITE : Side.BLACK
+                : botSides.get(position).opposite();
+        long id = store.start(accountId, ownerSide, rating, minutes, chosen, position, now());
+        return new Started(StartOutcome.STARTED, game(accountId, id).orElseThrow());
+    }
+
+    @Override
+    @Transactional
+    public Outcome move(String accountId, long gameId, int ply, String uci) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() != null || !row.ownerToMove() || row.ply() != ply) {
+            return Outcome.STALE;
+        }
+        if (finishIfTimeIsUp(accountId, row)) {
+            return Outcome.DONE;
+        }
+        return play(accountId, row, uci, ownerMs(row), row.botMs(), null);
+    }
+
+    @Override
+    public List<String> bookMoves(String accountId, long gameId) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElseThrow();
+        return row.opening()
+                // A repertoire deleted during the game has no moves left to follow.
+                .flatMap(opening -> openings.book(accountId, opening))
+                .map(book -> book.at(ExplorerPosition.of(board(row.moves()))))
+                .orElse(List.of());
+    }
+
+    @Override
+    @Transactional
+    public Outcome reply(String accountId, long gameId, int ply, String uci, long thinkingMs) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() != null || row.ownerToMove() || row.ply() != ply) {
+            return Outcome.STALE;
+        }
+        long botMs = row.botMs() - Math.max(0, thinkingMs);
+        if (botMs <= 0) {
+            finish(accountId, row, row.ownerMs(), Ending.TIMEOUT,
+                    onlyKing(row, row.ownerSide()) ? Result.DRAW : Result.WIN);
+            return Outcome.DONE;
+        }
+        return play(accountId, row, uci, row.ownerMs(), botMs, row.ownerHasMoved() ? now() : null);
+    }
+
+    @Override
+    @Transactional
+    public Outcome resign(String accountId, long gameId) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() != null) {
+            return Outcome.STALE;
+        }
+        if (!row.ownerHasMoved()) {
+            return store.cancel(accountId, row) ? Outcome.CANCELLED : Outcome.STALE;
+        }
+        if (!finishIfTimeIsUp(accountId, row)) {
+            finish(accountId, row, ownerMs(row), Ending.RESIGNATION, Result.LOSS);
+        }
+        return Outcome.DONE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome checkClock(String accountId, long gameId) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() == null) {
+            finishIfTimeIsUp(accountId, row);
+        }
+        return Outcome.DONE;
+    }
+
+    private Outcome play(String accountId, GameRow row, String uci, long ownerMs, long botMs, Long ownerSince) {
+        ChessGame board = board(row.moves());
+        ExplorerLine played = ExplorerLine.play(ExplorerPosition.of(board), List.of(uci)).orElse(null);
+        if (played == null) {
+            return Outcome.ILLEGAL_MOVE;
+        }
+        String move = played.steps().getFirst().uci();
+        if (!store.addMove(accountId, row, move, ownerMs, botMs, ownerSince)) {
+            return Outcome.STALE;
+        }
+        play(board, move);
+        ChessGameResult result = board.getGameResult();
+        GameRow after = store.game(accountId, row.id()).orElseThrow();
+        if (result != null) {
+            finish(accountId, after, ownerMs, ending(result), result(result.chessGameResultType, row.ownerSide()));
+        } else if (after.ply() >= MAX_PLIES) {
+            finish(accountId, after, ownerMs, Ending.MOVE_LIMIT, Result.DRAW);
+        }
+        return Outcome.DONE;
+    }
+
+    /**
+     * Ends the game when the owner's time has run out: a loss, or a draw when the bot has only its
+     * king left and so could never mate.
+     */
+    private boolean finishIfTimeIsUp(String accountId, GameRow row) {
+        if (row.ownerSince() == null || ownerMs(row) > 0) {
+            return false;
+        }
+        finish(accountId, row, 0, Ending.TIMEOUT,
+                onlyKing(row, row.ownerSide().opposite()) ? Result.DRAW : Result.LOSS);
+        return true;
+    }
+
+    /** Stores the game in Games and counts its result, or none of it when the game has moved on. */
+    private void finish(String accountId, GameRow row, long ownerMs, Ending ending, Result result) {
+        long now = now();
+        GameRef stored = archive.store(accountId, new BotGameArchive.FinishedGame(
+                row.ownerSide() == Side.WHITE ? CatalogGame.Color.WHITE : CatalogGame.Color.BLACK,
+                row.rating() == EnginePlayer.FULL_STRENGTH ? null : row.rating(),
+                row.minutes() * 60,
+                row.moves(),
+                row.clocks(),
+                status(ending),
+                CatalogGame.Result.valueOf(result.name()),
+                Instant.ofEpochMilli(row.startedAt()),
+                Instant.ofEpochMilli(Math.max(now, row.startedAt()))));
+        if (!store.finish(accountId, row, ownerMs, ending, result, stored.id(), now)) {
+            throw new IllegalStateException("The game moved on while it was finishing");
+        }
+        store.count(accountId, row.rating(), result, now);
+    }
+
+    private static CatalogGame.Status status(Ending ending) {
+        return switch (ending) {
+            case CHECKMATE -> CatalogGame.Status.MATE;
+            case STALEMATE -> CatalogGame.Status.STALEMATE;
+            case RESIGNATION -> CatalogGame.Status.RESIGN;
+            case TIMEOUT -> CatalogGame.Status.OUT_OF_TIME;
+            case INSUFFICIENT_MATERIAL, THREEFOLD_REPETITION, FIFTY_MOVE_RULE, MOVE_LIMIT -> CatalogGame.Status.DRAW;
+        };
+    }
+
+    private static Result result(ChessGameResultType type, Side ownerSide) {
+        return switch (type) {
+            case WHITE_WINS -> ownerSide == Side.WHITE ? Result.WIN : Result.LOSS;
+            case BLACK_WINS -> ownerSide == Side.BLACK ? Result.WIN : Result.LOSS;
+            case DRAW -> Result.DRAW;
+        };
+    }
+
+    private static Ending ending(ChessGameResult result) {
+        if (result.chessGameResultType != ChessGameResultType.DRAW) {
+            return Ending.CHECKMATE;
+        }
+        return switch (result.drawType) {
+            case STALE_MATE -> Ending.STALEMATE;
+            case INSUFFICIENT_MATERIAL -> Ending.INSUFFICIENT_MATERIAL;
+            case THREEFOLD_REPETITION -> Ending.THREEFOLD_REPETITION;
+            case FIFTY_MOVE_RULE -> Ending.FIFTY_MOVE_RULE;
+        };
+    }
+
+    private static boolean onlyKing(GameRow row, Side side) {
+        ChessGame board = board(row.moves());
+        for (Square square : board.getOccupiedSquares()) {
+            Piece piece = board.getPiece(square);
+            if (piece.side.name().equals(side.name()) && piece.pieceType != PieceType.KING) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The whole game replayed, so the board knows repetitions and the fifty-move count. */
+    private static ChessGame board(List<String> moves) {
+        ChessGame board = new ChessGame();
+        moves.forEach(move -> play(board, move));
+        return board;
+    }
+
+    private static void play(ChessGame board, String uci) {
+        Move move = board.getMove(NotationType.UCI, uci);
+        board.playMove(move);
+    }
+
+    /** The owner's time left now. */
+    private long ownerMs(GameRow row) {
+        return row.ownerSince() == null
+                ? row.ownerMs() : Math.max(0, row.ownerMs() - Math.max(0, now() - row.ownerSince()));
+    }
+
+    private Game view(GameRow row) {
+        return new Game(
+                row.id(),
+                row.ownerSide(),
+                row.rating(),
+                row.minutes(),
+                row.openings(),
+                row.ply(),
+                row.ending() == null && row.ownerToMove(),
+                ExplorerPosition.of(board(row.moves())).fen(),
+                row.moves().isEmpty() ? null : row.moves().getLast(),
+                ownerMs(row),
+                row.botMs(),
+                row.ownerSince() != null,
+                row.ending(),
+                row.result(),
+                row.storedGameId() == null ? null : new GameRef(GameRef.Source.BOT, row.storedGameId()));
+    }
+
+    private static void requireAccount(String accountId) {
+        if (accountId == null || !ACCOUNT_ID.matcher(accountId).matches()) {
+            throw new IllegalArgumentException("Account ID is invalid");
+        }
+    }
+
+    private long now() {
+        return clock.instant().toEpochMilli();
+    }
+}

@@ -5,13 +5,15 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Identifies one game in the catalog: the site it came from and that site's game ID. Two sites can
+ * Identifies one game in the catalog: the site it came from and that site's game ID, or the bot
+ * games played here (docs/specs/bot-games.md) and an ID made here. Two sites can
  * use the same ID, so a game is only ever looked up by both.
  */
 public record GameRef(Source source, String id) {
 
     private static final Pattern LICHESS_ID = Pattern.compile("[A-Za-z0-9]{8,32}");
     private static final Pattern CHESSCOM_ID = Pattern.compile("[0-9]{1,20}");
+    private static final Pattern BOT_ID = Pattern.compile("[a-z0-9]{16}");
 
     public GameRef {
         Objects.requireNonNull(source);
@@ -35,7 +37,8 @@ public record GameRef(Source source, String id) {
 
     public enum Source {
         LICHESS("lichess", LICHESS_ID),
-        CHESSCOM("chesscom", CHESSCOM_ID);
+        CHESSCOM("chesscom", CHESSCOM_ID),
+        BOT("bot", BOT_ID);
 
         private final String value;
         private final Pattern idPattern;

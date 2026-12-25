@@ -5,22 +5,31 @@ import java.util.Objects;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * Stockfish playing one move at a target rating, with its limited-strength mode, for training
- * games against the owner (Stage 10B Guided Game). It shares the single engine with game analysis,
+ * Stockfish playing one move at a target rating, for games against the owner: Practice positions
+ * and Play a game (docs/specs/bot-games.md, decisions 7 and 8). It shares the single engine with game analysis,
  * so it answers {@link Status#ENGINE_BUSY} while another engine operation runs. Nothing is stored.
  */
 public interface EnginePlayer {
 
-    /** The rating range of Stockfish's limited-strength mode. */
-    int MIN_RATING = 1320;
-    int MAX_RATING = 3190;
+    /** Ratings go in steps from {@link #MIN_RATING}; the step after 3150 is {@link #FULL_STRENGTH}. */
+    int MIN_RATING = 400;
+    int RATING_STEP = 50;
+    /** No limit on Stockfish's strength, kept as the rating above the highest limited one. */
+    int FULL_STRENGTH = 3200;
+    /** Below this, Stockfish has no rating of its own, so the strength is an estimate. */
+    int LOWEST_MEASURED_RATING = 1350;
     int DEFAULT_RATING = 1500;
 
     /**
      * Stockfish's move in {@code position} at {@code rating}, which must be within
-     * {@link #MIN_RATING} and {@link #MAX_RATING}; the position must have a legal move.
+     * {@link #MIN_RATING} and {@link #FULL_STRENGTH}; the position must have a legal move.
      */
     Result move(ExplorerPosition position, int rating);
+
+    /** Whether an owner can choose this rating: a step from the lowest to full strength. */
+    static boolean isStep(int rating) {
+        return rating >= MIN_RATING && rating <= FULL_STRENGTH && rating % RATING_STEP == 0;
+    }
 
     enum Status {
         READY,

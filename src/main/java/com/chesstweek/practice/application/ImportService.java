@@ -50,10 +50,11 @@ class ImportService implements Imports {
         if (!Imports.validTitle(title)) {
             throw new IllegalArgumentException("Import title is invalid");
         }
+        // Read before the first query, so a long text holds no view of the database open meanwhile.
+        ImportText.Content content = read(text);
         if (store.count(accountId) >= MAX_IMPORTS) {
             return new CreateResult(CreateOutcome.FULL, null);
         }
-        ImportText.Content content = read(text);
         if (content.tooMany()) {
             return new CreateResult(CreateOutcome.TOO_MANY, null);
         }

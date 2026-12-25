@@ -3,6 +3,7 @@ package com.chesstweek.practice.application;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import com.chesstweek.practice.api.Imports;
 import com.chesstweek.practice.api.Imports.SkipReason;
@@ -132,6 +133,28 @@ class ImportTextTest {
                 new Skipped(5, "Empty", SkipReason.NO_MOVES, null));
         assertThat(ImportText.read("just some words").skipped())
                 .extracting(Skipped::reason).containsExactly(SkipReason.ILLEGAL_MOVE);
+    }
+
+    @Test
+    void whatFollowsAResultIsReadOrReported() {
+        var content = ImportText.read("1. e4 * * 1. d4 * 1. Ke2 *\n\n[FEN \"" + BACK_RANK + "\"]\n\n1. Rd8# 1-0 1. c4 *");
+
+        assertThat(content.games()).extracting(ImportText.Game::movesSan)
+                .containsExactly(List.of("e4"), List.of("d4"), List.of("c4"));
+        assertThat(content.positions()).hasSize(1);
+        assertThat(content.skipped()).extracting(Skipped::detail).containsExactly("Ke2");
+    }
+
+    /** At this length, work that grows with the square of the text would take minutes. */
+    @Test
+    @Timeout(20)
+    void aHostileTextOfFullLengthIsReadQuickly() {
+        String start = "[FEN \"" + BACK_RANK + "\"]\n\n";
+        for (String part : List.of("{a}", "{[%", "[%", "* ", "(", "\n", "x\n", "Nf3 Nf6 Ng1 Ng8 ")) {
+            ImportText.read(start + part.repeat(Imports.MAX_TEXT / part.length()));
+        }
+        ImportText.read(start + "{" + "[%".repeat(Imports.MAX_TEXT / 2) + "} 1. Rd8# *");
+        ImportText.read("\n".repeat(Imports.MAX_TEXT / 2) + "[a \"b\"]\n".repeat(Imports.MAX_TEXT / 16));
     }
 
     @Test

@@ -54,19 +54,23 @@ public final class PgnGames {
         var games = new ArrayList<Game>();
         Map<String, String> headers = new HashMap<>();
         var movetext = new StringBuilder();
+        // Kept as it goes: scanning the movetext at every header would make a long text take minutes.
+        boolean written = false;
         boolean inComment = false;
         for (String raw : pgn.replace("\r", "").split("\n", -1)) {
             Matcher header = inComment ? null : HEADER.matcher(raw.strip());
             if (header != null && header.matches()) {
-                if (!movetext.toString().isBlank()) {
+                if (written) {
                     games.add(new Game(headers, movetext.toString()));
                     headers = new HashMap<>();
                     movetext.setLength(0);
+                    written = false;
                 }
                 headers.putIfAbsent(header.group(1), header.group(2).replace("\\\"", "\"").replace("\\\\", "\\"));
                 continue;
             }
             movetext.append(raw).append('\n');
+            written |= !raw.isBlank();
             for (int i = 0; i < raw.length(); i++) {
                 char c = raw.charAt(i);
                 if (!inComment && c == ';') {
@@ -79,7 +83,7 @@ public final class PgnGames {
                 }
             }
         }
-        if (!movetext.toString().isBlank() || !headers.isEmpty()) {
+        if (written || !headers.isEmpty()) {
             games.add(new Game(headers, movetext.toString()));
         }
         return games;

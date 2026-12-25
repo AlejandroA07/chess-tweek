@@ -38,7 +38,8 @@ public class JdbcDeletedGameStore implements DeletedGameStore {
     public boolean delete(String accountId, GameRef game, Instant deletedAt, Runnable related) {
         Object[] key = key(accountId, game);
         // An imported game goes for good; only games a retrieval could bring back are remembered.
-        int kept = game.source() == GameRef.Source.IMPORT ? stored(key) : jdbc.update("INSERT INTO game_review_deleted_game (" + COLUMNS + ", deleted_at_ms) SELECT "
+        int kept = game.source() == GameRef.Source.IMPORT ? stored(key) : jdbc.update(
+                "INSERT INTO game_review_deleted_game (" + COLUMNS + ", deleted_at_ms) SELECT "
                         + COLUMNS + ", ? FROM game_review_game" + ONE_GAME,
                 deletedAt.toEpochMilli(), key[0], key[1], key[2]);
         if (kept == 0) {

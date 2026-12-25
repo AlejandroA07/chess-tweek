@@ -16,7 +16,7 @@ Owner decisions of 2026-12-25 for issue #250: one page, **Imported**, takes game
 The owner can change these.
 
 - **7. Imported games.** An imported game opens in the usual game view, with analysis and Test mode. Neither side is the owner's, so both are named by color, Test mode covers the mistakes of both, and the review questions and the comparison with repertoires are left out.
-- **Playing a package (4).** A right move brings the solution's reply. Another move leaves the position unchanged, and any checkmate solves it. A position is solved, solved after the solution was shown, or looked at. A solved position stays solved until Restart. Start and Continue open the first position still to do.
+- **Playing a package (4).** A right move brings the solution's reply. Another move leaves the position unchanged, and any checkmate solves it. A position ends as solved, as shown when its solution was asked for, or as looked at when it has none. A solved position stays solved until Restart. Start and Continue open the first position still to do.
 - **What is read (2).** Main lines only. A comment before the first move introduces a position; later comments could give the solution away and are dropped. A FEN stands on a line of its own and may leave out its two move counters. Only standard chess is read.
 - **What cannot be read.** Each entry with an illegal move, an unreadable position or no moves is listed with its reason before anything is stored, and the owner can import the rest.
 - **Limits.** 2,000,000 characters and 2,000 games and positions in one import, 600 moves in a game, 200 imports, and 100 characters in a title.

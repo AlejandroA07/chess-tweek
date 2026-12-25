@@ -19,8 +19,8 @@ import com.chesstweek.puzzles.api.OwnPuzzles;
 /**
  * Turns every owner inaccuracy, mistake, and blunder of a just-completed My Moves analysis into an
  * Own Puzzle. Opponent Moves findings never create one, except in an imported game: neither side is
- * the owner's there, so its Test mode covers both (docs/specs/imported-page.md, decision 7). It reads only the public game review, so
- * the game-review and training modules stay independent.
+ * the owner's there, so its Test mode covers both (docs/specs/imported-page.md, decision 7). It
+ * reads only the public game review, so the game-review and training modules stay independent.
  */
 @Component
 public class OwnPuzzleCreation implements AnalysisCompletionListener {

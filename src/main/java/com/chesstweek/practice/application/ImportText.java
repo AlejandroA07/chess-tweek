@@ -33,6 +33,8 @@ final class ImportText {
     private static final int MAX_NAME = 64;
     private static final int MAX_LABEL = 200;
     private static final int MAX_COMMENT = 2_000;
+    /** Longer text is cut to this before it is cleaned, which takes far longer than cutting. */
+    private static final int MAX_RAW = 4 * MAX_COMMENT;
     private static final int MAX_DETAIL = 100;
     private static final String NO_HEADERS = "Game without headers";
     private static final Pattern FEN_LINE =
@@ -151,12 +153,11 @@ final class ImportText {
         Line line = line(tokens, start);
         add(headers, start, line);
         // Games without headers follow each other after a result, so reading goes on until the text ends.
-        while (!full() && line.result != null && start.equals(START)) {
+        while (!full() && line.result != null) {
             line = line(tokens, START);
-            if (!line.anyMove) {
-                break;
+            if (line.anyMove) {
+                add(Map.of(), START, line);
             }
-            add(Map.of(), START, line);
         }
         return !full();
     }
@@ -210,8 +211,8 @@ final class ImportText {
             switch (token.kind()) {
                 case COMMENT -> {
                     // What stands before the first move introduces the position; later notes give moves away.
-                    if (!line.anyMove) {
-                        line.comment = PgnGames.join(line.comment, token.text());
+                    if (!line.anyMove && (line.comment == null || line.comment.length() < MAX_RAW)) {
+                        line.comment = PgnGames.join(line.comment, cut(token.text()));
                     }
                 }
                 case OPEN -> tokens.skipSideLine();
@@ -228,6 +229,10 @@ final class ImportText {
             }
         }
         return line;
+    }
+
+    private static String cut(String text) {
+        return text.length() <= MAX_RAW ? text : PgnComments.cut(text, MAX_RAW);
     }
 
     /** Plays one written move; after a problem the rest of the line is only passed over. */
@@ -288,7 +293,7 @@ final class ImportText {
 
     /** A header's text on one line; empty for the PGN's own "unknown" marks. */
     private static Optional<String> text(@Nullable String value, int maxLength) {
-        String clean = PgnComments.clean(value, maxLength);
+        String clean = value == null ? null : PgnComments.clean(cut(value), maxLength);
         if (clean == null || clean.matches("[?\\-.\\s]*")) {
             return Optional.empty();
         }

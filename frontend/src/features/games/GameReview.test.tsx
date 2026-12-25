@@ -241,7 +241,7 @@ describe('Game review', () => {
     expect(requests.some((request) => request.url.includes('/lichess/145200000001'))).toBe(false)
   })
 
-  it('opens from Games with Open Game and shows the game, statistics, and findings', async () => {
+  it('opens from its card in Games and shows the game, statistics, and findings', async () => {
     window.history.replaceState(null, '', '/#/games/all')
     render(<App />)
     const link = await screen.findByRole('link', {
@@ -276,6 +276,22 @@ describe('Game review', () => {
     expect(findings[0]).toHaveTextContent('+0.4 → #1')
 
     expect(screen.getByRole('button', { name: '3… Nf6, Blunder' })).toBeInTheDocument()
+  })
+
+  it('leads back to the list the game was opened from, with its filters', async () => {
+    window.history.replaceState(null, '', '/#/games/lichess')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Result' }), { target: { value: 'loss' } })
+    await screen.findByText('1 matching game')
+    fireEvent.click(screen.getByRole('link', { name: /^Open game against/ }))
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to Lichess Games' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lichess Games' })).toBeInTheDocument()
+    expect(await screen.findByText('1 matching game')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter 1 on' })).toBeInTheDocument()
+    expect(requests.filter((request) => request.url.startsWith('/api/games?')).at(-1)?.url)
+      .toBe('/api/games?offset=0&limit=50&source=lichess&result=loss')
   })
 
   it('opens an Own Puzzle source link at its move in My Moves with the finding in view', async () => {

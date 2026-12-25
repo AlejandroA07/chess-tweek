@@ -1,32 +1,28 @@
-// One stored game's card in a Games list, with its analysis status and actions. Moved from
-// GamesLibrary.tsx.
-import { useRef, useState } from 'react'
+// One stored game's card in a Games list: its information and a link to its view
+// (docs/specs/game-test-mode.md, "Game cards"). Analysis starts in the game's view, not here.
 import styles from './GamesLibrary.module.css'
 import { openingLabel, sourceLabel, type AnalysisVersionSummary, type CatalogGame } from './gameCatalog'
-import { type AnalysisJob, type AnalysisPerspective } from './analysis'
+import { type AnalysisJob } from './analysis'
 import { FavoriteStar } from './FavoriteStar'
 import { gameKey } from './gameRef'
+import { originState, type GameListOrigin } from './gameListOrigin'
 import { Link } from 'react-router'
 import { formatDate, formatOpponent, formatRating, formatRatingChange, opponentType, severityCounts, titleCase } from './gameCardText'
 
-/** A stored game: who, when, the opening, its analysis, a star, and selection for analysis. */
+/** A stored game: who, when, the opening, its analysis and a star. Clicking it opens the game. */
 export function GameCard({
   game,
-  selected,
-  onSelectionChange,
+  origin,
   currentJob,
-  analysisLocked,
-  onAnalyze,
   favorite,
   starring,
   onFavorite,
 }: {
   game: CatalogGame
-  selected: boolean
-  onSelectionChange: () => void
+  /** The list and filters the card is shown in, which the game's view leads back to. */
+  origin: GameListOrigin
+  /** This game's analysis, while it runs or once it ended with the list open. */
   currentJob: AnalysisJob | null
-  analysisLocked: boolean
-  onAnalyze: (perspective: AnalysisPerspective) => void
   /** Whether the game is a favorite; null while the favorites are unknown. */
   favorite: boolean | null
   /** Whether a star change is being saved; every star waits until then. */
@@ -45,20 +41,7 @@ export function GameCard({
     <article
       className={styles.gameCard}
       aria-label={`${result} against ${game.opponent.name}`}
-      data-selected={selected}
     >
-      <label className={styles.selectionToggle} data-eligible={game.analysis.eligible}>
-        <input
-          type="checkbox"
-          checked={selected}
-          disabled={!game.analysis.eligible}
-          aria-label={game.analysis.eligible
-            ? `Select game against ${game.opponent.name}`
-            : `${game.opponent.name} cannot be selected because analysis is unavailable`}
-          onChange={onSelectionChange}
-        />
-        <span>{game.analysis.eligible ? 'Select game' : 'Selection unavailable'}</span>
-      </label>
       <div className={styles.cardHeading}>
         <span className={styles.result} data-result={game.result}>{result}</span>
         <span className={styles.cardMeta}>
@@ -95,33 +78,23 @@ export function GameCard({
           <dd>{opponentType(game)}</dd>
         </div>
       </dl>
-      <Link
-        className={styles.openGame}
-        to={`/games/${gameKey(game)}`}
-        aria-label={`Open game against ${game.opponent.name}`}
-      >
-        Open Game
+      {/* Covers the card, so a click anywhere but the star opens the game. */}
+      <Link className={styles.openGame} to={`/games/${gameKey(game)}`} state={originState(origin)}>
+        <span className={styles.visuallyHidden}>Open game against {game.opponent.name}</span>
       </Link>
       {game.analysis.eligible ? (
-        <>
-          <div className={styles.analysisGroup} aria-label="Analysis status">
-            <AnalysisBadge
-              side="My moves"
-              version={game.analysis.myMoves}
-              job={currentJob !== null && currentJob.perspective !== 'opponent_moves' ? currentJob : null}
-            />
-            <AnalysisBadge
-              side="Opponent moves"
-              version={game.analysis.opponentMoves}
-              job={currentJob !== null && currentJob.perspective !== 'my_moves' ? currentJob : null}
-            />
-          </div>
-          <AnalysisActions
-            game={game}
-            locked={analysisLocked}
-            onAnalyze={onAnalyze}
+        <div className={styles.analysisGroup} role="group" aria-label="Analysis status">
+          <AnalysisBadge
+            side="My moves"
+            version={game.analysis.myMoves}
+            job={currentJob !== null && currentJob.perspective !== 'opponent_moves' ? currentJob : null}
           />
-        </>
+          <AnalysisBadge
+            side="Opponent moves"
+            version={game.analysis.opponentMoves}
+            job={currentJob !== null && currentJob.perspective !== 'my_moves' ? currentJob : null}
+          />
+        </div>
       ) : (
         <p className={styles.analysis} data-eligible="false">
           Catalog only — analysis unavailable
@@ -163,86 +136,5 @@ function AnalysisBadge({
       )}
       {failed}
     </p>
-  )
-}
-
-/**
- * Offers only the sides without a stored analysis: a completed side is never analyzed again. The
- * More control appears only while both sides are missing, for Opponent Moves and Both Sides.
- */
-function AnalysisActions({
-  game,
-  locked,
-  onAnalyze,
-}: {
-  game: CatalogGame
-  locked: boolean
-  onAnalyze: (perspective: AnalysisPerspective) => void
-}) {
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreButton = useRef<HTMLButtonElement | null>(null)
-  const optionsId = `analysis-options-${game.source}-${game.id}`
-  const myMovesMissing = game.analysis.myMoves === null
-  const opponentMovesMissing = game.analysis.opponentMoves === null
-
-  if (!myMovesMissing && !opponentMovesMissing) {
-    return null
-  }
-
-  const choose = (perspective: AnalysisPerspective) => {
-    setMoreOpen(false)
-    onAnalyze(perspective)
-  }
-  const primary: AnalysisPerspective = myMovesMissing ? 'my_moves' : 'opponent_moves'
-  const hasMore = myMovesMissing && opponentMovesMissing
-
-  return (
-    <div className={styles.analysisActions}>
-      <div className={styles.analysisButtons}>
-        <button
-          type="button"
-          className={styles.analyzeButton}
-          disabled={locked}
-          onClick={() => choose(primary)}
-          aria-label={`Analyze ${primary === 'my_moves' ? 'my' : 'opponent'} moves against ${game.opponent.name}`}
-        >
-          {primary === 'my_moves' ? 'Analyze My Moves' : 'Analyze Opponent Moves'}
-        </button>
-        {hasMore && (
-          <button
-            ref={moreButton}
-            type="button"
-            className={styles.moreButton}
-            disabled={locked}
-            aria-expanded={moreOpen}
-            aria-controls={moreOpen ? optionsId : undefined}
-            aria-label={`More analysis options for the game against ${game.opponent.name}`}
-            onClick={() => setMoreOpen((open) => !open)}
-          >
-            More
-          </button>
-        )}
-      </div>
-      {hasMore && moreOpen && !locked && (
-        <div
-          id={optionsId}
-          className={styles.moreOptions}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              setMoreOpen(false)
-              moreButton.current?.focus()
-            }
-          }}
-        >
-          <button type="button" onClick={() => choose('opponent_moves')}>
-            Analyze Opponent Moves
-          </button>
-          <button type="button" onClick={() => choose('both')}>
-            Analyze Both Sides
-          </button>
-        </div>
-      )}
-      {locked && <p className={styles.analysisNote}>Available when the current analysis finishes.</p>}
-    </div>
   )
 }

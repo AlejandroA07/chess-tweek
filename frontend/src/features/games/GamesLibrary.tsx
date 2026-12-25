@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import styles from './GamesLibrary.module.css'
-import { GameAnalysisPanel } from './GameAnalysisPanel'
 import { GameCatalogFilters } from './GameCatalogFilters'
 import { gameCountText, gameList, type GameListKey } from './gameLists'
 import { CatalogRequestError, activeFilterCount, CATALOG_PAGE_SIZE, requestCatalog, type CatalogFilters, type CatalogGame } from './gameCatalog'
-import { jobGame, type AnalysisJob, type AnalysisPerspective } from './analysis'
+import { jobGame } from './analysis'
 import { gameKey } from './gameRef'
 import { useGameAnalysis } from './useGameAnalysis'
 import { GameCard } from './GameCard'
 import { ConnectionMessage, EmptyCatalog } from './GamesLibraryMessages'
-import { SelectionTools, useGameSelection } from './GameSelection'
+import { readOrigin } from './gameListOrigin'
 import { useFavoriteStars } from './useFavoriteStars'
 
 type CatalogState =
@@ -56,7 +56,9 @@ function Library({
   const [olderError, setOlderError] = useState(false)
   const list = gameList(listKey)
   const baseline = list.baseline
-  const [filters, setFilters] = useState<CatalogFilters>(baseline)
+  // Coming back from a game's view, the list opens with the filters it was left with.
+  const origin = readOrigin(useLocation().state)
+  const [filters, setFilters] = useState<CatalogFilters>(origin?.list === listKey ? origin.filters : baseline)
   // The request the shown list belongs to: the account, the filters, and the refresh count.
   // A list loaded for an earlier request shows as loading until the current one answers.
   const catalogRequest = accountId === null ? null : JSON.stringify([accountId, filters, refreshKey])
@@ -75,16 +77,6 @@ function Library({
   const libraryRef = useRef<HTMLElement | null>(null)
   const countRef = useRef<HTMLParagraphElement | null>(null)
   const focusTarget = useRef<'library' | 'count' | null>(null)
-  const [lastAnalysisRequest, setLastAnalysisRequest] = useState<{
-    gameKey: string
-    perspective: AnalysisPerspective
-    opponentName: string
-  } | null>(null)
-
-  const {
-    selection, selectedCount, gameIsSelected, toggleGameSelection, clearSelection, selectAllFiltered,
-    selectionLoading, selectionError, selectionEmpty,
-  } = useGameSelection(filters, onSessionFailure)
   // On Favorite Games, an unstarred game leaves the list at once. The next page then starts one
   // game earlier, because the stored list shrank by one.
   const { favorites, favoritesFailed, favoriteMessage, starring, toggleFavorite } = useFavoriteStars({
@@ -134,70 +126,26 @@ function Library({
       })
   }, [filters])
 
-  const analysis = useGameAnalysis({
+  // Analysis starts in a game's view; the list only follows one that is still running.
+  const { job: analysisJob } = useGameAnalysis({
     enabled: accountId !== null,
     onCompleted: refreshAnalyzedCards,
     onSessionFailure,
   })
-  const analysisLocked = analysis.starting || analysis.job?.state === 'running'
 
-  const startGameAnalysis = (game: CatalogGame, perspective: AnalysisPerspective) => {
-    setLastAnalysisRequest({
-      gameKey: gameKey(game),
-      perspective,
-      opponentName: game.opponent.name,
-    })
-    analysis.start(game, perspective)
-  }
-
-  const retryAnalysis = () => {
-    const job = analysis.job
-    if (job !== null) analysis.start(jobGame(job), job.perspective)
-  }
-
-  const analyzedOpponentName = (job: AnalysisJob | null) => {
-    if (job === null) return null
-    const shown = catalog.kind === 'ready'
-      ? catalog.games.find((game) => gameKey(game) === gameKey(jobGame(job)))
-      : undefined
-    if (shown) return shown.opponent.name
-    const last = lastAnalysisRequest
-    return last !== null && last.gameKey === gameKey(jobGame(job)) ? last.opponentName : null
-  }
-
-  const changeFilters = (next: CatalogFilters) => {
-    clearSelection()
-    setFilters(next)
-  }
-
-  // The selection tools appear once a game is selected or a filter narrows the games, and stay
-  // while a selection request runs or reports its outcome.
   const narrowed = hasNarrowingFilters(filters, baseline)
-  const selectionToolsShown = selectedCount > 0 || narrowed
-    || selectionLoading || selectionError || selectionEmpty
 
-  // Every view of the library renders the same filters and selection tools, so neither flickers
-  // away while the catalog reloads.
+  // Every view of the library renders the same filters, so they do not flicker away while the
+  // catalog reloads.
   const filterControls = () => (
     <GameCatalogFilters
       filters={filters}
       baseline={baseline}
       open={filtersOpen}
       onOpenChange={setFiltersOpen}
-      onChange={changeFilters}
-      onClear={() => changeFilters(baseline)}
-    >
-      {selectionToolsShown ? (
-        <SelectionTools
-          selectedCount={selectedCount}
-          loading={selectionLoading}
-          error={selectionError}
-          empty={selectionEmpty}
-          onSelectAll={() => void selectAllFiltered()}
-          onClear={clearSelection}
-        />
-      ) : null}
-    </GameCatalogFilters>
+      onChange={setFilters}
+      onClear={() => setFilters(baseline)}
+    />
   )
 
   useEffect(() => {
@@ -396,7 +344,7 @@ function Library({
           <div className={styles.message}>
             <h3>No games match these filters</h3>
             <p>Clear filters to see all your {list.noun} again.</p>
-            <button type="button" onClick={() => changeFilters(baseline)}>
+            <button type="button" onClick={() => setFilters(baseline)}>
               Clear filters
             </button>
           </div>
@@ -409,31 +357,9 @@ function Library({
   return (
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
       {filterControls()}
-      <GameAnalysisPanel
-        job={analysis.job}
-        opponentName={analyzedOpponentName(analysis.job)}
-        starting={analysis.starting}
-        canceling={analysis.canceling}
-        startFailure={analysis.startFailure}
-        onCancel={analysis.cancel}
-        onRetry={retryAnalysis}
-        onDismiss={analysis.dismiss}
-      />
       <p ref={countRef} className={styles.count} tabIndex={-1}>
         {catalogCount(catalog.games.length, catalog.total, narrowed, list.noun)}
       </p>
-      {selectedCount > 0 && (
-        <aside className={styles.selectionBar} aria-live="polite">
-          <strong>
-            {selectedCount} {selectedCount === 1 ? 'game' : 'games'} selected
-          </strong>
-          <span>
-            {selection.kind === 'filtered'
-              ? 'All analysis-eligible games matching the current filters.'
-              : 'Selected games are ready for a later eligible action.'}
-          </span>
-        </aside>
-      )}
       {favoritesFailed && <p role="status">Favorites could not be loaded, so the stars are hidden. Reopen Games to try again.</p>}
       {favoriteMessage !== null && <p role="alert">{favoriteMessage}</p>}
       <div className={styles.gameGrid}>
@@ -441,11 +367,8 @@ function Library({
           <GameCard
             key={gameKey(game)}
             game={game}
-            selected={game.analysis.eligible && gameIsSelected(gameKey(game))}
-            onSelectionChange={() => toggleGameSelection(game)}
-            currentJob={analysis.job !== null && gameKey(jobGame(analysis.job)) === gameKey(game) ? analysis.job : null}
-            analysisLocked={analysisLocked}
-            onAnalyze={(perspective) => startGameAnalysis(game, perspective)}
+            origin={{ list: listKey, filters }}
+            currentJob={analysisJob !== null && gameKey(jobGame(analysisJob)) === gameKey(game) ? analysisJob : null}
             favorite={favorites === null ? null : favorites.has(gameKey(game))}
             starring={starring !== null}
             onFavorite={() => void toggleFavorite(game)}

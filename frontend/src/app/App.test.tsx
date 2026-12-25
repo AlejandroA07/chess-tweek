@@ -362,22 +362,6 @@ describe('App', () => {
     expect(within(variantCard).getByText('1,810 · You 1,792')).toBeInTheDocument()
     expect(screen.getByText('Catalog only — analysis unavailable')).toBeInTheDocument()
 
-    const eligibleSelection = within(botCard).getByRole('checkbox', {
-      name: 'Select game against StudyBot',
-    })
-    expect(eligibleSelection).toBeEnabled()
-    expect(within(variantCard).getByRole('checkbox', {
-      name: 'VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow cannot be selected because analysis is unavailable',
-    })).toBeDisabled()
-
-    fireEvent.click(eligibleSelection)
-    expect(screen.getByText('1 game selected')).toBeInTheDocument()
-    expect(botCard).toHaveAttribute('data-selected', 'true')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
-    expect(screen.queryByText('1 game selected')).not.toBeInTheDocument()
-    expect(eligibleSelection).not.toBeChecked()
-
     // A star marks a favorite; it is pressed for the stored favorite and toggles the others.
     const variantStar = await within(variantCard).findByRole('button', {
       name: 'Favorite: game against VariantPlayerWithAnIntentionallyLongDisplayNameForOverflow',
@@ -396,115 +380,6 @@ describe('App', () => {
       'DELETE /api/games/lichess/game0002/favorite',
     ]))
     expect(variantStar).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it('selects every eligible game in the filtered catalog, including unloaded pages', async () => {
-    const eligible = catalogCard('game0001', 'EligiblePlayer', '2026-11-11T00:00:00Z')
-    const unsupported = {
-      ...catalogCard('game0002', 'VariantPlayer', '2026-11-10T00:00:00Z'),
-      variant: 'crazyhouse',
-      analysis: { eligible: false, status: 'unsupported_variant' as const, myMoves: null, opponentMoves: null },
-    }
-    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
-      const url = requestUrl(input)
-
-      if (url === '/api/health') {
-        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
-      }
-      if (url === '/api/lichess/session') {
-        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
-      }
-      if (url === '/api/games?offset=0&limit=50') {
-        return {
-          ok: true,
-          json: () => Promise.resolve({ total: 75, offset: 0, limit: 50, games: [eligible, unsupported] }),
-        } as Response
-      }
-      if (url === '/api/games?offset=0&limit=1&analysis=eligible') {
-        return {
-          ok: true,
-          json: () => Promise.resolve({ total: 61, offset: 0, limit: 1, games: [eligible] }),
-        } as Response
-      }
-
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    render(<App />)
-    window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new PopStateEvent('popstate'))
-
-    expect(await screen.findByText('2 of 75 stored games loaded')).toBeInTheDocument()
-    // The selection tools wait until a game is selected or a filter narrows the games.
-    expect(screen.queryByRole('button', { name: 'Select All Filtered' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select game against EligiblePlayer' }))
-    expect(screen.getByText('1 game selected')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
-
-    expect(await screen.findByText('61 games selected')).toBeInTheDocument()
-    const eligibleSelection = screen.getByRole('checkbox', {
-      name: 'Select game against EligiblePlayer',
-    })
-    expect(eligibleSelection).toBeChecked()
-    expect(screen.getByRole('checkbox', {
-      name: 'VariantPlayer cannot be selected because analysis is unavailable',
-    })).toBeDisabled()
-    expect(screen.getByText('All analysis-eligible games matching the current filters.'))
-      .toBeInTheDocument()
-
-    fireEvent.click(eligibleSelection)
-    expect(screen.getByText('60 games selected')).toBeInTheDocument()
-    expect(eligibleSelection).not.toBeChecked()
-
-    fireEvent.click(eligibleSelection)
-    expect(screen.getByText('61 games selected')).toBeInTheDocument()
-    expect(eligibleSelection).toBeChecked()
-  })
-
-  it('explains when the filtered catalog contains no eligible games', async () => {
-    const unsupported = {
-      ...catalogCard('game0002', 'VariantPlayer', '2026-11-10T00:00:00Z'),
-      variant: 'crazyhouse',
-      analysis: { eligible: false, status: 'unsupported_variant' as const, myMoves: null, opponentMoves: null },
-    }
-    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
-      const url = requestUrl(input)
-
-      if (url === '/api/health') {
-        return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
-      }
-      if (url === '/api/lichess/session') {
-        return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
-      }
-      if (url === '/api/games?offset=0&limit=50' || url === '/api/games?offset=0&limit=50&color=white') {
-        return {
-          ok: true,
-          json: () => Promise.resolve({ total: 1, offset: 0, limit: 50, games: [unsupported] }),
-        } as Response
-      }
-      if (url === '/api/games?offset=0&limit=1&color=white&analysis=eligible') {
-        return {
-          ok: true,
-          json: () => Promise.resolve({ total: 0, offset: 0, limit: 1, games: [] }),
-        } as Response
-      }
-
-      throw new Error(`Unexpected request: ${url}`)
-    }))
-
-    render(<App />)
-    window.history.replaceState(null, '', '/#/games/all')
-    fireEvent(window, new PopStateEvent('popstate'))
-    expect(await screen.findByText('1 stored game')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Color' }), { target: { value: 'white' } })
-    expect(await screen.findByText('1 matching game')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
-
-    expect(await screen.findByText('No analysis-eligible games match the current filters.'))
-      .toBeInTheDocument()
-    expect(screen.queryByText(/games selected/)).not.toBeInTheDocument()
   })
 
   it('combines the full catalog filters and changes its sort order', async () => {
@@ -608,18 +483,8 @@ describe('App', () => {
     )
     expect(screen.getByRole('button', { name: 'Filter 8 on' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select All Filtered' }))
-    expect(await screen.findByText('1 game selected')).toBeInTheDocument()
-    expect(catalogUrls).toContain(
-      '/api/games?offset=0&limit=1&result=loss&color=black&opening=C20&opponent=human'
-        + '&speed=blitz&from=2026-11-01&to=2026-11-10'
-        + '&analysis=not_analyzed&sort=oldest',
-    )
-
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(await screen.findByText('2 stored games')).toBeInTheDocument()
-    expect(screen.queryByText('1 game selected')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Select All Filtered' })).not.toBeInTheDocument()
 
     // Analyzed only is the Analysis field's shortcut, and pressing it again turns it off.
     const analyzedOnly = screen.getByRole('button', { name: 'Analyzed only' })

@@ -41,13 +41,14 @@ function finished(state: Job['state'], overrides: Partial<Job> = {}): Job {
   return running({ state, finishedAt: '2026-11-14T12:02:00Z', ...overrides })
 }
 
-describe('Game analysis on Games', () => {
+describe('Game analysis', () => {
   let currentJob: Job | null
   let polls: Job[]
   let analyzed: boolean
   let startResponse: { status: number; body: unknown }
   let requests: { url: string; init?: RequestInit }[]
   let catalog: (url: string) => unknown
+  let reviewBody: () => unknown
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
@@ -56,6 +57,7 @@ describe('Game analysis on Games', () => {
     analyzed = false
     startResponse = { status: 202, body: { job: running({ pass: 'starting', judged: 0, total: 0 }) } }
     requests = []
+    reviewBody = () => review(analyzed)
     catalog = (url) => url === '/api/games?offset=0&limit=50'
       ? {
           total: 2,
@@ -74,6 +76,7 @@ describe('Game analysis on Games', () => {
         const page = catalog(url)
         if (page !== undefined) return json(200, page)
       }
+      if (url.startsWith(`/api/games/lichess/${GAME_ID}/review`)) return json(200, reviewBody())
       if (url === '/api/analysis') {
         if (polls.length > 0) currentJob = polls.shift() ?? null
         return json(200, { job: currentJob })
@@ -94,13 +97,12 @@ describe('Game analysis on Games', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('analyzes my moves, shows progress, and refreshes the card when saved', async () => {
-    await openGames()
-    const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
-    expect(within(gameCard).getByText('My moves · Not analyzed')).toBeInTheDocument()
+  it('analyzes my moves from the game view, shows progress, and shows the saved result', async () => {
+    await openGame()
+    expect(screen.getByRole('heading', { name: 'Not analyzed yet' })).toBeInTheDocument()
 
     polls = [running(), finished('completed', { versionIds: [12] })]
-    fireEvent.click(within(gameCard).getByRole('button', { name: 'Analyze my moves against Rival' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze My Moves' }))
     analyzed = true
 
     const start = requests.find((request) => request.url === `/api/games/lichess/${GAME_ID}/analyses`)
@@ -118,60 +120,67 @@ describe('Game analysis on Games', () => {
       .toHaveAttribute('value', String(3 / 40))
     expect(within(panel).getByRole('progressbar', { name: 'Second pass' }))
       .toHaveAttribute('value', '0')
-    expect(within(gameCard).getByText('My moves · Analyzing…')).toBeInTheDocument()
-    expect(within(gameCard).getByRole('button', { name: 'Analyze my moves against Rival' }))
-      .toBeDisabled()
-    expect(within(gameCard).getByText('Available when the current analysis finishes.'))
-      .toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Analyze My Moves' })).toBeDisabled()
+    expect(screen.getByText('Available when the current analysis finishes.')).toBeInTheDocument()
 
     expect(await screen.findByRole('heading', { name: 'Analysis saved' }, { timeout: 3_000 }))
       .toBeInTheDocument()
-    const refreshed = await screen.findByText('2 Blunders · 1 Mistake · 3 Inaccuracies')
-    expect(refreshed.closest('p')).toHaveTextContent('My moves · Analyzed')
     // A completed side is never analyzed again; only the missing side is offered.
-    expect(within(gameCard).queryByRole('button', { name: /my moves against Rival/ }))
-      .not.toBeInTheDocument()
-    expect(within(gameCard).queryByRole('button', { name: /Reanalyze/ })).not.toBeInTheDocument()
-    expect(within(gameCard).queryByRole('button', { name: /More analysis options/ }))
-      .not.toBeInTheDocument()
-    expect(within(gameCard).getByRole('button', { name: 'Analyze opponent moves against Rival' }))
-      .toBeEnabled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Analyze My Moves' }))
+      .not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /Reanalyze|Analyze Both Sides/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Analyze Opponent Moves' })).toBeEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('region', { name: 'Game analysis' })).not.toBeInTheDocument()
   })
 
-  it('offers opponent and both-sides analysis behind a keyboard-closable More control', async () => {
+  it('shows a running analysis on its card and refreshes the card when saved', async () => {
+    currentJob = running()
     await openGames()
     const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
-    const more = within(gameCard).getByRole('button', {
-      name: 'More analysis options for the game against Rival',
-    })
-    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(await within(gameCard).findByText('My moves · Analyzing…')).toBeInTheDocument()
+    expect(within(gameCard).getByText('Opponent moves · Not analyzed')).toBeInTheDocument()
 
-    fireEvent.click(more)
-    expect(more).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.keyDown(within(gameCard).getByRole('button', { name: 'Analyze Opponent Moves' }), {
-      key: 'Escape',
-    })
-    expect(more).toHaveAttribute('aria-expanded', 'false')
-    expect(more).toHaveFocus()
+    polls = [finished('completed', { versionIds: [12] })]
+    analyzed = true
+    const refreshed = await screen.findByText(
+      '2 Blunders · 1 Mistake · 3 Inaccuracies', {}, { timeout: 3_000 },
+    )
+    expect(refreshed.closest('p')).toHaveTextContent('My moves · Analyzed')
+  })
 
+  it('offers no analysis and no selection on a card, only the game and its star', async () => {
+    await openGames()
+    const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
+
+    expect(within(gameCard).queryByRole('button', { name: /Analy/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(within(gameCard).getByRole('link', { name: 'Open game against Rival' }))
+      .toHaveAttribute('href', `#/games/lichess/${GAME_ID}`)
+  })
+
+  it('analyzes both sides from the game view and marks both on the card', async () => {
+    const { unmount } = await openGame()
     startResponse = { status: 202, body: { job: running({ perspective: 'both' }) } }
-    fireEvent.click(more)
-    fireEvent.click(within(gameCard).getByRole('button', { name: 'Analyze Both Sides' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze Both Sides' }))
 
     expect(await screen.findByRole('heading', { name: 'Analyzing both sides against Rival' }))
       .toBeInTheDocument()
     const start = requests.find((request) => request.url === `/api/games/lichess/${GAME_ID}/analyses`)
     expect(start?.init?.body).toBe(JSON.stringify({ perspective: 'both' }))
+    unmount()
+
+    await openGames()
+    const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
+    expect(await within(gameCard).findByText('My moves · Analyzing…')).toBeInTheDocument()
     expect(within(gameCard).getByText('Opponent moves · Analyzing…')).toBeInTheDocument()
   })
 
   it('explains a recoverable engine failure and retries the same analysis', async () => {
-    await openGames()
+    await openGame()
     polls = [finished('failed', { failure: 'engine_unavailable' })]
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my moves against Rival' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze My Moves' }))
 
     const alert = await screen.findByRole('alert', {}, { timeout: 3_000 })
     expect(alert).toHaveTextContent('Analysis failed')
@@ -187,30 +196,15 @@ describe('Game analysis on Games', () => {
   })
 
   it('offers only my moves when the opponent side is already analyzed', async () => {
-    catalog = () => ({
-      total: 1,
-      offset: 0,
-      limit: 50,
-      games: [{
-        ...card(GAME_ID, 'Rival', false),
-        analysis: {
-          eligible: true,
-          status: 'analyzed',
-          myMoves: null,
-          opponentMoves: card(GAME_ID, 'Rival', true).analysis.myMoves,
-        },
-      }],
-    })
-    await openGames()
-    const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
+    reviewBody = () => ({ ...review(false), opponentMoves: VERSION })
+    await openGame()
 
-    expect(within(gameCard).getByRole('button', { name: 'Analyze my moves against Rival' }))
-      .toBeEnabled()
-    expect(within(gameCard).queryByRole('button', { name: /opponent moves|More analysis options/ }))
+    expect(screen.getByRole('button', { name: 'Analyze My Moves' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /Analyze (Opponent Moves|Both Sides)/ }))
       .not.toBeInTheDocument()
   })
 
-  it('offers no analysis once both sides are analyzed', async () => {
+  it('shows both sides on the card and offers no analysis once both are analyzed', async () => {
     const analysis = card(GAME_ID, 'Rival', true).analysis
     catalog = () => ({
       total: 1,
@@ -221,18 +215,21 @@ describe('Game analysis on Games', () => {
         analysis: { ...analysis, opponentMoves: analysis.myMoves },
       }],
     })
-    await openGames()
+    reviewBody = () => ({ ...review(true), opponentMoves: VERSION })
+    const { unmount } = await openGames()
     const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
 
     expect(within(gameCard).getByText('Opponent moves · Analyzed')).toBeInTheDocument()
-    expect(within(gameCard).queryByRole('button', { name: /Analyze|Reanalyze|More analysis/ }))
-      .not.toBeInTheDocument()
+    unmount()
+
+    await openGame()
+    expect(screen.queryByRole('button', { name: /Analyze|Reanalyze/ })).not.toBeInTheDocument()
   })
 
   it('explains that an already analyzed side is not analyzed again', async () => {
-    await openGames()
+    await openGame()
     startResponse = { status: 409, body: { error: 'already_analyzed' } }
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my moves against Rival' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze My Moves' }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Analysis did not start')
@@ -240,20 +237,20 @@ describe('Game analysis on Games', () => {
   })
 
   it('explains a refused start with the next step', async () => {
-    await openGames()
+    await openGame()
     startResponse = { status: 409, body: { error: 'engine_profile_missing' } }
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my moves against Rival' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze My Moves' }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Analysis did not start')
     expect(alert).toHaveTextContent('Analysis needs an engine benchmark first.')
     expect(screen.getByRole('link', { name: 'Open Settings' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Analyze my moves against Rival' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Analyze My Moves' })).toBeEnabled()
   })
 
   it('cancels the running analysis and says nothing was saved', async () => {
     currentJob = running()
-    await openGames()
+    await openGame()
     expect(await screen.findByRole('heading', { name: 'Analyzing your moves against Rival' }))
       .toBeInTheDocument()
 
@@ -271,7 +268,7 @@ describe('Game analysis on Games', () => {
 
   it('can analyze again after a cancel without a stuck Stopping button', async () => {
     currentJob = running()
-    await openGames()
+    await openGame()
     await screen.findByRole('heading', { name: 'Analyzing your moves against Rival' })
 
     polls = [finished('canceled')]
@@ -283,11 +280,11 @@ describe('Game analysis on Games', () => {
   })
 
   it('shows the running analysis when another start is refused as busy', async () => {
-    await openGames()
+    await openGame()
     startResponse = { status: 409, body: { error: 'analysis_busy' } }
     currentJob = running({ perspective: 'both' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my moves against Rival' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze My Moves' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Another analysis is already running.')
     expect(await screen.findByRole('heading', { name: 'Analyzing both sides against Rival' }))
@@ -296,11 +293,12 @@ describe('Game analysis on Games', () => {
   })
 
   it('marks a failed analysis on the card it belongs to', async () => {
+    currentJob = running()
     await openGames()
-    polls = [finished('failed', { failure: 'engine_failed' })]
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze my moves against Rival' }))
-
     const gameCard = screen.getByRole('article', { name: 'Win against Rival' })
+    await within(gameCard).findByText('My moves · Analyzing…')
+
+    polls = [finished('failed', { failure: 'engine_failed' })]
     expect(await within(gameCard).findByText(
       'Last analysis failed. Nothing was saved.', {}, { timeout: 3_000 },
     )).toBeInTheDocument()
@@ -320,17 +318,15 @@ describe('Game analysis on Games', () => {
       }
       return undefined
     }
+    currentJob = running()
     render(<App />)
     window.history.replaceState(null, '', '/#/games/all')
     fireEvent(window, new PopStateEvent('popstate'))
     fireEvent.click(await screen.findByRole('button', { name: 'Load older games' }))
     const olderCard = await screen.findByRole('article', { name: 'Win against OlderRival' })
 
-    startResponse = { status: 202, body: { job: running() } }
+    expect(await within(olderCard).findByText('My moves · Analyzing…')).toBeInTheDocument()
     polls = [finished('completed', { versionIds: [12] })]
-    fireEvent.click(within(olderCard).getByRole('button', {
-      name: 'Analyze my moves against OlderRival',
-    }))
     olderAnalyzed = true
 
     expect(await within(olderCard).findByText(
@@ -360,7 +356,7 @@ describe('Game analysis on Games', () => {
 
   it('keeps following the analysis when one progress check is temporarily unavailable', async () => {
     currentJob = running()
-    await openGames()
+    await openGame()
     await screen.findByRole('heading', { name: 'Analyzing your moves against Rival' })
 
     let unavailableOnce = true
@@ -381,26 +377,69 @@ describe('Game analysis on Games', () => {
 
   it('does not show a finished analysis from before the view opened', async () => {
     currentJob = finished('completed', { versionIds: [3] })
-    await openGames()
+    await openGame()
 
     await waitFor(() => expect(requests.some((request) => request.url === '/api/analysis')).toBe(true))
     expect(screen.queryByRole('region', { name: 'Game analysis' })).not.toBeInTheDocument()
   })
 
   it('never offers analysis for catalog-only games', async () => {
-    await openGames()
+    const { unmount } = await openGames()
     const catalogOnly = screen.getByRole('article', { name: 'Loss against VariantFan' })
 
     expect(within(catalogOnly).getByText('Catalog only — analysis unavailable')).toBeInTheDocument()
-    expect(within(catalogOnly).queryByRole('button', { name: /Analyze/ })).not.toBeInTheDocument()
+    unmount()
+
+    reviewBody = () => ({ ...review(false), game: { ...catalogOnlyCard(), id: GAME_ID } })
+    await openGame()
+    expect(screen.queryByRole('button', { name: /Analyze/ })).not.toBeInTheDocument()
   })
 })
 
+async function openGame() {
+  window.history.replaceState(null, '', `/#/games/lichess/${GAME_ID}`)
+  const view = render(<App />)
+  await screen.findByRole('region', { name: 'Analysis' })
+  return view
+}
+
 async function openGames() {
-  render(<App />)
+  const view = render(<App />)
   window.history.replaceState(null, '', '/#/games/all')
   fireEvent(window, new PopStateEvent('popstate'))
   await screen.findByRole('article', { name: 'Win against Rival' })
+  return view
+}
+
+const VERSION = { id: 12, completedAt: '2026-11-14T12:02:00Z', currentProfile: true }
+
+/** The game's review: one move, and My Moves without findings once it is analyzed. */
+function review(analyzed: boolean) {
+  const numbers = { moves: 1, inaccuracies: 0, mistakes: 0, blunders: 0, averageLoss: 0, averageCentipawnLoss: 0 }
+  return {
+    game: card(GAME_ID, 'Rival', analyzed),
+    initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    plies: [{ ply: 1, color: 'white', san: 'e4', uci: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' }],
+    openings: [],
+    phases: { source: 'inferred', middlegameStart: null, endgameStart: null },
+    myMoves: analyzed ? VERSION : null,
+    opponentMoves: null as typeof VERSION | null,
+    selected: analyzed
+      ? {
+          side: 'my_moves',
+          versionId: 12,
+          analyzedColor: 'white',
+          engineName: 'Stockfish 18',
+          quickNodes: 800000,
+          deepNodes: 4000000,
+          completedAt: VERSION.completedAt,
+          currentProfile: true,
+          statistics: { ...numbers, byPhase: { opening: numbers, middlegame: numbers, endgame: numbers } },
+          evaluations: [],
+          moves: [],
+        }
+      : null,
+  }
 }
 
 function json(status: number, body: unknown) {

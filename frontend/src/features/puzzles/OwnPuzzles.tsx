@@ -105,7 +105,7 @@ function OwnDashboard({ onSessionFailure }: { onSessionFailure: (failure: Sessio
         <section className={shared.statePanel} aria-labelledby="own-empty-title">
           <h2 id="own-empty-title">No Own Puzzles yet</h2>
           <p>
-            Open Games and choose Analyze My Moves on a game. When the analysis completes, each of
+            Open a game in Games and choose Analyze My Moves. When the analysis completes, each of
             your inaccuracies, mistakes, and blunders appears here as a New Own Puzzle.
           </p>
           <Link className={shared.primaryLink} to="/games">Open Games</Link>

@@ -134,11 +134,6 @@
   border-color: var(--color-border-strong);
 }
 
-.selection:not(:first-child) {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
-
 .bar button:focus-visible,
 .fields select:focus-visible,
 .fields input:focus-visible {

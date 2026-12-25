@@ -65,7 +65,7 @@ export const GAME_LISTS: GameList[] = [
     baseline: { ...EMPTY_CATALOG_FILTERS, analysis: 'analyzed' },
     noun: 'analyzed games',
     empty: {
-      text: 'A game appears here once Stockfish has analyzed it: choose Analyze my moves on its card.',
+      text: 'A game appears here once Stockfish has analyzed it: open the game and choose Analyze My Moves.',
       href: '#/games/all',
       action: 'Open All Games',
     },

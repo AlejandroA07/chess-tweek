@@ -3,12 +3,22 @@ import styles from './GameReview.module.css'
 import { type AnalysisPerspective } from './analysis'
 import { type GameReview as Review, type Phase, type PhaseStatistics, type ReviewSide, type Severity } from './reviewData'
 import { openingLabel } from './gameCatalog'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { originState, readOrigin } from './gameListOrigin'
+import { gameList } from './gameLists'
+import { routePath } from '../../shared/ui/routePath'
 import { formatDate, PHASE_TEXT, SIDE_TEXT, titleCase } from './reviewText'
 
-/** Back to the Games Dashboard. */
+/** Back to the list the game was opened from, with its filters, or else to the Games Dashboard. */
 export function BackLink() {
-  return <Link className={styles.backLink} to="/games">Back to Games</Link>
+  const origin = readOrigin(useLocation().state)
+  if (origin === null) return <Link className={styles.backLink} to="/games">Back to Games</Link>
+  const list = gameList(origin.list)
+  return (
+    <Link className={styles.backLink} to={routePath(list.href)} state={originState(origin)}>
+      Back to {list.title}
+    </Link>
+  )
 }
 
 export function ReviewHeader({ review }: { review: Review }) {

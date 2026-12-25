@@ -60,7 +60,7 @@ const ATTEMPT = {
   rating: 1650, ownerMoves: 2, fastSolveLimitMillis: 30_000, currentList: null,
 }
 
-function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'disconnected' = 'connected') {
+function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'unavailable' = 'connected') {
   renderWithRouter(<ThinkingPractice connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />)
   return onSessionFailure
 }
@@ -180,10 +180,10 @@ describe('Tactic patterns', () => {
     expect(requests.filter((request) => request.endsWith('/1500-1700/attempts'))).toHaveLength(2)
   })
 
-  it('asks for the Lichess connection while disconnected and reports a lost session', async () => {
+  it('reads nothing while the account cannot be read, and reports a lost session', async () => {
     const requests = stub(() => undefined)
-    show({ kind: 'families', family: null, band: null }, vi.fn(), 'disconnected')
-    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Tactic patterns' })).toBeInTheDocument()
+    show({ kind: 'families', family: null, band: null }, vi.fn(), 'unavailable')
+    expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 

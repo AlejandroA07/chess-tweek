@@ -8,7 +8,7 @@ Rules for issue #157 (Stage 13, part 3), applied on 2026-12-23 after an audit of
 - An empty result is said plainly and, where it helps, says how to fill it ("No saved games yet.", "None of your studies reaches this position. Add studies on the Studies page.").
 - A failed read says what could not be loaded and offers **Try again**, which reads it once more. Data already on screen stays there.
 - A dashboard marks each failed card "Could not be loaded" and offers one Try again under the cards for all of them. It reads only what failed where each read is separate.
-- A lost or unavailable Lichess session is not a read failure: the connection panel says so and offers its own Try again, so the cards below it offer none.
+- A lost or unavailable Lichess session is not a read failure: the connection panel says so and offers its own Try again, and the cards below it are not affected. When the local account itself cannot be read, the cards' Try again loads the page again (`no-account-needed.md`, rule 1).
 - A read that failed for a reason Try again cannot fix, such as a line that does not exist, offers a way back instead ("Start from the beginning").
 
 ## Changes

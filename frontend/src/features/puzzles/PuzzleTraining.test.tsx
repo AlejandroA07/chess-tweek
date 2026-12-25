@@ -33,10 +33,10 @@ describe('PuzzleTraining', () => {
     expect(puzzleRoute('#/puzzles/repetition/mastered/rating/fork')).toBeNull()
   })
 
-  it('asks for a Lichess connection before training', () => {
+  it('requests nothing while the account cannot be read, without asking for Lichess', () => {
     vi.stubGlobal('fetch', vi.fn())
-    renderWithRouter(<PuzzleTraining connectionState="disconnected" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
-    expect(screen.getByRole('heading', { name: 'Connect Lichess to train puzzles' })).toBeInTheDocument()
+    renderWithRouter(<PuzzleTraining connectionState="unavailable" route={{ kind: 'random' }} onSessionFailure={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 

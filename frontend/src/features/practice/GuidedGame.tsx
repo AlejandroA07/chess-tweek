@@ -19,16 +19,19 @@ import { GameStatus } from './GuidedGameStatus'
 import { useGuidedPlay } from './useGuidedPlay'
 import { useReplySettings } from './useReplySettings'
 import styles from './ThinkingPractice.module.css'
-import { reportSessionFailure, type ConnectionState, type SessionFailure } from './thinkingPracticeParts'
+import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
+import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 
 export { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
 
 export function GuidedGame({
   connectionState,
+  lichessMissing,
   gameId,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
+  lichessMissing: boolean
   /** A saved game to reopen, or null for a new game. */
   gameId: number | null
   onSessionFailure: SessionFailure
@@ -55,17 +58,7 @@ export function GuidedGame({
     }
   }, [gameId, connected, onSessionFailure])
 
-  if (!connected) {
-    return (
-      <div className={styles.page}>
-        <Link className={styles.backLink} to="/training/thinking">Back to Training dashboard</Link>
-        <p className={styles.notice} role="status">
-          Sign in with Lichess to use Practice positions: your games are kept on this computer
-          under your account. Nothing is played online; Stockfish runs on this computer.
-        </p>
-      </div>
-    )
-  }
+  if (connectionState !== 'connected') return <AccountPending access={connectionState} />
   if (loadState === 'loading') {
     return (
       <section className={styles.panel} aria-live="polite">
@@ -84,7 +77,14 @@ export function GuidedGame({
       </section>
     )
   }
-  return <GuidedBoard key={saved?.id ?? 'new'} initialGame={saved} onSessionFailure={onSessionFailure} />
+  return (
+    <GuidedBoard
+      key={saved?.id ?? 'new'}
+      initialGame={saved}
+      lichessMissing={lichessMissing}
+      onSessionFailure={onSessionFailure}
+    />
+  )
 }
 
 /**
@@ -97,9 +97,11 @@ export function GuidedGame({
  */
 function GuidedBoard({
   initialGame,
+  lichessMissing,
   onSessionFailure,
 }: {
   initialGame: Game | null
+  lichessMissing: boolean
   onSessionFailure: SessionFailure
 }) {
   const savedQuery = useQuery({ queryKey: ['guided-game', 'saved'], queryFn: ({ signal }) => loadSavedGames(signal) })
@@ -146,6 +148,7 @@ function GuidedBoard({
       fen={fen}
       turn={turn}
       manual={manual}
+      lichessMissing={lichessMissing}
       reply={reply}
       rating={rating}
       rangeError={rangeError}

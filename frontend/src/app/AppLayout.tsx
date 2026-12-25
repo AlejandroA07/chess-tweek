@@ -27,13 +27,14 @@ export function AppLayout() {
     ? { kind: 'checking' }
     : sessionQuery.isError ? { kind: 'unavailable' } : sessionQuery.data
   // Created without asking the first time, named after the Chess.com or Lichess account if any.
-  const profile = useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
+  const { profile, access: profileAccess } = useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
     : sessionQuery.data?.kind === 'connected' ? { kind: 'connected', username: sessionQuery.data.account.username }
       : { kind: 'none' })
-  // Pages open with the local profile, without Lichess (platform upgrade Part 2.1); without a
-  // profile they follow the Lichess session as before. Lichess itself is only the session's.
-  const access: SessionState['kind'] = profile !== null ? 'connected' : session.kind
-  const accountKey = profile !== null ? 'profile' : session.kind === 'connected' ? session.account.id : session.kind
+  // Pages open with the local profile and never wait for Lichess (docs/specs/no-account-needed.md,
+  // rule 1). A connected session also opens them, as the server then answers for that account
+  // while the profile cannot be read.
+  const access = session.kind === 'connected' ? 'connected' : profileAccess
+  const accountKey = profile !== null ? 'profile' : session.kind === 'connected' ? session.account.id : profileAccess
   const setSession = useCallback((next: SessionState) => {
     void storeResult(queryClient, SESSION_QUERY, next)
   }, [queryClient])

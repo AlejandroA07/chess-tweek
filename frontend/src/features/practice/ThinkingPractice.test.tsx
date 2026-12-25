@@ -100,24 +100,25 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Tactic patterns')).findByText('6 families by forking piece')).toBeInTheDocument()
   })
 
-  it('asks for the Lichess connection instead of loading progress while disconnected', async () => {
+  it('loads no progress while the account cannot be read, without asking for Lichess', async () => {
     const requests: string[] = []
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
       requests.push(requestUrl(input))
       return response({})
     })))
-    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getAllByText('Connect Lichess to see your progress')).toHaveLength(5)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(5)
+    expect(screen.queryByText(/Connect Lichess/)).not.toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
   })
 
-  it('waits instead of asking for a connection while the connection is being checked', () => {
+  it('waits while the account opens', () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
     renderWithRouter(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.queryByText('Connect Lichess to see your progress')).not.toBeInTheDocument()
+    expect(screen.queryByText('Could not be loaded')).not.toBeInTheDocument()
     expect(screen.getAllByText('Loading…')).toHaveLength(5)
   })
 
@@ -181,9 +182,9 @@ describe('ThinkingPractice', () => {
       requests.push(requestUrl(input))
       return response({})
     })))
-    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Guided Reasoning' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
   })

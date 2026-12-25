@@ -26,10 +26,10 @@ describe('OpeningsDashboard', () => {
     expect(await screen.findByText('2 repertoires with 9 prepared moves')).toBeInTheDocument()
   })
 
-  it('shows the connection line and requests nothing while disconnected', () => {
+  it('says so and requests nothing while the account cannot be read', () => {
     vi.stubGlobal('fetch', vi.fn())
-    renderWithRouter(<OpeningsDashboard connectionState="disconnected" onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Connect Lichess to explore openings')).toHaveLength(4)
+    renderWithRouter(<OpeningsDashboard connectionState="unavailable" onSessionFailure={vi.fn()} />)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(4)
     expect(fetch).not.toHaveBeenCalled()
   })
 

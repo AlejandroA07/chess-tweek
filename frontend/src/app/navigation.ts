@@ -5,9 +5,8 @@ import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
 import { GUIDED, OPENINGS_PUZZLES, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
-type EmptyState = { eyebrow: string; title: string; description: string }
 /** `href` identifies the section; `link`, when set, is where its header link leads. */
-export type Destination = { href: string; link?: string; icon: IconName; label: string; emptyState: EmptyState }
+export type Destination = { href: string; link?: string; icon: IconName; label: string }
 
 export const DASHBOARD = '#/dashboard'
 
@@ -16,66 +15,32 @@ export const navigation: Destination[] = [
     href: DASHBOARD,
     icon: 'dashboard',
     label: 'Dashboard',
-    emptyState: {
-      eyebrow: 'Your private chess workspace',
-      title: 'No chess activity yet',
-      description:
-        'Ratings, recent games, and training will appear here after you connect Lichess. Everything stays local on this Mac.',
-    },
   },
   {
     href: '#/training',
     link: THINKING_HOME,
     icon: 'training',
     label: 'Training',
-    emptyState: {
-      eyebrow: 'Guided chess study',
-      title: 'Training could not be loaded',
-      description: 'Practice positions, Play a game, Guided Reasoning, Openings Puzzles, and Tactic patterns will appear here.',
-    },
   },
   {
     href: '#/games',
     icon: 'games',
     label: 'Games',
-    emptyState: {
-      eyebrow: 'Local game library',
-      title: 'No games stored on this Mac',
-      description: 'Completed games appear here after you connect Lichess and get them in Settings.',
-    },
   },
   {
     href: '#/puzzles',
     icon: 'puzzles',
     label: 'Puzzles',
-    emptyState: {
-      eyebrow: 'Private chess training',
-      title: 'No puzzle training yet',
-      description:
-        'Puzzle training will appear here as its source material becomes available.',
-    },
   },
   {
     href: '#/openings',
     icon: 'openings',
     label: 'Openings',
-    emptyState: {
-      eyebrow: 'Opening explorer',
-      title: 'Connect Lichess to explore openings',
-      description:
-        'The explorer shows Masters and Lichess statistics through your Lichess connection, your own games from both sites, and your opening notes.',
-    },
   },
   {
     href: SETTINGS,
     icon: 'admin',
     label: 'Settings',
-    emptyState: {
-      eyebrow: 'Settings',
-      title: 'Connect Lichess to change your settings',
-      description:
-        'Your profile, Lichess and Chess.com accounts, game retrieval, Stockfish, and the Puzzle library are set here.',
-    },
   },
 ]
 

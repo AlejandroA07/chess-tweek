@@ -49,8 +49,8 @@ const startFailures: Record<AnalysisRequestFailure, Explanation> = {
   game_not_found: { text: 'This game is no longer stored. Refresh the library and try again.', admin: false },
   no_running_analysis: { text: 'No analysis is running.', admin: false },
   analysis_unavailable: { text: 'Analysis could not be started. Check the local app and try again.', admin: false },
-  not_connected: { text: 'Connect Lichess to analyze games.', admin: false },
-  session_unavailable: { text: 'The Lichess session could not be checked. Try again.', admin: false },
+  not_connected: { text: 'Your data could not be opened, so no analysis was started. Reload the page and try again.', admin: false },
+  session_unavailable: { text: 'Your data could not be opened, so no analysis was started. Reload the page and try again.', admin: false },
 }
 
 /**

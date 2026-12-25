@@ -482,31 +482,6 @@
   font-weight: 600;
 }
 
-.emptyState {
-  width: min(100%, 48rem);
-  padding: clamp(var(--space-5), 5vw, var(--space-8));
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-
-.emptyStateIcon {
-  width: 3rem;
-  height: 3rem;
-  display: grid;
-  place-items: center;
-  margin-bottom: var(--space-5);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  color: var(--color-primary);
-  background: var(--color-surface-subtle);
-}
-
-.emptyStateIcon .navIcon {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
 .eyebrow {
   margin: 0 0 var(--space-2);
   color: var(--color-primary);
@@ -515,20 +490,6 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.emptyState h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, 5vw, 2rem);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.emptyState > p:last-child {
-  max-width: 38rem;
-  margin: var(--space-3) 0 0;
-  color: var(--color-text-muted);
 }
 
 /* Below the full header width, the menu folds behind a toggle and lists sub-menus in place. */

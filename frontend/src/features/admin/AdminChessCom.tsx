@@ -98,7 +98,7 @@ export function AdminChessCom({
 
   return (
     <section className={styles.panel} aria-labelledby="chesscom-title">
-      <p className={styles.eyebrow}>Game sources</p>
+      <p className={styles.eyebrow}>Linked account (optional)</p>
       <h2 id="chesscom-title">Chess.com account</h2>
       <p className={styles.muted}>
         Chess Tweek reads your finished games from chess.com&apos;s public game archive. No password or

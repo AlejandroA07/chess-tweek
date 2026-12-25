@@ -1,5 +1,6 @@
 // What the app shell hands its pages, and what each route tells the shell about its page.
 import { useLocation, useOutletContext } from 'react-router'
+import type { AccountAccess } from '../shared/ui/AccountPending'
 import type { Profile } from '../features/accounts/profileApi'
 import type { ConnectionProps } from './AccountPanels'
 import type { CallbackNotice, SessionState } from './session'
@@ -7,8 +8,8 @@ import { DASHBOARD } from './navigation'
 
 /** The session and connection state every page may need, passed down the layout's `<Outlet>`. */
 export type Shell = {
-  /** Connected when there is a local profile, else the Lichess session's state (Part 2.1). */
-  access: SessionState['kind']
+  /** Whether the local account's data can be read; Lichess has its own `session` (docs/specs/no-account-needed.md). */
+  access: AccountAccess
   /** Changes when the account changes, so pages keyed by it start fresh. */
   accountKey: string
   session: SessionState

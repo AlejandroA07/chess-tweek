@@ -76,7 +76,7 @@ function detail(opening: [number, number, number], middlegame: [number, number, 
   }
 }
 
-function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'disconnected' = 'connected') {
+function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'unavailable' = 'connected') {
   renderWithRouter(<ThinkingPractice connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />)
   return onSessionFailure
 }
@@ -282,10 +282,10 @@ describe('Openings Puzzles', () => {
     expect(await screen.findByRole(phase === null ? 'heading' : 'region', { name: loaded })).toBeInTheDocument()
   })
 
-  it('asks for the Lichess connection while disconnected and reports a lost session', async () => {
+  it('reads nothing while the account cannot be read, and reports a lost session', async () => {
     const requests = stub(() => undefined)
-    show({ kind: 'openings', variation: null, phase: null }, vi.fn(), 'disconnected')
-    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Openings Puzzles' })).toBeInTheDocument()
+    show({ kind: 'openings', variation: null, phase: null }, vi.fn(), 'unavailable')
+    expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 

@@ -1,5 +1,6 @@
 // The stars on a Games list's cards. Moved from GamesLibrary.tsx.
 import { useEffect, useState } from 'react'
+import type { AccountAccess } from '../../shared/ui/AccountPending'
 import type { CatalogGame } from './gameCatalog'
 import { FavoriteRequestError, favoriteFailureText, loadFavoriteKeys, setFavorite } from './favoriteGames'
 import { gameKey } from './gameRef'
@@ -10,7 +11,7 @@ export function useFavoriteStars({
   onSessionFailure,
   onUnstarred,
 }: {
-  connectionState: 'checking' | 'disconnected' | 'connected' | 'unavailable'
+  connectionState: AccountAccess
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
   onUnstarred: (key: string) => void
 }) {

@@ -1,4 +1,4 @@
-// What a Games list shows instead of games: none stored, or no connection. Moved from
+// What a Games list shows instead of games: none stored, or not read yet. Moved from
 // GamesLibrary.tsx.
 import type { RefObject } from 'react'
 import { Link } from 'react-router'
@@ -27,24 +27,12 @@ export function EmptyCatalog({
   )
 }
 
-/** The connection is being checked, or is missing; the latter two link to the Dashboard. */
-export function ConnectionMessage({
-  libraryRef,
-  title,
-  description,
-}: {
-  libraryRef: RefObject<HTMLElement | null>
-  title: string
-  description?: string
-}) {
+/** The library before its first read, as one line. */
+export function LibraryMessage({ libraryRef, title }: { libraryRef: RefObject<HTMLElement | null>; title: string }) {
   return (
     <section ref={libraryRef} className={styles.library} tabIndex={-1}>
       <div className={styles.message}>
         <h3>{title}</h3>
-        {description && <p>{description}</p>}
-        {(title.startsWith('Connect') || title.startsWith('Lichess')) && (
-          <Link to="/dashboard">Open Dashboard</Link>
-        )}
       </div>
     </section>
   )

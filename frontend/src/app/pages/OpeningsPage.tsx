@@ -6,7 +6,7 @@ import { parseRepertoireRoute } from '../../features/openings/repertoireRoutes'
 import { OPENINGS_TITLES } from '../navigation'
 import { useHashAddress, useShell, type PageHandle } from '../shell'
 import { DashboardPage } from './DashboardPage'
-import { EmptyPage } from './EmptyPage'
+import { AccountPending } from '../../shared/ui/AccountPending'
 
 const SavedPlaythroughPage = lazy(() => import('../../features/openings/SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughPage })))
 const OpeningStudy = lazy(() => import('../../features/openings/OpeningStudy').then((m) => ({ default: m.OpeningStudy })))
@@ -60,9 +60,9 @@ export function OpeningsPage() {
     return <Repertoires key={accountKey} route={repertoire} onSessionFailure={onSessionFailure} />
   }
   if (explorer !== null && connected) return <Openings key={accountKey} explore={explorer} onSessionFailure={onSessionFailure} />
-  // The other Openings pages need a connection.
-  if (page !== null || playthrough !== null || study !== null || repertoire !== null || explorer !== null) {
-    return <EmptyPage section={OPENINGS_HOME} />
+  // The other Openings pages wait for the local account.
+  if (access !== 'connected' && (page !== null || playthrough !== null || study !== null || repertoire !== null || explorer !== null)) {
+    return <AccountPending access={access} />
   }
   return <DashboardPage />
 }

@@ -39,7 +39,7 @@ describe('AdminEngine', () => {
     )
   })
 
-  it('names the analysis profile apart from Your profile on the Settings page', async () => {
+  it('names the analysis profile apart from Your account on the Settings page', async () => {
     stubFetch(ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' , profile: null }))
 
     render(
@@ -53,7 +53,7 @@ describe('AdminEngine', () => {
     )
 
     expect(await screen.findByRole('region', { name: 'Analysis profile' })).toBeInTheDocument()
-    expect(screen.getAllByRole('region', { name: 'Your profile' })).toHaveLength(1)
+    expect(screen.getAllByRole('region', { name: 'Your account' })).toHaveLength(1)
   })
 
   it('explains how to install a missing engine', async () => {

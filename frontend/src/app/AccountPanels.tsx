@@ -58,9 +58,9 @@ export function ConnectionPanel({ session, action, error, onConnect, onLogout, o
   if (session.kind === 'disconnected') {
     return (
       <section className={styles.connectionPanel}>
-        <p className={styles.eyebrow}>Lichess account</p>
+        <p className={styles.eyebrow}>Linked account (optional)</p>
         <h2>Connect your Lichess account</h2>
-        <p>Optional: your puzzles, games, and openings work without it. Connecting adds Lichess game import, your ratings, the Masters and Lichess explorers, and studies. Chess Tweek keeps the credential out of browser code and local data.</p>
+        <p>Your puzzles, games, and openings work without it. Connecting adds Lichess game import, your live rating, and the Lichess players&apos; statistics behind the explorer and repertoire coverage. Chess Tweek keeps the credential out of browser code and local data.</p>
         <form method="post" action="/api/lichess/authorize" onSubmit={onConnect}>
           <button className={styles.primaryButton} type="submit" disabled={action === 'connecting'}>
             {action === 'connecting' ? 'Opening Lichess…' : 'Connect Lichess'}

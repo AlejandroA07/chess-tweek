@@ -51,6 +51,20 @@ From the owner's library, 2026-11-01 snapshot: 456,127 quality-gated Fork puzzle
 - Example: "queen takes with check, king takes, then knight forks king and queen" has 892, 489, 347, and 86 puzzles in the four bands.
 - Inside one package the noise varies as the owner described: one family runs from a 7-piece endgame to a 24-piece middlegame, with the same five-move solution.
 
+## Pin: findings (2026-12-25), families not chosen yet
+
+Lichess tags a Puzzle "pin" when a piece pinned to its king cannot take something it attacks, or cannot get away. The fingerprint (`PinFingerprints`) follows that: the moves up to the pin, the pinning piece, the pinned piece, and whether the pin **wins** the piece or only **holds** it. Pins to a piece other than the king are not tagged by Lichess and are not covered.
+
+Measured on the public Lichess file of 2026-12-25 with the usual quality gates: 230,402 pin Puzzles, 105 without a family. Rated 1500–2299 there are 118,424, with 19,213 full fingerprints:
+
+| Pinning piece | Wins the piece | Holds the piece | Total |
+|---|---|---|---|
+| Rook | 22,547 | 25,159 | 47,706 |
+| Queen | 4,841 | 33,206 | 38,047 |
+| Bishop | 20,112 | 12,559 | 32,671 |
+
+By pinned piece: pawn 38,972, queen 32,583, rook 18,048, bishop 16,811, knight 12,010. The owner chooses the families before pins are shown.
+
 ## Parts
 
 1. **Fork families, backend.** The fork fingerprint with the wider rules, the derived family and package tables (a migration), the rebuild after import, the account's place per package, and the API. The handoff reports the share of Fork puzzles still without a family.

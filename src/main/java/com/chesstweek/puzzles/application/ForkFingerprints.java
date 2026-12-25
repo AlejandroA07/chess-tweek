@@ -2,10 +2,8 @@ package com.chesstweek.puzzles.application;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import io.github.wolfraam.chessgame.ChessGame;
 import io.github.wolfraam.chessgame.board.Piece;
@@ -13,7 +11,6 @@ import io.github.wolfraam.chessgame.board.PieceType;
 import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
-import io.github.wolfraam.chessgame.notation.NotationType;
 
 import com.chesstweek.puzzles.api.PatternFamilies;
 
@@ -65,12 +62,12 @@ public final class ForkFingerprints {
         List<String> shapes = new ArrayList<>();
         ChessGame game = start.clone();
         for (String uci : solution) {
-            Move move = legal(game, uci).orElse(null);
+            Move move = SolutionMoves.legal(game, uci).orElse(null);
             if (move == null) {
                 return new Result(Optional.empty(), pieces, solution.size());
             }
-            captured.add(capturedBy(game, move));
-            shapes.add(shape(game, move));
+            captured.add(SolutionMoves.capturedBy(game, move));
+            shapes.add(SolutionMoves.shape(game, move));
             moves.add(move);
             game.playMove(move);
         }
@@ -118,7 +115,7 @@ public final class ForkFingerprints {
             }
             Square to = moves.get(later).to;
             if (targets.contains(to)
-                    || (to.equals(forkSquare) && value(taken.pieceType) > value(forker.pieceType))) {
+                    || (to.equals(forkSquare) && SolutionMoves.value(taken.pieceType) > SolutionMoves.value(forker.pieceType))) {
                 return true;
             }
         }
@@ -128,14 +125,14 @@ public final class ForkFingerprints {
     /** The worthwhile enemy pieces the piece on {@code from} attacks. */
     private static List<Square> targets(ChessGame game, Square from, Piece forker) {
         List<Square> targets = new ArrayList<>();
-        for (Square attacked : Attacks.attackedBy(game, from)) {
+        for (Square attacked : SolutionMoves.Attacks.attackedBy(game, from)) {
             Piece target = game.getPiece(attacked);
-            if (target == null || target.side == forker.side || value(target.pieceType) < 3) {
+            if (target == null || target.side == forker.side || SolutionMoves.value(target.pieceType) < 3) {
                 continue;
             }
             if (target.pieceType == PieceType.KING
-                    || value(target.pieceType) > value(forker.pieceType)
-                    || !Attacks.isAttacked(game, attacked, target.side)) {
+                    || SolutionMoves.value(target.pieceType) > SolutionMoves.value(forker.pieceType)
+                    || !SolutionMoves.Attacks.isAttacked(game, attacked, target.side)) {
                 targets.add(attacked);
             }
         }
@@ -148,162 +145,18 @@ public final class ForkFingerprints {
         if (!leadIn.isEmpty()) {
             key.append(String.join(".", leadIn)).append('_');
         }
-        key.append(letter(forker.pieceType));
+        key.append(SolutionMoves.letter(forker.pieceType));
         if (captures) {
             key.append('x');
         }
         key.append('-');
         targets.stream()
-                .map(ForkFingerprints::letter)
+                .map(SolutionMoves::letter)
                 .sorted(Comparator.comparingInt(TARGET_ORDER::indexOf))
                 .forEach(key::append);
         if (mate) {
             key.append("-m");
         }
         return key.toString();
-    }
-
-    /** One move without its squares: piece, capture, promotion, and check. */
-    private static String shape(ChessGame game, Move move) {
-        Piece piece = game.getPiece(move.from);
-        StringBuilder shape = new StringBuilder();
-        if (piece.pieceType == PieceType.KING && Math.abs(move.from.x - move.to.x) == 2) {
-            shape.append('o');
-        } else {
-            shape.append(letter(piece.pieceType));
-            if (capturedBy(game, move) != null) {
-                shape.append('x');
-            }
-            if (move.promotion != null) {
-                shape.append('=').append(letter(move.promotion));
-            }
-        }
-        ChessGame after = game.clone();
-        after.playMove(move);
-        if (after.isKingAttacked()) {
-            shape.append('c');
-        }
-        return shape.toString();
-    }
-
-    /** The piece a move captures, including a pawn taken en passant, or null. */
-    private static Piece capturedBy(ChessGame game, Move move) {
-        Piece target = game.getPiece(move.to);
-        if (target != null) {
-            return target;
-        }
-        Piece mover = game.getPiece(move.from);
-        if (mover.pieceType == PieceType.PAWN && move.from.x != move.to.x) {
-            return game.getPiece(Square.fromCoordinates(move.to.x, move.from.y));
-        }
-        return null;
-    }
-
-    private static Optional<Move> legal(ChessGame game, String uci) {
-        try {
-            Move move = game.getMove(NotationType.UCI, uci);
-            return move != null && game.isLegalMove(move) ? Optional.of(move) : Optional.empty();
-        } catch (RuntimeException exception) {
-            return Optional.empty();
-        }
-    }
-
-    private static char letter(PieceType type) {
-        return switch (type) {
-            case PAWN -> 'p';
-            case KNIGHT -> 'n';
-            case BISHOP -> 'b';
-            case ROOK -> 'r';
-            case QUEEN -> 'q';
-            case KING -> 'k';
-        };
-    }
-
-    private static int value(PieceType type) {
-        return switch (type) {
-            case PAWN -> 1;
-            case KNIGHT, BISHOP -> 3;
-            case ROOK -> 5;
-            case QUEEN -> 9;
-            case KING -> 100;
-        };
-    }
-
-    /**
-     * Geometric attacks: which squares a piece attacks, ignoring pins and whose move it is. The same
-     * geometry as the Game Review's tactic labels, which another module owns.
-     */
-    static final class Attacks {
-
-        private static final int[][] KNIGHT = {{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}};
-        private static final int[][] KING = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
-        private static final int[][] DIAGONAL = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-        private static final int[][] STRAIGHT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-        private Attacks() {}
-
-        /** Whether any piece of {@code defender} attacks {@code square}. */
-        static boolean isAttacked(ChessGame game, Square square, Side defender) {
-            for (Square from : game.getOccupiedSquares()) {
-                Piece piece = game.getPiece(from);
-                if (piece.side == defender && !from.equals(square) && attackedBy(game, from).contains(square)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /** Every square the piece on {@code from} attacks. */
-        static Set<Square> attackedBy(ChessGame game, Square from) {
-            Piece piece = game.getPiece(from);
-            Set<Square> squares = new LinkedHashSet<>();
-            if (piece == null) {
-                return squares;
-            }
-            switch (piece.pieceType) {
-                case PAWN -> {
-                    int direction = piece.side == Side.WHITE ? 1 : -1;
-                    add(squares, from.x - 1, from.y + direction);
-                    add(squares, from.x + 1, from.y + direction);
-                }
-                case KNIGHT -> steps(squares, from, KNIGHT);
-                case KING -> steps(squares, from, KING);
-                case BISHOP -> rays(game, squares, from, DIAGONAL);
-                case ROOK -> rays(game, squares, from, STRAIGHT);
-                case QUEEN -> {
-                    rays(game, squares, from, DIAGONAL);
-                    rays(game, squares, from, STRAIGHT);
-                }
-            }
-            return squares;
-        }
-
-        private static void steps(Set<Square> squares, Square from, int[][] offsets) {
-            for (int[] offset : offsets) {
-                add(squares, from.x + offset[0], from.y + offset[1]);
-            }
-        }
-
-        private static void rays(ChessGame game, Set<Square> squares, Square from, int[][] directions) {
-            for (int[] direction : directions) {
-                int x = from.x + direction[0];
-                int y = from.y + direction[1];
-                while (x >= 0 && x < 8 && y >= 0 && y < 8) {
-                    Square square = Square.fromCoordinates(x, y);
-                    squares.add(square);
-                    if (game.getPiece(square) != null) {
-                        break;
-                    }
-                    x += direction[0];
-                    y += direction[1];
-                }
-            }
-        }
-
-        private static void add(Set<Square> squares, int x, int y) {
-            if (x >= 0 && x < 8 && y >= 0 && y < 8) {
-                squares.add(Square.fromCoordinates(x, y));
-            }
-        }
     }
 }

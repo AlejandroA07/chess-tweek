@@ -216,7 +216,8 @@ public final class GuidedGameController {
         boolean settings = body == null || (body.opponent() == null && body.rating() == null)
                 || (opponent != null && EnginePlayer.isStep(rating));
         return TrainingRequests.writeLichessIfConnected(request, sessionAuthorizer, sealedSession, valid && settings,
-                authorization -> played(authorization.accountId(), gameId, authorization.type() == LichessSessionAuthorization.Type.CONNECTED
+                authorization -> played(authorization.accountId(), gameId,
+                        authorization.type() == LichessSessionAuthorization.Type.CONNECTED
                         ? authorization.useAccessToken(
                                 token -> play.reply(authorization.accountId(), gameId, ply, token, opponent, rating))
                         : play.reply(authorization.accountId(), gameId, ply, null, opponent, rating)));

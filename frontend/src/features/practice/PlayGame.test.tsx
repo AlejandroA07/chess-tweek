@@ -93,6 +93,10 @@ describe('Play a game', () => {
     expect(within(region).getByRole('timer', { name: 'Stockfish\'s clock' })).toHaveTextContent('10:00')
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
     expect(within(region).queryByRole('heading')).not.toBeInTheDocument()
+    // Only Resign under the board: no step buttons, arrows, or history (decision 3).
+    expect(within(region).queryByText(/History/)).not.toBeInTheDocument()
+    expect(within(region).getAllByRole('button').filter((button) => !button.hasAttribute('data-square'))
+      .map((button) => button.textContent)).toEqual(['Resign'])
     expect(within(region).queryByRole('table')).not.toBeInTheDocument()
 
     play('e2', 'white pawn', 'e4')
@@ -102,6 +106,28 @@ describe('Play a game', () => {
       `POST ${BASE}/7/moves/0 {"move":"e2e4"}`, `POST ${BASE}/7/replies/1`,
     ])
     expect(screen.getByRole('timer', { name: 'Your clock' })).toHaveAttribute('data-running', 'true')
+  })
+
+  it('opens on the game as it is now after leaving the page and coming back', async () => {
+    let current: unknown = home()
+    stub((method, url) => {
+      if (method === 'GET' && url === BASE) return json(current)
+      if (method === 'POST' && url === BASE) {
+        current = home({ game: afterE5({ ownerMs: 90_000 }) })
+        return json(game(), 201)
+      }
+      return undefined
+    })
+    const page = (shown: boolean) => shown
+      ? <ThinkingPractice connectionState="connected" route={{ kind: 'play' }} onSessionFailure={noFailure} /> : <p>Elsewhere</p>
+    const view = renderWithRouter(page(true))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start the game' }))
+    await screen.findByRole('region', { name: 'The game' })
+    view.rerender(page(false))
+    // Long enough for the page's reads to be dropped, as they are when another page opens.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    view.rerender(page(true))
+    expect(await screen.findByRole('timer', { name: 'Your clock' })).toHaveTextContent(/^1:(30|29)$/)
   })
 
   it('puts a refused move back and says why', async () => {
@@ -141,6 +167,23 @@ describe('Play a game', () => {
     expect(await screen.findByRole('button', { name: /^e5, black pawn/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(requests.filter((request) => request.includes('/replies/'))).toHaveLength(3)
+  })
+
+  it('takes a busy message away when the game went on in another tab', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const waiting = game({ phase: 'bot_to_move', ply: 1, fen: AFTER_E4, lastMove: 'e2e4' })
+    const answers = [json({ error: 'engine_busy' }, 503), json({ error: 'bot_game_stale' }, 409)]
+    let reads = 0
+    stub((method, url) => {
+      if (url === `${BASE}/7/replies/1`) return answers.shift()
+      if (method === 'GET' && url === BASE) return json(home({ game: reads++ === 0 ? waiting : afterE5() }))
+      return undefined
+    })
+    renderPlay()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100) })
+    expect(await screen.findByRole('button', { name: /^e5, black pawn/ })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('counts the time down and asks the server when it runs out', async () => {
@@ -275,6 +318,8 @@ describe('the words of Play a game', () => {
     expect([nearestRating(1523), nearestRating(3190), nearestRating(100)]).toEqual([1500, 3200, 400])
   })
 })
+
+function noFailure() {}
 
 function renderPlay(onSessionFailure = vi.fn()) {
   return renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'play' }} onSessionFailure={onSessionFailure} />)

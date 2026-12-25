@@ -22,9 +22,9 @@ import com.chesstweek.shared.chess.ExplorerPosition;
  * {@code UCI_Elo} weakens its choice of move; full strength has no limit. Below 1320 it plays at
  * Skill Level 0 with a one-ply search, and a share of its moves are any legal move at random.
  *
- * <p>The random share was measured (2026-12-25, Stockfish 19): Skill
- * Level 0 with one ply drew level with 1320 over 26 games, and each share below lost to the one
- * before it by the rating difference in the table over 1,300 to 1,700 games.
+ * <p>The random share was measured (2026-12-25, Stockfish 19): Skill Level 0 with one ply drew
+ * level with 1320 over 26 games, and each share below lost to the one before it by the rating
+ * difference in the table over 1,300 to 1,700 games.
  */
 @Service
 class StockfishEnginePlayerService implements EnginePlayer {

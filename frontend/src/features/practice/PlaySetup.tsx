@@ -50,7 +50,7 @@ export function PlaySetup({ home, starting, error, onStart }: {
           </label>
         </div>
         <p>{streakText(record, choices.winsToBeat)}.</p>
-        <fieldset className={styles.rangeFields}>
+        <fieldset className={styles.openings}>
           <legend>Openings Stockfish plays</legend>
           <p>
             You play the other side. With several, each game picks one at random; with none, your side is random.
@@ -82,7 +82,7 @@ export function PlaySetup({ home, starting, error, onStart }: {
             </>
           )}
           {names.length > 0 && (
-            <ul className={styles.positionList} aria-label="Chosen from the opening list">
+            <ul className={styles.openingList} aria-label="Chosen from the opening list">
               {names.map((name) => (
                 <li key={name}>
                   <span>{name}</span>
@@ -154,7 +154,7 @@ function OpeningSearch({ chosen, full, onChoose }: {
       </label>
       {full && <p>No more openings can be added.</p>}
       {ready && !full && (
-        <div aria-live="polite">
+        <div className={styles.openingResults} aria-live="polite">
           {found.isError && !found.isFetching && (
             <p className={styles.error} role="alert">
               The opening list could not be searched.{' '}
@@ -163,7 +163,7 @@ function OpeningSearch({ chosen, full, onChoose }: {
           )}
           {found.data?.length === 0 && <p>No opening has that name.</p>}
           {found.data !== undefined && found.data.length > 0 && (
-            <ul className={styles.positionList} aria-label="Openings found">
+            <ul className={styles.openingList} aria-label="Openings found">
               {found.data.map((opening) => (
                 <li key={opening.name}>
                   <span>{opening.name} ({youPlay(opening.botSide)})</span>

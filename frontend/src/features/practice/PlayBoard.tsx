@@ -33,6 +33,7 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
       // Another tab played on, or the game ended there: show it as it is now.
       try {
         onGame((await loadBotGames()).game)
+        setMessage(null)
         return
       } catch {
         // The fallback below says that nothing could be done.
@@ -117,6 +118,7 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
           disabled={!ownerTurn || busy !== null || expired}
           solution={null}
           initialLastMove={game.lastMove}
+          plain
           actions={confirming ? (
             <>
               <button className={styles.primaryButton} type="button" disabled={busy !== null} onClick={() => void giveUp()}>

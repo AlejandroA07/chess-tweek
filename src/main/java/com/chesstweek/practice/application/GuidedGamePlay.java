@@ -153,8 +153,9 @@ public class GuidedGamePlay {
      * Plays the opponent's move at {@code ply}: in a game against common replies, the move played
      * at the chosen rank in Lichess Rapid games rated 1400-1999, asked with the owner's
      * {@code accessToken}; otherwise, where no such games were played, or without a token because
-     * Lichess is not connected, Stockfish's move at the game's rating. The owner's current {@code opponent} and Stockfish's {@code rating} are kept
-     * for the rest of the game first; a null {@code opponent} keeps the game's own.
+     * Lichess is not connected, Stockfish's move at the game's rating (docs/specs/bot-games.md).
+     * The owner's current {@code opponent} and Stockfish's {@code rating} are kept for the rest of
+     * the game first; a null {@code opponent} keeps the game's own.
      */
     public Played reply(
             String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent, int rating) {

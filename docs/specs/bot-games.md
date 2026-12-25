@@ -25,7 +25,7 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 
 The owner can change these.
 
-- **Weak ratings (8).** In the measurements of 2026-12-24 with Stockfish 19, Skill Level 0 alone played at about 1320, however short its search. Below 1320 the bot therefore also plays a share of random legal moves: none at 1320, 10% at 1040, 20% at 870, 35% at 640 and 60% at 300, with values in between interpolated. Each level lost to the next stronger one by 170 to 340 rating points in 1,300 to 1,700 games. These ratings come from games between engines, not against people.
+- **Weak ratings (8).** In the measurements of 2026-12-25 with Stockfish 19, Skill Level 0 alone played at about 1320, however short its search. Below 1320 the bot therefore also plays a share of random legal moves: none at 1320, 10% at 1040, 20% at 870, 35% at 640 and 60% at 300, with values in between interpolated. Each level lost to the next stronger one by 170 to 340 rating points in 1,300 to 1,700 games. These ratings come from games between engines, not against people.
 - **Clock (3).** The server keeps the clock, without increment: 3, 5, 10, 15, 30 or 60 minutes each. It stands still until the owner's first move and keeps running when the page is left. The bot is charged for its search only, so an opening move costs it nothing. Waiting for a busy Stockfish costs neither side. Either side can lose on time; when the other side has only a king, the game is a draw.
 - **Before the first move (4).** Resign takes the game away, and it counts nowhere.
 - **One game at a time.** A game whose time ran out while the page was closed is settled when Play a game is next opened or started.

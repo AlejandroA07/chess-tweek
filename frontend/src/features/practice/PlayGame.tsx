@@ -17,7 +17,9 @@ import styles from './ThinkingPractice.module.css'
 
 /** The setup, the game being played, or the result of the game that just ended. */
 export function PlayGame({ onSessionFailure }: { onSessionFailure: SessionFailure }) {
-  const query = useQuery({ queryKey: ['bot-games'], queryFn: ({ signal }) => loadBotGames(signal) })
+  // Never kept for the next visit: a game goes on after this read, so the page has to open on the
+  // game as it is by then, not on the one it opened with last time.
+  const query = useQuery({ queryKey: ['bot-games'], queryFn: ({ signal }) => loadBotGames(signal), gcTime: 0 })
   const lost = useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(query, lost === true)
   return (

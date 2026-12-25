@@ -579,7 +579,9 @@ public final class OwnPuzzleTrainingController {
     public enum OwnGameSource {
         LICHESS,
         CHESSCOM,
-        BOT;
+        BOT,
+        /** Only in Test mode of an imported game; no Own Puzzle list has one. */
+        IMPORT;
 
         static OwnGameSource of(String value) {
             return valueOf(value.toUpperCase(Locale.ROOT));

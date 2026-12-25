@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import styles from './GameReviewOpening.module.css'
-import { moveLabel } from './reviewText'
+import { moveLabel, moverText } from './reviewText'
 import { explorerHref, START_FEN, studyHref } from '../openings/openingExplorer'
 import {
   LeftTheoryRequestError,
@@ -168,7 +168,8 @@ function LeftTheoryResult({
   const lichess = result.database === 'lichess'
   const moveText = label(move.ply)
   const verdict = verdictFor(review, move.ply)
-  const replyPly = move.byOwner || move.ply >= review.plies.length ? null : move.ply + 1
+  // Neither side of an imported game is the owner's, so it has no reply of theirs.
+  const replyPly = review.game.source === 'import' || move.byOwner || move.ply >= review.plies.length ? null : move.ply + 1
   const replyVerdict = replyPly === null ? null : verdictFor(review, replyPly)
   const before = `Before ${moveText}. Marked squares: ${moveText}, played in the game.`
 
@@ -215,11 +216,11 @@ function LeftTheoryResult({
     <div className={styles.result} role="status">
       <p>
         <strong>
-          {move.byOwner ? 'You' : 'Your opponent'} left {lichess ? 'known' : 'Masters'} theory with <span className={styles.notation}>{moveText}</span>.
+          {moverText(review.game, move.ply)} left {lichess ? 'known' : 'Masters'} theory with <span className={styles.notation}>{moveText}</span>.
         </strong>
         {' '}{lichess ? playedAtRatingText(move, result.ratingGroup) : playedText(move.playedGames)}
       </p>
-      <p>{verdictText(verdict)}</p>
+      <p>{verdictText(verdict, review.game.source === 'import' ? 'White’s' : 'your')}</p>
       {replyPly !== null && (
         <p>{replyText(replyVerdict, label(replyPly))}</p>
       )}
@@ -314,10 +315,10 @@ function repertoireText(
     : `Your repertoire ${departure.name}: your opponent left it with ${label(departure.ply)}. You prepared for ${prepared}.`
 }
 
-function verdictText(verdict: Verdict | null) {
+function verdictText(verdict: Verdict | null, whose: string) {
   if (verdict === null) return "Analyze this game to see Stockfish's verdict on this move."
   if (verdict.kind === 'swing') {
-    return `Stockfish: your expected score went from ${verdict.ownerBefore}% to ${verdict.ownerAfter}%.`
+    return `Stockfish: ${whose} expected score went from ${verdict.ownerBefore}% to ${verdict.ownerAfter}%.`
   }
   if (verdict.playedBest) return 'Stockfish: this was its best move.'
   if (verdict.label === 'none') return `Stockfish: a good move; its first choice was ${verdict.bestSan}.`

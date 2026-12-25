@@ -44,8 +44,9 @@ public final class DashboardRatingContextController {
                     String sealedSession,
             @RequestParam(name = "source", defaultValue = "lichess") String sourceText) {
         GameRef.Source source = GameRef.Source.fromValue(sourceText).orElse(null);
-        // Bot games have no ratings of the owner's (docs/specs/bot-games.md, decision 6).
-        if (source == null || source == GameRef.Source.BOT) {
+        // Bot games and imported games have no ratings of the owner's (docs/specs/bot-games.md,
+        // decision 6; docs/specs/imported-page.md, decision 3).
+        if (source == null || source == GameRef.Source.BOT || source == GameRef.Source.IMPORT) {
             return error(HttpStatus.BAD_REQUEST, "invalid_rating_context_request");
         }
         var authorization = sessionAuthorizer.authorize(sealedSession);

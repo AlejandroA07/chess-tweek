@@ -1,0 +1,239 @@
+/* The Imported page (docs/specs/imported-page.md): the form, the lists, and the position player. */
+.page {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.form {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.form label {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.form input,
+.form textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface-subtle);
+  font: inherit;
+}
+
+.form input {
+  max-width: 34rem;
+}
+
+.form textarea {
+  font-family: var(--font-technical);
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.skipped {
+  max-height: 16rem;
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.list a,
+.backLink {
+  justify-self: start;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.list span {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.header h2,
+.side h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
+  gap: var(--space-2);
+  max-height: 24rem;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-1);
+  list-style: none;
+  overflow: auto;
+}
+
+.numbers a {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-family: var(--font-technical);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.numbers a:hover {
+  background: var(--color-surface-subtle);
+}
+
+.numbers a[data-progress] {
+  background: var(--color-surface-warm);
+}
+
+.numbers a[data-progress='solved'] {
+  border-color: var(--color-success);
+  color: var(--color-surface);
+  background: var(--color-success);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  color: var(--color-surface);
+  background: var(--color-primary);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.delete .danger {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+/* The board with its panel beside it, or below on a narrow page, as in Test mode. */
+.player {
+  display: grid;
+  grid-template-columns: minmax(18rem, min(55%, calc(100vh - 12rem))) minmax(18rem, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.board,
+.side {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.side {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.side p {
+  margin: 0;
+}
+
+.progress {
+  color: var(--color-text-muted);
+  font-family: var(--font-technical);
+  font-size: 0.8125rem;
+}
+
+.comment {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.feedback {
+  min-height: 1.5em;
+}
+
+.page a:focus-visible,
+.page button:focus-visible,
+.page input:focus-visible,
+.page textarea:focus-visible,
+.page h2:focus-visible,
+.page [role='group']:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .player {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

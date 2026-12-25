@@ -1,5 +1,6 @@
 // The Game Review's words: labels, move names, scores, and dates. Moved from GameReview.tsx.
 import { formatEngineScore } from '../../shared/chess/EvaluationBar'
+import type { GameSource } from './gameRef'
 import { type EngineLine, type JudgedMove, type Phase, type ReviewSide, type Severity } from './reviewData'
 
 export const SEVERITY_TEXT: Record<Exclude<Severity, 'none'>, string> = {
@@ -17,9 +18,32 @@ export const PHASE_TEXT: Record<Phase, string> = {
   middlegame: 'Middlegame',
   endgame: 'Endgame',
 }
-export const SIDE_TEXT: Record<ReviewSide, string> = {
+const SIDE_TEXT: Record<ReviewSide, string> = {
   my_moves: 'My Moves',
   opponent_moves: 'Opponent Moves',
+}
+
+/**
+ * How a review names a side: the owner's and the opponent's, or its color in an imported game,
+ * where neither side is the owner's (docs/specs/imported-page.md, decision 7). Such a game stores
+ * White on the owner's side.
+ */
+export function sideText(game: { source: GameSource }, side: ReviewSide) {
+  if (game.source !== 'import') return SIDE_TEXT[side]
+  return side === 'my_moves' ? 'White' : 'Black'
+}
+
+/** The player of a move, for the start of a sentence: You, Your opponent, or an imported game's color. */
+export function moverText(game: { source: GameSource; ownerColor: 'white' | 'black' }, ply: number) {
+  const color = ply % 2 === 1 ? 'white' : 'black'
+  if (game.source === 'import') return titleCase(color)
+  return color === game.ownerColor ? 'You' : 'Your opponent'
+}
+
+/** Whose move it is, inside a sentence: your, your opponent’s, or an imported game's color. */
+export function moverPossessive(game: { source: GameSource; ownerColor: 'white' | 'black' }, ply: number) {
+  const mover = moverText(game, ply)
+  return mover === 'You' ? 'your' : mover === 'Your opponent' ? 'your opponent’s' : `${mover}’s`
 }
 
 /** "12. Nf3" for White's move, "12… Nf6" for Black's. */

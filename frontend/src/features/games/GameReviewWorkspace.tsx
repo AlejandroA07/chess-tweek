@@ -12,7 +12,8 @@ import { type AnalysisPerspective } from './analysis'
 import { gameKey } from './gameRef'
 import { type GameReview as Review, type JudgedMove, type RepertoireDeparture, type ReviewSide, type SelectedSide, type Severity } from './reviewData'
 import { GameReviewOpening, type BoardMark } from './GameReviewOpening'
-import { afterScore, formatVariation, moveLabel, SEVERITY_TEXT, timePressureText } from './reviewText'
+import type { ImportedGameDetail } from '../imported/importApi'
+import { afterScore, formatVariation, moveLabel, moverPossessive, moverText, SEVERITY_TEXT, timePressureText } from './reviewText'
 import { lineEvaluation, resolveLine, type LineView } from './reviewLines'
 import { GameActions, ReviewHeader, SideSummary, SideTabs } from './GameReviewSummary'
 import { GameEvaluationBar, MoveList } from './GameReviewMoves'
@@ -21,6 +22,7 @@ import { FindingCard, LineMoves } from './GameReviewFinding'
 /** The loaded review: the board with its evaluation bar, the move list, the side tabs and summary, and the findings. */
 export function ReviewWorkspace({
   review,
+  imported,
   other,
   notes,
   repertoire,
@@ -42,6 +44,7 @@ export function ReviewWorkspace({
   onDeleted,
 }: {
   review: Review
+  imported: ImportedGameDetail | null
   /** The analysis of the side that is not selected, once loaded. */
   other: SelectedSide | null
   /** The owner's review notes; null while unknown. */
@@ -121,7 +124,7 @@ export function ReviewWorkspace({
     arrow = mark.arrow
     positionText = mark.caption
   } else if (showingFinding && focused) {
-    positionText = `Position after ${ownMoves ? 'your' : 'your opponent’s'} ${SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>].toLowerCase()} ${moveLabel(focused.ply, focused.san)}. Best was ${moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}.`
+    positionText = `Position after ${moverPossessive(game, focused.ply)} ${SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>].toLowerCase()} ${moveLabel(focused.ply, focused.san)}. Best was ${moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}.`
   }
 
   const goTo = (next: number) => {
@@ -165,14 +168,14 @@ export function ReviewWorkspace({
 
   return (
     <div className={styles.review}>
-      <ReviewHeader review={review} />
+      <ReviewHeader review={review} imported={imported} />
       {analysisPanel}
 
       {plies.length === 0 ? (
         <section className={styles.notice}>
           <h2>Moves are not available for this game</h2>
           <p>Only standard chess games can be replayed and analyzed. This game stays in your catalog.</p>
-          <DeleteGame game={game} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
+          <DeleteGame game={game} imported={imported} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
         </section>
       ) : (
         <div className={styles.workspace}>
@@ -180,7 +183,7 @@ export function ReviewWorkspace({
             {line !== null && (
               <div className={styles.lineBanner} role="status">
                 <p>
-                  <strong>{line.view.source === 'best' ? 'Best line' : ownMove(line.finding.ply) ? 'After your move' : 'After your opponent’s move'}</strong>
+                  <strong>{line.view.source === 'best' ? 'Best line' : `After ${moverPossessive(game, line.finding.ply)} move`}</strong>
                   {' · '}engine line, not played in the game
                 </p>
                 <LineMoves
@@ -243,7 +246,7 @@ export function ReviewWorkspace({
             {showingFinding && focused && (
               <div className={styles.findingCaption}>
                 <p>
-                  {ownMoves ? 'You' : 'Your opponent'} played <span className={styles.notation}>{moveLabel(focused.ply, focused.san)}</span>
+                  {moverText(game, focused.ply)} played <span className={styles.notation}>{moveLabel(focused.ply, focused.san)}</span>
                   {' · '}{SEVERITY_TEXT[focused.label as Exclude<Severity, 'none'>]}
                   {' · '}{(focused.loss / 20).toFixed(1)} pts lost
                 </p>
@@ -256,13 +259,15 @@ export function ReviewWorkspace({
                   </button>
                   {focused.after[0] && focused.after[0].pvSan.length > 0 && (
                     <button type="button" className={styles.secondaryButton} onClick={() => openLine(focused, 'reply', 1)}>
-                      {ownMoves ? 'Show Their Best Reply' : 'Show Your Best Reply'}
+                      {game.source === 'import'
+                        ? `Show ${moverText(game, focused.ply + 1)}’s Best Reply`
+                        : ownMoves ? 'Show Their Best Reply' : 'Show Your Best Reply'}
                     </button>
                   )}
                 </div>
                 <CoachPanel
                   key={focused.ply}
-                  card={coachCard(focused, plies, ownMoves)}
+                  card={coachCard(focused, plies, ownMoves && game.source !== 'import')}
                 />
                 {ownMoves && notes !== null && (
                   <MoveQuestions
@@ -313,7 +318,7 @@ export function ReviewWorkspace({
           <section className={styles.analysisColumn} aria-label="Analysis">
             <div className={styles.gameActions}>
               <GameActions review={review} locked={analysisLocked} puzzles={puzzles} onAnalyze={onAnalyze} onTest={onTest} />
-              <DeleteGame game={game} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
+              <DeleteGame game={game} imported={imported} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
             </div>
             {analysisLocked && <p className={styles.note}>Analyze and Test mode are available when the current analysis finishes.</p>}
             <SideTabs

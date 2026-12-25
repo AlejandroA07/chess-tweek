@@ -32,7 +32,8 @@ public class JdbcPuzzlePerformanceStore implements PuzzlePerformanceStore {
             "training_puzzle_performance",
             "training_puzzle_session",
             "training_puzzle_session_item",
-            "category_id");
+            "category_id",
+            "");
 
     private final JdbcTemplate jdbc;
     private final PuzzleCategoryIndex categories;

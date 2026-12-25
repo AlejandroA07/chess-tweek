@@ -12,6 +12,7 @@ import { DASHBOARD } from './navigation'
 import { DASHBOARD_PAGE, fixedPage, useHashAddress } from './shell'
 import { DashboardPage } from './pages/DashboardPage'
 import { GamesPage, gamesHandle } from './pages/GamesPage'
+import { ImportedPage, importedHandle } from './pages/ImportedPage'
 import { OpeningsPage, openingsHandle } from './pages/OpeningsPage'
 import { PuzzlesPage, puzzlesHandle } from './pages/PuzzlesPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -54,6 +55,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'games/*', Component: GamesPage, handle: gamesHandle },
       { path: 'puzzles/*', Component: PuzzlesPage, handle: puzzlesHandle },
       { path: 'openings/*', Component: OpeningsPage, handle: openingsHandle },
+      { path: 'imported/*', Component: ImportedPage, handle: importedHandle },
       { path: SETTINGS.slice(2), Component: SettingsPage, handle: fixedPage({ section: SETTINGS, title: 'Settings' }) },
       { path: 'admin', Component: RetiredAddress },
       // Any other address shows the Dashboard, as before.

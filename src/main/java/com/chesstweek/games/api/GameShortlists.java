@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Short lists of the owner's stored games: the favorites they star, and the games they analyzed
- * most recently. Every read and write is scoped to an authorized account ID.
+ * most recently. Imported games are in neither (docs/specs/imported-page.md, decision 3). Every read and write is scoped to an authorized account ID.
  */
 public interface GameShortlists {
 

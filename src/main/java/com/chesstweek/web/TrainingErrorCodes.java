@@ -32,6 +32,10 @@ public final class TrainingErrorCodes {
     public static final String BOT_GAME_NOT_FOUND = "bot_game_not_found";
     public static final String BOT_GAME_STALE = "bot_game_stale";
     public static final String BOT_GAME_IN_PROGRESS = "bot_game_in_progress";
+    public static final String IMPORT_NOT_FOUND = "import_not_found";
+    public static final String IMPORT_EMPTY = "import_empty";
+    public static final String IMPORT_TOO_LARGE = "import_too_large";
+    public static final String TOO_MANY_IMPORTS = "too_many_imports";
     public static final String GAME_NOT_FOUND = "game_not_found";
     public static final String ANALYSIS_BUSY = "analysis_busy";
     public static final String TOO_MANY_FAVORITES = "too_many_favorite_games";

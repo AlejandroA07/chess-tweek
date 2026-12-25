@@ -7,6 +7,7 @@ import com.chesstweek.games.api.GameCatalogPage;
 import com.chesstweek.games.api.GameCatalogQuery;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameShortlists;
+import com.chesstweek.games.api.ImportedGameArchive;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -79,6 +80,25 @@ class GameShortlistsPersistenceTest {
             }
             assertThat(shortlists.star(OWNER, GameRef.lichess(ids.getLast()))).isEqualTo(GameShortlists.StarOutcome.FULL);
             assertThat(shortlists.favorites(OWNER)).hasSize(GameShortlists.MAX_FAVORITES);
+        }
+    }
+
+    /** docs/specs/imported-page.md, decision 3. */
+    @Test
+    void importedGamesAreInNeitherList() {
+        try (var application = start(directory.resolve("runtime/chess-tweek.db"))) {
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            GameRef imported = application.getBean(ImportedGameArchive.class).store(OWNER, List.of(
+                    new ImportedGameArchive.ImportedGame("Black", null, List.of("e4"), CatalogGame.Result.WIN)),
+                    RETRIEVED).getFirst();
+            long profile = application.getBean(EngineProfileStore.class).save(new EngineProfile(
+                    0, "Stockfish 19", 2, 256, 3, 6, 1_000_000, 1_180_000, 750, 3_000,
+                    880_000, 3_540_000, RETRIEVED)).id();
+            analysis(jdbc, OWNER, "import", imported.id(), "owner", profile, 1_000);
+
+            GameShortlists shortlists = application.getBean(GameShortlists.class);
+            assertThat(shortlists.recentlyAnalyzed(OWNER)).isEmpty();
+            assertThat(shortlists.star(OWNER, imported)).isEqualTo(GameShortlists.StarOutcome.NOT_FOUND);
         }
     }
 
@@ -177,14 +197,19 @@ class GameShortlistsPersistenceTest {
     }
 
     private static void analysis(JdbcTemplate jdbc, String account, String gameId, String side, long profile, long at) {
+        analysis(jdbc, account, "lichess", gameId, side, profile, at);
+    }
+
+    private static void analysis(
+            JdbcTemplate jdbc, String account, String source, String gameId, String side, long profile, long at) {
         jdbc.update("""
                 INSERT INTO game_review_analysis_version (
                     account_id, source, game_id, side, requested_perspective, analyzed_color,
                     profile_id, rules_version, phase_source, middlegame_start, move_count,
                     deep_move_count, inaccuracies, mistakes, blunders, total_loss,
                     started_at_ms, completed_at_ms
-                ) VALUES (?, 'lichess', ?, ?, ?, ?, ?, 1, 'inferred', 20, 0, 0, 0, 0, 0, 0, ?, ?)
-                """, account, gameId, side, side.equals("owner") ? "my_moves" : "opponent_moves",
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'inferred', 20, 0, 0, 0, 0, 0, 0, ?, ?)
+                """, account, source, gameId, side, side.equals("owner") ? "my_moves" : "opponent_moves",
                 side.equals("owner") ? "white" : "black", profile, at, at);
     }
 

@@ -100,10 +100,12 @@ public interface PerformanceState {
     /**
      * The tables of one Puzzle kind. Names are compile-time constants of the owning store, never
      * input. {@code sessionGroup} is the session column that selects a Mastered category.
+     * {@code listed} is an SQL condition, or empty, that a performance row must also meet to count
+     * in a Training List.
      */
     record Tables(
             String attempt, String performance, String session, String sessionItem,
-            String sessionGroup) {}
+            String sessionGroup, String listed) {}
 
     enum Status {
         ACTIVE,

@@ -173,8 +173,8 @@ public final class JdbcPerformanceState implements PerformanceState {
     public Map<TrainingList, Integer> listCounts(String accountId) {
         Map<TrainingList, Integer> counts = new EnumMap<>(TrainingList.class);
         jdbc.query("""
-                SELECT list, COUNT(*) FROM %s WHERE account_id = ? GROUP BY list
-                """.formatted(tables.performance()), row -> {
+                SELECT list, COUNT(*) FROM %s WHERE account_id = ? %s GROUP BY list
+                """.formatted(tables.performance(), tables.listed()), row -> {
                     counts.put(trainingList(row.getString(1)), row.getInt(2));
                 }, accountId);
         return counts;
@@ -183,16 +183,16 @@ public final class JdbcPerformanceState implements PerformanceState {
     @Override
     public int count(String accountId, TrainingList list) {
         return jdbc.queryForObject("""
-                SELECT COUNT(*) FROM %s WHERE account_id = ? AND list = ?
-                """.formatted(tables.performance()), Integer.class, accountId,
+                SELECT COUNT(*) FROM %s WHERE account_id = ? AND list = ? %s
+                """.formatted(tables.performance(), tables.listed()), Integer.class, accountId,
                 PerformanceState.databaseValue(list));
     }
 
     @Override
     public List<Long> puzzlesInList(String accountId, TrainingList list) {
         return jdbc.queryForList("""
-                SELECT puzzle_id FROM %s WHERE account_id = ? AND list = ?
-                """.formatted(tables.performance()), Long.class, accountId, PerformanceState.databaseValue(list));
+                SELECT puzzle_id FROM %s WHERE account_id = ? AND list = ? %s
+                """.formatted(tables.performance(), tables.listed()), Long.class, accountId, PerformanceState.databaseValue(list));
     }
 
     @Override

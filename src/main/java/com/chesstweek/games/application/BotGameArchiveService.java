@@ -1,6 +1,5 @@
 package com.chesstweek.games.application;
 
-import java.security.SecureRandom;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -18,11 +17,8 @@ import com.chesstweek.shared.chess.OpeningTable;
 @Service
 class BotGameArchiveService implements BotGameArchive {
 
-    private static final String ID_SYMBOLS = "abcdefghijklmnopqrstuvwxyz0123456789";
-    private static final int ID_LENGTH = 16;
-
     private final GameCatalogStore store;
-    private final SecureRandom random = new SecureRandom();
+    private final LocalGameIds ids = new LocalGameIds();
 
     BotGameArchiveService(GameCatalogStore store) {
         this.store = store;
@@ -31,7 +27,7 @@ class BotGameArchiveService implements BotGameArchive {
     @Override
     public GameRef store(String accountId, FinishedGame game) {
         List<ExplorerLine.Step> steps = steps(game.movesUci());
-        GameRef ref = new GameRef(GameRef.Source.BOT, newId());
+        GameRef ref = new GameRef(GameRef.Source.BOT, ids.next());
         store.save(accountId, List.of(new CatalogGame(
                 ref,
                 game.startedAt(),
@@ -96,11 +92,5 @@ class BotGameArchiveService implements BotGameArchive {
             return CatalogGame.Speed.BLITZ;
         }
         return initialSeconds < 1500 ? CatalogGame.Speed.RAPID : CatalogGame.Speed.CLASSICAL;
-    }
-
-    private String newId() {
-        return random.ints(ID_LENGTH, 0, ID_SYMBOLS.length())
-                .mapToObj(index -> String.valueOf(ID_SYMBOLS.charAt(index)))
-                .collect(Collectors.joining());
     }
 }

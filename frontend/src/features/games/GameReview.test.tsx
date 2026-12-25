@@ -261,6 +261,59 @@ describe('Game review', () => {
     expect(requests.some((request) => request.url.includes('/lichess/145200000001'))).toBe(false)
   })
 
+  it('shows an imported game by its players and colors, under Imported', async () => {
+    const id = 'a1b2c3d4e5f6g7h8'
+    const base = review()
+    const imported = {
+      ...base,
+      openings: OPENINGS,
+      game: card({ my: true, opponent: false }, { id, source: 'import', ownerColor: 'white', opening: null }),
+      selected: base.selected === null ? null : { ...base.selected, analyzedColor: 'white' },
+    }
+    let gone = false
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      const url = requestUrl(input)
+      requests.push({ url, init })
+      if (url === '/api/health') return json(200, { status: 'ok' })
+      if (url === '/api/lichess/session') return json(200, connectedSession())
+      if (url === '/api/analysis') return json(200, { job: null })
+      if (url === `/api/games/import/${id}/review`) return json(200, imported)
+      if (url === `/api/imports/games/${id}`) {
+        return json(200, { importId: 7, importTitle: 'My book', game: {
+          gameId: id, white: 'Morphy', black: 'Duke', whiteRating: 2600, blackRating: null, event: 'Opera',
+          playedOn: '1858', result: '0-1', moves: 4 } })
+      }
+      if (url === `/api/games/import/${id}` && init?.method === 'DELETE') {
+        gone = true
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/imports/7') return json(gone ? 404 : 200, { error: 'import_not_found' })
+      if (url === '/api/imports') return json(200, { imports: [] })
+      if (url.endsWith('/puzzles')) return json(200, { puzzles: [] })
+      throw new Error(`Unexpected request: ${url}`)
+    })))
+    window.history.replaceState(null, '', `/#/games/import/${id}`)
+    render(<App />)
+
+    expect(await screen.findByRole('link', { name: 'Back to My book' })).toHaveAttribute('href', '#/imported/7')
+    expect(screen.getByRole('link', { name: 'Imported' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText('Morphy (2600)')).toBeInTheDocument()
+    expect(screen.getByText('0-1')).toBeInTheDocument()
+    expect(screen.getByText('1858 · Opera')).toBeInTheDocument()
+    expect(screen.getByText('C23 · Bishop\'s Opening')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'White' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Analyze Black' })).toBeInTheDocument()
+    expect(screen.queryByText(/^You \(|Your opponent|My Moves|Opponent Moves|Your repertoire/)).not.toBeInTheDocument()
+    // Notes and repertoires are the owner's own; this game has no side of theirs.
+    expect(requests.some(({ url }) => url.endsWith('/notes') || url.endsWith('/repertoire-check'))).toBe(false)
+
+    // Its last game takes the import with it, so the way back is the page itself.
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this game' }))
+    expect(screen.getByText(/It cannot be restored/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete game' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/imported'))
+  })
+
   it('opens from its card in Games and shows the game, statistics, and findings', async () => {
     window.history.replaceState(null, '', '/#/games/all')
     render(<App />)

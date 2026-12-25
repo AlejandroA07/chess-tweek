@@ -4,7 +4,7 @@ This document records the owner's decisions for classifying and repeating Puzzle
 
 ## Single-copy Puzzle access
 
-- Chess Tweek imports the complete official Lichess Puzzle snapshot into the one training-owned Puzzle Library. A provider and external Puzzle ID identify one canonical stored Puzzle; importing the same snapshot or Puzzle again never creates a duplicate.
+- Chess Tweek imports the official Lichess Puzzle snapshot, whole or filtered by rating and quality (`docs/specs/puzzle-library-filter.md`), into the one training-owned Puzzle Library. A provider and external Puzzle ID identify one canonical stored Puzzle; importing the same snapshot or Puzzle again never creates a duplicate.
 - Themes, Opening Tags, methods, course Exercises, Training Lists, attempts, and dashboard categories store references to the canonical Puzzle ID. They never copy its FEN, solution, provenance, or source metadata into another feature-owned library.
 - The browser never receives database access or unrestricted Puzzle records. The training module exposes only purpose-specific queries for Random, By Category, an exact referenced Exercise, and a selected Training List.
 - Solutions remain server-side. A practice view receives the position and presentation metadata it needs, while submitted moves are validated through the training interface before protected solution data is revealed.

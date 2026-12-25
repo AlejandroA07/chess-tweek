@@ -2,6 +2,7 @@ package com.chesstweek.puzzles.web;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,6 +24,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
@@ -79,23 +82,67 @@ public final class PuzzleCorpusController {
     public ResponseEntity<?> startImport(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
-                    String sealedSession) {
+                    String sealedSession,
+            @RequestBody(required = false) FilterRequest body) {
         ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
         if (rejected != null) {
             return rejected;
         }
+        Optional<PuzzleLibraryFilter> filter = body == null ? Optional.empty() : filter(body);
+        if (body != null && filter.isEmpty()) {
+            return error(HttpStatus.BAD_REQUEST, ApiError.INVALID_REQUEST);
+        }
         PuzzleCorpus.StartResult result;
         try {
-            result = corpus.startImport();
+            result = corpus.startImport(filter.orElse(null));
         } catch (DataAccessException | IllegalStateException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
         return switch (result) {
             case STARTED, RESUMED -> current();
             case ALREADY_RUNNING -> error(HttpStatus.CONFLICT, "import_running");
+            case COMPACTING -> error(HttpStatus.CONFLICT, "compaction_running");
+            case FILTER_NEEDED -> error(HttpStatus.CONFLICT, "filter_needed");
             case NO_UPDATE_AVAILABLE -> error(HttpStatus.CONFLICT, "no_update_available");
             case INSUFFICIENT_DISK -> error(HttpStatus.CONFLICT, "insufficient_disk");
         };
+    }
+
+    /** Counts what a filter would keep and remove; counting a snapshot can take some seconds. */
+    @GetMapping("/preview")
+    public ResponseEntity<?> preview(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession,
+            FilterRequest query) {
+        ResponseEntity<ApiError> denied = deny(sessionAuthorizer.authorize(sealedSession));
+        if (denied != null) {
+            return denied;
+        }
+        Optional<PuzzleLibraryFilter> filter = filter(query);
+        if (filter.isEmpty()) {
+            return error(HttpStatus.BAD_REQUEST, ApiError.INVALID_REQUEST);
+        }
+        try {
+            PuzzleCorpus.Preview preview = corpus.preview(filter.get());
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PreviewResponse(
+                    preview.puzzles(), preview.databaseBytes(), preview.removedPuzzles(),
+                    preview.keptForHistory(), preview.placesReset()));
+        } catch (DataAccessException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+        }
+    }
+
+    /** The filter a request names, or empty when a value is missing or out of bounds. */
+    private static Optional<PuzzleLibraryFilter> filter(FilterRequest request) {
+        if (request.maxDeviation() == null || request.minPopularity() == null || request.minPlays() == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new PuzzleLibraryFilter(request.lowRating(), request.highRating(),
+                    request.maxDeviation(), request.minPopularity(), request.minPlays()));
+        } catch (IllegalArgumentException exception) {
+            return Optional.empty();
+        }
     }
 
     @PostMapping("/imports/cancel")
@@ -111,6 +158,30 @@ public final class PuzzleCorpusController {
             return error(HttpStatus.CONFLICT, "no_active_import");
         }
         return current();
+    }
+
+    /** Starts Check and compact; its progress is read from the status. */
+    @PostMapping("/compactions")
+    public ResponseEntity<?> compactDatabase(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
+        if (rejected != null) {
+            return rejected;
+        }
+        PuzzleCorpus.CompactResult result;
+        try {
+            result = corpus.compactDatabase();
+        } catch (DataAccessException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+        }
+        return switch (result) {
+            case STARTED -> current();
+            case ALREADY_RUNNING -> error(HttpStatus.CONFLICT, "compaction_running");
+            case IMPORT_RUNNING -> error(HttpStatus.CONFLICT, "import_running");
+            case INSUFFICIENT_DISK -> error(HttpStatus.CONFLICT, "insufficient_disk");
+        };
     }
 
     private ResponseEntity<?> authorizeChange(HttpServletRequest request, String sealedSession) {
@@ -134,11 +205,14 @@ public final class PuzzleCorpusController {
         PuzzleCorpus.StoredSnapshot stored = status.stored();
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
         PuzzleCorpus.ImportProgress progress = status.latestImport();
+        PuzzleCorpus.Compaction compaction = status.compaction();
         return new CorpusResponse(
                 new StorageResponse(
                         status.storage().databaseBytes(),
                         status.storage().usableBytes(),
-                        status.storage().requiredFreeBytes()),
+                        status.storage().requiredFreeBytes(),
+                        status.storage().reclaimableBytes(),
+                        status.storage().compactFreeBytes()),
                 stored == null ? null : new StoredResponse(
                         stored.snapshotDate().toString(),
                         stored.sourceUrl(),
@@ -165,6 +239,7 @@ public final class PuzzleCorpusController {
                         progress.unchangedPuzzles(),
                         progress.rejectedRecords(),
                         progress.conflictingRecords(),
+                        progress.filteredRecords(),
                         progress.removedPuzzles(),
                         progress.retainedPuzzles(),
                         progress.sourceDeleted(),
@@ -177,7 +252,17 @@ public final class PuzzleCorpusController {
                                 IssueKind.from(issue.kind()),
                                 issue.externalId(),
                                 issue.reason()))
-                        .toList());
+                        .toList(),
+                compaction == null ? null : new CompactionResponse(
+                        CompactionPhase.from(compaction.phase()),
+                        compaction.bytesBefore(),
+                        compaction.bytesAfter(),
+                        compaction.finishedAt() == null ? null : compaction.finishedAt().toString()),
+                status.filter() == null ? null : new FilterResponse(
+                        status.filter().lowRating(), status.filter().highRating(),
+                        status.filter().maxDeviation(), status.filter().minPopularity(),
+                        status.filter().minPlays()),
+                status.fileKept());
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -206,9 +291,48 @@ public final class PuzzleCorpusController {
             @Nullable StoredResponse stored,
             @Nullable CheckResponse lastCheck,
             @Nullable ImportResponse latestImport,
-            List<IssueResponse> issues) {}
+            List<IssueResponse> issues,
+            @Nullable CompactionResponse compaction,
+            @Nullable FilterResponse filter,
+            boolean fileKept) {}
 
-    public record StorageResponse(long databaseBytes, long usableBytes, long requiredFreeBytes) {}
+    /** Both ratings are null for every rating; {@code highRating} is exclusive. */
+    public record FilterRequest(
+            @Nullable Integer lowRating,
+            @Nullable Integer highRating,
+            @Nullable Integer maxDeviation,
+            @Nullable Integer minPopularity,
+            @Nullable Integer minPlays) {}
+
+    /** The library's filter, as {@link FilterRequest} names it. */
+    public record FilterResponse(
+            @Nullable Integer lowRating,
+            @Nullable Integer highRating,
+            int maxDeviation,
+            int minPopularity,
+            int minPlays) {}
+
+    /** {@code puzzles} and {@code databaseBytes} are null when no snapshot on this Mac can tell. */
+    public record PreviewResponse(
+            @Nullable Long puzzles,
+            @Nullable Long databaseBytes,
+            long removedPuzzles,
+            long keptForHistory,
+            long placesReset) {}
+
+    public record StorageResponse(
+            long databaseBytes,
+            long usableBytes,
+            long requiredFreeBytes,
+            long reclaimableBytes,
+            long compactFreeBytes) {}
+
+    /** {@code finishedAt} is null while it runs; {@code bytesAfter} is null unless it compacted. */
+    public record CompactionResponse(
+            CompactionPhase phase,
+            long bytesBefore,
+            @Nullable Long bytesAfter,
+            @Nullable String finishedAt) {}
 
     public record StoredResponse(
             String snapshotDate,
@@ -235,6 +359,7 @@ public final class PuzzleCorpusController {
             long unchangedPuzzles,
             long rejectedRecords,
             long conflictingRecords,
+            long filteredRecords,
             long removedPuzzles,
             long retainedPuzzles,
             boolean sourceDeleted,
@@ -263,6 +388,31 @@ public final class PuzzleCorpusController {
                 case PAUSED -> PAUSED;
                 case FAILED -> FAILED;
                 case VERIFIED -> VERIFIED;
+            };
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** What Check and compact is doing or how it ended, written in lower case. */
+    public enum CompactionPhase {
+        CHECKING,
+        COMPACTING,
+        COMPACTED,
+        DAMAGED,
+        FAILED;
+
+        /** The value for PuzzleCorpus.CompactionPhase; the compiler requires a case for each. */
+        static CompactionPhase from(PuzzleCorpus.CompactionPhase value) {
+            return switch (value) {
+                case CHECKING -> CHECKING;
+                case COMPACTING -> COMPACTING;
+                case COMPACTED -> COMPACTED;
+                case DAMAGED -> DAMAGED;
+                case FAILED -> FAILED;
             };
         }
 

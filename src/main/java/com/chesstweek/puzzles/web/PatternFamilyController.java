@@ -3,7 +3,6 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 
@@ -127,14 +126,14 @@ public final class PatternFamilyController {
 
     private static FamilySummaryResponse summary(PatternFamilies.FamilySummary summary) {
         return new FamilySummaryResponse(summary.key(), summary.puzzles(), summary.packages().stream()
-                .map(size -> new PackageResponse(FamilyBand.of(size.band()), size.band().low(), size.band().high(),
+                .map(size -> new PackageResponse(size.band().key(), size.band().low(), size.band().high(),
                         size.puzzles(), null))
                 .toList());
     }
 
     private static PackageResponse entry(PatternFamilies.PackageEntry entry) {
         PatternFamilies.Band band = entry.band();
-        return new PackageResponse(FamilyBand.of(band), band.low(), band.high(), entry.puzzles(), progress(entry.progress()));
+        return new PackageResponse(band.key(), band.low(), band.high(), entry.puzzles(), progress(entry.progress()));
     }
 
     private static @Nullable ProgressResponse progress(PatternFamilies.Progress progress) {
@@ -149,36 +148,9 @@ public final class PatternFamilyController {
 
     /** {@code high} is exclusive; {@code progress} is null until the package is started. */
     public record PackageResponse(
-            FamilyBand key, int low, int high, int puzzles, @Nullable ProgressResponse progress) {}
+            String key, int low, int high, int puzzles, @Nullable ProgressResponse progress) {}
 
     public record ProgressResponse(int presented, int lastRating) {}
 
     public record NextResponse(PuzzleAttemptResponses.AttemptResponse attempt, ProgressResponse progress) {}
-
-    /** A family package's rating band, written in its URL form. */
-    public enum FamilyBand {
-        FROM_1500,
-        FROM_1700,
-        FROM_1900,
-        FROM_2100;
-
-        static FamilyBand of(PatternFamilies.Band band) {
-            return switch (band) {
-                case FROM_1500 -> FROM_1500;
-                case FROM_1700 -> FROM_1700;
-                case FROM_1900 -> FROM_1900;
-                case FROM_2100 -> FROM_2100;
-            };
-        }
-
-        @JsonValue
-        String json() {
-            return switch (this) {
-                case FROM_1500 -> PatternFamilies.Band.FROM_1500.key();
-                case FROM_1700 -> PatternFamilies.Band.FROM_1700.key();
-                case FROM_1900 -> PatternFamilies.Band.FROM_1900.key();
-                case FROM_2100 -> PatternFamilies.Band.FROM_2100.key();
-            };
-        }
-    }
 }

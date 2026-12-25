@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.puzzles.api.PatternFamilies;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.puzzles.infrastructure.CorpusChunkWriter.Member;
@@ -42,14 +44,20 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
 
     @Override
     public ImportRow create(NewImport value) {
+        PuzzleLibraryFilter filter = value.filter();
         jdbc.update("""
                 INSERT INTO training_puzzle_corpus_import (
                     provider, source_url, source_etag, source_last_modified_ms, snapshot_date,
-                    source_bytes, importer_version, state, started_at_ms, updated_at_ms
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'downloading', ?, ?)
+                    source_bytes, importer_version, state, started_at_ms, updated_at_ms,
+                    filter_low_rating, filter_high_rating, filter_max_deviation,
+                    filter_min_popularity, filter_min_plays
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'downloading', ?, ?, ?, ?, ?, ?, ?)
                 """, PROVIDER, value.sourceUrl(), value.sourceEtag(), value.sourceLastModifiedMs(),
                 value.snapshotDate().toString(), value.sourceBytes(), value.importerVersion(),
-                value.nowMs(), value.nowMs());
+                value.nowMs(), value.nowMs(),
+                filter == null ? null : filter.lowRating(), filter == null ? null : filter.highRating(),
+                filter == null ? null : filter.maxDeviation(), filter == null ? null : filter.minPopularity(),
+                filter == null ? null : filter.minPlays());
         return unfinished().orElseThrow();
     }
 
@@ -84,11 +92,69 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
     }
 
     @Override
-    public List<ImportRow> verifiedWithSource() {
+    public List<ImportRow> finishedWithSource() {
         return jdbc.query("""
                 SELECT * FROM training_puzzle_corpus_import
                 WHERE state IN ('verified', 'failed') AND source_deleted = 0
                 """, JdbcPuzzleCorpusStore::mapImport);
+    }
+
+    @Override
+    public Optional<PuzzleLibraryFilter> filter() {
+        return StoredLibraryFilter.chosen(jdbc);
+    }
+
+    @Override
+    public void choose(long id, PuzzleLibraryFilter filter, long nowMs) {
+        require(jdbc.update("""
+                UPDATE training_puzzle_corpus_import
+                SET filter_low_rating = ?, filter_high_rating = ?, filter_max_deviation = ?,
+                    filter_min_popularity = ?, filter_min_plays = ?, updated_at_ms = ?
+                WHERE id = ? AND state = 'paused' AND processed_records = 0
+                """, filter.lowRating(), filter.highRating(), filter.maxDeviation(),
+                filter.minPopularity(), filter.minPlays(), nowMs, id));
+    }
+
+    /** What {@link PuzzleLibraryFilter#accepts} says of a current observation {@code c}. */
+    private static final String ACCEPTED = """
+            (? IS NULL OR (c.rating >= ? AND c.rating < ?))
+                AND c.rating_deviation <= ? AND c.popularity >= ? AND c.play_count >= ?
+            """;
+
+    @Transactional(readOnly = true)
+    @Override
+    public StoredCounts counts(PuzzleLibraryFilter filter) {
+        Object[] limits = {filter.lowRating(), filter.lowRating(), filter.highRating(),
+            filter.maxDeviation(), filter.minPopularity(), filter.minPlays()};
+        long[] counts = jdbc.queryForObject("""
+                SELECT COUNT(*), COALESCE(SUM(%s), 0) FROM training_puzzle_current c
+                WHERE c.corpus_import_id IS NOT NULL
+                """.formatted(ACCEPTED), (row, number) -> new long[] {row.getLong(1), row.getLong(2)}, limits);
+        // Driven from the owner's rows, which are few, instead of from millions of Puzzles.
+        long kept = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM training_puzzle_current c
+                WHERE c.puzzle_id IN (%s) AND c.corpus_import_id IS NOT NULL AND NOT (%s)
+                """.formatted(REFERENCED, ACCEPTED), Long.class, limits);
+        return new StoredCounts(counts[0], counts[1], kept);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public long placesReset(PuzzleLibraryFilter filter) {
+        PuzzleLibraryFilter current = StoredLibraryFilter.current(jdbc);
+        long places = current.sameRatings(filter) ? 0
+                : jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_progress", Long.class);
+        for (PatternFamilies.Band band : lostBands(current, filter)) {
+            places += jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM training_puzzle_family_progress WHERE band = ?", Long.class, band.low());
+        }
+        return places;
+    }
+
+    private static List<PatternFamilies.Band> lostBands(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
+        List<PatternFamilies.Band> lost = new ArrayList<>(before.bands());
+        lost.removeAll(after.bands());
+        return lost;
     }
 
     @Override
@@ -146,7 +212,16 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
 
     @Override
     public long databaseBytes() {
-        long pages = jdbc.queryForObject("PRAGMA page_count", Long.class);
+        return pageBytes("PRAGMA page_count");
+    }
+
+    @Override
+    public long reclaimableBytes() {
+        return pageBytes("PRAGMA freelist_count");
+    }
+
+    private long pageBytes(String countPragma) {
+        long pages = jdbc.queryForObject(countPragma, Long.class);
         long pageSize = jdbc.queryForObject("PRAGMA page_size", Long.class);
         return pages * pageSize;
     }
@@ -207,6 +282,9 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         if (!deleted.isEmpty()) {
             jdbc.batchUpdate("DELETE FROM training_puzzle_current WHERE puzzle_id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
+            jdbc.batchUpdate(
+                    "DELETE FROM training_puzzle_family_fingerprint WHERE motif = 'fork' AND puzzle_id = ?",
+                    deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
             jdbc.batchUpdate("DELETE FROM training_puzzle WHERE id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
             jdbc.update("""
@@ -232,6 +310,16 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                 OR EXISTS (SELECT 1 FROM training_puzzle_session_item WHERE puzzle_id = ?)
             """;
 
+    /** Every Puzzle {@link #RETAINED} keeps. */
+    private static final String REFERENCED = """
+            SELECT puzzle_id FROM training_method_exercise_puzzle
+            UNION SELECT puzzle_id FROM training_puzzle_collection_member
+            UNION SELECT puzzle_id FROM training_puzzle_observation
+            UNION SELECT puzzle_id FROM training_puzzle_attempt
+            UNION SELECT puzzle_id FROM training_puzzle_performance
+            UNION SELECT puzzle_id FROM training_puzzle_session_item
+            """;
+
     @Transactional
     @Override
     public ImportRow verify(long importId, long nowMs) {
@@ -240,7 +328,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                 SELECT COUNT(*) FROM training_puzzle_current WHERE corpus_import_id = ?
                 """, Long.class, importId);
         long accepted = row.insertedPuzzles() + row.updatedPuzzles() + row.unchangedPuzzles();
-        long processed = accepted + row.rejectedRecords() + row.conflictingRecords();
+        long processed = accepted + row.rejectedRecords() + row.conflictingRecords() + row.filteredRecords();
         long confirmed = accepted + row.conflictingRecords();
         if (!row.recordsComplete() || !"finalizing".equals(row.state())
                 || stored != confirmed || processed != row.processedRecords()) {
@@ -255,9 +343,55 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                     retained_puzzles = ?, completed_at_ms = ?, updated_at_ms = ?
                 WHERE id = ? AND state = 'finalizing'
                 """, stored, retained, nowMs, nowMs, importId));
-        categories.refreshCounts();
+        applyFilter(row.filter());
         return get(importId).orElseThrow();
     }
+
+    /** Makes a filter the library's: its ranges, the indexes built from them, and the places in them. */
+    private void applyFilter(PuzzleLibraryFilter filter) {
+        PuzzleLibraryFilter before = StoredLibraryFilter.current(jdbc);
+        StoredLibraryFilter.save(jdbc, filter);
+        if (!before.sameRatings(filter)) {
+            jdbc.update("DELETE FROM training_puzzle_variation_progress");
+        }
+        for (PatternFamilies.Band band : lostBands(before, filter)) {
+            jdbc.update("DELETE FROM training_puzzle_family_progress WHERE band = ?", band.low());
+        }
+        categories.refreshCounts();
+        if (!before.equals(filter)) {
+            recountPlaces();
+        }
+    }
+
+    /**
+     * A place is a point in its package's order, so it stays valid when the package changes, but
+     * the number of Puzzles it covers does not. A place with none of its package left before it
+     * starts again.
+     */
+    private void recountPlaces() {
+        jdbc.update("DELETE FROM training_puzzle_family_progress AS p WHERE NOT EXISTS (SELECT 1 "
+                + FAMILY_COVERED + ")");
+        jdbc.update("UPDATE training_puzzle_family_progress AS p SET presented = (SELECT COUNT(*) "
+                + FAMILY_COVERED + ")");
+        jdbc.update("DELETE FROM training_puzzle_variation_progress AS p WHERE NOT EXISTS (SELECT 1 "
+                + VARIATION_COVERED + ")");
+        jdbc.update("UPDATE training_puzzle_variation_progress AS p SET presented = (SELECT COUNT(*) "
+                + VARIATION_COVERED + ")");
+    }
+
+    private static final String FAMILY_COVERED = """
+            FROM training_puzzle_family_member m
+            WHERE m.motif = p.motif AND m.family_key = p.family_key AND m.band = p.band
+              AND (m.pieces, m.plies, m.rating, m.puzzle_id)
+                  <= (p.last_pieces, p.last_plies, p.last_rating, p.last_puzzle_id)
+            """;
+
+    /** Variation packages run from the highest rating down. */
+    private static final String VARIATION_COVERED = """
+            FROM training_puzzle_variation_member m
+            WHERE m.category_id = p.category_id AND m.phase = p.phase
+              AND (m.rating, m.puzzle_id) >= (p.last_rating, p.last_puzzle_id)
+            """;
 
     // Mapping -------------------------------------------------------------------------------
 
@@ -272,10 +406,12 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                 row.getLong("processed_records"), row.getInt("records_complete") == 1,
                 row.getLong("inserted_puzzles"), row.getLong("updated_puzzles"),
                 row.getLong("unchanged_puzzles"), row.getLong("rejected_records"),
-                row.getLong("conflicting_records"), row.getLong("removed_puzzles"),
+                row.getLong("conflicting_records"), row.getLong("filtered_records"), row.getLong("removed_puzzles"),
                 row.getLong("retained_puzzles"), nullableLong(row, "record_count"),
                 row.getInt("source_deleted") == 1, row.getLong("started_at_ms"),
-                row.getLong("updated_at_ms"), nullableLong(row, "completed_at_ms"));
+                row.getLong("updated_at_ms"), nullableLong(row, "completed_at_ms"),
+                nullableLong(row, "filter_max_deviation") == null
+                        ? null : StoredLibraryFilter.map(row, "filter_"));
     }
 
     private static void require(int updatedRows) {

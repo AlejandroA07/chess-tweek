@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 import com.chesstweek.puzzles.application.OpeningsPuzzleStore;
 
@@ -66,14 +67,21 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
         this.clock = clock;
     }
 
+    @Override
+    public PuzzleLibraryFilter.Range ratings() {
+        return StoredLibraryFilter.current(jdbc).range(
+                new PuzzleLibraryFilter.Range(OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING));
+    }
+
     @Transactional(readOnly = true)
     @Override
     public boolean current() {
+        PuzzleLibraryFilter.Range ratings = ratings();
         return !jdbc.query("""
                 SELECT 1 FROM training_openings_puzzle_index_state
                 WHERE singleton = 1 AND rules_version = ? AND low_rating = ? AND high_rating = ? AND catalogue = ?
                 """, (row, number) -> 1,
-                OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
+                OpeningsPuzzles.INDEX_RULES_VERSION, ratings.low(), ratings.high(),
                 OpeningsPuzzles.CATALOGUE).isEmpty();
     }
 
@@ -87,10 +95,11 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
     @Transactional
     @Override
     public void rebuild() {
+        PuzzleLibraryFilter.Range ratings = ratings();
         jdbc.update("DELETE FROM training_openings_puzzle_count");
         jdbc.update("DELETE FROM training_openings_puzzle_member");
         List<Object> arguments = new ArrayList<>(List.of(
-                OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
+                ratings.low(), ratings.high(),
                 PuzzleCategoryIndex.QUALITY_MAX_RATING_DEVIATION, PuzzleCategoryIndex.QUALITY_MIN_POPULARITY,
                 PuzzleCategoryIndex.QUALITY_MIN_PLAYS, "%London%", "%" + OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
         arguments.addAll(OpeningsPuzzles.LONDON_TAGS);
@@ -145,7 +154,7 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
                     rules_version = excluded.rules_version, low_rating = excluded.low_rating,
                     high_rating = excluded.high_rating, catalogue = excluded.catalogue,
                     built_at_ms = excluded.built_at_ms
-                """, OpeningsPuzzles.INDEX_RULES_VERSION, OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
+                """, OpeningsPuzzles.INDEX_RULES_VERSION, ratings.low(), ratings.high(),
                 OpeningsPuzzles.CATALOGUE, clock.millis());
     }
 

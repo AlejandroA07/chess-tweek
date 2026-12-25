@@ -36,8 +36,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.shared.database.MaintenanceLock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -101,7 +104,7 @@ class PuzzleCorpusLifecycleTest {
             assertThat(lichess.heads).hasValue(0);
             assertThat(lichess.gets).hasValue(0);
 
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE);
             PuzzleCorpus.UpdateCheckResult check = corpus.checkForUpdate();
             assertThat(check.outcome()).isEqualTo(PuzzleCorpus.UpdateCheckOutcome.CHECKED);
             assertThat(check.check().updateAvailable()).isTrue();
@@ -109,7 +112,7 @@ class PuzzleCorpusLifecycleTest {
             assertThat(lichess.heads).hasValue(1);
             assertThat(lichess.gets).hasValue(0);
 
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             PuzzleCorpus.ImportProgress first = awaitStopped(corpus);
             assertThat(first.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(first.processedRecords()).isEqualTo(9);
@@ -117,8 +120,10 @@ class PuzzleCorpusLifecycleTest {
             assertThat(first.unchangedPuzzles()).isEqualTo(1);
             assertThat(first.conflictingRecords()).isEqualTo(1);
             assertThat(first.rejectedRecords()).isEqualTo(2);
-            assertThat(first.sourceDeleted()).isTrue();
-            assertThat(corpusFiles()).isEmpty();
+            // The snapshot is kept, so the filter can change without another download.
+            assertThat(first.sourceDeleted()).isFalse();
+            assertThat(corpusFiles()).hasSize(1);
+            assertThat(corpus.status().fileKept()).isTrue();
 
             PuzzleCorpus.Status status = corpus.status();
             // Six accepted records plus the conflicting built-in, which stays present and unchanged.
@@ -159,7 +164,7 @@ class PuzzleCorpusLifecycleTest {
             assertThat(library.randomPuzzle(new PuzzleLibrary.Category(
                     PuzzleLibrary.CategoryKind.THEME, "notATheme"))).isEmpty();
 
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE);
 
             lichess.publish(snapshot(
                     record("A0001", 1500, "pin short", ""),
@@ -170,7 +175,7 @@ class PuzzleCorpusLifecycleTest {
                             + "https://lichess.org/gameA0003,,"),
                     "\"s2\"", "2026-11-15T07:00:00Z");
             assertThat(corpus.checkForUpdate().check().updateAvailable()).isTrue();
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             PuzzleCorpus.ImportProgress refreshed = awaitStopped(corpus);
 
             assertThat(refreshed.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
@@ -222,6 +227,8 @@ class PuzzleCorpusLifecycleTest {
                     """)).isZero();
             assertThat(lichess.heads).hasValue(2);
             assertThat(lichess.gets).hasValue(2);
+            // Only the newest verified snapshot is kept.
+            assertThat(corpusFiles()).hasSize(1);
         }
     }
 
@@ -238,7 +245,7 @@ class PuzzleCorpusLifecycleTest {
             PuzzleLibrary library = application.getBean(PuzzleLibrary.class);
             PuzzleTraining training = application.getBean(PuzzleTraining.class);
             assertThat(corpus.checkForUpdate().check().updateAvailable()).isTrue();
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
 
             // An unfinished attempt on A0001; A0002 classified through Show solution.
@@ -258,7 +265,7 @@ class PuzzleCorpusLifecycleTest {
             lichess.publish(snapshot(record("A0004", 2030, "anastasiaMate fork short", "")),
                     "\"s2\"", "2026-11-15T07:00:00Z");
             assertThat(corpus.checkForUpdate().check().updateAvailable()).isTrue();
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             PuzzleCorpus.ImportProgress refreshed = awaitStopped(corpus);
 
             assertThat(refreshed.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
@@ -290,19 +297,19 @@ class PuzzleCorpusLifecycleTest {
         try (var application = start(database(), List.of())) {
             PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
             corpus.checkForUpdate();
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             PuzzleCorpus.ImportProgress paused = awaitStopped(corpus);
             assertThat(paused.phase()).isEqualTo(PuzzleCorpus.Phase.PAUSED);
             assertThat(paused.failureCode()).isEqualTo("download_failed");
             assertThat(paused.downloadedBytes()).isPositive().isLessThan(paused.sourceBytes());
             assertThat(corpusFiles()).hasSize(1);
 
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.RESUMED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.RESUMED);
             PuzzleCorpus.ImportProgress verified = awaitStopped(corpus);
             assertThat(verified.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(verified.insertedPuzzles()).isEqualTo(200);
             assertThat(lichess.ranges).containsExactly("bytes=" + paused.downloadedBytes() + "-");
-            assertThat(corpusFiles()).isEmpty();
+            assertThat(corpusFiles()).hasSize(1);
         }
     }
 
@@ -321,7 +328,7 @@ class PuzzleCorpusLifecycleTest {
         try (var application = start(database, smallChunks)) {
             PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
             corpus.checkForUpdate();
-            corpus.startImport();
+            corpus.startImport(PuzzleLibraryFilter.WHOLE);
             long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
             while (progress(corpus).processedRecords() < 10) {
                 assertThat(System.nanoTime()).isLessThan(deadline);
@@ -339,7 +346,7 @@ class PuzzleCorpusLifecycleTest {
             assertThat(interruptedAt).isPositive().isLessThan(total);
             assertThat(corpusFiles()).hasSize(1);
 
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.RESUMED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.RESUMED);
             PuzzleCorpus.ImportProgress verified = awaitStopped(corpus);
             assertThat(verified.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(verified.processedRecords()).isEqualTo(total);
@@ -361,7 +368,7 @@ class PuzzleCorpusLifecycleTest {
             corpus.checkForUpdate();
             lichess.publish(snapshot(record("S0002", 1500, "fork", "")), "\"c2\"", "2026-11-02T07:57:40Z");
 
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             PuzzleCorpus.ImportProgress failed = awaitStopped(corpus);
             assertThat(failed.phase()).isEqualTo(PuzzleCorpus.Phase.FAILED);
             assertThat(failed.failureCode()).isEqualTo("source_changed");
@@ -379,10 +386,234 @@ class PuzzleCorpusLifecycleTest {
                 List.of("--chess-tweek.puzzle-corpus.required-free-bytes=" + Long.MAX_VALUE / 4))) {
             PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
             corpus.checkForUpdate();
-            assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.INSUFFICIENT_DISK);
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.INSUFFICIENT_DISK);
             assertThat(corpus.status().latestImport()).isNull();
         }
         assertThat(lichess.gets).hasValue(0);
+    }
+
+    @Test
+    void compactsTheDatabaseInTheBackgroundAndKeepsItsData() throws Exception {
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            int puzzles = count(jdbc, "SELECT COUNT(*) FROM training_puzzle");
+            jdbc.execute("CREATE TABLE filler (value BLOB)");
+            jdbc.update("INSERT INTO filler (value) VALUES (zeroblob(4000000))");
+            jdbc.execute("DROP TABLE filler");
+            PuzzleCorpus.Status before = corpus.status();
+            assertThat(before.compaction()).isNull();
+            assertThat(before.storage().reclaimableBytes()).isGreaterThan(3_900_000);
+            assertThat(before.storage().compactFreeBytes()).isEqualTo(
+                    2 * (before.storage().databaseBytes() - before.storage().reclaimableBytes()));
+
+            assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.STARTED);
+            PuzzleCorpus.Compaction done = awaitCompacted(corpus);
+
+            assertThat(done.phase()).isEqualTo(PuzzleCorpus.CompactionPhase.COMPACTED);
+            assertThat(done.bytesBefore()).isEqualTo(before.storage().databaseBytes());
+            assertThat(done.bytesAfter()).isLessThan(done.bytesBefore() - 3_900_000);
+            assertThat(corpus.status().storage().reclaimableBytes()).isZero();
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle")).isEqualTo(puzzles);
+        }
+    }
+
+    @Test
+    void anImportAndACompactionNeverOverlap() throws Exception {
+        lichess.publish(snapshot(record("S0001", 1500, "fork", "")), "\"d1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            MaintenanceLock maintenance = application.getBean(MaintenanceLock.class);
+            corpus.checkForUpdate();
+
+            // Holding the maintenance turn keeps each job from finishing while the other is asked for.
+            maintenance.run(() -> {
+                assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.STARTED);
+                assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.ALREADY_RUNNING);
+                assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.COMPACTING);
+            });
+            assertThat(awaitCompacted(corpus).phase()).isEqualTo(PuzzleCorpus.CompactionPhase.COMPACTED);
+
+            maintenance.run(() -> {
+                assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+                assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.IMPORT_RUNNING);
+            });
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+        }
+    }
+
+    @Test
+    void waitsForAFilterThenStoresOnlyThePuzzlesItAcceptsAndChangesItWithoutDownloadingAgain() throws Exception {
+        lichess.publish(snapshot(
+                record("A1399", 1399, "fork short", ""),
+                record("A1400", 1400, "fork short", ""),
+                record("A1500", 1500, "fork short", ""),
+                record("A1799", 1799, "fork short", ""),
+                record("A1800", 1800, "fork short", ""),
+                // In range, but played too rarely for Standard quality.
+                record("A1600", 1600, "fork short", "").replace(",95,500,", ",95,199,"),
+                // Left out by its rating, so its illegal move is never an issue.
+                "BAD01," + FEN + ",a1a8 b2g7,2500,70,95,500,fork,https://lichess.org/bad00001,,"),
+                "\"f1\"", "2026-11-01T07:57:40Z");
+        var range = new PuzzleLibraryFilter(1400, 1800, 90, 80, 200);
+
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            PuzzleLibrary library = application.getBean(PuzzleLibrary.class);
+            PuzzleTraining training = application.getBean(PuzzleTraining.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            assertThat(corpus.status().filter()).isNull();
+            assertThat(corpus.preview(range).puzzles()).isNull();
+            corpus.checkForUpdate();
+
+            // Nothing was ever chosen: the import stops after the download, so the choice has a preview.
+            assertThat(corpus.startImport(null)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            PuzzleCorpus.ImportProgress waiting = awaitStopped(corpus);
+            assertThat(waiting.phase()).isEqualTo(PuzzleCorpus.Phase.PAUSED);
+            assertThat(waiting.failureCode()).isEqualTo("filter_needed");
+            assertThat(waiting.processedRecords()).isZero();
+            assertThat(corpus.startImport(null)).isEqualTo(PuzzleCorpus.StartResult.FILTER_NEEDED);
+            PuzzleCorpus.Preview first = corpus.preview(range);
+            assertThat(first.puzzles()).isEqualTo(3);
+            assertThat(first.databaseBytes()).isPositive();
+            assertThat(first.removedPuzzles()).isZero();
+
+            assertThat(corpus.startImport(range)).isEqualTo(PuzzleCorpus.StartResult.RESUMED);
+            PuzzleCorpus.ImportProgress filtered = awaitStopped(corpus);
+            assertThat(filtered.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(filtered.processedRecords()).isEqualTo(7);
+            assertThat(filtered.insertedPuzzles()).isEqualTo(3);
+            assertThat(filtered.filteredRecords()).isEqualTo(4);
+            assertThat(filtered.rejectedRecords()).isZero();
+            assertThat(corpus.status().filter()).isEqualTo(range);
+            assertThat(corpusIds(jdbc)).containsExactly("A1400", "A1500", "A1799");
+            OpeningsPuzzles.Overview openings = application.getBean(OpeningsPuzzles.class).overview("owner-id");
+            assertThat(openings.low()).isEqualTo(1400);
+            assertThat(openings.high()).isEqualTo(1800);
+
+            // The owner tries one Puzzle that a narrower filter leaves out, and has places in packages.
+            long tried = library.puzzle("lichess-puzzle-database", "A1500").orElseThrow().id();
+            assertThat(training.startInCategory("owner-id", new PuzzleLibrary.Category(
+                    PuzzleLibrary.CategoryKind.THEME, "fork"))).isPresent();
+            jdbc.update("UPDATE training_puzzle_attempt SET puzzle_id = ?", tried);
+            insertPlaces(jdbc);
+            var narrower = new PuzzleLibraryFilter(1600, 1800, 90, 80, 200);
+            PuzzleCorpus.Preview narrowing = corpus.preview(narrower);
+            assertThat(narrowing.puzzles()).isEqualTo(1);
+            assertThat(narrowing.removedPuzzles()).isEqualTo(1);
+            assertThat(narrowing.keptForHistory()).isEqualTo(1);
+            // The variation place and the one in the 1400-1599 band; the 1600-1799 band stays.
+            assertThat(narrowing.placesReset()).isEqualTo(2);
+
+            assertThat(corpus.startImport(narrower)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            PuzzleCorpus.ImportProgress narrowed = awaitStopped(corpus);
+            assertThat(narrowed.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(narrowed.removedPuzzles()).isEqualTo(1);
+            assertThat(corpusIds(jdbc)).containsExactly("A1500", "A1799");
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_variation_progress")).isZero();
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_attempt WHERE puzzle_id = " + tried)).isOne();
+            assertThat(corpusFiles()).hasSize(1);
+
+            // Widening needs the kept snapshot, not another download.
+            assertThat(corpus.preview(PuzzleLibraryFilter.WHOLE).puzzles()).isEqualTo(7);
+            assertThat(corpus.startImport(range)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).containsExactly("A1400", "A1500", "A1799");
+            assertThat(lichess.gets).hasValue(1);
+
+            // A new snapshot uses the saved filter.
+            lichess.publish(snapshot(record("B1300", 1300, "fork short", ""), record("B1450", 1450, "fork short", "")),
+                    "\"f2\"", "2026-12-01T07:57:40Z");
+            corpus.checkForUpdate();
+            assertThat(corpus.startImport(null)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).containsExactly("A1500", "B1450");
+            assertThat(corpus.status().filter()).isEqualTo(range);
+            assertThat(corpusFiles()).hasSize(1);
+        }
+    }
+
+    @Test
+    void aStopRightAfterTheFirstDownloadStillAsksForAFilterAndARefusedChoiceIsNotSaved() throws Exception {
+        lichess.publish(snapshot(record("W0001", 1500, "fork short", "")), "\"w1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            corpus.checkForUpdate();
+            corpus.startImport(null);
+            assertThat(awaitStopped(corpus).failureCode()).isEqualTo("filter_needed");
+            // As the database is when the app is killed before the import pauses.
+            application.getBean(JdbcTemplate.class).update(
+                    "UPDATE training_puzzle_corpus_import SET state = 'importing', failure_code = NULL");
+        }
+        try (var application = start(database(),
+                List.of("--chess-tweek.puzzle-corpus.required-free-bytes=" + Long.MAX_VALUE / 4))) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            assertThat(progress(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.PAUSED);
+            assertThat(progress(corpus).failureCode()).isEqualTo("filter_needed");
+            assertThat(corpus.startImport(PuzzleLibraryFilter.WHOLE))
+                    .isEqualTo(PuzzleCorpus.StartResult.INSUFFICIENT_DISK);
+            assertThat(corpus.startImport(null)).isEqualTo(PuzzleCorpus.StartResult.FILTER_NEEDED);
+        }
+    }
+
+    @Test
+    void aHalfDoneImportCanBeGivenAnotherFilterAndReusesItsDownload() throws Exception {
+        int total = 3_000;
+        List<String> rows = new ArrayList<>();
+        for (int index = 0; index < total; index++) {
+            rows.add(record("R%04d".formatted(index), index % 2 == 0 ? 1500 : 1900, "fork short", ""));
+        }
+        lichess.publish(snapshot(rows.toArray(String[]::new)), "\"m1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of("--chess-tweek.puzzle-corpus.chunk-records=1"))) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            corpus.checkForUpdate();
+            corpus.startImport(PuzzleLibraryFilter.WHOLE);
+            long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+            while (progress(corpus).processedRecords() < 10) {
+                assertThat(System.nanoTime()).isLessThan(deadline);
+                Thread.sleep(2);
+            }
+            corpus.cancelImport();
+            assertThat(awaitStopped(corpus).failureCode()).isEqualTo("cancelled");
+        }
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            assertThat(corpus.startImport(new PuzzleLibraryFilter(1800, 2000, 500, -100, 0)))
+                    .isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            PuzzleCorpus.ImportProgress verified = awaitStopped(corpus);
+            assertThat(verified.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(verified.filteredRecords()).isEqualTo(total / 2);
+            assertThat(verified.removedPuzzles()).isPositive();
+            assertThat(corpusIds(application.getBean(JdbcTemplate.class))).hasSize(total / 2);
+            assertThat(lichess.gets).hasValue(1);
+            assertThat(corpusFiles()).hasSize(1);
+        }
+    }
+
+    /** One variation place, and one in each of the 1400-1599 and 1600-1799 bands. */
+    private static void insertPlaces(JdbcTemplate jdbc) {
+        jdbc.update("""
+                INSERT INTO training_puzzle_variation_progress (
+                    account_id, category_id, phase, last_rating, last_puzzle_id, presented, updated_at_ms)
+                SELECT 'owner-id', id, 'opening', 1500, 1, 1, 0 FROM training_puzzle_category LIMIT 1
+                """);
+        for (int band : new int[] {1400, 1600}) {
+            jdbc.update("""
+                    INSERT INTO training_puzzle_family_progress (
+                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                        last_puzzle_id, presented, updated_at_ms)
+                    VALUES ('owner-id', 'fork', 'knight', ?, 12, 3, ?, 1, 1, 0)
+                    """, band, band);
+        }
+    }
+
+    private static List<String> corpusIds(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT p.external_id FROM training_puzzle p
+                JOIN training_puzzle_current c ON c.puzzle_id = p.id
+                WHERE c.corpus_import_id IS NOT NULL
+                  AND p.external_id NOT IN ('lDWH9', 'xrHJJ') ORDER BY 1
+                """, String.class);
     }
 
     @Test
@@ -432,13 +663,25 @@ class PuzzleCorpusLifecycleTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
         while (true) {
             PuzzleCorpus.ImportProgress progress = progress(corpus);
-            // A verified import deletes its source just after the verified state commits.
+            // The worker ends just after the final state commits; until then a cancel finds it running.
             if (progress != null && switch (progress.phase()) {
-                case PAUSED, FAILED -> true;
-                case VERIFIED -> progress.sourceDeleted();
+                case PAUSED, FAILED, VERIFIED -> !corpus.cancelImport();
                 default -> false;
             }) {
                 return progress;
+            }
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(10);
+        }
+    }
+
+    private static PuzzleCorpus.Compaction awaitCompacted(PuzzleCorpus corpus)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (true) {
+            PuzzleCorpus.Compaction compaction = corpus.status().compaction();
+            if (compaction.finishedAt() != null) {
+                return compaction;
             }
             assertThat(System.nanoTime()).isLessThan(deadline);
             Thread.sleep(10);

@@ -11,14 +11,15 @@ import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
  * library Puzzles from the owner's two openings, the London System as White and the Caro-Kann
  * Defense as Black, split by variation into an Opening and a Middlegame package ({@link Phase},
  * shared with the Study this variation packages, whose rows and progress stay separate).
- * A package holds the Puzzles rated {@value #LOW_RATING} to below {@value #HIGH_RATING} that pass the
+ * A package holds the Puzzles in the library's rating range (docs/specs/puzzle-library-filter.md),
+ * or rated {@value #LOW_RATING} to below {@value #HIGH_RATING} while it holds every rating, that pass the
  * guided-course quality gates and have the owner's side to move, easiest first. Each Puzzle counts as
  * done once its first attempt in the package is finished, whatever the result; attempts are ordinary
  * Puzzle attempts, so they count in the Training Lists. Mastered Puzzles are not skipped.
  */
 public interface OpeningsPuzzles {
 
-    /** The rating range of every package; the upper bound is exclusive. Changing it rebuilds the index. */
+    /** The range while the library holds every rating; the upper bound is exclusive. */
     int LOW_RATING = 1600;
     int HIGH_RATING = 2000;
 
@@ -204,10 +205,12 @@ public interface OpeningsPuzzles {
     }
 
     /** A variation with the moves (UCI) from the starting position to the position that names it. */
-    record VariationDetail(Opening opening, Variation variation, List<String> startingLine) {
+    record VariationDetail(
+            Opening opening, PuzzleLibraryFilter.Range ratings, Variation variation, List<String> startingLine) {
 
         public VariationDetail {
             Objects.requireNonNull(opening);
+            Objects.requireNonNull(ratings);
             Objects.requireNonNull(variation);
             startingLine = List.copyOf(startingLine);
         }

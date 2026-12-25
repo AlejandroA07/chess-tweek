@@ -28,7 +28,7 @@ const PHASE_LABELS: Record<VariationPhase, string> = { opening: 'Opening', middl
 /** The packages' rating range as the server states it, such as "1800–2199". */
 function rangeText(packages: readonly VariationPackage[]) {
   const first = packages[0]
-  return first === undefined ? '1800–2199' : `${first.low}–${first.high - 1}`
+  return first === undefined ? 'as your library keeps them' : `${first.low}–${first.high - 1}`
 }
 
 type Load = { kind: 'loading' } | { kind: 'ready'; data: VariationPackages } | { kind: 'failed' }
@@ -50,7 +50,7 @@ function usePackages(route: StudyRoute, onSessionFailure: (failure: SessionFailu
 
 /**
  * The study page's "Puzzles of this variation" panel: the Opening and Middlegame packages of the
- * variation's opening, rated 1800–2199, hardest first, each remembering the owner's place.
+ * variation's opening, in the library's rating range, hardest first, each remembering the owner's place.
  */
 export function VariationPuzzlesPanel({ route, onSessionFailure }: {
   route: StudyRoute

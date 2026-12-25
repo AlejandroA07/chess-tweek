@@ -74,7 +74,7 @@ public final class OpeningsPuzzlesController {
                     return TrainingRequests.ok(new VariationDetailResponse(puzzles.preparing(),
                             new OpeningSummary(detail.opening().key(), detail.opening().displayName(),
                                     Side.of(detail.opening().side())),
-                            OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING,
+                            detail.ratings().low(), detail.ratings().high(),
                             variation(detail.variation()), moves, fen));
                 })
                 .orElseGet(() -> TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND)));

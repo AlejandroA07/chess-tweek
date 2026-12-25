@@ -2,6 +2,8 @@ package com.chesstweek.puzzles.api;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Pattern families (Stage 9B, {@code docs/specs/pattern-families.md}): look-alike Puzzles back
@@ -38,52 +40,31 @@ public interface PatternFamilies {
     /** Forgets where the account stopped in a shown package; false for an unknown package. */
     boolean restart(String accountId, String motif, String familyKey, Band band);
 
-    /** The rating bands, lower bound inclusive and upper bound exclusive (owner decision, 2026-12-14). */
-    enum Band {
-        FROM_1500("1500-1700", 1500, 1700),
-        FROM_1700("1700-1900", 1700, 1900),
-        FROM_1900("1900-2100", 1900, 2100),
-        FROM_2100("2100-2300", 2100, 2300);
+    /**
+     * A rating band, lower bound inclusive and upper bound exclusive. The bands follow the library's
+     * rating range ({@link PuzzleLibraryFilter#bands}).
+     */
+    record Band(int low, int high) {
 
-        private final String key;
-        private final int low;
-        private final int high;
-
-        Band(String key, int low, int high) {
-            this.key = key;
-            this.low = low;
-            this.high = high;
-        }
+        private static final Pattern URL_FORM = Pattern.compile("([1-9][0-9]{2,3})-([1-9][0-9]{2,3})");
 
         /** The stable URL form. */
         public String key() {
-            return key;
+            return low + "-" + high;
         }
 
-        public int low() {
-            return low;
-        }
-
-        public int high() {
-            return high;
-        }
-
-        public static Optional<Band> fromKey(String key) {
-            for (Band band : values()) {
-                if (band.key.equals(key)) {
-                    return Optional.of(band);
-                }
+        /** The band a URL form names; whether the library has it is for the caller to check. */
+        public static Optional<Band> fromKey(String text) {
+            Matcher match = URL_FORM.matcher(text == null ? "" : text);
+            if (!match.matches()) {
+                return Optional.empty();
             }
-            return Optional.empty();
-        }
-
-        public static Optional<Band> fromLow(int low) {
-            for (Band band : values()) {
-                if (band.low == low) {
-                    return Optional.of(band);
-                }
-            }
-            return Optional.empty();
+            Band band = new Band(Integer.parseInt(match.group(1)), Integer.parseInt(match.group(2)));
+            int width = band.high() - band.low();
+            return width > 0 && width <= PuzzleLibraryFilter.BAND_WIDTH
+                            && band.low() % PuzzleLibraryFilter.RATING_STEP == 0
+                            && band.high() % PuzzleLibraryFilter.RATING_STEP == 0
+                    ? Optional.of(band) : Optional.empty();
         }
     }
 

@@ -13,6 +13,7 @@ import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 
 /**
@@ -23,7 +24,7 @@ final class CorpusRecordImport {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CorpusRecordImport.class);
     private static final long MAX_RECORDS = 20_000_000;
-    private static final long MAX_DECOMPRESSED_BYTES = 20 * PuzzleCorpusService.GIB;
+    static final long MAX_DECOMPRESSED_BYTES = 20 * PuzzleCorpusService.GIB;
 
     private final PuzzleCorpusStore store;
     private final CorpusFiles files;
@@ -82,7 +83,7 @@ final class CorpusRecordImport {
                         throw new ImportStop("cancelled", false);
                     }
                     files.requireMinimumSpace();
-                    apply(row.id(), pendingStart, pending, false);
+                    apply(row, pendingStart, pending, false);
                     pendingStart += pending.size();
                     pending.clear();
                 }
@@ -95,28 +96,32 @@ final class CorpusRecordImport {
             }
             throw new ImportStop("source_corrupt", true);
         }
-        apply(row.id(), pendingStart, pending, true);
+        apply(row, pendingStart, pending, true);
         LOGGER.info("Puzzle corpus import {} applied {} records in {} ms",
                 row.id(), pendingStart + pending.size(), elapsedMillis(started));
     }
 
-    private void apply(long importId, long processed, List<String> lines, boolean complete)
+    private void apply(ImportRow row, long processed, List<String> lines, boolean complete)
             throws ImportStop {
         List<PuzzleCorpusStore.Entry> entries = IntStream.range(0, lines.size())
                 .parallel()
-                .mapToObj(index -> entry(processed + index + 1, lines.get(index)))
+                .mapToObj(index -> entry(processed + index + 1, lines.get(index), row.filter()))
                 .toList();
-        store.applyChunk(importId, processed, entries, complete, clock.millis());
-        ImportRow updated = store.get(importId).orElseThrow();
+        store.applyChunk(row.id(), processed, entries, complete, clock.millis());
+        ImportRow updated = store.get(row.id()).orElseThrow();
         if (updated.rejectedRecords() > maximumRejectedRecords) {
             throw new ImportStop("too_many_rejected", false);
         }
     }
 
-    private static PuzzleCorpusStore.Entry entry(long recordNumber, String line) {
+    private static PuzzleCorpusStore.Entry entry(long recordNumber, String line, PuzzleLibraryFilter filter) {
         try {
-            return new PuzzleCorpusStore.Accepted(recordNumber,
-                    LichessPuzzleRecords.validate(LichessPuzzleRecords.parse(line)));
+            LichessPuzzleRecords.Candidate candidate = LichessPuzzleRecords.parse(line);
+            if (!filter.accepts(candidate.rating(), candidate.ratingDeviation(),
+                    candidate.popularity(), candidate.playCount())) {
+                return new PuzzleCorpusStore.Filtered(recordNumber);
+            }
+            return new PuzzleCorpusStore.Accepted(recordNumber, LichessPuzzleRecords.validate(candidate));
         } catch (LichessPuzzleRecords.RecordRejected rejected) {
             return new PuzzleCorpusStore.Rejected(
                     recordNumber, LichessPuzzleRecords.externalIdOrNull(line), rejected.reason());

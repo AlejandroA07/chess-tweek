@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.Accepted;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.Entry;
+import com.chesstweek.puzzles.application.PuzzleCorpusStore.Filtered;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.IssueRow;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.Rejected;
 import com.chesstweek.puzzles.application.PuzzleImportBatch;
@@ -47,11 +48,13 @@ final class CorpusChunkWriter {
             long importId, long expectedProcessed, List<Entry> entries, boolean complete, long nowMs) {
         List<Accepted> accepted = new ArrayList<>();
         List<IssueRow> issues = new ArrayList<>();
+        long filtered = 0;
         for (Entry entry : entries) {
             switch (entry) {
                 case Accepted value -> accepted.add(value);
                 case Rejected value -> issues.add(new IssueRow(
                         value.recordNumber(), "rejected", value.externalId(), value.reason()));
+                case Filtered _ -> filtered++;
             }
         }
         long rejected = issues.size();
@@ -122,13 +125,14 @@ final class CorpusChunkWriter {
                     unchanged_puzzles = unchanged_puzzles + ?,
                     rejected_records = rejected_records + ?,
                     conflicting_records = conflicting_records + ?,
+                    filtered_records = filtered_records + ?,
                     updated_at_ms = ?
                 WHERE id = ? AND state = 'importing' AND processed_records = ?
                   AND records_complete = 0
                 """,
                 expectedProcessed + entries.size(), complete ? 1 : 0, inserts.size(),
                 changes.size() + missingCurrent.size(), unchanged.size(), rejected, conflicts,
-                nowMs, importId, expectedProcessed);
+                filtered, nowMs, importId, expectedProcessed);
         return updatedRows;
     }
 

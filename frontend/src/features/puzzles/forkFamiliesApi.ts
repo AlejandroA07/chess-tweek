@@ -1,6 +1,5 @@
 import type {
   FamiliesResponse,
-  FamilyBand,
   FamilyResponse,
   PatternFamilyNextResponse,
   PatternFamilyPackageResponse,
@@ -18,8 +17,8 @@ import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 export const FORK_FAMILY_KEYS = ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'] as const
 export type ForkFamilyKey = (typeof FORK_FAMILY_KEYS)[number]
 
-export const FORK_BAND_KEYS: readonly FamilyBand[] = ['1500-1700', '1700-1900', '1900-2100', '2100-2300']
-export type ForkBandKey = FamilyBand
+/** A band as "low-high". The bands follow the library's rating range, so the server decides which exist. */
+export type ForkBandKey = string
 
 /** Where the account stopped in a package: the last puzzle's position in it, and its rating. */
 export type ForkPlace = PatternFamilyProgressResponse
@@ -38,7 +37,9 @@ export function isForkFamilyKey(value: unknown): value is ForkFamilyKey {
 }
 
 export function isForkBandKey(value: unknown): value is ForkBandKey {
-  return isOneOf(value, FORK_BAND_KEYS)
+  if (typeof value !== 'string' || !/^[1-9][0-9]{2,3}-[1-9][0-9]{2,3}$/.test(value)) return false
+  const { low, high } = forkBandRange(value)
+  return low % 100 === 0 && high % 100 === 0 && low < high && high - low <= 200
 }
 
 /** A band's ratings: `low` inclusive and `high` exclusive, read from its key. */

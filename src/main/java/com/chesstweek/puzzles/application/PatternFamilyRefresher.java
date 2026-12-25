@@ -2,6 +2,7 @@ package com.chesstweek.puzzles.application;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,18 +10,20 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import com.chesstweek.puzzles.api.PatternFamilies;
 import com.chesstweek.puzzles.application.PatternFamilyStore;
 import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
 
 /**
- * Keeps the fork families up to date. Fingerprints are computed for the fork Puzzles of the pattern index that
- * have none of the current {@link ForkFingerprints#RULES_VERSION}, then the packages are rebuilt:
+ * Keeps the families of every motif up to date. Fingerprints are computed for the motif's Puzzles of the
+ * pattern index that have none of its current rules version ({@link ForkFingerprints#RULES_VERSION},
+ * {@link PinFingerprints#RULES_VERSION}), then the packages are rebuilt:
  *
  * <ul>
  *   <li>after every import, inside the import, like the pattern index, so no second writer ever
  *       races a request; only the import's new Puzzles need fingerprints;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
- *       V43, about 10 seconds on the full library, and after a rules change), and the packages are
+ *       V43 for forks and V54 for pins, and after a rules change), and the packages are
  *       rebuilt after a fill or when they are stale (built under an older grouping, or never built
  *       after a fill). It runs after the migrations and before the web server accepts requests, so
  *       no request can race it. Otherwise startup writes nothing. A failure there is logged and
@@ -31,7 +34,13 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
 public class PatternFamilyRefresher implements SmartInitializingSingleton {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PatternFamilyRefresher.class);
-    private static final String MOTIF = "fork";
+    /** One motif's name, and its fingerprint rules with their version. */
+    private record Motif(String name, int rulesVersion, BiFunction<String, List<String>, PatternFingerprint> rules) {}
+
+    /** Every motif of {@link PatternFamilies#MOTIFS}. */
+    private static final List<Motif> MOTIFS = List.of(
+            new Motif("fork", ForkFingerprints.RULES_VERSION, ForkFingerprints::of),
+            new Motif("pin", PinFingerprints.RULES_VERSION, PinFingerprints::of));
     private static final int BATCH = 500;
     /** The fewest pieces a stored fingerprint may record, for a position that cannot be read. */
     private static final int UNREADABLE_PIECES = 2;
@@ -44,43 +53,51 @@ public class PatternFamilyRefresher implements SmartInitializingSingleton {
 
     @Override
     public void afterSingletonsInstantiated() {
-        try {
-            List<Long> pending = store.pendingFingerprints(MOTIF, ForkFingerprints.RULES_VERSION);
-            if (pending.isEmpty() && !store.packagesStale(MOTIF)) {
-                return;
+        for (Motif motif : MOTIFS) {
+            try {
+                refresh(motif);
+            } catch (RuntimeException exception) {
+                // Missing families only hide packages; they must never stop the application starting.
+                LOGGER.warn("Could not refresh the {} families: {}", motif.name(), exception.getClass().getSimpleName());
             }
-            fill(pending);
-            store.rebuildPackages(MOTIF, ForkFingerprints.RULES_VERSION);
-            LOGGER.info("Fingerprinted {} fork Puzzles for rules version {} and rebuilt the fork families",
-                    pending.size(), ForkFingerprints.RULES_VERSION);
-        } catch (RuntimeException exception) {
-            // Missing families only hide packages; they must never stop the application starting.
-            LOGGER.warn("Could not refresh the fork families: {}", exception.getClass().getSimpleName());
         }
+    }
+
+    private void refresh(Motif motif) {
+        List<Long> pending = store.pendingFingerprints(motif.name(), motif.rulesVersion());
+        if (pending.isEmpty() && !store.packagesStale(motif.name())) {
+            return;
+        }
+        fill(motif, pending);
+        store.rebuildPackages(motif.name(), motif.rulesVersion());
+        LOGGER.info("Fingerprinted {} {} Puzzles for rules version {} and rebuilt their families",
+                pending.size(), motif.name(), motif.rulesVersion());
     }
 
     /** Runs inside the import that changed the library; a storage failure fails the import. */
     @EventListener
     void libraryChanged(PuzzleLibraryChanged event) {
-        fill(store.pendingFingerprints(MOTIF, ForkFingerprints.RULES_VERSION));
-        store.rebuildPackages(MOTIF, ForkFingerprints.RULES_VERSION);
+        for (Motif motif : MOTIFS) {
+            fill(motif, store.pendingFingerprints(motif.name(), motif.rulesVersion()));
+            store.rebuildPackages(motif.name(), motif.rulesVersion());
+        }
     }
 
     /** Fingerprints the given Puzzles in batches. */
-    private void fill(List<Long> pending) {
+    private void fill(Motif motif, List<Long> pending) {
         for (int start = 0; start < pending.size(); start += BATCH) {
             List<Long> batch = pending.subList(start, Math.min(pending.size(), start + BATCH));
             List<PatternFamilyStore.Fingerprint> fingerprints = new ArrayList<>();
             for (PatternFamilyStore.PuzzleMoves puzzle : store.puzzles(batch)) {
-                fingerprints.add(fingerprint(puzzle));
+                fingerprints.add(fingerprint(motif, puzzle));
             }
-            store.saveFingerprints(MOTIF, ForkFingerprints.RULES_VERSION, fingerprints);
+            store.saveFingerprints(motif.name(), motif.rulesVersion(), fingerprints);
         }
     }
 
-    private static PatternFamilyStore.Fingerprint fingerprint(PatternFamilyStore.PuzzleMoves puzzle) {
+    private static PatternFamilyStore.Fingerprint fingerprint(Motif motif, PatternFamilyStore.PuzzleMoves puzzle) {
         try {
-            ForkFingerprints.Result result = ForkFingerprints.of(puzzle.positionFen(), puzzle.solution());
+            PatternFingerprint result = motif.rules().apply(puzzle.positionFen(), puzzle.solution());
             return new PatternFamilyStore.Fingerprint(
                     puzzle.puzzleId(), result.familyKey().orElse(null), result.pieces(), result.plies());
         } catch (RuntimeException exception) {

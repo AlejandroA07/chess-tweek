@@ -16,7 +16,7 @@ class PinFingerprintsTest {
     @Test
     void aPinnedPieceWorthMoreThanThePinningPieceIsWon() {
         // 00LNH: 1...Bf5 pins the queen on c2 to the king on b1; 2.Qxf5 gxf5.
-        ForkFingerprints.Result result = PinFingerprints.of(
+        PatternFingerprint result = PinFingerprints.of(
                 "1k2r3/pp2r2p/2pqbpp1/3n4/3P1p2/1B3N1P/PPQB1PP1/1K1RR3 b - - 3 22",
                 List.of("e6f5", "c2f5", "g6f5"));
 

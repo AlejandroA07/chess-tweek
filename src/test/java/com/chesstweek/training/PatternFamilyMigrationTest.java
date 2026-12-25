@@ -80,6 +80,38 @@ class PatternFamilyMigrationTest {
         }
     }
 
+    @Test
+    void pinJoinsForkAndEveryStoredRowIsKept(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "53");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("INSERT INTO training_puzzle_family_fingerprint VALUES ('fork', 1, 1, 'n-kb', 14, 3)");
+        jdbc.update("INSERT INTO training_puzzle_family_member VALUES ('fork', 'knight', 1500, 14, 3, 1650, 1)");
+        jdbc.update("INSERT INTO training_puzzle_family_package VALUES ('fork', 'knight', 1500, 10)");
+        jdbc.update("INSERT INTO training_puzzle_family_progress "
+                + "VALUES ('owner', 'fork', 'knight', 1500, 14, 3, 1650, 1, 7, 99)");
+        String[] tables = {"fingerprint", "member", "package", "progress"};
+        var before = new java.util.ArrayList<Object>();
+        for (String table : tables) {
+            before.add(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + table));
+        }
+
+        migrate(dataSource, "54");
+
+        for (int index = 0; index < tables.length; index++) {
+            assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))
+                    .isEqualTo(before.get(index)).hasSize(1);
+        }
+        jdbc.update("INSERT INTO training_puzzle_family_fingerprint VALUES ('pin', 1, 1, 'r_r-b-w', 14, 3)");
+        jdbc.update("INSERT INTO training_puzzle_family_member VALUES ('pin', 'rook-wins', 1500, 14, 3, 1650, 1)");
+        jdbc.update("INSERT INTO training_puzzle_family_package VALUES ('pin', 'rook-wins', 1500, 10)");
+        jdbc.update("INSERT INTO training_puzzle_family_progress "
+                + "VALUES ('owner', 'pin', 'rook-wins', 1500, 14, 3, 1650, 1, 7, 99)");
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO training_puzzle_family_package VALUES ('skewer', 'rook', 1500, 10)"))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+    }
+
     private static SQLiteDataSource dataSource(Path directory) {
         var config = new SQLiteConfig();
         config.enforceForeignKeys(true);

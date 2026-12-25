@@ -15,7 +15,7 @@ class ForkFingerprintsTest {
     @Test
     void aDirectForkIsNamedByTheForkingPieceAndItsTargets() {
         // 4p7AO: 1.Ne7+ forks the king and the loose bishop on f5; 1...Kf7 2.Nxf5.
-        ForkFingerprints.Result result = ForkFingerprints.of(
+        PatternFingerprint result = ForkFingerprints.of(
                 "2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30",
                 List.of("c8e7", "g8f7", "e7f5"));
 
@@ -73,7 +73,7 @@ class ForkFingerprintsTest {
     @Test
     void aPuzzleWithoutAForkHasNoFamily() {
         // lDWH9: 1.Qxg7+ Kxg7 2.gxf3 attacks only one worthwhile piece at a time.
-        ForkFingerprints.Result result = ForkFingerprints.of(
+        PatternFingerprint result = ForkFingerprints.of(
                 "5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27",
                 List.of("b2g7", "g8g7", "g2f3"));
 

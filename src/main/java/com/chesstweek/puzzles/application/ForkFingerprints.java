@@ -50,11 +50,8 @@ public final class ForkFingerprints {
 
     private ForkFingerprints() {}
 
-    /** A Puzzle's family key (empty without a fork), its pieces on the board, and its solution length. */
-    public record Result(Optional<String> familyKey, int pieces, int plies) {}
-
     /** The fork family of the Puzzle that starts at {@code positionFen} with {@code solution} in UCI. */
-    public static Result of(String positionFen, List<String> solution) {
+    public static PatternFingerprint of(String positionFen, List<String> solution) {
         ChessGame start = new ChessGame(positionFen);
         int pieces = start.getOccupiedSquares().size();
         List<Move> moves = new ArrayList<>();
@@ -64,7 +61,7 @@ public final class ForkFingerprints {
         for (String uci : solution) {
             Move move = SolutionMoves.legal(game, uci).orElse(null);
             if (move == null) {
-                return new Result(Optional.empty(), pieces, solution.size());
+                return new PatternFingerprint(Optional.empty(), pieces, solution.size());
             }
             captured.add(SolutionMoves.capturedBy(game, move));
             shapes.add(SolutionMoves.shape(game, move));
@@ -98,10 +95,10 @@ public final class ForkFingerprints {
                 }
             }
             String key = key(shapes.subList(0, index), forker, captured.get(index) != null, types, mate);
-            return new Result(key.length() <= MAX_KEY_LENGTH ? Optional.of(key) : Optional.empty(),
+            return new PatternFingerprint(key.length() <= MAX_KEY_LENGTH ? Optional.of(key) : Optional.empty(),
                     pieces, moves.size());
         }
-        return new Result(Optional.empty(), pieces, moves.size());
+        return new PatternFingerprint(Optional.empty(), pieces, moves.size());
     }
 
     /** Rules 1 and 2: a later solver capture on a target, or of a more valuable piece on the fork square. */

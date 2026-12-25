@@ -55,6 +55,16 @@ class PatternFamilyTest {
     private static final String NO_FORK = "5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 w - - 0 27";
     private static final List<String> NO_FORK_SOLUTION = List.of("b2g7", "g8g7", "g2f3");
 
+    /** 02fsg: 1.Rd1 pins the bishop on d4 to the king and wins it. */
+    private static final String ROOK_WINS = "6r1/1p1k3p/8/1p4p1/3b4/1P2N1B1/2P3PP/1b2R1K1 w - - 6 23";
+    private static final List<String> ROOK_WINS_SOLUTION = List.of("e1d1", "d7e6", "d1d4");
+    /** 00zqB: 1.Qh7+, and the bishop on g6 cannot take, held by the rook on g1. */
+    private static final String ROOK_HOLDS = "3r1rk1/pp6/5pb1/5q2/2p5/P2P4/1PP4Q/2K3RR w - - 0 28";
+    private static final List<String> ROOK_HOLDS_SOLUTION = List.of("h2h7");
+    /** 00LNH: 1...Bf5 pins the queen to the king and wins it. */
+    private static final String BISHOP_WINS = "1k2r3/pp2r2p/2pqbpp1/3n4/3P1p2/1B3N1P/PPQB1PP1/1K1RR3 b - - 3 22";
+    private static final List<String> BISHOP_WINS_SOLUTION = List.of("e6f5", "c2f5", "g6f5");
+
     @TempDir
     Path directory;
 
@@ -78,9 +88,53 @@ class PatternFamilyTest {
                     new PatternFamilies.PackageEntry(FROM_1500, 11, null),
                     new PatternFamilies.PackageEntry(FROM_1900, 10, null));
 
-            assertThat(families.families("pin")).isEmpty();
+            assertThat(families.families("skewer")).isEmpty();
             assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
             assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
+        }
+    }
+
+    @Test
+    void aPinFamilyIsThePinningPieceAndWhetherThePinWinsOrHolds() {
+        try (var application = start()) {
+            fixture(application);
+            PatternFamilies.FamilyList forks = ready(families(application));
+            Inserter pins = new Inserter(application.getBean(JdbcTemplate.class), "pin");
+            for (int index = 0; index < 12; index++) {
+                pins.puzzle(ROOK_WINS, ROOK_WINS_SOLUTION, 1600, 90);
+            }
+            long held = pins.puzzle(ROOK_HOLDS, ROOK_HOLDS_SOLUTION, 1700, 90);
+            for (int index = 0; index < 10; index++) {
+                pins.puzzle(ROOK_HOLDS, ROOK_HOLDS_SOLUTION, 1750, 90);
+            }
+            // Nine Puzzles make no package, and a Puzzle without a pin has no family.
+            for (int index = 0; index < 9; index++) {
+                pins.puzzle(BISHOP_WINS, BISHOP_WINS_SOLUTION, 1600, 90);
+            }
+            pins.puzzle(NO_FORK, NO_FORK_SOLUTION, 1600, 90);
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+
+            PatternFamilies families = families(application);
+            assertThat(families.families("pin").orElseThrow().families()).containsExactly(
+                    new PatternFamilies.FamilySummary("rook-wins", 12, List.of(new PatternFamilies.BandSize(FROM_1500, 12))),
+                    new PatternFamilies.FamilySummary("rook-holds", 11, List.of(new PatternFamilies.BandSize(FROM_1700, 11))));
+            // The forks are untouched, and a family belongs to its own motif only.
+            assertThat(ready(families)).isEqualTo(forks);
+            assertThat(families.family(OWNER, "pin", "knight")).isEmpty();
+            assertThat(families.family(OWNER, "fork", "rook-wins")).isEmpty();
+
+            PatternFamilies.Next next = families.next(OWNER, "pin", "rook-holds", FROM_1700);
+            assertThat(next.attempt().puzzleId()).isEqualTo(held);
+            assertThat(next.progress()).isEqualTo(new PatternFamilies.Progress(1, 1700));
+        }
+        // The place survives a start, and a restart forgets it.
+        try (var application = start()) {
+            PatternFamilies families = families(application);
+            assertThat(families.family(OWNER, "pin", "rook-holds").orElseThrow().packages().getFirst().progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1700));
+            assertThat(families.restart(OWNER, "pin", "rook-holds", FROM_1700)).isTrue();
+            assertThat(families.family(OWNER, "pin", "rook-holds").orElseThrow().packages().getFirst().progress())
+                    .isNull();
         }
     }
 
@@ -293,7 +347,7 @@ class PatternFamilyTest {
     private static Fixture fixture(ConfigurableApplicationContext application) {
         JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
         jdbc.update("DELETE FROM training_puzzle_category_member");
-        Inserter insert = new Inserter(jdbc);
+        Inserter insert = new Inserter(jdbc, "fork");
         List<Long> order = new ArrayList<>();
         order.add(insert.puzzle(KNIGHT_12, KNIGHT_SOLUTION, 1650, 90));
         order.add(insert.puzzle(KNIGHT_13, KNIGHT_SOLUTION, 1550, 90));
@@ -321,18 +375,20 @@ class PatternFamilyTest {
         return new Fixture(List.copyOf(order));
     }
 
-    /** Inserts current, fork-tagged Puzzles with distinct external IDs. */
+    /** Inserts current Puzzles of one Theme with distinct external IDs. */
     private static final class Inserter {
 
         private final JdbcTemplate jdbc;
+        private final String theme;
         private int next = 1;
 
-        Inserter(JdbcTemplate jdbc) {
+        Inserter(JdbcTemplate jdbc, String theme) {
             this.jdbc = jdbc;
+            this.theme = theme;
         }
 
         long puzzle(String fen, List<String> solution, int rating, int popularity) {
-            String externalId = "family" + next++;
+            String externalId = theme + "family" + next++;
             jdbc.update("""
                     INSERT INTO training_puzzle (
                         provider, external_id, source_fen, source_moves_uci, setup_move_uci,
@@ -345,21 +401,21 @@ class PatternFamilyTest {
                     INSERT INTO training_puzzle_current (
                         puzzle_id, rating, rating_deviation, popularity, play_count,
                         source_themes, source_opening_tags
-                    ) VALUES (?, ?, 80, ?, 500, 'fork', '')
-                    """, id, rating, popularity);
+                    ) VALUES (?, ?, 80, ?, 500, ?, '')
+                    """, id, rating, popularity, theme);
             // Like every library Puzzle, it was observed in a snapshot: the built-in one.
             jdbc.update("""
                     INSERT INTO training_puzzle_observation (
                         puzzle_id, snapshot_id, rating, rating_deviation, popularity, play_count,
                         source_themes, source_opening_tags
-                    ) SELECT ?, id, ?, 80, ?, 500, 'fork', '' FROM training_puzzle_snapshot
+                    ) SELECT ?, id, ?, 80, ?, 500, ?, '' FROM training_puzzle_snapshot
                     ORDER BY id LIMIT 1
-                    """, id, rating, popularity);
+                    """, id, rating, popularity, theme);
             jdbc.update("""
                     INSERT INTO training_puzzle_category_member (category_id, puzzle_id)
                     SELECT id, ? FROM training_puzzle_category
-                    WHERE kind = 'theme' AND classification_key = 'fork'
-                    """, id);
+                    WHERE kind = 'theme' AND classification_key = ?
+                    """, id, theme);
             return id;
         }
     }

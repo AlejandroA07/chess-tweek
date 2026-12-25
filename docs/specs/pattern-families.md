@@ -31,6 +31,8 @@ The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A
 9. **Place in a package (2026-12-14):** as in the former pattern ladders, the place moves when a Puzzle is started, so an unfinished Puzzle is skipped until the package is restarted (owner confirmed).
 10. **Name (2026-12-25, #234):** the page is called **Tactic patterns**, because Pin, Skewer, and Discovered attack are planned (decision 4) and a fork-only name would soon be too narrow. Inside it, the families keep their names (Knight forks, Queen forks, …). Its address is `#/training/tactic-patterns`; the old `#/training/fork-families` addresses, with or without a family and band, open the same pages. Code names (`ForkFamilies`, `PatternFamily…`) stay, because they name the fork data.
 
+11. **A Pin family is the pinning piece and what the pin does (2026-12-25):** six families: Rook, Queen, and Bishop pins, each split into those that **win** the pinned piece and those that **hold** it, so it cannot take. The owner took this over the pinning piece alone (three families, as for forks) and the pinned piece (five), because winning a pinned piece and using a piece that cannot move are different ideas to spot. In some hold puzzles the pin is only a detail of the attack; the owner knew this when choosing. The keys are `rook-wins`, `rook-holds`, and so on.
+
 ## Shared rules
 
 These follow the Stage 9 decisions, first made for the pattern ladders:
@@ -51,7 +53,7 @@ From the owner's library, 2026-11-01 snapshot: 456,127 quality-gated Fork puzzle
 - Example: "queen takes with check, king takes, then knight forks king and queen" has 892, 489, 347, and 86 puzzles in the four bands.
 - Inside one package the noise varies as the owner described: one family runs from a 7-piece endgame to a 24-piece middlegame, with the same five-move solution.
 
-## Pin: findings (2026-12-25), families not chosen yet
+## Pin: findings (2026-12-25)
 
 Lichess tags a Puzzle "pin" when a piece pinned to its king cannot take something it attacks, or cannot get away. The fingerprint (`PinFingerprints`) follows that: the moves up to the pin, the pinning piece, the pinned piece, and whether the pin **wins** the piece or only **holds** it. Pins to a piece other than the king are not tagged by Lichess and are not covered.
 
@@ -63,7 +65,7 @@ Measured on the public Lichess file of 2026-12-25 with the usual quality gates: 
 | Queen | 4,841 | 33,206 | 38,047 |
 | Bishop | 20,112 | 12,559 | 32,671 |
 
-By pinned piece: pawn 38,972, queen 32,583, rook 18,048, bishop 16,811, knight 12,010. The owner chooses the families before pins are shown.
+By pinned piece: pawn 38,972, queen 32,583, rook 18,048, bishop 16,811, knight 12,010. Decision 11 follows from this table.
 
 ## Parts
 

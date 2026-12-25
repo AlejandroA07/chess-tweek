@@ -47,7 +47,7 @@ public final class PinFingerprints {
     private PinFingerprints() {}
 
     /** The pin family of the Puzzle that starts at {@code positionFen} with {@code solution} in UCI. */
-    public static ForkFingerprints.Result of(String positionFen, List<String> solution) {
+    public static PatternFingerprint of(String positionFen, List<String> solution) {
         ChessGame game = new ChessGame(positionFen);
         int pieces = game.getOccupiedSquares().size();
         Side solver = game.getSideToMove();
@@ -56,7 +56,7 @@ public final class PinFingerprints {
         for (int index = 0; index < solution.size(); index++) {
             Move move = SolutionMoves.legal(game, solution.get(index)).orElse(null);
             if (move == null) {
-                return new ForkFingerprints.Result(Optional.empty(), pieces, solution.size());
+                return new PatternFingerprint(Optional.empty(), pieces, solution.size());
             }
             if (key.isEmpty()) {
                 shapes.add(SolutionMoves.shape(game, move));
@@ -66,7 +66,7 @@ public final class PinFingerprints {
                 key = usedPin(game, solver).map(pin -> String.join(".", shapes) + '_' + pin.key());
             }
         }
-        return new ForkFingerprints.Result(
+        return new PatternFingerprint(
                 key.filter(value -> value.length() <= PatternFamilies.MAX_FAMILY_KEY_LENGTH), pieces, solution.size());
     }
 

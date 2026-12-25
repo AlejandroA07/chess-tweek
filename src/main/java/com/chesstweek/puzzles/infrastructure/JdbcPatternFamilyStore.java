@@ -29,22 +29,37 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
 
     private static final int BAND_WIDTH = PuzzleLibraryFilter.BAND_WIDTH;
 
-    /**
-     * A family is the forking piece (owner decision, 2026-12-14): the piece letter after the moves
-     * before the fork in a fingerprint, as a word. The fingerprint keeps the full pattern, so a finer
-     * family can later be derived here without fingerprinting again. In the fingerprint table
-     * {@code family_key} is that full pattern; in the member, package, and progress tables (named in
-     * migration V43, before families were by piece) it is the family, one of {@link #FAMILIES}.
-     */
-    private static final String FAMILY = """
+    /** The piece letter after the moves before the pattern in a fingerprint, as a word. */
+    private static final String PIECE = """
             CASE substr(f.family_key, instr(f.family_key, '_') + 1, 1)
                 WHEN 'p' THEN 'pawn' WHEN 'n' THEN 'knight' WHEN 'b' THEN 'bishop'
                 WHEN 'r' THEN 'rook' WHEN 'q' THEN 'queen' WHEN 'k' THEN 'king'
             END""";
 
-    /** Every Fork family, in the order of {@link #FAMILY}. */
-    static final List<String> FAMILIES = List.of("pawn", "knight", "bishop", "rook", "queen", "king");
-    private static final String FAMILY_PLACEHOLDERS = String.join(", ", Collections.nCopies(FAMILIES.size(), "?"));
+    /**
+     * How a motif's fingerprints are grouped: the family as an SQL expression, and every family it
+     * can give. The fingerprint keeps the full pattern, so a finer family can later be derived here
+     * without fingerprinting again. In the fingerprint table {@code family_key} is that full pattern;
+     * in the member, package, and progress tables (named in migration V43, before families were by
+     * piece) it is the family.
+     */
+    private record Grouping(String family, List<String> families) {
+
+        String placeholders() {
+            return String.join(", ", Collections.nCopies(families.size(), "?"));
+        }
+    }
+
+    /**
+     * A Fork family is the forking piece (owner decision, 2026-12-14). A Pin family is the pinning
+     * piece and what the pin does, the fingerprint's last letter: it wins the pinned piece ({@code w})
+     * or holds it so it cannot take ({@code h}; decision 11, 2026-12-25).
+     */
+    private static final Map<String, Grouping> GROUPINGS = Map.of(
+            "fork", new Grouping(PIECE, List.of("pawn", "knight", "bishop", "rook", "queen", "king")),
+            "pin", new Grouping(
+                    "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'w' THEN '-wins' ELSE '-holds' END)",
+                    List.of("bishop-wins", "bishop-holds", "rook-wins", "rook-holds", "queen-wins", "queen-holds")));
 
     private final JdbcTemplate jdbc;
 
@@ -128,7 +143,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                       AND l.rating >= ? AND l.rating < ?
                       AND f.family_key IS NOT NULL)
                 WHERE size >= ?
-                """.formatted(FAMILY), motif, low, BAND_WIDTH, BAND_WIDTH, low, low, BAND_WIDTH, motif, rulesVersion,
+                """.formatted(GROUPINGS.get(motif).family()), motif, low, BAND_WIDTH, BAND_WIDTH, low, low, BAND_WIDTH, motif, rulesVersion,
                 motif, low, high, PatternFamilies.MIN_PACKAGE_SIZE);
         jdbc.update("""
                 INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
@@ -141,7 +156,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
         jdbc.update("""
                 DELETE FROM training_puzzle_family_progress
                 WHERE motif = ? AND family_key NOT IN (%s)
-                """.formatted(FAMILY_PLACEHOLDERS), withFamilies(motif));
+                """.formatted(GROUPINGS.get(motif).placeholders()), withFamilies(motif));
     }
 
     @Override
@@ -154,7 +169,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                         AND EXISTS (
                             SELECT 1 FROM training_puzzle_family_fingerprint
                             WHERE motif = ? AND family_key IS NOT NULL))
-                """.formatted(FAMILY_PLACEHOLDERS), Boolean.class, withFamilies(motif, motif, motif));
+                """.formatted(GROUPINGS.get(motif).placeholders()), Boolean.class, withFamilies(motif, motif, motif));
         return Boolean.TRUE.equals(stale);
     }
 
@@ -171,11 +186,11 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
         return bands;
     }
 
-    /** The first argument, then every family, then the rest, for a query with one family list. */
-    private static Object[] withFamilies(String first, Object... rest) {
+    /** The motif, then each of its families, then the rest, for a query with one family list. */
+    private static Object[] withFamilies(String motif, Object... rest) {
         List<Object> arguments = new java.util.ArrayList<>();
-        arguments.add(first);
-        arguments.addAll(FAMILIES);
+        arguments.add(motif);
+        arguments.addAll(GROUPINGS.get(motif).families());
         arguments.addAll(List.of(rest));
         return arguments.toArray();
     }

@@ -283,7 +283,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
             jdbc.batchUpdate("DELETE FROM training_puzzle_current WHERE puzzle_id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
             jdbc.batchUpdate(
-                    "DELETE FROM training_puzzle_family_fingerprint WHERE motif = 'fork' AND puzzle_id = ?",
+                    "DELETE FROM training_puzzle_family_fingerprint WHERE motif IN ('fork', 'pin') AND puzzle_id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
             jdbc.batchUpdate("DELETE FROM training_puzzle WHERE id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));

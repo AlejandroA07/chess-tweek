@@ -38,7 +38,7 @@ export function ReviewWorkspace({
   analysisLocked,
   onAnalyze,
   onTest,
-  onNoteSaved,
+  onNoteSaving,
   onDeleted,
 }: {
   review: Review
@@ -61,7 +61,7 @@ export function ReviewWorkspace({
   analysisLocked: boolean
   onAnalyze: (perspective: AnalysisPerspective) => void
   onTest: () => void
-  onNoteSaved: (note: MoveNote) => void
+  onNoteSaving: (note: MoveNote) => void
   onDeleted: () => void
 }) {
   const [lineView, setLineView] = useState<LineView | null>(null)
@@ -271,7 +271,7 @@ export function ReviewWorkspace({
                     note={notes.find((note) => note.ply === focused.ply) ?? emptyNote(focused.ply)}
                     move={moveLabel(focused.ply, focused.san)}
                     best={moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}
-                    onSaved={onNoteSaved}
+                    onSaving={onNoteSaving}
                     onSessionFailure={onSessionFailure}
                   />
                 )}

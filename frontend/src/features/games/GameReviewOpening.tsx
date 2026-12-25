@@ -35,8 +35,9 @@ const SEVERITY_TEXT: Record<Exclude<Severity, 'none'>, string> = {
 
 /**
  * The opening context of a reviewed game: the name from the bundled opening table at the shown
- * position and the comparison with the owner's repertoires, which need no network, and, only when the
- * owner asks, the first move by either side that left theory in the Lichess explorer, with Stockfish's stored verdicts and marks on the board.
+ * position and the comparison with the owner's repertoires, which need no network, and, only when
+ * the owner asks, the first move by either side that left theory in the Lichess explorer, with
+ * Stockfish's stored verdicts and marks on the board.
  */
 export function GameReviewOpening({
   review,

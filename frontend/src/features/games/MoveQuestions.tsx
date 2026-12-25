@@ -16,7 +16,7 @@ export function MoveQuestions({
   note,
   move,
   best,
-  onSaved,
+  onSaving,
   onSessionFailure,
 }: {
   game: GameRef
@@ -25,7 +25,8 @@ export function MoveQuestions({
   /** The played move and the engine's, for example "12. Nf3". */
   move: string
   best: string
-  onSaved: (note: MoveNote) => void
+  /** Called as a save starts, so coming back to the move never shows, or saves over, an older answer. */
+  onSaving: (note: MoveNote) => void
   onSessionFailure: (failure: 'not_connected') => void
 }) {
   const [draft, setDraft] = useState(note)
@@ -41,11 +42,11 @@ export function MoveQuestions({
     if (JSON.stringify(next) === JSON.stringify(sent.current)) return
     sent.current = next
     setStatus('saving')
+    onSaving(next)
     queue.current = queue.current.then(async () => {
       try {
         await saveMoveNote(game, next)
         setStatus('saved')
-        onSaved(next)
       } catch (error) {
         if (error instanceof ReviewRequestError && error.failure === 'not_connected') onSessionFailure('not_connected')
         sent.current = null

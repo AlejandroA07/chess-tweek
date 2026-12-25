@@ -175,12 +175,14 @@ describe('Game review', () => {
   let leftTheory: Response[]
   let extras: Record<string, unknown>
   let noteStatus: number
+  let holdNotes: Promise<void> | null
   let deleteStatus: number
 
   beforeEach(() => {
     leftTheory = []
     extras = { '/notes': { notes: [] }, '/repertoire-check': { departure: null }, '/puzzles': { puzzles: [] } }
     noteStatus = 204
+    holdNotes = null
     deleteStatus = 204
     window.history.replaceState(null, '', `/#/games/lichess/${GAME_ID}`)
     requests = []
@@ -222,7 +224,10 @@ describe('Game review', () => {
       if (url.startsWith('/api/games?')) {
         return json(200, { total: 1, offset: 0, limit: 50, games: [card({ my: true, opponent: false })] })
       }
-      if (url.startsWith(`/api/games/lichess/${GAME_ID}/notes/`)) return json(noteStatus, {})
+      if (url.startsWith(`/api/games/lichess/${GAME_ID}/notes/`)) {
+        const answer = () => json(noteStatus, {})
+        return holdNotes === null ? answer() : holdNotes.then(answer)
+      }
       if (url === `/api/games/lichess/${GAME_ID}` && init?.method === 'DELETE') {
         return json(deleteStatus, deleteStatus === 409 ? { error: 'analysis_busy' } : {})
       }
@@ -862,6 +867,19 @@ describe('Game review', () => {
     fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
     await waitFor(() => expect(requestBody(requests.filter((request) => request.init?.method === 'PUT').at(-1)?.init))
       .toContain('Developing a piece'))
+  })
+
+  it('shows an answer still being saved when the owner comes back to its move', async () => {
+    let release = () => {}
+    holdNotes = new Promise((resolve) => { release = resolve })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '3… Nf6, Blunder' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Is there a takeaway?' }), { target: { value: 'Guard f7.' } })
+    fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
+    await waitFor(() => expect(requests.some((request) => request.init?.method === 'PUT')).toBe(true))
+    fireEvent.click(screen.getByRole('button', { name: '3… Nf6, Blunder' }))
+    expect(await screen.findByRole('textbox', { name: 'Is there a takeaway?' })).toHaveValue('Guard f7.')
+    release()
   })
 
   it('opens Test mode once the game has puzzles, and leaves it again', async () => {

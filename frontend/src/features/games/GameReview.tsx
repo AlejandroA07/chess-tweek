@@ -211,7 +211,7 @@ export function GameReview({
         analysis.start(review.game, perspective)
       }}
       onTest={() => setTesting(true)}
-      onNoteSaved={(note) => void storeResult<MoveNote[]>(queryClient, notesKey, (current) =>
+      onNoteSaving={(note) => void storeResult<MoveNote[]>(queryClient, notesKey, (current) =>
         [...(current ?? []).filter((item) => item.ply !== note.ply), note].sort((a, b) => a.ply - b.ply))}
       onDeleted={() => void navigate(back.to, { state: back.state, replace: true })}
     />

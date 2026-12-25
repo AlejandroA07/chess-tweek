@@ -1,0 +1,121 @@
+import type {
+  FamiliesResponse,
+  FamilyResponse,
+  PatternFamilyNextResponse,
+  PatternFamilyPackageResponse,
+  PatternFamilyProgressResponse,
+} from '../../shared/api/apiTypes'
+import { isOneOf } from '../../shared/api/jsonChecks'
+import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
+
+/**
+ * The Tactic patterns client (docs/specs/pattern-families.md): the families of each motif (forks by
+ * the forking piece, pins by the pinning piece and what the pin does), each with a package per rating band. Requests go through the Puzzle client, so a lost
+ * session and a finished package (`ladder_complete`) are reported the same way.
+ */
+
+const FORK_FAMILY_KEYS = ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'] as const
+const PIN_FAMILY_KEYS = [
+  'rook-wins', 'rook-holds', 'queen-wins', 'queen-holds', 'bishop-wins', 'bishop-holds',
+] as const
+/** A key names one family across every motif, so an address needs no motif. */
+export type TacticFamilyKey = (typeof FORK_FAMILY_KEYS)[number] | (typeof PIN_FAMILY_KEYS)[number]
+
+/** The motifs with families, in the order the page shows them. */
+const MOTIFS = ['fork', 'pin'] as const
+export type TacticMotif = (typeof MOTIFS)[number]
+
+/** A band as "low-high". The bands follow the library's rating range, so the server decides which exist. */
+export type TacticBandKey = string
+
+/** Where the account stopped in a package: the last puzzle's position in it, and its rating. */
+export type TacticPlace = PatternFamilyProgressResponse
+
+/** `low` is inclusive and `high` exclusive; `place` is null until the package is started. */
+export type TacticPackage = { key: TacticBandKey; low: number; high: number; puzzles: number; place: TacticPlace | null }
+
+export type TacticFamily = { key: TacticFamilyKey; puzzles: number; packages: TacticPackage[] }
+
+/** One motif's families, largest first. */
+export type TacticMotifFamilies = { motif: TacticMotif; families: TacticFamily[] }
+
+export type TacticStep = { attempt: PuzzleAttempt; place: TacticPlace }
+
+const BASE = '/api/training/puzzles/families'
+
+export function isTacticFamilyKey(value: unknown): value is TacticFamilyKey {
+  return isOneOf(value, FORK_FAMILY_KEYS) || isOneOf(value, PIN_FAMILY_KEYS)
+}
+
+export function motifOf(family: TacticFamilyKey): TacticMotif {
+  return isOneOf(family, FORK_FAMILY_KEYS) ? 'fork' : 'pin'
+}
+
+export function isTacticBandKey(value: unknown): value is TacticBandKey {
+  if (typeof value !== 'string' || !/^[1-9][0-9]{2,3}-[1-9][0-9]{2,3}$/.test(value)) return false
+  const { low, high } = tacticBandRange(value)
+  return low % 100 === 0 && high % 100 === 0 && low < high && high - low <= 200
+}
+
+/** A band's ratings: `low` inclusive and `high` exclusive, read from its key. */
+export function tacticBandRange(key: TacticBandKey): { low: number; high: number } {
+  const [low, high] = key.split('-').map(Number)
+  return { low, high }
+}
+
+/** Every motif that has families, each with its families as the server orders them. */
+export async function loadTacticPatterns(signal?: AbortSignal): Promise<TacticMotifFamilies[]> {
+  const motifs = await Promise.all(MOTIFS.map(async (motif) => ({ motif, families: await loadMotif(motif, signal) })))
+  return motifs.filter(({ families }) => families.length > 0)
+}
+
+async function loadMotif(motif: TacticMotif, signal?: AbortSignal): Promise<TacticFamily[]> {
+  const value = await read<FamiliesResponse>(`${BASE}/${motif}`, signal)
+  return value.families.map((family) => ({
+    key: checkedFamily(family.key),
+    puzzles: family.puzzles,
+    packages: family.packages.map(tacticPackage),
+  }))
+}
+
+/** One family with the account's place in each of its packages. */
+export async function loadTacticFamily(family: TacticFamilyKey, signal?: AbortSignal): Promise<TacticFamily> {
+  const value = await read<FamilyResponse>(familyPath(family), signal)
+  const packages = value.packages.map(tacticPackage)
+  return { key: family, puzzles: packages.reduce((sum, entry) => sum + entry.puzzles, 0), packages }
+}
+
+export async function nextTacticPuzzle(family: TacticFamilyKey, band: TacticBandKey): Promise<TacticStep> {
+  const response = await send(`${familyPath(family)}/${checkedBand(band)}/attempts`)
+  const value = await response.json() as PatternFamilyNextResponse
+  return { attempt: value.attempt, place: value.progress }
+}
+
+export async function restartTacticPackage(family: TacticFamilyKey, band: TacticBandKey): Promise<void> {
+  await send(`${familyPath(family)}/${checkedBand(band)}/restart`)
+}
+
+function familyPath(family: TacticFamilyKey) {
+  const key = checkedFamily(family)
+  return `${BASE}/${motifOf(key)}/${key}`
+}
+
+/** A family key the page knows; the server's keys are text. */
+function checkedFamily(family: string): TacticFamilyKey {
+  if (!isTacticFamilyKey(family)) throw unavailable()
+  return family
+}
+
+function checkedBand(band: TacticBandKey) {
+  if (!isTacticBandKey(band)) throw unavailable()
+  return band
+}
+
+/** The server's package, with the account's place under the name the page uses. */
+function tacticPackage(value: PatternFamilyPackageResponse): TacticPackage {
+  return { key: value.key, low: value.low, high: value.high, puzzles: value.puzzles, place: value.progress }
+}
+
+function unavailable() {
+  return new PuzzleRequestError('unavailable')
+}

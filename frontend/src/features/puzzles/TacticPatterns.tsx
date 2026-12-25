@@ -3,40 +3,55 @@ import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DashboardCards } from '../../shared/ui/DashboardCards'
-import styles from './ForkFamilies.module.css'
+import styles from './TacticPatterns.module.css'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import puzzleStyles from './PuzzleTraining.module.css'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
-  forkBandRange,
-  loadForkFamilies,
-  loadForkFamily,
-  nextForkPuzzle,
-  restartForkPackage,
-  type ForkBandKey,
-  type ForkFamily,
-  type ForkFamilyKey,
-  type ForkPackage,
-} from './forkFamiliesApi'
+  tacticBandRange,
+  motifOf,
+  loadTacticPatterns,
+  loadTacticFamily,
+  nextTacticPuzzle,
+  restartTacticPackage,
+  type TacticBandKey,
+  type TacticFamily,
+  type TacticFamilyKey,
+  type TacticMotif,
+  type TacticMotifFamilies,
+  type TacticPackage,
+} from './tacticPatternsApi'
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
 
-/** Tactic patterns (Stage 9B, docs/specs/pattern-families.md): for forks, one family per forking piece. */
+/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does. */
 
-/** Each family's name, and its piece in a sentence ("Every fork by a knight…"). */
-const FAMILIES: Record<ForkFamilyKey, { name: string; piece: string }> = {
-  knight: { name: 'Knight forks', piece: 'a knight' },
-  queen: { name: 'Queen forks', piece: 'a queen' },
-  rook: { name: 'Rook forks', piece: 'a rook' },
-  bishop: { name: 'Bishop forks', piece: 'a bishop' },
-  pawn: { name: 'Pawn forks', piece: 'a pawn' },
-  king: { name: 'King forks', piece: 'the king' },
+/** Each motif's heading on the page, and one of its puzzles in the player's "Next fork". */
+const MOTIFS: Record<TacticMotif, { title: string; one: string }> = {
+  fork: { title: 'Forks', one: 'fork' },
+  pin: { title: 'Pins', one: 'pin' },
+}
+
+/** Each family's name, and the start of the sentence on its page. */
+const FAMILIES: Record<TacticFamilyKey, { name: string; about: string }> = {
+  knight: { name: 'Knight forks', about: 'Every fork by a knight, whatever it hits and whatever comes before it.' },
+  queen: { name: 'Queen forks', about: 'Every fork by a queen, whatever it hits and whatever comes before it.' },
+  rook: { name: 'Rook forks', about: 'Every fork by a rook, whatever it hits and whatever comes before it.' },
+  bishop: { name: 'Bishop forks', about: 'Every fork by a bishop, whatever it hits and whatever comes before it.' },
+  pawn: { name: 'Pawn forks', about: 'Every fork by a pawn, whatever it hits and whatever comes before it.' },
+  king: { name: 'King forks', about: 'Every fork by the king, whatever it hits and whatever comes before it.' },
+  'rook-wins': { name: 'Rook pins that win the piece', about: 'Every pin by a rook that wins the pinned piece, which cannot get away.' },
+  'rook-holds': { name: 'Rook pins that hold the piece', about: 'Every pin by a rook that holds the pinned piece, so it cannot take.' },
+  'queen-wins': { name: 'Queen pins that win the piece', about: 'Every pin by a queen that wins the pinned piece, which cannot get away.' },
+  'queen-holds': { name: 'Queen pins that hold the piece', about: 'Every pin by a queen that holds the pinned piece, so it cannot take.' },
+  'bishop-wins': { name: 'Bishop pins that win the piece', about: 'Every pin by a bishop that wins the pinned piece, which cannot get away.' },
+  'bishop-holds': { name: 'Bishop pins that hold the piece', about: 'Every pin by a bishop that holds the pinned piece, so it cannot take.' },
 }
 
 /** The page of one family, or of one of its packages. */
-export function forkFamilyHref(family: ForkFamilyKey, band: ForkBandKey | null = null) {
+export function tacticFamilyHref(family: TacticFamilyKey, band: TacticBandKey | null = null) {
   return band === null ? `${TACTIC_PATTERNS}/${family}` : `${TACTIC_PATTERNS}/${family}/${band}`
 }
 
@@ -47,11 +62,11 @@ function bandText(entry: { low: number; high: number }) {
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed' }
 
-/** Every Fork families read starts with this key, so a reload refreshes them all. */
-const FORK_FAMILIES_QUERY = ['fork-families'] as const
+/** Every Tactic patterns read starts with this key, so a reload refreshes them all. */
+const TACTIC_PATTERNS_QUERY = ['tactic-patterns'] as const
 
 /**
- * Loads with `request` under `queryKey`; `reload` asks again for every Fork families read and keeps
+ * Loads with `request` under `queryKey`; `reload` asks again for every Tactic patterns read and keeps
  * what is shown meanwhile. A failure shows as failed, after a lost session is handed to the shell.
  */
 function useLoad<T>(
@@ -64,14 +79,14 @@ function useLoad<T>(
   useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
   const view = queryView(query, false)
   const state: Load<T> = view.kind === 'error' ? { kind: 'failed' } : view
-  const reload = () => void queryClient.invalidateQueries({ queryKey: FORK_FAMILIES_QUERY })
+  const reload = () => void queryClient.invalidateQueries({ queryKey: TACTIC_PATTERNS_QUERY })
   return { state, reload }
 }
 
-function useFamily(family: ForkFamilyKey, onSessionFailure: (failure: SessionFailure) => void) {
-  return useLoad<ForkFamily>(
-    [...FORK_FAMILIES_QUERY, family],
-    (signal) => loadForkFamily(family, signal),
+function useFamily(family: TacticFamilyKey, onSessionFailure: (failure: SessionFailure) => void) {
+  return useLoad<TacticFamily>(
+    [...TACTIC_PATTERNS_QUERY, family],
+    (signal) => loadTacticFamily(family, signal),
     onSessionFailure,
   )
 }
@@ -94,9 +109,9 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
   </div>
 }
 
-/** The Tactic patterns page: one card per forking piece, largest first. */
-export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const { state, reload } = useLoad<ForkFamily[]>([...FORK_FAMILIES_QUERY, 'list'], loadForkFamilies, onSessionFailure)
+/** The Tactic patterns page: a section per motif, with one card per family, largest first. */
+export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
+  const { state, reload } = useLoad<TacticMotifFamilies[]>([...TACTIC_PATTERNS_QUERY, 'list'], loadTacticPatterns, onSessionFailure)
   const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }
   return <div className={styles.page}>
     <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
@@ -105,21 +120,22 @@ export function ForkFamiliesHome({ onSessionFailure }: { onSessionFailure: (fail
     {state.kind === 'ready' && state.data.length === 0 && <p className={puzzleStyles.muted}>
       No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.
     </p>}
-    {state.kind === 'ready' && state.data.length > 0 && <DashboardCards
-      label="Tactic patterns"
-      cards={state.data.map((family) => ({
+    {state.kind === 'ready' && state.data.map(({ motif, families }) => <section key={motif} className={styles.motif}
+      aria-labelledby={`tactic-${motif}`}>
+      <h2 id={`tactic-${motif}`}>{MOTIFS[motif].title}</h2>
+      <DashboardCards label={MOTIFS[motif].title} cards={families.map((family) => ({
         title: FAMILIES[family.key].name,
         detail: family.packages.map((entry) => `${bandText(entry)} ${formatCount(entry.puzzles)}`).join(' · '),
-        href: forkFamilyHref(family.key),
+        href: tacticFamilyHref(family.key),
         status: { kind: 'ready', text: `${formatCount(family.puzzles)} puzzles` },
-      }))}
-    />}
+      }))} />
+    </section>)}
   </div>
 }
 
 /** One family: a package card per shown band. */
-export function ForkFamilyPage({ family, onSessionFailure }: {
-  family: ForkFamilyKey
+export function TacticFamilyPage({ family, onSessionFailure }: {
+  family: TacticFamilyKey
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const { state, reload } = useFamily(family, onSessionFailure)
@@ -128,11 +144,10 @@ export function ForkFamilyPage({ family, onSessionFailure }: {
   if (state.kind === 'failed') return <LoadFailure what="The family" onRetry={reload} back={back} />
   return <div className={styles.page}>
     <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
-    <section className={styles.family} aria-labelledby="fork-family-title">
-      <h2 id="fork-family-title">{FAMILIES[family].name}</h2>
+    <section className={styles.family} aria-labelledby="tactic-family-title">
+      <h2 id="tactic-family-title">{FAMILIES[family].name}</h2>
       <p className={puzzleStyles.muted}>
-        Every fork by {FAMILIES[family].piece}, whatever it hits and whatever comes before it. Each package starts with the
-        fewest pieces on the board.
+        {FAMILIES[family].about} Each package starts with the fewest pieces on the board.
       </p>
     </section>
     <div className={styles.packages}>
@@ -143,14 +158,14 @@ export function ForkFamilyPage({ family, onSessionFailure }: {
 }
 
 function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
-  family: ForkFamilyKey
-  entry: ForkPackage
+  family: TacticFamilyKey
+  entry: TacticPackage
   onRestarted: () => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const band = bandText(entry)
   const name = `${band} ${FAMILIES[family].name.toLowerCase()}`
-  const id = `fork-package-${entry.key}`
+  const id = `tactic-package-${entry.key}`
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -180,7 +195,7 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
     setBusy(true)
     setError(null)
     try {
-      await restartForkPackage(family, entry.key)
+      await restartTacticPackage(family, entry.key)
       restarted.current = true
       setConfirming(false)
       // The confirmation is gone; focus waits on the package's heading until Start comes back.
@@ -219,7 +234,7 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
       </div>
     ) : (
       <div className={puzzleStyles.actions}>
-        <Link ref={playRef} className={puzzleStyles.primaryLink} to={routePath(forkFamilyHref(family, entry.key))}
+        <Link ref={playRef} className={puzzleStyles.primaryLink} to={routePath(tacticFamilyHref(family, entry.key))}
           aria-label={`${started ? 'Continue' : 'Start'} the ${name}`}>
           {started ? 'Continue' : 'Start'}
         </Link>
@@ -232,31 +247,31 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
 }
 
 /** Plays one package with the shared Puzzle player, its place beside the board. */
-export function ForkFamilyPlayer({ family, band, onSessionFailure }: {
-  family: ForkFamilyKey
-  band: ForkBandKey
+export function TacticFamilyPlayer({ family, band, onSessionFailure }: {
+  family: TacticFamilyKey
+  band: TacticBandKey
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const { state, reload } = useFamily(family, onSessionFailure)
   const name = FAMILIES[family].name
-  const back = { href: forkFamilyHref(family), label: `Back to ${name}` }
+  const back = { href: tacticFamilyHref(family), label: `Back to ${name}` }
   if (state.kind === 'loading') return <Loading text="Loading the puzzles…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The puzzles" onRetry={reload} back={back} />
   const entry = state.data.packages.find((candidate) => candidate.key === band)
-  const range = bandText(forkBandRange(band))
+  const range = bandText(tacticBandRange(band))
   const ended = `No puzzle is left after your place in this package. Restart it from ${name} to play it again.`
   const player: PlayerSource<PuzzleCompletion> = {
-    key: `fork-families/${family}/${band}`,
+    key: `tactic-patterns/${family}/${band}`,
     back,
     eyebrow: `Tactic patterns · ${range}`,
     title: name,
     description: 'Fewest pieces on the board first, then the shorter solution, then the lower rating. Every attempt counts in your Training Lists.',
     practice: false,
-    nextLabel: 'Next fork',
+    nextLabel: `Next ${MOTIFS[motifOf(family)].one}`,
     start: {
       kind: 'single',
       next: async (): Promise<PlayerAttempt> => {
-        const step = await nextForkPuzzle(family, band)
+        const step = await nextTacticPuzzle(family, band)
         const attempt = step.attempt
         return {
           attemptId: attempt.attemptId,

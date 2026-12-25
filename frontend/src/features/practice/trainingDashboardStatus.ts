@@ -7,7 +7,7 @@ import { loadOwnListCounts } from '../puzzles/ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
 import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
-import { loadForkFamilies, type ForkFamily } from '../puzzles/forkFamiliesApi'
+import { loadTacticPatterns, type TacticMotifFamilies } from '../puzzles/tacticPatternsApi'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { openingsText } from '../puzzles/dashboardText'
@@ -67,7 +67,7 @@ export function useDashboardStatus({
     settle(loadBotGames(controller.signal), setPlay, (home) => highestBeatenText(home.ratings))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
-    settle(loadForkFamilies(controller.signal), setFamilies, familiesText)
+    settle(loadTacticPatterns(controller.signal), setFamilies, familiesText)
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
@@ -83,9 +83,11 @@ function hardToSolveText(counts: ListCount[]) {
 }
 
 /** The Tactic patterns status: how many families there are to play. */
-export function familiesText(families: ForkFamily[]) {
-  if (families.length === 0) return 'No tactic patterns yet'
-  return families.length === 1 ? '1 family by forking piece' : `${families.length} families by forking piece`
+export function familiesText(motifs: TacticMotifFamilies[]) {
+  if (motifs.length === 0) return 'No tactic patterns yet'
+  const count = motifs.reduce((sum, { families }) => sum + families.length, 0)
+  const kinds = motifs.map(({ motif }) => `${motif}s`).join(' and ')
+  return `${count} ${count === 1 ? 'family' : 'families'} of ${kinds}`
 }
 
 export function savedGamesText(count: number) {

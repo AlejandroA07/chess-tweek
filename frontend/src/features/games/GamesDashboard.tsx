@@ -9,8 +9,8 @@ import { reloadPage } from '../../shared/ui/reloadPage'
 
 
 /**
- * The Games Dashboard: one card per games list, each with its number of games. The counts need
- * the Lichess connection, so nothing is requested without it.
+ * The Games Dashboard: one card per games list, each with its number of games. Nothing
+ * is requested until the local account is open.
  */
 export function GamesDashboard({
   connectionState,

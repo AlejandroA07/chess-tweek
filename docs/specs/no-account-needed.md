@@ -17,7 +17,7 @@ Owner decisions of 2026-12-25 for issue #244: Chess Tweek works fully with only 
 
 ## Features without a linked account
 
-Checked on 2026-12-25 in the running app with an empty database.
+Every page was opened on 2026-12-25 in the running app with an empty database, and moves were played in Practice positions and a studied variation. The Puzzle download, adding a study and getting Chess.com games were not run then; their rows come from the code.
 
 | Area | Feature | Without Lichess and Chess.com |
 |---|---|---|

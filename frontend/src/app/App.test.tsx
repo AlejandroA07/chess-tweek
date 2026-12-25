@@ -1482,6 +1482,30 @@ describe('App', () => {
     )
   })
 
+  it('keeps the pages open after logging out of Lichess, with the local account', async () => {
+    let connected = true
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
+      const url = requestUrl(input)
+      const answer = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as Response
+      if (url === '/api/lichess/session') return answer(connected ? connectedSession() : { connected: false, account: null })
+      if (url === '/api/lichess/logout') {
+        connected = false
+        return answer({})
+      }
+      if (url === '/api/profile') {
+        return answer({ profile: { displayName: 'Player', createdAt: '2026-12-16T09:00:00Z', lichessAccount: 'owner-id' } })
+      }
+      return { ok: false, status: 500, json: () => Promise.resolve({ error: 'internal' }) } as Response
+    }))
+    render(<App />)
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+
+    expect(await screen.findByRole('heading', { name: 'Connect your Lichess account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your account' })).toBeInTheDocument()
+    expect(screen.queryByText('Your data could not be opened')).not.toBeInTheDocument()
+  })
+
   it('shows an actionable upstream failure and can retry the session check', async () => {
     let sessionRequests = 0
     vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {

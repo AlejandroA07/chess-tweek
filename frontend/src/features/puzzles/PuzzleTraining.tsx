@@ -1,4 +1,5 @@
 import { MyOpenings } from '../openings/MyOpenings'
+import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 import { useQuery } from '@tanstack/react-query'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
@@ -50,7 +51,6 @@ import {
   type PuzzleCompletion,
 } from './puzzles'
 
-type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 
 type PlayerRoute = Extract<PuzzleRoute, { kind: 'random' | 'category' | 'session' | 'mastered-practice' }>
 
@@ -66,7 +66,7 @@ export function PuzzleTraining({
   onSessionFailure,
   accountId = null,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   accountId?: string | null
   route: PuzzleRoute
   onSessionFailure: (failure: SessionFailure) => void
@@ -93,22 +93,7 @@ export function PuzzleTraining({
     )
   }
 
-  if (connectionState !== 'connected') {
-    return (
-      <section className={styles.statePanel} aria-labelledby="puzzles-connect-title">
-        <p className={styles.eyebrow}>Puzzle training</p>
-        <h2 id="puzzles-connect-title">
-          {connectionState === 'checking' ? 'Checking your Lichess connection…' : 'Connect Lichess to train puzzles'}
-        </h2>
-        {connectionState !== 'checking' && (
-          <p>
-            Puzzle attempts and Training Lists are saved for your connected account on this Mac.
-            Connect Lichess from Dashboard to start.
-          </p>
-        )}
-      </section>
-    )
-  }
+  if (connectionState !== 'connected') return <AccountPending access={connectionState} />
 
   if (route.kind.startsWith('own-')) {
     return <OwnPuzzles route={route as OwnRoute} onSessionFailure={onSessionFailure} />

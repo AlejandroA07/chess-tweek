@@ -946,10 +946,10 @@ describe('Game review', () => {
     expect(await screen.findByRole('button', { name: 'View mistake 3… Nf6' })).toBeInTheDocument()
   })
 
-  it('returns to the connection prompt when the session is gone', async () => {
+  it('says the data could not be opened when the server no longer knows the account', async () => {
     reviews[''] = { status: 401, body: { error: 'not_connected' } }
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Connect Lichess to view stored games' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
   })
 
   it.each([

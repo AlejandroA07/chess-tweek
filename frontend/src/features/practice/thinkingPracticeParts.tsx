@@ -1,8 +1,7 @@
 import { isTrainingRequestError } from '../../shared/api/trainingRequestError'
 
-/** Shared parts of the Training pages: connection state, session failures, and move text. */
+/** Shared parts of the Training pages: session failures, and move text. */
 
-export type ConnectionState = 'checking' | 'disconnected' | 'connected' | 'unavailable'
 export type SessionFailure = (failure: 'not_connected' | 'session_unavailable') => void
 
 /** "29. Kxg7" style text for the move that produced the position after {@code fen}'s side. */

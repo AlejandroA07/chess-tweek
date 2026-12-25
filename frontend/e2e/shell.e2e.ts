@@ -65,7 +65,7 @@ test('without Lichess, every destination opens with the local profile', async ({
   await header.getByRole('link', { name: 'Settings', exact: true }).click()
   const status = page.getByRole('region', { name: 'What is set up' })
   await expect(status).toContainText('LichessNot connected')
-  await expect(page.getByRole('heading', { level: 2, name: 'Your profile' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Your account' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Stockfish' })).toBeVisible()
   const getGames = page.getByRole('region', { name: 'Get games' })
   await expect(getGames).toContainText('Getting Lichess games needs Lichess. Connect it above.')

@@ -13,7 +13,7 @@ import {
 } from '../accounts/profileApi'
 
 /**
- * The "You" section of Settings (docs/specs/platform-upgrade.md, Part 2.4): the profile's name,
+ * The "You" section of Settings (docs/specs/no-account-needed.md, rule 4): the local account's name,
  * and, when Lichess is connected as another account than the one importing into the profile,
  * the choice to import from it instead (owner decision 14).
  */
@@ -70,8 +70,8 @@ export function ProfileSettings({ profile, connectedLichess }: {
   return (
     <section className={styles.panel} aria-labelledby="profile-title">
       <p className={styles.eyebrow}>You</p>
-      <h2 id="profile-title">Your profile</h2>
-      <p className={styles.muted}>Your name and your training stay on this computer.</p>
+      <h2 id="profile-title">Your account</h2>
+      <p className={styles.muted}>It lives on this Mac, with your games and training. Lichess and Chess.com, below, are optional sources of games.</p>
 
       <form className={styles.form} onSubmit={(event) => void save(event)}>
         <label htmlFor="profile-name">Your name</label>

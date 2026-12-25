@@ -274,10 +274,10 @@ describe('Play a game', () => {
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 
-  it('reads nothing without a connection', () => {
+  it('reads nothing while the account cannot be read', () => {
     const requests = stub(() => undefined)
-    renderWithRouter(<ThinkingPractice connectionState="disconnected" route={{ kind: 'play' }} onSessionFailure={vi.fn()} />)
-    expect(screen.getByRole('heading', { name: 'Connect Lichess to use Play a game' })).toBeInTheDocument()
+    renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'play' }} onSessionFailure={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     expect(requests).toEqual([])
   })
 })

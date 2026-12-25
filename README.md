@@ -23,7 +23,7 @@ Chess Tweek runs only on macOS, from a clone of this repository. There is no ins
 
 Each of these is needed only by the features that use it. Settings shows which ones the app found, and a feature that needs a missing one says so in its place.
 
-- Lichess: connect it in Settings to import Lichess games, show your live Lichess rating, and use the Lichess games explorer and studies. No developer key or account setup is needed. The app recommends it, and the Masters explorer works without it.
+- Lichess: connect it in Settings to import Lichess games, show your live Lichess rating, and use the Lichess games explorer and repertoire coverage. No developer key or account setup is needed. It is optional: everything else, including the Masters explorer and Lichess studies, works without it.
 - Chess.com: enter your Chess.com username in Settings to import Chess.com games. No login is needed.
 - Stockfish, for game analysis and engine moves: `brew install stockfish`. The app also finds a `stockfish` on the PATH, and uses it only after it answers as Stockfish. Settings shows where it was found.
 - The Puzzle library download, in Settings. It needs only the internet and about 6.4 GB of free disk space while it builds the library.

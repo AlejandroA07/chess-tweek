@@ -7,8 +7,9 @@ import { ExplorerRequestError, fetchNoteIndex } from '../features/openings/explo
 import { notesText } from '../features/openings/dashboardText'
 import { completedText, openingsText } from '../features/puzzles/dashboardText'
 import { loadListCounts, PuzzleRequestError } from '../features/puzzles/puzzles'
-import type { ConnectionState } from '../features/practice/thinkingPracticeParts'
+import type { AccountAccess } from '../shared/ui/AccountPending'
 import { loadOpeningsPuzzles } from '../features/puzzles/openingsPuzzlesApi'
+import { reloadPage } from '../shared/ui/reloadPage'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -16,13 +17,14 @@ const LOADING: CardStatus = { kind: 'loading' }
 
 /**
  * The Dashboard's cards: one per navigation destination except Dashboard and Settings, in the
- * navigation's order, beside the summary card, two by two. Saved progress needs the Lichess connection, so nothing is requested without it.
+ * navigation's order, beside the summary card, two by two. Nothing is requested until the local
+ * account is open.
  */
 export function MainDashboard({
   connectionState,
   onSessionFailure,
 }: {
-  connectionState: ConnectionState
+  connectionState: AccountAccess
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
@@ -53,9 +55,8 @@ export function MainDashboard({
     <section className={styles.destinations} aria-labelledby="destinations-title">
       <h2 id="destinations-title" className={styles.visuallyHidden}>Destinations</h2>
       <DashboardCards
-        onRetry={connected ? () => setAttempt((count) => count + 1) : undefined}
+        onRetry={connected ? () => setAttempt((count) => count + 1) : reloadPage}
         label="Destinations"
-        disconnectedText="Connect Lichess to see your progress"
         columns={2}
         compact
         cards={[

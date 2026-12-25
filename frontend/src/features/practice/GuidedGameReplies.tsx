@@ -24,6 +24,7 @@ export function RepliesPanel({
   fen,
   turn,
   manual,
+  lichessMissing,
   reply,
   rating,
   rangeError,
@@ -45,6 +46,8 @@ export function RepliesPanel({
   fen: string
   turn: Turn
   manual: boolean
+  /** No Lichess connection: Auto's replies are Stockfish's, and there is no list. */
+  lichessMissing: boolean
   reply: ReplySettings
   rating: string
   rangeError: string | null
@@ -100,8 +103,12 @@ export function RepliesPanel({
       </div>
       <p className={styles.reason}>
         {manual
-          ? 'You choose each reply from the most played moves, or play it on the board.'
-          : `Auto: ${auto} at ${COMMON_REPLY_RANGE}${rating !== '' ? `; ${stockfishName(Number(rating))} where none were played` : ''}.`}
+          ? lichessMissing
+            ? 'You play each reply on the board.'
+            : 'You choose each reply from the most played moves, or play it on the board.'
+          : lichessMissing
+            ? `Auto: ${rating !== '' ? stockfishName(Number(rating)) : 'Stockfish'} replies. The most played replies need Lichess.`
+            : `Auto: ${auto} at ${COMMON_REPLY_RANGE}${rating !== '' ? `; ${stockfishName(Number(rating))} where none were played` : ''}.`}
       </p>
       <div className={styles.actions}>
         {!manual && (

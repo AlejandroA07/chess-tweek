@@ -38,10 +38,10 @@ describe('PuzzlesDashboard', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
   })
 
-  it('shows the connection line and requests nothing while disconnected', () => {
+  it('keeps its links and requests nothing while the account cannot be read', () => {
     vi.stubGlobal('fetch', vi.fn())
-    renderWithRouter(<PuzzleTraining connectionState="disconnected" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Connect Lichess to train puzzles')).toHaveLength(5)
+    renderWithRouter(<PuzzleTraining connectionState="unavailable" route={{ kind: 'dashboard' }} onSessionFailure={vi.fn()} />)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(5)
     expect(screen.getByRole('link', { name: 'Open Random' })).toHaveAttribute('href', '#/puzzles/random')
     expect(fetch).not.toHaveBeenCalled()
   })

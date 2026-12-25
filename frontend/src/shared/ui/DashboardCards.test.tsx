@@ -10,7 +10,6 @@ describe('DashboardCards', () => {
     const onRetry = vi.fn()
     render(<DashboardCards
       label="Areas"
-      disconnectedText="Connect"
       cards={[card('Games', { kind: 'ready', text: '3 games' }), card('Puzzles', { kind: 'failed' })]}
       onRetry={onRetry}
     />)
@@ -23,7 +22,6 @@ describe('DashboardCards', () => {
   it('offers nothing when no card failed', () => {
     render(<DashboardCards
       label="Areas"
-      disconnectedText="Connect"
       cards={[card('Games', { kind: 'ready', text: '3 games' }), card('Puzzles', { kind: 'loading' })]}
       onRetry={vi.fn()}
     />)
@@ -31,10 +29,9 @@ describe('DashboardCards', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
-  it('offers nothing without a way to read again, as while the connection is unavailable', () => {
+  it('offers nothing without a way to read again', () => {
     render(<DashboardCards
       label="Areas"
-      disconnectedText="Connect"
       cards={[card('Puzzles', { kind: 'failed' })]}
     />)
 

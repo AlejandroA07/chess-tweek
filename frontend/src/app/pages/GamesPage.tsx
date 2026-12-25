@@ -58,7 +58,7 @@ export function GamesPage() {
   }
   if (practice && access === 'connected') return <PracticeGamesPanel key={accountKey} onSessionFailure={onSessionFailure} />
   if (list !== null || review !== null || playthroughs || practice) {
-    // Without a connection these show the library's connection prompt.
+    // Until the local account is open, these show the library's waiting panel.
     return (
       <GamesLibrary
         // A new account or list starts a fresh library: its own list, filters, and selection.

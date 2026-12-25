@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { storeResult } from '../../shared/api/queryClient'
 import { CHESSCOM_USERNAME_QUERY, requestChessComUsername } from '../games/chessComPlayer'
-import { createProfile, PROFILE_QUERY, readProfile } from './profileApi'
+import type { AccountAccess } from '../../shared/ui/AccountPending'
+import { createProfile, PROFILE_QUERY, readProfile, type Profile } from './profileApi'
 
 /** The name a profile gets when neither a Chess.com nor a Lichess username is known. */
 export const DEFAULT_PROFILE_NAME = 'Player'
@@ -13,10 +14,10 @@ export type LichessIdentity = { kind: 'checking' } | { kind: 'none' } | { kind: 
 /**
  * This copy's local profile (docs/specs/platform-upgrade.md, Part 2.1, owner decision 12). The
  * first time the app finds none, it creates one without asking, named after the Chess.com
- * username set in Settings, else the connected Lichess username, else `DEFAULT_PROFILE_NAME`. Nothing
- * here ever blocks the app: a failed read or creation is tried again on the next start.
+ * username set in Settings, else the connected Lichess username, else `DEFAULT_PROFILE_NAME`. A failed
+ * read or creation makes the account `unavailable`; loading the page again tries again.
  */
-export function useLocalProfile(lichess: LichessIdentity) {
+export function useLocalProfile(lichess: LichessIdentity): { profile: Profile | null; access: AccountAccess } {
   const queryClient = useQueryClient()
   const profileQuery = useQuery({ queryKey: PROFILE_QUERY, queryFn: ({ signal }) => readProfile(signal) })
   const missing = profileQuery.data === null
@@ -31,6 +32,7 @@ export function useLocalProfile(lichess: LichessIdentity) {
       : chessComQuery.isPending ? null
         : chessComQuery.data ?? lichess.username
   const creating = useRef(false)
+  const [creationFailed, setCreationFailed] = useState(false)
 
   useEffect(() => {
     if (!missing || name === null || creating.current) return
@@ -38,9 +40,11 @@ export function useLocalProfile(lichess: LichessIdentity) {
     createProfile(name).then(
       (profile) => storeResult(queryClient, PROFILE_QUERY, profile),
       // Another tab may have created it first; read whatever is there now.
-      () => queryClient.invalidateQueries({ queryKey: PROFILE_QUERY }),
-    ).catch(() => undefined)
+      () => queryClient.invalidateQueries({ queryKey: PROFILE_QUERY }).then(() => setCreationFailed(true)),
+    ).catch(() => setCreationFailed(true))
   }, [missing, name, queryClient])
 
-  return profileQuery.data ?? null
+  const profile = profileQuery.data ?? null
+  if (profile !== null) return { profile, access: 'connected' }
+  return { profile, access: profileQuery.isError || creationFailed ? 'unavailable' : 'checking' }
 }

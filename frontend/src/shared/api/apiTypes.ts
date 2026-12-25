@@ -129,7 +129,15 @@ export interface ChessComRetrievalResponse {
     updated: number;
 }
 
+export interface CompactionResponse {
+    bytesAfter: number | null;
+    bytesBefore: number;
+    finishedAt: string | null;
+    phase: CompactionPhase;
+}
+
 export interface CorpusResponse {
+    compaction: CompactionResponse | null;
     issues: IssueResponse[];
     lastCheck: CheckResponse | null;
     latestImport: ImportResponse | null;
@@ -1247,7 +1255,9 @@ export interface Statistics {
 }
 
 export interface StorageResponse {
+    compactFreeBytes: number;
     databaseBytes: number;
+    reclaimableBytes: number;
     requiredFreeBytes: number;
     usableBytes: number;
 }
@@ -1398,6 +1408,8 @@ export interface WikibooksBody {
 export type BotGroupType = "lichess_ai" | "bot_rating_band" | "bot_unrated";
 
 export type CategoryKind = "theme" | "opening-family" | "opening-variation";
+
+export type CompactionPhase = "checking" | "compacting" | "compacted" | "damaged" | "failed";
 
 export type CoverageStop = "complete" | "rate_limited" | "unavailable" | "unfinished";
 

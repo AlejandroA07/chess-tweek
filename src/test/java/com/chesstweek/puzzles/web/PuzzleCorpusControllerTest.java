@@ -42,7 +42,11 @@ class PuzzleCorpusControllerTest {
                 .andExpect(jsonPath("$.latestImport.phase").value("importing"))
                 .andExpect(jsonPath("$.latestImport.processedRecords").value(25_000))
                 .andExpect(jsonPath("$.issues[0].kind").value("conflict"))
-                .andExpect(jsonPath("$.issues[0].reason").value("immutable_conflict"));
+                .andExpect(jsonPath("$.issues[0].reason").value("immutable_conflict"))
+                .andExpect(jsonPath("$.storage.reclaimableBytes").value(2_500_000_000L))
+                .andExpect(jsonPath("$.storage.compactFreeBytes").value(1_000_000_000L))
+                .andExpect(jsonPath("$.compaction.phase").value("compacted"))
+                .andExpect(jsonPath("$.compaction.bytesAfter").value(500_000_000L));
         assertThat(corpus.checks).hasValue(0);
         assertThat(corpus.starts).hasValue(0);
     }
@@ -77,6 +81,7 @@ class PuzzleCorpusControllerTest {
         MockMvc mockMvc = mockMvc(connected());
         for (var expected : List.of(
                 new Object[] {PuzzleCorpus.StartResult.ALREADY_RUNNING, "import_running"},
+                new Object[] {PuzzleCorpus.StartResult.COMPACTING, "compaction_running"},
                 new Object[] {PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE, "no_update_available"},
                 new Object[] {PuzzleCorpus.StartResult.INSUFFICIENT_DISK, "insufficient_disk"})) {
             corpus.startResult = (PuzzleCorpus.StartResult) expected[0];
@@ -103,13 +108,34 @@ class PuzzleCorpusControllerTest {
     }
 
     @Test
+    void startsCompactingAndMapsEveryRefusalToASafeCode() throws Exception {
+        MockMvc mockMvc = mockMvc(connected());
+        mockMvc.perform(post("/api/admin/puzzle-corpus/compactions")
+                        .cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.compaction.bytesBefore").value(3_000_000_000L));
+        for (var expected : List.of(
+                new Object[] {PuzzleCorpus.CompactResult.ALREADY_RUNNING, "compaction_running"},
+                new Object[] {PuzzleCorpus.CompactResult.IMPORT_RUNNING, "import_running"},
+                new Object[] {PuzzleCorpus.CompactResult.INSUFFICIENT_DISK, "insufficient_disk"})) {
+            corpus.compactResult = (PuzzleCorpus.CompactResult) expected[0];
+            mockMvc.perform(post("/api/admin/puzzle-corpus/compactions")
+                            .cookie(SESSION).header("Origin", ORIGIN))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value(expected[1]));
+        }
+        assertThat(corpus.compactions).hasValue(4);
+    }
+
+    @Test
     void refusesCrossOriginChangesBeforeAuthorizingOrActing() throws Exception {
         var authorizations = new AtomicInteger();
         MockMvc mockMvc = mockMvc(sealed -> {
             authorizations.incrementAndGet();
             return LichessSessionAuthorization.connected("owner-id", "ChessOwner", "liu_token");
         });
-        for (String path : List.of("/update-checks", "/imports", "/imports/cancel")) {
+        for (String path : List.of("/update-checks", "/imports", "/imports/cancel", "/compactions")) {
             mockMvc.perform(post("/api/admin/puzzle-corpus" + path)
                             .cookie(SESSION).header("Origin", "https://example.com"))
                     .andExpect(status().isForbidden());
@@ -124,6 +150,7 @@ class PuzzleCorpusControllerTest {
         assertThat(corpus.checks).hasValue(0);
         assertThat(corpus.starts).hasValue(0);
         assertThat(corpus.cancels).hasValue(0);
+        assertThat(corpus.compactions).hasValue(0);
     }
 
     @Test
@@ -136,6 +163,11 @@ class PuzzleCorpusControllerTest {
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("Set-Cookie", containsString("Max-Age=0")));
+        disconnected.perform(post("/api/admin/puzzle-corpus/compactions")
+                        .cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("not_connected"));
+        assertThat(corpus.compactions).hasValue(0);
         mockMvc(sealed -> LichessSessionAuthorization.unavailable())
                 .perform(post("/api/admin/puzzle-corpus/update-checks")
                         .cookie(SESSION).header("Origin", ORIGIN))
@@ -162,6 +194,8 @@ class PuzzleCorpusControllerTest {
         private final AtomicInteger cancels = new AtomicInteger();
         private UpdateCheckOutcome checkOutcome = UpdateCheckOutcome.CHECKED;
         private StartResult startResult = StartResult.STARTED;
+        private final AtomicInteger compactions = new AtomicInteger();
+        private CompactResult compactResult = CompactResult.STARTED;
         private boolean cancelled = true;
         private boolean checkFails;
 
@@ -170,7 +204,8 @@ class PuzzleCorpusControllerTest {
             statusReads.incrementAndGet();
             Instant at = Instant.parse("2026-11-19T10:00:00Z");
             return new Status(
-                    new Storage(3_000_000_000L, 60_000_000_000L, 6_442_450_944L),
+                    new Storage(3_000_000_000L, 60_000_000_000L, 6_442_450_944L,
+                            2_500_000_000L, 1_000_000_000L),
                     new StoredSnapshot(1, LocalDate.parse("2026-11-01"),
                             "https://database.lichess.org/lichess_db_puzzle.csv.zst",
                             "a".repeat(64), "puzzle-corpus-v1", 6_193_530, at),
@@ -178,7 +213,14 @@ class PuzzleCorpusControllerTest {
                     new ImportProgress(2, Phase.IMPORTING, null, LocalDate.parse("2026-12-01"),
                             309_751_173, 309_751_173, 1_000_000, 25_000, 10, 20, 24_960, 9, 1, 0, 0,
                             false, at, at, null),
-                    List.of(new Issue(12, IssueKind.CONFLICT, "xrHJJ", "immutable_conflict")));
+                    List.of(new Issue(12, IssueKind.CONFLICT, "xrHJJ", "immutable_conflict")),
+                    new Compaction(CompactionPhase.COMPACTED, 3_000_000_000L, 500_000_000L, at));
+        }
+
+        @Override
+        public CompactResult compactDatabase() {
+            compactions.incrementAndGet();
+            return compactResult;
         }
 
         @Override

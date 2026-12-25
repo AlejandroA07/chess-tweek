@@ -38,6 +38,7 @@ import com.chesstweek.MigratedDatabase;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.shared.database.MaintenanceLock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -386,6 +387,56 @@ class PuzzleCorpusLifecycleTest {
     }
 
     @Test
+    void compactsTheDatabaseInTheBackgroundAndKeepsItsData() throws Exception {
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            int puzzles = count(jdbc, "SELECT COUNT(*) FROM training_puzzle");
+            jdbc.execute("CREATE TABLE filler (value BLOB)");
+            jdbc.update("INSERT INTO filler (value) VALUES (zeroblob(4000000))");
+            jdbc.execute("DROP TABLE filler");
+            PuzzleCorpus.Status before = corpus.status();
+            assertThat(before.compaction()).isNull();
+            assertThat(before.storage().reclaimableBytes()).isGreaterThan(3_900_000);
+            assertThat(before.storage().compactFreeBytes()).isEqualTo(
+                    2 * (before.storage().databaseBytes() - before.storage().reclaimableBytes()));
+
+            assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.STARTED);
+            PuzzleCorpus.Compaction done = awaitCompacted(corpus);
+
+            assertThat(done.phase()).isEqualTo(PuzzleCorpus.CompactionPhase.COMPACTED);
+            assertThat(done.bytesBefore()).isEqualTo(before.storage().databaseBytes());
+            assertThat(done.bytesAfter()).isLessThan(done.bytesBefore() - 3_900_000);
+            assertThat(corpus.status().storage().reclaimableBytes()).isZero();
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle")).isEqualTo(puzzles);
+        }
+    }
+
+    @Test
+    void anImportAndACompactionNeverOverlap() throws Exception {
+        lichess.publish(snapshot(record("S0001", 1500, "fork", "")), "\"d1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            MaintenanceLock maintenance = application.getBean(MaintenanceLock.class);
+            corpus.checkForUpdate();
+
+            // Holding the maintenance turn keeps each job from finishing while the other is asked for.
+            maintenance.run(() -> {
+                assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.STARTED);
+                assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.ALREADY_RUNNING);
+                assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.COMPACTING);
+            });
+            assertThat(awaitCompacted(corpus).phase()).isEqualTo(PuzzleCorpus.CompactionPhase.COMPACTED);
+
+            maintenance.run(() -> {
+                assertThat(corpus.startImport()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+                assertThat(corpus.compactDatabase()).isEqualTo(PuzzleCorpus.CompactResult.IMPORT_RUNNING);
+            });
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+        }
+    }
+
+    @Test
     void selectsRandomAndCategoryPuzzlesWithIndexSeeksOnly() {
         try (var application = start(database(), List.of())) {
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
@@ -439,6 +490,19 @@ class PuzzleCorpusLifecycleTest {
                 default -> false;
             }) {
                 return progress;
+            }
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(10);
+        }
+    }
+
+    private static PuzzleCorpus.Compaction awaitCompacted(PuzzleCorpus corpus)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (true) {
+            PuzzleCorpus.Compaction compaction = corpus.status().compaction();
+            if (compaction.finishedAt() != null) {
+                return compaction;
             }
             assertThat(System.nanoTime()).isLessThan(deadline);
             Thread.sleep(10);

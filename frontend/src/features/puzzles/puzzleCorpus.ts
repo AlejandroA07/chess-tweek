@@ -1,5 +1,6 @@
 import type {
   CheckResponse,
+  CompactionResponse,
   CorpusResponse,
   ImportResponse,
   IssueResponse,
@@ -19,6 +20,7 @@ export type StoredSnapshot = StoredResponse
 export type UpdateCheck = CheckResponse
 export type CorpusImport = ImportResponse
 export type CorpusIssue = IssueResponse
+export type CorpusCompaction = CompactionResponse
 export type CorpusStatus = CorpusResponse
 
 export type CorpusFailure =
@@ -26,6 +28,7 @@ export type CorpusFailure =
   | 'session_unavailable'
   | 'update_check_failed'
   | 'import_running'
+  | 'compaction_running'
   | 'no_update_available'
   | 'insufficient_disk'
   | 'no_active_import'
@@ -36,6 +39,7 @@ const FAILURES: readonly CorpusFailure[] = [
   'session_unavailable',
   'update_check_failed',
   'import_running',
+  'compaction_running',
   'no_update_available',
   'insufficient_disk',
   'no_active_import',
@@ -67,6 +71,10 @@ export function startCorpusImport(): Promise<CorpusStatus> {
 
 export function cancelCorpusImport(): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/imports/cancel', { method: 'POST' })
+}
+
+export function compactDatabase(): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/compactions', { method: 'POST' })
 }
 
 async function send(url: string, init: RequestInit): Promise<CorpusStatus> {

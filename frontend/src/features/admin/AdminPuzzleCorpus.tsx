@@ -9,16 +9,18 @@ import {
   CorpusRequestError,
   cancelCorpusImport,
   checkCorpusUpdate,
+  compactDatabase,
   isActive,
   requestCorpusStatus,
   startCorpusImport,
+  type CorpusCompaction,
   type CorpusImport,
   type CorpusIssue,
   type CorpusStatus,
 } from '../puzzles/puzzleCorpus'
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; status: CorpusStatus } | { kind: 'error' }
-type Action = 'idle' | 'checking' | 'starting' | 'cancelling'
+type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting'
 
 const POLL_MS = 1_000
 
@@ -77,11 +79,12 @@ export function AdminPuzzleCorpus({
   const corpus = useQuery({
     queryKey: CORPUS_QUERY,
     queryFn: ({ signal }) => requestCorpusStatus(signal),
-    // While an import runs, its progress is read again every POLL_MS. A failed read keeps the
+    // While an import or a compaction runs, its progress is read again every POLL_MS. A failed read keeps the
     // last known progress on screen and is tried again on the next tick.
     refetchInterval: (query) => {
       const latest = query.state.data?.latestImport ?? null
-      return latest !== null && isActive(latest.phase) ? POLL_MS : false
+      const compacting = isCompacting(query.state.data?.compaction ?? null)
+      return compacting || (latest !== null && isActive(latest.phase)) ? POLL_MS : false
     },
   })
   const lostSession = useReadFailure(corpus, sessionFailure, onSessionFailure, ignoreFailure)
@@ -98,11 +101,13 @@ export function AdminPuzzleCorpus({
         ? await checkCorpusUpdate()
         : kind === 'starting'
           ? await startCorpusImport()
-          : await cancelCorpusImport()
+          : kind === 'compacting'
+            ? await compactDatabase()
+            : await cancelCorpusImport()
       await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
-      setActionError(actionFailure(error, state.kind === 'ready' ? state.status : null))
+      setActionError(actionFailure(error, kind, state.kind === 'ready' ? state.status : null))
       if (error instanceof CorpusRequestError && error.failure === 'no_active_import') {
         void corpus.refetch()
       }
@@ -139,6 +144,7 @@ export function AdminPuzzleCorpus({
           onCheck={() => void runAction('checking')}
           onStart={() => void runAction('starting')}
           onCancel={() => void runAction('cancelling')}
+          onCompact={() => void runAction('compacting')}
         />
       )}
       {actionError && <p className={styles.error} role="alert">{actionError}</p>}
@@ -152,12 +158,14 @@ function CorpusDetails({
   onCheck,
   onStart,
   onCancel,
+  onCompact,
 }: {
   status: CorpusStatus
   action: Action
   onCheck: () => void
   onStart: () => void
   onCancel: () => void
+  onCompact: () => void
 }) {
   const latest = status.latestImport
   const active = latest !== null && isActive(latest.phase)
@@ -172,7 +180,8 @@ function CorpusDetails({
         : updateAvailable
           ? null
             : 'The stored snapshot is already current.'
-  const busy = action !== 'idle'
+  const compacting = isCompacting(status.compaction)
+  const busy = action !== 'idle' || compacting
 
   return (
     <>
@@ -251,10 +260,62 @@ function CorpusDetails({
         )}
       </section>
 
+      <section className={styles.section} aria-labelledby="corpus-storage-title">
+        <h3 id="corpus-storage-title" className={styles.subheading}>Storage</h3>
+        <p className={styles.muted}>
+          Check and compact tests the whole database for damage, then gives back the space that deleted
+          data left behind: about {formatBytes(status.storage.reclaimableBytes)} now. It needs{' '}
+          {formatBytes(status.storage.compactFreeBytes)} of free disk space while it runs and can take a few
+          minutes. Do not train or change anything until it finishes.
+        </p>
+        <div className={styles.actions}>
+          <button className={styles.secondaryButton} type="button" disabled={busy || active} onClick={onCompact}>
+            {action === 'compacting' ? 'Starting…' : 'Check and compact'}
+          </button>
+        </div>
+        {active && <p className={styles.muted}>Check and compact is available when this import stops.</p>}
+        <div aria-live="polite">
+          {status.compaction && <CompactionState compaction={status.compaction} />}
+        </div>
+      </section>
+
       {latest && <ImportSection latest={latest} />}
       {latest && status.issues.length > 0 && <IssueList issues={status.issues} latest={latest} />}
     </>
   )
+}
+
+function isCompacting(compaction: CorpusCompaction | null) {
+  return compaction !== null && compaction.finishedAt === null
+}
+
+function CompactionState({ compaction }: { compaction: CorpusCompaction }) {
+  switch (compaction.phase) {
+    case 'checking':
+      return <Progress label="Checking the database for damage" />
+    case 'compacting':
+      return <Progress label="Compacting the database" />
+    case 'compacted':
+      return (
+        <p className={styles.successText}>
+          <strong>Checked and compacted.</strong> No damage found. The database went from{' '}
+          {formatBytes(compaction.bytesBefore)} to {formatBytes(compaction.bytesAfter ?? compaction.bytesBefore)}.
+        </p>
+      )
+    case 'damaged':
+      return (
+        <p className={styles.errorText}>
+          <strong>The database is damaged.</strong> It was not compacted or changed. Restore a backup from
+          Backups above.
+        </p>
+      )
+    case 'failed':
+      return (
+        <p className={styles.warningText}>
+          <strong>Not compacted.</strong> Your data is as it was. Try again when nothing else is running.
+        </p>
+      )
+  }
 }
 
 function ImportSection({ latest }: { latest: CorpusImport }) {
@@ -369,16 +430,22 @@ function IssueList({ issues, latest }: { issues: CorpusIssue[]; latest: CorpusIm
   )
 }
 
-function actionFailure(error: unknown, status: CorpusStatus | null) {
+function actionFailure(error: unknown, action: Action, status: CorpusStatus | null) {
   const failure = error instanceof CorpusRequestError ? error.failure : null
   switch (failure) {
     case 'update_check_failed':
       return 'Lichess could not be reached for the file details. Nothing changed; try again later.'
     case 'import_running':
       return 'An import is already running.'
+    case 'compaction_running':
+      return 'The database is being checked and compacted. Try again when it finishes.'
     case 'no_update_available':
       return 'No update is available. Check for update first.'
     case 'insufficient_disk':
+      if (action === 'compacting') {
+        return `There is not enough free disk space. Compacting needs ${
+          formatBytes(status?.storage.compactFreeBytes ?? 0)} free.`
+      }
       return `There is not enough free disk space. The import needs the download plus about ${
         formatBytes(status?.storage.requiredFreeBytes ?? 0)} free.`
     case 'no_active_import':

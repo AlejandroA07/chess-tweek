@@ -93,6 +93,7 @@ public final class PuzzleCorpusController {
         return switch (result) {
             case STARTED, RESUMED -> current();
             case ALREADY_RUNNING -> error(HttpStatus.CONFLICT, "import_running");
+            case COMPACTING -> error(HttpStatus.CONFLICT, "compaction_running");
             case NO_UPDATE_AVAILABLE -> error(HttpStatus.CONFLICT, "no_update_available");
             case INSUFFICIENT_DISK -> error(HttpStatus.CONFLICT, "insufficient_disk");
         };
@@ -111,6 +112,30 @@ public final class PuzzleCorpusController {
             return error(HttpStatus.CONFLICT, "no_active_import");
         }
         return current();
+    }
+
+    /** Starts Check and compact; its progress is read from the status. */
+    @PostMapping("/compactions")
+    public ResponseEntity<?> compactDatabase(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
+        if (rejected != null) {
+            return rejected;
+        }
+        PuzzleCorpus.CompactResult result;
+        try {
+            result = corpus.compactDatabase();
+        } catch (DataAccessException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+        }
+        return switch (result) {
+            case STARTED -> current();
+            case ALREADY_RUNNING -> error(HttpStatus.CONFLICT, "compaction_running");
+            case IMPORT_RUNNING -> error(HttpStatus.CONFLICT, "import_running");
+            case INSUFFICIENT_DISK -> error(HttpStatus.CONFLICT, "insufficient_disk");
+        };
     }
 
     private ResponseEntity<?> authorizeChange(HttpServletRequest request, String sealedSession) {
@@ -134,11 +159,14 @@ public final class PuzzleCorpusController {
         PuzzleCorpus.StoredSnapshot stored = status.stored();
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
         PuzzleCorpus.ImportProgress progress = status.latestImport();
+        PuzzleCorpus.Compaction compaction = status.compaction();
         return new CorpusResponse(
                 new StorageResponse(
                         status.storage().databaseBytes(),
                         status.storage().usableBytes(),
-                        status.storage().requiredFreeBytes()),
+                        status.storage().requiredFreeBytes(),
+                        status.storage().reclaimableBytes(),
+                        status.storage().compactFreeBytes()),
                 stored == null ? null : new StoredResponse(
                         stored.snapshotDate().toString(),
                         stored.sourceUrl(),
@@ -177,7 +205,12 @@ public final class PuzzleCorpusController {
                                 IssueKind.from(issue.kind()),
                                 issue.externalId(),
                                 issue.reason()))
-                        .toList());
+                        .toList(),
+                compaction == null ? null : new CompactionResponse(
+                        CompactionPhase.from(compaction.phase()),
+                        compaction.bytesBefore(),
+                        compaction.bytesAfter(),
+                        compaction.finishedAt() == null ? null : compaction.finishedAt().toString()));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -206,9 +239,22 @@ public final class PuzzleCorpusController {
             @Nullable StoredResponse stored,
             @Nullable CheckResponse lastCheck,
             @Nullable ImportResponse latestImport,
-            List<IssueResponse> issues) {}
+            List<IssueResponse> issues,
+            @Nullable CompactionResponse compaction) {}
 
-    public record StorageResponse(long databaseBytes, long usableBytes, long requiredFreeBytes) {}
+    public record StorageResponse(
+            long databaseBytes,
+            long usableBytes,
+            long requiredFreeBytes,
+            long reclaimableBytes,
+            long compactFreeBytes) {}
+
+    /** {@code finishedAt} is null while it runs; {@code bytesAfter} is null unless it compacted. */
+    public record CompactionResponse(
+            CompactionPhase phase,
+            long bytesBefore,
+            @Nullable Long bytesAfter,
+            @Nullable String finishedAt) {}
 
     public record StoredResponse(
             String snapshotDate,
@@ -263,6 +309,31 @@ public final class PuzzleCorpusController {
                 case PAUSED -> PAUSED;
                 case FAILED -> FAILED;
                 case VERIFIED -> VERIFIED;
+            };
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** What Check and compact is doing or how it ended, written in lower case. */
+    public enum CompactionPhase {
+        CHECKING,
+        COMPACTING,
+        COMPACTED,
+        DAMAGED,
+        FAILED;
+
+        /** The value for PuzzleCorpus.CompactionPhase; the compiler requires a case for each. */
+        static CompactionPhase from(PuzzleCorpus.CompactionPhase value) {
+            return switch (value) {
+                case CHECKING -> CHECKING;
+                case COMPACTING -> COMPACTING;
+                case COMPACTED -> COMPACTED;
+                case DAMAGED -> DAMAGED;
+                case FAILED -> FAILED;
             };
         }
 

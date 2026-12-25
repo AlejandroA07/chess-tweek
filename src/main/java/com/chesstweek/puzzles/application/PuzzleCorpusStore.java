@@ -43,6 +43,9 @@ public interface PuzzleCorpusStore {
 
     long databaseBytes();
 
+    /** The part of the database file that holds no data and that compacting gives back. */
+    long reclaimableBytes();
+
     /**
      * Applies one chunk of consecutive source records and advances the resume cursor in the same
      * transaction, so an interruption either keeps the whole chunk or none of it.

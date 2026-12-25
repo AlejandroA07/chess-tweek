@@ -22,14 +22,48 @@ public interface PuzzleCorpus {
     /** Requests cancellation of the active import; its source file is kept for resume. */
     boolean cancelImport();
 
+    /** Starts checking and compacting the whole database in the background, never during an import. */
+    CompactResult compactDatabase();
+
     record Status(
             Storage storage,
             StoredSnapshot stored,
             UpdateCheck lastCheck,
             ImportProgress latestImport,
-            List<Issue> issues) {}
+            List<Issue> issues,
+            Compaction compaction) {}
 
-    record Storage(long databaseBytes, long usableBytes, long requiredFreeBytes) {}
+    /**
+     * {@code reclaimableBytes} is the part of the database that compacting gives back, and
+     * {@code compactFreeBytes} the free space compacting needs.
+     */
+    record Storage(
+            long databaseBytes,
+            long usableBytes,
+            long requiredFreeBytes,
+            long reclaimableBytes,
+            long compactFreeBytes) {}
+
+    /**
+     * The running or last compaction since the application started. {@code bytesAfter} is null
+     * unless it finished, and {@code finishedAt} is null while it runs.
+     */
+    record Compaction(CompactionPhase phase, long bytesBefore, Long bytesAfter, Instant finishedAt) {}
+
+    enum CompactionPhase {
+        CHECKING,
+        COMPACTING,
+        COMPACTED,
+        DAMAGED,
+        FAILED
+    }
+
+    enum CompactResult {
+        STARTED,
+        ALREADY_RUNNING,
+        IMPORT_RUNNING,
+        INSUFFICIENT_DISK
+    }
 
     record StoredSnapshot(
             long importId,
@@ -94,6 +128,7 @@ public interface PuzzleCorpus {
         STARTED,
         RESUMED,
         ALREADY_RUNNING,
+        COMPACTING,
         NO_UPDATE_AVAILABLE,
         INSUFFICIENT_DISK
     }

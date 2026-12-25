@@ -146,7 +146,16 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
 
     @Override
     public long databaseBytes() {
-        long pages = jdbc.queryForObject("PRAGMA page_count", Long.class);
+        return pageBytes("PRAGMA page_count");
+    }
+
+    @Override
+    public long reclaimableBytes() {
+        return pageBytes("PRAGMA freelist_count");
+    }
+
+    private long pageBytes(String countPragma) {
+        long pages = jdbc.queryForObject(countPragma, Long.class);
         long pageSize = jdbc.queryForObject("PRAGMA page_size", Long.class);
         return pages * pageSize;
     }

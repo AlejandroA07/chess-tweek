@@ -22,11 +22,15 @@ const checksum = 'a'.repeat(64)
 
 function status(overrides: Partial<CorpusStatus> = {}): CorpusStatus {
   return {
-    storage: { databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944 },
+    storage: {
+      databaseBytes: 1_200_000, usableBytes: 60_000_000_000, requiredFreeBytes: 6_442_450_944,
+      reclaimableBytes: 200_000, compactFreeBytes: 2_000_000,
+    },
     stored: null,
     lastCheck: null,
     latestImport: null,
     issues: [],
+    compaction: null,
     ...overrides,
   }
 }
@@ -113,6 +117,52 @@ describe('AdminPuzzleCorpus', () => {
 
     expect(await screen.findByRole('button', { name: 'Download and import' })).toBeEnabled()
     expect(screen.queryByText(/zstd/)).not.toBeInTheDocument()
+  })
+
+  it('checks and compacts the database, following it until it finishes', async () => {
+    const running = { bytesBefore: 1_200_000, bytesAfter: null, finishedAt: null }
+    const fetchMock = stubFetch(
+      ok(status({ lastCheck: availableCheck })),
+      ok(status({ lastCheck: availableCheck, compaction: { phase: 'checking', ...running } })),
+      ok(status({
+        lastCheck: availableCheck,
+        compaction: {
+          phase: 'compacted', bytesBefore: 1_200_000, bytesAfter: 1_000_000, finishedAt: '2026-11-19T10:00:00Z',
+        },
+      })),
+    )
+
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/about 200 KB now/)).toHaveTextContent('needs 2 MB of free disk space')
+    fireEvent.click(screen.getByRole('button', { name: 'Check and compact' }))
+    expect(await screen.findByText('Checking the database for damage')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/admin/puzzle-corpus/compactions',
+      expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
+    )
+    expect(screen.getByRole('button', { name: 'Check and compact' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download and import' })).toBeDisabled()
+
+    expect(await screen.findByText(/went from 1\.2 MB to 1 MB/, {}, { timeout: 2_500 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Check and compact' })).toBeEnabled()
+  })
+
+  it('says how much space compacting needs, and that a damaged database was left alone', async () => {
+    stubFetch(
+      ok(status({
+        compaction: {
+          phase: 'damaged', bytesBefore: 1_200_000, bytesAfter: null, finishedAt: '2026-11-19T10:00:00Z',
+        },
+      })),
+      failed(409, 'insufficient_disk'),
+    )
+
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/It was not compacted or changed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Check and compact' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Compacting needs 2 MB free.')
   })
 
   it('shows the stored snapshot provenance and the records that were not imported', async () => {

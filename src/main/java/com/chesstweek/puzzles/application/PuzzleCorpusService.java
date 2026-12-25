@@ -22,12 +22,14 @@ import org.springframework.stereotype.Service;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
+import com.chesstweek.shared.database.DatabaseCompaction;
 import com.chesstweek.shared.database.MaintenanceLock;
 
 /**
  * Runs the manual full-corpus lifecycle on one worker thread: download with resume, integrity and
  * checksum verification, chunked idempotent import with a durable cursor, removal of unreferenced
  * Puzzles missing from the new snapshot, final verification, and deletion of the source file.
+ * The same thread checks and compacts the database, so that never overlaps an import.
  * Startup only pauses an import that was interrupted; it never contacts Lichess.
  */
 @Service
@@ -47,9 +49,11 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     private final CorpusRecordImport records;
     private final Clock clock;
     private final MaintenanceLock maintenance;
+    private final DatabaseCompaction compactor;
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
     private volatile ActiveImport active;
+    private volatile Compaction compaction;
     private volatile boolean shuttingDown;
 
     @Autowired
@@ -62,9 +66,10 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             @Value("${chess-tweek.puzzle-corpus.maximum-rejected-records:1000}") long maximumRejectedRecords,
             @Value("${chess-tweek.puzzle-corpus.chunk-records:5000}") int chunkRecords,
             @Value("${chess-tweek.puzzle-corpus.download-stall-seconds:60}") int stallSeconds,
-            MaintenanceLock maintenance) {
+            MaintenanceLock maintenance,
+            DatabaseCompaction compactor) {
         this(store, source, Path.of(directory), requiredFreeBytes, minimumFreeBytes,
-                maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC(), maintenance);
+                maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC(), maintenance, compactor);
     }
 
     PuzzleCorpusService(
@@ -77,7 +82,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             int chunkRecords,
             int stallSeconds,
             Clock clock,
-            MaintenanceLock maintenance) {
+            MaintenanceLock maintenance,
+            DatabaseCompaction compactor) {
         if (requiredFreeBytes < 0 || minimumFreeBytes < 0 || maximumRejectedRecords < 0
                 || chunkRecords < 1 || chunkRecords > 50_000
                 || stallSeconds < 1 || stallSeconds > 3_600) {
@@ -92,6 +98,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 store, files, chunkRecords, maximumRejectedRecords, clock);
         this.clock = clock;
         this.maintenance = maintenance;
+        this.compactor = compactor;
         this.worker = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "puzzle-corpus-import");
             thread.setDaemon(true);
@@ -111,8 +118,12 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         Optional<ImportRow> latest = store.latest();
         Optional<ImportRow> verified = store.latestVerified();
         ActiveImport running = active;
+        long databaseBytes = store.databaseBytes();
+        long reclaimableBytes = store.reclaimableBytes();
         return new Status(
-                new Storage(store.databaseBytes(), files.usableBytes(), files.requiredFreeBytes()),
+                new Storage(databaseBytes, files.usableBytes(), files.requiredFreeBytes(),
+                        reclaimableBytes,
+                        DatabaseCompaction.requiredFreeBytes(databaseBytes - reclaimableBytes)),
                 verified.map(PuzzleCorpusService::stored).orElse(null),
                 checkView(lastCheck.get(), verified),
                 latest.map(row -> progress(row, running)).orElse(null),
@@ -123,7 +134,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                                                 ? IssueKind.CONFLICT : IssueKind.REJECTED,
                                         issue.externalId(), issue.reason()))
                                 .toList())
-                        .orElse(List.of()));
+                        .orElse(List.of()),
+                compaction);
     }
 
     @Override
@@ -144,6 +156,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     public synchronized StartResult startImport() {
         if (active != null || shuttingDown) {
             return StartResult.ALREADY_RUNNING;
+        }
+        if (compacting()) {
+            return StartResult.COMPACTING;
         }
         Optional<ImportRow> unfinished = store.unfinished();
         if (unfinished.isPresent()) {
@@ -194,9 +209,28 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     }
 
     @Override
+    public synchronized CompactResult compactDatabase() {
+        if (active != null) {
+            return CompactResult.IMPORT_RUNNING;
+        }
+        if (compacting() || shuttingDown) {
+            return CompactResult.ALREADY_RUNNING;
+        }
+        long before = store.databaseBytes();
+        long live = before - store.reclaimableBytes();
+        if (files.usableBytes() < DatabaseCompaction.requiredFreeBytes(live)) {
+            return CompactResult.INSUFFICIENT_DISK;
+        }
+        compaction = new Compaction(CompactionPhase.CHECKING, before, null, null);
+        worker.execute(() -> compact(before));
+        return CompactResult.STARTED;
+    }
+
+    @Override
     public void destroy() throws InterruptedException {
         shuttingDown = true;
         cancelImport();
+        compactor.stop();
         worker.shutdown();
         if (!worker.awaitTermination(30, TimeUnit.SECONDS)) {
             worker.shutdownNow();
@@ -242,6 +276,35 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         } finally {
             active = null;
         }
+    }
+
+    private void compact(long before) {
+        CompactionPhase phase = CompactionPhase.FAILED;
+        Long after = null;
+        try {
+            // Waits for a background index rebuild, which would otherwise hold SQLite's one writer.
+            DatabaseCompaction.Outcome outcome = maintenance.call(() -> compactor.run(() ->
+                    compaction = new Compaction(CompactionPhase.COMPACTING, before, null, null)));
+            phase = switch (outcome) {
+                case COMPACTED -> CompactionPhase.COMPACTED;
+                case DAMAGED -> CompactionPhase.DAMAGED;
+                case FAILED -> CompactionPhase.FAILED;
+            };
+            if (phase == CompactionPhase.COMPACTED) {
+                after = store.databaseBytes();
+                LOGGER.info("Compacted the database from {} to {} bytes", before, after);
+            }
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Compacting the database stopped unexpectedly: {}",
+                    exception.getClass().getSimpleName());
+        } finally {
+            compaction = new Compaction(phase, before, after, clock.instant());
+        }
+    }
+
+    private boolean compacting() {
+        Compaction current = compaction;
+        return current != null && current.finishedAt() == null;
     }
 
     private void finalizeImport(ActiveImport running, ImportRow row) throws ImportStop {

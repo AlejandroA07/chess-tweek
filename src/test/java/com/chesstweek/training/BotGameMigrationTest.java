@@ -13,7 +13,7 @@ import org.sqlite.SQLiteDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** V52 adds the bot source and wider ratings to existing tables without touching a stored row. */
+/** V53 adds the bot source and wider ratings to existing tables without touching a stored row. */
 class BotGameMigrationTest {
 
     private static final String GAME = """
@@ -34,7 +34,7 @@ class BotGameMigrationTest {
     @Test
     void storedGamesKeepTheirRowsAndEverySourceTableTakesBotGames(@TempDir Path directory) {
         var dataSource = dataSource(directory);
-        migrate(dataSource, "51");
+        migrate(dataSource, "52");
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.update(GAME, "lichess", "game0001");
         jdbc.update("INSERT INTO game_review_favorite VALUES ('owner-id', 'lichess', 'game0001', 5)");
@@ -66,7 +66,7 @@ class BotGameMigrationTest {
     @Test
     void practicePositionsTakesEveryRatingAndKeepsOldOnes(@TempDir Path directory) {
         var dataSource = dataSource(directory);
-        migrate(dataSource, "51");
+        migrate(dataSource, "52");
         var jdbc = new JdbcTemplate(dataSource);
         String insert = """
                 INSERT INTO training_guided_game (account_id, owner_side, rating, saved, phase, started_at_ms)

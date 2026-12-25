@@ -141,6 +141,27 @@ describe('Test mode', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Skip to the puzzle' }))
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
+
+  it('names the sides of an imported game by color and turns the board to the solver', async () => {
+    const imported = { ...review, game: { source: 'import', id: 'a1b2c3d4e5f6g7h8', ownerColor: 'white' } } as unknown as GameReview
+    const blackPuzzle = {
+      attemptId: 1,
+      puzzle: { id: 1, label: 'mistake', phase: 'opening', opening: null, gamePlayedAt: '2026-12-25T10:00:00Z', tactics: [],
+        sourceGame: { source: 'import', gameId: 'a1b2c3d4e5f6g7h8', ply: 2 } },
+      positionFen: PLIES[0][3],
+      previousMove: 'e2e4',
+      solverMoves: 1,
+    }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => requestUrl(input).endsWith('/runs')
+      ? json(201, { runId: 7, total: 1 })
+      : json(200, { attempt: blackPuzzle, position: 1, total: 1, result: null }))))
+    render(<GameTest review={imported} puzzles={[{ id: 1, ply: 2, list: null }]} onFinished={onFinished} onExit={onExit}
+      onSessionFailure={onSessionFailure} />)
+    expect(await screen.findByRole('heading', { name: 'Black to move' }, { timeout: 3_000 })).toBeInTheDocument()
+    expect(screen.getByText(/In the game Black played 1… e5\./)).toBeInTheDocument()
+    // Black solves, so h1 is the first square drawn.
+    expect(screen.getAllByRole('button', { name: /^[a-h][1-8], / })[0]).toHaveAccessibleName(/^h1, /)
+  })
 })
 
 function play(from: string, to: string) {

@@ -8,7 +8,7 @@ import java.util.Objects;
  * Deleting stored games and putting them back (docs/specs/game-test-mode.md, decision 6). A deleted
  * game loses its analysis, its star and everything other modules made from it
  * ({@link GameDeletionListener}); only the game itself is remembered, so a retrieval skips it and
- * the owner can restore it.
+ * the owner can restore it. An imported game is not remembered: it is pasted again instead.
  */
 public interface GameDeletion {
 

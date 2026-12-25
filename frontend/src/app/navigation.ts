@@ -1,5 +1,6 @@
 // The header's destinations and their sub-menus. Moved from App.tsx.
 import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
+import { IMPORTED } from '../features/imported/importedRoutes'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
 import { GUIDED, OPENINGS_PUZZLES, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from '../features/practice/trainingRoutes'
@@ -36,6 +37,11 @@ export const navigation: Destination[] = [
     href: '#/openings',
     icon: 'openings',
     label: 'Openings',
+  },
+  {
+    href: IMPORTED,
+    icon: 'imported',
+    label: 'Imported',
   },
   {
     href: SETTINGS,

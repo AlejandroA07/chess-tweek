@@ -15,7 +15,7 @@ import {
 } from '../puzzles/ownPuzzleApi'
 import { LIST_LABELS, PuzzleRequestError, type TrainingList } from '../puzzles/puzzles'
 import type { GameReview } from './reviewData'
-import { moveLabel } from './reviewText'
+import { moveLabel, titleCase } from './reviewText'
 
 /** How long each move of the game stays on the board while it plays itself. */
 export const MOVE_MS = 900
@@ -202,7 +202,7 @@ export function GameTest({
       }
       setHintSquare(null)
       setLine((current) => [...current, uci, answer.opponentReply])
-      setFeedback('Correct. Your opponent replied; find the next move.')
+      setFeedback(`Correct. ${game.source !== 'import' ? 'Your opponent' : index % 2 === 0 ? 'Black' : 'White'} replied; find the next move.`)
     })
     return accepted
   }
@@ -218,14 +218,19 @@ export function GameTest({
 
   const last = index === 0 ? null : plies[index - 1]
   const attempt = phase.kind === 'solving' || phase.kind === 'done' ? phase.attempt : null
-  const side = game.ownerColor === 'white' ? 'White' : 'Black'
+  // The side that solves: the owner's, or in an imported game the side of the puzzle being played
+  // or coming next (docs/specs/imported-page.md, decision 7).
+  const imported = game.source === 'import'
+  const solverPly = phase.kind === 'moving' ? phase.target + 1 : index + 1
+  const orientation = !imported ? game.ownerColor : solverPly % 2 === 1 ? 'white' : 'black'
+  const side = titleCase(orientation)
   return (
     <section className={styles.test} aria-label="Test mode">
       <div className={styles.board} data-active-board>
         {attempt === null ? (
           <ChessBoard
             fen={last === null ? review.initialFen : last.fen}
-            orientation={game.ownerColor}
+            orientation={orientation}
             label={last === null ? 'Starting position.' : `Position after ${moveLabel(last.ply, last.san)}.`}
             highlight={last?.uci ?? null}
             arrow={null}
@@ -234,7 +239,7 @@ export function GameTest({
           <InteractiveChessBoard
             key={attempt.attemptId}
             fen={attempt.positionFen}
-            orientation={game.ownerColor}
+            orientation={orientation}
             label={`Puzzle ${progress.position}: ${side} to move`}
             disabled={busy || phase.kind === 'done'}
             solution={null}
@@ -252,14 +257,14 @@ export function GameTest({
         <h2 ref={headingRef} tabIndex={-1}>{title(phase, side)}</h2>
         {phase.kind === 'moving' && (
           <>
-            <p>The game plays on to your next puzzle.</p>
+            <p>The game plays on to the next puzzle.</p>
             <button type="button" className={styles.secondary} onClick={() => setIndex(phase.target)}>Skip to the puzzle</button>
           </>
         )}
         {phase.kind === 'solving' && (
           <>
             <p>
-              In the game you played {moveLabel(index + 1, plies[index].san)}. Find the better move.
+              In the game {imported ? side : 'you'} played {moveLabel(index + 1, plies[index].san)}. Find the better move.
               {' '}You can try as often as you like.
             </p>
             <p className={styles.feedback} role="status">
@@ -278,7 +283,7 @@ export function GameTest({
           <>
             <p role="status">
               {phase.revealed && 'This puzzle does not count as solved in this run. '}
-              Training List: {LIST_LABELS[phase.list]}.
+              {!imported && `Training List: ${LIST_LABELS[phase.list]}.`}
             </p>
             <button type="button" className={styles.primary} disabled={busy} onClick={proceed}>Continue</button>
           </>

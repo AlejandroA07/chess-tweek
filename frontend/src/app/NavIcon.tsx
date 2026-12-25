@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import styles from './App.module.css'
 
-export type IconName = 'dashboard' | 'training' | 'games' | 'puzzles' | 'openings' | 'admin'
+export type IconName = 'dashboard' | 'training' | 'games' | 'puzzles' | 'openings' | 'imported' | 'admin'
 
 export function NavIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
@@ -11,6 +11,7 @@ export function NavIcon({ name }: { name: IconName }) {
     games: <path d="M8 4h8l-1 5 3 3v8H6v-8l3-3zm1 8h6m-7 4h8" />,
     puzzles: <path d="M9 4a3 3 0 1 1 6 0v3h3v4a3 3 0 1 0 0 6v3h-5v-3a3 3 0 1 0-6 0v3H3v-6h3a3 3 0 1 0 0-6H3V7h6z" />,
     openings: <path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zm16 0h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6zM6 9h3m-3 3h3m9-3h-3m3 3h-3" />,
+    imported: <path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5" />,
     admin: <path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7zm0 5v5m0 3v.1" />,
   }
 

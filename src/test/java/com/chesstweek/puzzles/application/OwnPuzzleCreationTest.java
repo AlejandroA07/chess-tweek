@@ -94,6 +94,24 @@ class OwnPuzzleCreationTest {
         }
     }
 
+    /** Neither side of an imported game is the owner's, so its Test mode covers both. */
+    @Test
+    void anImportedGameGetsPuzzlesFromBothSidesUnlessItIsGone() {
+        var imported = new GameRef(GameRef.Source.IMPORT, "a1b2c3d4e5f6g7h8");
+        try (var application = start()) {
+            reviews.served = imported;
+            creation(application).completed(OWNER, imported, Perspective.OPPONENT_MOVES);
+            assertThat(jdbc(application).queryForList(
+                    "SELECT source_ply FROM training_own_puzzle ORDER BY source_ply", Integer.class))
+                    .containsExactly(3, 4, 5);
+
+            jdbc(application).update("DELETE FROM training_own_puzzle");
+            reviews.deletedOnceRead = true;
+            creation(application).completed(OWNER, imported, Perspective.BOTH);
+            assertThat(count(application)).isZero();
+        }
+    }
+
     @Test
     void aGameDeletedWhileItsReviewWasReadKeepsNoPuzzles() {
         try (var application = start()) {
@@ -311,12 +329,15 @@ class OwnPuzzleCreationTest {
         final List<Side> requested = new ArrayList<>();
         boolean ownerAnalyzed = true;
         long ownerVersion = 11;
+        GameRef served = GAME;
+        /** The game is found for its sides' findings, but no longer when asked for by itself. */
+        boolean deletedOnceRead;
         List<GameReviews.Tactic> blunderTactics = List.of(new GameReviews.Tactic("fork", "missed", "B", "b5", List.of()));
 
         @Override
         public Optional<GameReview> review(String accountId, GameRef game, Side side) {
             requested.add(side);
-            if (!OWNER.equals(accountId) || !GAME.equals(game)) {
+            if (!OWNER.equals(accountId) || !served.equals(game) || (deletedOnceRead && side == null)) {
                 return Optional.empty();
             }
             SideReview selected = null;
@@ -332,7 +353,7 @@ class OwnPuzzleCreationTest {
                                 List.of())));
             }
             return Optional.of(new GameReview(
-                    catalogGame(), fenBefore(1), plies(), null, null, null, selected));
+                    catalogGame(served), fenBefore(1), plies(), null, null, null, selected));
         }
     }
 
@@ -369,8 +390,12 @@ class OwnPuzzleCreationTest {
     }
 
     private static CatalogGame catalogGame() {
+        return catalogGame(GAME);
+    }
+
+    private static CatalogGame catalogGame(GameRef ref) {
         return new CatalogGame(
-                GAME, PLAYED, PLAYED.plusSeconds(600), CatalogGame.Status.RESIGN,
+                ref, PLAYED, PLAYED.plusSeconds(600), CatalogGame.Status.RESIGN,
                 CatalogGame.Result.LOSS, CatalogGame.Color.WHITE, 1500, null,
                 new CatalogGame.Opponent(CatalogGame.OpponentKind.USER, "rival", "Rival", 1480,
                         null, null),

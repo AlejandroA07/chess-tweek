@@ -36,6 +36,7 @@ describe('App', () => {
       'Games',
       'Puzzles',
       'Openings',
+      'Imported',
       'Settings',
     ])
     expect(within(navigation).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(

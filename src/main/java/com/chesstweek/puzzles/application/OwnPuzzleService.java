@@ -30,7 +30,7 @@ class OwnPuzzleService implements OwnPuzzles {
     private static final Pattern ACCOUNT_ID = Pattern.compile("[A-Za-z0-9_-]{1,32}");
     private static final Pattern LICHESS_ID = Pattern.compile("[A-Za-z0-9]{8,32}");
     private static final Pattern CHESSCOM_ID = Pattern.compile("[0-9]{1,20}");
-    private static final Pattern BOT_ID = Pattern.compile("[a-z0-9]{16}");
+    private static final Pattern LOCAL_ID = Pattern.compile("[a-z0-9]{16}");
     private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
     private static final Pattern ECO = Pattern.compile("[A-E][0-9]{2}");
     private static final Pattern THEME = Pattern.compile("[a-z_]{1,40}");
@@ -156,7 +156,7 @@ class OwnPuzzleService implements OwnPuzzles {
         return switch (source) {
             case "lichess" -> LICHESS_ID.matcher(gameId).matches();
             case "chesscom" -> CHESSCOM_ID.matcher(gameId).matches();
-            case "bot" -> BOT_ID.matcher(gameId).matches();
+            case "bot", "import" -> LOCAL_ID.matcher(gameId).matches();
             default -> false;
         };
     }

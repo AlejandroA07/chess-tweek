@@ -18,8 +18,9 @@ import com.chesstweek.puzzles.api.OwnPuzzles;
 
 /**
  * Turns every owner inaccuracy, mistake, and blunder of a just-completed My Moves analysis into an
- * Own Puzzle. Opponent Moves findings never create one. It reads only the public game review, so
- * the game-review and training modules stay independent.
+ * Own Puzzle. Opponent Moves findings never create one, except in an imported game: neither side is
+ * the owner's there, so its Test mode covers both (docs/specs/imported-page.md, decision 7). It
+ * reads only the public game review, so the game-review and training modules stay independent.
  */
 @Component
 public class OwnPuzzleCreation implements AnalysisCompletionListener {
@@ -38,28 +39,44 @@ public class OwnPuzzleCreation implements AnalysisCompletionListener {
 
     @Override
     public void completed(String accountId, GameRef game, GameAnalysis.Perspective perspective) {
-        if (perspective == GameAnalysis.Perspective.OPPONENT_MOVES) {
+        if (perspective == GameAnalysis.Perspective.OPPONENT_MOVES && !imported(game)) {
             return;
         }
         create(accountId, game);
     }
 
-    /** Makes the game's missing Own Puzzles from its stored My Moves analysis, if it has one. */
+    /** Makes the game's missing Own Puzzles from its stored analysis, if it has one. */
     void create(String accountId, GameRef game) {
-        GameReviews.GameReview review =
-                reviews.review(accountId, game, GameReviews.Side.MY_MOVES).orElse(null);
-        if (review == null || review.selected() == null
-                || review.selected().side() != GameReviews.Side.MY_MOVES) {
+        create(accountId, game, GameReviews.Side.MY_MOVES);
+        if (imported(game)) {
+            create(accountId, game, GameReviews.Side.OPPONENT_MOVES);
+        }
+    }
+
+    private void create(String accountId, GameRef game, GameReviews.Side side) {
+        GameReviews.GameReview review = reviews.review(accountId, game, side).orElse(null);
+        if (review == null || review.selected() == null || review.selected().side() != side) {
             return;
         }
         List<OwnPuzzles.NewOwnPuzzle> puzzles = puzzles(review);
         if (!puzzles.isEmpty()) {
             ownPuzzles.create(accountId, puzzles);
             // The game may have been deleted since its review was read; its puzzles must not outlive it.
-            if (deletion.isDeleted(accountId, game)) {
+            if (gone(accountId, game)) {
                 removal.removeGame(accountId, game);
             }
         }
+    }
+
+    /** A deleted import is not kept among the deleted games, so its game is looked for instead. */
+    private boolean gone(String accountId, GameRef game) {
+        return imported(game)
+                ? reviews.review(accountId, game, null).isEmpty()
+                : deletion.isDeleted(accountId, game);
+    }
+
+    private static boolean imported(GameRef game) {
+        return game.source() == GameRef.Source.IMPORT;
     }
 
     private static List<OwnPuzzles.NewOwnPuzzle> puzzles(GameReviews.GameReview review) {

@@ -15,6 +15,7 @@ const publicFiles = {
     'CoachPanel', 'FavoriteStar', 'GameRetrievalPanel', 'chessComPlayer', 'coach', 'favoriteGames',
     'deletedGames', 'gameCatalog', 'gameLists', 'gameRef', 'gameRetrieval', 'reviewData', 'tacticText',
   ],
+  imported: ['importApi', 'importedRoutes', 'importText'],
   openings: ['MyOpenings', 'openingExplorer'],
   practice: ['guidedGameApi', 'thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [

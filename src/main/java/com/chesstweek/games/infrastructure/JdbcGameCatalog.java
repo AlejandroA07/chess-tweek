@@ -282,7 +282,9 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
             filters.append(" AND variant = :variant");
             parameters.addValue("variant", query.variant().value());
         }
-        if (query.source() != null) {
+        if (query.source() == null) {
+            filters.append(" AND source <> 'import'");
+        } else {
             filters.append(" AND source = :source");
             parameters.addValue("source", query.source().value());
         }
@@ -397,7 +399,7 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
     @Transactional
     public StarOutcome star(String accountId, GameRef game) {
         requireAccountId(accountId);
-        if (find(accountId, game).isEmpty()) {
+        if (game == null || game.source() == GameRef.Source.IMPORT || find(accountId, game).isEmpty()) {
             return StarOutcome.NOT_FOUND;
         }
         MapSqlParameterSource parameters = favoriteParameters(accountId, game)
@@ -455,7 +457,7 @@ public class JdbcGameCatalog implements GameCatalog, GameCatalogStore, GameLooku
                       WHERE account_id = :accountId AND side = 'owner'
                       GROUP BY source, game_id) v
                   ON v.source = g.source AND v.game_id = g.game_id
-                WHERE g.account_id = :accountId
+                WHERE g.account_id = :accountId AND g.source <> 'import'
                 ORDER BY v.analyzed_at_ms DESC, g.played_at_ms DESC, g.source, g.game_id
                 LIMIT :limit
                 """, new MapSqlParameterSource("accountId", accountId).addValue("limit", RECENTLY_ANALYZED),

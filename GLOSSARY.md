@@ -24,6 +24,14 @@ _Avoid_: My Puzzle, report puzzle
 A run through one game's Own Puzzles in move order, in which the game plays itself between them. Solving all of them without Show solution gives the game the Puzzles solved tag.
 _Avoid_: Exam, Practice Session
 
+**Import**:
+PGN or FEN text the owner pasted on the Imported page, stored under a title of theirs with the games and positions it held. Nothing in it appears on any other page.
+_Avoid_: Retrieval (games from Lichess or Chess.com), study, library import
+
+**Package**:
+The positions of one Import, played or looked at one after the other in the order they were pasted.
+_Avoid_: Course, Training List
+
 **Practice positions**:
 An untimed game against Stockfish from the start or from a position in the owner's games, with a verdict on each move and take-backs. Called Guided Game until 2026-12-24; the code keeps that name.
 _Avoid_: Guided Game (in the interface), Play a game

@@ -1,15 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import styles from './DeleteGame.module.css'
 import { deleteGame, DeletedGameError } from './deletedGames'
+import type { ImportedGameDetail } from '../imported/importApi'
 import type { CatalogGame } from './gameCatalog'
 
 /** Deletes one stored game after a confirmation (docs/specs/game-test-mode.md, decision 6). */
 export function DeleteGame({
   game,
+  imported = null,
   onDeleted,
   onSessionFailure,
 }: {
   game: CatalogGame
+  /** The players of an imported game, which has no owner's side. */
+  imported?: ImportedGameDetail | null
   onDeleted: () => void
   onSessionFailure: (failure: 'not_connected') => void
 }) {
@@ -19,6 +23,9 @@ export function DeleteGame({
   const keepRef = useRef<HTMLButtonElement>(null)
   const deleteRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
+  const isImport = game.source === 'import'
+  const name = !isImport ? `the game against ${game.opponent.name}`
+    : imported === null ? 'this game' : `the game ${imported.game.white} – ${imported.game.black}`
 
   // The confirmation takes focus at its safest control; closing it returns focus to Delete.
   const wasConfirming = useRef(false)
@@ -54,9 +61,9 @@ export function DeleteGame({
       {confirming ? (
         <div className={styles.confirm} role="group" aria-labelledby={titleId}>
           <p id={titleId}>
-            <strong>Delete the game against {game.opponent.name}?</strong> This also deletes its analysis,
-            your notes, and its puzzles with their training results. You can restore the game in Settings,
-            but not the rest.
+            <strong>Delete {name}?</strong> {isImport
+              ? 'This also deletes its analysis and its puzzles. It cannot be restored; to have it back, import it again.'
+              : 'This also deletes its analysis, your notes, and its puzzles with their training results. You can restore the game in Settings, but not the rest.'}
           </p>
           <div className={styles.actions}>
             <button ref={keepRef} type="button" disabled={busy} onClick={() => setConfirming(false)}>Keep game</button>
@@ -67,7 +74,7 @@ export function DeleteGame({
         <button
           ref={deleteRef}
           type="button"
-          aria-label={`Delete game against ${game.opponent.name}`}
+          aria-label={isImport ? 'Delete this game' : `Delete game against ${game.opponent.name}`}
           onClick={() => {
             setError(null)
             setConfirming(true)

@@ -530,6 +530,62 @@ export interface HintResponse {
     fromSquare: string;
 }
 
+export interface ImportCreatedResponse {
+    id: number;
+}
+
+export interface ImportDetailResponse {
+    createdAt: DateAsString;
+    games: ImportedGameResponse[];
+    id: number;
+    positions: ImportedPositionResponse[];
+    title: string;
+}
+
+export interface ImportedGameDetailResponse {
+    game: ImportedGameResponse;
+    importId: number;
+    importTitle: string;
+}
+
+export interface ImportedGameResponse {
+    black: string;
+    blackRating: number | null;
+    event: string | null;
+    gameId: string;
+    moves: number;
+    playedOn: string | null;
+    result: string;
+    white: string;
+    whiteRating: number | null;
+}
+
+export interface ImportedPositionResponse {
+    comment: string | null;
+    fen: string;
+    name: string | null;
+    number: number;
+    progress: ImportProgress | null;
+    solverMoves: number;
+}
+
+export interface ImportListResponse {
+    imports: ImportSummaryResponse[];
+}
+
+export interface ImportMoveResponse {
+    outcome: ImportMoveOutcome;
+    reply: string | null;
+}
+
+export interface ImportPreviewResponse {
+    games: number;
+    positions: number;
+    skipped: SkippedImportResponse[];
+    skippedCount: number;
+    withSolution: number;
+}
+
 export interface ImportResponse {
     completedAt: string | null;
     conflictingRecords: number;
@@ -551,6 +607,19 @@ export interface ImportResponse {
     unchangedPuzzles: number;
     updatedAt: string;
     updatedPuzzles: number;
+}
+
+export interface ImportSolutionResponse {
+    moves: string[];
+}
+
+export interface ImportSummaryResponse {
+    createdAt: DateAsString;
+    done: number;
+    games: number;
+    id: number;
+    positions: number;
+    title: string;
 }
 
 export interface IndexEntryBody {
@@ -1295,6 +1364,13 @@ export interface SessionAttemptResponse<A> {
     total: number;
 }
 
+export interface SkippedImportResponse {
+    detail: string | null;
+    label: string;
+    number: number;
+    reason: ImportSkipReason;
+}
+
 export interface SourceGameResponse {
     gameId: string;
     ply: number;
@@ -1509,7 +1585,7 @@ export type EngineState = "not_checked" | "ready" | "not_installed" | "not_execu
 
 export type GameOutcome = "win" | "draw" | "loss";
 
-export type GameSite = "lichess" | "chesscom" | "bot";
+export type GameSite = "lichess" | "chesscom" | "bot" | "import";
 
 export type GameSpeed = "ultraBullet" | "bullet" | "blitz" | "rapid" | "classical" | "correspondence";
 
@@ -1526,6 +1602,12 @@ export type GuidedPhase = "owner_to_move" | "engine_to_move" | "finished";
 export type GuidedResult = "white_wins" | "black_wins" | "draw" | "stopped";
 
 export type HealthStatus = "ok";
+
+export type ImportMoveOutcome = "correct" | "solved" | "wrong";
+
+export type ImportProgress = "solved" | "shown" | "seen";
+
+export type ImportSkipReason = "illegal_move" | "unreadable_position" | "other_variant" | "no_moves" | "too_long";
 
 export type IssueKind = "rejected" | "conflict";
 
@@ -1553,7 +1635,7 @@ export type NoteSource = "starter" | "owner";
 
 export type OpponentKind = "stockfish" | "common_replies";
 
-export type OwnGameSource = "lichess" | "chesscom" | "bot";
+export type OwnGameSource = "lichess" | "chesscom" | "bot" | "import";
 
 export type OwnLabel = "inaccuracy" | "mistake" | "blunder";
 

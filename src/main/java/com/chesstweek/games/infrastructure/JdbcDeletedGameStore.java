@@ -37,7 +37,9 @@ public class JdbcDeletedGameStore implements DeletedGameStore {
     @Transactional
     public boolean delete(String accountId, GameRef game, Instant deletedAt, Runnable related) {
         Object[] key = key(accountId, game);
-        int kept = jdbc.update("INSERT INTO game_review_deleted_game (" + COLUMNS + ", deleted_at_ms) SELECT "
+        // An imported game goes for good; only games a retrieval could bring back are remembered.
+        int kept = game.source() == GameRef.Source.IMPORT ? stored(key) : jdbc.update(
+                "INSERT INTO game_review_deleted_game (" + COLUMNS + ", deleted_at_ms) SELECT "
                         + COLUMNS + ", ? FROM game_review_game" + ONE_GAME,
                 deletedAt.toEpochMilli(), key[0], key[1], key[2]);
         if (kept == 0) {
@@ -48,6 +50,10 @@ public class JdbcDeletedGameStore implements DeletedGameStore {
         jdbc.update("DELETE FROM game_review_analysis_version" + ONE_GAME, key);
         jdbc.update("DELETE FROM game_review_game" + ONE_GAME, key);
         return true;
+    }
+
+    private int stored(Object[] key) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM game_review_game" + ONE_GAME, Integer.class, key);
     }
 
     @Override

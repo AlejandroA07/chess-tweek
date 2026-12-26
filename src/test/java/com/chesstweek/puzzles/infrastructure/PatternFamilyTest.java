@@ -88,7 +88,7 @@ class PatternFamilyTest {
                     new PatternFamilies.PackageEntry(FROM_1500, 11, null),
                     new PatternFamilies.PackageEntry(FROM_1900, 10, null));
 
-            assertThat(families.families("discoveredAttack")).isEmpty();
+            assertThat(families.families("hangingPiece")).isEmpty();
             assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
             assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
         }
@@ -118,6 +118,31 @@ class PatternFamilyTest {
             assertThat(ready(families)).isEqualTo(forks);
             assertThat(families.family(OWNER, "pin", "bishop-king")).isEmpty();
             assertThat(families.next(OWNER, "skewer", "bishop-piece", FROM_1500).progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1600));
+        }
+    }
+
+    @Test
+    void aDiscoveredAttackFamilyIsThePieceBehindAndWhetherItGivesCheck() {
+        try (var application = start()) {
+            fixture(application);
+            Inserter discovered = new Inserter(application.getBean(JdbcTemplate.class), "discoveredAttack");
+            for (int index = 0; index < 12; index++) {
+                discovered.puzzle("3r1rk1/pp1q1ppp/3bp3/4n3/3P1B2/2P5/P3QPPP/3R1RK1 w - - 0 16",
+                        List.of("d4e5", "d6e7", "d1d7"), 1600, 90);
+            }
+            // A check and a double check are one family.
+            for (int index = 0; index < 5; index++) {
+                discovered.puzzle("4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1", List.of("e4f6"), 1600, 90);
+                discovered.puzzle("4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1", List.of("e4c5"), 1600, 90);
+            }
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+
+            PatternFamilies families = families(application);
+            assertThat(families.families("discoveredAttack").orElseThrow().families()).containsExactly(
+                    new PatternFamilies.FamilySummary("rook-attack", 12, List.of(new PatternFamilies.BandSize(FROM_1500, 12))),
+                    new PatternFamilies.FamilySummary("rook-check", 10, List.of(new PatternFamilies.BandSize(FROM_1500, 10))));
+            assertThat(families.next(OWNER, "discoveredAttack", "rook-check", FROM_1500).progress())
                     .isEqualTo(new PatternFamilies.Progress(1, 1600));
         }
     }

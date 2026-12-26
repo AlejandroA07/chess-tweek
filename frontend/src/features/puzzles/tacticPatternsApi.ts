@@ -11,7 +11,8 @@ import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 /**
  * The Tactic patterns client (docs/specs/pattern-families.md): the families of each motif (forks by
  * the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it
- * goes through), each with a package per rating band. Requests go through the Puzzle client, so a lost session and a finished package
+ * goes through, discovered attacks by the piece behind and whether it gives check), each with a
+ * package per rating band. Requests go through the Puzzle client, so a lost session and a finished package
  * (`ladder_complete`) are reported the same way.
  */
 
@@ -22,13 +23,24 @@ const PIN_FAMILY_KEYS = [
 const SKEWER_FAMILY_KEYS = [
   'rook-king', 'rook-piece', 'queen-king', 'queen-piece', 'bishop-king', 'bishop-piece',
 ] as const
+const DISCOVERED_FAMILY_KEYS = [
+  'queen-attack', 'queen-check', 'rook-attack', 'rook-check', 'bishop-attack', 'bishop-check',
+] as const
 /** A key names one family across every motif, so an address needs no motif. */
 export type TacticFamilyKey = (typeof FORK_FAMILY_KEYS)[number] | (typeof PIN_FAMILY_KEYS)[number]
-  | (typeof SKEWER_FAMILY_KEYS)[number]
+  | (typeof SKEWER_FAMILY_KEYS)[number] | (typeof DISCOVERED_FAMILY_KEYS)[number]
 
 /** The motifs with families, in the order the page shows them. */
-const MOTIFS = ['fork', 'pin', 'skewer'] as const
+const MOTIFS = ['fork', 'pin', 'skewer', 'discoveredAttack'] as const
 export type TacticMotif = (typeof MOTIFS)[number]
+
+/** Each motif's heading on the page, and one of its puzzles in the player's "Next fork". */
+export const TACTIC_MOTIFS: Record<TacticMotif, { title: string; one: string }> = {
+  fork: { title: 'Forks', one: 'fork' },
+  pin: { title: 'Pins', one: 'pin' },
+  skewer: { title: 'Skewers', one: 'skewer' },
+  discoveredAttack: { title: 'Discovered attacks', one: 'discovered attack' },
+}
 
 /** A band as "low-high". The bands follow the library's rating range, so the server decides which exist. */
 export type TacticBandKey = string
@@ -49,12 +61,14 @@ export type TacticStep = { attempt: PuzzleAttempt; place: TacticPlace }
 const BASE = '/api/training/puzzles/families'
 
 export function isTacticFamilyKey(value: unknown): value is TacticFamilyKey {
-  return isOneOf(value, FORK_FAMILY_KEYS) || isOneOf(value, PIN_FAMILY_KEYS) || isOneOf(value, SKEWER_FAMILY_KEYS)
+  return isOneOf(value, FORK_FAMILY_KEYS) || isOneOf(value, PIN_FAMILY_KEYS)
+    || isOneOf(value, SKEWER_FAMILY_KEYS) || isOneOf(value, DISCOVERED_FAMILY_KEYS)
 }
 
 export function motifOf(family: TacticFamilyKey): TacticMotif {
   if (isOneOf(family, FORK_FAMILY_KEYS)) return 'fork'
-  return isOneOf(family, PIN_FAMILY_KEYS) ? 'pin' : 'skewer'
+  if (isOneOf(family, PIN_FAMILY_KEYS)) return 'pin'
+  return isOneOf(family, SKEWER_FAMILY_KEYS) ? 'skewer' : 'discoveredAttack'
 }
 
 export function isTacticBandKey(value: unknown): value is TacticBandKey {

@@ -67,6 +67,9 @@ class PatternFamilyControllerTest {
                 .andExpect(jsonPath("$.packages[1].progress").doesNotExist());
         assertThat(families.accounts).containsExactly("owner-id");
 
+        // A Lichess Theme key can hold capitals after its first letter.
+        mockMvc.perform(get(BASE + "/discoveredAttack/queen-attack").cookie(SESSION)).andExpect(status().isOk());
+
         families.missing = true;
         mockMvc.perform(get(BASE + "/pin").cookie(SESSION))
                 .andExpect(status().isNotFound())

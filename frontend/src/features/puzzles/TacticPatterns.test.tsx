@@ -6,6 +6,7 @@ import { requestUrl, settle } from '../../test/fetchStub'
 const BASE = '/api/training/puzzles/families/fork'
 const PINS = '/api/training/puzzles/families/pin'
 const SKEWERS = '/api/training/puzzles/families/skewer'
+const DISCOVERED = '/api/training/puzzles/families/discoveredAttack'
 const PUZZLE_FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
 
 type Handler = (url: string, init?: RequestInit) => Response | undefined
@@ -62,6 +63,14 @@ const SKEWER_LIST = {
     { key: 'bishop-piece', puzzles: 1_374, packages: [band('1500-1700', 1_374)] },
   ],
 }
+const NO_DISCOVERED = { motif: 'discoveredAttack', families: [] }
+const DISCOVERED_LIST = {
+  motif: 'discoveredAttack',
+  families: [
+    { key: 'queen-attack', puzzles: 11_849, packages: [band('1500-1700', 11_849)] },
+    { key: 'bishop-check', puzzles: 2_520, packages: [band('1500-1700', 2_520)] },
+  ],
+}
 const PIN_LIST = {
   motif: 'pin',
   families: [
@@ -87,9 +96,10 @@ function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState:
 describe('Tactic patterns', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists forks, pins and skewers apart, one card per family, largest first, with its packages', async () => {
+  it('lists each motif apart, one card per family, largest first, with its packages', async () => {
     const requests = stub((url) => url === BASE ? response(LIST) : url === PINS ? response(PIN_LIST)
-      : url === SKEWERS ? response(SKEWER_LIST) : undefined)
+      : url === SKEWERS ? response(SKEWER_LIST)
+      : url === DISCOVERED ? response(DISCOVERED_LIST) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     const list = await screen.findByRole('list', { name: 'Forks' })
@@ -113,12 +123,16 @@ describe('Tactic patterns', () => {
       .toEqual(['Rook skewers through the king', 'Bishop skewers through another piece'])
     expect(within(skewers[1]).getByRole('link', { name: 'Open Bishop skewers through another piece' }))
       .toHaveAttribute('href', '#/training/tactic-patterns/bishop-piece')
-    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`, `GET ${SKEWERS}`])
+    const discovered = within(screen.getByRole('region', { name: 'Discovered attacks' })).getAllByRole('listitem')
+    expect(discovered.map((card) => within(card).getByRole('heading').textContent))
+      .toEqual(['Queen attacks opened by another piece', 'Bishop checks uncovered by another piece'])
+    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`, `GET ${SKEWERS}`, `GET ${DISCOVERED}`])
   })
 
   it('leaves out a motif that has no families yet', async () => {
     stub((url) => url === BASE ? response(LIST) : url === PINS ? response(NO_PINS)
-      : url === SKEWERS ? response(NO_SKEWERS) : undefined)
+      : url === SKEWERS ? response(NO_SKEWERS)
+      : url === DISCOVERED ? response(NO_DISCOVERED) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByRole('heading', { name: 'Forks' })).toBeInTheDocument()
@@ -127,7 +141,8 @@ describe('Tactic patterns', () => {
 
   it('says how tactic patterns appear when there are none yet', async () => {
     stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : url === PINS ? response(NO_PINS)
-      : url === SKEWERS ? response(NO_SKEWERS) : undefined)
+      : url === SKEWERS ? response(NO_SKEWERS)
+      : url === DISCOVERED ? response(NO_DISCOVERED) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByText(
@@ -140,6 +155,7 @@ describe('Tactic patterns', () => {
     stub((url) => {
       if (url === PINS) return response(PIN_LIST)
       if (url === SKEWERS) return response(NO_SKEWERS)
+      if (url === DISCOVERED) return response(NO_DISCOVERED)
       if (url !== BASE) return undefined
       calls++
       return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(LIST)
@@ -232,6 +248,17 @@ describe('Tactic patterns', () => {
     expect(requests).toEqual([`GET ${SKEWERS}/rook-piece`])
   })
 
+  it('explains a discovered attack family from its own addresses', async () => {
+    const requests = stub((url) => url === `${DISCOVERED}/rook-check`
+      ? response({ motif: 'discoveredAttack', key: 'rook-check', packages: [band('1500-1700', 3_002)] }) : undefined)
+    show({ kind: 'families', family: 'rook-check', band: null })
+
+    expect(await screen.findByRole('heading', { name: 'Rook checks uncovered by another piece' })).toBeInTheDocument()
+    expect(screen.getByText('Every move that uncovers a check from the rook behind it. '
+      + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
+    expect(requests).toEqual([`GET ${DISCOVERED}/rook-check`])
+  })
+
   it('plays a package with its place beside the board until nothing is left', async () => {
     let served = 0
     const requests = stub((url) => {
@@ -271,7 +298,7 @@ describe('Tactic patterns', () => {
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 
-    stub((url) => [BASE, PINS, SKEWERS].includes(url) ? response({ error: 'not_connected' }, 401) : undefined)
+    stub((url) => [BASE, PINS, SKEWERS, DISCOVERED].includes(url) ? response({ error: 'not_connected' }, 401) : undefined)
     const onSessionFailure = show({ kind: 'families', family: null, band: null })
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })

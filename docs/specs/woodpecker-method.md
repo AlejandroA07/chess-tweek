@@ -30,7 +30,7 @@ A set of 500 has:
 - 95 named mates: 5 for each of the 19 mate patterns;
 - 55 other mates: mate in one to four without a named pattern.
 
-A puzzle counts for the theme it was picked for, whatever other themes it has. The rarest themes choose first. When a theme runs short, the others fill its places in turn. The order is shuffled once and is then the same in every cycle.
+A puzzle counts for the theme it was picked for, whatever other themes it has. The rarest themes choose first. When a theme runs short, the others fill its places in turn: Lichess has no middlegame zugzwang puzzles, for example, so the Middlegame set has none. The order is shuffled once and is then the same in every cycle.
 
 ## The cycles
 

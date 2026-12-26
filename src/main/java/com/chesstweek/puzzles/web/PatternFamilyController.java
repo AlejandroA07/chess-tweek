@@ -44,21 +44,17 @@ public final class PatternFamilyController {
         this.families = families;
     }
 
-    @GetMapping("/{motif}")
+    /** Every motif's families in one answer, because there are many motifs. */
+    @GetMapping
     public ResponseEntity<?> families(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
-                    String sealedSession,
-            @PathVariable("motif") String motif) {
-        if (!valid(MOTIF, motif)) {
-            return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
-        }
+                    String sealedSession) {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, account ->
-                families.families(motif)
-                        .<ResponseEntity<?>>map(list -> TrainingRequests.ok(new FamiliesResponse(
+                TrainingRequests.ok(new MotifsResponse(families.families().stream()
+                        .map(list -> new FamiliesResponse(
                                 list.motif(),
-                                list.families().stream().map(PatternFamilyController::summary).toList())))
-                        .orElseGet(() -> TrainingRequests.error(
-                                HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND)));
+                                list.families().stream().map(PatternFamilyController::summary).toList()))
+                        .toList())));
     }
 
     @GetMapping("/{motif}/{family}")
@@ -162,6 +158,8 @@ public final class PatternFamilyController {
     }
 
     public record FamiliesResponse(String motif, List<FamilySummaryResponse> families) {}
+
+    public record MotifsResponse(List<FamiliesResponse> motifs) {}
 
     public record FamilySummaryResponse(String key, int puzzles, List<PackageResponse> packages) {}
 

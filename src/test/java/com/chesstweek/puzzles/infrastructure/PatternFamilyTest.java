@@ -471,6 +471,51 @@ class PatternFamilyTest {
         }
     }
 
+    @Test
+    void eachNamedMateIsAFamilySplitByThePiecesInIt() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Inserter smothered = new Inserter(jdbc, "smotheredMate");
+            Inserter backRank = new Inserter(jdbc, "backRankMate");
+            Inserter arabian = new Inserter(jdbc, "arabianMate");
+            for (int index = 0; index < 10; index++) {
+                smothered.puzzle("6rk/6pp/8/4N3/8/8/8/6K1 w - - 0 1", List.of("e5f7"), 1600, 90);
+                backRank.puzzle("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", List.of("a1a8"), 1600, 90);
+                backRank.puzzle("4k3/5ppp/8/6B1/8/8/8/3R2K1 w - - 0 1", List.of("d1d8"), 1600, 90);
+            }
+            // Too few for a package.
+            for (int index = 0; index < 9; index++) {
+                arabian.puzzle("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", List.of("a1a8"), 1600, 90);
+            }
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            PatternFamilies families = families(application);
+
+            assertThat(families.families()).extracting(PatternFamilies.FamilyList::motif)
+                    .containsExactlyElementsOf(PatternFamilies.MOTIFS);
+            assertThat(families.families("smotheredMate").orElseThrow().families()).containsExactly(
+                    new PatternFamilies.FamilySummary("smothered-mate", 10, List.of(new PatternFamilies.BandSize(FROM_1500, 10))));
+            assertThat(families.families("arabianMate").orElseThrow().families()).isEmpty();
+            assertThat(targets(families, "backRankMate", "back-rank-mate")).containsExactly("r-alone", "r-b");
+            assertThat(families.next(OWNER, "backRankMate", "r-b", FROM_1500).progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1600));
+            // A mate is played under its own Theme only.
+            assertThat(families.family(OWNER, "smotheredMate", "back-rank-mate")).isEmpty();
+            // Rows that a rebuild of the motif would remove.
+            for (String motif : List.of("arabianMate", "smotheredMate")) {
+                jdbc.update("INSERT INTO training_puzzle_family_member VALUES (?, 'marker', 1500, 14, 3, 1650, 1)", motif);
+            }
+        }
+        // A start rebuilds neither a complete motif nor one too small for a package.
+        try (var application = start()) {
+            assertThat(application.getBean(JdbcTemplate.class).queryForList(
+                    "SELECT motif FROM training_puzzle_family_member WHERE family_key = 'marker' ORDER BY motif",
+                    String.class)).containsExactly("arabianMate", "smotheredMate");
+            assertThat(families(application).family(OWNER, "backRankMate", "r-b").orElseThrow().packages().getFirst()
+                    .progress()).isEqualTo(new PatternFamilies.Progress(1, 1600));
+        }
+    }
+
     private static List<String> targets(PatternFamilies families, String motif, String family) {
         return families.groups(motif, family).orElseThrow().targets().stream()
                 .map(PatternFamilies.FamilySummary::key).toList();

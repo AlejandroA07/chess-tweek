@@ -147,6 +147,38 @@ class PatternFamilyMigrationTest {
                 .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
     }
 
+    @Test
+    void everyLichessTacticJoinsAndEveryStoredRowIsKept(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "62");
+        var jdbc = new JdbcTemplate(dataSource);
+        String[] tables = {"fingerprint", "member", "package", "progress"};
+        for (String motif : new String[] {"fork", "pin", "skewer", "discoveredAttack"}) {
+            insertRows(jdbc, motif);
+        }
+        var before = new java.util.ArrayList<Object>();
+        for (String table : tables) {
+            before.add(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + table));
+        }
+
+        migrate(dataSource, "63");
+
+        for (int index = 0; index < tables.length; index++) {
+            assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))
+                    .isEqualTo(before.get(index)).hasSize(4);
+        }
+        // Every motif the application fills, and one of each later part of issue #265.
+        for (String motif : com.chesstweek.puzzles.api.PatternFamilies.NAMED_MATES) {
+            insertRows(jdbc, motif);
+        }
+        insertRows(jdbc, "hangingPiece");
+        insertRows(jdbc, "zugzwang");
+        for (String other : new String[] {"mateIn2", "endgame", "smotheredmate"}) {
+            assertThatThrownBy(() -> insertRows(jdbc, other))
+                    .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+        }
+    }
+
     private static void insertRows(JdbcTemplate jdbc, String motif) {
         jdbc.update("INSERT INTO training_puzzle_family_fingerprint VALUES (?, 1, 1, 'r_r-k-q', 14, 3)", motif);
         jdbc.update("INSERT INTO training_puzzle_family_member VALUES (?, 'rook', 1500, 14, 3, 1650, 1)", motif);

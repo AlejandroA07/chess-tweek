@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -60,7 +59,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
      * (decision 12, 2026-12-26). A Discovered attack family is the line's piece and whether the
      * fingerprint ends as an attack ({@code a}) or as a check or double check (decision 13, 2026-12-26).
      */
-    private static final Map<String, Grouping> GROUPINGS = Map.of(
+    private static final Map<String, Grouping> GROUPINGS = groupings(Map.of(
             "fork", new Grouping(PIECE, List.of("pawn", "knight", "bishop", "rook", "queen", "king")),
             "pin", new Grouping(
                     "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'w' THEN '-wins' ELSE '-holds' END)",
@@ -70,7 +69,17 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                     List.of("bishop-king", "bishop-piece", "rook-king", "rook-piece", "queen-king", "queen-piece")),
             "discoveredAttack", new Grouping(
                     "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'a' THEN '-attack' ELSE '-check' END)",
-                    List.of("bishop-attack", "bishop-check", "rook-attack", "rook-check", "queen-attack", "queen-check")));
+                    List.of("bishop-attack", "bishop-check", "rook-attack", "rook-check", "queen-attack", "queen-check"))));
+
+    /** Adds the named mates, each one family whatever its fingerprint (decision 15, 2026-12-26). */
+    private static Map<String, Grouping> groupings(Map<String, Grouping> byPiece) {
+        Map<String, Grouping> groupings = new HashMap<>(byPiece);
+        for (String theme : PatternFamilies.NAMED_MATES) {
+            String family = PatternFamilies.themeFamily(theme);
+            groupings.put(theme, new Grouping("'" + family + "'", List.of(family)));
+        }
+        return Map.copyOf(groupings);
+    }
 
     /** A group by target (decision 14, 2026-12-26): the pattern without the moves before it. */
     private static final String TARGET_GROUP = "substr(f.family_key, instr(f.family_key, '_') + 1)";
@@ -187,15 +196,35 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
 
     @Override
     public boolean packagesStale(String motif) {
-        Boolean stale = jdbc.queryForObject("""
-                SELECT (SELECT COUNT(DISTINCT family_key IN (%s)) FROM training_puzzle_family_package
-                        WHERE motif = ?) < 2
-                    AND EXISTS (
-                        SELECT 1 FROM training_puzzle_family_fingerprint
-                        WHERE motif = ? AND family_key IS NOT NULL)
-                """.formatted(GROUPINGS.get(motif).placeholders()), Boolean.class,
-                Stream.concat(GROUPINGS.get(motif).families().stream(), Stream.of(motif, motif)).toArray());
-        return Boolean.TRUE.equals(stale);
+        Grouping grouping = GROUPINGS.get(motif);
+        return missing(motif, "IN", grouping.family()) || missing(motif, "NOT IN", TARGET_GROUP);
+    }
+
+    /**
+     * Whether no package of a level is stored, though the fingerprints give one. A group by exact moves
+     * is never larger than its group by target, so the target level answers for both.
+     */
+    private boolean missing(String motif, String level, String key) {
+        Boolean stored = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM training_puzzle_family_package WHERE motif = ? AND family_key %s (%s))
+                """.formatted(level, GROUPINGS.get(motif).placeholders()), Boolean.class, withFamilies(motif));
+        if (Boolean.TRUE.equals(stored)) {
+            return false;
+        }
+        List<Band> bands = bands();
+        int low = bands.getFirst().low();
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM training_puzzle_category category
+                    JOIN training_puzzle_ladder_member l ON l.category_id = category.id
+                    JOIN training_puzzle_family_fingerprint f ON f.motif = ? AND f.puzzle_id = l.puzzle_id
+                    WHERE category.kind = 'theme' AND category.classification_key = ?
+                      AND l.rating >= ? AND l.rating < ? AND f.family_key IS NOT NULL
+                    GROUP BY %s, (l.rating - ?) / ?
+                    HAVING COUNT(*) >= ?)
+                """.formatted(key), Boolean.class, motif, motif, low, bands.getLast().high(), low, BAND_WIDTH,
+                PatternFamilies.MIN_PACKAGE_SIZE));
     }
 
     /** The rating bands of the feature's range, lowest first; there is always at least one. */

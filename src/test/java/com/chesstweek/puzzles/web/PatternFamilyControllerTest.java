@@ -40,19 +40,20 @@ class PatternFamilyControllerTest {
     private final FakeFamilies families = new FakeFamilies();
 
     @Test
-    void listsTheFamiliesOfAMotifAndOneFamilyWithItsPackages() throws Exception {
+    void listsEveryMotifsFamiliesAndOneFamilyWithItsPackages() throws Exception {
         MockMvc mockMvc = mockMvc(connected());
-        mockMvc.perform(get(BASE + "/fork").cookie(SESSION))
+        mockMvc.perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.motif").value("fork"))
-                .andExpect(jsonPath("$.preparing").doesNotExist())
-                .andExpect(jsonPath("$.families[0].key").value(FAMILY))
-                .andExpect(jsonPath("$.families[0].puzzles").value(1_814))
-                .andExpect(jsonPath("$.families[0].packages[0].key").value("1500-1700"))
-                .andExpect(jsonPath("$.families[0].packages[0].low").value(1500))
-                .andExpect(jsonPath("$.families[0].packages[0].high").value(1700))
-                .andExpect(jsonPath("$.families[0].packages[0].puzzles").value(892));
+                .andExpect(jsonPath("$.motifs.length()").value(2))
+                .andExpect(jsonPath("$.motifs[0].motif").value("fork"))
+                .andExpect(jsonPath("$.motifs[0].families[0].key").value(FAMILY))
+                .andExpect(jsonPath("$.motifs[0].families[0].puzzles").value(1_814))
+                .andExpect(jsonPath("$.motifs[0].families[0].packages[0].key").value("1500-1700"))
+                .andExpect(jsonPath("$.motifs[0].families[0].packages[0].low").value(1500))
+                .andExpect(jsonPath("$.motifs[0].families[0].packages[0].high").value(1700))
+                .andExpect(jsonPath("$.motifs[0].families[0].packages[0].puzzles").value(892))
+                .andExpect(jsonPath("$.motifs[1].motif").value("smotheredMate"));
 
         mockMvc.perform(get(BASE + "/fork/" + FAMILY).cookie(SESSION))
                 .andExpect(status().isOk())
@@ -73,7 +74,7 @@ class PatternFamilyControllerTest {
         mockMvc.perform(get(BASE + "/discoveredAttack/queen-attack").cookie(SESSION)).andExpect(status().isOk());
 
         families.missing = true;
-        mockMvc.perform(get(BASE + "/pin").cookie(SESSION))
+        mockMvc.perform(get(BASE + "/pin/rook-wins").cookie(SESSION))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("pattern_not_found"));
         mockMvc.perform(get(BASE + "/fork/q-kr").cookie(SESSION))
@@ -144,7 +145,7 @@ class PatternFamilyControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error").value("invalid_training_request"));
         }
-        mockMvc.perform(get(BASE + "/fork%27").cookie(SESSION))
+        mockMvc.perform(get(BASE + "/fork%27/knight").cookie(SESSION))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get(BASE + "/fork/n%3Ckq").cookie(SESSION))
                 .andExpect(status().isBadRequest());
@@ -170,7 +171,7 @@ class PatternFamilyControllerTest {
         assertThat(authorizations).hasValue(0);
 
         MockMvc disconnected = mockMvc(sealed -> LichessSessionAuthorization.disconnected(false));
-        disconnected.perform(get(BASE + "/fork").cookie(SESSION))
+        disconnected.perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("not_connected"));
         disconnected.perform(get(BASE + "/fork/" + FAMILY).cookie(SESSION))
@@ -213,6 +214,11 @@ class PatternFamilyControllerTest {
         NextOutcome outcome = NextOutcome.STARTED;
         boolean missing;
         RuntimeException failure;
+
+        @Override
+        public List<FamilyList> families() {
+            return List.of(families("fork").orElseThrow(), families("smotheredMate").orElseThrow());
+        }
 
         @Override
         public Optional<FamilyList> families(String motif) {

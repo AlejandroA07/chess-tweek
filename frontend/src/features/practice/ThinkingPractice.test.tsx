@@ -50,6 +50,8 @@ describe('ThinkingPractice', () => {
       .toEqual({ kind: 'families', family: 'knight', group: 'n-kq', band: null })
     expect(thinkingRoute('#/training/tactic-patterns/knight/qxc.kx_n-kq/1500-1700'))
       .toEqual({ kind: 'families', family: 'knight', group: 'qxc.kx_n-kq', band: '1500-1700' })
+    expect(thinkingRoute('#/training/tactic-patterns/double-bishop-mate/b-b/1500-1700'))
+      .toEqual({ kind: 'families', family: 'double-bishop-mate', group: 'b-b', band: '1500-1700' })
     // A group of another family, text that is no group, and a wrong band have no page.
     expect(thinkingRoute('#/training/tactic-patterns/knight/q-kr')).toBeNull()
     expect(thinkingRoute('#/training/tactic-patterns/knight/groups')).toBeNull()
@@ -100,19 +102,15 @@ describe('ThinkingPractice', () => {
           ],
         })
       }
-      if (url === '/api/training/puzzles/families/pin') {
-        return response({ motif: 'pin', families: [{ key: 'rook-wins', puzzles: 10, packages: [] }] })
-      }
-      if (url === '/api/training/puzzles/families/skewer') {
-        return response({ motif: 'skewer', families: [{ key: 'rook-king', puzzles: 10, packages: [] }] })
-      }
-      if (url === '/api/training/puzzles/families/discoveredAttack') {
-        return response({ motif: 'discoveredAttack', families: [{ key: 'queen-attack', puzzles: 10, packages: [] }] })
-      }
-      if (url === '/api/training/puzzles/families/fork') {
-        return response({ motif: 'fork', families: ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'].map((key) => ({
+      if (url === '/api/training/puzzles/families') {
+        const motif = (name: string, keys: string[]) => ({ motif: name, families: keys.map((key) => ({
           key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
         })) })
+        return response({ motifs: [
+          motif('fork', ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king']), motif('pin', ['rook-wins']),
+          motif('skewer', ['rook-king']), motif('discoveredAttack', ['queen-attack']),
+          motif('backRankMate', ['back-rank-mate']), motif('smotheredMate', ['smothered-mate']),
+        ] })
       }
       if (url === '/api/training/woodpecker') {
         return response({
@@ -130,7 +128,7 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
-    expect(await within(card('Tactic patterns')).findByText('9 families of forks, pins, skewers and discovered attacks')).toBeInTheDocument()
+    expect(await within(card('Tactic patterns')).findByText('11 families of forks, pins, skewers, discovered attacks and named mates')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
 

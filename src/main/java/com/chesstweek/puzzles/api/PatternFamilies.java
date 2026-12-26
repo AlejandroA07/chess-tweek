@@ -1,9 +1,11 @@
 package com.chesstweek.puzzles.api;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Pattern families (Stage 9B, {@code docs/specs/pattern-families.md}): look-alike Puzzles back
@@ -14,7 +16,8 @@ import java.util.regex.Pattern;
  * decision 11, 2026-12-25). A Skewer family is the skewering piece and whether it goes through the
  * king or another piece ({@code rook-king}, {@code bishop-piece}; decision 12, 2026-12-26). A Discovered attack family is
  * the piece behind the one that moves, and whether it attacks or gives check ({@code queen-attack},
- * {@code rook-check}; decision 13, 2026-12-26).
+ * {@code rook-check}; decision 13, 2026-12-26). A named mate is one family ({@code smothered-mate};
+ * decision 15, 2026-12-26).
  *
  * <p>Inside a family the owner chooses how alike the Puzzles are (decision 14, 2026-12-26): the whole family,
  * a group by target, or a group by exact moves. A group's key is the end of the fingerprint ({@code n-kq}) or
@@ -28,8 +31,21 @@ import java.util.regex.Pattern;
  */
 public interface PatternFamilies {
 
-    /** The motifs with families, named by their Lichess Theme: in the order of decision 4. */
-    List<String> MOTIFS = List.of("fork", "pin", "skewer", "discoveredAttack");
+    /** The Lichess Themes of the named mates, each a motif with one family (decision 15, 2026-12-26). */
+    List<String> NAMED_MATES = List.of(
+            "anastasiaMate", "arabianMate", "backRankMate", "balestraMate", "blindSwineMate", "bodenMate",
+            "cornerMate", "doubleBishopMate", "dovetailMate", "epauletteMate", "hookMate", "killBoxMate",
+            "morphysMate", "operaMate", "pillsburysMate", "smotheredMate", "swallowstailMate", "triangleMate",
+            "vukovicMate");
+
+    /** The motifs with families, named by their Lichess Theme. */
+    List<String> MOTIFS = Stream.concat(
+            Stream.of("fork", "pin", "skewer", "discoveredAttack"), NAMED_MATES.stream()).toList();
+
+    /** The only family of a motif that is not split by piece: its Theme as a key, such as {@code smothered-mate}. */
+    static String themeFamily(String theme) {
+        return theme.replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT);
+    }
 
     /** The smallest package that is shown (owner decision, 2026-12-14). */
     int MIN_PACKAGE_SIZE = 10;
@@ -39,6 +55,9 @@ public interface PatternFamilies {
 
     /** The characters and length a family key can have, for checking keys at the boundary. */
     String FAMILY_KEY_PATTERN = "[a-z.=_-]{3," + MAX_FAMILY_KEY_LENGTH + "}";
+
+    /** Every motif's families, in the order of {@link #MOTIFS}. */
+    List<FamilyList> families();
 
     /** The motif's families with their shown packages, the largest first; empty for a motif without families. */
     Optional<FamilyList> families(String motif);

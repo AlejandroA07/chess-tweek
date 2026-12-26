@@ -37,8 +37,8 @@ public interface PatternFamilyStore {
     void rebuildPackages(String motif, int rulesVersion);
 
     /**
-     * Whether the motif's packages need a rebuild without any new fingerprint: fingerprints with a
-     * pattern exist, but no family's package was built, or no group's.
+     * Whether the motif's packages need a rebuild without any new fingerprint: no family's package is
+     * stored, or no group's, though the fingerprints give one that is large enough to show.
      */
     boolean packagesStale(String motif);
 

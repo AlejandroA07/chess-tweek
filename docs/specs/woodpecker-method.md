@@ -1,40 +1,60 @@
 # Woodpecker Method
 
-Status: proposed on 2026-12-25 (issue #236). The owner made decisions 1 to 4 and will review the rest later. Nothing is built yet. Research and sources: `docs/research/woodpecker-method.md`.
+Status: approved by the owner on 2026-12-26 (issue #236). Research and sources: `docs/research/woodpecker-method.md`.
 
 ## What the owner asked for
 
-A Woodpecker training mode done properly, following *The Woodpecker Method* (Axel Smith and Hans Tikkanen, Quality Chess, 2018): solve one fixed set of exercises, then solve the same set again in cycles, each faster than the last, until a whole cycle fits in one day.
+A Woodpecker training mode with the method of *The Woodpecker Method* (Axel Smith and Hans Tikkanen, Quality Chess, 2018) and with Lichess puzzles in place of the book's exercises: solve one fixed set, then solve the same set again in cycles, each faster than the last, until a whole cycle fits in one day.
 
 ## Owner decisions
 
-1. **The book is the design (2026-12-25).** The mode follows the method as the book gives it: its set, its cycles, its rules. Where the book's exact rules are not known yet (see "Open"), they are taken from the book before building, not invented.
-2. **A stand-alone feature under Training (2026-12-25).** Woodpecker is its own Training destination, with its own card and sub-menu entry. It shares nothing with other features and nothing else affects it:
-   - its attempts do not count in the Training Lists, the puzzle rating, or any other feature's progress;
-   - other features' progress, resets or index rebuilds do not change a Woodpecker set;
-   - this replaces #238's decision 5 for Woodpecker: a set does not follow the library's rating range once it is made, and its puzzles are kept even if the library is trimmed later.
-3. **The set's size is the book's (2026-12-25).** The book's set for most readers is Easy plus Intermediate: 984 exercises, 222 easy and 762 intermediate (about 23% and 77%). The Advanced section is left out, as the book advises.
-4. **Material (2026-12-25, proposed).** The owner does not own the book. A copy found online for free would be pirated and is not used. The set is built from the Lichess library, which is public domain (CC0), shaped as the book's set is (see "The set"). If the owner buys the book, it is read for its exact rules, and an import of exercises the owner enters into a file may be added later. Those exercises are only ever stored in the owner's local data, never in this public repository.
+1. **Lichess puzzles, the book's method (2026-12-26).** The book's own exercises are dropped. This replaces the earlier decisions about the book's 984 exercises and its easy and intermediate levels.
+2. **A stand-alone feature under Training (2026-12-25).** Woodpecker has its own card and sub-menu entry, after Tactic patterns, at `#/training/woodpecker`. It shares nothing with other features and nothing else affects it:
+   - its attempts do not count in the Training Lists or in any other feature's progress;
+   - a set keeps its puzzles when the app's rating or the library changes. Trimming the library and a backup keep them too.
+3. **The ratings (2026-12-26).** The 50 points that end 200 below the level (`docs/specs/player-rating.md`): level 1650 gives 1400 to 1449, level 1500 gives 1250 to 1299. They always follow the rating and are never fixed in the code.
+4. **A rating of its own (2026-12-26).** When the puzzles are too hard or too easy, the owner can change the rating for Woodpecker only. That starts a new set at cycle 1, and the old set's results stay. The page offers the new set; it never replaces a set by itself.
+5. **Three sets, each with its own cycles (2026-12-26):**
+   - **Mixed:** 500 puzzles from every phase of the game, balanced.
+   - **Middlegame:** 500 middlegame puzzles, balanced the same way.
+   - **Opening:** opening puzzles from the owner's openings only, the London System as White and the Caro-Kann Defense as Black (`docs/specs/openings-puzzles.md`). It takes all there are and is not balanced.
+6. **The book's cycles, with no minimum number (2026-12-26).** See "The cycles".
 
-## The set (proposed)
+My Openings is saved only in the browser, so the server cannot read it. The Opening set uses the two openings of Openings Puzzles.
 
-- **Size and grading:** 984 Lichess puzzles, 222 easy and 762 intermediate, easy first, as the book orders its levels. "Easy" and "intermediate" are relative to the owner's puzzle rating when the set is made. Proposal: easy is 400 to 200 points below it, intermediate 200 below to the rating itself. The book's own level ratings are not known.
-- **Quality:** the library's quality limits (`PuzzleLibraryFilter`), so each solution is clear and well tested.
-- **Mixed and blind:** motifs mixed as they come, and no theme, opening or rating is shown while solving, as the book gives "no prior information".
-- **Fixed:** chosen once, in a fixed order, the same in every cycle. A new set is a new start.
-- **What Lichess cannot copy:** the book's red herrings and positions without a tactic. Every Lichess puzzle has a winning solution.
+## The balance
 
-## The cycles (proposed, from the book's account)
+A set of 500 has:
 
-- **Cycle 1** at the owner's own pace, over as many sessions as it takes.
-- **A break** after each cycle, "ranging from a full day to over a week", with no other chess work. Shown, not enforced.
-- **Each later cycle** aims for half the previous cycle's total solving time. The clock runs only while solving. No clock per puzzle.
-- **Finished** when a whole cycle is solved within one day.
-- **Per cycle,** the mode keeps the total time, the accuracy, and the puzzles missed. After a session it lists that session's misses briefly. The book advises thinking about them but not dwelling on them.
-- **Solving:** each puzzle is checked when it ends. The goal is not 100%, especially in early cycles.
+- 350 tactics: 14 for each of the 25 Motifs and Advanced themes of the Themes page;
+- 95 named mates: 5 for each of the 19 mate patterns;
+- 55 other mates: mate in one to four without a named pattern.
 
-## Open
+A puzzle counts for the theme it was picked for, whatever other themes it has. The rarest themes choose first. When a theme runs short, the others fill its places in turn: Lichess has no middlegame zugzwang puzzles, for example, so the Middlegame set has none. The order is shuffled once and is then the same in every cycle.
 
-- **The book's exact rules,** from its Quick Start Guide (page 5) and Instructions (page 26), which the free excerpt leaves out: time limits per cycle, the number of cycles (second-hand sources say up to seven, starting with about four weeks), how to score an exercise, and the record sheets. These need the book.
-- **The owner's review** of the proposed set, grading and cycle rules above.
-- The screens, which are designed after the owner's review.
+## The cycles
+
+- **Cycle 1** takes four weeks at most. When they are over, the puzzles done so far become the set, and the next cycle can start.
+- **Rest** after a cycle: at least one clear day, up to a week. Shown, not enforced.
+- **Each later cycle** has the same puzzles in half the days of the cycle before, rounded up: 28, 14, 7, 4, 2, 1. Its target solving time is half of that cycle's too. A later cycle that takes longer than its target goes on; the next target is half of the days it really took.
+- **The end:** the whole set solved in one day, or cycle 7.
+- A day is 24 hours, counted from the cycle's first puzzle.
+
+## Solving
+
+- No theme, opening, rating or number of moves is shown, and there are no hints.
+- A wrong move ends the puzzle: it counts as missed, the solution is shown, and the next puzzle follows. Any move that gives mate solves the puzzle.
+- **Points:** one for the right first move and one for each further right move before a mistake.
+- **The clock** runs only while a puzzle is open and not solved yet. Pause stops it and hides the board. A puzzle that is left before its end starts again, and the time spent on it is not counted.
+
+## Results
+
+For each cycle: the days, the solving time, the points, the accuracy (the share of puzzles solved) and the misses. For each theme: the accuracy in each cycle. The results of earlier sets stay on the page.
+
+## Making a set
+
+A set needs the downloaded library, not only the starter pack, and the library must hold the set's ratings. Until then the page says what is missing.
+
+## What Lichess cannot copy
+
+The book has red herrings and positions without a tactic. Every Lichess puzzle has a winning solution.

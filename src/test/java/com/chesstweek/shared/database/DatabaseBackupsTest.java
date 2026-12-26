@@ -29,6 +29,24 @@ class DatabaseBackupsTest {
     private final MovingClock clock = new MovingClock();
 
     @Test
+    void aBackupKeepsThePuzzlesOfAWoodpeckerSet() throws Exception {
+        Path database = BackupFixture.database(directory);
+        BackupFixture.execute(database, """
+                INSERT INTO training_woodpecker_set (id, account_id, kind, low_rating, high_rating, size, created_at_ms)
+                VALUES (1, 'profile1', 'mixed', 1500, 1550, 1, 0)
+                """);
+        BackupFixture.execute(database, "INSERT INTO training_woodpecker_puzzle VALUES (1, 1, "
+                + BackupFixture.CORPUS_ONLY + ", 'fork')");
+
+        Path file = directory.resolve("backups").resolve(backups(database).create().name());
+
+        assertThat(ids(file, "SELECT puzzle_id FROM training_puzzle_current")).containsExactlyInAnyOrder(
+                BackupFixture.ATTEMPTED, BackupFixture.BUILT_IN, BackupFixture.CORPUS_ONLY);
+        assertThat(ids(file, "SELECT puzzle_id FROM training_woodpecker_puzzle"))
+                .containsExactly(BackupFixture.CORPUS_ONLY);
+    }
+
+    @Test
     void aBackupKeepsTheOwnersDataAndOnlyTheCorpusPuzzlesItUses() throws Exception {
         Path database = BackupFixture.database(directory);
         DatabaseBackups backups = backups(database);

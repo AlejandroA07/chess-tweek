@@ -490,7 +490,8 @@ public final class PuzzleCorpusController {
         TACTIC_PATTERNS,
         OPENINGS_PUZZLES,
         VARIATION_PUZZLES,
-        PUZZLES;
+        PUZZLES,
+        WOODPECKER;
 
         @JsonValue
         String json() {

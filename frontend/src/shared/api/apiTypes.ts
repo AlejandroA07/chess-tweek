@@ -1555,6 +1555,17 @@ export interface TacticResponse {
     theme: string;
 }
 
+export interface ThemeResponse {
+    cycle: number;
+    done: number;
+    solved: number;
+    theme: string;
+}
+
+export interface ThemesResponse {
+    themes: ThemeResponse[];
+}
+
 export interface TimeControl {
     daysPerTurn: number | null;
     incrementSeconds: number | null;
@@ -1633,6 +1644,68 @@ export interface WikibooksBody {
     status: WikibooksStatus;
 }
 
+export interface WoodpeckerAttemptResponse {
+    attemptId: number;
+    cycle: number;
+    position: number;
+    positionFen: string;
+    setupMove: string;
+    size: number;
+}
+
+export interface WoodpeckerCycleResponse {
+    days: number;
+    done: number;
+    elapsedMillis: number;
+    finishedAt: string | null;
+    maxPoints: number;
+    number: number;
+    points: number;
+    solved: number;
+    startedAt: string | null;
+    targetDays: number;
+    targetMillis: number | null;
+}
+
+export interface WoodpeckerKindResponse {
+    current: WoodpeckerSetResponse | null;
+    earlier: WoodpeckerSetResponse[];
+    kind: WoodpeckerKind;
+}
+
+export interface WoodpeckerResponse {
+    high: number;
+    kinds: WoodpeckerKindResponse[];
+    library: WoodpeckerLibrary;
+    low: number;
+}
+
+export interface WoodpeckerResultResponse {
+    cycleOver: boolean;
+    elapsedMillis: number;
+    gameUrl: string;
+    maxPoints: number;
+    points: number;
+    remainingMoves: string[];
+}
+
+export interface WoodpeckerSetResponse {
+    createdAt: string;
+    cycles: WoodpeckerCycleResponse[];
+    high: number;
+    id: number;
+    low: number;
+    ratingChanged: boolean;
+    size: number;
+    status: WoodpeckerStatus;
+}
+
+export interface WoodpeckerStepResponse {
+    opponentReply: string | null;
+    outcome: WoodpeckerOutcome;
+    result: WoodpeckerResultResponse | null;
+}
+
 export type BotGameEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "resignation" | "timeout";
 
 export type BotGamePhase = "owner_to_move" | "bot_to_move" | "finished";
@@ -1649,7 +1722,7 @@ export type DateAsString = string;
 
 export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
 
-export type FeatureKey = "tactic_patterns" | "openings_puzzles" | "variation_puzzles" | "puzzles";
+export type FeatureKey = "tactic_patterns" | "openings_puzzles" | "variation_puzzles" | "puzzles" | "woodpecker";
 
 export type GameOutcome = "win" | "draw" | "loss";
 
@@ -1750,3 +1823,11 @@ export type TrainingList = "hard_to_solve" | "wrong_moves" | "worth_repeating" |
 export type VariationPhase = "opening" | "middlegame";
 
 export type WikibooksStatus = "found" | "none";
+
+export type WoodpeckerKind = "mixed" | "middlegame" | "opening";
+
+export type WoodpeckerLibrary = "ready" | "downloading" | "preparing" | "other_ratings";
+
+export type WoodpeckerOutcome = "correct" | "solved" | "missed";
+
+export type WoodpeckerStatus = "solving" | "time_up" | "resting" | "finished" | "closed";

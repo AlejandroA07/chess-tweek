@@ -46,6 +46,10 @@ class PuzzleLevelServiceTest {
         assertThat(PuzzleLevel.range(1690)).isEqualTo(new PuzzleLibraryFilter.Range(1400, 1700));
         assertThat(PuzzleLevel.range(1699)).isEqualTo(new PuzzleLibraryFilter.Range(1400, 1700));
         assertThat(PuzzleLevel.range(1700)).isEqualTo(new PuzzleLibraryFilter.Range(1450, 1750));
+        // Woodpecker's sets come from the 50 points that end 200 below the level.
+        assertThat(PuzzleLevel.range(PuzzleFeature.WOODPECKER, 1690)).isEqualTo(new PuzzleLibraryFilter.Range(1400, 1450));
+        assertThat(PuzzleLevel.range(PuzzleFeature.WOODPECKER, 1500)).isEqualTo(new PuzzleLibraryFilter.Range(1250, 1300));
+        assertThat(PuzzleLevel.range(PuzzleFeature.PUZZLES, 1690)).isEqualTo(PuzzleLevel.range(1690));
         // Ratings Lichess never gives still make a range the filter accepts.
         for (int rating : new int[] {0, 5_000}) {
             assertThat(PuzzleLibraryFilter.standard(PuzzleLevel.range(rating))).isNotNull();

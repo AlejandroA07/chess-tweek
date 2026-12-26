@@ -42,6 +42,7 @@ import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.puzzles.api.Woodpecker;
 import com.chesstweek.shared.database.MaintenanceLock;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -824,6 +825,53 @@ class PuzzleCorpusLifecycleTest {
         }
     }
 
+    @Test
+    void aWoodpeckerSetKeepsItsPuzzlesWhenTheLibraryNoLongerHoldsTheirRatings() throws Exception {
+        lichess.publish(snapshot(
+                record("W1400", 1400, "fork short", ""), record("W1449", 1449, "fork short", ""),
+                record("W1450", 1450, "fork short", ""), record("W2000", 2000, "fork short", "")),
+                "\"w1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            PuzzleLevel level = application.getBean(PuzzleLevel.class);
+            Woodpecker woodpecker = application.getBean(Woodpecker.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            level.ratingRead(1690);
+            level.prepare();
+            awaitStarter(corpus);
+            assertThat(woodpecker.create("owner-id", Woodpecker.Kind.MIXED))
+                    .isEqualTo(Woodpecker.CreateOutcome.LIBRARY_NOT_READY);
+            level.prepare();
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(woodpecker.create("owner-id", Woodpecker.Kind.MIXED))
+                    .isEqualTo(Woodpecker.CreateOutcome.CREATED);
+            String members = "SELECT p.external_id FROM training_woodpecker_puzzle w"
+                    + " JOIN training_puzzle p ON p.id = w.puzzle_id ORDER BY w.position";
+            // A built-in Puzzle can have these ratings too.
+            List<String> picked = jdbc.queryForList(members, String.class);
+            assertThat(picked).contains("W1400", "W1449").doesNotContain("W1450", "W2000");
+
+            level.chooseRating(2000);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(level.removeUnused()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+
+            assertThat(corpusIds(jdbc)).containsExactly("W1400", "W1449", "W2000");
+            Woodpecker.SetEntry set = woodpecker.overview("owner-id").kinds().getFirst().current();
+            assertThat(set.size()).isEqualTo(picked.size());
+            assertThat(jdbc.queryForList(members, String.class)).isEqualTo(picked);
+            assertThat(woodpecker.open("owner-id", set.id()).outcome()).isEqualTo(Woodpecker.OpenOutcome.OPENED);
+
+            // Its own rating brings only its 50 points, not a whole level. While the database is
+            // compacted after the removal, no import can start.
+            awaitCompacted(corpus);
+            level.chooseFeatureRating(PuzzleFeature.WOODPECKER, 1700);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpus.status().filter().extra()).containsExactly(new PuzzleLibraryFilter.Range(1450, 1500));
+            assertThat(corpusIds(jdbc)).containsExactly("W1400", "W1449", "W1450", "W2000");
+        }
+    }
+
     /** One variation place, and one in each of the 1400-1599 and 1600-1799 bands. */
     private static void insertPlaces(JdbcTemplate jdbc) {
         jdbc.update("""
@@ -909,7 +957,8 @@ class PuzzleCorpusLifecycleTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
         while (true) {
             PuzzleCorpus.Compaction compaction = corpus.status().compaction();
-            if (compaction.finishedAt() != null) {
+            // After a removal it starts a moment later.
+            if (compaction != null && compaction.finishedAt() != null) {
                 return compaction;
             }
             assertThat(System.nanoTime()).isLessThan(deadline);

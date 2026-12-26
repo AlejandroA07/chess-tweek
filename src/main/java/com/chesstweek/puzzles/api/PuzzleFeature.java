@@ -10,7 +10,9 @@ public enum PuzzleFeature {
     /** Study this variation. */
     VARIATION_PUZZLES("variation_puzzles"),
     /** New Puzzles of the Puzzles pages: random, by theme, and by opening. */
-    PUZZLES("puzzles");
+    PUZZLES("puzzles"),
+    /** The Woodpecker mode; its sets use only a part of the level (docs/specs/woodpecker-method.md). */
+    WOODPECKER("woodpecker");
 
     private final String key;
 

@@ -3,6 +3,7 @@
 import { GUIDED_GAME } from './guidedGameRoute'
 import { isTacticBandKey, isTacticFamilyKey, type TacticBandKey, type TacticFamilyKey } from '../puzzles/tacticPatternsApi'
 import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
+import { isWoodpeckerKind, type WoodpeckerKind } from '../puzzles/woodpeckerApi'
 
 /** The Openings Puzzles page, which replaced Puzzle Loop. */
 export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
@@ -11,6 +12,9 @@ export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
 export const TACTIC_PATTERNS = '#/training/tactic-patterns'
 /** The page's address while it was named Fork families (issue #234). */
 const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/
+
+/** The Woodpecker page; a set is solved at its kind below it (docs/specs/woodpecker-method.md). */
+export const WOODPECKER = '#/training/woodpecker'
 
 /** Play a game against the bot (docs/specs/bot-games.md). */
 export const PLAY_A_GAME = '#/training/thinking/play'
@@ -22,6 +26,7 @@ export type ThinkingRoute =
   | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
   | { kind: 'families'; family: TacticFamilyKey | null; band: TacticBandKey | null }
+  | { kind: 'woodpecker'; set: WoodpeckerKind | null }
 
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
@@ -56,6 +61,11 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
   if (hash === TACTIC_PATTERNS) return { kind: 'families', family: null, band: null }
+  if (hash === WOODPECKER) return { kind: 'woodpecker', set: null }
+  if (hash.startsWith(`${WOODPECKER}/`)) {
+    const set = hash.slice(WOODPECKER.length + 1)
+    return isWoodpeckerKind(set) ? { kind: 'woodpecker', set } : null
+  }
   const family = TACTIC_FAMILY_PAGE.exec(hash)
   if (family !== null) {
     if (!isTacticFamilyKey(family[1])) return null

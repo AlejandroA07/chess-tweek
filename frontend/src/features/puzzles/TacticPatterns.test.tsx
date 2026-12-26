@@ -139,6 +139,7 @@ describe('Tactic patterns', () => {
     let calls = 0
     stub((url) => {
       if (url === PINS) return response(PIN_LIST)
+      if (url === SKEWERS) return response(NO_SKEWERS)
       if (url !== BASE) return undefined
       calls++
       return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(LIST)
@@ -270,7 +271,7 @@ describe('Tactic patterns', () => {
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 
-    stub((url) => url === BASE || url === PINS ? response({ error: 'not_connected' }, 401) : undefined)
+    stub((url) => [BASE, PINS, SKEWERS].includes(url) ? response({ error: 'not_connected' }, 401) : undefined)
     const onSessionFailure = show({ kind: 'families', family: null, band: null })
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })

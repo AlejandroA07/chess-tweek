@@ -82,6 +82,20 @@ Measured on the public Lichess file of 2026-12-25 with Standard quality and ever
 
 By the piece won: rook 46,929, queen 20,675, bishop 6,695, knight 2,876, pawn 2,365. Decision 12 follows from this table.
 
+## Discovered attack: findings (2026-12-26)
+
+Lichess tags a Puzzle "discoveredAttack" when a moving piece uncovers a check from the piece behind it, or opens a line along which the solver takes something on the next move. The fingerprint (`DiscoveredAttackFingerprints`) follows that: the moves up to the one that opens the line, the line's piece, the piece that moved, the piece attacked, and whether it is a check or an attack. Puzzles that Lichess tags only "discoveredCheck" are not covered.
+
+Measured on the public Lichess file of 2026-12-25 with Standard quality and every rating: 196,614 discovered attack Puzzles, 307 without a family, 12,588 full fingerprints. In brackets, the Puzzles rated 1450–1649:
+
+| Piece behind | Opens an attack | Uncovers a check | Total |
+|---|---|---|---|
+| Queen | 70,493 (11,849) | 18,602 (2,907) | 89,095 (14,756) |
+| Rook | 52,274 (8,959) | 19,352 (3,002) | 71,626 (11,961) |
+| Bishop | 19,035 (3,353) | 16,551 (2,520) | 35,586 (5,873) |
+
+By the piece that moves away: knight 71,031 (12,259), bishop 56,619 (8,350), pawn 34,147 (5,769), rook 23,575 (4,162), queen 8,902 (1,776), king 2,033 (274). The owner chooses the families from these numbers before discovered attacks are shown.
+
 ## Parts
 
 1. **Fork families, backend.** The fork fingerprint with the wider rules, the derived family and package tables (a migration), the rebuild after import, the account's place per package, and the API. The handoff reports the share of Fork puzzles still without a family.

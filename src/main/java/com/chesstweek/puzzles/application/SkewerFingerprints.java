@@ -71,8 +71,8 @@ public final class SkewerFingerprints {
     private static boolean wins(ChessGame game, Move move, Move reply, PieceType front) {
         Piece slider = game.getPiece(move.from);
         Piece behind = game.getPiece(move.to);
-        if (behind == null || !slides(slider.pieceType) || reply.to.equals(move.to)
-                || !between(move.from, reply.from, move.to)
+        if (behind == null || !SolutionMoves.slides(slider.pieceType) || reply.to.equals(move.to)
+                || !SolutionMoves.between(move.from, reply.from, move.to)
                 || SolutionMoves.value(front) <= SolutionMoves.value(behind.pieceType)
                 || !loose(game, move.to, slider.side)) {
             return false;
@@ -80,22 +80,6 @@ public final class SkewerFingerprints {
         ChessGame after = game.clone();
         after.playMove(move);
         return !after.isKingAttacked() || !after.getLegalMoves().isEmpty();
-    }
-
-    private static boolean slides(PieceType type) {
-        return type == PieceType.BISHOP || type == PieceType.ROOK || type == PieceType.QUEEN;
-    }
-
-    /** Whether {@code square} lies on the line a sliding move crosses. */
-    private static boolean between(Square from, Square square, Square to) {
-        int dx = Integer.signum(to.x - from.x);
-        int dy = Integer.signum(to.y - from.y);
-        for (int x = from.x + dx, y = from.y + dy; x != to.x || y != to.y; x += dx, y += dy) {
-            if (x == square.x && y == square.y) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Whether the piece on {@code square} is undefended, or attacked by a piece worth less. */

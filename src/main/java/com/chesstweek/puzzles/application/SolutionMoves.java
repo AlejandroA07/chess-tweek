@@ -83,6 +83,23 @@ final class SolutionMoves {
         };
     }
 
+    /** Whether a piece moves along lines. */
+    static boolean slides(PieceType type) {
+        return type == PieceType.BISHOP || type == PieceType.ROOK || type == PieceType.QUEEN;
+    }
+
+    /** Whether {@code square} lies on the line a sliding move crosses. */
+    static boolean between(Square from, Square square, Square to) {
+        int dx = Integer.signum(to.x - from.x);
+        int dy = Integer.signum(to.y - from.y);
+        for (int x = from.x + dx, y = from.y + dy; x != to.x || y != to.y; x += dx, y += dy) {
+            if (x == square.x && y == square.y) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Geometric attacks: which squares a piece attacks, ignoring pins and whose move it is. The same
      * geometry as the Game Review's tactic labels, which another module owns.

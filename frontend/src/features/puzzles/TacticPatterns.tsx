@@ -11,6 +11,7 @@ import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
   tacticBandRange,
   motifOf,
+  TACTIC_MOTIFS,
   loadTacticPatterns,
   loadTacticFamily,
   nextTacticPuzzle,
@@ -18,7 +19,6 @@ import {
   type TacticBandKey,
   type TacticFamily,
   type TacticFamilyKey,
-  type TacticMotif,
   type TacticMotifFamilies,
   type TacticPackage,
 } from './tacticPatternsApi'
@@ -26,14 +26,7 @@ import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
 
-/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through. */
-
-/** Each motif's heading on the page, and one of its puzzles in the player's "Next fork". */
-const MOTIFS: Record<TacticMotif, { title: string; one: string }> = {
-  fork: { title: 'Forks', one: 'fork' },
-  pin: { title: 'Pins', one: 'pin' },
-  skewer: { title: 'Skewers', one: 'skewer' },
-}
+/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through, discovered attacks by the piece behind and whether it gives check. */
 
 /** Each family's name, and the start of the sentence on its page. */
 const FAMILIES: Record<TacticFamilyKey, { name: string; about: string }> = {
@@ -55,6 +48,12 @@ const FAMILIES: Record<TacticFamilyKey, { name: string; about: string }> = {
   'queen-piece': { name: 'Queen skewers through another piece', about: 'Every skewer by a queen that attacks a valuable piece and wins the one behind it.' },
   'bishop-king': { name: 'Bishop skewers through the king', about: 'Every skewer by a bishop that checks the king and wins the piece behind it.' },
   'bishop-piece': { name: 'Bishop skewers through another piece', about: 'Every skewer by a bishop that attacks a valuable piece and wins the one behind it.' },
+  'queen-attack': { name: 'Queen attacks opened by another piece', about: 'Every move that opens a queen’s line, so the queen behind it can take something next.' },
+  'queen-check': { name: 'Queen checks uncovered by another piece', about: 'Every move that uncovers a check from the queen behind it.' },
+  'rook-attack': { name: 'Rook attacks opened by another piece', about: 'Every move that opens a rook’s line, so the rook behind it can take something next.' },
+  'rook-check': { name: 'Rook checks uncovered by another piece', about: 'Every move that uncovers a check from the rook behind it.' },
+  'bishop-attack': { name: 'Bishop attacks opened by another piece', about: 'Every move that opens a bishop’s line, so the bishop behind it can take something next.' },
+  'bishop-check': { name: 'Bishop checks uncovered by another piece', about: 'Every move that uncovers a check from the bishop behind it.' },
 }
 
 /** The page of one family, or of one of its packages. */
@@ -129,8 +128,8 @@ export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (fa
     </p>}
     {state.kind === 'ready' && state.data.map(({ motif, families }) => <section key={motif} className={styles.motif}
       aria-labelledby={`tactic-${motif}`}>
-      <h2 id={`tactic-${motif}`}>{MOTIFS[motif].title}</h2>
-      <DashboardCards label={MOTIFS[motif].title} cards={families.map((family) => ({
+      <h2 id={`tactic-${motif}`}>{TACTIC_MOTIFS[motif].title}</h2>
+      <DashboardCards label={TACTIC_MOTIFS[motif].title} cards={families.map((family) => ({
         title: FAMILIES[family.key].name,
         detail: family.packages.map((entry) => `${bandText(entry)} ${formatCount(entry.puzzles)}`).join(' · '),
         href: tacticFamilyHref(family.key),
@@ -274,7 +273,7 @@ export function TacticFamilyPlayer({ family, band, onSessionFailure }: {
     title: name,
     description: 'Fewest pieces on the board first, then the shorter solution, then the lower rating. Every attempt counts in your Training Lists.',
     practice: false,
-    nextLabel: `Next ${MOTIFS[motifOf(family)].one}`,
+    nextLabel: `Next ${TACTIC_MOTIFS[motifOf(family)].one}`,
     start: {
       kind: 'single',
       next: async (): Promise<PlayerAttempt> => {

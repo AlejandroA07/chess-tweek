@@ -113,7 +113,7 @@ class PatternFamilyMigrationTest {
     }
 
     @Test
-    void skewerJoinsAndEveryStoredRowIsKept(@TempDir Path directory) {
+    void skewerThenDiscoveredAttackJoinAndEveryStoredRowIsKept(@TempDir Path directory) {
         var dataSource = dataSource(directory);
         migrate(dataSource, "56");
         var jdbc = new JdbcTemplate(dataSource);
@@ -134,6 +134,16 @@ class PatternFamilyMigrationTest {
         }
         insertRows(jdbc, "skewer");
         assertThatThrownBy(() -> insertRows(jdbc, "discoveredAttack"))
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+
+        // V59 adds the fourth motif and keeps the other three.
+        migrate(dataSource, "59");
+        for (String table : tables) {
+            assertThat(jdbc.queryForList("SELECT motif FROM training_puzzle_family_" + table + " ORDER BY motif", String.class))
+                    .containsExactly("fork", "pin", "skewer");
+        }
+        insertRows(jdbc, "discoveredAttack");
+        assertThatThrownBy(() -> insertRows(jdbc, "hangingPiece"))
                 .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
     }
 

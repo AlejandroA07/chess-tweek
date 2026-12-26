@@ -7,7 +7,7 @@ import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuz
 /** The Openings Puzzles page, which replaced Puzzle Loop. */
 export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
 
-/** The Tactic patterns page: the families of forks, pins and skewers (docs/specs/pattern-families.md). */
+/** The Tactic patterns page: the families of forks, pins, skewers and discovered attacks (docs/specs/pattern-families.md). */
 export const TACTIC_PATTERNS = '#/training/tactic-patterns'
 /** The page's address while it was named Fork families (issue #234). */
 const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/

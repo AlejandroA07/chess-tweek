@@ -93,6 +93,9 @@ describe('ThinkingPractice', () => {
       if (url === '/api/training/puzzles/families/skewer') {
         return response({ motif: 'skewer', families: [{ key: 'rook-king', puzzles: 10, packages: [] }] })
       }
+      if (url === '/api/training/puzzles/families/discoveredAttack') {
+        return response({ motif: 'discoveredAttack', families: [{ key: 'queen-attack', puzzles: 10, packages: [] }] })
+      }
       if (url === '/api/training/puzzles/families/fork') {
         return response({ motif: 'fork', families: ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'].map((key) => ({
           key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
@@ -108,7 +111,7 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
-    expect(await within(card('Tactic patterns')).findByText('8 families of forks, pins and skewers')).toBeInTheDocument()
+    expect(await within(card('Tactic patterns')).findByText('9 families of forks, pins, skewers and discovered attacks')).toBeInTheDocument()
   })
 
   it('loads no progress while the account cannot be read, without asking for Lichess', async () => {

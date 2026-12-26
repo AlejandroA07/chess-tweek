@@ -5,7 +5,7 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 ## Owner decisions
 
 1. **Download whole, store filtered.** Lichess offers one file. The import downloads all of it, filters while reading it, and stores only the chosen puzzles. The downloaded file is kept, so the filter can be changed later without downloading again.
-2. **Rating and quality only.** The library is whole, or a rating range. Quality is All, Standard (rating deviation 90 or less, popularity 80 or more, at least 200 plays) or Strict (its values are set after counting), with Advanced to set the three values directly. There is no theme filter.
+2. **Rating and quality only.** The library is whole, or a rating range. Quality is All, Standard (rating deviation 90 or less, popularity 80 or more, at least 200 plays) or Strict (see "Filter"), with Advanced to set the three values directly. There is no theme filter.
 3. **Preview.** Before an import, the app shows how many puzzles the filter keeps and about how big the database will be.
 4. **New snapshots are checked for by hand.** There is no automatic check. A new import uses the saved filter.
 5. **Every feature follows the library's rating range.** Tactic patterns, Openings Puzzles and Study this variation lose their fixed ranges. Tactic patterns splits the library's range into 200-point bands from its lower end; the last band may be narrower. A Woodpecker set is the exception: once made it does not change, and its puzzles are kept (`docs/specs/woodpecker-method.md`, decision 2).
@@ -32,7 +32,7 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 
 - Both ends of a range are multiples of 50. The app shows 1400–1799 and stores 1400 to below 1800.
 - **A whole library has no range**, so every feature uses all ratings (decision 9). Tactic patterns then has a package for each 200 points that holds at least 10 puzzles.
-- Strict is provisionally rating deviation 80 or less, popularity 90 or more and at least 1,000 plays, until the owner has seen the counts.
+- Strict is rating deviation 80 or less, popularity 90 or more and at least 1,000 plays (owner decision, 2026-12-26).
 - With no choice made yet, the first import downloads the snapshot, then waits, so the preview comes before anything is stored.
 - Only the newest verified snapshot file is kept. A library imported before this feature has no file, so its first change downloads the snapshot again.
 - The database size in the preview is an estimate: 440 bytes for each puzzle, plus what the rest of the data uses now.

@@ -7,7 +7,7 @@ import { loadOwnListCounts } from '../puzzles/ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
 import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
-import { loadTacticPatterns, type TacticMotifFamilies } from '../puzzles/tacticPatternsApi'
+import { loadTacticPatterns, TACTIC_MOTIFS, type TacticMotifFamilies } from '../puzzles/tacticPatternsApi'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { openingsText } from '../puzzles/dashboardText'
@@ -86,7 +86,7 @@ function hardToSolveText(counts: ListCount[]) {
 export function familiesText(motifs: TacticMotifFamilies[]) {
   if (motifs.length === 0) return 'No tactic patterns yet'
   const count = motifs.reduce((sum, { families }) => sum + families.length, 0)
-  const kinds = new Intl.ListFormat('en-GB').format(motifs.map(({ motif }) => `${motif}s`))
+  const kinds = new Intl.ListFormat('en-GB').format(motifs.map(({ motif }) => TACTIC_MOTIFS[motif].title.toLowerCase()))
   return `${count} ${count === 1 ? 'family' : 'families'} of ${kinds}`
 }
 

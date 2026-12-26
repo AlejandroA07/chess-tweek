@@ -33,7 +33,7 @@ import com.chesstweek.web.TrainingRequests;
 @RequestMapping("/api/training/puzzles/families")
 public final class PatternFamilyController {
 
-    private static final Pattern MOTIF = Pattern.compile("[a-z]{1,20}");
+    private static final Pattern MOTIF = Pattern.compile("[a-z][a-zA-Z]{0,19}");
     private static final Pattern FAMILY_KEY = Pattern.compile(PatternFamilies.FAMILY_KEY_PATTERN);
 
     private final LichessSessionAuthorizer sessionAuthorizer;

@@ -55,7 +55,8 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
      * piece and what the pin does, the fingerprint's last letter: it wins the pinned piece ({@code w})
      * or holds it so it cannot take ({@code h}; decision 11, 2026-12-25). A Skewer family is the skewering
      * piece and whether the piece in front, the fingerprint's third letter from the end, is the king
-     * (decision 12, 2026-12-26).
+     * (decision 12, 2026-12-26). A Discovered attack family is the line's piece and whether the
+     * fingerprint ends as an attack ({@code a}) or as a check or double check (decision 13, 2026-12-26).
      */
     private static final Map<String, Grouping> GROUPINGS = Map.of(
             "fork", new Grouping(PIECE, List.of("pawn", "knight", "bishop", "rook", "queen", "king")),
@@ -64,7 +65,10 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                     List.of("bishop-wins", "bishop-holds", "rook-wins", "rook-holds", "queen-wins", "queen-holds")),
             "skewer", new Grouping(
                     "(" + PIECE + " || CASE substr(f.family_key, -3, 1) WHEN 'k' THEN '-king' ELSE '-piece' END)",
-                    List.of("bishop-king", "bishop-piece", "rook-king", "rook-piece", "queen-king", "queen-piece")));
+                    List.of("bishop-king", "bishop-piece", "rook-king", "rook-piece", "queen-king", "queen-piece")),
+            "discoveredAttack", new Grouping(
+                    "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'a' THEN '-attack' ELSE '-check' END)",
+                    List.of("bishop-attack", "bishop-check", "rook-attack", "rook-check", "queen-attack", "queen-check")));
 
     private final JdbcTemplate jdbc;
 

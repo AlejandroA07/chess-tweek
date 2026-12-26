@@ -17,13 +17,15 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
 /**
  * Keeps the families of every motif up to date. Fingerprints are computed for the motif's Puzzles of the
  * pattern index that have none of its current rules version ({@link ForkFingerprints#RULES_VERSION},
- * {@link PinFingerprints#RULES_VERSION}, {@link SkewerFingerprints#RULES_VERSION}), then the packages are rebuilt:
+ * {@link PinFingerprints#RULES_VERSION}, {@link SkewerFingerprints#RULES_VERSION},
+ * {@link DiscoveredAttackFingerprints#RULES_VERSION}), then the packages are rebuilt:
  *
  * <ul>
  *   <li>after every import, inside the import, like the pattern index, so no second writer ever
  *       races a request; only the import's new Puzzles need fingerprints;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
- *       V43 for forks, V55 for pins and V58 for skewers, and after a rules change), and the packages are
+ *       V43 for forks, V55 for pins, V58 for skewers and V59 for discovered
+ *       attacks, and after a rules change), and the packages are
  *       rebuilt after a fill or when they are stale (built under an older grouping, or never built
  *       after a fill). It runs after the migrations and before the web server accepts requests, so
  *       no request can race it. Otherwise startup writes nothing. A failure there is logged and
@@ -41,7 +43,8 @@ public class PatternFamilyRefresher implements SmartInitializingSingleton {
     private static final List<Motif> MOTIFS = List.of(
             new Motif("fork", ForkFingerprints.RULES_VERSION, ForkFingerprints::of),
             new Motif("pin", PinFingerprints.RULES_VERSION, PinFingerprints::of),
-            new Motif("skewer", SkewerFingerprints.RULES_VERSION, SkewerFingerprints::of));
+            new Motif("skewer", SkewerFingerprints.RULES_VERSION, SkewerFingerprints::of),
+            new Motif("discoveredAttack", DiscoveredAttackFingerprints.RULES_VERSION, DiscoveredAttackFingerprints::of));
     private static final int BATCH = 500;
     /** The fewest pieces a stored fingerprint may record, for a position that cannot be read. */
     private static final int UNREADABLE_PIECES = 2;

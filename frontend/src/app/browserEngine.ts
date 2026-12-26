@@ -129,11 +129,13 @@ async function post(url: string, body: object, signal: AbortSignal): Promise<Res
 
 function pause(milliseconds: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, milliseconds)
-    signal.addEventListener('abort', () => {
+    const done = () => {
       clearTimeout(timer)
+      signal.removeEventListener('abort', done)
       resolve()
-    }, { once: true })
+    }
+    const timer = setTimeout(done, milliseconds)
+    signal.addEventListener('abort', done)
   })
 }
 
@@ -141,9 +143,10 @@ function comeBack(signal: AbortSignal) {
   return new Promise<void>((resolve) => {
     const done = () => {
       window.removeEventListener('focus', done)
+      signal.removeEventListener('abort', done)
       resolve()
     }
     window.addEventListener('focus', done)
-    signal.addEventListener('abort', done, { once: true })
+    signal.addEventListener('abort', done)
   })
 }

@@ -81,11 +81,16 @@ describe('serveEngine', () => {
   })
 
   it('asks again after a failure', async () => {
-    const sent = server(['fails', work('a', 'uci')])
+    const sent = server(['fails', 'fails', work('a', 'uci')])
+    const added = vi.spyOn(stop.signal, 'addEventListener')
+    const removed = vi.spyOn(stop.signal, 'removeEventListener')
     void serveEngine(stop.signal, () => {}, 1)
 
     await vi.waitFor(() => expect(FakeWorker.made[0]?.posted).toEqual(['uci']))
-    expect(sent.length).toBeGreaterThan(1)
+    expect(sent.length).toBeGreaterThan(2)
+    // Nothing is left behind by the waits, however long the server is away.
+    expect(removed.mock.calls.length).toBe(2)
+    expect(added.mock.calls.filter(([, listener]) => removed.mock.calls.some(([, gone]) => gone === listener))).toHaveLength(2)
   })
 
   it('stops asking once another browser serves, until the person comes back', async () => {

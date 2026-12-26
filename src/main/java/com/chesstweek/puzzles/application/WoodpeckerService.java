@@ -228,7 +228,7 @@ public class WoodpeckerService implements Woodpecker {
         }
         return new Step(solved ? StepOutcome.SOLVED : StepOutcome.MISSED, null, new Result(
                 solved ? List.of() : List.copyOf(solution.subList(attempt.nextPly(), solution.size())),
-                points, maxPoints, elapsed, puzzle.rating(), puzzle.themes(), puzzle.gameUrl(), cycleOver));
+                points, maxPoints, elapsed, puzzle.gameUrl(), cycleOver));
     }
 
     private static Step step(StepOutcome outcome) {

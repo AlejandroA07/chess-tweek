@@ -175,8 +175,8 @@ describe('solving a Woodpecker set', () => {
   const SOLVE: ThinkingRoute = { kind: 'woodpecker', set: 'mixed' }
   const ATTEMPT = { attemptId: 7, positionFen: FEN, setupMove: 'g7g8', cycle: 2, position: 35, size: 500 }
   const RESULT = {
-    remainingMoves: ['d2d8', 'a8d8', 'd1d8'], points: 0, maxPoints: 2, elapsedMillis: 4_000, rating: 1420,
-    themes: ['fork'], gameUrl: 'https://lichess.org/abcdefgh', cycleOver: false,
+    remainingMoves: ['d2d8', 'a8d8', 'd1d8'], points: 0, maxPoints: 2, elapsedMillis: 4_000,
+    gameUrl: 'https://lichess.org/abcdefgh', cycleOver: false,
   }
 
   function solving(handler: Handler = () => undefined) {
@@ -192,7 +192,7 @@ describe('solving a Woodpecker set', () => {
     expect(await screen.findByRole('heading', { name: 'White to move' })).toHaveFocus()
     expect(screen.getByText('35 of 500')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /hint/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/moves to find|1420|Training List/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/moves to find|rated|Training List/)).not.toBeInTheDocument()
     expect(requests.filter((request) => request === `POST ${BASE}/sets/3/attempts`)).toHaveLength(1)
   })
 

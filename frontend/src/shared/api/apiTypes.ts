@@ -1686,9 +1686,7 @@ export interface WoodpeckerResultResponse {
     gameUrl: string;
     maxPoints: number;
     points: number;
-    rating: number;
     remainingMoves: string[];
-    themes: string[];
 }
 
 export interface WoodpeckerSetResponse {

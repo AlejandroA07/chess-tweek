@@ -167,8 +167,7 @@ public final class WoodpeckerController {
                     WoodpeckerOutcome.of(step.outcome()), step.opponentReply(),
                     step.result() == null ? null : new WoodpeckerResultResponse(step.result().remainingMoves(),
                             step.result().points(), step.result().maxPoints(), step.result().elapsedMillis(),
-                            step.result().rating(), step.result().themes(), step.result().gameUrl(),
-                            step.result().cycleOver())));
+                            step.result().gameUrl(), step.result().cycleOver())));
             case ILLEGAL -> TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.ILLEGAL_MOVE);
             case PAUSED -> TrainingRequests.error(HttpStatus.CONFLICT, TrainingErrorCodes.ATTEMPT_FINISHED);
             case NOT_FOUND -> noAttempt();
@@ -215,8 +214,8 @@ public final class WoodpeckerController {
             WoodpeckerOutcome outcome, @Nullable String opponentReply, @Nullable WoodpeckerResultResponse result) {}
 
     public record WoodpeckerResultResponse(
-            List<String> remainingMoves, int points, int maxPoints, long elapsedMillis, int rating,
-            List<String> themes, String gameUrl, boolean cycleOver) {}
+            List<String> remainingMoves, int points, int maxPoints, long elapsedMillis, String gameUrl,
+            boolean cycleOver) {}
 
     /** A kind of set, written in lower case. */
     public enum WoodpeckerKind {

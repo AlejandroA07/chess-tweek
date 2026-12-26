@@ -24,7 +24,7 @@ async function stubWoodpecker(page: Page) {
     })),
   })
   const result = (points: number, remainingMoves: string[]) => ({
-    remainingMoves, points, maxPoints: 2, elapsedMillis: 4_000, rating: 1420, themes: ['fork'],
+    remainingMoves, points, maxPoints: 2, elapsedMillis: 4_000,
     gameUrl: 'https://lichess.org/abcdefgh', cycleOver: state.done === 2,
   })
   await page.route(BASE, (route) => route.fulfill({ json: overview() }))

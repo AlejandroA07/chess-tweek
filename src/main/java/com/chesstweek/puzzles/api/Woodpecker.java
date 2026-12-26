@@ -141,6 +141,6 @@ public interface Woodpecker {
 
     /** {@code remainingMoves} is the solution from the current position; empty when it was solved. */
     record Result(
-            List<String> remainingMoves, int points, int maxPoints, long elapsedMillis, int rating,
-            List<String> themes, String gameUrl, boolean cycleOver) {}
+            List<String> remainingMoves, int points, int maxPoints, long elapsedMillis, String gameUrl,
+            boolean cycleOver) {}
 }

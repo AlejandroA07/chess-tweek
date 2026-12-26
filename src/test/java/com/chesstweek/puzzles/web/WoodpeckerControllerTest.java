@@ -31,7 +31,7 @@ class WoodpeckerControllerTest {
     private static final String BASE = "/api/training/woodpecker";
     private static final Instant DAY = Instant.parse("2026-12-26T10:00:00Z");
     private static final Woodpecker.Result RESULT = new Woodpecker.Result(
-            List.of("g3b8"), 0, 1, 4_000, 1420, List.of("fork"), "https://lichess.org/abc", false);
+            List.of("g3b8"), 0, 1, 4_000, "https://lichess.org/abc", false);
 
     private final List<String> calls = new ArrayList<>();
     private final List<String> authorizations = new ArrayList<>();
@@ -96,7 +96,7 @@ class WoodpeckerControllerTest {
         mvc.perform(write("/attempts/7/solution")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.outcome").value("missed"))
                 .andExpect(jsonPath("$.result.remainingMoves[0]").value("g3b8"))
-                .andExpect(jsonPath("$.result.rating").value(1420));
+                .andExpect(jsonPath("$.result.gameUrl").value("https://lichess.org/abc"));
         mvc.perform(write("/attempts/7/clock").content("{\"paused\": true}")).andExpect(status().isNoContent());
 
         opened = new Woodpecker.Opened(Woodpecker.OpenOutcome.CYCLE_OVER, null);

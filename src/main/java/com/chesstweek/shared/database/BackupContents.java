@@ -41,6 +41,7 @@ final class BackupContents {
             new Column("training_puzzle_observation", "puzzle_id"),
             new Column("training_puzzle_performance", "puzzle_id"),
             new Column("training_puzzle_session_item", "puzzle_id"),
+            new Column("training_woodpecker_puzzle", "puzzle_id"),
             new Column("training_puzzle_family_progress", "last_puzzle_id"),
             new Column("training_puzzle_variation_progress", "last_puzzle_id"));
 

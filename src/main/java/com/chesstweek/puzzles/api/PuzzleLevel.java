@@ -100,6 +100,16 @@ public interface PuzzleLevel {
         return new PuzzleLibraryFilter.Range(level - BELOW, level + ABOVE);
     }
 
+    /**
+     * The ratings one feature uses at a rating: the level's, except for Woodpecker, whose sets come
+     * from the {@link #STEP} points that end 200 below the level (docs/specs/woodpecker-method.md).
+     */
+    static PuzzleLibraryFilter.Range range(PuzzleFeature feature, int rating) {
+        PuzzleLibraryFilter.Range range = range(rating);
+        return feature == PuzzleFeature.WOODPECKER
+                ? new PuzzleLibraryFilter.Range(range.low(), range.low() + STEP) : range;
+    }
+
     /** Where the app's rating comes from. */
     enum Source {
         OWNER,

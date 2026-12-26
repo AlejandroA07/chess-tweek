@@ -198,7 +198,7 @@ public final class AttemptSolver {
     }
 
     /** The position with the owner to move at {@code ply} of the solution line. */
-    private static ChessGame position(SolutionLine line, int ply) {
+    static ChessGame position(SolutionLine line, int ply) {
         try {
             ChessGame game = new ChessGame(line.positionFen());
             if (ply > 0) {
@@ -210,7 +210,7 @@ public final class AttemptSolver {
         }
     }
 
-    private static Move legal(ChessGame game, String moveUci) {
+    static Move legal(ChessGame game, String moveUci) {
         if (moveUci == null || !UCI.matcher(moveUci).matches()) {
             return null;
         }
@@ -223,7 +223,7 @@ public final class AttemptSolver {
     }
 
     /** Any mating move solves the Puzzle, as on Lichess. */
-    private static boolean mates(ChessGame game, Move move) {
+    static boolean mates(ChessGame game, Move move) {
         ChessGame after = game.clone();
         after.playMove(move);
         return after.isKingAttacked() && after.getLegalMoves().isEmpty();

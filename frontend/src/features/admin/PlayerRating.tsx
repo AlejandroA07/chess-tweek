@@ -127,6 +127,7 @@ const FEATURE_NAMES: Record<FeatureKey, string> = {
   openings_puzzles: 'Openings Puzzles',
   variation_puzzles: 'Study this variation',
   puzzles: 'Random, Themes and Openings',
+  woodpecker: 'Woodpecker',
 }
 
 function sourceText({ rating, source, lichess }: LibraryLevel) {

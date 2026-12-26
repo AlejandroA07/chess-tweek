@@ -6,6 +6,7 @@ import { DashboardCards, connectedStatus, type CardStatus } from '../../shared/u
 import { loadOverview } from './ownPuzzleApi'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import { HIDDEN_THEMES } from './puzzleThemes'
+import { FeatureRating } from './FeatureRating'
 import { formatCount, type LoadState } from './puzzleViews'
 import { countText } from '../../shared/ui/countText'
 import { completedText } from './dashboardText'
@@ -14,6 +15,7 @@ export { completedText } from './dashboardText'
 import { ACTIVE_LISTS, loadListCounts, type ListCount, type PuzzleCategory } from './puzzles'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { reloadPage } from '../../shared/ui/reloadPage'
+import styles from './PuzzleTraining.module.css'
 
 type StatusKey = 'random' | 'themes' | 'openings' | 'repetition' | 'own'
 
@@ -119,14 +121,17 @@ export function PuzzlesDashboard({
   }
 
   return (
-    <DashboardCards
-      onRetry={connected ? retry : reloadPage}
-      label="Puzzles areas"
-      heading="Puzzles areas"
-      // Five cards: three across, then two centred.
-      columns={3}
-      cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}
-    />
+    <div className={styles.dashboard}>
+      <DashboardCards
+        onRetry={connected ? retry : reloadPage}
+        label="Puzzles areas"
+        heading="Puzzles areas"
+        // Five cards: three across, then two centred.
+        columns={3}
+        cards={CARDS.map(({ statusKey, ...card }) => ({ ...card, status: connectedStatus(connectionState, statuses[statusKey]) }))}
+      />
+      {connected && <FeatureRating feature="puzzles" name="Random, Themes and Openings" onReady={onRetryCategories} />}
+    </div>
   )
 }
 

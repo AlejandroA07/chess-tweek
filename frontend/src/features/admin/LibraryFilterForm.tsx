@@ -151,8 +151,8 @@ export function LibraryFilterForm({ status, disabled, onApply, onSessionFailure 
       <h3 id={`${id}-title`} className={styles.subheading}>Which Puzzles to keep</h3>
       <p className={styles.muted}>
         {status.filter === null ? 'Not chosen yet.' : `Now: ${describe(status.filter)}.`} Tactic patterns, Openings
-        Puzzles and Study this variation use the ratings you keep. Puzzles you have attempted or that are in your
-        Training Lists always stay.
+        Puzzles and Study this variation use the ratings you keep, or a rating of their own. Puzzles you have
+        attempted or that are in your Training Lists always stay.
       </p>
       <div className={styles.fields}>
         <label>

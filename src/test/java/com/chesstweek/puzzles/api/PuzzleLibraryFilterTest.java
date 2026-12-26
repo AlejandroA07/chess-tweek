@@ -12,6 +12,28 @@ class PuzzleLibraryFilterTest {
     private static final PuzzleLibraryFilter RANGE = new PuzzleLibraryFilter(1400, 1800, 90, 80, 200);
 
     @Test
+    void extraRangesAreKeptOnceInOrderAndOnlyWhenTheyAddRatings() {
+        var low = new PuzzleLibraryFilter.Range(1100, 1400);
+        var high = new PuzzleLibraryFilter.Range(1700, 2000);
+        var inside = new PuzzleLibraryFilter.Range(1450, 1750);
+        PuzzleLibraryFilter filter = RANGE.withExtra(List.of(high, low, inside, low));
+
+        assertThat(filter.extra()).containsExactly(low, high);
+        assertThat(filter.range()).isEqualTo(RANGE.range());
+        assertThat(filter.accepts(1100, 80, 90, 500)).isTrue();
+        assertThat(filter.accepts(1999, 80, 90, 500)).isTrue();
+        assertThat(filter.accepts(1099, 80, 90, 500)).isFalse();
+        assertThat(filter.accepts(1100, 91, 90, 500)).isFalse();
+        assertThat(filter.stores(low)).isTrue();
+        assertThat(filter.stores(new PuzzleLibraryFilter.Range(1000, 1300))).isFalse();
+        assertThat(filter.covers(RANGE)).isTrue();
+        assertThat(RANGE.covers(filter)).isFalse();
+        assertThat(PuzzleLibraryFilter.WHOLE.withExtra(List.of(low))).isEqualTo(PuzzleLibraryFilter.WHOLE);
+        assertThatThrownBy(() -> RANGE.withExtra(List.of(new PuzzleLibraryFilter.Range(1125, 1400))))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void acceptsTheLowerRatingAndTheQualityLimitsButNotTheUpperRating() {
         assertThat(RANGE.accepts(1400, 90, 80, 200)).isTrue();
         assertThat(RANGE.accepts(1799, 0, 100, 5_000)).isTrue();

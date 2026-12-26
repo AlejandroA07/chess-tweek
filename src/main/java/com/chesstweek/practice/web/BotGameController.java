@@ -27,6 +27,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.Repertoires;
 import com.chesstweek.practice.api.BotGames;
 import com.chesstweek.practice.application.BotGamePlay;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
@@ -53,14 +54,16 @@ public final class BotGameController {
     private final BotGamePlay play;
     private final Repertoires repertoires;
     private final EngineBenchmark benchmark;
+    private final PuzzleLevel level;
 
     BotGameController(LichessSessionAuthorizer sessionAuthorizer, BotGames games, BotGamePlay play,
-            Repertoires repertoires, EngineBenchmark benchmark) {
+            Repertoires repertoires, EngineBenchmark benchmark, PuzzleLevel level) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.games = games;
         this.play = play;
         this.repertoires = repertoires;
         this.benchmark = benchmark;
+        this.level = level;
     }
 
     /** The game being played or the last one, the results at each rating, and what can be chosen. */
@@ -78,7 +81,7 @@ public final class BotGameController {
                                 GameJson.PlayerColor.of(repertoire.color().value())))
                         .toList(),
                 new BotGameChoicesResponse(EnginePlayer.MIN_RATING, EnginePlayer.FULL_STRENGTH,
-                        EnginePlayer.RATING_STEP, EnginePlayer.LOWEST_MEASURED_RATING, BotGames.DEFAULT_RATING,
+                        EnginePlayer.RATING_STEP, EnginePlayer.LOWEST_MEASURED_RATING, level.level(),
                         BotGames.MINUTES, BotGames.DEFAULT_MINUTES, BotGames.WINS_TO_BEAT, BotGames.MAX_OPENINGS))));
     }
 

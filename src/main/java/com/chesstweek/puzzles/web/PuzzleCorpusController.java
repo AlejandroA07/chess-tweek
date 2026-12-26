@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,6 +25,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.web.ApiError;
@@ -186,6 +188,20 @@ public final class PuzzleCorpusController {
         });
     }
 
+    /** Sets a rating for one feature only; null follows the app's rating again. */
+    @PostMapping("/level/features/{feature}")
+    public ResponseEntity<?> chooseFeatureRating(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession,
+            @PathVariable String feature,
+            @RequestBody RatingRequest body) {
+        return changeLevel(request, sealedSession, () -> level.chooseFeatureRating(
+                PuzzleFeature.fromKey(feature)
+                        .orElseThrow(() -> new IllegalArgumentException("The feature has no rating")),
+                body.rating()));
+    }
+
     private ResponseEntity<?> changeLevel(HttpServletRequest request, String sealedSession, Runnable change) {
         ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
         if (rejected != null) {
@@ -216,7 +232,7 @@ public final class PuzzleCorpusController {
             return error(HttpStatus.BAD_REQUEST, ApiError.INVALID_REQUEST);
         }
         try {
-            PuzzleCorpus.Preview preview = corpus.preview(filter.get());
+            PuzzleCorpus.Preview preview = corpus.preview(level.withFeatures(filter.get()));
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PreviewResponse(
                     preview.puzzles(), preview.databaseBytes(), preview.removedPuzzles(),
                     preview.keptForHistory(), preview.placesReset()));
@@ -288,13 +304,14 @@ public final class PuzzleCorpusController {
         try {
             return ResponseEntity.ok()
                     .cacheControl(CacheControl.noStore())
-                    .body(response(corpus.status(), level.state()));
+                    .body(response(corpus.status(), level.state(), level.features()));
         } catch (DataAccessException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
     }
 
-    private static CorpusResponse response(PuzzleCorpus.Status status, PuzzleLevel.State level) {
+    private static CorpusResponse response(
+            PuzzleCorpus.Status status, PuzzleLevel.State level, List<PuzzleLevel.FeatureRating> features) {
         PuzzleLevel.Rating lichess = level.lichess();
         PuzzleCorpus.StoredSnapshot stored = status.stored();
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
@@ -360,7 +377,10 @@ public final class PuzzleCorpusController {
                 new LevelResponse(level.automatic(), level.waiting(), level.rating(),
                         LevelSource.from(level.source()), level.range().low(), level.range().high(),
                         lichess == null ? null : new LichessRatingResponse(
-                                lichess.best(), lichess.current(), lichess.checkedAt().toString())));
+                                lichess.best(), lichess.current(), lichess.checkedAt().toString()),
+                        features.stream().map(feature -> new FeatureRatingResponse(
+                                FeatureKey.valueOf(feature.feature().name()), feature.rating(),
+                                feature.range().low(), feature.range().high(), feature.waiting())).toList()));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -407,7 +427,28 @@ public final class PuzzleCorpusController {
             LevelSource source,
             int low,
             int high,
-            @Nullable LichessRatingResponse lichess) {}
+            @Nullable LichessRatingResponse lichess,
+            List<FeatureRatingResponse> features) {}
+
+    /**
+     * {@code rating} is the feature's own, null while it follows the app's. {@code low} and the
+     * exclusive {@code high} are the ratings it uses now; {@code waiting}: not those of its rating yet.
+     */
+    public record FeatureRatingResponse(
+            FeatureKey feature, @Nullable Integer rating, int low, int high, boolean waiting) {}
+
+    /** {@link PuzzleFeature}, written as its key. */
+    public enum FeatureKey {
+        TACTIC_PATTERNS,
+        OPENINGS_PUZZLES,
+        VARIATION_PUZZLES,
+        PUZZLES;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 
     public record LichessRatingResponse(int best, int current, String checkedAt) {}
 

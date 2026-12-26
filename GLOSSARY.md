@@ -81,7 +81,7 @@ A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork
 _Avoid_: Pattern (the term of the removed Pattern Ladders)
 
 **Family Package**:
-A Pattern Family within one band: 200 rating points of the library's range, counted from its lower end (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
+A Pattern Family within one band: 200 rating points of the feature's range, counted from its lower end (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
 _Avoid_: Ladder, rating package (the terms of the removed Pattern Ladders)
 
 **Puzzle Level**:

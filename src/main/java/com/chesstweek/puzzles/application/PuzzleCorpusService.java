@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.jspecify.annotations.Nullable;
@@ -66,6 +67,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
     private volatile ActiveImport active;
+    private final AtomicBoolean rebuilding = new AtomicBoolean();
     private volatile Compaction compaction;
     private volatile boolean shuttingDown;
 
@@ -203,6 +205,23 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         }
         launch(row.id());
         return true;
+    }
+
+    @Override
+    public synchronized void rebuildPackages() {
+        if (active != null || shuttingDown || compacting() || !rebuilding.compareAndSet(false, true)) {
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                maintenance.run(store::rebuildPackages);
+            } catch (RuntimeException exception) {
+                // The features keep their earlier packages; the next check tries again.
+                LOGGER.warn("Could not rebuild the Puzzle packages: {}", exception.getClass().getSimpleName());
+            } finally {
+                rebuilding.set(false);
+            }
+        });
     }
 
     private static boolean starter(ImportRow row) {

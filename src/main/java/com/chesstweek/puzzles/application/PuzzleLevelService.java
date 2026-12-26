@@ -1,15 +1,19 @@
 package com.chesstweek.puzzles.application;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
@@ -84,9 +88,7 @@ public class PuzzleLevelService implements PuzzleLevel {
 
     @Override
     public synchronized State chooseRating(int rating) {
-        if (rating < LOWEST_CHOICE || rating > HIGHEST_CHOICE) {
-            throw new IllegalArgumentException("The rating is outside the choices");
-        }
+        requireChoice(rating);
         store.saveChosen(rating);
         store.setAutomatic(true);
         follow();
@@ -115,7 +117,8 @@ public class PuzzleLevelService implements PuzzleLevel {
     @Override
     public synchronized PuzzleCorpus.StartResult choose(boolean automatic, PuzzleLibraryFilter filter) {
         PuzzleCorpus.Status status = corpus.status();
-        PuzzleLibraryFilter chosen = automatic ? withRatings(filter, state(status).range()) : filter;
+        PuzzleLibraryFilter chosen = withFeatures(
+                automatic ? withRatings(filter, state(status).range()) : filter);
         // The library is already stored this way: only who decides its ratings changes.
         boolean stored = status.stored() != null && chosen.equals(status.filter())
                 && automatic != store.automatic() && settled(status);
@@ -126,16 +129,56 @@ public class PuzzleLevelService implements PuzzleLevel {
         return result;
     }
 
-    /** Stores the library for the level when it has another range and nothing else is under way. */
+    @Override
+    public List<FeatureRating> features() {
+        PuzzleLibraryFilter filter = corpus.status().filter();
+        PuzzleLibraryFilter.Range library = filter == null ? state().range() : filter.range();
+        return store.features().stream()
+                .map(feature -> new FeatureRating(feature.feature(), feature.rating(),
+                        feature.range() == null ? library : feature.range(), feature.waiting()))
+                .toList();
+    }
+
+    @Override
+    public synchronized void chooseFeatureRating(PuzzleFeature feature, @Nullable Integer rating) {
+        if (rating != null) {
+            requireChoice(rating);
+        }
+        store.saveFeature(feature, rating);
+        follow();
+    }
+
+    @Override
+    public PuzzleLibraryFilter withFeatures(PuzzleLibraryFilter filter) {
+        return filter.withExtra(store.features().stream()
+                .map(PuzzleLevelStore.Feature::wanted).filter(Objects::nonNull).toList());
+    }
+
+    private static void requireChoice(int rating) {
+        if (rating < LOWEST_CHOICE || rating > HIGHEST_CHOICE) {
+            throw new IllegalArgumentException("The rating is outside the choices");
+        }
+    }
+
+    /**
+     * Stores the library again when the level or a feature's rating needs other ranges, and only
+     * rebuilds the packages when those are stored already. Nothing else may be under way.
+     */
     private void follow() {
         PuzzleCorpus.Status status = corpus.status();
-        State state = state(status);
-        if (!state.waiting() || !settled(status) || !status.fileKept()) {
+        if (status.filter() == null || !settled(status)) {
             return;
         }
-        PuzzleLibraryFilter.Range range = state.range();
-        PuzzleCorpus.StartResult result = corpus.startImport(withRatings(status.filter(), range));
-        LOGGER.info("Puzzle library for ratings {} to below {}: {}", range.low(), range.high(), result);
+        State state = state(status);
+        PuzzleLibraryFilter wanted = withFeatures(
+                state.waiting() ? withRatings(status.filter(), state.range()) : status.filter());
+        if (!wanted.equals(status.filter())) {
+            if (status.fileKept()) {
+                LOGGER.info("Puzzle library for {}: {}", wanted, corpus.startImport(wanted));
+            }
+        } else if (store.features().stream().anyMatch(PuzzleLevelStore.Feature::waiting)) {
+            corpus.rebuildPackages();
+        }
     }
 
     private static boolean onlyStarter(PuzzleCorpus.Status status) {
@@ -162,7 +205,7 @@ public class PuzzleLevelService implements PuzzleLevel {
             return;
         }
         PuzzleLibraryFilter.Range range = state(status).range();
-        PuzzleCorpus.StartResult result = corpus.startImport(PuzzleLibraryFilter.standard(range));
+        PuzzleCorpus.StartResult result = corpus.startImport(withFeatures(PuzzleLibraryFilter.standard(range)));
         LOGGER.info("First Puzzle library for ratings {} to below {}: {}", range.low(), range.high(), result);
     }
 

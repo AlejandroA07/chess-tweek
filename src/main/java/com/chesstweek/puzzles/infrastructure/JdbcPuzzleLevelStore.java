@@ -1,6 +1,7 @@
 package com.chesstweek.puzzles.infrastructure;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -8,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel.Rating;
 import com.chesstweek.puzzles.application.PuzzleLevelStore;
 
@@ -60,5 +62,15 @@ public class JdbcPuzzleLevelStore implements PuzzleLevelStore {
     @Override
     public void saveChosen(@Nullable Integer rating) {
         jdbc.update("UPDATE training_puzzle_level SET chosen_rating = ? WHERE singleton = 1", rating);
+    }
+
+    @Override
+    public List<Feature> features() {
+        return FeatureRanges.stored(jdbc);
+    }
+
+    @Override
+    public void saveFeature(PuzzleFeature feature, @Nullable Integer rating) {
+        jdbc.update("UPDATE training_feature_rating SET rating = ? WHERE feature = ?", rating, feature.key());
     }
 }

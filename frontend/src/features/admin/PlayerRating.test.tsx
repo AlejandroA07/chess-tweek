@@ -7,10 +7,12 @@ type Level = CorpusStatus['level']
 
 const DEFAULT: Level = {
   automatic: true, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null,
+  features: [],
 }
 const LICHESS: Level = {
   automatic: true, waiting: false, rating: 1690, source: 'lichess', low: 1400, high: 1700,
   lichess: { best: 1690, current: 1460, checkedAt: '2026-12-26T10:00:00Z' },
+  features: [],
 }
 
 function stub(...levels: Array<Level | 'fails'>) {
@@ -50,6 +52,15 @@ describe('PlayerRating', () => {
     expect(screen.getByText('Every feature uses 1800, the rating you set.')).toBeInTheDocument()
     expect(screen.getByText(/Puzzles come from 1550–1849/)).toBeInTheDocument()
     expect(sent(fetchMock)).toEqual({ url: '/api/admin/puzzle-corpus/level/rating', body: { rating: 1800 } })
+  })
+
+  it('names the features with a rating of their own', async () => {
+    stub({ ...DEFAULT, features: [
+      { feature: 'tactic_patterns', rating: 1350, low: 1100, high: 1400, waiting: false },
+      { feature: 'puzzles', rating: null, low: 1250, high: 1550, waiting: false },
+    ] })
+    render(<PlayerRating />)
+    expect(await screen.findByText('With their own rating, set on their pages: Tactic patterns 1350.')).toBeInTheDocument()
   })
 
   it('asks whether to go back to the current Lichess rating or the default', async () => {

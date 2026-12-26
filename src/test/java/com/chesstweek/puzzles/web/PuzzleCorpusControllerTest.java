@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
@@ -317,6 +318,27 @@ class PuzzleCorpusControllerTest {
         assertThat(level.reset).isNull();
     }
 
+    @Test
+    void setsAndForgetsARatingForOneFeature() throws Exception {
+        MockMvc mockMvc = mockMvc(sealed -> LichessSessionAuthorization.local("owner-id"));
+        mockMvc.perform(change("/features/tactic_patterns", "{\"rating\": 1350}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level.features[0].feature").value("tactic_patterns"))
+                .andExpect(jsonPath("$.level.features[0].rating").value(1350))
+                .andExpect(jsonPath("$.level.features[0].low").value(1250))
+                .andExpect(jsonPath("$.level.features[0].high").value(1550))
+                .andExpect(jsonPath("$.level.features[0].waiting").value(true));
+        assertThat(level.changedFeature).isEqualTo(PuzzleFeature.TACTIC_PATTERNS);
+        mockMvc.perform(change("/features/tactic_patterns", "{\"rating\": null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level.features[0].rating").isEmpty());
+
+        level.changedFeature = null;
+        mockMvc.perform(change("/features/unknown", "{\"rating\": 1350}")).andExpect(status().isBadRequest());
+        mockMvc.perform(change("/features/puzzles", "{\"rating\": 399}")).andExpect(status().isBadRequest());
+        assertThat(level.changedFeature).isNull();
+    }
+
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder change(
             String path, String body) {
         return post(LEVEL + path).cookie(SESSION).header("Origin", ORIGIN)
@@ -335,7 +357,7 @@ class PuzzleCorpusControllerTest {
 
     @Test
     void refusesLevelChangesFromAnotherOriginOrWithoutTheSession() throws Exception {
-        for (String path : List.of("/checks", "/rating", "/reset")) {
+        for (String path : List.of("/checks", "/rating", "/reset", "/features/puzzles")) {
             String body = "{\"rating\": 1800, \"to\": \"default\"}";
             mockMvc(connected()).perform(post(LEVEL + path).cookie(SESSION).header("Origin", "https://evil.example")
                             .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -348,6 +370,7 @@ class PuzzleCorpusControllerTest {
         }
         assertThat(level.read).isNull();
         assertThat(level.prepared).isZero();
+        assertThat(level.changedFeature).isNull();
         assertThat(level.chosen).isNull();
         assertThat(level.reset).isNull();
     }
@@ -394,6 +417,8 @@ class PuzzleCorpusControllerTest {
     private final class FakeLevel implements PuzzleLevel {
         private Integer read;
         private Integer chosen;
+        private PuzzleFeature changedFeature;
+        private Integer featureRating;
         private Source reset;
         private int prepared;
         private boolean automatic = true;
@@ -440,6 +465,26 @@ class PuzzleCorpusControllerTest {
         }
 
         @Override
+        public List<FeatureRating> features() {
+            return List.of(new FeatureRating(
+                    PuzzleFeature.TACTIC_PATTERNS, featureRating, new PuzzleLibraryFilter.Range(1250, 1550), true));
+        }
+
+        @Override
+        public void chooseFeatureRating(PuzzleFeature feature, Integer rating) {
+            if (rating != null && rating < LOWEST_CHOICE) {
+                throw new IllegalArgumentException("Too low");
+            }
+            changedFeature = feature;
+            featureRating = rating;
+        }
+
+        @Override
+        public PuzzleLibraryFilter withFeatures(PuzzleLibraryFilter filter) {
+            return filter;
+        }
+
+        @Override
         public PuzzleCorpus.StartResult choose(boolean automatic, PuzzleLibraryFilter filter) {
             this.automatic = automatic;
             return corpus.startImport(filter);
@@ -463,6 +508,11 @@ class PuzzleCorpusControllerTest {
         @Override
         public boolean installStarter() {
             throw new AssertionError("Only the level stores the starter pack");
+        }
+
+        @Override
+        public void rebuildPackages() {
+            throw new AssertionError("Only the level rebuilds the packages");
         }
 
         @Override

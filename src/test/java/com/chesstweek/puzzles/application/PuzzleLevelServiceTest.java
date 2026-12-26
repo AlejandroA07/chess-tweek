@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -13,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
@@ -236,7 +240,68 @@ class PuzzleLevelServiceTest {
         assertThat(corpus.checks).isZero();
     }
 
+    @Test
+    void aFeaturesOwnRatingAddsItsRangeToTheLibraryAndOnlyThatFeatureWaits() {
+        corpus.filter = AT_1650;
+        level.ratingRead(1690);
+        level.chooseFeatureRating(PuzzleFeature.TACTIC_PATTERNS, 1350);
+        PuzzleLibraryFilter both = AT_1650.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1400)));
+        assertThat(corpus.started).containsExactly(both);
+        assertThat(level.state().waiting()).isFalse();
+        // Until the library has it, the feature keeps the range it had.
+        assertThat(level.features()).contains(
+                new PuzzleLevel.FeatureRating(PuzzleFeature.TACTIC_PATTERNS, 1350, AT_1650.range(), true),
+                new PuzzleLevel.FeatureRating(PuzzleFeature.PUZZLES, null, AT_1650.range(), false));
+
+        // Every later library keeps it: a new level, and a range of the owner's own.
+        corpus.filter = both;
+        level.ratingRead(1700);
+        level.choose(false, OWN);
+        assertThat(corpus.started).containsExactly(both,
+                AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1400))),
+                OWN.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1400))));
+
+        // Following the app again gives the space back.
+        corpus.filter = both;
+        corpus.started.clear();
+        level.chooseFeatureRating(PuzzleFeature.TACTIC_PATTERNS, null);
+        assertThat(corpus.started).containsExactly(AT_1650);
+    }
+
+    @Test
+    void aFeaturesRangeThatIsStoredAlreadyOnlyRebuildsThePackages() {
+        corpus.filter = PuzzleLibraryFilter.WHOLE;
+        store.automatic = false;
+        level.chooseFeatureRating(PuzzleFeature.OPENINGS_PUZZLES, 1350);
+        assertThat(corpus.started).isEmpty();
+        assertThat(corpus.rebuilds).isEqualTo(1);
+    }
+
+    @Test
+    void aFeaturesRatingMustBeOneOfTheChoicesAndIsPartOfTheFirstDownload() {
+        for (int rating : new int[] {399, 3201}) {
+            assertThatThrownBy(() -> level.chooseFeatureRating(PuzzleFeature.PUZZLES, rating))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        corpus.empty();
+        corpus.starterLeft = true;
+        level.prepare();
+        level.chooseFeatureRating(PuzzleFeature.PUZZLES, 1800);
+        assertThat(corpus.started).isEmpty();
+        level.prepare();
+        assertThat(corpus.started)
+                .containsExactly(AT_1500.withExtra(List.of(new PuzzleLibraryFilter.Range(1550, 1850))));
+    }
+
+    @Test
+    void aGameAgainstStockfishStartsAtTheLevel() {
+        assertThat(level.level()).isEqualTo(1500);
+        level.ratingRead(1690);
+        assertThat(level.level()).isEqualTo(1650);
+    }
+
     private static final class FakeStore implements PuzzleLevelStore {
+        private final Map<PuzzleFeature, Integer> features = new EnumMap<>(PuzzleFeature.class);
         private boolean automatic = true;
         private PuzzleLevel.@Nullable Rating rating;
         private @Nullable Integer chosen;
@@ -270,6 +335,17 @@ class PuzzleLevelServiceTest {
         public void saveChosen(@Nullable Integer rating) {
             this.chosen = rating;
         }
+
+        @Override
+        public List<Feature> features() {
+            return Arrays.stream(PuzzleFeature.values())
+                    .map(feature -> new Feature(feature, features.get(feature), null)).toList();
+        }
+
+        @Override
+        public void saveFeature(PuzzleFeature feature, @Nullable Integer rating) {
+            features.put(feature, rating);
+        }
     }
 
     private static final class FakeCorpus implements PuzzleCorpus {
@@ -281,6 +357,7 @@ class PuzzleLevelServiceTest {
         private boolean starterLeft;
         private String version = "v1";
         private int checks;
+        private int rebuilds;
         private @Nullable Phase phase = Phase.VERIFIED;
         private @Nullable String failureCode;
         private StartResult result = StartResult.STARTED;
@@ -307,6 +384,11 @@ class PuzzleLevelServiceTest {
                 started.add(filter);
             }
             return result;
+        }
+
+        @Override
+        public void rebuildPackages() {
+            rebuilds++;
         }
 
         @Override

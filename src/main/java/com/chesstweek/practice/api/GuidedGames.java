@@ -39,7 +39,6 @@ public interface GuidedGames {
     int MIN_RATING = 400;
     /** Full strength, the step after 3150; new choices go in steps of 50 (docs/specs/bot-games.md, decision 7). */
     int MAX_RATING = 3200;
-    int DEFAULT_RATING = 1500;
     /** The most moves of a review line. */
     int MAX_LINE_MOVES = 8;
     /** The most plies played before a game starts, such as the owner's own game up to a chosen move. */

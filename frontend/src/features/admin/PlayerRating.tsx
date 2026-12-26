@@ -12,6 +12,7 @@ import {
   requestCorpusStatus,
   resetRating,
   type CorpusStatus,
+  type FeatureKey,
   type LibraryLevel,
   type ResetTarget,
 } from '../puzzles/puzzleCorpus'
@@ -63,6 +64,12 @@ export function PlayerRating() {
         <p className={styles.muted}>
           Puzzles come from {level.low}–{level.high - 1}, mostly at or below your level.
         </p>
+        {level.features.some((feature) => feature.rating !== null) && (
+          <p className={styles.muted}>
+            With their own rating, set on their pages: {level.features.flatMap((feature) => feature.rating === null
+              ? [] : [`${FEATURE_NAMES[feature.feature]} ${feature.rating}`]).join(', ')}.
+          </p>
+        )}
         <form className={styles.form} onSubmit={save}>
           <label htmlFor="player-rating">Set your own rating</label>
           <input
@@ -113,6 +120,13 @@ export function PlayerRating() {
       {message?.kind === 'error' && <p className={styles.message} data-kind="error" role="alert">{message.text}</p>}
     </section>
   )
+}
+
+const FEATURE_NAMES: Record<FeatureKey, string> = {
+  tactic_patterns: 'Tactic patterns',
+  openings_puzzles: 'Openings Puzzles',
+  variation_puzzles: 'Study this variation',
+  puzzles: 'Random, Themes and Openings',
 }
 
 function sourceText({ rating, source, lichess }: LibraryLevel) {

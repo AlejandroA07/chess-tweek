@@ -9,8 +9,8 @@ const SOON_MS = 15_000
 /**
  * Has the server read the connected player's Lichess puzzle rating, if any, and bring the puzzle
  * library to the app's rating when the app opens and every 15 minutes, which also stores the starter
- * pack and starts the first download (docs/specs/player-rating.md). A failed check changes nothing on screen; the next one
- * tries again.
+ * pack and starts the first download (docs/specs/player-rating.md). A failed check changes nothing
+ * on screen; the next one tries again.
  */
 export function usePuzzleLevel(open: boolean, lichessAccount: string | null) {
   const queryClient = useQueryClient()
@@ -28,5 +28,6 @@ export function usePuzzleLevel(open: boolean, lichessAccount: string | null) {
 }
 
 function pending({ level, stored }: CorpusStatus) {
-  return level.automatic && (level.waiting || stored === null || isStarter(stored))
+  return level.features.some((feature) => feature.waiting)
+    || (level.automatic && (level.waiting || stored === null || isStarter(stored)))
 }

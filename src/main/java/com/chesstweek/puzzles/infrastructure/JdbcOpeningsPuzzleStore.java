@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
@@ -69,7 +70,7 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
 
     @Override
     public PuzzleLibraryFilter.Range ratings() {
-        return StoredLibraryFilter.current(jdbc).range();
+        return FeatureRanges.current(jdbc, PuzzleFeature.OPENINGS_PUZZLES);
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +96,7 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
     @Override
     public void rebuild() {
         PuzzleLibraryFilter filter = StoredLibraryFilter.current(jdbc);
-        PuzzleLibraryFilter.Range ratings = filter.range();
+        PuzzleLibraryFilter.Range ratings = ratings();
         jdbc.update("DELETE FROM training_openings_puzzle_count");
         jdbc.update("DELETE FROM training_openings_puzzle_member");
         List<Object> arguments = new ArrayList<>(List.of(

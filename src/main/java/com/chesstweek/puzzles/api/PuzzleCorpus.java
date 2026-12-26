@@ -23,6 +23,11 @@ public interface PuzzleCorpus {
      */
     boolean installStarter();
 
+    /**
+     * Rebuilds every feature's packages in the background for the ratings the features have now. It
+     * does nothing while an import, a compaction or another rebuild is under way.
+     */
+    void rebuildPackages();
 
     Status status();
 

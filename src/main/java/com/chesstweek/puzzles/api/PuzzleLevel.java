@@ -1,6 +1,7 @@
 package com.chesstweek.puzzles.api;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +24,11 @@ public interface PuzzleLevel {
     int ABOVE = 50;
 
     State state();
+
+    /** The app's rating rounded down to a {@link #STEP}: where a game against Stockfish starts. */
+    default int level() {
+        return state().rating() / STEP * STEP;
+    }
 
     /**
      * Brings the library to the rating when the app opens: stores it again for a new level, or
@@ -50,6 +56,20 @@ public interface PuzzleLevel {
      * @throws IllegalArgumentException for Lichess before any rating was read
      */
     State reset(Source source);
+
+    /** Every feature that can have a rating of its own. */
+    List<FeatureRating> features();
+
+    /**
+     * Sets a rating for one feature only, or null to follow the app's rating again. The library then
+     * stores the feature's range too; until it has, the feature keeps the range it had.
+     *
+     * @throws IllegalArgumentException for a rating outside the choices
+     */
+    void chooseFeatureRating(PuzzleFeature feature, @Nullable Integer rating);
+
+    /** A filter with the ranges of the features' own ratings. */
+    PuzzleLibraryFilter withFeatures(PuzzleLibraryFilter filter);
 
     /**
      * The owner's choice of which Puzzles to keep. {@code automatic} turns the automatic level on
@@ -86,6 +106,13 @@ public interface PuzzleLevel {
             return PuzzleLevel.range(rating);
         }
     }
+
+    /**
+     * {@code rating} is the feature's own, null while it follows the app's. {@code range} is the one
+     * it uses now, and {@code waiting} says that it is not the one of its rating yet.
+     */
+    record FeatureRating(
+            PuzzleFeature feature, @Nullable Integer rating, PuzzleLibraryFilter.Range range, boolean waiting) {}
 
     record Rating(int best, int current, Instant checkedAt) {}
 }

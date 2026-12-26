@@ -12,7 +12,7 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 6. **Changing the library warns first.** Before a narrower filter is applied, the app says how many puzzles will be removed and which package progress and places will be reset. Then every feature's index is rebuilt.
 7. **History is never lost.** A puzzle with the owner's attempts or Training List state is kept, even outside the filter.
 8. **The library follows the app's rating (2026-12-26).** This is the recommended setting and is on until the owner chooses a range. See "Automatic level", and `player-rating.md` for which rating that is.
-9. **One filter (2026-12-26).** The library's filter is the only one. Tactic patterns, Openings Puzzles and Study this variation have no rating range or quality limits of their own: they use every fitting puzzle that passes the library's filter. A puzzle kept only for its history (decision 7) is not in their packages. No range is fixed in the code.
+9. **One filter (2026-12-26).** Tactic patterns, Openings Puzzles and Study this variation have no quality limits of their own, and use the library's range unless the owner gave the feature its own rating (`player-rating.md`, "A rating for one feature"). They use every fitting puzzle in that range that passes the library's filter. A puzzle kept only for its history (decision 7) is not in their packages. No range is fixed in the code.
 
 ## Automatic level
 

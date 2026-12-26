@@ -329,6 +329,14 @@ export interface FavoritesResponse {
     games: GameRefResponse[];
 }
 
+export interface FeatureRatingResponse {
+    feature: FeatureKey;
+    high: number;
+    low: number;
+    rating: number | null;
+    waiting: boolean;
+}
+
 export interface FeedbackBody {
     betterMove: RepertoireTrainerMoveBody | null;
     betterScore: ScoreBody | null;
@@ -735,6 +743,7 @@ export interface LeftTheoryResponse {
 
 export interface LevelResponse {
     automatic: boolean;
+    features: FeatureRatingResponse[];
     high: number;
     lichess: LichessRatingResponse | null;
     low: number;
@@ -1628,6 +1637,8 @@ export type CoverageStop = "complete" | "rate_limited" | "unavailable" | "unfini
 export type DateAsString = string;
 
 export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
+
+export type FeatureKey = "tactic_patterns" | "openings_puzzles" | "variation_puzzles" | "puzzles";
 
 export type GameOutcome = "win" | "draw" | "loss";
 

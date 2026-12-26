@@ -104,7 +104,7 @@ describe('Openings Puzzles', () => {
       .toEqual(['Caro-Kann Defense: Advance Variation', 'Other Caro-Kann lines'])
     // No introduction: the page title names the page, and a back link leads to the Training dashboard.
     expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
-    expect(requests).toEqual([`GET ${BASE}`])
+    expect(requests).toEqual([`GET ${BASE}`, 'GET /api/admin/puzzle-corpus'])
   })
 
   it('says the openings are being prepared, then shows them once the index is built', async () => {

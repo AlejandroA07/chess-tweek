@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.VariationPuzzles.Kind;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
@@ -41,7 +42,7 @@ public class JdbcVariationPuzzleStore implements VariationPuzzleStore {
 
     @Override
     public PuzzleLibraryFilter.Range ratings() {
-        return StoredLibraryFilter.current(jdbc).range();
+        return FeatureRanges.current(jdbc, PuzzleFeature.VARIATION_PUZZLES);
     }
 
     @Transactional(readOnly = true)

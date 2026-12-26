@@ -48,7 +48,7 @@ function status(overrides: Partial<CorpusStatus> = {}): CorpusStatus {
     compaction: null,
     filter: whole,
     fileKept: false,
-    level: { automatic: false, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null },
+    level: { automatic: false, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null, features: [] },
     ...overrides,
   }
 }
@@ -273,6 +273,7 @@ describe('AdminPuzzleCorpus', () => {
   const at1690: CorpusStatus['level'] = {
     automatic: true, waiting: false, rating: 1690, source: 'lichess', low: 1400, high: 1700,
     lichess: { best: 1690, current: 1690, checkedAt: '2026-12-26T10:00:00Z' },
+    features: [],
   }
   const at1650 = { lowRating: 1400, highRating: 1700, maxDeviation: 90, minPopularity: 80, minPlays: 200 }
 

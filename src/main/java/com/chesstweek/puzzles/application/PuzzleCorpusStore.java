@@ -39,6 +39,9 @@ public interface PuzzleCorpusStore {
     /** The stored corpus Puzzles, by what a filter would do with them. */
     StoredCounts counts(PuzzleLibraryFilter filter);
 
+    /** Rebuilds every feature's packages for the ratings the features have now (migration V61). */
+    void rebuildPackages();
+
     /** How many package places applying a filter would forget. */
     long placesReset(PuzzleLibraryFilter filter);
 

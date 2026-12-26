@@ -2,6 +2,8 @@ import type {
   CheckResponse,
   CompactionResponse,
   CorpusResponse,
+  FeatureKey,
+  FeatureRatingResponse,
   FilterResponse,
   ImportResponse,
   IssueResponse,
@@ -28,6 +30,7 @@ export type CorpusStatus = CorpusResponse
 /** Which Puzzles the library keeps; `highRating` is exclusive, and both ratings are null for all. */
 export type LibraryFilter = FilterResponse
 export type LibraryPreview = PreviewResponse
+export type { FeatureKey }
 export type ResetTarget = 'lichess' | 'default'
 /** The app's rating, where it comes from, and the ratings the library keeps for it (docs/specs/player-rating.md). */
 export type LibraryLevel = LevelResponse
@@ -111,6 +114,16 @@ export function isStarter(stored: StoredSnapshot | null) {
 /** Sets the owner's own rating, which overrides Lichess and the default. */
 export function chooseRating(rating: number): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/level/rating', jsonPost({ rating }))
+}
+
+/** Sets a rating for one feature only; null follows the app's rating again. */
+export function chooseFeatureRating(feature: FeatureKey, rating: number | null): Promise<CorpusStatus> {
+  return send(`/api/admin/puzzle-corpus/level/features/${feature}`, jsonPost({ rating }))
+}
+
+/** One feature's rating and the range it uses now, once the status is read. */
+export function featureRating(status: CorpusStatus | undefined, feature: FeatureKey): FeatureRatingResponse | undefined {
+  return status?.level.features.find((entry) => entry.feature === feature)
 }
 
 /** Goes back to the current Lichess puzzle rating, or to the default. */

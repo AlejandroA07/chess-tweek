@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PatternFamilies.Band;
 import com.chesstweek.puzzles.api.PatternFamilies.Progress;
 import com.chesstweek.puzzles.api.PatternFamilies;
@@ -182,9 +183,9 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
         return Boolean.TRUE.equals(stale);
     }
 
-    /** The library's rating bands, lowest first; there is always at least one. */
+    /** The rating bands of the feature's range, lowest first; there is always at least one. */
     private List<Band> bands() {
-        return StoredLibraryFilter.current(jdbc).bands();
+        return PuzzleLibraryFilter.bands(FeatureRanges.current(jdbc, PuzzleFeature.TACTIC_PATTERNS));
     }
 
     private Map<Integer, Band> bandsByLow() {

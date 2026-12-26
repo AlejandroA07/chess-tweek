@@ -24,6 +24,19 @@ Owner decisions of 2026-12-26 for issue #260: every feature follows the player's
 - **Later snapshots** are still downloaded only when the owner asks.
 - **Places in Tactic patterns** move with the range at a new level. A range of another width starts them again.
 
+## A rating for one feature
+
+- **Which features:** Tactic patterns, Openings Puzzles, Study this variation, and new puzzles of the Puzzles pages (Random, Themes and Openings). Each is set on the feature's own page and can go back to the app's rating there. Settings lists the ones that differ. Repetition and Own Puzzles repeat the owner's own puzzles, so they have no rating.
+- **The range** follows decision 4, from the feature's rating. The library stores it besides its own range, at the same quality. Ranges that lie inside another are stored once.
+- **Only that feature uses it.** The others neither count nor serve the extra puzzles.
+- **Preparing:** the library is stored again from the snapshot kept on this Mac, without a download, which took 40 to 55 seconds in a test. Until then the feature keeps the puzzles it had. With only the starter pack, or without the kept snapshot, the rating waits for the next download.
+- **Going back** removes the extra puzzles, except those with history. The database file keeps its size and reuses the space; Check and compact gives it back.
+- **Places** in a feature follow "Places at a new level" in `puzzle-library-filter.md`.
+
+## Stockfish
+
+Play a game and Practice positions suggest Stockfish's strength from the app's level. The last game's strength still comes first, so a streak goes on.
+
 ## Parts
 
 1. The global rating, its range, the reset, the first download, and the Dashboard text.

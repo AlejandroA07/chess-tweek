@@ -43,7 +43,8 @@ public class JdbcAnalysisVersionStore
             SELECT v.*, p.engine_name,
                    COALESCE(v.quick_nodes, p.quick_nodes) AS used_quick_nodes,
                    COALESCE(v.deep_nodes, p.deep_nodes) AS used_deep_nodes,
-                   v.profile_id = (SELECT MAX(q.id) FROM game_review_engine_profile q)
+                   v.profile_id = (SELECT MAX(q.id) FROM game_review_engine_profile q
+                                   WHERE (q.engine_name LIKE '% WASM') = (p.engine_name LIKE '% WASM'))
                        AS current_profile
             FROM game_review_analysis_version v
             JOIN game_review_engine_profile p ON p.id = v.profile_id
@@ -68,9 +69,11 @@ public class JdbcAnalysisVersionStore
     private static final String LATEST_BY_SIDE = """
             SELECT v.game_id, v.side, v.id, v.completed_at_ms, v.move_count,
                    v.inaccuracies, v.mistakes, v.blunders,
-                   v.profile_id = (SELECT MAX(p.id) FROM game_review_engine_profile p)
+                   v.profile_id = (SELECT MAX(q.id) FROM game_review_engine_profile q
+                                   WHERE (q.engine_name LIKE '% WASM') = (p.engine_name LIKE '% WASM'))
                        AS current_profile
             FROM game_review_analysis_version v
+            JOIN game_review_engine_profile p ON p.id = v.profile_id
             WHERE v.account_id = :accountId
               AND v.source = :source
               AND v.game_id IN (:gameIds)

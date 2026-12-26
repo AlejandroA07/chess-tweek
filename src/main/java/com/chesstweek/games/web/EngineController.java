@@ -53,7 +53,7 @@ public final class EngineController {
             return denied;
         }
         try {
-            return ok(engineHealth.status(), engineBenchmark.currentProfile().orElse(null));
+            return ok(engineHealth.status(), engineHealth.browserStandsIn(), engineBenchmark.currentProfile().orElse(null));
         } catch (DataAccessException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "engine_profile_unavailable");
         }
@@ -76,7 +76,7 @@ public final class EngineController {
             return error(HttpStatus.CONFLICT, "engine_busy");
         }
         try {
-            return ok(status, engineBenchmark.currentProfile().orElse(null));
+            return ok(status, engineHealth.browserStandsIn(), engineBenchmark.currentProfile().orElse(null));
         } catch (DataAccessException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "engine_profile_unavailable");
         }
@@ -110,7 +110,9 @@ public final class EngineController {
         if (result.profile() == null) {
             return error(HttpStatus.BAD_GATEWAY, "benchmark_failed");
         }
-        return ok(status, result.profile());
+        // The browser's engine is measured only while it stands in; the Mac's state is still told.
+        boolean standsIn = EngineProfile.isBrowserEngine(status.engineName());
+        return ok(standsIn ? engineHealth.status() : status, standsIn, result.profile());
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -130,13 +132,15 @@ public final class EngineController {
         };
     }
 
-    private static ResponseEntity<EngineResponse> ok(EngineStatus status, EngineProfile profile) {
+    private static ResponseEntity<EngineResponse> ok(
+            EngineStatus status, boolean browserStandsIn, EngineProfile profile) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new EngineResponse(
                         EngineState.from(status.state()),
                         status.path(),
                         status.engineName(),
+                        browserStandsIn,
                         profile == null ? null : new ProfileResponse(
                                 profile.id(),
                                 profile.engineName(),
@@ -157,8 +161,13 @@ public final class EngineController {
         return ApiError.of(status, code);
     }
 
+    /** The state is the Mac's own Stockfish's; the profile is of whichever engine answers now. */
     public record EngineResponse(
-            EngineState state, @Nullable String path, @Nullable String engineName, @Nullable ProfileResponse profile) {}
+            EngineState state,
+            @Nullable String path,
+            @Nullable String engineName,
+            boolean browserStandsIn,
+            @Nullable ProfileResponse profile) {}
 
     public record ProfileResponse(
             long id,

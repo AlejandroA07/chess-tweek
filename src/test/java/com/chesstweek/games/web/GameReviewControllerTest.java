@@ -212,7 +212,7 @@ public class GameReviewControllerTest {
                 "start-fen",
                 List.of(new GameReviews.Ply(1, "white", "e4", "e2e4", "after-fen")),
                 new GameReviews.Phases("inferred", 20, null),
-                new GameReviews.VersionInfo(3, Instant.parse("2026-11-14T12:00:00Z"), true, 1, 0, 1, 2),
+                new GameReviews.VersionInfo(3, Instant.parse("2026-11-14T12:00:00Z"), true, "Stockfish 19", 1, 0, 1, 2),
                 null,
                 new GameReviews.SideReview(GameReviews.Side.MY_MOVES, 3, "white", "Stockfish 19", 880_000,
                         3_540_000, Instant.parse("2026-11-14T12:00:00Z"), true, statistics,

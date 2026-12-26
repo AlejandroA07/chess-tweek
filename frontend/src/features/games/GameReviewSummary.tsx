@@ -107,6 +107,7 @@ export function GameActions({
   review,
   locked,
   puzzles,
+  canRedo,
   onAnalyze,
   onTest,
 }: {
@@ -114,6 +115,8 @@ export function GameActions({
   locked: boolean
   /** How many puzzles Test mode has; null before the analysis or while they are unknown. */
   puzzles: number | null
+  /** Whether the Mac's own Stockfish works, so it can redo what the built-in one made. */
+  canRedo: boolean
   onAnalyze: (perspective: AnalysisPerspective) => void
   onTest: () => void
 }) {
@@ -121,6 +124,10 @@ export function GameActions({
   const theirs = analyzed(review, 'opponent_moves')
   const perspective: AnalysisPerspective | null = mine && theirs ? null
     : mine ? 'opponent_moves' : theirs ? 'my_moves' : 'both'
+  const redoMine = canRedo && review.myMoves?.browserMade === true
+  const redoTheirs = canRedo && review.opponentMoves?.browserMade === true
+  const redo: AnalysisPerspective | null = redoMine && redoTheirs ? 'both'
+    : redoMine ? 'my_moves' : redoTheirs ? 'opponent_moves' : null
   return (
     <>
       {puzzles !== null && puzzles > 0 && (
@@ -136,6 +143,11 @@ export function GameActions({
           onClick={() => onAnalyze(perspective)}
         >
           {perspective === 'both' ? 'Analyze' : `Analyze ${sideText(review.game, perspective)}`}
+        </button>
+      )}
+      {redo !== null && (
+        <button type="button" className={styles.secondaryButton} disabled={locked} onClick={() => onAnalyze(redo)}>
+          {redo === 'both' ? 'Analyze again' : `Analyze ${sideText(review.game, redo)} again`}
         </button>
       )}
     </>
@@ -156,6 +168,11 @@ export function SideSummary({ review }: { review: Review }) {
         {sideText(review.game, selected.side)}{review.game.source === 'import' ? '' : ` · ${titleCase(selected.analyzedColor)}`} · {selected.engineName}
         {' · '}analyzed {formatDate(selected.completedAt)}
       </p>
+      {(selected.side === 'my_moves' ? review.myMoves : review.opponentMoves)?.browserMade === true && (
+        <p className={styles.note}>
+          Made by the smaller built-in Stockfish. You can analyze it again once Stockfish on your Mac works.
+        </p>
+      )}
       {!selected.currentProfile && (
         <p className={styles.note}>Earlier engine profile.</p>
       )}

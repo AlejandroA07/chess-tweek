@@ -65,6 +65,15 @@ describe('AdminEngine', () => {
     expect(screen.getByText('brew install stockfish')).toBeInTheDocument()
   })
 
+  it('says when the built-in Stockfish does the work', async () => {
+    stubFetch(ok({ state: 'not_installed', path: null, engineName: null, browserStandsIn: true, profile: null }))
+
+    render(<AdminEngine onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/the built-in Stockfish does the work/)).toBeInTheDocument()
+    expect(screen.getByText('Not installed')).toBeInTheDocument()
+  })
+
   it('reports a busy engine without losing the current status', async () => {
     stubFetch(
       ok({ state: 'ready', path: '/opt/homebrew/bin/stockfish', engineName: 'Stockfish 17.1' , profile: null }),

@@ -61,6 +61,7 @@ public interface GameReviews {
             long id,
             Instant completedAt,
             boolean currentProfile,
+            String engineName,
             int moves,
             int inaccuracies,
             int mistakes,

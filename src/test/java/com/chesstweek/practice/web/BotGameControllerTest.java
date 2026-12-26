@@ -232,6 +232,11 @@ class BotGameControllerTest {
                     }
 
                     @Override
+                    public boolean canSearch() {
+                        return profile != null;
+                    }
+
+                    @Override
                     public BenchmarkResult run() {
                         throw new UnsupportedOperationException();
                     }

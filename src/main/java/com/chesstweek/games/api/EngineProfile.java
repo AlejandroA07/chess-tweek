@@ -31,6 +31,14 @@ public record EngineProfile(
         }
     }
 
+    /**
+     * Whether the engine is the one the app's page runs. Its build names itself "... WASM"; the
+     * programs for a Mac do not.
+     */
+    public static boolean isBrowserEngine(String engineName) {
+        return engineName.endsWith(" WASM");
+    }
+
     public EngineProfile withId(long storedId) {
         return new EngineProfile(
                 storedId, engineName, threads, hashMb, multiPv, benchmarkPositions,

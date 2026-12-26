@@ -28,6 +28,10 @@ class StockfishBenchmarkService implements EngineBenchmark {
     static final int HASH_MB = 256;
     static final int MULTI_PV = 3;
     static final long BENCHMARK_NODES = 1_000_000;
+    /** The browser's engine has one thread, and measures itself while its first task waits. */
+    static final int BROWSER_THREADS = 1;
+    static final int BROWSER_HASH_MB = 64;
+    static final long BROWSER_BENCHMARK_NODES = 200_000;
     static final int QUICK_TARGET_MS = 750;
     static final int DEEP_TARGET_MS = 3_000;
 
@@ -69,21 +73,37 @@ class StockfishBenchmarkService implements EngineBenchmark {
 
     @Override
     public Optional<EngineProfile> currentProfile() {
-        return store.latest();
+        return engine.browserStandsIn() ? store.latestOfBrowser() : store.latest();
+    }
+
+    @Override
+    public boolean canSearch() {
+        return engine.browserStandsIn() || store.latest().isPresent();
     }
 
     @Override
     public BenchmarkResult run() {
-        var outcome = engine.withReadyEngine(this::measure);
+        var outcome = engine.withReadyEngine((connection, engineName) ->
+                measure(connection, engineName, nanoTime, clock));
         EngineProfile measured = outcome.value();
         return new BenchmarkResult(
                 outcome.status(), measured == null ? null : store.save(measured));
     }
 
-    private EngineProfile measure(UciConnection connection, String engineName)
+    /** The unsaved profile of an engine that is already answering, or null when its speed makes no sense. */
+    static EngineProfile measureOnce(UciConnection connection, String engineName) throws UciConnection.UciException {
+        return measure(connection, engineName, System::nanoTime, Clock.systemUTC());
+    }
+
+    private static EngineProfile measure(
+            UciConnection connection, String engineName, LongSupplier nanoTime, Clock clock)
             throws UciConnection.UciException {
-        connection.send("setoption name Threads value " + THREADS);
-        connection.send("setoption name Hash value " + HASH_MB);
+        boolean browser = EngineProfile.isBrowserEngine(engineName);
+        int threads = browser ? BROWSER_THREADS : THREADS;
+        int hashMb = browser ? BROWSER_HASH_MB : HASH_MB;
+        long benchmarkNodes = browser ? BROWSER_BENCHMARK_NODES : BENCHMARK_NODES;
+        connection.send("setoption name Threads value " + threads);
+        connection.send("setoption name Hash value " + hashMb);
         connection.send("setoption name MultiPV value " + MULTI_PV);
         connection.send("setoption name UCI_ShowWDL value true");
         connection.send("isready");
@@ -98,7 +118,7 @@ class StockfishBenchmarkService implements EngineBenchmark {
             connection.send("position fen " + fen);
             var searched = new long[1];
             long started = nanoTime.getAsLong();
-            connection.send("go nodes " + BENCHMARK_NODES);
+            connection.send("go nodes " + benchmarkNodes);
             connection.awaitLine(line -> line.startsWith("bestmove "), line -> {
                 Matcher nodes = NODES.matcher(line);
                 if (line.startsWith("info ") && nodes.find()) {
@@ -120,11 +140,11 @@ class StockfishBenchmarkService implements EngineBenchmark {
         return new EngineProfile(
                 0,
                 engineName,
-                THREADS,
-                HASH_MB,
+                threads,
+                hashMb,
                 MULTI_PV,
                 POSITIONS.size(),
-                BENCHMARK_NODES,
+                benchmarkNodes,
                 nodesPerSecond,
                 QUICK_TARGET_MS,
                 DEEP_TARGET_MS,

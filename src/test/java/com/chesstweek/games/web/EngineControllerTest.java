@@ -32,6 +32,7 @@ class EngineControllerTest {
     private final AtomicInteger checks = new AtomicInteger();
     private final AtomicInteger statusReads = new AtomicInteger();
     private final AtomicInteger benchmarks = new AtomicInteger();
+    private boolean standsIn;
     private EngineProfile storedProfile;
     private EngineBenchmark.BenchmarkResult benchmarkResult;
 
@@ -146,6 +147,24 @@ class EngineControllerTest {
     }
 
     @Test
+    void saysWhenTheBrowsersEngineStandsIn() throws Exception {
+        standsIn = true;
+        storedProfile = profile();
+        var missing = new EngineStatus(EngineStatus.State.NOT_INSTALLED, null, null);
+        benchmarkResult = new EngineBenchmark.BenchmarkResult(
+                new EngineStatus(EngineStatus.State.READY, null, "Stockfish 19 Lite WASM"), profile());
+
+        mockMvc(connected(), missing).perform(get("/api/engine").cookie(SESSION))
+                .andExpect(jsonPath("$.state").value("not_installed"))
+                .andExpect(jsonPath("$.browserStandsIn").value(true));
+        mockMvc(connected(), missing)
+                .perform(post("/api/engine/benchmarks").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("not_installed"))
+                .andExpect(jsonPath("$.browserStandsIn").value(true));
+    }
+
+    @Test
     void refusesCrossOriginOrDisconnectedBenchmarksBeforeRunning() throws Exception {
         benchmarkResult = new EngineBenchmark.BenchmarkResult(ready(), profile());
 
@@ -206,11 +225,21 @@ class EngineControllerTest {
                 checks.incrementAndGet();
                 return result;
             }
+
+            @Override
+            public boolean browserStandsIn() {
+                return standsIn;
+            }
         };
         EngineBenchmark benchmark = new EngineBenchmark() {
             @Override
             public Optional<EngineProfile> currentProfile() {
                 return Optional.ofNullable(storedProfile);
+            }
+
+            @Override
+            public boolean canSearch() {
+                return standsIn || storedProfile != null;
             }
 
             @Override

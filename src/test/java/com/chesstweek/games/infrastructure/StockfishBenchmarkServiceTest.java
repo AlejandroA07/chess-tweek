@@ -205,7 +205,18 @@ class StockfishBenchmarkServiceTest {
 
         @Override
         public Optional<EngineProfile> latest() {
-            return saved.isEmpty() ? Optional.empty() : Optional.of(saved.getLast());
+            return newest(false);
+        }
+
+        @Override
+        public Optional<EngineProfile> latestOfBrowser() {
+            return newest(true);
+        }
+
+        private Optional<EngineProfile> newest(boolean browser) {
+            return saved.reversed().stream()
+                    .filter(profile -> EngineProfile.isBrowserEngine(profile.engineName()) == browser)
+                    .findFirst();
         }
     }
 }

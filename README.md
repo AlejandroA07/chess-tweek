@@ -1,6 +1,6 @@
 # Chess Tweek
 
-Chess Tweek is a local-first chess analysis and training application for macOS. It imports completed Lichess and Chess.com games, analyzes them with native Stockfish, and turns the findings into focused practice: Puzzles, Own Puzzles from the owner's mistakes, opening study and repertoires, and guided thinking practice.
+Chess Tweek is a local-first chess analysis and training application for macOS. It imports completed Lichess and Chess.com games, analyzes them with Stockfish, and turns the findings into focused practice: Puzzles, Own Puzzles from the owner's mistakes, opening study and repertoires, and guided thinking practice.
 
 The owner's goal is to go from about 1300 to 2000 rapid on Chess.com while also playing on Lichess.
 
@@ -25,7 +25,7 @@ Each of these is needed only by the features that use it. Settings shows which o
 
 - Lichess: connect it in Settings to import Lichess games, show your live Lichess rating, and use the Lichess games explorer and repertoire coverage. No developer key or account setup is needed. It is optional: everything else, including the Masters explorer and Lichess studies, works without it.
 - Chess.com: enter your Chess.com username in Settings to import Chess.com games. No login is needed.
-- Stockfish, for game analysis and engine moves: `brew install stockfish`. The app also finds a `stockfish` on the PATH, and uses it only after it answers as Stockfish. Settings shows where it was found.
+- Stockfish, for game analysis and engine moves: `brew install stockfish`. The app also finds a `stockfish` on the PATH, and uses it only after it answers as Stockfish. Settings shows where it was found. Without it, a smaller built-in Stockfish works in the open page.
 - The Puzzle library download, in Settings. It needs only the internet and about 6.4 GB of free disk space while it builds the library.
 
 ### Start and stop
@@ -74,7 +74,7 @@ Install the requirements above and clone the repository on the new Mac. Then, wi
 - **"Port 8080 was already in use" when starting:** Chess Tweek, or something else, is already running. Find the terminal where it runs and press `Ctrl+C`, or open `http://127.0.0.1:8080` if it is the app itself.
 - **The page says "Reload Chess Tweek":** the browser lost the app's cookie, usually after cookies were cleared. Reload the page.
 - **Lichess shows as not connected, or the connection fails:** connect again in Settings. Your games and training stay available meanwhile, because the app no longer needs Lichess to open your data.
-- **Analysis is unavailable:** Settings says whether Stockfish was found. Install it with `brew install stockfish` and start the app again.
+- **Stockfish is unavailable:** keep a page of the app open, so the built-in Stockfish can work. Settings says whether Stockfish was found on the Mac; `brew install stockfish` installs the stronger one.
 - **Anything else:** the app writes what it does to the terminal it runs in. Copy the last lines from there when you report a problem.
 
 ## Product principles

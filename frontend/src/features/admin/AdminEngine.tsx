@@ -115,6 +115,12 @@ export function AdminEngine({
             </div>
           </dl>
           <p className={styles.muted}>{descriptions[state.status.state].detail}</p>
+          {state.status.browserStandsIn && (
+            <p className={styles.muted} role="status">
+              For now, the built-in Stockfish does the work. It is a smaller version that runs in this
+              page, so keep the page open while it works. It measures itself and needs no benchmark.
+            </p>
+          )}
           {state.status.state === 'not_installed' && (
             <p className={styles.command}>
               <span>Terminal</span>
@@ -133,7 +139,7 @@ export function AdminEngine({
           </div>
           <ProfileSection
             profile={state.status.profile}
-            currentEngine={state.status.engineName}
+            currentEngine={state.status.browserStandsIn ? null : state.status.engineName}
             running={action === 'benchmarking'}
             disabled={action !== 'idle'}
             onRun={() => void runAction('benchmarking')}

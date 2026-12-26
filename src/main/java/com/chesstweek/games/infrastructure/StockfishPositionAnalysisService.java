@@ -32,18 +32,19 @@ class StockfishPositionAnalysisService implements PositionAnalysis {
 
     @Override
     public Result bestLine(ExplorerPosition position, MoveJudge.Depth depth) {
-        EngineProfile profile;
+        EngineProfile stored;
         try {
-            profile = profiles.latest().orElse(null);
+            stored = profiles.latest().orElse(null);
         } catch (DataAccessException exception) {
             return Result.failed(Status.FAILED);
         }
-        if (profile == null) {
+        if (stored == null && !engine.browserStandsIn()) {
             return Result.failed(Status.NO_PROFILE);
         }
         boolean whiteToMove = position.fen().split(" ")[1].equals("w");
         var outcome = engine.withReadyEngine((connection, engineName) -> {
-            if (!engineName.equals(profile.engineName())) {
+            EngineProfile profile = SearchProfile.of(stored, profiles, connection, engineName);
+            if (profile == null) {
                 return Result.failed(Status.PROFILE_OUTDATED);
             }
             connection.send("setoption name Threads value " + profile.threads());

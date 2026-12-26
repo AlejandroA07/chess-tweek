@@ -48,6 +48,10 @@ _Avoid_: Practice Game, engine game
 A game the owner saved in Practice positions. It is listed under Games but is not a stored game.
 _Avoid_: Bot Game, Saved Playthrough
 
+**Built-in Stockfish**:
+The smaller Stockfish that runs in the app's open page when the Mac has no working one.
+_Avoid_: Browser engine (in the interface), cloud engine
+
 **Beaten rating**:
 A Stockfish rating at which the owner has won five games in a row.
 _Avoid_: Owner's rating, level reached

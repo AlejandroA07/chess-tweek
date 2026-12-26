@@ -58,19 +58,20 @@ class StockfishEnginePlayerService implements EnginePlayer {
         if (!position.hasLegalMove()) {
             throw new IllegalArgumentException("The position has no legal move");
         }
-        EngineProfile profile;
+        EngineProfile stored;
         try {
-            profile = profiles.latest().orElse(null);
+            stored = profiles.latest().orElse(null);
         } catch (DataAccessException exception) {
             return Result.failed(Status.FAILED);
         }
-        if (profile == null) {
+        if (stored == null && !engine.browserStandsIn()) {
             return Result.failed(Status.NO_PROFILE);
         }
         boolean weak = rating < LOWEST_ELO;
         boolean anyMove = weak && random.nextDouble(100) < randomMovePercentage(rating);
         var outcome = engine.withReadyEngine((connection, engineName) -> {
-            if (!engineName.equals(profile.engineName())) {
+            EngineProfile profile = SearchProfile.of(stored, profiles, connection, engineName);
+            if (profile == null) {
                 return Result.failed(Status.PROFILE_OUTDATED);
             }
             connection.send("setoption name Threads value " + profile.threads());

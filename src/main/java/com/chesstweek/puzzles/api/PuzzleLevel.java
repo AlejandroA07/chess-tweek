@@ -5,17 +5,30 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The library's automatic level (docs/specs/puzzle-library-filter.md, decision 8): the rating range
- * the library keeps follows the owner's best Lichess puzzle rating, until the owner chooses a range.
+ * The app's one rating and the ratings the library keeps for it (docs/specs/player-rating.md). The
+ * rating is the first of these that exists: the one the owner set, the best Lichess puzzle rating,
+ * and {@link #DEFAULT_RATING}. The library follows it until the owner chooses a range.
  */
 public interface PuzzleLevel {
 
+    /** The rating without a Lichess rating or one of the owner's, as Lichess starts new players. */
+    int DEFAULT_RATING = 1500;
+    /** The ratings an owner can set. */
+    int LOWEST_CHOICE = 400;
+    int HIGHEST_CHOICE = 3200;
     /** Levels are multiples of this. */
     int STEP = PuzzleLibraryFilter.RATING_STEP;
-    /** How far below the level its range starts. */
-    int WIDTH = 200;
+    /** How far below the level its range starts, and how far above it the range ends. */
+    int BELOW = 250;
+    int ABOVE = 50;
 
     State state();
+
+    /**
+     * Brings the library to the rating when the app opens: stores it again for a new level, or
+     * starts the very first download. An import the owner cancelled is never started again.
+     */
+    State prepare();
 
     /**
      * Saves the owner's current Lichess puzzle rating; only a higher one than the best changes the
@@ -24,37 +37,55 @@ public interface PuzzleLevel {
     State ratingRead(int rating);
 
     /**
+     * Sets the owner's own rating, which overrides every other, and lets the library follow it.
+     *
+     * @throws IllegalArgumentException for a rating outside the choices
+     */
+    State chooseRating(int rating);
+
+    /**
+     * Goes back to the current Lichess puzzle rating, even when it is below the best one, or to the
+     * default. While a Lichess rating is known, the default is kept as the owner's own rating.
+     *
+     * @throws IllegalArgumentException for Lichess before any rating was read
+     */
+    State reset(Source source);
+
+    /**
      * The owner's choice of which Puzzles to keep. {@code automatic} turns the automatic level on
      * and replaces the filter's ratings with the level's; otherwise the filter is used as it is and
      * the level is turned off. A refused start changes neither.
-     *
-     * @throws IllegalArgumentException for an automatic choice before any rating was read
      */
     PuzzleCorpus.StartResult choose(boolean automatic, PuzzleLibraryFilter filter);
 
-    /** Makes the last rating read the best one, even when it is lower. */
-    State useCurrentRating();
-
     /**
-     * The ratings the level of a best rating keeps: from {@link #WIDTH} below the rating, rounded
-     * down to a {@link #STEP}, up to it. The upper bound is exclusive.
+     * The ratings the level of a rating keeps: the rating rounded down to a {@link #STEP}, from
+     * {@link #BELOW} below it to {@link #ABOVE} above it. The upper bound is exclusive.
      */
-    static PuzzleLibraryFilter.Range range(int bestRating) {
-        int level = Math.clamp(bestRating / STEP * STEP,
-                PuzzleLibraryFilter.MINIMUM_RATING + WIDTH, PuzzleLibraryFilter.MAXIMUM_RATING);
-        return new PuzzleLibraryFilter.Range(level - WIDTH, level);
+    static PuzzleLibraryFilter.Range range(int rating) {
+        int level = Math.clamp(rating / STEP * STEP,
+                PuzzleLibraryFilter.MINIMUM_RATING + BELOW, PuzzleLibraryFilter.MAXIMUM_RATING - ABOVE);
+        return new PuzzleLibraryFilter.Range(level - BELOW, level + ABOVE);
+    }
+
+    /** Where the app's rating comes from. */
+    enum Source {
+        OWNER,
+        LICHESS,
+        DEFAULT
     }
 
     /**
-     * {@code rating} is null until Lichess gave one. {@code waiting} says that the library does not
-     * have the level's range yet although the automatic level is on.
+     * {@code rating} is the app's rating. {@code lichess} is null until Lichess gave one.
+     * {@code waiting} says that the library does not have the level's range yet although the
+     * automatic level is on.
      */
-    record State(boolean automatic, @Nullable Rating rating, boolean waiting) {}
-
-    record Rating(int best, int current, Instant checkedAt) {
+    record State(boolean automatic, int rating, Source source, @Nullable Rating lichess, boolean waiting) {
 
         public PuzzleLibraryFilter.Range range() {
-            return PuzzleLevel.range(best);
+            return PuzzleLevel.range(rating);
         }
     }
+
+    record Rating(int best, int current, Instant checkedAt) {}
 }

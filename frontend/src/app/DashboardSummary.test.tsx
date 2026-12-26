@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../test/render'
+import { fireEvent, renderWithRouter, screen, waitFor, within } from '../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSummary } from './DashboardSummary'
 import { requestUrl, settle } from '../test/fetchStub'
@@ -15,7 +15,7 @@ describe('DashboardSummary', () => {
       urls.push(requestUrl(input))
       return respond(requestUrl(input), {})
     })))
-    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
 
     const ratings = screen.getByRole('group', { name: 'Ratings' })
     const lichess = within(ratings).getByRole('group', { name: 'Lichess Rapid rating' })
@@ -42,7 +42,7 @@ describe('DashboardSummary', () => {
         '/api/dashboard/rating-context': json(ratingContext([{ playedAt: '2026-12-10T18:15:00Z', rating: 1876 }])),
       })
     })))
-    render(<DashboardSummary connectionState="connected" lichessRapid="stored" onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid="stored" onSessionFailure={vi.fn()} />)
 
     // Owner decision 20: the rating after the newest stored rated Rapid Lichess game, with its time.
     await waitFor(() => expect(screen.getByRole('group', { name: 'Lichess Rapid rating' }))
@@ -56,7 +56,7 @@ describe('DashboardSummary', () => {
       urls.push(requestUrl(input))
       return respond(requestUrl(input), {})
     })))
-    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
     expect(await fact('Own Puzzles')).toHaveTextContent('6')
     expect(urls).not.toContain('/api/dashboard/rating-context')
   })
@@ -66,7 +66,7 @@ describe('DashboardSummary', () => {
       '/api/dashboard/rating-context?source=chesscom': json(ratingContext([])),
       '/api/admin/puzzle-corpus': json(corpus(null)),
     }))))
-    render(<DashboardSummary connectionState="connected" lichessRapid={null} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={null} onSessionFailure={vi.fn()} />)
 
     expect(screen.getByRole('group', { name: 'Lichess Rapid rating' })).toHaveTextContent(/^LichessRapidNot rated$/)
     await waitFor(() => expect(screen.getByRole('group', { name: 'Chess.com Rapid rating' }))
@@ -80,7 +80,7 @@ describe('DashboardSummary', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {
       '/api/admin/puzzle-corpus': json({}, 401),
     }))))
-    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={onSessionFailure} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={onSessionFailure} />)
 
     await waitFor(() => expect(screen.getByText('Lichess puzzles imported').parentElement)
       .toHaveTextContent('Could not be loaded'))
@@ -98,7 +98,7 @@ describe('DashboardSummary', () => {
       }
       return respond(url, {})
     })))
-    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
 
     expect(await fact('Lichess puzzles imported')).toHaveTextContent('Could not be loaded')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -107,9 +107,23 @@ describe('DashboardSummary', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['default', 1500, 'Training at 1500. This is the default for every feature. Connect Lichess to use your own rating, or set one in Settings.'],
+    ['lichess', 1690, 'Training at 1690. This is your best Lichess puzzle rating. You can set another in Settings.'],
+    ['owner', 1800, 'Training at 1800. You set this rating in Settings.'],
+  ])('says which rating every feature follows: %s', async (source, rating, text) => {
+    const status = corpus(null)
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {
+      '/api/admin/puzzle-corpus': json({ ...status, level: { ...status.level, source, rating } }),
+    }))))
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={null} onSessionFailure={vi.fn()} />)
+    expect((await screen.findByText(`Training at ${rating}.`)).parentElement).toHaveTextContent(text)
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', expect.stringContaining('/settings'))
+  })
+
   it('offers no Try again while everything loads', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
-    render(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="connected" lichessRapid={LICHESS_RAPID} onSessionFailure={vi.fn()} />)
 
     expect(await fact('Own Puzzles')).toHaveTextContent('6')
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
@@ -117,7 +131,7 @@ describe('DashboardSummary', () => {
 
   it('says so and requests nothing while the account cannot be read', () => {
     vi.stubGlobal('fetch', vi.fn())
-    render(<DashboardSummary connectionState="unavailable" lichessRapid={null} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<DashboardSummary connectionState="unavailable" lichessRapid={null} onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Ratings' })).toBeInTheDocument()
     expect(screen.getByText('Could not be loaded')).toBeInTheDocument()
     expect(screen.queryByText('Games stored')).not.toBeInTheDocument()
@@ -197,6 +211,9 @@ function corpus(recordCount: number | null) {
     latestImport: null,
     issues: [],
     compaction: null,
+    filter: null,
+    fileKept: false,
+    level: { automatic: true, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null },
   }
 }
 

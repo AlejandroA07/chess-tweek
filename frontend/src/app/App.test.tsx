@@ -131,7 +131,7 @@ describe('App', () => {
     await waitFor(() => expect(created).toEqual(['ChessComOwner']))
   })
 
-  it('has the puzzle rating checked once with Lichess connected, and never without it', async () => {
+  it('has the rating checked once, with Lichess connected or not', async () => {
     const levelChecks = () => vi.mocked(fetch).mock.calls
       .filter(([url]) => requestUrl(url) === '/api/admin/puzzle-corpus/level/checks')
     profileStub(connectedSession(), 'none', null)
@@ -145,7 +145,8 @@ describe('App', () => {
     const created = profileStub({ connected: false, account: null }, 'none')
     render(<App />)
     await waitFor(() => expect(created).toEqual(['Player']))
-    expect(levelChecks()).toHaveLength(0)
+    // The same check starts the first puzzle download at the default rating.
+    await waitFor(() => expect(levelChecks()).toHaveLength(1))
   })
 
   it('names the profile after the Lichess account when no Chess.com username is set', async () => {

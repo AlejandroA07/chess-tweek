@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -160,9 +161,31 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         return lost;
     }
 
-    /** A library of one band stays one: its places move with it (decision 8), as at a new level. */
+    /**
+     * Whether the bands only moved, so their places move with them (decision 8): one band stays one,
+     * or, as at a new level, a range of the same width shares no band with the one before.
+     */
     private static boolean movedBand(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
-        return before.bands().size() == 1 && after.bands().size() == 1;
+        List<PatternFamilies.Band> from = before.bands();
+        List<PatternFamilies.Band> to = after.bands();
+        return from.size() == to.size() && (from.size() == 1
+                || (width(before) == width(after) && Collections.disjoint(from, to)));
+    }
+
+    private static int width(PuzzleLibraryFilter filter) {
+        return filter.range().high() - filter.range().low();
+    }
+
+    /** Moves every place to the band at the same position, starting from the end the bands move to. */
+    private void moveBands(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
+        List<PatternFamilies.Band> from = before.bands();
+        List<PatternFamilies.Band> to = after.bands();
+        boolean up = to.getFirst().low() > from.getFirst().low();
+        for (int step = 0; step < from.size(); step++) {
+            int band = up ? from.size() - 1 - step : step;
+            jdbc.update("UPDATE training_puzzle_family_progress SET band = ? WHERE band = ?",
+                    to.get(band).low(), from.get(band).low());
+        }
     }
 
     @Override
@@ -367,8 +390,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
             jdbc.update("DELETE FROM training_puzzle_family_progress WHERE band = ?", band.low());
         }
         if (movedBand(before, filter)) {
-            jdbc.update("UPDATE training_puzzle_family_progress SET band = ? WHERE band = ?",
-                    filter.bands().getFirst().low(), before.bands().getFirst().low());
+            moveBands(before, filter);
         }
         categories.refreshCounts();
         if (!before.equals(filter)) {

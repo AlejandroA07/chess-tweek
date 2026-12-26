@@ -2,14 +2,16 @@ package com.chesstweek.puzzles.infrastructure;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.OptionalInt;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.chesstweek.puzzles.api.PuzzleLevel.Rating;
 import com.chesstweek.puzzles.application.PuzzleLevelStore;
 
-/** The automatic level's one row (migration V56). */
+/** The automatic level's one row (migrations V56 and V60). */
 @Repository
 public class JdbcPuzzleLevelStore implements PuzzleLevelStore {
 
@@ -45,5 +47,18 @@ public class JdbcPuzzleLevelStore implements PuzzleLevelStore {
                 UPDATE training_puzzle_level SET best_rating = ?, current_rating = ?, checked_at_ms = ?
                 WHERE singleton = 1
                 """, rating.best(), rating.current(), rating.checkedAt().toEpochMilli());
+    }
+
+    @Override
+    public OptionalInt chosen() {
+        return jdbc.query("""
+                SELECT chosen_rating FROM training_puzzle_level
+                WHERE singleton = 1 AND chosen_rating IS NOT NULL
+                """, (row, number) -> row.getInt(1)).stream().mapToInt(Integer::intValue).findFirst();
+    }
+
+    @Override
+    public void saveChosen(@Nullable Integer rating) {
+        jdbc.update("UPDATE training_puzzle_level SET chosen_rating = ? WHERE singleton = 1", rating);
     }
 }

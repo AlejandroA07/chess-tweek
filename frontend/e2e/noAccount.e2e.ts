@@ -106,11 +106,12 @@ test('Practice positions says that Stockfish replies without Lichess', async ({ 
   await expect(page.getByText('Play your first move on the board to start.')).toBeVisible()
 })
 
-test('Settings shows your account first, with Lichess and Chess.com as optional links', async ({ page }) => {
+test('Settings shows your account and rating first, with Lichess and Chess.com as optional links', async ({ page }) => {
   await openWithoutAccounts(page, 'settings')
   const headings = page.getByRole('main').getByRole('heading', { level: 2 })
   await expect(headings.nth(1)).toHaveText('Your account')
-  await expect(headings.nth(2)).toHaveText('Connect your Lichess account')
-  await expect(headings.nth(3)).toHaveText('Chess.com account')
+  await expect(headings.nth(2)).toHaveText('Your rating')
+  await expect(headings.nth(3)).toHaveText('Connect your Lichess account')
+  await expect(headings.nth(4)).toHaveText('Chess.com account')
   await expect(page.getByText('Linked account (optional)')).toHaveCount(2)
 })

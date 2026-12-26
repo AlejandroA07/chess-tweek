@@ -27,6 +27,11 @@ public record PuzzleLibraryFilter(
     /** The complete snapshot. */
     public static final PuzzleLibraryFilter WHOLE = new PuzzleLibraryFilter(null, null, 500, -100, 0);
 
+    /** A range at Standard quality, which the first download uses. */
+    public static PuzzleLibraryFilter standard(Range range) {
+        return new PuzzleLibraryFilter(range.low(), range.high(), 90, 80, 200);
+    }
+
     public PuzzleLibraryFilter {
         if ((lowRating == null) != (highRating == null)
                 || (lowRating != null && (lowRating < MINIMUM_RATING || highRating > MAXIMUM_RATING

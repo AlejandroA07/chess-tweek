@@ -28,9 +28,10 @@ export type CorpusStatus = CorpusResponse
 /** Which Puzzles the library keeps; `highRating` is exclusive, and both ratings are null for all. */
 export type LibraryFilter = FilterResponse
 export type LibraryPreview = PreviewResponse
-/** The automatic level: the Lichess puzzle rating the library follows, once Lichess gave one. */
+export type ResetTarget = 'lichess' | 'default'
+/** The app's rating, where it comes from, and the ratings the library keeps for it (docs/specs/player-rating.md). */
 export type LibraryLevel = LevelResponse
-/** A filter to store; `automatic` follows the Lichess puzzle rating instead of its ratings. */
+/** A filter to store; `automatic` follows the app's rating instead of its ratings. */
 export type LibraryChoice = LibraryFilter & { automatic: boolean }
 
 export type CorpusFailure =
@@ -79,11 +80,7 @@ export function checkCorpusUpdate(): Promise<CorpusStatus> {
 
 /** Without a filter, resumes the import or downloads the checked update with the saved one. */
 export function startCorpusImport(filter?: LibraryChoice): Promise<CorpusStatus> {
-  return send('/api/admin/puzzle-corpus/imports', filter === undefined ? { method: 'POST' } : {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(filter),
-  })
+  return send('/api/admin/puzzle-corpus/imports', filter === undefined ? { method: 'POST' } : jsonPost(filter))
 }
 
 export function previewLibrary(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryPreview> {
@@ -96,14 +93,28 @@ export function previewLibrary(filter: LibraryFilter, signal?: AbortSignal): Pro
   return send<LibraryPreview>(`/api/admin/puzzle-corpus/preview?${query}`, { method: 'GET', signal })
 }
 
-/** Reads the connected player's Lichess puzzle rating; a new level then updates the library. */
+/** Reads the connected player's Lichess puzzle rating, if any, and brings the library to the app's rating. */
 export function checkPuzzleLevel(): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/level/checks', { method: 'POST' })
 }
 
-/** Lets the level follow the current Lichess puzzle rating, even when it is below the best one. */
-export function followCurrentRating(): Promise<CorpusStatus> {
-  return send('/api/admin/puzzle-corpus/level/current-rating', { method: 'POST' })
+/** The ratings com.chesstweek.puzzles.api.PuzzleLevel accepts. */
+export const LOWEST_RATING = 400
+export const HIGHEST_RATING = 3200
+export const DEFAULT_RATING = 1500
+
+/** Sets the owner's own rating, which overrides Lichess and the default. */
+export function chooseRating(rating: number): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/level/rating', jsonPost({ rating }))
+}
+
+/** Goes back to the current Lichess puzzle rating, or to the default. */
+export function resetRating(to: ResetTarget): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/level/reset', jsonPost({ to }))
+}
+
+function jsonPost(body: object): RequestInit {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
 export function cancelCorpusImport(): Promise<CorpusStatus> {

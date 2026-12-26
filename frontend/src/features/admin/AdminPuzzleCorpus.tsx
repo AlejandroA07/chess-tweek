@@ -12,7 +12,6 @@ import {
   cancelCorpusImport,
   checkCorpusUpdate,
   compactDatabase,
-  followCurrentRating,
   isActive,
   requestCorpusStatus,
   startCorpusImport,
@@ -24,7 +23,7 @@ import {
 } from '../puzzles/puzzleCorpus'
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; status: CorpusStatus } | { kind: 'error' }
-type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting' | 'following'
+type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting'
 
 const POLL_MS = 1_000
 
@@ -109,9 +108,7 @@ export function AdminPuzzleCorpus({
           ? await startCorpusImport(filter)
           : kind === 'compacting'
             ? await compactDatabase()
-            : kind === 'following'
-              ? await followCurrentRating()
-              : await cancelCorpusImport()
+            : await cancelCorpusImport()
       await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
@@ -131,7 +128,7 @@ export function AdminPuzzleCorpus({
       <p className={styles.muted}>
         Chess Tweek stores the official Lichess Puzzle snapshot (CC0) on this Mac: all of it, or only the
         Puzzles you choose to keep.
-        New snapshots are downloaded only when you check and import here.
+        The first download starts by itself. Newer snapshots are downloaded only when you check and import here.
       </p>
 
       {state.kind === 'loading' && <p className={styles.muted} aria-live="polite">Loading the Puzzle Library status…</p>}
@@ -154,7 +151,6 @@ export function AdminPuzzleCorpus({
           onStart={() => void runAction('starting')}
           onCancel={() => void runAction('cancelling')}
           onCompact={() => void runAction('compacting')}
-          onCurrentRating={() => void runAction('following')}
           onFilter={(filter) => void runAction('starting', filter)}
           onSessionFailure={onSessionFailure}
         />
@@ -172,7 +168,6 @@ function CorpusDetails({
   onCancel,
   onCompact,
   onFilter,
-  onCurrentRating,
   onSessionFailure,
 }: {
   status: CorpusStatus
@@ -182,7 +177,6 @@ function CorpusDetails({
   onCancel: () => void
   onCompact: () => void
   onFilter: (filter: LibraryChoice) => void
-  onCurrentRating: () => void
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
   const latest = status.latestImport
@@ -276,7 +270,7 @@ function CorpusDetails({
             The import downloads {formatBytes(status.lastCheck.remoteBytes)} and needs about{' '}
             {formatBytes(status.storage.requiredFreeBytes)} of additional free space while it builds
             the library. {firstDownload
-              ? 'After the download you choose which Puzzles to keep.'
+              ? 'It keeps the Puzzles around your rating.'
               : 'It keeps the Puzzles you chose below.'}{' '}
             The downloaded file stays on this Mac, so you can change that choice later.
           </p>
@@ -288,7 +282,6 @@ function CorpusDetails({
           status={status}
           disabled={busy || active}
           onApply={onFilter}
-          onCurrentRating={onCurrentRating}
           onSessionFailure={onSessionFailure}
         />
       )}

@@ -603,7 +603,7 @@ class PuzzleCorpusLifecycleTest {
     @Test
     void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndMovesThePlaces() throws Exception {
         lichess.publish(snapshot(
-                record("L1449", 1449, "fork short", ""), record("L1450", 1450, "fork short", ""),
+                record("L1399", 1399, "fork short", ""), record("L1400", 1400, "fork short", ""),
                 record("L1500", 1500, "fork short", ""), record("L1649", 1649, "fork short", ""),
                 record("L1699", 1699, "fork short", ""), record("L1700", 1700, "fork short", "")),
                 "\"l1\"", "2026-11-01T07:57:40Z");
@@ -611,35 +611,50 @@ class PuzzleCorpusLifecycleTest {
             PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
             PuzzleLevel level = application.getBean(PuzzleLevel.class);
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
-            corpus.checkForUpdate();
 
-            // A rating alone downloads nothing.
-            assertThat(level.ratingRead(1690).automatic()).isTrue();
+            // Opening the app downloads the first library for the rating, at Standard quality.
+            level.ratingRead(1690);
             assertThat(lichess.gets).hasValue(0);
-            assertThat(level.choose(true, new PuzzleLibraryFilter(null, null, 90, 80, 200)))
-                    .isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            level.prepare();
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
-            assertThat(corpusIds(jdbc)).containsExactly("L1450", "L1500", "L1649");
+            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
+            assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699");
 
-            jdbc.update("""
-                    INSERT INTO training_puzzle_family_progress (
-                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
-                        last_puzzle_id, presented, updated_at_ms)
-                    VALUES ('owner-id', 'fork', 'knight', 1450, 12, 3, 1500, 1, 1, 0)
-                    """);
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1500, 1700, 90, 80, 200)).placesReset()).isZero();
+            for (int band : new int[] {1400, 1600}) {
+                insertForkPlace(jdbc, band);
+            }
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1750, 90, 80, 200)).placesReset()).isZero();
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1600, 1900, 90, 80, 200)).placesReset()).isZero();
+            // Another width is another set of packages.
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1850, 90, 80, 200)).placesReset()).isEqualTo(2);
 
             level.ratingRead(1450);
-            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1450, 1650, 90, 80, 200));
+            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             level.ratingRead(1700);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
-            assertThat(corpusIds(jdbc)).containsExactly("L1500", "L1649", "L1699");
+            assertThat(corpusIds(jdbc)).containsExactly("L1500", "L1649", "L1699", "L1700");
             assertThat(level.state().waiting()).isFalse();
             assertThat(lichess.gets).hasValue(1);
+
+            level.chooseRating(1520);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).containsExactly("L1399", "L1400", "L1500");
         }
         try (var application = start(database(), List.of())) {
-            assertThat(application.getBean(PuzzleLevel.class).state().rating().best()).isEqualTo(1700);
+            PuzzleLevel.State kept = application.getBean(PuzzleLevel.class).state();
+            assertThat(kept.rating()).isEqualTo(1520);
+            assertThat(kept.source()).isEqualTo(PuzzleLevel.Source.OWNER);
+            assertThat(kept.lichess().best()).isEqualTo(1700);
         }
+    }
+
+    private static void insertForkPlace(JdbcTemplate jdbc, int band) {
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_progress (
+                    account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                    last_puzzle_id, presented, updated_at_ms)
+                VALUES ('owner-id', 'fork', 'knight', ?, 12, 3, ?, 1, 1, 0)
+                """, band, band);
     }
 
     /** One variation place, and one in each of the 1400-1599 and 1600-1799 bands. */
@@ -650,12 +665,7 @@ class PuzzleCorpusLifecycleTest {
                 SELECT 'owner-id', id, 'opening', 1500, 1, 1, 0 FROM training_puzzle_category LIMIT 1
                 """);
         for (int band : new int[] {1400, 1600}) {
-            jdbc.update("""
-                    INSERT INTO training_puzzle_family_progress (
-                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
-                        last_puzzle_id, presented, updated_at_ms)
-                    VALUES ('owner-id', 'fork', 'knight', ?, 12, 3, ?, 1, 1, 0)
-                    """, band, band);
+            insertForkPlace(jdbc, band);
         }
     }
 

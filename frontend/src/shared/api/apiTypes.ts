@@ -733,17 +733,13 @@ export interface LeftTheoryResponse {
     status: TheoryStatus;
 }
 
-export interface LevelRatingResponse {
-    best: number;
-    checkedAt: string;
-    current: number;
-    high: number;
-    low: number;
-}
-
 export interface LevelResponse {
     automatic: boolean;
-    rating: LevelRatingResponse | null;
+    high: number;
+    lichess: LichessRatingResponse | null;
+    low: number;
+    rating: number;
+    source: LevelSource;
     waiting: boolean;
 }
 
@@ -772,6 +768,12 @@ export interface LichessMoveResponse {
     results: ResultsResponse;
     san: string;
     uci: string;
+}
+
+export interface LichessRatingResponse {
+    best: number;
+    checkedAt: string;
+    current: number;
 }
 
 export interface LichessSessionSessionResponse {
@@ -1662,6 +1664,8 @@ export type JobPass = "starting" | "quick" | "deep" | "saving";
 export type JobPerspective = "my_moves" | "opponent_moves" | "both";
 
 export type JobState = "running" | "completed" | "failed" | "canceled";
+
+export type LevelSource = "owner" | "lichess" | "default";
 
 export type MastersResult = "1-0" | "0-1" | "1/2-1/2" | "*";
 

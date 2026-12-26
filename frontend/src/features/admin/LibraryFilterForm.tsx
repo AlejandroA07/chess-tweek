@@ -36,16 +36,14 @@ const STARTS = Array.from({ length: (HIGHEST - LOWEST) / STEP }, (_, index) => L
 
 const WHOLE: LibraryFilter = { lowRating: null, highRating: null, ...PRESETS.all }
 
-/** Which ratings to keep: the Lichess puzzle rating's level, a range of the owner's, or all. */
+/** Which ratings to keep: the app's rating's level, a range of the owner's, or all. */
 type Ratings = 'level' | 'range' | 'all'
 type Draft = { ratings: Ratings; low: number; high: number; quality: Quality; limits: Record<keyof Limits, string> }
 
 /** The saved choice, or the recommended one while nothing was chosen: the level, with Standard quality. */
 function startingDraft({ filter, level }: CorpusStatus): Draft {
-  const draft = draftOf(filter ?? { ...WHOLE, ...(level.rating === null ? {} : PRESETS.standard) })
-  return level.automatic && level.rating !== null
-    ? { ...draft, ratings: 'level', low: level.rating.low, high: level.rating.high }
-    : draft
+  const draft = draftOf(filter ?? { ...WHOLE, ...PRESETS.standard })
+  return level.automatic ? { ...draft, ratings: 'level', low: level.low, high: level.high } : draft
 }
 
 function draftOf(filter: LibraryFilter): Draft {
@@ -95,20 +93,19 @@ type Counting = { kind: 'idle' } | { kind: 'counting' } | { kind: 'failed' }
  * Chooses which Puzzles the library keeps (docs/specs/puzzle-library-filter.md). A choice is applied
  * only after its preview, which says what it would remove.
  */
-export function LibraryFilterForm({ status, disabled, onApply, onCurrentRating, onSessionFailure }: {
+export function LibraryFilterForm({ status, disabled, onApply, onSessionFailure }: {
   status: CorpusStatus
   disabled: boolean
   onApply: (choice: LibraryChoice) => void
-  onCurrentRating: () => void
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
   const id = useId()
   // Null until the owner changes something, so a level read meanwhile shows at once.
   const [edited, setEdited] = useState<Draft | null>(null)
-  const rating = status.level.rating
+  const { level } = status
   const chosen = edited ?? startingDraft(status)
-  const draft = chosen.ratings === 'level' && rating !== null
-    ? { ...chosen, low: rating.low, high: rating.high } : chosen
+  const draft = chosen.ratings === 'level'
+    ? { ...chosen, low: level.low, high: level.high } : chosen
   const [lastCounting, setCounting] = useState<Counting>({ kind: 'idle' })
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
@@ -116,7 +113,7 @@ export function LibraryFilterForm({ status, disabled, onApply, onCurrentRating, 
   const filter = filterOf(draft)
   const waiting = status.latestImport?.phase === 'paused'
   const automatic = draft.ratings === 'level'
-  const unchanged = !waiting && automatic === (status.level.automatic && rating !== null)
+  const unchanged = !waiting && automatic === level.automatic
     && filter !== null && status.filter !== null && sameFilter(filter, status.filter)
   // A preview counted before the level moved describes other ratings.
   const counting: Counting = lastCounting.kind === 'ready' && (filter === null || !sameFilter(filter, lastCounting.filter))
@@ -165,7 +162,7 @@ export function LibraryFilterForm({ status, disabled, onApply, onCurrentRating, 
             disabled={disabled}
             onChange={(event) => change({ ratings: event.target.value as Ratings })}
           >
-            {rating !== null && <option value="level">My Lichess puzzle rating (recommended)</option>}
+            <option value="level">Around my rating (recommended)</option>
             <option value="all">All ratings</option>
             <option value="range">A range</option>
           </select>
@@ -206,7 +203,7 @@ export function LibraryFilterForm({ status, disabled, onApply, onCurrentRating, 
           <LimitField name="minPlays" label="Fewest plays" draft={draft} disabled={disabled} onChange={change} />
         </>}
       </div>
-      <LevelText level={status.level} automatic={automatic} disabled={disabled} onCurrentRating={onCurrentRating} />
+      {automatic && <LevelText level={level} />}
       <p className={styles.muted}>
         Rating deviation is how uncertain a Puzzle’s rating is, so lower is better. Popularity runs from −100 to 100.
       </p>
@@ -271,33 +268,16 @@ export function LibraryFilterForm({ status, disabled, onApply, onCurrentRating, 
   )
 }
 
-/** What the level keeps and why; and the way back to a lower current rating. */
-function LevelText({ level, automatic, disabled, onCurrentRating }: {
-  level: LibraryLevel
-  automatic: boolean
-  disabled: boolean
-  onCurrentRating: () => void
-}) {
-  const { rating } = level
-  if (rating === null) {
-    return <p className={styles.muted}>
-      Connect Lichess, and solve a puzzle there, to let the ratings follow your Lichess puzzle rating.
-    </p>
-  }
-  if (!automatic) return null
+/** What the level keeps and why. */
+function LevelText({ level }: { level: LibraryLevel }) {
   return <>
     <p className={styles.muted}>
-      Your best Lichess puzzle rating is {rating.best}, so the library keeps {rating.low}–{rating.high - 1}. It moves up
-      by {STEP} when you reach {rating.high + STEP}, and stays when your rating drops.
+      Your rating is {level.rating}, so the library keeps {level.low}–{level.high - 1}. You can change it under Your
+      rating.
     </p>
     {level.automatic && level.waiting && <p className={styles.muted}>
       The library does not have these ratings yet. It is updated when no import is running and the snapshot is on this Mac.
     </p>}
-    {rating.current < rating.best && <div className={styles.actions}>
-      <button className={styles.secondaryButton} type="button" disabled={disabled} onClick={onCurrentRating}>
-        Use my current rating, {rating.current}
-      </button>
-    </div>}
   </>
 }
 

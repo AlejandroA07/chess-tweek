@@ -1,6 +1,8 @@
 package com.chesstweek.puzzles.application;
 
 import java.time.Clock;
+import java.util.OptionalInt;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,14 +14,18 @@ import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
 /**
- * Follows the owner's best Lichess puzzle rating. A new level stores the library again from the
- * snapshot kept on this Mac; it never downloads. While an import or a compaction runs, or without
- * that snapshot, the level waits and is tried again at the next rating read.
+ * Keeps the library at the app's rating. A new level stores the library again from the snapshot
+ * kept on this Mac; only the very first library is downloaded unasked. While an import or a compaction runs, or without
+ * that snapshot, the level waits and is tried again at the next check.
  */
 @Service
 public class PuzzleLevelService implements PuzzleLevel {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PuzzleLevelService.class);
+
+    /** Why a first download can have stopped without the owner. */
+    private static final Set<String> RESUMED =
+            Set.of("interrupted", "filter_needed", "download_failed", "download_incomplete");
 
     private final PuzzleLevelStore store;
     private final PuzzleCorpus corpus;
@@ -38,11 +44,33 @@ public class PuzzleLevelService implements PuzzleLevel {
 
     @Override
     public State state() {
+        return state(corpus.status());
+    }
+
+    private State state(PuzzleCorpus.Status status) {
         boolean automatic = store.automatic();
-        Rating rating = store.rating().orElse(null);
-        PuzzleLibraryFilter filter = corpus.status().filter();
-        return new State(automatic, rating,
-                automatic && rating != null && filter != null && !filter.range().equals(rating.range()));
+        OptionalInt chosen = store.chosen();
+        Rating lichess = store.rating().orElse(null);
+        Source source = chosen.isPresent() ? Source.OWNER : lichess != null ? Source.LICHESS : Source.DEFAULT;
+        int rating = switch (source) {
+            case OWNER -> chosen.getAsInt();
+            case LICHESS -> lichess.best();
+            case DEFAULT -> DEFAULT_RATING;
+        };
+        PuzzleLibraryFilter filter = status.filter();
+        return new State(automatic, rating, source, lichess,
+                automatic && filter != null && !filter.range().equals(PuzzleLevel.range(rating)));
+    }
+
+    @Override
+    public synchronized State prepare() {
+        PuzzleCorpus.Status status = corpus.status();
+        if (status.stored() == null && status.filter() == null && store.automatic()) {
+            firstDownload(status);
+        } else {
+            follow();
+        }
+        return state();
     }
 
     @Override
@@ -54,16 +82,42 @@ public class PuzzleLevelService implements PuzzleLevel {
     }
 
     @Override
-    public synchronized PuzzleCorpus.StartResult choose(boolean automatic, PuzzleLibraryFilter filter) {
-        PuzzleLibraryFilter chosen = filter;
-        if (automatic) {
-            Rating rating = store.rating()
-                    .orElseThrow(() -> new IllegalArgumentException("No Lichess puzzle rating was read yet"));
-            chosen = withRatings(filter, rating.range());
+    public synchronized State chooseRating(int rating) {
+        if (rating < LOWEST_CHOICE || rating > HIGHEST_CHOICE) {
+            throw new IllegalArgumentException("The rating is outside the choices");
         }
-        // The library is already stored this way: only who decides its ratings changes.
+        store.saveChosen(rating);
+        store.setAutomatic(true);
+        follow();
+        return state();
+    }
+
+    @Override
+    public synchronized State reset(Source source) {
+        Rating lichess = store.rating().orElse(null);
+        switch (source) {
+            case LICHESS -> {
+                if (lichess == null) {
+                    throw new IllegalArgumentException("No Lichess puzzle rating was read yet");
+                }
+                store.saveRating(new Rating(lichess.current(), lichess.current(), lichess.checkedAt()));
+                store.saveChosen(null);
+            }
+            case DEFAULT -> store.saveChosen(lichess == null ? null : Integer.valueOf(DEFAULT_RATING));
+            case OWNER -> throw new IllegalArgumentException("A reset leaves the owner's rating");
+        }
+        store.setAutomatic(true);
+        follow();
+        return state();
+    }
+
+    @Override
+    public synchronized PuzzleCorpus.StartResult choose(boolean automatic, PuzzleLibraryFilter filter) {
         PuzzleCorpus.Status status = corpus.status();
-        boolean stored = status.stored() != null && chosen.equals(status.filter()) && automatic != store.automatic() && settled();
+        PuzzleLibraryFilter chosen = automatic ? withRatings(filter, state(status).range()) : filter;
+        // The library is already stored this way: only who decides its ratings changes.
+        boolean stored = status.stored() != null && chosen.equals(status.filter())
+                && automatic != store.automatic() && settled(status);
         PuzzleCorpus.StartResult result = stored ? PuzzleCorpus.StartResult.STARTED : corpus.startImport(chosen);
         if (result == PuzzleCorpus.StartResult.STARTED || result == PuzzleCorpus.StartResult.RESUMED) {
             store.setAutomatic(automatic);
@@ -71,31 +125,41 @@ public class PuzzleLevelService implements PuzzleLevel {
         return result;
     }
 
-    @Override
-    public synchronized State useCurrentRating() {
-        store.rating().ifPresent(rating ->
-                store.saveRating(new Rating(rating.current(), rating.current(), rating.checkedAt())));
-        follow();
-        return state();
-    }
-
     /** Stores the library for the level when it has another range and nothing else is under way. */
     private void follow() {
-        if (!state().waiting()) {
-            return;
-        }
         PuzzleCorpus.Status status = corpus.status();
-        if (!settled() || !status.fileKept()) {
+        State state = state(status);
+        if (!state.waiting() || !settled(status) || !status.fileKept()) {
             return;
         }
-        PuzzleLibraryFilter.Range range = store.rating().orElseThrow().range();
+        PuzzleLibraryFilter.Range range = state.range();
         PuzzleCorpus.StartResult result = corpus.startImport(withRatings(status.filter(), range));
         LOGGER.info("Puzzle library for ratings {} to below {}: {}", range.low(), range.high(), result);
     }
 
+    /**
+     * Downloads the first library at Standard quality, or continues a first download that stopped by
+     * itself. One the owner cancelled, or that failed for good, stays for the owner to decide.
+     */
+    private void firstDownload(PuzzleCorpus.Status status) {
+        PuzzleCorpus.ImportProgress latest = status.latestImport();
+        boolean start = latest == null;
+        boolean resume = latest != null && latest.phase() == PuzzleCorpus.Phase.PAUSED
+                && latest.failureCode() != null && RESUMED.contains(latest.failureCode());
+        if (!start && !resume) {
+            return;
+        }
+        if (start && corpus.checkForUpdate().outcome() != PuzzleCorpus.UpdateCheckOutcome.CHECKED) {
+            return;
+        }
+        PuzzleLibraryFilter.Range range = state(status).range();
+        PuzzleCorpus.StartResult result = corpus.startImport(PuzzleLibraryFilter.standard(range));
+        LOGGER.info("First Puzzle library for ratings {} to below {}: {}", range.low(), range.high(), result);
+    }
+
     /** Whether no import is running or waiting to be resumed. */
-    private boolean settled() {
-        PuzzleCorpus.ImportProgress latest = corpus.status().latestImport();
+    private static boolean settled(PuzzleCorpus.Status status) {
+        PuzzleCorpus.ImportProgress latest = status.latestImport();
         return latest == null || latest.phase() == PuzzleCorpus.Phase.VERIFIED
                 || latest.phase() == PuzzleCorpus.Phase.FAILED;
     }

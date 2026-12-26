@@ -115,9 +115,9 @@ public final class PuzzleCorpusController {
     }
 
     /**
-     * Reads the connected owner's Lichess puzzle rating, which the automatic level follows. The
-     * rating comes from the Lichess session, never from the request; another Lichess account's is
-     * not used.
+     * Asked when the app opens: reads the connected owner's Lichess puzzle rating, if any, and
+     * brings the library to the app's rating, which can start the first download. The rating comes
+     * from the Lichess session, never from the request; another Lichess account's is not used.
      */
     @PostMapping("/level/checks")
     public ResponseEntity<?> checkLevel(
@@ -128,37 +128,65 @@ public final class PuzzleCorpusController {
             return ApiError.refused();
         }
         LichessSessionAuthorization connected = sessionAuthorizer.authorizeConnected(sealedSession);
-        if (connected.type() == LichessSessionAuthorization.Type.LOCAL) {
-            return error(HttpStatus.UNAUTHORIZED, "not_connected");
-        }
         ResponseEntity<ApiError> denied = deny(connected);
         if (denied != null) {
             return denied;
         }
-        Integer rating = connected.puzzleRating();
-        if (rating != null
-                && connected.accountId().equals(sessionAuthorizer.authorize(sealedSession).accountId())) {
-            try {
+        Integer rating = connected.type() == LichessSessionAuthorization.Type.LOCAL ? null : connected.puzzleRating();
+        try {
+            if (rating != null
+                    && connected.accountId().equals(sessionAuthorizer.authorize(sealedSession).accountId())) {
                 level.ratingRead(rating);
-            } catch (DataAccessException | IllegalStateException exception) {
-                return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
             }
+            level.prepare();
+        } catch (DataAccessException | IllegalStateException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
         return current();
     }
 
-    /** Makes the current Lichess puzzle rating the one the level follows, even when it is lower. */
-    @PostMapping("/level/current-rating")
-    public ResponseEntity<?> useCurrentRating(
+    /** Sets the owner's own rating for the whole app. */
+    @PostMapping("/level/rating")
+    public ResponseEntity<?> chooseRating(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
-                    String sealedSession) {
+                    String sealedSession,
+            @RequestBody RatingRequest body) {
+        return changeLevel(request, sealedSession, () -> {
+            if (body.rating() == null) {
+                throw new IllegalArgumentException("A rating is required");
+            }
+            level.chooseRating(body.rating());
+        });
+    }
+
+    /** Goes back to the current Lichess puzzle rating or to the default one. */
+    @PostMapping("/level/reset")
+    public ResponseEntity<?> resetRating(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession,
+            @RequestBody ResetRequest body) {
+        return changeLevel(request, sealedSession, () -> {
+            if (body.to() == null) {
+                throw new IllegalArgumentException("A target is required");
+            }
+            level.reset(switch (body.to()) {
+                case LICHESS -> PuzzleLevel.Source.LICHESS;
+                case DEFAULT -> PuzzleLevel.Source.DEFAULT;
+            });
+        });
+    }
+
+    private ResponseEntity<?> changeLevel(HttpServletRequest request, String sealedSession, Runnable change) {
         ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
         if (rejected != null) {
             return rejected;
         }
         try {
-            level.useCurrentRating();
+            change.run();
+        } catch (IllegalArgumentException exception) {
+            return error(HttpStatus.BAD_REQUEST, ApiError.INVALID_REQUEST);
         } catch (DataAccessException | IllegalStateException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
@@ -259,7 +287,7 @@ public final class PuzzleCorpusController {
     }
 
     private static CorpusResponse response(PuzzleCorpus.Status status, PuzzleLevel.State level) {
-        PuzzleLevel.Rating rating = level.rating();
+        PuzzleLevel.Rating lichess = level.lichess();
         PuzzleCorpus.StoredSnapshot stored = status.stored();
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
         PuzzleCorpus.ImportProgress progress = status.latestImport();
@@ -321,9 +349,10 @@ public final class PuzzleCorpusController {
                         status.filter().maxDeviation(), status.filter().minPopularity(),
                         status.filter().minPlays()),
                 status.fileKept(),
-                new LevelResponse(level.automatic(), level.waiting(), rating == null ? null : new LevelRatingResponse(
-                        rating.best(), rating.current(), rating.checkedAt().toString(),
-                        rating.range().low(), rating.range().high())));
+                new LevelResponse(level.automatic(), level.waiting(), level.rating(),
+                        LevelSource.from(level.source()), level.range().low(), level.range().high(),
+                        lichess == null ? null : new LichessRatingResponse(
+                                lichess.best(), lichess.current(), lichess.checkedAt().toString())));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -358,15 +387,61 @@ public final class PuzzleCorpusController {
             boolean fileKept,
             LevelResponse level) {}
 
-    /** {@code waiting}: the library does not have the level's ratings yet. {@code rating} is null until Lichess gave one. */
-    public record LevelResponse(boolean automatic, boolean waiting, @Nullable LevelRatingResponse rating) {}
+    /**
+     * The app's rating, where it comes from, and the ratings the library keeps for it; {@code high}
+     * is exclusive. {@code waiting}: the library does not have them yet. {@code lichess} is null
+     * until Lichess gave a rating.
+     */
+    public record LevelResponse(
+            boolean automatic,
+            boolean waiting,
+            int rating,
+            LevelSource source,
+            int low,
+            int high,
+            @Nullable LichessRatingResponse lichess) {}
 
-    /** The Lichess puzzle rating the level follows, and the ratings it keeps; {@code high} is exclusive. */
-    public record LevelRatingResponse(int best, int current, String checkedAt, int low, int high) {}
+    public record LichessRatingResponse(int best, int current, String checkedAt) {}
+
+    public record RatingRequest(@Nullable Integer rating) {}
+
+    public record ResetRequest(@Nullable ResetTarget to) {}
+
+    /** What a reset goes back to, written in lower case. */
+    public enum ResetTarget {
+        LICHESS,
+        DEFAULT;
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Where the app's rating comes from, written in lower case. */
+    public enum LevelSource {
+        OWNER,
+        LICHESS,
+        DEFAULT;
+
+        /** The value for PuzzleLevel.Source; the compiler requires a case for each of its values. */
+        static LevelSource from(PuzzleLevel.Source value) {
+            return switch (value) {
+                case OWNER -> OWNER;
+                case LICHESS -> LICHESS;
+                case DEFAULT -> DEFAULT;
+            };
+        }
+
+        @JsonValue
+        String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 
     /**
      * Both ratings are null for every rating; {@code highRating} is exclusive. {@code automatic}
-     * follows the Lichess puzzle rating instead of the given ratings; missing means false.
+     * follows the app's rating instead of the given ratings; missing means false.
      */
     public record FilterRequest(
             @Nullable Integer lowRating,

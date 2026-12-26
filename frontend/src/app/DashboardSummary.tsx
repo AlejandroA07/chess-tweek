@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import styles from './DashboardSummary.module.css'
 import panelStyles from '../shared/ui/Panel.module.css'
 import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal, type CatalogFilters } from '../features/games/gameCatalog'
 import { loadOverview } from '../features/puzzles/ownPuzzleApi'
-import { CorpusRequestError, requestCorpusStatus } from '../features/puzzles/puzzleCorpus'
+import { CorpusRequestError, requestCorpusStatus, type LibraryLevel } from '../features/puzzles/puzzleCorpus'
 import { PuzzleRequestError } from '../features/puzzles/puzzles'
 import {
   latestRatingPoint,
@@ -12,6 +13,8 @@ import {
   type RatingContext,
 } from '../features/games/ratingContext'
 import type { AccountAccess } from '../shared/ui/AccountPending'
+import { routePath } from '../shared/ui/routePath'
+import { SETTINGS } from '../shared/ui/settingsRoute'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -24,7 +27,7 @@ export type DatedRating = { rating: number; updatedAt: string } | null
 type Facts = {
   storedLichessRapid: Loaded<DatedRating>
   chessComRapid: Loaded<DatedRating>
-  library: Loaded<number | null>
+  library: Loaded<{ puzzles: number | null; level: LibraryLevel }>
   games: Loaded<{ lichess: number; chesscom: number }>
   analyzed: Loaded<number>
   ownPuzzles: Loaded<number>
@@ -87,7 +90,9 @@ export function DashboardSummary({
     }
     if (storedLichess) settle('storedLichessRapid', requestRatingContext(controller.signal, 'lichess'), newestRapid)
     settle('chessComRapid', requestRatingContext(controller.signal, 'chesscom'), newestRapid)
-    settle('library', requestCorpusStatus(controller.signal), (status) => status.stored?.recordCount ?? null)
+    settle('library', requestCorpusStatus(controller.signal), (status) => ({
+      puzzles: status.stored?.recordCount ?? null, level: status.level,
+    }))
     // Both sites' games only: bot games stay out of the Dashboard (docs/specs/bot-games.md, decision 6).
     const bothSites = (filters: Partial<CatalogFilters>) => Promise.all((['lichess', 'chesscom'] as const).map((source) =>
       requestCatalogTotal(controller.signal, { ...EMPTY_CATALOG_FILTERS, ...filters, source })))
@@ -110,12 +115,13 @@ export function DashboardSummary({
           <p className={styles.muted}>{connectionState === 'checking' ? 'Loading…' : 'Could not be loaded'}</p>
         )}
       </div>
+      {connected && facts.library.kind === 'ready' && <TrainingRating level={facts.library.value.level} />}
 
       {connected && (
         <dl className={styles.facts}>
           {/* The latest verified Lichess snapshot's records: puzzles kept from an older snapshot are not counted. */}
-          <Fact label="Lichess puzzles imported" value={shown(facts.library, (count) =>
-            count === null ? 'None yet' : count.toLocaleString('en-US'))} />
+          <Fact label="Lichess puzzles imported" value={shown(facts.library, ({ puzzles }) =>
+            puzzles === null ? 'None yet' : puzzles.toLocaleString('en-US'))} />
           <Fact label="Games stored" value={shown(facts.games, ({ lichess, chesscom }) =>
             `${(lichess + chesscom).toLocaleString('en-US')} (${lichess.toLocaleString('en-US')} Lichess, ${chesscom.toLocaleString('en-US')} Chess.com)`)} />
           <Fact label="Games analyzed" value={shown(facts.analyzed, (count) => count.toLocaleString('en-US'))} />
@@ -129,6 +135,21 @@ export function DashboardSummary({
         </div>
       )}
     </section>
+  )
+}
+
+/** The rating every feature follows, and how to change it (docs/specs/player-rating.md). */
+function TrainingRating({ level: { rating, source } }: { level: LibraryLevel }) {
+  const settings = <Link to={routePath(SETTINGS)}>Settings</Link>
+  return (
+    <p className={styles.trainingRating}>
+      <strong>Training at {rating}.</strong>{' '}
+      {source === 'default'
+        ? <>This is the default for every feature. Connect Lichess to use your own rating, or set one in {settings}.</>
+        : source === 'lichess'
+          ? <>This is your best Lichess puzzle rating. You can set another in {settings}.</>
+          : <>You set this rating in {settings}.</>}
+    </p>
   )
 }
 

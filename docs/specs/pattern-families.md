@@ -67,6 +67,20 @@ Measured on the public Lichess file of 2026-12-25 with the usual quality gates: 
 
 By pinned piece: pawn 38,972, queen 32,583, rook 18,048, bishop 16,811, knight 12,010. Decision 11 follows from this table.
 
+## Skewer: findings (2026-12-26)
+
+Lichess tags a Puzzle "skewer" when the solver's bishop, rook, or queen takes a piece through the square that a more valuable piece has just left. The fingerprint (`SkewerFingerprints`) follows that: the moves up to the skewer, the skewering piece, the piece in front, and the piece behind it.
+
+Measured on the public Lichess file of 2026-12-25 with Standard quality and every rating: 79,582 skewer Puzzles, 42 without a family, 7,038 full fingerprints. In brackets, the Puzzles rated 1450–1649:
+
+| Skewering piece | Through the king | Through another piece | Total |
+|---|---|---|---|
+| Rook | 42,852 (5,580) | 3,383 (867) | 46,235 (6,447) |
+| Queen | 18,764 (2,990) | 972 (149) | 19,736 (3,139) |
+| Bishop | 8,950 (1,504) | 4,619 (1,374) | 13,569 (2,878) |
+
+By the piece won: rook 46,929, queen 20,675, bishop 6,695, knight 2,876, pawn 2,365. The owner chooses the families from this table before skewers are shown.
+
 ## Parts
 
 1. **Fork families, backend.** The fork fingerprint with the wider rules, the derived family and package tables (a migration), the rebuild after import, the account's place per package, and the API. The handoff reports the share of Fork puzzles still without a family.

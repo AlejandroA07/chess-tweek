@@ -34,6 +34,7 @@ const EMPTY_COPY: Record<string, unknown> = {
   },
   '/api/explorer/line': { start: START, moves: [], fen: START },
   '/api/explorer/notes': { note: null },
+  '/api/study/sources/at': { matches: [], chapterCount: 0 },
   '/api/explorer/masters': {
     opening: null, results: { white: 6, draws: 3, black: 1 }, topGames: [], fetchedAt: '2026-12-25T13:36:03Z', stale: false,
     moves: [{ uci: 'e2e4', san: 'e4', averageRating: 2400, results: { white: 6, draws: 3, black: 1 } }],

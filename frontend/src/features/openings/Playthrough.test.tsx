@@ -101,6 +101,25 @@ describe('Playthrough', () => {
     expect(screen.getByText('This line is still in Masters theory.')).toBeInTheDocument()
   })
 
+  it('looks up the studies at the position only once their fold is opened', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      urls.push(decodeURIComponent(requestUrl(input).replace(/\+/g, ' ')))
+      return Promise.resolve(response({ matches: [], chapterCount: 0 }))
+    }))
+    renderWithRouter(<Playthrough startFen={BF4} title="London System" ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)
+
+    const panel = screen.getByRole('region', { name: 'Studies at this position' })
+    const fold = panel.querySelector('details')!
+    expect(fold.open).toBe(false)
+    expect(urls).toEqual([])
+
+    fold.open = true
+    fireEvent(fold, new Event('toggle'))
+    expect(await within(panel).findByText(/None of your studies reaches this position/)).toBeInTheDocument()
+    expect(urls).toEqual([`/api/study/sources/at?fen=${BF4}`])
+  })
+
   it('shows the better move for a mistake, and takes it back or keeps it', async () => {
     const requests = stub((_url, body) => body.move === 'c7c5' ? response(C5_PLAYED) : body.move === 'g8f6' ? response(NF6_PLAYED) : undefined)
     renderWithRouter(<Playthrough startFen={BF4} title="London System" ownerSide="black" onExit={vi.fn()} onSessionFailure={vi.fn()} />)

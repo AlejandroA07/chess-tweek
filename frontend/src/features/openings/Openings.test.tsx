@@ -14,7 +14,7 @@ function stub(handler: Handler) {
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
     const url = requestUrl(input)
     requests.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.replace(/\+/g, ' '))}`)
-    const result = handler(url, init)
+    const result = handler(url, init) ?? (url.startsWith('/api/study/sources/at?') ? response({ matches: [], chapterCount: 0 }) : undefined)
     if (result === undefined) throw new Error(`Unexpected request: ${url}`)
     return result
   })))
@@ -195,6 +195,30 @@ describe('Openings', () => {
     expect(screen.getByRole('table', { name: 'Moves played in your games' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Played as'), { target: { value: 'black' } })
     await waitFor(() => expect(requests).toContain(`GET /api/explorer/my-games?fen=${START_FEN}&color=black`))
+  })
+
+  it('shows the studies at the position, side lines folded, with nothing to step through', async () => {
+    const requests = stub((url) => {
+      if (url.startsWith('/api/explorer/line')) return response(line([]))
+      if (url.startsWith('/api/explorer/masters')) return response(statistics())
+      if (url.startsWith('/api/explorer/notes?')) return response({ note: null })
+      if (url.startsWith('/api/study/sources/at?')) return response({ chapterCount: 1, matches: [{
+        study: { id: 'KjivNw7F', name: 'A study', author: null, chapters: 1, sideLines: 1, sideLinesLeftOut: 0,
+          fetchedAt: '2026-12-26T10:00:00Z', url: 'https://lichess.org/study/KjivNw7F' },
+        chapterIndex: 0, chapterName: 'First moves', chapterUrl: 'https://lichess.org/study/KjivNw7F/AbCdEfGh', start: START_FEN,
+        main: { ply: 0, comment: null, next: ['e4'] }, sideLineCount: 1,
+        sideLines: [{ line: 1, branchPly: 0, firstSan: 'd4', at: { ply: 0, comment: null, next: ['d4', 'd5'] } }],
+      }] })
+      return undefined
+    })
+    renderWithRouter(<Openings explore={{ from: null, moves: [] }} onSessionFailure={vi.fn()} />)
+
+    const panel = await screen.findByRole('region', { name: 'Studies at this position' })
+    const fold = (await within(panel).findByText('1 side line')).closest('details')!
+    expect(fold.open).toBe(false)
+    expect(within(fold).getByText('Side line 1. d4')).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: /Step through/ })).not.toBeInTheDocument()
+    expect(requests).toContain(`GET /api/study/sources/at?fen=${START_FEN}`)
   })
 
   it('says Lichess is needed in its panel without a connection, and My games still works', async () => {

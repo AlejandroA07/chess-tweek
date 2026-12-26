@@ -6,7 +6,7 @@ import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard
 import { BoardSteps, boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
 import { moveLabel, NotePanel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
-import { engineFailureText, failureText, numberedLabel } from './studyText'
+import { engineFailureText, failureText, numberedLabel, sideLineLabel } from './studyText'
 import { VariationPuzzlePlayer, VariationPuzzlesPanel } from '../puzzles/VariationPuzzles'
 import { Playthrough } from './Playthrough'
 import { positionKey } from '../../shared/chess/boardPosition'
@@ -43,8 +43,8 @@ type Load<T> =
   | { kind: 'ready'; data: T }
   | { kind: 'failed'; failure: StudyFailure }
 
-/** What the board steps through: the main line, one Masters game, or one study chapter. */
-type Shown = { kind: 'main' } | { kind: 'game'; summary: GameSummary } | { kind: 'chapter'; match: StudyMatch }
+/** What the board steps through: the main line, one Masters game, or one line of a study chapter. */
+type Shown = { kind: 'main' } | { kind: 'game'; summary: GameSummary } | { kind: 'chapter'; match: StudyMatch; line: number; ply: number }
 
 /**
  * "Study this variation": the variation's main line from Lichess Masters, Stockfish's moves after
@@ -125,16 +125,16 @@ function StudyPage({ route, onSessionFailure }: {
     })
   }
 
-  const openChapter = (match: StudyMatch) => {
+  const openChapter = (match: StudyMatch, line: number, ply: number) => {
     sideRequest.current?.abort()
     const controller = new AbortController()
     sideRequest.current = controller
-    setShown({ kind: 'chapter', match })
+    setShown({ kind: 'chapter', match, line, ply })
     setChapter({ kind: 'loading' })
-    fetchChapter(match.study.id, match.chapterIndex, controller.signal).then((loaded) => {
+    fetchChapter(match.study.id, match.chapterIndex, line, controller.signal).then((loaded) => {
       if (controller.signal.aborted) return
       setChapter({ kind: 'ready', data: loaded })
-      setCursor(Math.min(match.ply, loaded.moves.length))
+      setCursor(Math.min(ply, loaded.moves.length))
     }, (error: unknown) => {
       if (controller.signal.aborted) return
       const failure = failed(error)
@@ -264,7 +264,7 @@ function StudyPage({ route, onSessionFailure }: {
               cursor={position}
               disabled={!steppable}
               onSelect={setCursor}
-              onRetry={() => openChapter(shown.match)}
+              onRetry={() => openChapter(shown.match, shown.line, shown.ply)}
               onBack={showMain}
               backDisabled={noteEditing}
             />
@@ -278,7 +278,7 @@ function StudyPage({ route, onSessionFailure }: {
             onBack={showMain}
             backDisabled={noteEditing}
           />}
-        <StudiesAtPosition fen={fen} disabled={noteEditing} onOpenChapter={openChapter} onSessionFailure={onSessionFailure} />
+        <StudiesAtPosition fen={fen} stepping={{ disabled: noteEditing, onOpen: openChapter }} onSessionFailure={onSessionFailure} />
         <section className={panelStyles.panel} aria-labelledby="study-games-title">
           <h2 id="study-games-title" ref={gamesHeading} tabIndex={-1}>Masters games</h2>
           {data.games.length === 0
@@ -387,6 +387,9 @@ function ChapterPanel({ match, chapter, cursor, disabled, onSelect, onRetry, onB
       <button type="button" onClick={onRetry} disabled={backDisabled}>Try again</button>
     </div>}
     {data !== null && <>
+      {data.line > 0 && data.moves.length > data.branchPly && <p className={panelStyles.muted}>
+        Side line <span className={styles.technical}>{sideLineLabel(data.start, data.branchPly, data.moves[data.branchPly].san)}</span>. The moves before it come from the line it leaves.
+      </p>}
       {data.moves.length === 0
         ? <p className={panelStyles.muted}>This chapter has no moves.</p>
         : <MoveButtons moves={data.moves} from={0} cursor={cursor} disabled={disabled} whiteFirst={whiteFirst} firstMove={firstMove} onSelect={onSelect} />}
@@ -471,7 +474,7 @@ function player(value: Player) {
 function shownTitle(shown: Shown) {
   if (shown.kind === 'main') return 'main line'
   if (shown.kind === 'game') return gameTitle(shown.summary)
-  return `${shown.match.chapterName} (${shown.match.study.name})`
+  return `${shown.match.chapterName}${shown.line === 0 ? '' : ', side line'} (${shown.match.study.name})`
 }
 
 function gameTitle(summary: GameSummary) {

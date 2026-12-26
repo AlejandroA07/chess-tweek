@@ -32,11 +32,13 @@ function needsDownload({ latestImport, stored, fileKept }: CorpusStatus) {
  * here for this feature only. `onReady` runs once the puzzles of a new rating are there. A failed
  * read shows nothing: the feature works without this line.
  */
-export function FeatureRating({ feature, name, onReady }: {
+export function FeatureRating({ feature, name, onReady, onChanged }: {
   feature: FeatureKey
   /** The feature in a sentence, such as "Tactic patterns". */
   name: string
   onReady: () => void
+  /** Runs once a rating was saved, even when its puzzles are not ready. */
+  onChanged?: () => void
 }) {
   const queryClient = useQueryClient()
   const corpus = useQuery({
@@ -79,6 +81,7 @@ export function FeatureRating({ feature, name, onReady }: {
     try {
       await storeResult(queryClient, CORPUS_QUERY, await chooseFeatureRating(feature, next))
       setTyped(null)
+      onChanged?.()
     } catch {
       setFailed(true)
     } finally {

@@ -1,4 +1,4 @@
-// Training: Practice positions, Play a game, Guided Reasoning, Openings Puzzles, and Tactic patterns.
+// Training: Practice positions, Play a game, Guided Reasoning, Openings Puzzles, Tactic patterns, and Woodpecker.
 import { lazy } from 'react'
 import { thinkingRoute } from '../../features/practice/trainingRoutes'
 import { THINKING_TITLES } from '../navigation'

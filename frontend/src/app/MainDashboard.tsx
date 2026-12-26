@@ -62,7 +62,7 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Practice positions, games against Stockfish, Guided Reasoning, Openings Puzzles, and Tactic patterns.',
+            detail: 'Practice positions, games against Stockfish, Guided Reasoning, Openings Puzzles, Tactic patterns, and Woodpecker.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },

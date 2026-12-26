@@ -323,7 +323,8 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         for (Missing candidate : candidates) {
             boolean keep = jdbc.queryForObject(RETAINED, Integer.class,
                     candidate.puzzleId(), candidate.puzzleId(), candidate.puzzleId(),
-                    candidate.puzzleId(), candidate.puzzleId(), candidate.puzzleId()) == 1;
+                    candidate.puzzleId(), candidate.puzzleId(), candidate.puzzleId(),
+                    candidate.puzzleId()) == 1;
             if (keep) {
                 retained++;
                 continue;
@@ -366,6 +367,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                 OR EXISTS (SELECT 1 FROM training_puzzle_attempt WHERE puzzle_id = ?)
                 OR EXISTS (SELECT 1 FROM training_puzzle_performance WHERE puzzle_id = ?)
                 OR EXISTS (SELECT 1 FROM training_puzzle_session_item WHERE puzzle_id = ?)
+                OR EXISTS (SELECT 1 FROM training_woodpecker_puzzle WHERE puzzle_id = ?)
             """;
 
     /** Every Puzzle {@link #RETAINED} keeps. */
@@ -376,6 +378,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
             UNION SELECT puzzle_id FROM training_puzzle_attempt
             UNION SELECT puzzle_id FROM training_puzzle_performance
             UNION SELECT puzzle_id FROM training_puzzle_session_item
+            UNION SELECT puzzle_id FROM training_woodpecker_puzzle
             """;
 
     @Transactional

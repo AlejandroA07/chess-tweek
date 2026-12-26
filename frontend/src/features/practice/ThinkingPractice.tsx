@@ -6,6 +6,8 @@ import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { OPENINGS_PUZZLES, OpeningsPuzzlePlayer, OpeningsPuzzlesHome, OpeningsPuzzleVariation } from '../puzzles/OpeningsPuzzles'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import { TacticPatternsHome, TacticFamilyPage, TacticFamilyPlayer } from '../puzzles/TacticPatterns'
+import { WoodpeckerHome } from '../puzzles/Woodpecker'
+import { WoodpeckerPlayer } from '../puzzles/WoodpeckerPlayer'
 import type { SessionFailure } from './thinkingPracticeParts'
 import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 import { reloadPage } from '../../shared/ui/reloadPage'
@@ -20,7 +22,7 @@ export {
   trainingRedirect,
   type ThinkingRoute,
 } from './trainingRoutes'
-import { GUIDED, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, type ThinkingRoute } from './trainingRoutes'
+import { GUIDED, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, WOODPECKER, type ThinkingRoute } from './trainingRoutes'
 
 export function ThinkingPractice({
   connectionState,
@@ -57,6 +59,12 @@ export function ThinkingPractice({
     }
     return <TacticFamilyPlayer key={`${route.family}/${route.group ?? ''}/${route.band}`} family={route.family}
       group={route.group} band={route.band} onSessionFailure={onSessionFailure} />
+  }
+  if (route.kind === 'woodpecker') {
+    // Woodpecker keeps its sets and results for the local account.
+    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
+    if (route.set === null) return <WoodpeckerHome onSessionFailure={onSessionFailure} />
+    return <WoodpeckerPlayer key={route.set} kind={route.set} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'openings') {
     // Openings Puzzles keeps progress for the local account.
@@ -111,6 +119,12 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     detail: 'Lichess tactic puzzles grouped by pattern, forks first: one family per forking piece, each in four rating packages that start with the fewest pieces on the board.',
     href: TACTIC_PATTERNS,
     status: 'families',
+  },
+  {
+    title: 'Woodpecker',
+    detail: 'One set of Lichess puzzles a little below your rating, solved again and again in half the days, until you solve all of it in one day.',
+    href: WOODPECKER,
+    status: 'woodpecker',
   },
 ]
 

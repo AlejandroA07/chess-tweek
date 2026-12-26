@@ -41,7 +41,7 @@ public interface PuzzleLevelStore {
 
         /** The range the feature's packages should have; null is the library's. */
         public PuzzleLibraryFilter.@Nullable Range wanted() {
-            return rating == null ? null : PuzzleLevel.range(rating);
+            return rating == null ? null : PuzzleLevel.range(feature, rating);
         }
 
         boolean waiting() {

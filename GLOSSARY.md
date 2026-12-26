@@ -88,6 +88,14 @@ _Avoid_: Ladder, rating package (the terms of the removed Pattern Ladders)
 The app's rating, rounded down to a multiple of 50 (`PuzzleLevel`). The rating is the one the owner set, else the best Lichess puzzle rating, else 1500 (`docs/specs/player-rating.md`). While the automatic level is on, the Puzzle library keeps the ratings from 250 below the level to 50 above it.
 _Avoid_: Current rating (the last one read, which can be lower)
 
+**Woodpecker Set**:
+The fixed Puzzles of one Woodpecker kind (Mixed, Middlegame or Opening), solved in the same order in every cycle (`docs/specs/woodpecker-method.md`). It keeps its Puzzles when the Puzzle Level or the library changes, and its results count in no Training List.
+_Avoid_: Collection, package
+
+**Woodpecker Cycle**:
+One pass through a Woodpecker Set, in half the days of the pass before. There are at most seven.
+_Avoid_: Round, session
+
 **Exercise**:
 A training presentation that references one Puzzle and supplies context-specific instructions, hints, and explanation.
 _Avoid_: Puzzle copy

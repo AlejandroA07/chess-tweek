@@ -139,10 +139,14 @@ public class PuzzleLevelService implements PuzzleLevel {
     @Override
     public List<FeatureRating> features() {
         PuzzleLibraryFilter filter = corpus.status().filter();
-        PuzzleLibraryFilter.Range library = filter == null ? state().range() : filter.range();
+        State state = state();
+        PuzzleLibraryFilter.Range library = filter == null ? state.range() : filter.range();
+        PuzzleLibraryFilter.Range woodpecker = PuzzleLevel.range(PuzzleFeature.WOODPECKER, state.rating());
         return store.features().stream()
                 .map(feature -> new FeatureRating(feature.feature(), feature.rating(),
-                        feature.range() == null ? library : feature.range(), feature.waiting()))
+                        feature.range() != null ? feature.range()
+                                : feature.feature() == PuzzleFeature.WOODPECKER ? woodpecker : library,
+                        feature.waiting()))
                 .toList();
     }
 

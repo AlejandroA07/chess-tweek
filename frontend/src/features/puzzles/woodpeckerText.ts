@@ -1,0 +1,75 @@
+import type { Woodpecker, WoodpeckerCycle, WoodpeckerKind, WoodpeckerSet } from './woodpeckerApi'
+
+/** The words of the Woodpecker pages (docs/specs/woodpecker-method.md). */
+
+export const WOODPECKER_KINDS: Record<WoodpeckerKind, { name: string; detail: string }> = {
+  mixed: {
+    name: 'Mixed',
+    detail: '500 puzzles from every phase of the game: the same number for every tactic, and a smaller share of mates.',
+  },
+  middlegame: {
+    name: 'Middlegame',
+    detail: '500 middlegame puzzles: the same number for every tactic, and a smaller share of mates.',
+  },
+  opening: {
+    name: 'Opening',
+    detail: 'Every opening puzzle from your London System as White and your Caro-Kann Defense as Black.',
+  },
+}
+
+export function currentCycle(set: WoodpeckerSet): WoodpeckerCycle {
+  return set.cycles[set.cycles.length - 1]
+}
+
+/** The Training card's status: where each set in use stands. */
+export function woodpeckerText({ kinds }: Woodpecker) {
+  const sets = kinds.flatMap(({ kind, current }) => current === null || current.status === 'finished' ? [] : [
+    `${WOODPECKER_KINDS[kind].name}: cycle ${currentCycle(current).number}, ${currentCycle(current).done} of ${current.size}`,
+  ])
+  if (sets.length > 0) return sets.join(' · ')
+  return kinds.some(({ current }) => current !== null) ? 'Every set is finished' : 'No set started yet'
+}
+
+export function daysText(days: number) {
+  return days === 1 ? '1 day' : `${days} days`
+}
+
+/** Where a running cycle stands against its days. */
+export function daysLeftText({ startedAt, days, targetDays }: WoodpeckerCycle) {
+  if (startedAt === null) return `${daysText(targetDays)}, counted from the first puzzle`
+  if (days > targetDays) return `Day ${days}, ${daysText(days - targetDays)} over the target of ${targetDays}`
+  if (days === targetDays) return `Day ${days} of ${targetDays}, the last day`
+  return `Day ${days} of ${targetDays}, ${daysText(targetDays - days)} left`
+}
+
+/** A solving time, such as "2 h 5 min", "3 min 20 s" or "45 s". */
+export function solvingTime(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000)
+  const minutes = Math.floor(seconds / 60)
+  if (minutes === 0) return `${seconds} s`
+  if (minutes < 60) return `${minutes} min ${seconds % 60} s`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+/** The share of puzzles solved, rounded down so that 100% means all of them. */
+export function accuracy({ done, solved }: { done: number; solved: number }) {
+  return done === 0 ? '–' : `${Math.floor(solved * 100 / done)}%`
+}
+
+const SPECIAL_THEMES: Record<string, string> = {
+  attackingF2F7: 'Attacking f2 or f7',
+  xRayAttack: 'X-ray attack',
+  pillsburysMate: 'Pillsbury’s mate',
+  morphysMate: 'Morphy’s mate',
+  mate: 'Other mates in one to four',
+  london: 'London System',
+  'caro-kann': 'Caro-Kann Defense',
+}
+
+/** What puzzles were picked for, in words: "discoveredAttack" is "Discovered attack". */
+export function pickedForText(theme: string) {
+  const special = Object.hasOwn(SPECIAL_THEMES, theme) ? SPECIAL_THEMES[theme] : undefined
+  if (special !== undefined) return special
+  const words = theme.replace(/([A-Z])/g, ' $1').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}

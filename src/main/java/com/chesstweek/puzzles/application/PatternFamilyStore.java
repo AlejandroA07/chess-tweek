@@ -31,19 +31,22 @@ public interface PatternFamilyStore {
 
     /**
      * Rebuilds the motif's packages from its Puzzles in the pattern index and their fingerprints of
-     * {@code rulesVersion}, grouped into the motif's families, keeping only packages of at least
-     * {@link PatternFamilies#MIN_PACKAGE_SIZE}.
+     * {@code rulesVersion}, grouped into the motif's families and the groups inside them, keeping only
+     * packages of at least {@link PatternFamilies#MIN_PACKAGE_SIZE}.
      */
     void rebuildPackages(String motif, int rulesVersion);
 
     /**
-     * Whether the motif's packages need a rebuild without any new fingerprint: a stored family is
-     * not one the motif has now, or fingerprints with a pattern exist but no package was built.
+     * Whether the motif's packages need a rebuild without any new fingerprint: fingerprints with a
+     * pattern exist, but no family's package was built, or no group's.
      */
     boolean packagesStale(String motif);
 
-    /** Every shown package of the motif. */
+    /** Every shown package of the motif's families, without the groups inside them. */
     List<PackageRow> packages(String motif);
+
+    /** Every shown package of the groups inside one family; empty for a group or an unknown family. */
+    List<PackageRow> groupPackages(String motif, String familyKey);
 
     /** The sizes of one family's shown packages, in band order; empty for an unknown family. */
     Map<Band, Integer> packageSizes(String motif, String familyKey);

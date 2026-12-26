@@ -7,7 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -46,8 +48,13 @@ public class PatternFamilyService implements PatternFamilies {
         if (!MOTIFS.contains(motif)) {
             return Optional.empty();
         }
+        return Optional.of(new FamilyList(motif, summaries(store.packages(motif))));
+    }
+
+    /** The rows as one summary per key, the largest first. */
+    private static List<FamilySummary> summaries(List<PatternFamilyStore.PackageRow> rows) {
         Map<String, List<BandSize>> byFamily = new LinkedHashMap<>();
-        for (PatternFamilyStore.PackageRow row : store.packages(motif)) {
+        for (PatternFamilyStore.PackageRow row : rows) {
             byFamily.computeIfAbsent(row.familyKey(), key -> new ArrayList<>())
                     .add(new BandSize(row.band(), row.puzzles()));
         }
@@ -60,7 +67,23 @@ public class PatternFamilyService implements PatternFamilies {
         }
         families.sort(Comparator.comparingInt(FamilySummary::puzzles).reversed()
                 .thenComparing(FamilySummary::key));
-        return Optional.of(new FamilyList(motif, List.copyOf(families)));
+        return List.copyOf(families);
+    }
+
+    /** Whether a group's key is an exact one: only those hold the end of the moves before the pattern. */
+    private static boolean exact(String groupKey) {
+        return groupKey.indexOf('_') >= 0;
+    }
+
+    @Override
+    public Optional<Groups> groups(String motif, String familyKey) {
+        if (!known(motif, familyKey)
+                || store.packages(motif).stream().noneMatch(row -> row.familyKey().equals(familyKey))) {
+            return Optional.empty();
+        }
+        Map<Boolean, List<FamilySummary>> byExact = summaries(store.groupPackages(motif, familyKey)).stream()
+                .collect(Collectors.partitioningBy(group -> exact(group.key())));
+        return Optional.of(new Groups(motif, familyKey, byExact.get(false), byExact.get(true)));
     }
 
     @Override
@@ -78,7 +101,11 @@ public class PatternFamilyService implements PatternFamilies {
         for (Map.Entry<Band, Integer> size : sizes.entrySet()) {
             packages.add(new PackageEntry(size.getKey(), size.getValue(), progress.get(size.getKey())));
         }
-        return Optional.of(new Family(motif, familyKey, List.copyOf(packages)));
+        Set<String> groups = store.groupPackages(motif, familyKey).stream()
+                .map(PatternFamilyStore.PackageRow::familyKey).collect(Collectors.toSet());
+        int exact = (int) groups.stream().filter(PatternFamilyService::exact).count();
+        return Optional.of(new Family(
+                motif, familyKey, List.copyOf(packages), groups.size() - exact, exact));
     }
 
     @Override

@@ -336,15 +336,18 @@ class PatternFamilyTest {
         try (var application = start()) {
             fixture(application);
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
-            // Packages built as exact patterns before families were by forking piece, with a place in one.
-            jdbc.update("UPDATE training_puzzle_family_member SET family_key = 'n-kb' WHERE family_key = 'knight'");
-            jdbc.update("UPDATE training_puzzle_family_package SET family_key = 'n-kb' WHERE family_key = 'knight'");
-            jdbc.update("""
-                    INSERT INTO training_puzzle_family_progress (
-                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
-                        last_puzzle_id, presented, updated_at_ms
-                    ) VALUES (?, 'fork', 'n-kb', 1500, 12, 3, 1650, 1, 1, 0)
-                    """, OWNER);
+            // Packages built as exact patterns before families were by forking piece, with a place in one
+            // that is a group now, and in one that nothing can give any more.
+            jdbc.update("DELETE FROM training_puzzle_family_member WHERE family_key <> 'n-kb'");
+            jdbc.update("DELETE FROM training_puzzle_family_package WHERE family_key <> 'n-kb'");
+            for (String key : List.of("n-kb", "old-family")) {
+                jdbc.update("""
+                        INSERT INTO training_puzzle_family_progress (
+                            account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                            last_puzzle_id, presented, updated_at_ms
+                        ) VALUES (?, 'fork', ?, 1500, 12, 3, 1650, 1, 1, 0)
+                        """, OWNER, key);
+            }
             // A marker that a fingerprint is recomputed: none should be.
             jdbc.update("UPDATE training_puzzle_family_fingerprint SET pieces = 31 WHERE family_key = 'p-rb'");
         }
@@ -355,10 +358,122 @@ class PatternFamilyTest {
             assertThat(jdbc.queryForObject("""
                     SELECT COUNT(*) FROM training_puzzle_family_fingerprint WHERE family_key = 'p-rb' AND pieces = 31
                     """, Integer.class)).isEqualTo(10);
-            // The place in a family that no longer exists is gone.
-            assertThat(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM training_puzzle_family_progress", Integer.class)).isZero();
+            // The place in a family that no longer exists is gone; the one in a group stays.
+            assertThat(jdbc.queryForList(
+                    "SELECT family_key FROM training_puzzle_family_progress", String.class)).containsExactly("n-kb");
         }
+    }
+
+    @Test
+    void packagesFromBeforeTheGroupsGetThemOnTheNextStartAndKeepTheirPlaces() {
+        try (var application = start()) {
+            fixture(application);
+            families(application).next(OWNER, "fork", "knight", FROM_1500);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            jdbc.update("DELETE FROM training_puzzle_family_member WHERE family_key NOT IN ('knight', 'pawn')");
+            jdbc.update("DELETE FROM training_puzzle_family_package WHERE family_key NOT IN ('knight', 'pawn')");
+        }
+        try (var application = start()) {
+            PatternFamilies families = families(application);
+            assertThat(families.groups("fork", "pawn").orElseThrow().targets())
+                    .extracting(PatternFamilies.FamilySummary::key).containsExactly("p-rb");
+            assertThat(families.family(OWNER, "fork", "knight").orElseThrow().packages().getFirst().progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1650));
+        }
+    }
+
+    @Test
+    void aFamilySplitsIntoGroupsByTargetAndByExactMoves() {
+        try (var application = start()) {
+            fixture(application);
+            Inserter forks = new Inserter(application.getBean(JdbcTemplate.class), "fork", 1000);
+            for (int index = 0; index < 9; index++) {
+                forks.puzzle(ROOK_CHECK, ROOK_CHECK_SOLUTION, 1600, 90);
+            }
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            PatternFamilies families = families(application);
+
+            PatternFamilies.Groups knight = families.groups("fork", "knight").orElseThrow();
+            // Nine Puzzles after a check at 1500-1699 are below the smallest package, at either level.
+            assertThat(knight.targets()).containsExactly(
+                    new PatternFamilies.FamilySummary("n-kb", 11, List.of(new PatternFamilies.BandSize(FROM_1500, 11))),
+                    new PatternFamilies.FamilySummary("n-kr", 10, List.of(new PatternFamilies.BandSize(FROM_1900, 10))));
+            assertThat(knight.exact()).containsExactly(
+                    new PatternFamilies.FamilySummary("_n-kb", 11, List.of(new PatternFamilies.BandSize(FROM_1500, 11))),
+                    new PatternFamilies.FamilySummary("rc.k_n-kr", 10, List.of(new PatternFamilies.BandSize(FROM_1900, 10))));
+            PatternFamilies.Family family = families.family(OWNER, "fork", "knight").orElseThrow();
+            assertThat(family.targetGroups()).isEqualTo(2);
+            assertThat(family.exactGroups()).isEqualTo(2);
+            // The groups are not families of the motif, and hold only their own family's Puzzles.
+            assertThat(ready(families).families()).extracting(PatternFamilies.FamilySummary::key)
+                    .containsExactly("knight", "pawn");
+            assertThat(families.groups("fork", "pawn").orElseThrow().exact())
+                    .extracting(PatternFamilies.FamilySummary::key).containsExactly("_p-rb");
+
+            assertThat(families.groups("fork", "queen")).isEmpty();
+            assertThat(families.groups("fork", "n-kb")).isEmpty();
+            assertThat(families.groups("pin", "knight")).isEmpty();
+            assertThat(families.groups("hangingPiece", "knight")).isEmpty();
+        }
+    }
+
+    @Test
+    void aGroupIsPlayedLikeAFamilyWithItsOwnPlace() {
+        try (var application = start()) {
+            Fixture fixture = fixture(application);
+            PatternFamilies families = families(application);
+            for (String group : List.of("n-kb", "_n-kb")) {
+                PatternFamilies.Next next = families.next(OWNER, "fork", group, FROM_1500);
+                assertThat(next.attempt().puzzleId()).isEqualTo(fixture.knightOrder().getFirst());
+                assertThat(next.progress()).isEqualTo(new PatternFamilies.Progress(1, 1650));
+            }
+            assertThat(families.family(OWNER, "fork", "knight").orElseThrow().packages().getFirst().progress())
+                    .isNull();
+            assertThat(families.restart(OWNER, "fork", "n-kb", FROM_1500)).isTrue();
+            assertThat(families.family(OWNER, "fork", "n-kb").orElseThrow()).isEqualTo(new PatternFamilies.Family(
+                    "fork", "n-kb", List.of(new PatternFamilies.PackageEntry(FROM_1500, 11, null)), 0, 0));
+            assertThat(families.family(OWNER, "fork", "_n-kb").orElseThrow().packages().getFirst().progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1650));
+            assertThat(families.next(OWNER, "fork", "n-kb", FROM_1700).outcome()).isEqualTo(NextOutcome.NOT_FOUND);
+        }
+        // A start rebuilds nothing, and the place in a group is still there.
+        try (var application = start()) {
+            assertThat(families(application).family(OWNER, "fork", "_n-kb").orElseThrow().packages().getFirst()
+                    .progress()).isEqualTo(new PatternFamilies.Progress(1, 1650));
+        }
+    }
+
+    @Test
+    void pinSkewerAndDiscoveredAttackFamiliesHoldTheirOwnGroups() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Inserter pins = new Inserter(jdbc, "pin");
+            Inserter skewers = new Inserter(jdbc, "skewer");
+            Inserter discovered = new Inserter(jdbc, "discoveredAttack");
+            for (int index = 0; index < 10; index++) {
+                pins.puzzle(ROOK_WINS, ROOK_WINS_SOLUTION, 1600, 90);
+                pins.puzzle(ROOK_HOLDS, ROOK_HOLDS_SOLUTION, 1600, 90);
+                skewers.puzzle("6k1/1r3ppp/8/3q4/8/8/5PPP/3B2K1 w - - 0 1",
+                        List.of("d1f3", "d5d6", "f3b7"), 1600, 90);
+                discovered.puzzle("4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1", List.of("e4f6"), 1600, 90);
+                discovered.puzzle("4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1", List.of("e4c5"), 1600, 90);
+            }
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            PatternFamilies families = families(application);
+
+            assertThat(targets(families, "pin", "rook-wins")).containsExactly("r-b-w");
+            assertThat(targets(families, "pin", "rook-holds")).containsExactly("r-b-h");
+            assertThat(targets(families, "skewer", "bishop-piece")).containsExactly("b-q-r");
+            assertThat(targets(families, "discoveredAttack", "rook-check")).containsExactly("r-n-k-c", "r-n-k-d");
+            assertThat(families.groups("skewer", "bishop-piece").orElseThrow().exact())
+                    .extracting(PatternFamilies.FamilySummary::key).containsExactly("b_b-q-r");
+        }
+    }
+
+    private static List<String> targets(PatternFamilies families, String motif, String family) {
+        return families.groups(motif, family).orElseThrow().targets().stream()
+                .map(PatternFamilies.FamilySummary::key).toList();
     }
 
     @Test
@@ -460,11 +575,17 @@ class PatternFamilyTest {
 
         private final JdbcTemplate jdbc;
         private final String theme;
-        private int next = 1;
+        private int next;
 
         Inserter(JdbcTemplate jdbc, String theme) {
+            this(jdbc, theme, 1);
+        }
+
+        /** Counts its external IDs from {@code first}, beside another inserter of the same Theme. */
+        Inserter(JdbcTemplate jdbc, String theme, int first) {
             this.jdbc = jdbc;
             this.theme = theme;
+            this.next = first;
         }
 
         long puzzle(String fen, List<String> solution, int rating, int popularity) {

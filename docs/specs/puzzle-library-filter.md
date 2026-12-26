@@ -33,7 +33,7 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 - Strict is rating deviation 80 or less, popularity 90 or more and at least 1,000 plays (owner decision, 2026-12-26).
 - A first import the owner starts in Settings with no choice made downloads the snapshot, then waits for the choice; the next check gives it the level's range.
 - Only the newest verified snapshot file is kept. A library imported before this feature has no file, so its first change downloads the snapshot again.
-- The database size in the preview is an estimate: 440 bytes for each puzzle, plus what the rest of the data uses now.
+- The database size in the preview is an estimate: 500 bytes for each puzzle (497 measured on 772,192 puzzles on 2026-12-26), plus what the rest of the data uses now.
 - A place in a package is reset when its rating band or range changes. When Tactic patterns has a single band before and after, its places move to the new one instead. Other places stay, and their "puzzle X of Y" is counted again.
 
 ## Storage

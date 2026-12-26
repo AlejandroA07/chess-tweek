@@ -1,6 +1,8 @@
 import type {
   FamiliesResponse,
+  FamilyGroupsResponse,
   FamilyResponse,
+  FamilySummaryResponse,
   PatternFamilyNextResponse,
   PatternFamilyPackageResponse,
   PatternFamilyProgressResponse,
@@ -53,6 +55,21 @@ export type TacticPackage = { key: TacticBandKey; low: number; high: number; puz
 
 export type TacticFamily = { key: TacticFamilyKey; puzzles: number; packages: TacticPackage[] }
 
+/** A group inside a family, by target (`n-kq`) or by exact moves (`qxc.kx_n-kq`); see `tacticGroups.ts`. */
+export type TacticGroupKey = string
+
+/** What a package belongs to: a family, or one group inside it. */
+export type TacticSet = { family: TacticFamilyKey; group?: TacticGroupKey }
+
+/** A family or group with the account's places, and how many groups it holds (none in a group). */
+export type TacticSetPackages = { packages: TacticPackage[]; targetGroups: number; exactGroups: number }
+
+/** One group with its packages, without the places. */
+export type TacticGroup = { key: TacticGroupKey; puzzles: number; packages: TacticPackage[] }
+
+/** A family's groups by target and by exact moves, largest first. */
+export type TacticGroups = { targets: TacticGroup[]; exact: TacticGroup[] }
+
 /** One motif's families, largest first. */
 export type TacticMotifFamilies = { motif: TacticMotif; families: TacticFamily[] }
 
@@ -69,6 +86,11 @@ export function motifOf(family: TacticFamilyKey): TacticMotif {
   if (isOneOf(family, FORK_FAMILY_KEYS)) return 'fork'
   if (isOneOf(family, PIN_FAMILY_KEYS)) return 'pin'
   return isOneOf(family, SKEWER_FAMILY_KEYS) ? 'skewer' : 'discoveredAttack'
+}
+
+/** Whether a text has the form of a group's key; the server decides which groups exist. */
+export function isTacticGroupKey(value: unknown): value is TacticGroupKey {
+  return typeof value === 'string' && /^[a-z.=_-]{3,400}$/.test(value)
 }
 
 export function isTacticBandKey(value: unknown): value is TacticBandKey {
@@ -98,26 +120,38 @@ async function loadMotif(motif: TacticMotif, signal?: AbortSignal): Promise<Tact
   }))
 }
 
-/** One family with the account's place in each of its packages. */
-export async function loadTacticFamily(family: TacticFamilyKey, signal?: AbortSignal): Promise<TacticFamily> {
-  const value = await read<FamilyResponse>(familyPath(family), signal)
-  const packages = value.packages.map(tacticPackage)
-  return { key: family, puzzles: packages.reduce((sum, entry) => sum + entry.puzzles, 0), packages }
+/** One family or group with the account's place in each of its packages. */
+export async function loadTacticSet(set: TacticSet, signal?: AbortSignal): Promise<TacticSetPackages> {
+  const value = await read<FamilyResponse>(setPath(set), signal)
+  return { packages: value.packages.map(tacticPackage), targetGroups: value.targetGroups, exactGroups: value.exactGroups }
 }
 
-export async function nextTacticPuzzle(family: TacticFamilyKey, band: TacticBandKey): Promise<TacticStep> {
-  const response = await send(`${familyPath(family)}/${checkedBand(band)}/attempts`)
+/** The groups inside one family. */
+export async function loadTacticGroups(family: TacticFamilyKey, signal?: AbortSignal): Promise<TacticGroups> {
+  const value = await read<FamilyGroupsResponse>(`${setPath({ family })}/groups`, signal)
+  return { targets: value.targets.map(tacticGroup), exact: value.exact.map(tacticGroup) }
+}
+
+function tacticGroup(value: FamilySummaryResponse): TacticGroup {
+  return { key: value.key, puzzles: value.puzzles, packages: value.packages.map(tacticPackage) }
+}
+
+export async function nextTacticPuzzle(set: TacticSet, band: TacticBandKey): Promise<TacticStep> {
+  const response = await send(`${setPath(set)}/${checkedBand(band)}/attempts`)
   const value = await response.json() as PatternFamilyNextResponse
   return { attempt: value.attempt, place: value.progress }
 }
 
-export async function restartTacticPackage(family: TacticFamilyKey, band: TacticBandKey): Promise<void> {
-  await send(`${familyPath(family)}/${checkedBand(band)}/restart`)
+export async function restartTacticPackage(set: TacticSet, band: TacticBandKey): Promise<void> {
+  await send(`${setPath(set)}/${checkedBand(band)}/restart`)
 }
 
-function familyPath(family: TacticFamilyKey) {
-  const key = checkedFamily(family)
-  return `${BASE}/${motifOf(key)}/${key}`
+/** The address of a family or group; the server takes a group's key in place of its family's. */
+function setPath({ family, group }: TacticSet) {
+  const motif = `${BASE}/${motifOf(checkedFamily(family))}`
+  if (group === undefined) return `${motif}/${family}`
+  if (!isTacticGroupKey(group)) throw unavailable()
+  return `${motif}/${encodeURIComponent(group)}`
 }
 
 /** A family key the page knows; the server's keys are text. */

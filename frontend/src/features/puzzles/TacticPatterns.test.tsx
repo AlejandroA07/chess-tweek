@@ -292,6 +292,122 @@ describe('Tactic patterns', () => {
     expect(requests.filter((request) => request.endsWith('/1500-1700/attempts'))).toHaveLength(2)
   })
 
+  describe('How alike', () => {
+    const group = (key: string, puzzles: number) => ({ key, puzzles, packages: [band('1500-1700', puzzles)] })
+    const GROUPS = {
+      motif: 'fork', key: 'knight',
+      targets: [group('n-kq', 2_109), group('n-kr', 1_200)],
+      exact: [
+        group('_n-kq', 900), group('qx.qx_n-kq', 600),
+        ...Array.from({ length: 30 }, (_, index) => group(`${'n.'.repeat(index + 1)}k_n-kr`, 100 - index)),
+      ],
+    }
+    const splitKnight = { ...knight(null), targetGroups: 2, exactGroups: 32 }
+
+    afterEach(() => localStorage.clear())
+
+    it('splits a family by target or by exact moves, and remembers the choice', async () => {
+      const requests = stub((url) => url === `${BASE}/knight` ? response(splitKnight)
+        : url === `${BASE}/knight/groups` ? response(GROUPS) : undefined)
+      const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected"
+        route={{ kind: 'families', family: 'knight', band: null }} onSessionFailure={vi.fn()} />)
+
+      const choice = await screen.findByRole('group', { name: 'How alike' })
+      expect(within(choice).getByRole('button', { name: 'All together' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('region', { name: '1500–1699 25,659' })).toBeInTheDocument()
+      // The groups are only read once they are asked for.
+      expect(requests).toEqual([`GET ${BASE}/knight`])
+
+      fireEvent.click(within(choice).getByRole('button', { name: 'By target 2 groups' }))
+      const targets = within(await screen.findByRole('list', { name: 'Groups by target' })).getAllByRole('listitem')
+      expect(targets.map((row) => within(row).getByRole('link').textContent))
+        .toEqual(['Knight forks king and queen', 'Knight forks king and rook'])
+      expect(within(targets[0]).getByRole('link')).toHaveAttribute('href', '#/training/tactic-patterns/knight/n-kq')
+      expect(within(targets[0]).getByText('2,109 puzzles: 1500–1699 2,109')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: '1500–1699 25,659' })).not.toBeInTheDocument()
+
+      fireEvent.click(within(choice).getByRole('button', { name: 'By exact moves 32 groups' }))
+      const exact = screen.getByRole('list', { name: 'Groups by exact moves' })
+      expect(within(exact).getAllByRole('listitem')).toHaveLength(30)
+      expect(within(exact).getAllByRole('link')[1])
+        .toHaveAccessibleName('Knight forks king and queen Before the fork: queen takes, queen takes.')
+      fireEvent.click(screen.getByRole('button', { name: 'Show more (2 left)' }))
+      expect(within(exact).getAllByRole('listitem')).toHaveLength(32)
+      expect(within(exact).getAllByRole('link')[30]).toHaveFocus()
+      expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+      unmount()
+
+      show({ kind: 'families', family: 'knight', band: null })
+      expect(await screen.findByRole('list', { name: 'Groups by exact moves' })).toBeInTheDocument()
+    })
+
+    it('shows the whole family where the remembered level has no group', async () => {
+      localStorage.setItem('chess-tweek.tactic-patterns.alike', 'exact')
+      stub((url) => url === `${BASE}/knight`
+        ? response({ ...knight(null), targetGroups: 1, exactGroups: 0 }) : undefined)
+      show({ kind: 'families', family: 'knight', band: null })
+
+      expect(await screen.findByRole('region', { name: '1500–1699 25,659' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'By target 1 group' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'By exact moves 0 groups' })).toBeDisabled()
+    })
+
+    it('shows groups that could not be loaded with Try again', async () => {
+      localStorage.setItem('chess-tweek.tactic-patterns.alike', 'target')
+      let calls = 0
+      stub((url) => {
+        if (url === `${BASE}/knight`) return response(splitKnight)
+        if (url !== `${BASE}/knight/groups`) return undefined
+        calls++
+        return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(GROUPS)
+      })
+      show({ kind: 'families', family: 'knight', band: null })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The groups could not be loaded.')
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByRole('list', { name: 'Groups by target' })).toBeInTheDocument()
+    })
+
+    it("opens a group's packages, restarts one, and plays it under the group's name", async () => {
+      localStorage.setItem('chess-tweek.tactic-patterns.alike', 'exact')
+      const key = 'p=qc.kx_n-kq'
+      const path = `${BASE}/p%3Dqc.kx_n-kq`
+      const requests = stub((url) => {
+        if (url === path) {
+          return response({ motif: 'fork', key, targetGroups: 0, exactGroups: 0,
+            packages: [band('1500-1700', 892, { presented: 3, lastRating: 1612 })] })
+        }
+        if (url === `${path}/1500-1700/restart`) return response(null, 204)
+        if (url === `${path}/1500-1700/attempts`) {
+          return response({ attempt: ATTEMPT, progress: { presented: 4, lastRating: 1650 } }, 201)
+        }
+        return undefined
+      })
+      const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected"
+        route={{ kind: 'families', family: 'knight', group: key, band: null }} onSessionFailure={vi.fn()} />)
+
+      expect(await screen.findByRole('heading', { name: 'Knight forks king and queen' })).toBeInTheDocument()
+      expect(screen.getByText('Before the fork: pawn promotes to a queen with check, king takes. '
+        + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '← Back to Knight forks' }))
+        .toHaveAttribute('href', '#/training/tactic-patterns/knight')
+      expect(screen.queryByRole('group', { name: 'How alike' })).not.toBeInTheDocument()
+      const puzzles = '1500–1699 puzzles of “Knight forks king and queen”'
+      expect(screen.getByRole('link', { name: `Continue the ${puzzles}` }))
+        .toHaveAttribute('href', `#/training/tactic-patterns/knight/${key}/1500-1700`)
+      fireEvent.click(screen.getByRole('button', { name: `Restart the ${puzzles}` }))
+      fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
+      await waitFor(() => expect(requests).toContain(`POST ${path}/1500-1700/restart`))
+      unmount()
+
+      show({ kind: 'families', family: 'knight', group: key, band: '1500-1700' })
+      expect(await screen.findByText('Puzzle 4 of 892')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '← Back to Knight forks king and queen' }))
+        .toHaveAttribute('href', `#/training/tactic-patterns/knight/${key}`)
+      expect(requests).toContain(`POST ${path}/1500-1700/attempts`)
+    })
+  })
+
   it('reads nothing while the account cannot be read, and reports a lost session', async () => {
     const requests = stub(() => undefined)
     show({ kind: 'families', family: null, band: null }, vi.fn(), 'unavailable')

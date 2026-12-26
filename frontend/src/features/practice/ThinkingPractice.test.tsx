@@ -45,6 +45,15 @@ describe('ThinkingPractice', () => {
       .toEqual({ kind: 'families', family: 'rook-holds', band: '1500-1700' })
     expect(thinkingRoute('#/training/tactic-patterns/knight-wins')).toBeNull()
     expect(thinkingRoute('#/training/tactic-patterns/dragon')).toBeNull()
+    // A group inside a family, by target or by exact moves, and one of its packages.
+    expect(thinkingRoute('#/training/tactic-patterns/knight/n-kq'))
+      .toEqual({ kind: 'families', family: 'knight', group: 'n-kq', band: null })
+    expect(thinkingRoute('#/training/tactic-patterns/knight/qxc.kx_n-kq/1500-1700'))
+      .toEqual({ kind: 'families', family: 'knight', group: 'qxc.kx_n-kq', band: '1500-1700' })
+    // A group of another family, text that is no group, and a wrong band have no page.
+    expect(thinkingRoute('#/training/tactic-patterns/knight/q-kr')).toBeNull()
+    expect(thinkingRoute('#/training/tactic-patterns/knight/groups')).toBeNull()
+    expect(thinkingRoute('#/training/tactic-patterns/knight/n-kq/1525-1700')).toBeNull()
     // The last band of a library's range may be 100 points wide; no band is wider than 200 or starts in between.
     expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1600'))
       .toEqual({ kind: 'families', family: 'knight', band: '1500-1600' })

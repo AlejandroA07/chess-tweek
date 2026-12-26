@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -39,10 +40,10 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
 
     /**
      * How a motif's fingerprints are grouped: the family as an SQL expression, and every family it
-     * can give. The fingerprint keeps the full pattern, so a finer family can later be derived here
-     * without fingerprinting again. In the fingerprint table {@code family_key} is that full pattern;
-     * in the member, package, and progress tables (named in migration V43, before families were by
-     * piece) it is the family.
+     * can give. In the fingerprint table {@code family_key} is the full pattern; in the member, package,
+     * and progress tables (named in migration V43, before families were by piece) it is the family, or a
+     * group inside it ({@link #TARGET_GROUP}, {@link #EXACT_GROUP}). The family expression gives the same
+     * family for a group's key as for the fingerprints in it.
      */
     private record Grouping(String family, List<String> families) {
 
@@ -70,6 +71,13 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
             "discoveredAttack", new Grouping(
                     "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'a' THEN '-attack' ELSE '-check' END)",
                     List.of("bishop-attack", "bishop-check", "rook-attack", "rook-check", "queen-attack", "queen-check")));
+
+    /** A group by target (decision 14, 2026-12-26): the pattern without the moves before it. */
+    private static final String TARGET_GROUP = "substr(f.family_key, instr(f.family_key, '_') + 1)";
+
+    /** A group by exact moves: the whole fingerprint, with the {@code _} also when no move comes before. */
+    private static final String EXACT_GROUP =
+            "(CASE instr(f.family_key, '_') WHEN 0 THEN '_' ELSE '' END || f.family_key)";
 
     private final JdbcTemplate jdbc;
 
@@ -137,6 +145,26 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
         int high = bands.getLast().high();
         jdbc.update("DELETE FROM training_puzzle_family_package WHERE motif = ?", motif);
         jdbc.update("DELETE FROM training_puzzle_family_member WHERE motif = ?", motif);
+        for (String key : List.of(GROUPINGS.get(motif).family(), TARGET_GROUP, EXACT_GROUP)) {
+            insertMembers(motif, rulesVersion, key, low, high);
+        }
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
+                SELECT motif, family_key, band, COUNT(*)
+                FROM training_puzzle_family_member
+                WHERE motif = ?
+                GROUP BY family_key, band
+                """, motif);
+        // A place under a key that no family or group of the motif can have can never be used.
+        jdbc.update("""
+                DELETE FROM training_puzzle_family_progress AS f
+                WHERE f.motif = ? AND f.family_key NOT IN (%1$s) AND COALESCE(%2$s, '') NOT IN (%1$s)
+                """.formatted(GROUPINGS.get(motif).placeholders(), GROUPINGS.get(motif).family()),
+                withFamilies(motif, GROUPINGS.get(motif).families().toArray()));
+    }
+
+    /** Adds the packages of one way to group the motif's fingerprints, given as an SQL expression. */
+    private void insertMembers(String motif, int rulesVersion, String key, int low, int high) {
         jdbc.update("""
                 INSERT INTO training_puzzle_family_member (
                     motif, family_key, band, pieces, plies, rating, puzzle_id
@@ -153,33 +181,20 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                       AND l.rating >= ? AND l.rating < ?
                       AND f.family_key IS NOT NULL)
                 WHERE size >= ?
-                """.formatted(GROUPINGS.get(motif).family()), motif, low, BAND_WIDTH, BAND_WIDTH, low, low, BAND_WIDTH, motif, rulesVersion,
+                """.formatted(key), motif, low, BAND_WIDTH, BAND_WIDTH, low, low, BAND_WIDTH, motif, rulesVersion,
                 motif, low, high, PatternFamilies.MIN_PACKAGE_SIZE);
-        jdbc.update("""
-                INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
-                SELECT motif, family_key, band, COUNT(*)
-                FROM training_puzzle_family_member
-                WHERE motif = ?
-                GROUP BY family_key, band
-                """, motif);
-        // A place in a family that is no longer one (an exact pattern from before) can never be used.
-        jdbc.update("""
-                DELETE FROM training_puzzle_family_progress
-                WHERE motif = ? AND family_key NOT IN (%s)
-                """.formatted(GROUPINGS.get(motif).placeholders()), withFamilies(motif));
     }
 
     @Override
     public boolean packagesStale(String motif) {
         Boolean stale = jdbc.queryForObject("""
-                SELECT EXISTS (
-                           SELECT 1 FROM training_puzzle_family_package
-                           WHERE motif = ? AND family_key NOT IN (%s))
-                    OR (NOT EXISTS (SELECT 1 FROM training_puzzle_family_package WHERE motif = ?)
-                        AND EXISTS (
-                            SELECT 1 FROM training_puzzle_family_fingerprint
-                            WHERE motif = ? AND family_key IS NOT NULL))
-                """.formatted(GROUPINGS.get(motif).placeholders()), Boolean.class, withFamilies(motif, motif, motif));
+                SELECT (SELECT COUNT(DISTINCT family_key IN (%s)) FROM training_puzzle_family_package
+                        WHERE motif = ?) < 2
+                    AND EXISTS (
+                        SELECT 1 FROM training_puzzle_family_fingerprint
+                        WHERE motif = ? AND family_key IS NOT NULL)
+                """.formatted(GROUPINGS.get(motif).placeholders()), Boolean.class,
+                Stream.concat(GROUPINGS.get(motif).families().stream(), Stream.of(motif, motif)).toArray());
         return Boolean.TRUE.equals(stale);
     }
 
@@ -210,10 +225,22 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
         Map<Integer, Band> bands = bandsByLow();
         return jdbc.query("""
                 SELECT family_key, band, puzzle_count FROM training_puzzle_family_package
-                WHERE motif = ?
-                """, (row, number) -> new PackageRow(
+                WHERE motif = ? AND family_key IN (%s)
+                """.formatted(GROUPINGS.get(motif).placeholders()), (row, number) -> new PackageRow(
                         row.getString(1), bands.get(row.getInt(2)), row.getInt(3)),
-                motif).stream().filter(row -> row.band() != null).toList();
+                withFamilies(motif)).stream().filter(row -> row.band() != null).toList();
+    }
+
+    @Override
+    public List<PackageRow> groupPackages(String motif, String familyKey) {
+        Map<Integer, Band> bands = bandsByLow();
+        return jdbc.query("""
+                SELECT f.family_key, f.band, f.puzzle_count FROM training_puzzle_family_package f
+                WHERE f.motif = ? AND f.family_key NOT IN (%s) AND %s = ?
+                """.formatted(GROUPINGS.get(motif).placeholders(), GROUPINGS.get(motif).family()),
+                (row, number) -> new PackageRow(
+                        row.getString(1), bands.get(row.getInt(2)), row.getInt(3)),
+                withFamilies(motif, familyKey)).stream().filter(row -> row.band() != null).toList();
     }
 
     @Override

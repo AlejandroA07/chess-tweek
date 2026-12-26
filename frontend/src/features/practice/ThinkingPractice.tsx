@@ -52,10 +52,11 @@ export function ThinkingPractice({
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
     if (route.family === null) return <TacticPatternsHome onSessionFailure={onSessionFailure} />
     if (route.band === null) {
-      return <TacticFamilyPage key={route.family} family={route.family} onSessionFailure={onSessionFailure} />
+      return <TacticFamilyPage key={`${route.family}/${route.group ?? ''}`} family={route.family} group={route.group}
+        onSessionFailure={onSessionFailure} />
     }
-    return <TacticFamilyPlayer key={`${route.family}/${route.band}`} family={route.family} band={route.band}
-      onSessionFailure={onSessionFailure} />
+    return <TacticFamilyPlayer key={`${route.family}/${route.group ?? ''}/${route.band}`} family={route.family}
+      group={route.group} band={route.band} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'openings') {
     // Openings Puzzles keeps progress for the local account.

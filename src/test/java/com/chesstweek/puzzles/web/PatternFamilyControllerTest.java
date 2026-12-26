@@ -64,7 +64,9 @@ class PatternFamilyControllerTest {
                 .andExpect(jsonPath("$.packages[0].progress.presented").value(12))
                 .andExpect(jsonPath("$.packages[0].progress.lastRating").value(1588))
                 .andExpect(jsonPath("$.packages[1].key").value("1900-2100"))
-                .andExpect(jsonPath("$.packages[1].progress").doesNotExist());
+                .andExpect(jsonPath("$.packages[1].progress").doesNotExist())
+                .andExpect(jsonPath("$.targetGroups").value(9))
+                .andExpect(jsonPath("$.exactGroups").value(120));
         assertThat(families.accounts).containsExactly("owner-id");
 
         // A Lichess Theme key can hold capitals after its first letter.
@@ -75,6 +77,25 @@ class PatternFamilyControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("pattern_not_found"));
         mockMvc.perform(get(BASE + "/fork/q-kr").cookie(SESSION))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("pattern_not_found"));
+    }
+
+    @Test
+    void listsTheGroupsInsideAFamily() throws Exception {
+        MockMvc mockMvc = mockMvc(connected());
+        mockMvc.perform(get(BASE + "/fork/knight/groups").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.motif").value("fork"))
+                .andExpect(jsonPath("$.key").value("knight"))
+                .andExpect(jsonPath("$.targets[0].key").value("n-kq"))
+                .andExpect(jsonPath("$.targets[0].puzzles").value(892))
+                .andExpect(jsonPath("$.exact[0].key").value(FAMILY))
+                .andExpect(jsonPath("$.exact[0].packages[0].key").value("1500-1700"));
+
+        families.missing = true;
+        mockMvc.perform(get(BASE + "/fork/dragon/groups").cookie(SESSION))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("pattern_not_found"));
     }
@@ -127,6 +148,10 @@ class PatternFamilyControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get(BASE + "/fork/n%3Ckq").cookie(SESSION))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(get(BASE + "/fork/N-KQ/groups").cookie(SESSION))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(BASE + "/Fork/knight/groups").cookie(SESSION))
+                .andExpect(status().isBadRequest());
         assertThat(authorizations).hasValue(0);
         assertThat(families.calls).hasValue(0);
     }
@@ -150,6 +175,9 @@ class PatternFamilyControllerTest {
                 .andExpect(jsonPath("$.error").value("not_connected"));
         disconnected.perform(get(BASE + "/fork/" + FAMILY).cookie(SESSION))
                 .andExpect(status().isUnauthorized());
+        disconnected.perform(get(BASE + "/fork/knight/groups").cookie(SESSION))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("not_connected"));
         disconnected.perform(post(BASE + "/fork/" + FAMILY + "/1500-1700/attempts").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isUnauthorized());
         assertThat(families.calls).hasValue(0);
@@ -204,7 +232,16 @@ class PatternFamilyControllerTest {
             }
             return Optional.of(new Family(motif, familyKey, List.of(
                     new PackageEntry(FROM_1500, 892, new Progress(12, 1588)),
-                    new PackageEntry(FROM_1900, 922, null))));
+                    new PackageEntry(FROM_1900, 922, null)), 9, 120));
+        }
+
+        @Override
+        public Optional<Groups> groups(String motif, String familyKey) {
+            act("-");
+            List<BandSize> packages = List.of(new BandSize(FROM_1500, 892));
+            return missing ? Optional.empty() : Optional.of(new Groups(motif, familyKey,
+                    List.of(new FamilySummary("n-kq", 892, packages)),
+                    List.of(new FamilySummary(FAMILY, 892, packages))));
         }
 
         @Override

@@ -9,9 +9,10 @@ const D4 = { uci: 'd2d4', san: 'd4', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/
 const D5 = { uci: 'd7d5', san: 'd5', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2' }
 const BF4 = { uci: 'c1f4', san: 'Bf4', fen: 'rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2' }
 const NF6 = { uci: 'g8f6', san: 'Nf6', fen: 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3' }
+const C5 = { uci: 'c7c5', san: 'c5', fen: 'rnbqkbnr/pp2pppp/8/2pp4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq c6 0 3' }
 const ROUTE = { from: null, moves: ['d2d4', 'd7d5', 'c1f4'], puzzles: null }
 const SAVED = {
-  id: 'KjivNw7F', name: 'Ideas in the London System', author: 'FunnyAnimatorJimTV', chapters: 16,
+  id: 'KjivNw7F', name: 'Ideas in the London System', author: 'FunnyAnimatorJimTV', chapters: 16, sideLines: 68, sideLinesLeftOut: 0,
   fetchedAt: '2026-11-30T12:00:00Z', url: 'https://lichess.org/study/KjivNw7F',
 }
 
@@ -86,7 +87,7 @@ describe('StudySourcesPanel', () => {
       'POST /api/study/sources {"link":"KjivNw7F"}',
       'POST /api/study/sources {"link":"8isfzJc8"}',
     ])
-    expect(await screen.findByText(/by FunnyAnimatorJimTV · 16 chapters/)).toBeInTheDocument()
+    expect(await screen.findByText(/by FunnyAnimatorJimTV · 16 chapters · 68 side lines · saved/)).toBeInTheDocument()
     expect(screen.getByText('1 of 40 studies.')).toBeInTheDocument()
   })
 
@@ -122,6 +123,29 @@ describe('StudySourcesPanel', () => {
     expect(requests).toContain('DELETE /api/study/sources/KjivNw7F')
   })
 
+  it('downloads studies saved before side lines again, and says how many side lines were left out', async () => {
+    let refreshed = false
+    const requests = stub((url, init) => {
+      if (url !== '/api/study/sources') return undefined
+      if ((init?.method ?? 'GET') === 'GET') return response({
+        starters: [], limit: 40,
+        studies: [{ ...SAVED, sideLines: refreshed ? 5000 : null, sideLinesLeftOut: refreshed ? 12 : 0 }],
+      })
+      refreshed = true
+      return response({ ...SAVED, sideLines: 5000, sideLinesLeftOut: 12 })
+    })
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText('1 study was saved without side lines. Download it again to add them.')).toBeInTheDocument()
+    expect(screen.getByText(/16 chapters · no side lines yet · saved/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download the study again' }))
+
+    expect(await screen.findByText('This study has more side lines than Chess Tweek keeps, so 12 side lines were left out.')).toBeInTheDocument()
+    expect(screen.getByText(/16 chapters · 5,000 side lines · saved/)).toBeInTheDocument()
+    expect(screen.queryByText(/saved without side lines/)).not.toBeInTheDocument()
+    expect(requests).toContain('POST /api/study/sources {"link":"KjivNw7F"}')
+  })
+
   it('says a study was already removed', async () => {
     stub((url, init) => {
       if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') {
@@ -153,13 +177,24 @@ describe('Study page sources', () => {
       if (url.startsWith('/api/study/puzzles?')) return response({ opening: 'London System', source: null, packages: [] })
       if (url.startsWith('/api/study/sources/at?')) return response({ matches: new URL(url, 'http://localhost').searchParams.get('fen') === BF4.fen ? [{
         study: SAVED, chapterIndex: 2, chapterName: 'Main ideas', chapterUrl: 'https://lichess.org/study/KjivNw7F/AbCdEfGh',
-        ply: 3, comment: 'The London bishop comes out early.', next: ['Nf6', 'e3'],
-      }] : [] })
+        start: START_FEN, main: { ply: 3, comment: 'The London bishop comes out early.', next: ['Nf6', 'e3'] },
+        sideLineCount: 2, sideLines: [{ line: 4, branchPly: 3, firstSan: 'c5', at: { ply: 3, comment: null, next: ['c5', 'e3'] } }],
+      }, {
+        study: SAVED, chapterIndex: 5, chapterName: 'Anti-London', chapterUrl: 'https://lichess.org/study/KjivNw7F/AbCdEfGi',
+        start: START_FEN, main: null, sideLineCount: 1,
+        sideLines: [{ line: 1, branchPly: 2, firstSan: 'Bf4', at: { ply: 3, comment: 'Worth knowing.', next: [] } }],
+      }] : [], chapterCount: 23 })
       if (url === '/api/study/sources/KjivNw7F/chapters/2') return response({
         study: SAVED, chapterIndex: 2, name: 'Main ideas', url: 'https://lichess.org/study/KjivNw7F/AbCdEfGh',
-        start: START_FEN, intro: 'Welcome.',
+        start: START_FEN, intro: 'Welcome.', line: 0, branchPly: 0,
         moves: [{ ...D4, comment: null }, { ...D5, comment: null }, { ...BF4, comment: 'The London bishop comes out early.' },
           { ...NF6, comment: 'Black develops.' }],
+      })
+      if (url === '/api/study/sources/KjivNw7F/chapters/2?line=4') return response({
+        study: SAVED, chapterIndex: 2, name: 'Main ideas', url: 'https://lichess.org/study/KjivNw7F/AbCdEfGh',
+        start: START_FEN, intro: 'Welcome.', line: 4, branchPly: 3,
+        moves: [{ ...D4, comment: null }, { ...D5, comment: null }, { ...BF4, comment: 'The London bishop comes out early.' },
+          { ...C5, comment: 'Black hits the centre at once.' }],
       })
       return undefined
     }
@@ -184,6 +219,37 @@ describe('Study page sources', () => {
 
     fireEvent.click(within(chapter).getByRole('button', { name: 'Back to the main line' }))
     expect(screen.getByRole('region', { name: 'Main line' })).toBeInTheDocument()
+  })
+
+  it('folds side lines under their chapter, marks them, and steps through one from the chapter start', async () => {
+    stub(api())
+    renderWithRouter(<OpeningStudy route={ROUTE} onSessionFailure={vi.fn()} />)
+
+    const panel = await screen.findByRole('region', { name: 'Studies at this position' })
+    const [first, second] = await waitFor(() => {
+      const chapters = panel.querySelectorAll<HTMLElement>(':scope > ul > li')
+      expect(chapters).toHaveLength(2)
+      return [...chapters]
+    })
+    expect(within(first).getByText('Main line')).toBeInTheDocument()
+    const fold = first.querySelector('details')!
+    expect(fold.open).toBe(false)
+    expect(within(fold).getByText('2 side lines')).toBeInTheDocument()
+    fireEvent.click(within(fold).getByText('2 side lines'))
+    expect(within(fold).getByText('Side line 2… c5')).toBeInTheDocument()
+    expect(within(fold).getByText('It starts here', { exact: false })).toHaveTextContent('It starts here with c5 e3.')
+    expect(within(fold).getByText('The first 1 of 2 side lines are listed.')).toBeInTheDocument()
+    expect(within(second).getByText("The chapter's main line does not reach this position.")).toBeInTheDocument()
+    expect(within(second).getByText('Side line 2. Bf4')).toBeInTheDocument()
+    expect(within(second).getByText('Worth knowing.')).toBeInTheDocument()
+    expect(within(panel).getByText('2 of 23 chapters are listed. Play on to see fewer.')).toBeInTheDocument()
+
+    fireEvent.click(within(fold).getByRole('button', { name: 'Step through side line 2… c5' }))
+    expect(await screen.findByRole('img', { name: 'Study board, Main ideas, side line (Ideas in the London System): after 2. Bf4: Black to move' })).toBeInTheDocument()
+    const chapter = screen.getByRole('region', { name: 'Main ideas' })
+    expect(within(chapter).getByText(/^Side line/)).toHaveTextContent('Side line 2… c5. The moves before it come from the line it leaves.')
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }))
+    expect(within(chapter).getByText('Black hits the centre at once.')).toBeInTheDocument()
   })
 
   it('loads the Wikibooks page only when asked and credits it', async () => {
@@ -288,9 +354,9 @@ describe('Adding many studies', () => {
     stub((url) => {
       if (!url.startsWith('/api/study/sources/at?')) return undefined
       searches += 1
-      return searches === 1 ? response({ error: 'study_unavailable' }, 503) : response({ matches: [] })
+      return searches === 1 ? response({ error: 'study_unavailable' }, 503) : response({ matches: [], chapterCount: 0 })
     })
-    renderWithRouter(<StudiesAtPosition fen={START_FEN} disabled={false} onOpenChapter={vi.fn()} onSessionFailure={vi.fn()} />)
+    renderWithRouter(<StudiesAtPosition fen={START_FEN} onSessionFailure={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your studies could not be searched.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

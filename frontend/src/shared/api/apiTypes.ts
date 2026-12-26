@@ -156,8 +156,10 @@ export interface CategoryResponse {
 }
 
 export interface ChapterBody {
+    branchPly: number;
     chapterIndex: number;
     intro: string | null;
+    line: number;
     moves: ChapterMoveBody[];
     name: string;
     start: string;
@@ -774,6 +776,12 @@ export interface Line {
     win: number;
 }
 
+export interface LineAtBody {
+    comment: string | null;
+    next: string[];
+    ply: number;
+}
+
 export interface LineMoveResponse {
     fen: string;
     san: string;
@@ -829,13 +837,15 @@ export interface MatchBody {
     chapterIndex: number;
     chapterName: string;
     chapterUrl: string;
-    comment: string | null;
-    next: string[];
-    ply: number;
+    main: LineAtBody | null;
+    sideLineCount: number;
+    sideLines: SideLineAtBody[];
+    start: string;
     study: StudyBody;
 }
 
 export interface MatchesBody {
+    chapterCount: number;
     matches: MatchBody[];
 }
 
@@ -1371,6 +1381,13 @@ export interface SessionAttemptResponse<A> {
     total: number;
 }
 
+export interface SideLineAtBody {
+    at: LineAtBody;
+    branchPly: number;
+    firstSan: string;
+    line: number;
+}
+
 export interface SkippedImportResponse {
     detail: string | null;
     label: string;
@@ -1446,6 +1463,8 @@ export interface StudyBody {
     fetchedAt: DateAsString;
     id: string;
     name: string;
+    sideLines: number | null;
+    sideLinesLeftOut: number;
     url: string;
 }
 

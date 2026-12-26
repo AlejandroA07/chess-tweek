@@ -31,6 +31,7 @@ import type {
   SavedPlaythroughsSummaryResponse,
   ScoreResponse,
   SourcesBody,
+  SideLineAtBody,
   StudyBody,
   StudyMoveResponse,
   StudySourcesStarterBody,
@@ -388,6 +389,8 @@ export type StarterStudy = StudySourcesStarterBody
 export type SavedStudy = StudyBody
 export type StudySources = SourcesBody
 export type StudyMatch = MatchBody
+export type StudyMatches = MatchesBody
+export type StudySideLine = SideLineAtBody
 export type ChapterMove = ChapterMoveBody
 export type StudyChapter = ChapterBody
 export type WikibooksPage = PageBody
@@ -408,20 +411,22 @@ export async function removeStudy(id: string): Promise<void> {
   await studyWrite('DELETE', `/api/study/sources/${id}`)
 }
 
-export async function fetchStudiesAt(fen: string, signal?: AbortSignal): Promise<StudyMatch[]> {
+export async function fetchStudiesAt(fen: string, signal?: AbortSignal): Promise<StudyMatches> {
   const value = await studyRead(`/api/study/sources/at?${new URLSearchParams({ fen })}`, signal) as MatchesBody
   for (const match of value.matches) {
     studyLink(match.study)
     if (!isLichessStudyUrl(match.chapterUrl)) throw studyInvalid()
   }
-  return value.matches
+  return value
 }
 
-export async function fetchChapter(studyId: string, chapterIndex: number, signal?: AbortSignal): Promise<StudyChapter> {
-  if (!STUDY_ID.test(studyId) || !Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex >= MAX_CHAPTERS) {
+/** One line of a saved chapter, from the chapter's start: the main line for 0, otherwise that side line. */
+export async function fetchChapter(studyId: string, chapterIndex: number, line: number, signal?: AbortSignal): Promise<StudyChapter> {
+  if (!STUDY_ID.test(studyId) || !Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex >= MAX_CHAPTERS
+    || !Number.isInteger(line) || line < 0) {
     throw new StudyRequestError({ kind: 'invalid' })
   }
-  const value = await studyRead(`/api/study/sources/${studyId}/chapters/${chapterIndex}`, signal) as StudyChapter
+  const value = await studyRead(`/api/study/sources/${studyId}/chapters/${chapterIndex}${line === 0 ? '' : `?line=${line}`}`, signal) as StudyChapter
   studyLink(value.study)
   if (!isLichessStudyUrl(value.url)) throw studyInvalid()
   return value

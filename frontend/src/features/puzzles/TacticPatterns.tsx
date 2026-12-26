@@ -26,12 +26,13 @@ import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
 
-/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does. */
+/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through. */
 
 /** Each motif's heading on the page, and one of its puzzles in the player's "Next fork". */
 const MOTIFS: Record<TacticMotif, { title: string; one: string }> = {
   fork: { title: 'Forks', one: 'fork' },
   pin: { title: 'Pins', one: 'pin' },
+  skewer: { title: 'Skewers', one: 'skewer' },
 }
 
 /** Each family's name, and the start of the sentence on its page. */
@@ -48,6 +49,12 @@ const FAMILIES: Record<TacticFamilyKey, { name: string; about: string }> = {
   'queen-holds': { name: 'Queen pins that hold the piece', about: 'Every pin by a queen that holds the pinned piece, so it cannot take.' },
   'bishop-wins': { name: 'Bishop pins that win the piece', about: 'Every pin by a bishop that wins the pinned piece, which cannot get away.' },
   'bishop-holds': { name: 'Bishop pins that hold the piece', about: 'Every pin by a bishop that holds the pinned piece, so it cannot take.' },
+  'rook-king': { name: 'Rook skewers through the king', about: 'Every skewer by a rook that checks the king and wins the piece behind it.' },
+  'rook-piece': { name: 'Rook skewers through another piece', about: 'Every skewer by a rook that attacks a valuable piece and wins the one behind it.' },
+  'queen-king': { name: 'Queen skewers through the king', about: 'Every skewer by a queen that checks the king and wins the piece behind it.' },
+  'queen-piece': { name: 'Queen skewers through another piece', about: 'Every skewer by a queen that attacks a valuable piece and wins the one behind it.' },
+  'bishop-king': { name: 'Bishop skewers through the king', about: 'Every skewer by a bishop that checks the king and wins the piece behind it.' },
+  'bishop-piece': { name: 'Bishop skewers through another piece', about: 'Every skewer by a bishop that attacks a valuable piece and wins the one behind it.' },
 }
 
 /** The page of one family, or of one of its packages. */

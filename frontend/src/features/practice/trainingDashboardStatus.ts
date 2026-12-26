@@ -86,7 +86,7 @@ function hardToSolveText(counts: ListCount[]) {
 export function familiesText(motifs: TacticMotifFamilies[]) {
   if (motifs.length === 0) return 'No tactic patterns yet'
   const count = motifs.reduce((sum, { families }) => sum + families.length, 0)
-  const kinds = motifs.map(({ motif }) => `${motif}s`).join(' and ')
+  const kinds = new Intl.ListFormat('en-GB').format(motifs.map(({ motif }) => `${motif}s`))
   return `${count} ${count === 1 ? 'family' : 'families'} of ${kinds}`
 }
 

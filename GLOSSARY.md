@@ -69,11 +69,11 @@ A user-visible selection of Puzzle references organized by a Theme, Opening Tag,
 _Avoid_: Puzzle copy, method library
 
 **Pattern Family**:
-The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take. Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint, so finer families can be offered later. Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
+The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take; for Skewer, the skewering piece and whether it goes through the king or another piece. Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint, so finer families can be offered later. Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
 _Avoid_: Cluster, similar puzzles, motif group
 
 **Motif**:
-A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork is the first and Pin the second; Skewer and Discovered attack are planned.
+A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork, Pin and Skewer have them; Discovered attack is planned.
 _Avoid_: Pattern (the term of the removed Pattern Ladders)
 
 **Family Package**:

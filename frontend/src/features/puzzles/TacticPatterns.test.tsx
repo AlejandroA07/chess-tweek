@@ -5,6 +5,7 @@ import { requestUrl, settle } from '../../test/fetchStub'
 
 const BASE = '/api/training/puzzles/families/fork'
 const PINS = '/api/training/puzzles/families/pin'
+const SKEWERS = '/api/training/puzzles/families/skewer'
 const PUZZLE_FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
 
 type Handler = (url: string, init?: RequestInit) => Response | undefined
@@ -53,6 +54,14 @@ const LIST = {
 }
 
 const NO_PINS = { motif: 'pin', families: [] }
+const NO_SKEWERS = { motif: 'skewer', families: [] }
+const SKEWER_LIST = {
+  motif: 'skewer',
+  families: [
+    { key: 'rook-king', puzzles: 5_580, packages: [band('1500-1700', 5_580)] },
+    { key: 'bishop-piece', puzzles: 1_374, packages: [band('1500-1700', 1_374)] },
+  ],
+}
 const PIN_LIST = {
   motif: 'pin',
   families: [
@@ -78,8 +87,9 @@ function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState:
 describe('Tactic patterns', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists forks and pins apart, one card per family, largest first, with its packages', async () => {
-    const requests = stub((url) => url === BASE ? response(LIST) : url === PINS ? response(PIN_LIST) : undefined)
+  it('lists forks, pins and skewers apart, one card per family, largest first, with its packages', async () => {
+    const requests = stub((url) => url === BASE ? response(LIST) : url === PINS ? response(PIN_LIST)
+      : url === SKEWERS ? response(SKEWER_LIST) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     const list = await screen.findByRole('list', { name: 'Forks' })
@@ -98,11 +108,17 @@ describe('Tactic patterns', () => {
       .toEqual(['Queen pins that hold the piece', 'Rook pins that win the piece'])
     expect(within(pins[1]).getByRole('link', { name: 'Open Rook pins that win the piece' }))
       .toHaveAttribute('href', '#/training/tactic-patterns/rook-wins')
-    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`])
+    const skewers = within(screen.getByRole('region', { name: 'Skewers' })).getAllByRole('listitem')
+    expect(skewers.map((card) => within(card).getByRole('heading').textContent))
+      .toEqual(['Rook skewers through the king', 'Bishop skewers through another piece'])
+    expect(within(skewers[1]).getByRole('link', { name: 'Open Bishop skewers through another piece' }))
+      .toHaveAttribute('href', '#/training/tactic-patterns/bishop-piece')
+    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`, `GET ${SKEWERS}`])
   })
 
   it('leaves out a motif that has no families yet', async () => {
-    stub((url) => url === BASE ? response(LIST) : url === PINS ? response(NO_PINS) : undefined)
+    stub((url) => url === BASE ? response(LIST) : url === PINS ? response(NO_PINS)
+      : url === SKEWERS ? response(NO_SKEWERS) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByRole('heading', { name: 'Forks' })).toBeInTheDocument()
@@ -110,7 +126,8 @@ describe('Tactic patterns', () => {
   })
 
   it('says how tactic patterns appear when there are none yet', async () => {
-    stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : url === PINS ? response(NO_PINS) : undefined)
+    stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : url === PINS ? response(NO_PINS)
+      : url === SKEWERS ? response(NO_SKEWERS) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByText(
@@ -201,6 +218,17 @@ describe('Tactic patterns', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
     expect(await screen.findByRole('button', { name: 'Next pin' })).toBeInTheDocument()
     expect(requests).toContain(`POST ${PINS}/rook-holds/1500-1700/attempts`)
+  })
+
+  it('explains a skewer family from the skewer addresses', async () => {
+    const requests = stub((url) => url === `${SKEWERS}/rook-piece`
+      ? response({ motif: 'skewer', key: 'rook-piece', packages: [band('1500-1700', 867)] }) : undefined)
+    show({ kind: 'families', family: 'rook-piece', band: null })
+
+    expect(await screen.findByRole('heading', { name: 'Rook skewers through another piece' })).toBeInTheDocument()
+    expect(screen.getByText('Every skewer by a rook that attacks a valuable piece and wins the one behind it. '
+      + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
+    expect(requests).toEqual([`GET ${SKEWERS}/rook-piece`])
   })
 
   it('plays a package with its place beside the board until nothing is left', async () => {

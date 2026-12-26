@@ -88,9 +88,37 @@ class PatternFamilyTest {
                     new PatternFamilies.PackageEntry(FROM_1500, 11, null),
                     new PatternFamilies.PackageEntry(FROM_1900, 10, null));
 
-            assertThat(families.families("skewer")).isEmpty();
+            assertThat(families.families("discoveredAttack")).isEmpty();
             assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
             assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
+        }
+    }
+
+    @Test
+    void aSkewerFamilyIsTheSkeweringPieceAndWhatItGoesThrough() {
+        try (var application = start()) {
+            fixture(application);
+            PatternFamilies.FamilyList forks = ready(families(application));
+            Inserter skewers = new Inserter(application.getBean(JdbcTemplate.class), "skewer");
+            for (int index = 0; index < 11; index++) {
+                skewers.puzzle("2r5/8/4k3/1P1p2p1/5P2/pP3B2/P5P1/1K6 w - - 0 40",
+                        List.of("f3g4", "e6e7", "g4c8"), 1600, 90);
+            }
+            for (int index = 0; index < 10; index++) {
+                skewers.puzzle("6k1/1r3ppp/8/3q4/8/8/5PPP/3B2K1 w - - 0 1",
+                        List.of("d1f3", "d5d6", "f3b7"), 1600, 90);
+            }
+            skewers.puzzle(NO_FORK, NO_FORK_SOLUTION, 1600, 90);
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+
+            PatternFamilies families = families(application);
+            assertThat(families.families("skewer").orElseThrow().families()).containsExactly(
+                    new PatternFamilies.FamilySummary("bishop-king", 11, List.of(new PatternFamilies.BandSize(FROM_1500, 11))),
+                    new PatternFamilies.FamilySummary("bishop-piece", 10, List.of(new PatternFamilies.BandSize(FROM_1500, 10))));
+            assertThat(ready(families)).isEqualTo(forks);
+            assertThat(families.family(OWNER, "pin", "bishop-king")).isEmpty();
+            assertThat(families.next(OWNER, "skewer", "bishop-piece", FROM_1500).progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1600));
         }
     }
 

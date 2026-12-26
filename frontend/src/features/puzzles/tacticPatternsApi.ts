@@ -10,8 +10,8 @@ import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 
 /**
  * The Tactic patterns client (docs/specs/pattern-families.md): the families of each motif (forks by
- * the forking piece, pins by the pinning piece and what the pin does), each with a package per rating
- * band. Requests go through the Puzzle client, so a lost session and a finished package
+ * the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it
+ * goes through), each with a package per rating band. Requests go through the Puzzle client, so a lost session and a finished package
  * (`ladder_complete`) are reported the same way.
  */
 
@@ -19,11 +19,15 @@ const FORK_FAMILY_KEYS = ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'] a
 const PIN_FAMILY_KEYS = [
   'rook-wins', 'rook-holds', 'queen-wins', 'queen-holds', 'bishop-wins', 'bishop-holds',
 ] as const
+const SKEWER_FAMILY_KEYS = [
+  'rook-king', 'rook-piece', 'queen-king', 'queen-piece', 'bishop-king', 'bishop-piece',
+] as const
 /** A key names one family across every motif, so an address needs no motif. */
 export type TacticFamilyKey = (typeof FORK_FAMILY_KEYS)[number] | (typeof PIN_FAMILY_KEYS)[number]
+  | (typeof SKEWER_FAMILY_KEYS)[number]
 
 /** The motifs with families, in the order the page shows them. */
-const MOTIFS = ['fork', 'pin'] as const
+const MOTIFS = ['fork', 'pin', 'skewer'] as const
 export type TacticMotif = (typeof MOTIFS)[number]
 
 /** A band as "low-high". The bands follow the library's rating range, so the server decides which exist. */
@@ -45,11 +49,12 @@ export type TacticStep = { attempt: PuzzleAttempt; place: TacticPlace }
 const BASE = '/api/training/puzzles/families'
 
 export function isTacticFamilyKey(value: unknown): value is TacticFamilyKey {
-  return isOneOf(value, FORK_FAMILY_KEYS) || isOneOf(value, PIN_FAMILY_KEYS)
+  return isOneOf(value, FORK_FAMILY_KEYS) || isOneOf(value, PIN_FAMILY_KEYS) || isOneOf(value, SKEWER_FAMILY_KEYS)
 }
 
 export function motifOf(family: TacticFamilyKey): TacticMotif {
-  return isOneOf(family, FORK_FAMILY_KEYS) ? 'fork' : 'pin'
+  if (isOneOf(family, FORK_FAMILY_KEYS)) return 'fork'
+  return isOneOf(family, PIN_FAMILY_KEYS) ? 'pin' : 'skewer'
 }
 
 export function isTacticBandKey(value: unknown): value is TacticBandKey {

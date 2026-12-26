@@ -4,7 +4,7 @@ import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 import { ImportedHome } from './ImportedHome'
 import { ImportView } from './ImportView'
 import { importedRoute } from './importedRoutes'
-import type { ImportDetail, ImportPreview } from './importApi'
+import { MAX_TEXT, type ImportDetail, type ImportPreview } from './importApi'
 
 const ROOK_ENDING = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1'
 
@@ -103,6 +103,43 @@ describe('the Imported page', () => {
     expect(calls.some((call) => call.startsWith('POST  '))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Import the 1 game' }))
     await waitFor(() => expect(window.location.hash).toBe('#/imported/7'))
+  })
+
+  function choose(...parts: BlobPart[]) {
+    fireEvent.change(screen.getByLabelText('File to import'), { target: { files: [new File(parts, 'rooks.txt')] } })
+  }
+
+  it('puts a chosen file’s text in the box and imports it like pasted text', async () => {
+    renderWithRouter(<ImportedHome onSessionFailure={onSessionFailure} />)
+    fill('My book', 'old text')
+    choose(`${ROOK_ENDING}\n`)
+    expect(await screen.findByText('The text of rooks.txt is in the box below.')).toBeInTheDocument()
+    expect(screen.getByLabelText('PGN or FEN')).toHaveValue(`${ROOK_ENDING}\n`)
+    expect(screen.getByLabelText('Title')).toHaveValue('My book')
+    expect(calls.some((call) => call.startsWith('POST'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/imported/7'))
+    expect(calls).toContain(`POST  ${JSON.stringify({ title: 'My book', text: `${ROOK_ENDING}\n` })}`)
+  })
+
+  it('reads an older file that is not UTF-8', async () => {
+    renderWithRouter(<ImportedHome onSessionFailure={onSessionFailure} />)
+    choose(new Uint8Array([0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72]))
+    await waitFor(() => expect(screen.getByLabelText('PGN or FEN')).toHaveValue('Müller'))
+  })
+
+  it.each([
+    ['is not text', [new Uint8Array([0x50, 0x4b, 0, 1])], /This file could not be read/],
+    ['is empty', [''], /This file could not be read/],
+    ['is too long', ['x'.repeat(MAX_TEXT + 1)], /longer than 2,000,000 characters/],
+    ['is too large to read', ['x'.repeat(4 * MAX_TEXT + 1)], /longer than 2,000,000 characters/],
+  ])('refuses a file that %s and keeps the text in the box', async (_, parts, reason) => {
+    renderWithRouter(<ImportedHome onSessionFailure={onSessionFailure} />)
+    fill('My book', '1. e4 *')
+    choose(...parts)
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+    expect(screen.getByLabelText('PGN or FEN')).toHaveValue('1. e4 *')
+    expect(calls.some((call) => call.startsWith('POST'))).toBe(false)
   })
 
   it('says why an import was refused', async () => {

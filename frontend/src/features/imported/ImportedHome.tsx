@@ -1,5 +1,5 @@
 // The Imported page: the import form and the owner's imports (docs/specs/imported-page.md).
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { queryView } from '../../shared/api/queryView'
@@ -8,7 +8,7 @@ import { routePath } from '../../shared/ui/routePath'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { createImport, IMPORT_LIST, loadImports, MAX_TEXT, MAX_TITLE, previewImport, type ImportPreview } from './importApi'
 import { importHref } from './importedRoutes'
-import { contentText, importFailureText, reportSessionFailure, skipText, TEXT_TOO_LONG, type SessionFailure } from './importText'
+import { contentText, FILE_UNREADABLE, importFailureText, readImportFile, reportSessionFailure, skipText, TEXT_TOO_LONG, type SessionFailure } from './importText'
 import styles from './Imported.module.css'
 
 export function ImportedHome({ onSessionFailure }: { onSessionFailure: SessionFailure }) {
@@ -27,7 +27,10 @@ function ImportForm({ onSessionFailure }: { onSessionFailure: SessionFailure }) 
   const [error, setError] = useState<string | null>(null)
   /** What the text holds, shown only when part of it cannot be imported. */
   const [preview, setPreview] = useState<ImportPreview | null>(null)
+  /** The file whose text is in the box, until the text is changed. */
+  const [fileName, setFileName] = useState<string | null>(null)
   const navigate = useNavigate()
+  const fileRef = useRef<HTMLInputElement>(null)
   const resultRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const textId = useId()
@@ -44,6 +47,30 @@ function ImportForm({ onSessionFailure }: { onSessionFailure: SessionFailure }) 
       }
     } finally {
       setBusy(false)
+    }
+  }
+
+  // The file is only read here; its text then goes the same way as pasted text.
+  const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target
+    const file = input.files?.[0]
+    if (file === undefined) return
+    // The button stays enabled: disabling it would drop the keyboard focus the picker just gave back.
+    setError(null)
+    try {
+      const read = await readImportFile(file)
+      if (read.kind === 'failed') {
+        setError(read.reason)
+        return
+      }
+      setText(read.text)
+      setFileName(file.name)
+      setPreview(null)
+    } catch {
+      setError(FILE_UNREADABLE)
+    } finally {
+      // Choosing the same file again, as after editing it, reads it again.
+      input.value = ''
     }
   }
 
@@ -78,9 +105,18 @@ function ImportForm({ onSessionFailure }: { onSessionFailure: SessionFailure }) 
         <input id={titleId} value={title} maxLength={MAX_TITLE} required autoComplete="off"
           onChange={(event) => setTitle(event.target.value)} />
         <label htmlFor={textId}>PGN or FEN</label>
+        <input ref={fileRef} type="file" hidden aria-label="File to import" accept=".pgn,.fen,.epd,.txt,text/plain"
+          onChange={(event) => void chooseFile(event)} />
+        <button type="button" className={styles.secondary} disabled={busy} onClick={() => fileRef.current?.click()}>
+          Choose file
+        </button>
+        <p role="status" className={panelStyles.muted}>
+          {fileName === null ? 'Choose a text file, or paste the text below.' : `The text of ${fileName} is in the box below.`}
+        </p>
         <textarea id={textId} value={text} rows={10} required spellCheck={false} aria-describedby={`${textId}-help`}
           onChange={(event) => {
             setText(event.target.value)
+            setFileName(null)
             setPreview(null)
             setError(null)
           }} />

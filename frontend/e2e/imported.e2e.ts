@@ -50,3 +50,44 @@ test('pasted text becomes a package that is played position by position', async 
   await page.getByRole('button', { name: 'Finish' }).click()
   await expect(page.getByText('2 of 2 done: 1 solved, 1 looked at.')).toBeVisible()
 })
+
+test('a chosen file fills the box and is imported as its text', async ({ page }) => {
+  let sent: unknown = null
+  await stubApi(page, 'disconnected')
+  await page.route('**/api/imports', (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: { imports: [] } })
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { id: 7 } })
+  })
+  await page.route('**/api/imports/preview', (route) =>
+    route.fulfill({ json: { games: 0, positions: 1, withSolution: 0, skippedCount: 0, skipped: [] } }))
+  await page.route('**/api/imports/7', (route) => route.fulfill({
+    json: { id: 7, title: 'Mates', createdAt: '2026-12-26T10:00:00Z', games: [], positions: [] },
+  }))
+  await page.goto('/#/imported')
+  await page.getByLabel('Title').fill('Mates')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose file' }).press('Enter')
+  await (await chooser).setFiles('e2e/fixtures/mates.txt')
+  await expect(page.getByText('The text of mates.txt is in the box below.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose file' })).toBeFocused()
+  await expect(page.getByLabel('PGN or FEN')).toHaveValue(`${BACK_RANK}\n`)
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Mates' })).toBeVisible()
+  expect(sent).toEqual({ title: 'Mates', text: `${BACK_RANK}\n` })
+})
+
+test('a long file name does not widen a narrow page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await stubApi(page, 'disconnected')
+  await page.route('**/api/imports', (route) => route.fulfill({ json: { imports: [] } }))
+  await page.goto('/#/imported')
+  await page.getByLabel('File to import').evaluate((input: HTMLInputElement, text) => {
+    const files = new DataTransfer()
+    files.items.add(new File([text], `${'long'.repeat(50)}.txt`))
+    input.files = files.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, BACK_RANK)
+  await expect(page.getByText(/^The text of long/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})

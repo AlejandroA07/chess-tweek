@@ -35,6 +35,25 @@ export function skipText(reason: ImportSkipReason, detail: string | null) {
 
 export const TEXT_TOO_LONG = `This text is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Import it in parts.`
 
+export const FILE_UNREADABLE = 'This file could not be read. Choose a text file with games in PGN or positions as FEN.'
+
+/** A chosen file's text, or why it cannot be used. Older PGN files are often not UTF-8, so those are read as Windows-1252. */
+export async function readImportFile(file: File): Promise<{ kind: 'read'; text: string } | { kind: 'failed'; reason: string }> {
+  // A character takes at most four bytes, so a larger file is refused without reading it.
+  if (file.size > 4 * MAX_TEXT) return { kind: 'failed', reason: TEXT_TOO_LONG }
+  const bytes = await file.arrayBuffer()
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    text = new TextDecoder('windows-1252').decode(bytes)
+  }
+  if (text.length > MAX_TEXT) return { kind: 'failed', reason: TEXT_TOO_LONG }
+  // Text holds no NUL characters; pictures, archives and PDFs do.
+  if (text.trim() === '' || text.includes('\0')) return { kind: 'failed', reason: FILE_UNREADABLE }
+  return { kind: 'read', text }
+}
+
 export function importFailureText(error: unknown, fallback: string) {
   switch (error instanceof ImportRequestError ? error.code : null) {
     case 'empty': return 'Nothing in this text can be imported. Paste games in PGN or positions as FEN, one on each line.'

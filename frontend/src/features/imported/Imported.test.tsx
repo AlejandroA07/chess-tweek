@@ -33,6 +33,8 @@ describe('the Imported page', () => {
   let stored: ImportDetail | null
   let preview: ImportPreview
   let refusal: { status: number; error: string } | null
+  /** What Stockfish answers for each move, by its UCI. */
+  let judge: (body: { fen: string; move: string }) => Response | Promise<Response>
   const onSessionFailure = vi.fn()
 
   beforeEach(() => {
@@ -40,6 +42,8 @@ describe('the Imported page', () => {
     stored = detail()
     preview = { games: 1, positions: 2, withSolution: 1, skippedCount: 0, skipped: [] }
     refusal = null
+    judge = () => json(500, {})
+    localStorage.clear()
     vi.clearAllMocks()
     window.history.replaceState(null, '', '/#/imported')
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
@@ -47,6 +51,7 @@ describe('the Imported page', () => {
       const method = init?.method ?? 'GET'
       calls.push(`${method} ${path} ${requestBody(init)}`.trim())
       if (refusal !== null && method !== 'GET') return json(refusal.status, { error: refusal.error })
+      if (path === '/api/study/playthrough/move') return judge(JSON.parse(requestBody(init)) as { fen: string; move: string })
       if (path === '/preview') return json(200, preview)
       if (path === '' && method === 'POST') return json(201, { id: 7 })
       if (path === '') {
@@ -197,7 +202,81 @@ describe('the Imported page', () => {
     expect(calls).toContain('POST /7/positions/1/solution')
   })
 
-  it('only shows a position without a solution, and ends with what is still to do', async () => {
+  const judged = (san: string, verdict: object) => json(200, {
+    move: { uci: 'd1d8', san, fen: ROOK_ENDING }, reply: null, theory: false, lichessFailed: false,
+    judgement: { playedBest: false, label: 'none', mateEvent: 'none', bestLine: [{ uci: 'd1d8', san: 'Rd8#', fen: ROOK_ENDING }], ...verdict },
+  })
+  const checks = () => calls.filter((call) => call.includes('/playthrough/move'))
+  function play(from: string, to: string) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${from}, `) }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${to}, `) }))
+  }
+
+  it('lets both sides move on a position without a solution, and asks Stockfish nothing by itself', async () => {
+    renderWithRouter(<ImportView importId={7} number={2} onSessionFailure={onSessionFailure} />)
+    expect(await screen.findByRole('checkbox', { name: 'Check my moves' })).not.toBeChecked()
+    play('d1', 'd2')
+    expect(await screen.findByRole('button', { name: 'd2, white rook' })).toBeInTheDocument()
+    play('g8', 'f8')
+    expect(await screen.findByRole('button', { name: 'f8, black king' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset position' }))
+    expect(await screen.findByRole('button', { name: 'd1, white rook' })).toBeInTheDocument()
+    expect(checks()).toEqual([])
+  })
+
+  it('names each move’s error and the better move, one check at a time, and remembers the choice', async () => {
+    const answers: ((response: Response) => void)[] = []
+    judge = () => new Promise((resolve) => { answers.push(resolve) })
+    const view = renderWithRouter(<ImportView importId={7} number={2} onSessionFailure={onSessionFailure} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Check my moves' }))
+    play('d1', 'd2')
+    await waitFor(() => expect(answers).toHaveLength(1))
+    play('g8', 'f8')
+    expect(await screen.findAllByText('Checking…')).toHaveLength(2)
+    expect(answers).toHaveLength(1)
+    answers[0](judged('Rd2', { label: 'blunder', mateEvent: 'missed_mate' }))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    answers[1](judged('Kf8', { playedBest: true }))
+    const list = screen.getByRole('list', { name: 'Checked moves' })
+    await waitFor(() => expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Rd2 Blunder. It missed a forced mate. Better: Rd8#',
+      'Kf8 Best move.',
+    ]))
+    expect(checks()).toEqual([
+      `POST /api/study/playthrough/move ${JSON.stringify({ fen: ROOK_ENDING, move: 'd1d2', depth: 'quick', theory: false })}`,
+      `POST /api/study/playthrough/move ${JSON.stringify({ fen: '6k1/5ppp/8/8/8/8/3R1PPP/6K1 b - - 0 1', move: 'g8f8', depth: 'quick', theory: false })}`,
+    ])
+    view.unmount()
+    renderWithRouter(<ImportView importId={7} number={2} onSessionFailure={onSessionFailure} />)
+    expect(await screen.findByRole('checkbox', { name: 'Check my moves' })).toBeChecked()
+  })
+
+  it('says why a move could not be checked and tries again', async () => {
+    judge = () => json(503, { error: 'engine_busy' })
+    renderWithRouter(<ImportView importId={7} number={2} onSessionFailure={onSessionFailure} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Check my moves' }))
+    play('d1', 'd8')
+    expect(await screen.findByText(/Stockfish is busy with a game analysis/)).toBeInTheDocument()
+    judge = () => judged('Rd8#', { playedBest: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Best move.')).toBeInTheDocument()
+  })
+
+  it('reports a lost session while checking a move', async () => {
+    judge = () => json(401, { error: 'not_connected' })
+    renderWithRouter(<ImportView importId={7} number={2} onSessionFailure={onSessionFailure} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Check my moves' }))
+    play('d1', 'd8')
+    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+  })
+
+  it('does not ask Stockfish about a position with a solution', async () => {
+    renderWithRouter(<ImportView importId={7} number={1} onSessionFailure={onSessionFailure} />)
+    expect(await screen.findByRole('heading', { name: 'Exercise 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Check my moves' })).not.toBeInTheDocument()
+  })
+
+  it('offers no solution for a position without one, and ends with what is still to do', async () => {
     renderWithRouter(<ImportView importId={7} number={2} onSessionFailure={onSessionFailure} />)
     expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show solution' })).not.toBeInTheDocument()

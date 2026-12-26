@@ -156,7 +156,7 @@ class OpeningStudyServiceTest {
                 assertThat(study.sideLinesLeftOut()).isEqualTo(7);
             });
 
-            // As V56 leaves a study saved before it.
+            // As V57 leaves a study saved before it.
             application.getBean(JdbcTemplate.class).update("UPDATE training_study SET side_line_count = NULL");
             assertThat(service.studies("owner")).singleElement().satisfies(study -> assertThat(study.sideLines()).isNull());
             sources.pgn = "1. e4 ( 1. d4 ) *";

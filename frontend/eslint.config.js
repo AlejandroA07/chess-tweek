@@ -20,7 +20,7 @@ const publicFiles = {
   practice: ['guidedGameApi', 'thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [
     'TacticPatterns', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer',
-    'VariationPuzzles', 'dashboardText', 'tacticPatternsApi', 'openingsPuzzlesApi', 'ownPuzzleApi',
+    'VariationPuzzles', 'dashboardText', 'tacticPatternsApi', 'tacticGroups', 'openingsPuzzlesApi', 'ownPuzzleApi',
     'puzzleCorpus', 'puzzles', 'Woodpecker', 'WoodpeckerPlayer', 'woodpeckerApi', 'woodpeckerText',
   ],
   admin: ['engine'],

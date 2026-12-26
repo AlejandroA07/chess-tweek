@@ -58,6 +58,89 @@
   gap: var(--space-4);
 }
 
+/* How alike: one row of choices, the chosen one filled. */
+.alike {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.alike p {
+  margin: 0 var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.alike button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.alike button span {
+  color: var(--color-text-muted);
+}
+
+.alike button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.alike button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-surface-warm);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.alike button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.groups {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.groups p {
+  margin: 0;
+}
+
+.groups ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.groups li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.groups li a {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.groups li a strong {
+  color: var(--color-primary);
+}
+
+.groups li a:hover strong {
+  text-decoration: underline;
+}
+
 @media (max-width: 800px) {
   .packages {
     grid-template-columns: 1fr;

@@ -74,7 +74,28 @@ public final class PatternFamilyController {
                 families.family(account, motif, family)
                         .<ResponseEntity<?>>map(found -> TrainingRequests.ok(new FamilyResponse(
                                 found.motif(), found.key(),
-                                found.packages().stream().map(PatternFamilyController::entry).toList())))
+                                found.packages().stream().map(PatternFamilyController::entry).toList(),
+                                found.targetGroups(), found.exactGroups())))
+                        .orElseGet(() -> TrainingRequests.error(
+                                HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND)));
+    }
+
+    /** The groups inside a family, by target and by exact moves (decision 14). */
+    @GetMapping("/{motif}/{family}/groups")
+    public ResponseEntity<?> groups(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession,
+            @PathVariable("motif") String motif,
+            @PathVariable("family") String family) {
+        if (!valid(MOTIF, motif) || !valid(FAMILY_KEY, family)) {
+            return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
+        }
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account ->
+                families.groups(motif, family)
+                        .<ResponseEntity<?>>map(found -> TrainingRequests.ok(new FamilyGroupsResponse(
+                                found.motif(), found.key(),
+                                found.targets().stream().map(PatternFamilyController::summary).toList(),
+                                found.exact().stream().map(PatternFamilyController::summary).toList())))
                         .orElseGet(() -> TrainingRequests.error(
                                 HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND)));
     }
@@ -144,7 +165,12 @@ public final class PatternFamilyController {
 
     public record FamilySummaryResponse(String key, int puzzles, List<PackageResponse> packages) {}
 
-    public record FamilyResponse(String motif, String key, List<PackageResponse> packages) {}
+    /** The two counts are the groups inside a family, and 0 for a group. */
+    public record FamilyResponse(
+            String motif, String key, List<PackageResponse> packages, int targetGroups, int exactGroups) {}
+
+    public record FamilyGroupsResponse(
+            String motif, String key, List<FamilySummaryResponse> targets, List<FamilySummaryResponse> exact) {}
 
     /** {@code high} is exclusive; {@code progress} is null until the package is started. */
     public record PackageResponse(

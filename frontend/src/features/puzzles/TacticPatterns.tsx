@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -6,6 +6,7 @@ import { DashboardCards } from '../../shared/ui/DashboardCards'
 import styles from './TacticPatterns.module.css'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import puzzleStyles from './PuzzleTraining.module.css'
+import { isOneOf } from '../../shared/api/jsonChecks'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
@@ -13,15 +14,20 @@ import {
   motifOf,
   TACTIC_MOTIFS,
   loadTacticPatterns,
-  loadTacticFamily,
+  loadTacticGroups,
+  loadTacticSet,
   nextTacticPuzzle,
   restartTacticPackage,
   type TacticBandKey,
-  type TacticFamily,
   type TacticFamilyKey,
+  type TacticGroup,
+  type TacticGroups,
   type TacticMotifFamilies,
   type TacticPackage,
+  type TacticSet,
+  type TacticSetPackages,
 } from './tacticPatternsApi'
+import { tacticGroupText } from './tacticGroups'
 import { FeatureRating } from './FeatureRating'
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
@@ -57,14 +63,40 @@ const FAMILIES: Record<TacticFamilyKey, { name: string; about: string }> = {
   'bishop-check': { name: 'Bishop checks uncovered by another piece', about: 'Every move that uncovers a check from the bishop behind it.' },
 }
 
-/** The page of one family, or of one of its packages. */
-export function tacticFamilyHref(family: TacticFamilyKey, band: TacticBandKey | null = null) {
-  return band === null ? `${TACTIC_PATTERNS}/${family}` : `${TACTIC_PATTERNS}/${family}/${band}`
+/** The page of one family or group, or of one of its packages. */
+function tacticSetHref({ family, group }: TacticSet, band?: TacticBandKey) {
+  return [TACTIC_PATTERNS, family, group, band].filter((part) => part !== undefined).join('/')
+}
+
+/** A family's or group's name, its puzzles in a sentence, and the start of the text on its page. */
+function describeSet({ family, group }: TacticSet) {
+  const text = group === undefined ? null : tacticGroupText(family, group)
+  if (text === null) {
+    const { name, about } = FAMILIES[family]
+    return { name, puzzles: name.toLowerCase(), about }
+  }
+  return {
+    name: text.name,
+    puzzles: `puzzles of “${text.name}”`,
+    about: text.moves ?? 'Every puzzle with this pattern, whatever comes before it.',
+  }
+}
+
+/** The page one step up: Tactic patterns for a family, the family for a group. */
+function backFrom({ family, group }: TacticSet) {
+  return group === undefined
+    ? { href: TACTIC_PATTERNS, label: 'Back to Tactic patterns' }
+    : { href: tacticSetHref({ family }), label: `Back to ${FAMILIES[family].name}` }
 }
 
 /** The band as the owner reads it, such as "1500–1699". */
 function bandText(entry: { low: number; high: number }) {
   return `${entry.low}–${entry.high - 1}`
+}
+
+/** Every package's band and size on one line. */
+function packagesText(packages: TacticPackage[]) {
+  return packages.map((entry) => `${bandText(entry)} ${formatCount(entry.puzzles)}`).join(' · ')
 }
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed' }
@@ -90,10 +122,10 @@ function useLoad<T>(
   return { state, reload }
 }
 
-function useFamily(family: TacticFamilyKey, onSessionFailure: (failure: SessionFailure) => void) {
-  return useLoad<TacticFamily>(
-    [...TACTIC_PATTERNS_QUERY, family],
-    (signal) => loadTacticFamily(family, signal),
+function useSet({ family, group }: TacticSet, onSessionFailure: (failure: SessionFailure) => void) {
+  return useLoad<TacticSetPackages>(
+    [...TACTIC_PATTERNS_QUERY, 'packages', family, group ?? null],
+    (signal) => loadTacticSet({ family, group }, signal),
     onSessionFailure,
   )
 }
@@ -133,46 +165,149 @@ export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (fa
       <h2 id={`tactic-${motif}`}>{TACTIC_MOTIFS[motif].title}</h2>
       <DashboardCards label={TACTIC_MOTIFS[motif].title} cards={families.map((family) => ({
         title: FAMILIES[family.key].name,
-        detail: family.packages.map((entry) => `${bandText(entry)} ${formatCount(entry.puzzles)}`).join(' · '),
-        href: tacticFamilyHref(family.key),
+        detail: packagesText(family.packages),
+        href: tacticSetHref({ family: family.key }),
         status: { kind: 'ready', text: `${formatCount(family.puzzles)} puzzles` },
       }))} />
     </section>)}
   </div>
 }
 
-/** One family: a package card per shown band. */
-export function TacticFamilyPage({ family, onSessionFailure }: {
-  family: TacticFamilyKey
+/** How finely a family is split (decision 14): not at all, by target, or by exact moves. */
+const ALIKE = ['family', 'target', 'exact'] as const
+type Alike = (typeof ALIKE)[number]
+const ALIKE_STORAGE = 'chess-tweek.tactic-patterns.alike'
+
+function readAlike(): Alike {
+  try {
+    const saved = localStorage.getItem(ALIKE_STORAGE)
+    return isOneOf(saved, ALIKE) ? saved : 'family'
+  } catch {
+    return 'family'
+  }
+}
+
+function saveAlike(alike: Alike) {
+  try {
+    localStorage.setItem(ALIKE_STORAGE, alike)
+  } catch {
+    // The choice then lasts for this page only.
+  }
+}
+
+function groupsText(count: number) {
+  return `${formatCount(count)} ${count === 1 ? 'group' : 'groups'}`
+}
+
+/** One family or group: a package card per shown band, or a family's groups when the owner chose them. */
+export function TacticFamilyPage({ family, group, onSessionFailure }: TacticSet & {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const { state, reload } = useFamily(family, onSessionFailure)
-  const back = { href: TACTIC_PATTERNS, label: 'Back to Tactic patterns' }
+  const set = { family, group }
+  const { state, reload } = useSet(set, onSessionFailure)
+  const [chosen, setChosen] = useState(readAlike)
+  const back = backFrom(set)
+  const { name, about } = describeSet(set)
   if (state.kind === 'loading') return <Loading text="Loading the family…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The family" onRetry={reload} back={back} />
+  const counts = { family: 1, target: state.data.targetGroups, exact: state.data.exactGroups }
+  // A level without a group here shows the whole family; the choice stays for the other families.
+  const alike = counts[chosen] > 0 ? chosen : 'family'
+  const choose = (next: Alike) => {
+    setChosen(next)
+    saveAlike(next)
+  }
   return <div className={styles.page}>
     <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     <section className={styles.family} aria-labelledby="tactic-family-title">
-      <h2 id="tactic-family-title">{FAMILIES[family].name}</h2>
+      <h2 id="tactic-family-title">{name}</h2>
       <p className={puzzleStyles.muted}>
-        {FAMILIES[family].about} Each package starts with the fewest pieces on the board.
+        {about} Each package starts with the fewest pieces on the board.
       </p>
     </section>
-    <div className={styles.packages}>
-      {state.data.packages.map((entry) => <PackageCard key={entry.key} family={family} entry={entry}
-        onRestarted={reload} onSessionFailure={onSessionFailure} />)}
-    </div>
+    {counts.target > 0 && <div className={styles.alike} role="group" aria-labelledby="tactic-alike">
+      <p id="tactic-alike">How alike</p>
+      <button type="button" aria-pressed={alike === 'family'} onClick={() => choose('family')}>All together</button>
+      <button type="button" aria-pressed={alike === 'target'} onClick={() => choose('target')}>
+        By target <span>{groupsText(counts.target)}</span>
+      </button>
+      <button type="button" aria-pressed={alike === 'exact'} disabled={counts.exact === 0}
+        onClick={() => choose('exact')}>
+        By exact moves <span>{groupsText(counts.exact)}</span>
+      </button>
+    </div>}
+    {alike === 'family'
+      ? <div className={styles.packages}>
+        {state.data.packages.map((entry) => <PackageCard key={entry.key} set={set} entry={entry}
+          onRestarted={reload} onSessionFailure={onSessionFailure} />)}
+      </div>
+      : <Groups key={alike} family={family} alike={alike} onSessionFailure={onSessionFailure} />}
   </div>
 }
 
-function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
+/** How many groups the list shows at first, and adds each time. */
+const GROUPS_SHOWN = 30
+
+/** A family's groups at one level, largest first, each a link to its packages. */
+function Groups({ family, alike, onSessionFailure }: {
   family: TacticFamilyKey
+  alike: 'target' | 'exact'
+  onSessionFailure: (failure: SessionFailure) => void
+}) {
+  const { state, reload } = useLoad<TacticGroups>(
+    [...TACTIC_PATTERNS_QUERY, 'groups', family], (signal) => loadTacticGroups(family, signal), onSessionFailure)
+  const [shown, setShown] = useState(GROUPS_SHOWN)
+  const firstNewRef = useRef<HTMLAnchorElement>(null)
+
+  // Show more can go away with the last groups, so focus moves to the first group it added.
+  useEffect(() => {
+    if (shown > GROUPS_SHOWN) firstNewRef.current?.focus()
+  }, [shown])
+
+  if (state.kind === 'loading') return <p role="status">Loading the groups…</p>
+  if (state.kind === 'failed') {
+    return <LoadFailure what="The groups" onRetry={reload} back={backFrom({ family })} />
+  }
+  const groups = alike === 'target' ? state.data.targets : state.data.exact
+  return <div className={styles.groups}>
+    <p className={puzzleStyles.muted}>Largest first. A package needs at least 10 puzzles to be shown.</p>
+    <ul aria-label={alike === 'target' ? 'Groups by target' : 'Groups by exact moves'}>
+      {groups.slice(0, shown).map((entry, index) => <GroupRow key={entry.key} family={family} entry={entry}
+        linkRef={index === shown - GROUPS_SHOWN ? firstNewRef : undefined} />)}
+    </ul>
+    {groups.length > shown && <div className={puzzleStyles.actions}>
+      <button className={puzzleStyles.secondaryButton} type="button" onClick={() => setShown(shown + GROUPS_SHOWN)}>
+        Show more ({formatCount(groups.length - shown)} left)
+      </button>
+    </div>}
+  </div>
+}
+
+function GroupRow({ family, entry, linkRef }: {
+  family: TacticFamilyKey
+  entry: TacticGroup
+  linkRef: Ref<HTMLAnchorElement> | undefined
+}) {
+  const text = tacticGroupText(family, entry.key)
+  // A key this page cannot read has no page either.
+  if (text === null) return null
+  return <li>
+    <Link ref={linkRef} to={routePath(tacticSetHref({ family, group: entry.key }))}>
+      <strong>{text.name}</strong>
+      {text.moves !== null && <>{' '}<span>{text.moves}</span></>}
+    </Link>
+    <p className={puzzleStyles.muted}>{formatCount(entry.puzzles)} puzzles: {packagesText(entry.packages)}</p>
+  </li>
+}
+
+function PackageCard({ set, entry, onRestarted, onSessionFailure }: {
+  set: TacticSet
   entry: TacticPackage
   onRestarted: () => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const band = bandText(entry)
-  const name = `${band} ${FAMILIES[family].name.toLowerCase()}`
+  const name = `${band} ${describeSet(set).puzzles}`
   const id = `tactic-package-${entry.key}`
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -203,7 +338,7 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
     setBusy(true)
     setError(null)
     try {
-      await restartTacticPackage(family, entry.key)
+      await restartTacticPackage(set, entry.key)
       restarted.current = true
       setConfirming(false)
       // The confirmation is gone; focus waits on the package's heading until Start comes back.
@@ -242,7 +377,7 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
       </div>
     ) : (
       <div className={puzzleStyles.actions}>
-        <Link ref={playRef} className={puzzleStyles.primaryLink} to={routePath(tacticFamilyHref(family, entry.key))}
+        <Link ref={playRef} className={puzzleStyles.primaryLink} to={routePath(tacticSetHref(set, entry.key))}
           aria-label={`${started ? 'Continue' : 'Start'} the ${name}`}>
           {started ? 'Continue' : 'Start'}
         </Link>
@@ -255,21 +390,21 @@ function PackageCard({ family, entry, onRestarted, onSessionFailure }: {
 }
 
 /** Plays one package with the shared Puzzle player, its place beside the board. */
-export function TacticFamilyPlayer({ family, band, onSessionFailure }: {
-  family: TacticFamilyKey
+export function TacticFamilyPlayer({ family, group, band, onSessionFailure }: TacticSet & {
   band: TacticBandKey
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const { state, reload } = useFamily(family, onSessionFailure)
-  const name = FAMILIES[family].name
-  const back = { href: tacticFamilyHref(family), label: `Back to ${name}` }
+  const set = { family, group }
+  const { state, reload } = useSet(set, onSessionFailure)
+  const { name } = describeSet(set)
+  const back = { href: tacticSetHref(set), label: `Back to ${name}` }
   if (state.kind === 'loading') return <Loading text="Loading the puzzles…" back={back} />
   if (state.kind === 'failed') return <LoadFailure what="The puzzles" onRetry={reload} back={back} />
   const entry = state.data.packages.find((candidate) => candidate.key === band)
   const range = bandText(tacticBandRange(band))
   const ended = `No puzzle is left after your place in this package. Restart it from ${name} to play it again.`
   const player: PlayerSource<PuzzleCompletion> = {
-    key: `tactic-patterns/${family}/${band}`,
+    key: tacticSetHref(set, band),
     back,
     eyebrow: `Tactic patterns · ${range}`,
     title: name,
@@ -279,7 +414,7 @@ export function TacticFamilyPlayer({ family, band, onSessionFailure }: {
     start: {
       kind: 'single',
       next: async (): Promise<PlayerAttempt> => {
-        const step = await nextTacticPuzzle(family, band)
+        const step = await nextTacticPuzzle(set, band)
         const attempt = step.attempt
         return {
           attemptId: attempt.attemptId,

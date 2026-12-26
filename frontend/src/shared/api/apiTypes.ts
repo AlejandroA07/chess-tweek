@@ -313,10 +313,19 @@ export interface FamiliesResponse {
     motif: string;
 }
 
+export interface FamilyGroupsResponse {
+    exact: FamilySummaryResponse[];
+    key: string;
+    motif: string;
+    targets: FamilySummaryResponse[];
+}
+
 export interface FamilyResponse {
+    exactGroups: number;
     key: string;
     motif: string;
     packages: PatternFamilyPackageResponse[];
+    targetGroups: number;
 }
 
 export interface FamilySummaryResponse {

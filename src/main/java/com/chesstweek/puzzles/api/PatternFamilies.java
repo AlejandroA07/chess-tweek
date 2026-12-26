@@ -14,7 +14,14 @@ import java.util.regex.Pattern;
  * decision 11, 2026-12-25). A Skewer family is the skewering piece and whether it goes through the
  * king or another piece ({@code rook-king}, {@code bishop-piece}; decision 12, 2026-12-26). A Discovered attack family is
  * the piece behind the one that moves, and whether it attacks or gives check ({@code queen-attack},
- * {@code rook-check}; decision 13, 2026-12-26). A package is a family within one
+ * {@code rook-check}; decision 13, 2026-12-26).
+ *
+ * <p>Inside a family the owner chooses how alike the Puzzles are (decision 14, 2026-12-26): the whole family,
+ * a group by target, or a group by exact moves. A group's key is the end of the fingerprint ({@code n-kq}) or
+ * the whole of it, always with the {@code _} that ends the moves before the pattern ({@code qxc.kx_n-kq},
+ * {@code _n-kq}). A group is played like a family: every method that takes a family key takes a group's key.
+ *
+ * <p>A package is a family or group within one
  * {@link Band}, shown only with at least {@link #MIN_PACKAGE_SIZE} Puzzles, and played from the
  * fewest pieces on the board, then the shorter solution, then the lower rating, skipping Mastered
  * Puzzles. Each package remembers where the account stopped. Attempts are ordinary Puzzle attempts.
@@ -36,8 +43,11 @@ public interface PatternFamilies {
     /** The motif's families with their shown packages, the largest first; empty for a motif without families. */
     Optional<FamilyList> families(String motif);
 
-    /** One family's shown packages with the account's place, or empty for an unknown family. */
+    /** One family's or group's shown packages with the account's place, or empty for an unknown one. */
     Optional<Family> family(String accountId, String motif, String familyKey);
+
+    /** The groups inside one family with their shown packages, the largest first, or empty for an unknown family. */
+    Optional<Groups> groups(String motif, String familyKey);
 
     /** Starts an attempt on the package's next Puzzle after where the account stopped. */
     Next next(String accountId, String motif, String familyKey, Band band);
@@ -80,7 +90,11 @@ public interface PatternFamilies {
 
     record BandSize(Band band, int puzzles) {}
 
-    record Family(String motif, String key, List<PackageEntry> packages) {}
+    /** {@code targetGroups} and {@code exactGroups} count the groups inside a family; both are 0 for a group. */
+    record Family(String motif, String key, List<PackageEntry> packages, int targetGroups, int exactGroups) {}
+
+    /** A family's groups by target and by exact moves. */
+    record Groups(String motif, String key, List<FamilySummary> targets, List<FamilySummary> exact) {}
 
     /** {@code progress} is null until the account starts the package. */
     record PackageEntry(Band band, int puzzles, Progress progress) {}

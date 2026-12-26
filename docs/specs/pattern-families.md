@@ -16,7 +16,8 @@ The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A
   - "queen takes with check, king takes, then knight forks king and queen";
   - "queen checks, rook interposes, queen takes with check, king takes, then knight forks king and queen".
 - **Package:** one family within one rating band.
-- **Fork family as built (decision 7):** the forking piece only: Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, and King forks. The fingerprint above is still computed and stored for every Puzzle, so finer families can be offered later without fingerprinting again.
+- **Fork family as built (decision 7):** the forking piece only: Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, and King forks. The fingerprint above is still computed and stored for every Puzzle.
+- **Group (decision 14):** the puzzles of one family that are more alike: by target, or by exact moves. A group has packages and places like a family.
 
 ## Owner decisions
 
@@ -34,6 +35,11 @@ The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A
 11. **A Pin family is the pinning piece and what the pin does (2026-12-25):** six families: Rook, Queen, and Bishop pins, each split into those that **win** the pinned piece and those that **hold** it, so it cannot take. The owner took this over the pinning piece alone (three families, as for forks) and the pinned piece (five), because winning a pinned piece and using a piece that cannot move are different ideas to spot. In some hold puzzles the pin is only a detail of the attack; the owner knew this when choosing. The keys are `rook-wins`, `rook-holds`, and so on.
 12. **A Skewer family is the skewering piece and what it goes through (2026-12-26):** six families: Rook, Queen, and Bishop skewers, each split into those through the **king** and those through **another piece**. The owner took this over the skewering piece alone (three families), because a skewer through the king is a check and forces the reply, while one through another piece is harder to spot and would be lost among the others. The keys are `rook-king`, `rook-piece`, and so on.
 13. **A Discovered attack family is the piece behind and what it does (2026-12-26):** six families: Queen, Rook, and Bishop, each split into lines that open an **attack** and those that uncover a **check** (double checks included). The owner took this over the piece that moves away (six families), because the skill is to see what stands behind one's own piece, and because a check forces the reply while an attack leaves a free move. The keys are `queen-attack`, `queen-check`, and so on.
+
+14. **Choose how alike, inside each family (2026-12-26):** a family's page lets the owner split it, instead of one switch for the whole Tactic patterns page, so the lists stay short. The levels are:
+    - **All together:** the family as decided above.
+    - **By target:** the fingerprint without the moves before the pattern, such as "Knight forks king and queen". For a pin it adds the pinned piece; for a skewer, the piece in front and the piece won; for a discovered attack, the piece that moves away, the piece attacked, and whether a check is double.
+    - **By exact moves:** the full fingerprint, so also the same moves before the pattern.
 
 ## Shared rules
 
@@ -97,11 +103,25 @@ Measured on the public Lichess file of 2026-12-25 with Standard quality and ever
 
 By the piece that moves away: knight 71,031 (12,259), bishop 56,619 (8,350), pawn 34,147 (5,769), rook 23,575 (4,162), queen 8,902 (1,776), king 2,033 (274). Decision 13 follows from these numbers.
 
+## Choose how alike: findings (2026-12-26)
+
+Measured on the public Lichess file of 2026-12-26 with Standard quality and ratings 1500–1899. Only packages of at least 10 puzzles count. Exact moves leaves out more puzzles, because more of its groups are too small.
+
+| Motif | Puzzles in families | Groups by target, per family | Groups by exact moves, per family | Puzzles in exact groups |
+|---|---|---|---|---|
+| Fork | 106,373 | 4–39 | 5–274 | 85,469 |
+| Pin | 72,945 | 3–5 | 25–145 | 53,293 |
+| Skewer | 19,898 | 5–8 | 2–71 | 14,007 |
+| Discovered attack | 54,779 | 4–26 | 25–114 | 43,755 |
+
+The groups add about two rows to the package tables for each puzzle in a family. Fingerprints are not computed again.
+
 ## Parts
 
 1. **Fork families, backend.** The fork fingerprint with the wider rules, the derived family and package tables (a migration), the rebuild after import, the account's place per package, and the API. The handoff reports the share of Fork puzzles still without a family.
 2. **Fork families, page.** Under Training (decision 8): the six families by forking piece (decision 7), each with its four rating bands and sizes, a package's player with resume and restart, and a card on the Training Dashboard. The backend groups the packages by forking piece in the same part.
 3. **Pin, Skewer, and Discovered attack.** One part each: the motif's fingerprint rules and a check of its family sizes, reported to the owner before the motif is shown.
+4. **Choose how alike.** The groups inside each family (decision 14).
 
 ## The Tactic patterns pages
 
@@ -110,6 +130,8 @@ Owner decisions 7, 8, and 10 (2026-12-14 and 2026-12-25). They follow the shared
 - **Training.** Tactic patterns is in the Training sub-menu and on the Training Dashboard after Openings Puzzles: Practice positions, Play a game, Guided Reasoning, Openings Puzzles, Tactic patterns. The dashboard shows the five cards two by two, the last one centred. The card's status line is "24 families of forks, pins, skewers and discovered attacks" (or "No tactic patterns yet"). The pages need the Lichess connection, because the place is kept per account, and are titled "Tactic patterns" in the page title, with no eyebrow or introduction at the top.
 - **The Tactic patterns page** (centred like a dashboard) opens with "Back to Training dashboard", then a section per motif, "Forks", "Pins", "Skewers" and "Discovered attacks", each with the shared dashboard cards, one per family, largest first. A motif without families has no section. A card has the family's name ("Knight forks"), its packages as the description ("1500–1699 25,659 · 1700–1899 15,675 · 1900–2099 12,363 · 2100–2299 5,496"), its size as the status line ("59,193 puzzles"), and "Open". With no families it says that they appear after the Lichess Puzzle database is imported from Settings.
 - **A family's page** opens with "Back to Tactic patterns", then the family's name as the heading and one muted line: "Every fork by a knight, whatever it hits and whatever comes before it. Each package starts with the fewest pieces on the board." Pin families are named "Rook pins that win the piece" and "Rook pins that hold the piece", and say "Every pin by a rook that wins the pinned piece, which cannot get away." or "Every pin by a rook that holds the pinned piece, so it cannot take." first. Skewer families are named "Rook skewers through the king" and "Rook skewers through another piece", and say "Every skewer by a rook that checks the king and wins the piece behind it." or "Every skewer by a rook that attacks a valuable piece and wins the one behind it." first. Discovered attack families are named "Queen attacks opened by another piece" and "Queen checks uncovered by another piece", and say "Every move that opens a queen’s line, so the queen behind it can take something next." or "Every move that uncovers a check from the queen behind it." first. Below it, one package card per shown band in rating order, side by side (two across, stacked on narrow windows), in the shared module-card style: the eyebrow "Fewest pieces first", the band ("1500–1699") with its size, the place in words ("At puzzle 34 of 25,659. Last rating 1612." or "Not started."), then Start (not started) or Continue as the primary link and, once started, Restart as a text button with an inline confirmation ("Keep my place" with initial focus / "Restart package") that says only the place is forgotten and the Training Lists are unchanged. A band with fewer than 10 puzzles has no card.
+- **How alike** is a row of three buttons under the family's line: "All together", "By target 33 groups" and "By exact moves 274 groups". Each count is the groups with a package to show; a level with none is disabled, and a family without groups has no row. The last choice is remembered on this Mac for every family; a family without a group at that level shows its packages instead. A finer level replaces the package cards with a list of groups, largest first, 30 at a time with "Show more". A row links to the group and has its name ("Knight forks king and queen"), its size and packages, and by exact moves also the moves ("Before the fork: queen takes with check, king takes.").
+- **A group's page** is a family's page without How alike: its name, "Every puzzle with this pattern, whatever comes before it." or its moves, and its package cards. "Back to Knight forks" returns to the list. Its address is the family's with the group's key, `#/training/tactic-patterns/knight/n-kq`. Each group keeps its own places, apart from its family's; Mastered puzzles are skipped in all of them.
 - **A package** is the shared puzzle player with its header (the eyebrow "Tactic patterns · 1500–1699", the family's name as the title, and one line on the order and that every attempt counts in the Training Lists), "Back to Knight forks", the place as the fact beside the board ("Puzzle 35 of 25,659"), and "Next fork", "Next pin", "Next skewer" or "Next discovered attack" as the next action. After a puzzle, as in Openings Puzzles, one muted line says the board stays open to explore, followed by the way back and "Open the source game on Lichess". When nothing is left after the place it says so and offers "Back to Knight forks" (with focus) instead of trying again.
 
 ## Acceptance
@@ -122,6 +144,4 @@ Owner decisions 7, 8, and 10 (2026-12-14 and 2026-12-25). They follow the shared
 
 ## Maybe later
 
-- **Choose how alike (owner idea, 2026-12-14).** Let the owner pick how finely a motif is split: by forking piece (as built), by forking piece and what it forks (61 kinds of fork), or by the full fingerprint (701 families). The stored fingerprints already hold all three, so this is a grouping choice, not new chess logic. Next after Part 2.
-
-- **Strict layout families.** Also fix where every piece of the solution, and every forked piece, stands relative to the fork square (mirrored left to right, and from the solver's side). The families felt very alike when tried on 2026-12-14, but 42% of found forks were alone in their family. Loosening the rule for less important pieces, for example where a sacrificing piece started, could bring many of them into families.
+- **Strict layout families (dropped by the owner, 2026-12-25).** Also fix where every piece of the solution, and every forked piece, stands relative to the fork square (mirrored left to right, and from the solver's side). The families felt very alike when tried on 2026-12-14, but 42% of found forks were alone in their family. Loosening the rule for less important pieces, for example where a sacrificing piece started, could bring many of them into families.

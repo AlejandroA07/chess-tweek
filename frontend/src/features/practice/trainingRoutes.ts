@@ -1,7 +1,8 @@
 // The Training addresses and how a hash reads as a Training screen. Kept apart from the screens,
 // so the shell can read routes without loading the screens' code.
 import { GUIDED_GAME } from './guidedGameRoute'
-import { isTacticBandKey, isTacticFamilyKey, type TacticBandKey, type TacticFamilyKey } from '../puzzles/tacticPatternsApi'
+import { tacticGroupText } from '../puzzles/tacticGroups'
+import { isTacticBandKey, isTacticFamilyKey, type TacticBandKey, type TacticFamilyKey, type TacticGroupKey } from '../puzzles/tacticPatternsApi'
 import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
 import { isWoodpeckerKind, type WoodpeckerKind } from '../puzzles/woodpeckerApi'
 
@@ -25,7 +26,7 @@ export type ThinkingRoute =
   | { kind: 'play' }
   | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
-  | { kind: 'families'; family: TacticFamilyKey | null; band: TacticBandKey | null }
+  | { kind: 'families'; family: TacticFamilyKey | null; group?: TacticGroupKey; band: TacticBandKey | null }
   | { kind: 'woodpecker'; set: WoodpeckerKind | null }
 
 export const THINKING_HOME = '#/training/thinking'
@@ -49,8 +50,8 @@ function literal(text: string) {
 /** A variation's page or one of its packages, below the Openings Puzzles page. */
 const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})(?:/(opening|middlegame))?$`)
 
-/** A family's page or one of its packages, below the Tactic patterns page. */
-const TACTIC_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z-]{1,20})(?:/([0-9]{3,4}-[0-9]{3,4}))?$`)
+/** A family's page, a group inside it, or a package of either, below the Tactic patterns page. */
+const TACTIC_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z-]{1,20})(?:/([a-z.=_-]{3,400}))?(?:/([0-9]{3,4}-[0-9]{3,4}))?$`)
 
 /** The Thinking Practice route for a hash, or null when the hash is not one. A retired address reads as its replacement. */
 export function thinkingRoute(address: string): ThinkingRoute | null {
@@ -68,9 +69,12 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   }
   const family = TACTIC_FAMILY_PAGE.exec(hash)
   if (family !== null) {
-    if (!isTacticFamilyKey(family[1])) return null
-    if (family[2] === undefined) return { kind: 'families', family: family[1], band: null }
-    return isTacticBandKey(family[2]) ? { kind: 'families', family: family[1], band: family[2] } : null
+    // A part that is not in the address is undefined.
+    const [, name, group, band] = family as (string | undefined)[]
+    if (!isTacticFamilyKey(name)) return null
+    if (group !== undefined && tacticGroupText(name, group) === null) return null
+    if (band !== undefined && !isTacticBandKey(band)) return null
+    return { kind: 'families', family: name, ...(group === undefined ? {} : { group }), band: band ?? null }
   }
   const openings = OPENINGS_PUZZLE_PAGE.exec(hash)
   if (openings !== null) {

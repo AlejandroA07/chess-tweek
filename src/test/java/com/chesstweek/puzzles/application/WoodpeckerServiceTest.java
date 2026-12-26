@@ -9,6 +9,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +33,7 @@ import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.puzzles.api.Woodpecker;
 import com.chesstweek.puzzles.api.Woodpecker.Attempt;
 import com.chesstweek.puzzles.api.Woodpecker.CreateOutcome;
 import com.chesstweek.puzzles.api.Woodpecker.CycleEntry;
@@ -342,6 +348,38 @@ class WoodpeckerServiceTest {
                 .allSatisfy(list -> assertThat(list.puzzles()).isZero());
     }
 
+    @Test
+    void solvingGoesOnWhileTheLibraryIsBeingStored() throws Exception {
+        puzzles(150, "fork");
+        long set = create(Kind.MIXED);
+        // The app's own service, whose changes run in transactions.
+        Woodpecker running = application.getBean(Woodpecker.class);
+        AtomicBoolean stop = new AtomicBoolean();
+        AtomicInteger writes = new AtomicInteger();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            Future<?> library = executor.submit(() -> {
+                while (!stop.get()) {
+                    jdbc.update("UPDATE training_puzzle_current SET play_count = play_count + 1 WHERE rating = 2750");
+                    writes.incrementAndGet();
+                }
+            });
+            try {
+                for (int index = 0; index < 150; index++) {
+                    long attempt = running.open(OWNER, set).attempt().attemptId();
+                    assertThat(running.pause(OWNER, attempt, true)).isTrue();
+                    assertThat(running.pause(OWNER, attempt, false)).isTrue();
+                    assertThat(running.move(OWNER, attempt, "d2d8").outcome()).isEqualTo(StepOutcome.CORRECT);
+                    assertThat(running.giveUp(OWNER, attempt).outcome()).isEqualTo(StepOutcome.MISSED);
+                }
+            } finally {
+                stop.set(true);
+            }
+            library.get(30, TimeUnit.SECONDS);
+        }
+        assertThat(writes).hasPositiveValue();
+        assertThat(current(Kind.MIXED).cycles().getFirst().done()).isEqualTo(150);
+    }
+
     private long create(Kind kind) {
         assertThat(woodpecker.create(OWNER, kind)).isEqualTo(CreateOutcome.CREATED);
         return current(kind).id();
@@ -390,7 +428,7 @@ class WoodpeckerServiceTest {
 
     private void puzzles(int count, String themes) {
         for (int index = 0; index < count; index++) {
-            puzzle(TWO_MOVES, TWO_MOVES_LINE, 2750 + index, themes, "");
+            puzzle(TWO_MOVES, TWO_MOVES_LINE, 2750 + index % 50, themes, "");
         }
     }
 

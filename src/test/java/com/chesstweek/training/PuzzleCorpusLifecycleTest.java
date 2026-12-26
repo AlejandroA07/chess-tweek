@@ -862,7 +862,9 @@ class PuzzleCorpusLifecycleTest {
             assertThat(jdbc.queryForList(members, String.class)).isEqualTo(picked);
             assertThat(woodpecker.open("owner-id", set.id()).outcome()).isEqualTo(Woodpecker.OpenOutcome.OPENED);
 
-            // Its own rating brings only its 50 points, not a whole level.
+            // Its own rating brings only its 50 points, not a whole level. While the database is
+            // compacted after the removal, no import can start.
+            awaitCompacted(corpus);
             level.chooseFeatureRating(PuzzleFeature.WOODPECKER, 1700);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpus.status().filter().extra()).containsExactly(new PuzzleLibraryFilter.Range(1450, 1500));
@@ -955,7 +957,8 @@ class PuzzleCorpusLifecycleTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
         while (true) {
             PuzzleCorpus.Compaction compaction = corpus.status().compaction();
-            if (compaction.finishedAt() != null) {
+            // After a removal it starts a moment later.
+            if (compaction != null && compaction.finishedAt() != null) {
                 return compaction;
             }
             assertThat(System.nanoTime()).isLessThan(deadline);

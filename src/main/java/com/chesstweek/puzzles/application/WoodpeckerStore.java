@@ -12,6 +12,12 @@ import com.chesstweek.puzzles.api.Woodpecker.ThemeResult;
 /** The Woodpecker sets, their cycles, results and open Puzzles (migration V62). */
 public interface WoodpeckerStore {
 
+    /**
+     * Takes the database's write lock. Every change calls it before its first read: SQLite refuses to
+     * write in a transaction that read before another one, such as a library import, wrote.
+     */
+    void lock();
+
     /** The library's Puzzles in a range, within its quality limits. */
     List<WoodpeckerPicker.Candidate> candidates(PuzzleLibraryFilter.Range ratings, boolean middlegameOnly);
 

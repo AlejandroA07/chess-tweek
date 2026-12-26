@@ -39,6 +39,12 @@ public class JdbcWoodpeckerStore implements WoodpeckerStore {
     }
 
     @Override
+    public void lock() {
+        // An update takes the lock even when it changes no row; no attempt has the id 0.
+        jdbc.update("UPDATE training_woodpecker_attempt SET next_ply = next_ply WHERE id = 0");
+    }
+
+    @Override
     public List<Candidate> candidates(PuzzleLibraryFilter.Range ratings, boolean middlegameOnly) {
         List<Object> arguments = inRange(ratings);
         if (middlegameOnly) {

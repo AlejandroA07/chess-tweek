@@ -82,6 +82,7 @@ public class WoodpeckerService implements Woodpecker {
     @Override
     @Transactional
     public CreateOutcome create(String accountId, Kind kind) {
+        store.lock();
         Source source = source();
         if (source.library() != Library.READY) {
             return CreateOutcome.LIBRARY_NOT_READY;
@@ -106,6 +107,7 @@ public class WoodpeckerService implements Woodpecker {
     @Override
     @Transactional
     public boolean startCycle(String accountId, long setId) {
+        store.lock();
         SetRow set = openSet(accountId, setId);
         if (set == null || set.finishedAtMs() != null) {
             return false;
@@ -130,6 +132,7 @@ public class WoodpeckerService implements Woodpecker {
     @Override
     @Transactional
     public Opened open(String accountId, long setId) {
+        store.lock();
         SetRow set = openSet(accountId, setId);
         if (set == null) {
             return new Opened(OpenOutcome.NOT_FOUND, null);
@@ -153,6 +156,7 @@ public class WoodpeckerService implements Woodpecker {
     @Override
     @Transactional
     public Step move(String accountId, long attemptId, String moveUci) {
+        store.lock();
         AttemptRow attempt = store.attempt(accountId, attemptId).orElse(null);
         if (attempt == null) {
             return step(StepOutcome.NOT_FOUND);
@@ -184,6 +188,7 @@ public class WoodpeckerService implements Woodpecker {
     @Override
     @Transactional
     public Step giveUp(String accountId, long attemptId) {
+        store.lock();
         AttemptRow attempt = store.attempt(accountId, attemptId).orElse(null);
         return attempt == null
                 ? step(StepOutcome.NOT_FOUND)
@@ -193,6 +198,7 @@ public class WoodpeckerService implements Woodpecker {
     @Override
     @Transactional
     public boolean pause(String accountId, long attemptId, boolean paused) {
+        store.lock();
         AttemptRow attempt = store.attempt(accountId, attemptId).orElse(null);
         if (attempt == null) {
             return false;

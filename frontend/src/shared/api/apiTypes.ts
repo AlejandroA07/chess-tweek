@@ -749,6 +749,7 @@ export interface LevelResponse {
     low: number;
     rating: number;
     source: LevelSource;
+    unused: RangeResponse[];
     waiting: boolean;
 }
 
@@ -1254,6 +1255,11 @@ export interface PuzzleResponse {
     tactics: TacticResponse[];
 }
 
+export interface RangeResponse {
+    high: number;
+    low: number;
+}
+
 export interface RatingContextResponse {
     botRecord: BotRecordResponse;
     ratings: SpeedRatingResponse[];
@@ -1563,6 +1569,11 @@ export interface TopGameResponse {
     white: OpeningExplorerPlayerResponse;
     winner: PlayerColor | null;
     year: number | null;
+}
+
+export interface UnusedResponse {
+    bytes: number;
+    puzzles: number;
 }
 
 export interface VariationDetailResponse {

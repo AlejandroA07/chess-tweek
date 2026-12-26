@@ -266,7 +266,7 @@ class PatternFamilyTest {
             StoredLibraryFilter.save(jdbc, new PuzzleLibraryFilter(1900, 2200, 500, -100, 0)
                     .withExtra(List.of(new PuzzleLibraryFilter.Range(1400, 1700))));
             application.getBean(PuzzleLevelStore.class).saveFeature(PuzzleFeature.TACTIC_PATTERNS, 1650);
-            application.getBean(PuzzleCorpusStore.class).rebuildPackages();
+            application.getBean(PuzzleCorpusStore.class).switchTo(StoredLibraryFilter.current(jdbc));
 
             assertThat(families(application).family(OWNER, "fork", "pawn").orElseThrow().packages())
                     .containsExactly(new PatternFamilies.PackageEntry(new PatternFamilies.Band(1600, 1700), 10, null));
@@ -275,7 +275,7 @@ class PatternFamilyTest {
 
             // A rating the library has no Puzzles for leaves the feature on the library's range.
             application.getBean(PuzzleLevelStore.class).saveFeature(PuzzleFeature.TACTIC_PATTERNS, 1000);
-            application.getBean(PuzzleCorpusStore.class).rebuildPackages();
+            application.getBean(PuzzleCorpusStore.class).switchTo(StoredLibraryFilter.current(jdbc));
             assertThat(FeatureRanges.current(jdbc, PuzzleFeature.TACTIC_PATTERNS))
                     .isEqualTo(new PuzzleLibraryFilter.Range(1900, 2200));
         }

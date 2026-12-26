@@ -12,6 +12,7 @@ import type {
   PreviewResponse,
   StorageResponse,
   StoredResponse,
+  UnusedResponse,
 } from '../../shared/api/apiTypes'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
@@ -133,6 +134,16 @@ export function resetRating(to: ResetTarget): Promise<CorpusStatus> {
 
 function jsonPost(body: object): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+/** Counts the stored puzzles that no feature uses now. */
+export function countUnused(signal?: AbortSignal): Promise<UnusedResponse> {
+  return send<UnusedResponse>('/api/admin/puzzle-corpus/unused', { method: 'GET', signal })
+}
+
+/** Removes them, and then makes the database smaller. */
+export function removeUnused(): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/unused/removals', { method: 'POST' })
 }
 
 export function cancelCorpusImport(): Promise<CorpusStatus> {

@@ -7,12 +7,12 @@ type Level = CorpusStatus['level']
 
 const DEFAULT: Level = {
   automatic: true, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null,
-  features: [],
+  features: [], unused: [],
 }
 const LICHESS: Level = {
   automatic: true, waiting: false, rating: 1690, source: 'lichess', low: 1400, high: 1700,
   lichess: { best: 1690, current: 1460, checkedAt: '2026-12-26T10:00:00Z' },
-  features: [],
+  features: [], unused: [],
 }
 
 function stub(...levels: Array<Level | 'fails'>) {

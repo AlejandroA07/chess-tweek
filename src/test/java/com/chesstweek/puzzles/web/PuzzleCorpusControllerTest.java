@@ -346,6 +346,33 @@ class PuzzleCorpusControllerTest {
     }
 
     @Test
+    void countsAndRemovesThePuzzlesNoFeatureUsesForTheOwnerOnly() throws Exception {
+        String unused = "/api/admin/puzzle-corpus/unused";
+        MockMvc owner = mockMvc(sealed -> LichessSessionAuthorization.local("owner-id"));
+        owner.perform(get(unused).cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.puzzles").value(390_000))
+                .andExpect(jsonPath("$.bytes").value(171_600_000));
+        owner.perform(post(unused + "/removals").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level.unused[0].low").value(1000))
+                .andExpect(jsonPath("$.level.unused[0].high").value(1250));
+        corpus.startResult = PuzzleCorpus.StartResult.COMPACTING;
+        owner.perform(post(unused + "/removals").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isConflict());
+        assertThat(level.removals).isEqualTo(2);
+
+        owner.perform(post(unused + "/removals").cookie(SESSION).header("Origin", "https://evil.example"))
+                .andExpect(status().isForbidden());
+        MockMvc stranger = mockMvc(sealed -> LichessSessionAuthorization.disconnected(true));
+        stranger.perform(post(unused + "/removals").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isUnauthorized());
+        stranger.perform(get(unused).cookie(SESSION)).andExpect(status().isUnauthorized());
+        assertThat(level.removals).isEqualTo(2);
+        assertThat(level.unusedCounts).isEqualTo(1);
+    }
+
+    @Test
     void aMissingRatingAndAnotherLichessAccountsRatingAreNotUsed() throws Exception {
         mockMvc(rated("owner-id", null)).perform(post(LEVEL + "/checks").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isOk())
@@ -421,6 +448,8 @@ class PuzzleCorpusControllerTest {
         private Integer featureRating;
         private Source reset;
         private int prepared;
+        private int unusedCounts;
+        private int removals;
         private boolean automatic = true;
 
         @Override
@@ -480,6 +509,23 @@ class PuzzleCorpusControllerTest {
         }
 
         @Override
+        public List<PuzzleLibraryFilter.Range> unused() {
+            return List.of(new PuzzleLibraryFilter.Range(1000, 1250));
+        }
+
+        @Override
+        public UnusedPuzzles countUnused() {
+            unusedCounts++;
+            return new UnusedPuzzles(390_000, 171_600_000);
+        }
+
+        @Override
+        public PuzzleCorpus.StartResult removeUnused() {
+            removals++;
+            return corpus.startResult;
+        }
+
+        @Override
         public PuzzleLibraryFilter withFeatures(PuzzleLibraryFilter filter) {
             return filter;
         }
@@ -511,8 +557,13 @@ class PuzzleCorpusControllerTest {
         }
 
         @Override
-        public void rebuildPackages() {
-            throw new AssertionError("Only the level rebuilds the packages");
+        public void switchTo(PuzzleLibraryFilter filter) {
+            throw new AssertionError("Only the level switches the ratings");
+        }
+
+        @Override
+        public StartResult startRemoval(PuzzleLibraryFilter filter) {
+            throw new AssertionError("Only the level removes Puzzles");
         }
 
         @Override

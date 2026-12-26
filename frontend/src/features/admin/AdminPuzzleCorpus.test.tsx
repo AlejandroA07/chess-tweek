@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '../../test/render'
+import { fireEvent, render, screen, waitFor, within } from '../../test/render'
 import { AdminPuzzleCorpus } from './AdminPuzzleCorpus'
 import { type CorpusImport, type CorpusStatus, type LibraryFilter, type LibraryPreview } from '../puzzles/puzzleCorpus'
 
@@ -48,7 +48,7 @@ function status(overrides: Partial<CorpusStatus> = {}): CorpusStatus {
     compaction: null,
     filter: whole,
     fileKept: false,
-    level: { automatic: false, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null, features: [] },
+    level: { automatic: false, waiting: false, rating: 1500, source: 'default', low: 1250, high: 1550, lichess: null, features: [], unused: [] },
     ...overrides,
   }
 }
@@ -88,6 +88,23 @@ const availableCheck = {
 
 describe('AdminPuzzleCorpus', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('offers to remove the puzzles of an earlier rating, with their number and size', async () => {
+    const level = { ...status().level, unused: [{ low: 1250, high: 1450 }] }
+    const fetchMock = stubFetch(
+      ok(status({ stored: storedSnapshot, fileKept: true, level })),
+      ok({ puzzles: 390_000, bytes: 171_600_000 }),
+      ok(status({ stored: storedSnapshot, fileKept: true })),
+    )
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/390,000 puzzles, about 171\.6 MB/)).toHaveTextContent('Rated 1250–1449, from an earlier rating')
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/admin/puzzle-corpus/unused', expect.objectContaining({ method: 'GET' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove them' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove them' })).not.toBeInTheDocument())
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/admin/puzzle-corpus/unused/removals', expect.objectContaining({ method: 'POST' }))
+  })
 
   it('requires a manual check before the explicit download and shows progress with cancel', async () => {
     const fetchMock = stubFetch(
@@ -273,7 +290,7 @@ describe('AdminPuzzleCorpus', () => {
   const at1690: CorpusStatus['level'] = {
     automatic: true, waiting: false, rating: 1690, source: 'lichess', low: 1400, high: 1700,
     lichess: { best: 1690, current: 1690, checkedAt: '2026-12-26T10:00:00Z' },
-    features: [],
+    features: [], unused: [],
   }
   const at1650 = { lowRating: 1400, highRating: 1700, maxDeviation: 90, minPopularity: 80, minPlays: 200 }
 

@@ -635,13 +635,40 @@ class PuzzleCorpusLifecycleTest {
             assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             level.ratingRead(1700);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
-            assertThat(corpusIds(jdbc)).containsExactly("L1500", "L1649", "L1699", "L1700");
+            assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699", "L1700");
             assertThat(level.state().waiting()).isFalse();
             assertThat(lichess.gets).hasValue(1);
 
             level.chooseRating(1520);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc))
+                    .containsExactly("L1399", "L1400", "L1500", "L1649", "L1699", "L1700");
+            assertThat(forkCount(jdbc)).isEqualTo(3);
+
+            // Between stored ratings the app only switches: no import, and nothing is removed.
+            long imports = corpus.status().latestImport().importId();
+            level.chooseRating(1700);
+            awaitReady(level);
+            assertThat(forkCount(jdbc)).isEqualTo(4);
+            level.chooseRating(1520);
+            awaitReady(level);
+            assertThat(forkCount(jdbc)).isEqualTo(3);
+            assertThat(corpus.status().latestImport().importId()).isEqualTo(imports);
+            assertThat(corpusIds(jdbc)).hasSize(6);
+
+            assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1550, 1750));
+            assertThat(level.countUnused().puzzles()).isEqualTo(3);
+            assertThat(level.removeUnused()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpusIds(jdbc)).containsExactly("L1399", "L1400", "L1500");
+            assertThat(level.unused()).isEmpty();
+            assertThat(lichess.gets).hasValue(1);
+            long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+            while (corpus.status().compaction() == null || corpus.status().compaction().finishedAt() == null) {
+                assertThat(System.nanoTime()).isLessThan(deadline);
+                Thread.sleep(20);
+            }
+            assertThat(corpus.status().compaction().phase()).isEqualTo(PuzzleCorpus.CompactionPhase.COMPACTED);
         }
         try (var application = start(database(), List.of())) {
             PuzzleLevel.State kept = application.getBean(PuzzleLevel.class).state();
@@ -675,7 +702,8 @@ class PuzzleCorpusLifecycleTest {
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpusIds(jdbc)).hasSize(24);
             assertThat(lichess.gets).hasValue(1);
-            assertThat(corpus.status().filter().extra()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1400));
+            // Only the ratings the library lacked.
+            assertThat(corpus.status().filter().extra()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1250));
             assertThat(level.features()).contains(
                     new PuzzleLevel.FeatureRating(PuzzleFeature.VARIATION_PUZZLES, 1350,
                             new PuzzleLibraryFilter.Range(1100, 1400), false),
@@ -701,15 +729,16 @@ class PuzzleCorpusLifecycleTest {
             level.chooseFeatureRating(PuzzleFeature.PUZZLES, null);
             awaitReady(level);
             level.chooseFeatureRating(PuzzleFeature.VARIATION_PUZZLES, null);
-            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
-            assertThat(corpus.status().filter().extra()).isEmpty();
+            awaitReady(level);
+            assertThat(corpusIds(jdbc)).hasSize(24);
+            assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1250));
             assertThat(variationRatings(jdbc)).containsExactly(1510, 1521);
         }
     }
 
     private static void awaitReady(PuzzleLevel level) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
-        while (level.features().stream().anyMatch(PuzzleLevel.FeatureRating::waiting)) {
+        while (level.state().waiting() || level.features().stream().anyMatch(PuzzleLevel.FeatureRating::waiting)) {
             assertThat(System.nanoTime()).isLessThan(deadline);
             Thread.sleep(20);
         }

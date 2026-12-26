@@ -1,10 +1,12 @@
 package com.chesstweek.puzzles.application;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -72,6 +74,8 @@ public class PuzzleLevelService implements PuzzleLevel {
         boolean nothing = status.stored() == null && status.filter() == null;
         if (store.automatic() && (nothing || onlyStarter(status))) {
             firstDownload(status);
+        } else if (closedWhileStoring(status)) {
+            corpus.startImport(null);
         } else {
             follow();
         }
@@ -154,6 +158,59 @@ public class PuzzleLevelService implements PuzzleLevel {
                 .map(PuzzleLevelStore.Feature::wanted).filter(Objects::nonNull).toList());
     }
 
+    @Override
+    public List<PuzzleLibraryFilter.Range> unused() {
+        PuzzleCorpus.Status status = corpus.status();
+        PuzzleLibraryFilter filter = status.filter();
+        if (filter == null || onlyStarter(status)) {
+            return List.of();
+        }
+        List<PuzzleLibraryFilter.Range> used = new ArrayList<>(List.of(filter.range()));
+        if (store.automatic()) {
+            used.add(state(status).range());
+        }
+        for (PuzzleLevelStore.Feature feature : store.features()) {
+            Stream.of(feature.range(), feature.wanted()).filter(Objects::nonNull).forEach(used::add);
+        }
+        return filter.outside(used);
+    }
+
+    @Override
+    public UnusedPuzzles countUnused() {
+        long puzzles = unused().isEmpty() ? 0 : corpus.preview(withoutUnused(corpus.status())).removedPuzzles();
+        return new UnusedPuzzles(puzzles, puzzles * PuzzleCorpus.BYTES_PER_PUZZLE);
+    }
+
+    @Override
+    public synchronized PuzzleCorpus.StartResult removeUnused() {
+        PuzzleCorpus.Status status = corpus.status();
+        if (unused().isEmpty()) {
+            return PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE;
+        }
+        if (!status.fileKept() && settled(status)) {
+            corpus.checkForUpdate();
+        }
+        return corpus.startRemoval(withoutUnused(status));
+    }
+
+    /** The library with only the ratings in use. */
+    private PuzzleLibraryFilter withoutUnused(PuzzleCorpus.Status status) {
+        return withFeatures(atLevel(status));
+    }
+
+    /** The library's filter with the level's range, when it follows the level. */
+    private PuzzleLibraryFilter atLevel(PuzzleCorpus.Status status) {
+        State state = state(status);
+        return state.waiting() ? withRatings(status.filter(), state.range()) : status.filter();
+    }
+
+    /** The app was closed while it stored the library again from the complete snapshot. */
+    private static boolean closedWhileStoring(PuzzleCorpus.Status status) {
+        PuzzleCorpus.ImportProgress latest = status.latestImport();
+        return latest != null && latest.phase() == PuzzleCorpus.Phase.PAUSED
+                && "interrupted".equals(latest.failureCode()) && latest.downloadedBytes() == latest.sourceBytes();
+    }
+
     private static void requireChoice(int rating) {
         if (rating < LOWEST_CHOICE || rating > HIGHEST_CHOICE) {
             throw new IllegalArgumentException("The rating is outside the choices");
@@ -161,23 +218,25 @@ public class PuzzleLevelService implements PuzzleLevel {
     }
 
     /**
-     * Stores the library again when the level or a feature's rating needs other ranges, and only
-     * rebuilds the packages when those are stored already. Nothing else may be under way.
+     * Brings the library to the level and the features' ratings, when nothing else is under way. When
+     * every rating is stored already it only switches; otherwise it stores the library again with the
+     * missing ones. Ratings no longer used stay until the owner removes them.
      */
     private void follow() {
         PuzzleCorpus.Status status = corpus.status();
         if (status.filter() == null || !settled(status)) {
             return;
         }
-        State state = state(status);
-        PuzzleLibraryFilter wanted = withFeatures(
-                state.waiting() ? withRatings(status.filter(), state.range()) : status.filter());
-        if (!wanted.equals(status.filter())) {
+        List<PuzzleLibraryFilter.Range> ranges = new ArrayList<>(status.filter().stored());
+        store.features().stream().map(PuzzleLevelStore.Feature::wanted).filter(Objects::nonNull).forEach(ranges::add);
+        PuzzleLibraryFilter wanted = atLevel(status).withExtra(ranges);
+        if (!wanted.stored().equals(status.filter().stored())) {
             if (status.fileKept()) {
                 LOGGER.info("Puzzle library for {}: {}", wanted, corpus.startImport(wanted));
             }
-        } else if (store.features().stream().anyMatch(PuzzleLevelStore.Feature::waiting)) {
-            corpus.rebuildPackages();
+        } else if (!wanted.equals(status.filter())
+                || store.features().stream().anyMatch(PuzzleLevelStore.Feature::waiting)) {
+            corpus.switchTo(wanted);
         }
     }
 

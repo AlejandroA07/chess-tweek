@@ -106,6 +106,10 @@ public final class PuzzleCorpusController {
         } catch (DataAccessException | IllegalStateException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
+        return started(result);
+    }
+
+    private ResponseEntity<?> started(PuzzleCorpus.StartResult result) {
         return switch (result) {
             case STARTED, RESUMED -> current();
             case ALREADY_RUNNING -> error(HttpStatus.CONFLICT, "import_running");
@@ -200,6 +204,41 @@ public final class PuzzleCorpusController {
                 PuzzleFeature.fromKey(feature)
                         .orElseThrow(() -> new IllegalArgumentException("The feature has no rating")),
                 body.rating()));
+    }
+
+    /** How many stored Puzzles no feature uses now. */
+    @GetMapping("/unused")
+    public ResponseEntity<?> unused(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        ResponseEntity<ApiError> denied = deny(sessionAuthorizer.authorize(sealedSession));
+        if (denied != null) {
+            return denied;
+        }
+        try {
+            PuzzleLevel.UnusedPuzzles unused = level.countUnused();
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new UnusedResponse(unused.puzzles(), unused.bytes()));
+        } catch (DataAccessException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+        }
+    }
+
+    /** Removes them and compacts the database; the progress is read from the status. */
+    @PostMapping("/unused/removals")
+    public ResponseEntity<?> removeUnused(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
+        if (rejected != null) {
+            return rejected;
+        }
+        try {
+            return started(level.removeUnused());
+        } catch (DataAccessException | IllegalStateException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+        }
     }
 
     private ResponseEntity<?> changeLevel(HttpServletRequest request, String sealedSession, Runnable change) {
@@ -304,14 +343,15 @@ public final class PuzzleCorpusController {
         try {
             return ResponseEntity.ok()
                     .cacheControl(CacheControl.noStore())
-                    .body(response(corpus.status(), level.state(), level.features()));
+                    .body(response(corpus.status(), level.state(), level.features(), level.unused()));
         } catch (DataAccessException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
     }
 
     private static CorpusResponse response(
-            PuzzleCorpus.Status status, PuzzleLevel.State level, List<PuzzleLevel.FeatureRating> features) {
+            PuzzleCorpus.Status status, PuzzleLevel.State level, List<PuzzleLevel.FeatureRating> features,
+            List<PuzzleLibraryFilter.Range> unused) {
         PuzzleLevel.Rating lichess = level.lichess();
         PuzzleCorpus.StoredSnapshot stored = status.stored();
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
@@ -380,7 +420,8 @@ public final class PuzzleCorpusController {
                                 lichess.best(), lichess.current(), lichess.checkedAt().toString()),
                         features.stream().map(feature -> new FeatureRatingResponse(
                                 FeatureKey.valueOf(feature.feature().name()), feature.rating(),
-                                feature.range().low(), feature.range().high(), feature.waiting())).toList()));
+                                feature.range().low(), feature.range().high(), feature.waiting())).toList(),
+                        unused.stream().map(range -> new RangeResponse(range.low(), range.high())).toList()));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -428,7 +469,14 @@ public final class PuzzleCorpusController {
             int low,
             int high,
             @Nullable LichessRatingResponse lichess,
-            List<FeatureRatingResponse> features) {}
+            List<FeatureRatingResponse> features,
+            List<RangeResponse> unused) {}
+
+    /** Stored ratings no feature uses now; {@code high} is exclusive. */
+    public record RangeResponse(int low, int high) {}
+
+    /** {@code bytes} is an estimate. */
+    public record UnusedResponse(long puzzles, long bytes) {}
 
     /**
      * {@code rating} is the feature's own, null while it follows the app's. {@code low} and the

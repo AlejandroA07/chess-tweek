@@ -29,6 +29,9 @@ class PuzzleLevelServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-26T10:00:00Z");
     private static final PuzzleLibraryFilter AT_1650 = new PuzzleLibraryFilter(1400, 1700, 90, 80, 200);
     private static final PuzzleLibraryFilter AT_1700 = new PuzzleLibraryFilter(1450, 1750, 90, 80, 200);
+    /** After 1650: the ratings only that level used are kept. */
+    private static final PuzzleLibraryFilter AT_1700_AND_BELOW =
+            AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1400, 1450)));
     private static final PuzzleLibraryFilter AT_1500 = new PuzzleLibraryFilter(1250, 1550, 90, 80, 200);
     private static final PuzzleLibraryFilter OWN = new PuzzleLibraryFilter(1800, 2000, 80, 90, 1000);
 
@@ -111,7 +114,7 @@ class PuzzleLevelServiceTest {
 
         // The quality limits stay as the owner chose them.
         level.ratingRead(1700);
-        assertThat(corpus.started).containsExactly(AT_1700);
+        assertThat(corpus.started).containsExactly(AT_1700_AND_BELOW);
     }
 
     @Test
@@ -236,7 +239,7 @@ class PuzzleLevelServiceTest {
 
         corpus.phase = PuzzleCorpus.Phase.VERIFIED;
         level.prepare();
-        assertThat(corpus.started).containsExactly(AT_1700);
+        assertThat(corpus.started).containsExactly(AT_1700_AND_BELOW);
         assertThat(corpus.checks).isZero();
     }
 
@@ -258,14 +261,18 @@ class PuzzleLevelServiceTest {
         level.ratingRead(1700);
         level.choose(false, OWN);
         assertThat(corpus.started).containsExactly(both,
-                AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1400))),
+                AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1450))),
                 OWN.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1400))));
 
-        // Following the app again gives the space back.
+        // Following the app again stores nothing; the puzzles stay until the owner removes them.
+        store.automatic = true;
+        store.rating = new PuzzleLevel.Rating(1690, 1690, NOW);
         corpus.filter = both;
         corpus.started.clear();
+        assertThat(level.unused()).isEmpty();
         level.chooseFeatureRating(PuzzleFeature.TACTIC_PATTERNS, null);
-        assertThat(corpus.started).containsExactly(AT_1650);
+        assertThat(corpus.started).isEmpty();
+        assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1400));
     }
 
     @Test
@@ -274,7 +281,64 @@ class PuzzleLevelServiceTest {
         store.automatic = false;
         level.chooseFeatureRating(PuzzleFeature.OPENINGS_PUZZLES, 1350);
         assertThat(corpus.started).isEmpty();
-        assertThat(corpus.rebuilds).isEqualTo(1);
+        assertThat(corpus.switched).containsExactly(PuzzleLibraryFilter.WHOLE);
+    }
+
+    @Test
+    void aRatingWhoseRangeIsStoredOnlySwitchesAndTheEarlierRangeStays() {
+        corpus.filter = AT_1500.withExtra(List.of(new PuzzleLibraryFilter.Range(1550, 1750)));
+        // The snapshot is not needed for it.
+        corpus.fileKept = false;
+        level.chooseRating(1700);
+        PuzzleLibraryFilter switched = AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1250, 1450)));
+        assertThat(corpus.switched).containsExactly(switched);
+        assertThat(corpus.started).isEmpty();
+
+        corpus.filter = switched;
+        assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1250, 1450));
+        level.prepare();
+        assertThat(corpus.switched).hasSize(1);
+        assertThat(corpus.started).isEmpty();
+    }
+
+    @Test
+    void removingTheUnusedPuzzlesKeepsWhatTheLevelAndTheFeaturesUse() {
+        store.rating = new PuzzleLevel.Rating(1700, 1700, NOW);
+        store.features.put(PuzzleFeature.PUZZLES, 1350);
+        corpus.filter = AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1000, 1450)));
+        PuzzleLibraryFilter used = AT_1700.withExtra(List.of(new PuzzleLibraryFilter.Range(1100, 1400)));
+        assertThat(level.unused()).containsExactly(
+                new PuzzleLibraryFilter.Range(1000, 1100), new PuzzleLibraryFilter.Range(1400, 1450));
+        assertThat(level.countUnused()).isEqualTo(
+                new PuzzleLevel.UnusedPuzzles(1000, 1000 * PuzzleCorpus.BYTES_PER_PUZZLE));
+        assertThat(corpus.previewed).isEqualTo(used);
+
+        assertThat(level.removeUnused()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+        assertThat(corpus.removals).containsExactly(used);
+        assertThat(corpus.checks).isZero();
+
+        corpus.fileKept = false;
+        level.removeUnused();
+        assertThat(corpus.checks).isEqualTo(1);
+
+        corpus.filter = used;
+        corpus.previewed = null;
+        assertThat(level.countUnused()).isEqualTo(new PuzzleLevel.UnusedPuzzles(0, 0));
+        assertThat(corpus.previewed).isNull();
+        assertThat(level.removeUnused()).isEqualTo(PuzzleCorpus.StartResult.NO_UPDATE_AVAILABLE);
+        assertThat(corpus.removals).hasSize(2);
+    }
+
+    @Test
+    void storingTheLibraryAgainContinuesAfterTheAppWasClosedButNotAfterACancel() {
+        corpus.filter = AT_1650;
+        corpus.phase = PuzzleCorpus.Phase.PAUSED;
+        corpus.failureCode = "cancelled";
+        level.prepare();
+        assertThat(corpus.started).isEmpty();
+        corpus.failureCode = "interrupted";
+        level.prepare();
+        assertThat(corpus.started).hasSize(1).containsOnlyNulls();
     }
 
     @Test
@@ -357,7 +421,9 @@ class PuzzleLevelServiceTest {
         private boolean starterLeft;
         private String version = "v1";
         private int checks;
-        private int rebuilds;
+        private final List<PuzzleLibraryFilter> switched = new ArrayList<>();
+        private final List<PuzzleLibraryFilter> removals = new ArrayList<>();
+        private @Nullable PuzzleLibraryFilter previewed;
         private @Nullable Phase phase = Phase.VERIFIED;
         private @Nullable String failureCode;
         private StartResult result = StartResult.STARTED;
@@ -387,8 +453,14 @@ class PuzzleLevelServiceTest {
         }
 
         @Override
-        public void rebuildPackages() {
-            rebuilds++;
+        public void switchTo(PuzzleLibraryFilter filter) {
+            switched.add(filter);
+        }
+
+        @Override
+        public StartResult startRemoval(PuzzleLibraryFilter filter) {
+            removals.add(filter);
+            return StartResult.STARTED;
         }
 
         @Override
@@ -412,7 +484,8 @@ class PuzzleLevelServiceTest {
 
         @Override
         public Preview preview(PuzzleLibraryFilter filter) {
-            throw new AssertionError("The level never previews");
+            previewed = filter;
+            return new Preview(null, null, 1000, 0, 0);
         }
 
         @Override

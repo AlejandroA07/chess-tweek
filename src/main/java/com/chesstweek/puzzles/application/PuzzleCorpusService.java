@@ -208,20 +208,32 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     }
 
     @Override
-    public synchronized void rebuildPackages() {
+    public synchronized void switchTo(PuzzleLibraryFilter filter) {
         if (active != null || shuttingDown || compacting() || !rebuilding.compareAndSet(false, true)) {
             return;
         }
         worker.execute(() -> {
             try {
-                maintenance.run(store::rebuildPackages);
+                long started = System.nanoTime();
+                maintenance.run(() -> store.switchTo(filter));
+                LOGGER.info("Switched the Puzzle library to {} in {} ms", filter,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             } catch (RuntimeException exception) {
                 // The features keep their earlier packages; the next check tries again.
-                LOGGER.warn("Could not rebuild the Puzzle packages: {}", exception.getClass().getSimpleName());
+                LOGGER.warn("Could not switch the Puzzle library: {}", exception.getClass().getSimpleName());
             } finally {
                 rebuilding.set(false);
             }
         });
+    }
+
+    @Override
+    public synchronized StartResult startRemoval(PuzzleLibraryFilter filter) {
+        StartResult result = startImport(filter);
+        if (result == StartResult.STARTED || result == StartResult.RESUMED) {
+            active.compactAfter = true;
+        }
+        return result;
     }
 
     private static boolean starter(ImportRow row) {
@@ -272,7 +284,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             return StartResult.RESUMED;
         }
         Optional<ImportRow> verified = store.latestVerified();
-        boolean changed = filter != null && !verified.map(row -> filter.equals(row.filter())).orElse(false);
+        // The library's filter, not the import's: switching ranges changes only the first.
+        boolean changed = filter != null
+                && (verified.isEmpty() || !filter.equals(store.filter().orElse(null)));
         if (changed && verified.filter(this::kept).isPresent()) {
             return replace(verified.get(), filter);
         }
@@ -371,6 +385,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     private void run(ActiveImport running) {
         long id = running.importId;
+        boolean finished = false;
         try {
             ImportRow row = store.get(id).orElseThrow();
             if ("downloading".equals(row.state())) {
@@ -387,6 +402,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             }
             if ("finalizing".equals(row.state())) {
                 finalizeImport(running, row);
+                finished = true;
             }
         } catch (ImportStop stop) {
             if (store.get(id).filter(PuzzleCorpusService::starter).isPresent()) {
@@ -410,7 +426,12 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
                 safely(() -> store.transition(id, "paused", "import_error", now()));
             }
         } finally {
-            active = null;
+            synchronized (this) {
+                active = null;
+            }
+        }
+        if (finished && running.compactAfter) {
+            LOGGER.info("Compacting after the removal: {}", compactDatabase());
         }
     }
 

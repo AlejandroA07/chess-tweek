@@ -9,9 +9,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * Which Lichess Puzzles the library stores (docs/specs/puzzle-library-filter.md): every rating, or
  * a rating range, and three quality limits. {@code lowRating} is inclusive and {@code highRating}
- * exclusive, both multiples of 50; both are null for every rating. {@code extra} are the ranges kept
- * for features with a rating of their own (docs/specs/player-rating.md), lowest first, without those
- * the range already holds.
+ * exclusive, both multiples of 50; both are null for every rating. {@code extra} are the other
+ * ratings stored: for features with a rating of their own, and from earlier ratings
+ * (docs/specs/player-rating.md). They are kept apart from the range and from each other, lowest first.
  */
 public record PuzzleLibraryFilter(
         @Nullable Integer lowRating,
@@ -51,8 +51,51 @@ public record PuzzleLibraryFilter(
             throw new IllegalArgumentException("Puzzle library filter is invalid");
         }
         Range own = lowRating == null ? EVERY_RATING : new Range(lowRating, highRating);
-        extra = extra.stream().distinct().filter(range -> !own.holds(range))
-                .sorted(Comparator.comparingInt(Range::low).thenComparingInt(Range::high)).toList();
+        extra = without(joined(extra), own);
+    }
+
+    /** The same ratings as ranges that neither touch nor overlap, lowest first. */
+    private static List<Range> joined(List<Range> ranges) {
+        List<Range> joined = new ArrayList<>();
+        for (Range range : ranges.stream().sorted(Comparator.comparingInt(Range::low)).toList()) {
+            if (!joined.isEmpty() && range.low() <= joined.getLast().high()) {
+                Range last = joined.removeLast();
+                joined.add(new Range(last.low(), Math.max(last.high(), range.high())));
+            } else {
+                joined.add(range);
+            }
+        }
+        return joined;
+    }
+
+    /** What is left of the ranges without the ratings of another. */
+    private static List<Range> without(List<Range> ranges, Range removed) {
+        List<Range> left = new ArrayList<>();
+        for (Range range : ranges) {
+            if (range.low() < Math.min(range.high(), removed.low())) {
+                left.add(new Range(range.low(), Math.min(range.high(), removed.low())));
+            }
+            if (Math.max(range.low(), removed.high()) < range.high()) {
+                left.add(new Range(Math.max(range.low(), removed.high()), range.high()));
+            }
+        }
+        return List.copyOf(left);
+    }
+
+    /** Every rating stored, as ranges apart from each other, lowest first. */
+    public List<Range> stored() {
+        List<Range> all = new ArrayList<>(extra);
+        all.add(range());
+        return joined(all);
+    }
+
+    /** The stored ratings outside all of the given ranges. */
+    public List<Range> outside(List<Range> used) {
+        List<Range> left = stored();
+        for (Range range : used) {
+            left = without(left, range);
+        }
+        return left;
     }
 
     private static boolean valid(Range range) {
@@ -67,7 +110,7 @@ public record PuzzleLibraryFilter(
 
     /** Whether every Puzzle of a range that passes the quality limits is stored. */
     public boolean stores(Range range) {
-        return range().holds(range) || extra.stream().anyMatch(stored -> stored.holds(range));
+        return stored().stream().anyMatch(stored -> stored.holds(range));
     }
 
     public boolean accepts(int rating, int deviation, int popularity, int plays) {

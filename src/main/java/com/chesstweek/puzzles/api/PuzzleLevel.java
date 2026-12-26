@@ -68,8 +68,20 @@ public interface PuzzleLevel {
      */
     void chooseFeatureRating(PuzzleFeature feature, @Nullable Integer rating);
 
-    /** A filter with the ranges of the features' own ratings. */
+    /** A filter with the ranges of the features' own ratings, and no other extra range. */
     PuzzleLibraryFilter withFeatures(PuzzleLibraryFilter filter);
+
+    /** The stored ratings that no feature uses now, from earlier ratings. */
+    List<PuzzleLibraryFilter.Range> unused();
+
+    /** Counts the Puzzles of {@link #unused} that removing would delete; those with history stay. */
+    UnusedPuzzles countUnused();
+
+    /**
+     * Stores the library without {@link #unused} and then compacts the database. Without the kept
+     * snapshot it is downloaded again first.
+     */
+    PuzzleCorpus.StartResult removeUnused();
 
     /**
      * The owner's choice of which Puzzles to keep. {@code automatic} turns the automatic level on
@@ -113,6 +125,9 @@ public interface PuzzleLevel {
      */
     record FeatureRating(
             PuzzleFeature feature, @Nullable Integer rating, PuzzleLibraryFilter.Range range, boolean waiting) {}
+
+    /** {@code bytes} is an estimate. */
+    record UnusedPuzzles(long puzzles, long bytes) {}
 
     record Rating(int best, int current, Instant checkedAt) {}
 }

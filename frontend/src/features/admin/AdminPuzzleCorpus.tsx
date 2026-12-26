@@ -12,6 +12,8 @@ import {
   cancelCorpusImport,
   checkCorpusUpdate,
   compactDatabase,
+  countUnused,
+  removeUnused,
   isActive,
   isStarter,
   requestCorpusStatus,
@@ -24,7 +26,7 @@ import {
 } from '../puzzles/puzzleCorpus'
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; status: CorpusStatus } | { kind: 'error' }
-type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting'
+type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting' | 'removing'
 
 const POLL_MS = 1_000
 
@@ -85,12 +87,13 @@ export function AdminPuzzleCorpus({
   const corpus = useQuery({
     queryKey: CORPUS_QUERY,
     queryFn: ({ signal }) => requestCorpusStatus(signal),
-    // While an import or a compaction runs, its progress is read again every POLL_MS. A failed read keeps the
+    // While an import, a compaction or a switch to other stored ratings runs, its progress is read again
+    // every POLL_MS. A failed read keeps the
     // last known progress on screen and is tried again on the next tick.
     refetchInterval: (query) => {
       const latest = query.state.data?.latestImport ?? null
       const compacting = isCompacting(query.state.data?.compaction ?? null)
-      return compacting || (latest !== null && isActive(latest.phase)) ? POLL_MS : false
+      return compacting || (latest !== null && isActive(latest.phase)) || switching(query.state.data) ? POLL_MS : false
     },
   })
   const lostSession = useReadFailure(corpus, sessionFailure, onSessionFailure, ignoreFailure)
@@ -109,6 +112,8 @@ export function AdminPuzzleCorpus({
           ? await startCorpusImport(filter)
           : kind === 'compacting'
             ? await compactDatabase()
+            : kind === 'removing'
+              ? await removeUnused()
             : await cancelCorpusImport()
       await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
@@ -152,6 +157,7 @@ export function AdminPuzzleCorpus({
           onStart={() => void runAction('starting')}
           onCancel={() => void runAction('cancelling')}
           onCompact={() => void runAction('compacting')}
+          onRemove={() => void runAction('removing')}
           onFilter={(filter) => void runAction('starting', filter)}
           onSessionFailure={onSessionFailure}
         />
@@ -168,6 +174,7 @@ function CorpusDetails({
   onStart,
   onCancel,
   onCompact,
+  onRemove,
   onFilter,
   onSessionFailure,
 }: {
@@ -177,6 +184,7 @@ function CorpusDetails({
   onStart: () => void
   onCancel: () => void
   onCompact: () => void
+  onRemove: () => void
   onFilter: (filter: LibraryChoice) => void
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
@@ -293,6 +301,10 @@ function CorpusDetails({
         />
       )}
 
+      {status.level.unused.length > 0 && (
+        <UnusedPuzzles status={status} disabled={busy || active} removing={action === 'removing'} onRemove={onRemove} />
+      )}
+
       <section className={styles.section} aria-labelledby="corpus-storage-title">
         <h3 id="corpus-storage-title" className={styles.subheading}>Storage</h3>
         <p className={styles.muted}>
@@ -316,6 +328,48 @@ function CorpusDetails({
       {latest && status.issues.length > 0 && <IssueList issues={status.issues} latest={latest} />}
     </>
   )
+}
+
+/** What earlier ratings left behind, with the way to give the space back (docs/specs/player-rating.md). */
+function UnusedPuzzles({ status, disabled, removing, onRemove }: {
+  status: CorpusStatus
+  disabled: boolean
+  removing: boolean
+  onRemove: () => void
+}) {
+  const ranges = status.level.unused
+  const count = useQuery({
+    queryKey: ['unused-puzzles', ranges, status.latestImport?.id ?? null],
+    queryFn: ({ signal }) => countUnused(signal),
+    enabled: !disabled,
+  })
+  return (
+    <section className={styles.section} aria-labelledby="corpus-unused-title">
+      <h3 id="corpus-unused-title" className={styles.subheading}>Puzzles you don&rsquo;t use now</h3>
+      <p className={styles.muted}>
+        Rated {ranges.map((range) => `${range.low}–${range.high - 1}`).join(' and ')}, from an earlier rating
+        {count.data && <>: {formatNumber(count.data.puzzles)} puzzles, about {formatBytes(count.data.bytes)}</>}.
+        While they stay, going back to that rating takes seconds.
+      </p>
+      <p className={styles.muted}>
+        {status.fileKept || disabled
+          ? 'If you need them again after removing them, they come from the Lichess file kept on this Mac.'
+          : 'Removing them first downloads the Lichess file again.'}{' '}
+        Puzzles you have attempted or that are in your Training Lists always stay.
+      </p>
+      <div className={styles.actions}>
+        <button className={styles.secondaryButton} type="button" disabled={disabled} onClick={onRemove}>
+          {removing ? 'Starting…' : 'Remove them'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** Whether the library is about to follow a new rating; without the kept file that waits for a download. */
+function switching(status: CorpusStatus | undefined) {
+  return status !== undefined && status.fileKept && !isStarter(status.stored)
+    && ((status.level.automatic && status.level.waiting) || status.level.features.some((feature) => feature.waiting))
 }
 
 function isCompacting(compaction: CorpusCompaction | null) {
@@ -474,6 +528,7 @@ function actionFailure(error: unknown, action: Action, status: CorpusStatus | nu
     case 'compaction_running':
       return 'The database is being checked and compacted. Try again when it finishes.'
     case 'no_update_available':
+      if (action === 'removing') return 'Nothing was removed: the Lichess file could not be found. Try again later.'
       return 'No update is available. Check for update first.'
     case 'insufficient_disk':
       if (action === 'compacting') {

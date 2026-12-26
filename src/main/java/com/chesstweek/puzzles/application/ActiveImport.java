@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 final class ActiveImport {
     final long importId;
+    /** Set when Puzzles are removed to give their space back. */
+    volatile boolean compactAfter;
     final AtomicBoolean cancelled = new AtomicBoolean();
     final AtomicLong consumed = new AtomicLong();
     final AtomicLong downloaded = new AtomicLong();

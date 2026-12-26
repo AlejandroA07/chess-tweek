@@ -23,11 +23,18 @@ public interface PuzzleCorpus {
      */
     boolean installStarter();
 
+    /** About the size of one Puzzle in the database with its indexes (issue #238). */
+    long BYTES_PER_PUZZLE = 440;
+
     /**
-     * Rebuilds every feature's packages in the background for the ratings the features have now. It
-     * does nothing while an import, a compaction or another rebuild is under way.
+     * Makes a filter the library's without reading the snapshot, and rebuilds every feature's packages
+     * in the background; every rating it names must be stored already. It does nothing while an
+     * import, a compaction or another switch is under way.
      */
-    void rebuildPackages();
+    void switchTo(PuzzleLibraryFilter filter);
+
+    /** {@link #startImport} with a filter that leaves Puzzles out, then compacts the database. */
+    StartResult startRemoval(PuzzleLibraryFilter filter);
 
     Status status();
 

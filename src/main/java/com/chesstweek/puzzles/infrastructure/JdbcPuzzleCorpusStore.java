@@ -407,8 +407,8 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
 
     @Transactional
     @Override
-    public void rebuildPackages() {
-        applyFilter(StoredLibraryFilter.current(jdbc));
+    public void switchTo(PuzzleLibraryFilter filter) {
+        applyFilter(filter);
     }
 
     /**

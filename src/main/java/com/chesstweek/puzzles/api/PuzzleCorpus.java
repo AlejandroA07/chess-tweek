@@ -14,6 +14,16 @@ import org.jspecify.annotations.Nullable;
  */
 public interface PuzzleCorpus {
 
+    /** The importer version of a library that holds only the starter pack. */
+    String STARTER_VERSION = "starter-pack-v1";
+
+    /**
+     * Stores the starter pack that ships with the app, unless anything was ever imported. False when
+     * it was not started. Once it ends it is no longer the latest import, and never pauses.
+     */
+    boolean installStarter();
+
+
     Status status();
 
     /** Sends one metadata request to the official source. It never downloads a snapshot. */
@@ -91,6 +101,7 @@ public interface PuzzleCorpus {
         INSUFFICIENT_DISK
     }
 
+    /** The library's snapshot, or the starter pack ({@link #STARTER_VERSION}). */
     record StoredSnapshot(
             long importId,
             LocalDate snapshotDate,

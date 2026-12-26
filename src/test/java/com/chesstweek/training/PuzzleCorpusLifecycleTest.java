@@ -616,6 +616,8 @@ class PuzzleCorpusLifecycleTest {
             level.ratingRead(1690);
             assertThat(lichess.gets).hasValue(0);
             level.prepare();
+            awaitStarter(corpus);
+            level.prepare();
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699");
@@ -657,6 +659,59 @@ class PuzzleCorpusLifecycleTest {
                 """, band, band);
     }
 
+    @Test
+    void theStarterPackWorksWithoutTheInternetAndGivesWayToTheFirstDownload() throws Exception {
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            PuzzleLevel level = application.getBean(PuzzleLevel.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            level.prepare();
+            awaitStarter(corpus);
+
+            PuzzleCorpus.Status status = corpus.status();
+            assertThat(status.stored().importerVersion()).isEqualTo(PuzzleCorpus.STARTER_VERSION);
+            assertThat(status.stored().recordCount()).isEqualTo(5_000);
+            assertThat(status.latestImport()).isNull();
+            assertThat(status.fileKept()).isFalse();
+            assertThat(status.filter()).isEqualTo(new PuzzleLibraryFilter(1250, 1550, 90, 80, 200));
+            // Every record of the pack passes the import's own checks and the filter.
+            assertThat(jdbc.queryForObject("""
+                    SELECT rejected_records + conflicting_records + filtered_records
+                    FROM training_puzzle_corpus_import
+                    """, Integer.class)).isZero();
+            assertThat(corpusFiles()).isEmpty();
+            // The features have puzzles at once.
+            assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT motif) FROM training_puzzle_family_package",
+                    Integer.class)).isEqualTo(4);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_openings_puzzle_member", Integer.class))
+                    .isPositive();
+            assertThat(corpus.installStarter()).isFalse();
+
+            // A puzzle the owner attempted stays when the full library does not hold it.
+            String attempted = corpusIds(jdbc).getFirst();
+            assertThat(jdbc.update("""
+                    INSERT INTO training_puzzle_attempt (
+                        account_id, puzzle_id, entry, status, next_ply, wrong_moves, hint_used,
+                        revealed, fast_limit_ms, started_at_ms)
+                    SELECT 'owner-id', id, 'random', 'active', 0, 0, 0, 0, 30000, 0
+                    FROM training_puzzle WHERE external_id = ?
+                    """, attempted)).isOne();
+            lichess.publish(snapshot(record("L1500", 1500, "fork short", "")), "\"f1\"", "2026-12-01T07:57:40Z");
+            level.prepare();
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpus.status().stored().recordCount()).isEqualTo(1);
+            assertThat(corpusIds(jdbc)).containsExactlyInAnyOrder("L1500", attempted);
+        }
+    }
+
+    private static void awaitStarter(PuzzleCorpus corpus) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (corpus.status().stored() == null || corpus.status().latestImport() != null) {
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(20);
+        }
+    }
+
     /** One variation place, and one in each of the 1400-1599 and 1600-1799 bands. */
     private static void insertPlaces(JdbcTemplate jdbc) {
         jdbc.update("""
@@ -674,7 +729,7 @@ class PuzzleCorpusLifecycleTest {
                 SELECT p.external_id FROM training_puzzle p
                 JOIN training_puzzle_current c ON c.puzzle_id = p.id
                 WHERE c.corpus_import_id IS NOT NULL
-                  AND p.external_id NOT IN ('lDWH9', 'xrHJJ') ORDER BY 1
+                  AND p.external_id NOT IN ('lDWH9', 'xrHJJ', 't2mmB') ORDER BY 1
                 """, String.class);
     }
 

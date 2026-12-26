@@ -13,6 +13,7 @@ import {
   checkCorpusUpdate,
   compactDatabase,
   isActive,
+  isStarter,
   requestCorpusStatus,
   startCorpusImport,
   type CorpusCompaction,
@@ -202,7 +203,7 @@ function CorpusDetails({
       <dl className={styles.facts}>
         <div>
           <dt>Stored snapshot</dt>
-          <dd>{status.stored ? formatDay(status.stored.snapshotDate) : 'None yet'}</dd>
+          <dd>{isStarter(status.stored) ? 'Starter pack' : status.stored ? formatDay(status.stored.snapshotDate) : 'None yet'}</dd>
         </div>
         <div>
           <dt>Puzzles</dt>
@@ -218,7 +219,13 @@ function CorpusDetails({
         </div>
       </dl>
 
-      {status.stored && (
+      {isStarter(status.stored) && (
+        <p className={styles.muted}>
+          These puzzles came with Chess Tweek. The whole library around your rating is downloaded in the background,
+          unless you cancel it.
+        </p>
+      )}
+      {status.stored && !isStarter(status.stored) && (
         <p className={styles.provenance}>
           Imported {formatInstant(status.stored.importedAt)} with {status.stored.importerVersion} from{' '}
           <span className={styles.technical}>{status.stored.sourceUrl}</span> · SHA-256{' '}

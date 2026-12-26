@@ -13,6 +13,7 @@ import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 
@@ -54,7 +55,8 @@ final class CorpusRecordImport {
         if (!CorpusFiles.sha256(complete).equals(row.downloadChecksum())) {
             throw new ImportStop("checksum_mismatch", true);
         }
-        if (!files.enoughSpace(0)) {
+        // The starter pack is small, so it needs no more than the space every chunk checks for.
+        if (!PuzzleCorpus.STARTER_VERSION.equals(row.importerVersion()) && !files.enoughSpace(0)) {
             throw new ImportStop("insufficient_disk", false);
         }
         long processed = row.processedRecords();

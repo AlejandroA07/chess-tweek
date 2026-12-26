@@ -43,6 +43,16 @@ describe('SetupStatus', () => {
     }
   })
 
+  it.each([
+    [null, 'Starter puzzles only'],
+    [{ phase: 'downloading' }, 'Starter puzzles, downloading the rest…'],
+  ])('tells the starter puzzles from the whole library', async (running, text) => {
+    const status = corpus({ snapshotDate: '2026-12-01' }, running)
+    stub({ corpus: json({ ...status, stored: { ...status.stored, importerVersion: 'starter-pack-v1' } }) })
+    render(<SetupStatus lichess={{ kind: 'disconnected' }} />)
+    await waitFor(() => expect(row('Puzzle library')).toHaveTextContent(text))
+  })
+
   it('counts the built-in Stockfish as set up while it stands in', async () => {
     stub({ engine: json({ state: 'not_installed', path: null, engineName: null, browserStandsIn: true }) })
     render(<SetupStatus lichess={{ kind: 'disconnected' }} />)

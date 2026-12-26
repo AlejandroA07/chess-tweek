@@ -21,7 +21,7 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 - **The level and its range** are in `player-rating.md`, decision 4.
 - **The owner's own range always wins.** Choosing a range or all ratings turns the automatic level off. It can be turned on again at any time, also by setting a rating.
 - **A new level** stores the library again from the snapshot kept on this Mac, without a download and without asking. Quality limits stay as chosen; Standard is recommended. While an import runs, or when that snapshot is gone, the new level waits and Settings says so.
-- **When it is checked:** when the app opens and every 15 minutes while it is open, or every minute while the library does not have the range yet. Only the local account's own Lichess rating counts, and only after a first solved puzzle.
+- **When it is checked:** when the app opens and every 15 minutes while it is open, or every 15 seconds while the library does not have the range yet. Only the local account's own Lichess rating counts, and only after a first solved puzzle.
 - **The first library** is downloaded without a preview (`player-rating.md`, decision 6). A library that was chosen before the automatic level existed keeps its range until the owner turns it on.
 - Puzzles with history stay (decision 7).
 - **Places at a new level:** a place in Tactic patterns moves to the new range. Study this variation starts again, because it runs from the hardest puzzle down and the new puzzles are the hardest.

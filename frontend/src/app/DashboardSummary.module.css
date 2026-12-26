@@ -34,6 +34,10 @@
   font-size: 0.875rem;
 }
 
+.trainingRating a {
+  color: var(--color-primary);
+}
+
 .ratingRow {
   display: flex;
   justify-content: center;

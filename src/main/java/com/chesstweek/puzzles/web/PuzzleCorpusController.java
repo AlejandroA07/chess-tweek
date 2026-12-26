@@ -124,15 +124,23 @@ public final class PuzzleCorpusController {
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
                     String sealedSession) {
-        if (!LoopbackRequestPolicy.isSameOrigin(request)) {
-            return ApiError.refused();
+        ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
+        if (rejected != null) {
+            return rejected;
         }
+        // Lichess is optional: without its session there is no rating to read, and the check goes on.
         LichessSessionAuthorization connected = sessionAuthorizer.authorizeConnected(sealedSession);
-        ResponseEntity<ApiError> denied = deny(connected);
-        if (denied != null) {
-            return denied;
+        Integer rating = switch (connected.type()) {
+            case CONNECTED -> connected.puzzleRating();
+            case LOCAL, DISCONNECTED -> null;
+            case RATE_LIMITED, UPSTREAM_UNAVAILABLE -> {
+                rejected = deny(connected);
+                yield null;
+            }
+        };
+        if (rejected != null) {
+            return rejected;
         }
-        Integer rating = connected.type() == LichessSessionAuthorization.Type.LOCAL ? null : connected.puzzleRating();
         try {
             if (rating != null
                     && connected.accountId().equals(sessionAuthorizer.authorize(sealedSession).accountId())) {

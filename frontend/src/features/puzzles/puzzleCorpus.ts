@@ -103,6 +103,11 @@ export const LOWEST_RATING = 400
 export const HIGHEST_RATING = 3200
 export const DEFAULT_RATING = 1500
 
+/** Whether the library holds only the starter pack that ships with the app. */
+export function isStarter(stored: StoredSnapshot | null) {
+  return stored?.importerVersion === 'starter-pack-v1'
+}
+
 /** Sets the owner's own rating, which overrides Lichess and the default. */
 export function chooseRating(rating: number): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/level/rating', jsonPost({ rating }))

@@ -273,13 +273,22 @@ class PuzzleCorpusControllerTest {
 
     @Test
     void theLocalAccountAlonePreparesTheLibraryAtTheDefaultRating() throws Exception {
-        mockMvc(sealed -> LichessSessionAuthorization.local("owner-id"))
+        mockMvc(localWith(LichessSessionAuthorization.disconnected(false)))
                 .perform(post(LEVEL + "/checks").header("Origin", ORIGIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level.rating").value(1500))
                 .andExpect(jsonPath("$.level.source").value("default"));
         assertThat(level.read).isNull();
         assertThat(level.prepared).isEqualTo(1);
+    }
+
+    @Test
+    void waitsForLichessBeforeChoosingTheLibraryOfAConnectedOwner() throws Exception {
+        mockMvc(localWith(LichessSessionAuthorization.unavailable()))
+                .perform(post(LEVEL + "/checks").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("session_unavailable"));
+        assertThat(level.prepared).isZero();
     }
 
     @Test
@@ -362,6 +371,12 @@ class PuzzleCorpusControllerTest {
 
     /** The owner's profile, connected to Lichess as {@code accountId} with this puzzle rating. */
     private static LichessSessionAuthorizer rated(String accountId, Integer rating) {
+        return localWith(LichessSessionAuthorization.connected(accountId, "ChessOwner", "liu_token")
+                .withPuzzleRating(rating));
+    }
+
+    /** The owner's profile, which answers for Lichess itself with {@code lichess}. */
+    private static LichessSessionAuthorizer localWith(LichessSessionAuthorization lichess) {
         return new LichessSessionAuthorizer() {
             @Override
             public LichessSessionAuthorization authorize(String sealedSession) {
@@ -370,7 +385,7 @@ class PuzzleCorpusControllerTest {
 
             @Override
             public LichessSessionAuthorization authorizeConnected(String sealedSession) {
-                return LichessSessionAuthorization.connected(accountId, "ChessOwner", "liu_token").withPuzzleRating(rating);
+                return lichess;
             }
         };
     }
@@ -444,6 +459,11 @@ class PuzzleCorpusControllerTest {
         private PuzzleLibraryFilter previewed;
         private boolean cancelled = true;
         private boolean checkFails;
+
+        @Override
+        public boolean installStarter() {
+            throw new AssertionError("Only the level stores the starter pack");
+        }
 
         @Override
         public Status status() {

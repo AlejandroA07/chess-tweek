@@ -154,9 +154,26 @@ class PuzzleLevelServiceTest {
     @Test
     void theFirstLibraryIsDownloadedForTheRatingWithoutAsking() {
         corpus.empty();
+        corpus.starterLeft = true;
+        level.prepare();
+        // The starter pack first; the next check downloads the library.
+        assertThat(corpus.version).isEqualTo(PuzzleCorpus.STARTER_VERSION);
+        assertThat(corpus.checks).isZero();
+        assertThat(corpus.started).isEmpty();
         level.prepare();
         assertThat(corpus.checks).isEqualTo(1);
         assertThat(corpus.started).containsExactly(AT_1500);
+    }
+
+    @Test
+    void aLichessRatingReadAfterTheStarterPackDecidesTheDownload() {
+        corpus.empty();
+        corpus.starterLeft = true;
+        level.prepare();
+        level.ratingRead(1690);
+        assertThat(corpus.started).isEmpty();
+        level.prepare();
+        assertThat(corpus.started).containsExactly(AT_1650);
     }
 
     @Test
@@ -261,6 +278,8 @@ class PuzzleLevelServiceTest {
         private boolean fileKept = true;
         private boolean stored = true;
         private boolean online = true;
+        private boolean starterLeft;
+        private String version = "v1";
         private int checks;
         private @Nullable Phase phase = Phase.VERIFIED;
         private @Nullable String failureCode;
@@ -278,7 +297,7 @@ class PuzzleLevelServiceTest {
             ImportProgress latest = phase == null ? null : new ImportProgress(1, phase, failureCode, LocalDate.of(2026, 12, 1),
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, NOW, NOW, null);
             return new Status(new Storage(0, 0, 0, 0, 0),
-                    stored ? new StoredSnapshot(1, LocalDate.of(2026, 12, 1), "url", "checksum", "v1", 1, NOW) : null,
+                    stored ? new StoredSnapshot(1, LocalDate.of(2026, 12, 1), "url", "checksum", version, 1, NOW) : null,
                     null, latest, List.of(), null, filter, fileKept);
         }
 
@@ -288,6 +307,19 @@ class PuzzleLevelServiceTest {
                 started.add(filter);
             }
             return result;
+        }
+
+        @Override
+        public boolean installStarter() {
+            if (!starterLeft) {
+                return false;
+            }
+            starterLeft = false;
+            stored = true;
+            fileKept = false;
+            version = STARTER_VERSION;
+            filter = AT_1500;
+            return true;
         }
 
         @Override

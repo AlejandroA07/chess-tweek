@@ -15,8 +15,8 @@ import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
 /**
  * Keeps the library at the app's rating. A new level stores the library again from the snapshot
- * kept on this Mac; only the very first library is downloaded unasked. While an import or a compaction runs, or without
- * that snapshot, the level waits and is tried again at the next check.
+ * kept on this Mac; only the very first library is downloaded unasked. While an import or a
+ * compaction runs, or without that snapshot, the level waits and is tried again at the next check.
  */
 @Service
 public class PuzzleLevelService implements PuzzleLevel {
@@ -65,7 +65,8 @@ public class PuzzleLevelService implements PuzzleLevel {
     @Override
     public synchronized State prepare() {
         PuzzleCorpus.Status status = corpus.status();
-        if (status.stored() == null && status.filter() == null && store.automatic()) {
+        boolean nothing = status.stored() == null && status.filter() == null;
+        if (store.automatic() && (nothing || onlyStarter(status))) {
             firstDownload(status);
         } else {
             follow();
@@ -137,9 +138,14 @@ public class PuzzleLevelService implements PuzzleLevel {
         LOGGER.info("Puzzle library for ratings {} to below {}: {}", range.low(), range.high(), result);
     }
 
+    private static boolean onlyStarter(PuzzleCorpus.Status status) {
+        return status.stored() != null && PuzzleCorpus.STARTER_VERSION.equals(status.stored().importerVersion());
+    }
+
     /**
-     * Downloads the first library at Standard quality, or continues a first download that stopped by
-     * itself. One the owner cancelled, or that failed for good, stays for the owner to decide.
+     * Stores the starter pack, and at a later check downloads the first library at Standard quality,
+     * or continues a first download that stopped by itself. One the owner cancelled, or that failed
+     * for good, stays for the owner to decide.
      */
     private void firstDownload(PuzzleCorpus.Status status) {
         PuzzleCorpus.ImportProgress latest = status.latestImport();
@@ -147,6 +153,9 @@ public class PuzzleLevelService implements PuzzleLevel {
         boolean resume = latest != null && latest.phase() == PuzzleCorpus.Phase.PAUSED
                 && latest.failureCode() != null && RESUMED.contains(latest.failureCode());
         if (!start && !resume) {
+            return;
+        }
+        if (start && corpus.installStarter()) {
             return;
         }
         if (start && corpus.checkForUpdate().outcome() != PuzzleCorpus.UpdateCheckOutcome.CHECKED) {

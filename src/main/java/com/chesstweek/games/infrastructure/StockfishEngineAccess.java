@@ -64,6 +64,17 @@ class StockfishEngineAccess {
         return failed(locator.locate()) && browser.present();
     }
 
+    /**
+     * As {@link #browserStandsIn}, for a task no benchmark was made for: a Stockfish that was found
+     * but is not known to work is tested first, so a broken one does not ask for a benchmark.
+     */
+    boolean browserStandsInAfterTest() {
+        if (browser.present() && status().state() != EngineStatus.State.READY && !browserStandsIn()) {
+            checkNative();
+        }
+        return browserStandsIn();
+    }
+
     /** Missing, or it failed its last handshake a short while ago. */
     private boolean failed(StockfishLocator.Location location) {
         CheckedEngine checked = lastCheck;

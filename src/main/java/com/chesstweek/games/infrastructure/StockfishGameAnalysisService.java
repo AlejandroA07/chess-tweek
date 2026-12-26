@@ -40,8 +40,8 @@ import com.chesstweek.games.application.GameLookup;
  * benchmarked. Findings are stored only after every search succeeded, in one transaction, as
  * one new version per analyzed side; a failed or canceled analysis stores nothing. A side that
  * already has a stored version is never analyzed again, unless the browser's engine made it and the
- * Mac's Stockfish works now (docs/specs/browser-stockfish.md, rule 5). Completion listeners hear about each
- * stored analysis after its job is reported as completed.
+ * Mac's Stockfish works now (docs/specs/browser-stockfish.md, rule 5). Completion listeners hear
+ * about each stored analysis after its job is reported as completed.
  */
 @Service
 class StockfishGameAnalysisService implements GameAnalysis {
@@ -123,7 +123,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
             return new StartResult(StartResult.Outcome.NOT_ELIGIBLE, null);
         }
         EngineProfile profile = profiles.latest().orElse(null);
-        if (profile == null && !engine.browserStandsIn()) {
+        if (profile == null && !engine.browserStandsInAfterTest()) {
             return new StartResult(StartResult.Outcome.NO_PROFILE, null);
         }
         RunningJob job;

@@ -78,7 +78,7 @@ class StockfishBenchmarkService implements EngineBenchmark {
 
     @Override
     public boolean canSearch() {
-        return engine.browserStandsIn() || store.latest().isPresent();
+        return store.latest().isPresent() || engine.browserStandsInAfterTest();
     }
 
     @Override

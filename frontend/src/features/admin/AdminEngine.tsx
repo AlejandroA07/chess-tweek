@@ -137,13 +137,15 @@ export function AdminEngine({
               {action === 'checking' ? 'Testing…' : 'Test Engine'}
             </button>
           </div>
-          <ProfileSection
-            profile={state.status.profile}
-            currentEngine={state.status.browserStandsIn ? null : state.status.engineName}
-            running={action === 'benchmarking'}
-            disabled={action !== 'idle'}
-            onRun={() => void runAction('benchmarking')}
-          />
+          {!state.status.browserStandsIn && (
+            <ProfileSection
+              profile={state.status.profile}
+              currentEngine={state.status.engineName}
+              running={action === 'benchmarking'}
+              disabled={action !== 'idle'}
+              onRun={() => void runAction('benchmarking')}
+            />
+          )}
           {actionError && <p className={styles.error} role="alert">{actionError}</p>}
         </>
       )}

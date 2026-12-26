@@ -65,7 +65,7 @@ class StockfishMoveJudgeService implements MoveJudge {
         } catch (DataAccessException exception) {
             return Result.failed(Status.FAILED);
         }
-        if (stored == null && !engine.browserStandsIn()) {
+        if (stored == null && !engine.browserStandsInAfterTest()) {
             return Result.failed(Status.NO_PROFILE);
         }
         var outcome = engine.withReadyEngine((connection, engineName) -> {

@@ -72,6 +72,7 @@ describe('AdminEngine', () => {
 
     expect(await screen.findByText(/the built-in Stockfish does the work/)).toBeInTheDocument()
     expect(screen.getByText('Not installed')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Benchmark/ })).not.toBeInTheDocument()
   })
 
   it('reports a busy engine without losing the current status', async () => {

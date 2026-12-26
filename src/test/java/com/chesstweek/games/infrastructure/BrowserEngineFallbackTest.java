@@ -83,6 +83,24 @@ class BrowserEngineFallbackTest {
     }
 
     @Test
+    void aBrokenStockfishThatWasNeverTestedDoesNotAskForABenchmark(@TempDir Path directory) throws Exception {
+        var broken = access(StockfishHealthServiceTest.locator(directory),
+                executable -> new FakeEngineProcess(command -> List.of()));
+        var working = access(StockfishHealthServiceTest.locator(directory),
+                executable -> FakeEngineProcess.stockfish("Stockfish 19"));
+        assertThat(new StockfishBenchmarkService(broken, store).canSearch()).isFalse();
+
+        try (var page = new FakeEnginePage(relay, searchingFor2Milliseconds())) {
+            assertThat(new StockfishEnginePlayerService(broken, store).move(START, 1500).move()).isEqualTo("e2e4");
+            assertThat(new StockfishBenchmarkService(broken, store).canSearch()).isTrue();
+            assertThat(page.received()).isNotEmpty();
+            // A working one still needs its benchmark.
+            assertThat(new StockfishEnginePlayerService(working, store).move(START, 1500).status())
+                    .isEqualTo(EnginePlayer.Status.NO_PROFILE);
+        }
+    }
+
+    @Test
     void aPageThatIsNotStockfishIsNotUsed(@TempDir Path directory) throws Exception {
         var access = access(missing(directory), executable -> {
             throw new AssertionError("nothing to launch");

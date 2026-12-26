@@ -41,10 +41,31 @@ class OpeningsPuzzleIndexRefreshTest {
             assertThat(application.getBean(OpeningsPuzzles.class).preparing()).isFalse();
 
             outdate(application);
-            var refresh = new OpeningsPuzzleIndexRefresh(store, new MaintenanceLock());
+            var refresh = new OpeningsPuzzleIndexRefresh(store, application.getBean(PuzzleLibraryStore.class), new MaintenanceLock());
             refresh.afterSingletonsInstantiated();
             assertThat(store.current()).isTrue();
             assertThat(refresh.preparing()).isFalse();
+        }
+    }
+
+    @Test
+    void indexesBuiltUnderOlderRulesAreRebuiltTogether() {
+        try (var application = start()) {
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Long variations = jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_member", Long.class);
+            Long patterns = jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_ladder_member", Long.class);
+            assertThat(patterns).isPositive();
+            jdbc.update("DELETE FROM training_puzzle_variation_member");
+            jdbc.update("DELETE FROM training_puzzle_ladder_member");
+            jdbc.update("UPDATE training_openings_puzzle_index_state SET rules_version = 1");
+
+            new OpeningsPuzzleIndexRefresh(application.getBean(JdbcOpeningsPuzzleStore.class),
+                    application.getBean(PuzzleLibraryStore.class), new MaintenanceLock()).afterSingletonsInstantiated();
+
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_member", Long.class))
+                    .isEqualTo(variations);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_ladder_member", Long.class))
+                    .isEqualTo(patterns);
         }
     }
 
@@ -54,7 +75,7 @@ class OpeningsPuzzleIndexRefreshTest {
             JdbcOpeningsPuzzleStore store = application.getBean(JdbcOpeningsPuzzleStore.class);
             MaintenanceLock maintenance = new MaintenanceLock();
             outdate(application);
-            var refresh = new OpeningsPuzzleIndexRefresh(store, maintenance, 0);
+            var refresh = new OpeningsPuzzleIndexRefresh(store, application.getBean(PuzzleLibraryStore.class), maintenance, 0);
 
             refresh.afterSingletonsInstantiated();
             // Nothing is built before the server starts; the pages say the index is being prepared.
@@ -87,7 +108,7 @@ class OpeningsPuzzleIndexRefreshTest {
             JdbcOpeningsPuzzleStore store = application.getBean(JdbcOpeningsPuzzleStore.class);
             MaintenanceLock maintenance = new MaintenanceLock();
             outdate(application);
-            var refresh = new OpeningsPuzzleIndexRefresh(store, maintenance, 0);
+            var refresh = new OpeningsPuzzleIndexRefresh(store, application.getBean(PuzzleLibraryStore.class), maintenance, 0);
             refresh.afterSingletonsInstantiated();
 
             CountDownLatch importing = new CountDownLatch(1);

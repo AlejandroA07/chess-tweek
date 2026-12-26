@@ -69,7 +69,7 @@ A user-visible selection of Puzzle references organized by a Theme, Opening Tag,
 _Avoid_: Puzzle copy, method library
 
 **Pattern Family**:
-The quality-gated Puzzles of one Motif that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take. Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint, so finer families can be offered later. Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
+The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take. Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint, so finer families can be offered later. Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
 _Avoid_: Cluster, similar puzzles, motif group
 
 **Motif**:
@@ -77,8 +77,12 @@ A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork
 _Avoid_: Pattern (the term of the removed Pattern Ladders)
 
 **Family Package**:
-A Pattern Family within one band: a 200-point rating range from 1500 to 2299 (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
+A Pattern Family within one band: 200 rating points of the library's range, counted from its lower end (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
 _Avoid_: Ladder, rating package (the terms of the removed Pattern Ladders)
+
+**Puzzle Level**:
+The owner's best Lichess puzzle rating, rounded down to a multiple of 50 (`PuzzleLevel`). While the automatic level is on, the Puzzle library keeps the 200 rating points below it. A lower rating later does not lower it.
+_Avoid_: Current rating (the last one read, which can be lower)
 
 **Exercise**:
 A training presentation that references one Puzzle and supplies context-specific instructions, hints, and explanation.

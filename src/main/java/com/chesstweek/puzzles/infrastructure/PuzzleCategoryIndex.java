@@ -115,14 +115,15 @@ class PuzzleCategoryIndex {
 
     /**
      * Rebuilds the Opening and Middlegame packages of every opening family and variation: the
-     * quality-gated members in the library's rating range (migration V24 holds the same definition
-     * for its first range, 1800-2199).
+     * members in the library's rating range (migration V24 holds the first definition, with
+     * a fixed range and quality limits).
      */
     private void refreshVariationPackages() {
-        PuzzleLibraryFilter.Range ratings = variationRatings(StoredLibraryFilter.current(jdbc));
+        PuzzleLibraryFilter filter = StoredLibraryFilter.current(jdbc);
+        PuzzleLibraryFilter.Range ratings = filter.range();
         jdbc.update("DELETE FROM training_puzzle_variation_count");
         jdbc.update("DELETE FROM training_puzzle_variation_member");
-        // Driven from the gated Puzzles, whose opening tags are split from the current observation;
+        // Driven from the Puzzles in range, whose opening tags are split from the current observation;
         // see migration V24 for why.
         jdbc.update("""
                 WITH RECURSIVE
@@ -152,7 +153,7 @@ class PuzzleCategoryIndex {
                   ON opening.kind IN ('opening_family', 'opening_variation') AND opening.classification_key = s.tag
                 WHERE s.tag <> ''
                 """,
-                ratings.low(), ratings.high(), QUALITY_MAX_RATING_DEVIATION, QUALITY_MIN_POPULARITY, QUALITY_MIN_PLAYS);
+                ratings.low(), ratings.high(), filter.maxDeviation(), filter.minPopularity(), filter.minPlays());
         trimVariationPackages(VARIATION_CAP);
         jdbc.update("""
                 INSERT INTO training_puzzle_variation_count (category_id, phase, puzzle_count)
@@ -183,18 +184,17 @@ class PuzzleCategoryIndex {
     /** The most Puzzles one variation package holds (owner decision, 2026-11-30). */
     static final int VARIATION_CAP = VariationPuzzles.MAX_PUZZLES;
 
-    /** The rating range of a variation's packages in a library built with this filter. */
-    static PuzzleLibraryFilter.Range variationRatings(PuzzleLibraryFilter filter) {
-        return filter.range(new PuzzleLibraryFilter.Range(VariationPuzzles.LOW_RATING, VariationPuzzles.HIGH_RATING));
-    }
-
     /**
-     * Rebuilds the pattern index: the quality-gated, rating-ordered members of every pattern Theme,
-     * which the pattern families build their packages from (migration V17 holds the same definition for
-     * existing libraries). Its table keeps the name of the removed pattern ladders that first used
+     * Rebuilds the pattern index: the rating-ordered members of every pattern Theme that
+     * pass the library's quality limits (a Puzzle kept for its history can fail them),
+     * which the pattern families build their packages from (migration V17 holds the first definition,
+     * with quality limits). Its table keeps the name of the removed pattern ladders that first used
      * it (migration V48).
      */
     private void refreshPatternIndex() {
+        PuzzleLibraryFilter filter = StoredLibraryFilter.current(jdbc);
+        List<Object> arguments = new ArrayList<>(PATTERN_GROUPS);
+        arguments.addAll(List.of(filter.maxDeviation(), filter.minPopularity(), filter.minPlays()));
         jdbc.update("DELETE FROM training_puzzle_ladder_member");
         jdbc.update("""
                 INSERT INTO training_puzzle_ladder_member (category_id, rating, puzzle_id)
@@ -210,8 +210,7 @@ class PuzzleCategoryIndex {
                   AND c.rating_deviation <= ?
                   AND c.popularity >= ?
                   AND c.play_count >= ?
-                """.formatted(PATTERN_GROUP_PLACEHOLDERS),
-                patternGateArguments());
+                """.formatted(PATTERN_GROUP_PLACEHOLDERS), arguments.toArray());
     }
 
     /** The Theme catalog groups whose Themes are patterns (owner decision, 2026-11-26). */
@@ -219,18 +218,6 @@ class PuzzleCategoryIndex {
     /** One {@code ?} per pattern group, for an {@code IN (...)} over {@link #PATTERN_GROUPS}. */
     static final String PATTERN_GROUP_PLACEHOLDERS =
             String.join(", ", java.util.Collections.nCopies(PATTERN_GROUPS.size(), "?"));
-    /** The guided-course quality gates that every Puzzle in the pattern index meets. */
-    static final int QUALITY_MAX_RATING_DEVIATION = 90;
-    static final int QUALITY_MIN_POPULARITY = 80;
-    static final int QUALITY_MIN_PLAYS = 200;
-
-    private static Object[] patternGateArguments() {
-        List<Object> arguments = new ArrayList<>(PATTERN_GROUPS);
-        arguments.add(QUALITY_MAX_RATING_DEVIATION);
-        arguments.add(QUALITY_MIN_POPULARITY);
-        arguments.add(QUALITY_MIN_PLAYS);
-        return arguments.toArray();
-    }
 
     void insertMembers(long puzzleId, List<Integer> categories) {
         if (categories.isEmpty()) {

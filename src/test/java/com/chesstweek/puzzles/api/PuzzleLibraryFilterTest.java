@@ -37,9 +37,11 @@ class PuzzleLibraryFilterTest {
         assertThat(RANGE.bands()).isEqualTo(List.of(band(1400, 1600), band(1600, 1800)));
         assertThat(new PuzzleLibraryFilter(1300, 1600, 90, 80, 200).bands())
                 .isEqualTo(List.of(band(1300, 1500), band(1500, 1600)));
-        // A whole library has no range of its own, so the first bands stay (owner decision, 2026-12-14).
-        assertThat(PuzzleLibraryFilter.WHOLE.bands())
-                .isEqualTo(List.of(band(1500, 1700), band(1700, 1900), band(1900, 2100), band(2100, 2300)));
+        // A range can start and end at any multiple of 50.
+        assertThat(new PuzzleLibraryFilter(1450, 1650, 90, 80, 200).bands()).isEqualTo(List.of(band(1450, 1650)));
+        // A whole library is split over every rating; no range is fixed (owner decision 9).
+        assertThat(PuzzleLibraryFilter.WHOLE.bands()).hasSize(20)
+                .startsWith(band(100, 300)).contains(band(1500, 1700)).endsWith(band(3900, 4000));
     }
 
     @Test
@@ -48,7 +50,7 @@ class PuzzleLibraryFilterTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PuzzleLibraryFilter(1400, 1400, 90, 80, 200))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PuzzleLibraryFilter(1400, 1850, 90, 80, 200))
+        assertThatThrownBy(() -> new PuzzleLibraryFilter(1400, 1825, 90, 80, 200))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PuzzleLibraryFilter(0, 1800, 90, 80, 200))
                 .isInstanceOf(IllegalArgumentException.class);

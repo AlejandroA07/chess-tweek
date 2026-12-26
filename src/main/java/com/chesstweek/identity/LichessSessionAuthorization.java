@@ -3,6 +3,8 @@ package com.chesstweek.identity;
 import java.util.Objects;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 public final class LichessSessionAuthorization {
 
     public enum Type {
@@ -25,6 +27,7 @@ public final class LichessSessionAuthorization {
     private final String accessToken;
     private final boolean clearCookie;
     private final Long retryAfterSeconds;
+    private final @Nullable Integer puzzleRating;
 
     private LichessSessionAuthorization(
             Type type,
@@ -33,7 +36,8 @@ public final class LichessSessionAuthorization {
             String username,
             String accessToken,
             boolean clearCookie,
-            Long retryAfterSeconds) {
+            Long retryAfterSeconds,
+            @Nullable Integer puzzleRating) {
         this.type = type;
         this.accountId = accountId;
         this.lichessAccountId = lichessAccountId;
@@ -41,6 +45,7 @@ public final class LichessSessionAuthorization {
         this.accessToken = accessToken;
         this.clearCookie = clearCookie;
         this.retryAfterSeconds = retryAfterSeconds;
+        this.puzzleRating = puzzleRating;
     }
 
     public static LichessSessionAuthorization connected(
@@ -52,11 +57,12 @@ public final class LichessSessionAuthorization {
                 Objects.requireNonNull(username),
                 Objects.requireNonNull(accessToken),
                 false,
+                null,
                 null);
     }
 
     public static LichessSessionAuthorization local(String accountId) {
-        return new LichessSessionAuthorization(Type.LOCAL, Objects.requireNonNull(accountId), null, null, null, false, null);
+        return new LichessSessionAuthorization(Type.LOCAL, Objects.requireNonNull(accountId), null, null, null, false, null, null);
     }
 
     /** Whether the account is known, with or without Lichess. */
@@ -73,22 +79,28 @@ public final class LichessSessionAuthorization {
             throw new IllegalStateException("Lichess session is not connected");
         }
         return new LichessSessionAuthorization(
-                Type.CONNECTED, Objects.requireNonNull(accountId), lichessAccountId, username, accessToken, false, null);
+                Type.CONNECTED, Objects.requireNonNull(accountId), lichessAccountId, username, accessToken, false, null, puzzleRating);
+    }
+
+    /** The same Lichess connection with the player's Lichess puzzle rating, null when there is none. */
+    public LichessSessionAuthorization withPuzzleRating(@Nullable Integer rating) {
+        return new LichessSessionAuthorization(
+                type, accountId, lichessAccountId, username, accessToken, clearCookie, retryAfterSeconds, rating);
     }
 
     public static LichessSessionAuthorization disconnected(boolean clearCookie) {
         return new LichessSessionAuthorization(
-                Type.DISCONNECTED, null, null, null, null, clearCookie, null);
+                Type.DISCONNECTED, null, null, null, null, clearCookie, null, null);
     }
 
     public static LichessSessionAuthorization rateLimited(Long retryAfterSeconds) {
         return new LichessSessionAuthorization(
-                Type.RATE_LIMITED, null, null, null, null, false, retryAfterSeconds);
+                Type.RATE_LIMITED, null, null, null, null, false, retryAfterSeconds, null);
     }
 
     public static LichessSessionAuthorization unavailable() {
         return new LichessSessionAuthorization(
-                Type.UPSTREAM_UNAVAILABLE, null, null, null, null, false, null);
+                Type.UPSTREAM_UNAVAILABLE, null, null, null, null, false, null, null);
     }
 
     public Type type() {
@@ -109,6 +121,11 @@ public final class LichessSessionAuthorization {
 
     public String username() {
         return username;
+    }
+
+    /** The connected player's Lichess puzzle rating, or null when there is none. */
+    public @Nullable Integer puzzleRating() {
+        return puzzleRating;
     }
 
     public boolean clearCookie() {

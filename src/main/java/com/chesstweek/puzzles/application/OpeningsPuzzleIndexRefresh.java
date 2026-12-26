@@ -21,13 +21,15 @@ import com.chesstweek.shared.database.MaintenanceLock;
  * Startup. Every later Puzzle import rebuilds it as well, so an unchanged library and unchanged
  * rules cost one query per start.
  *
+ * <p>Tactic patterns and Study this variation read their ratings and quality from the same library
+ * filter but record no rules of their own, so every index is rebuilt together, as an import does.
+ *
  * <p>A small library (the built-in Puzzles) is built at once, before the web server starts, in
  * milliseconds. A downloaded library takes a few seconds, so it is built in the background once
  * the application is ready: the server opens at once, and from the first request the index is
  * reported as {@link #preparing} until it is built. The build takes its turn with imports through
  * the {@link MaintenanceLock}. A failure is logged and never stops the application; the next start
- * tries again. (The pattern families stay filled before the server starts, because a training action
- * must never race their rebuild.)
+ * tries again.
  */
 @Component
 class OpeningsPuzzleIndexRefresh implements SmartInitializingSingleton, DisposableBean {
@@ -40,6 +42,7 @@ class OpeningsPuzzleIndexRefresh implements SmartInitializingSingleton, Disposab
     private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(30);
 
     private final OpeningsPuzzleStore store;
+    private final PuzzleLibraryStore library;
     private final MaintenanceLock maintenance;
     private final int backgroundFromPuzzles;
     private final Clock clock = Clock.systemUTC();
@@ -48,12 +51,15 @@ class OpeningsPuzzleIndexRefresh implements SmartInitializingSingleton, Disposab
     private volatile Thread worker;
 
     @Autowired
-    OpeningsPuzzleIndexRefresh(OpeningsPuzzleStore store, MaintenanceLock maintenance) {
-        this(store, maintenance, BACKGROUND_FROM_PUZZLES);
+    OpeningsPuzzleIndexRefresh(
+            OpeningsPuzzleStore store, PuzzleLibraryStore library, MaintenanceLock maintenance) {
+        this(store, library, maintenance, BACKGROUND_FROM_PUZZLES);
     }
 
-    OpeningsPuzzleIndexRefresh(OpeningsPuzzleStore store, MaintenanceLock maintenance, int backgroundFromPuzzles) {
+    OpeningsPuzzleIndexRefresh(OpeningsPuzzleStore store, PuzzleLibraryStore library,
+            MaintenanceLock maintenance, int backgroundFromPuzzles) {
         this.store = store;
+        this.library = library;
         this.maintenance = maintenance;
         this.backgroundFromPuzzles = backgroundFromPuzzles;
     }
@@ -114,7 +120,7 @@ class OpeningsPuzzleIndexRefresh implements SmartInitializingSingleton, Disposab
 
     private void rebuild() {
         long started = clock.millis();
-        store.rebuild();
-        LOGGER.info("Built the Openings Puzzles index in {} ms", clock.millis() - started);
+        library.refreshIndexes();
+        LOGGER.info("Rebuilt the Puzzle indexes in {} ms", clock.millis() - started);
     }
 }

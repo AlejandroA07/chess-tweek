@@ -195,6 +195,12 @@ export interface ChessComRetrievalResponse {
     updated: number;
 }
 
+export interface CommandsResponse {
+    commands: string[];
+    replaced: boolean;
+    task: string | null;
+}
+
 export interface CompactionResponse {
     bytesAfter: number | null;
     bytesBefore: number;
@@ -287,6 +293,7 @@ export interface EngineProfileResponse {
 }
 
 export interface EngineResponse {
+    browserStandsIn: boolean;
     engineName: string | null;
     path: string | null;
     profile: EngineProfileResponse | null;
@@ -1567,6 +1574,7 @@ export interface Version {
 }
 
 export interface VersionResponse {
+    browserMade: boolean;
     completedAt: string;
     currentProfile: boolean;
     id: number;

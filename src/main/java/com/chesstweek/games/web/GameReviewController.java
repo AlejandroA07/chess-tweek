@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.chesstweek.games.api.EngineProfile;
 import com.chesstweek.games.api.GameAnalysisSummaries;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
@@ -152,7 +153,8 @@ public final class GameReviewController {
 
     private static VersionResponse version(GameReviews.VersionInfo info) {
         return info == null ? null
-                : new VersionResponse(info.id(), info.completedAt().toString(), info.currentProfile());
+                : new VersionResponse(info.id(), info.completedAt().toString(), info.currentProfile(),
+                        EngineProfile.isBrowserEngine(info.engineName()));
     }
 
     private static SelectedResponse selected(GameReviews.SideReview side) {
@@ -192,7 +194,8 @@ public final class GameReviewController {
             @Nullable VersionResponse opponentMoves,
             @Nullable SelectedResponse selected) {}
 
-    public record VersionResponse(long id, String completedAt, boolean currentProfile) {}
+    /** {@code browserMade} reviews can be made again with the Mac's Stockfish. */
+    public record VersionResponse(long id, String completedAt, boolean currentProfile, boolean browserMade) {}
 
     public record SelectedResponse(
             ReviewSide side,

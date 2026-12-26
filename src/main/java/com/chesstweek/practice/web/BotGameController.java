@@ -105,7 +105,7 @@ public final class BotGameController {
                 && body.minutes() != null && BotGames.MINUTES.contains(body.minutes());
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
             // Without a benchmark Stockfish cannot move, so the game would stop at its first reply.
-            if (benchmark.currentProfile().isEmpty()) {
+            if (!benchmark.canSearch()) {
                 return error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_MISSING);
             }
             BotGames.Started started = games.start(account, body.rating(), body.minutes(), openings);

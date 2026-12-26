@@ -55,10 +55,12 @@ class StockfishEnginePlayerServiceTest {
         assertThat(engine.received())
                 .containsSubsequence("setoption name Skill Level value 0", "go depth 1")
                 .noneMatch(command -> command.contains("UCI_"));
-        // A low draw plays any legal move: here the last of the twenty.
-        String random = service(directory, engine("Stockfish 19", "bestmove e2e4"), PROFILE, fixed(0.01, 19))
+        // A low draw plays any legal move. Their order varies between runs, so one that is not
+        // Stockfish's own move is picked.
+        int other = START.legalMoves().indexOf("e2e4") == 19 ? 18 : 19;
+        String random = service(directory, engine("Stockfish 19", "bestmove e2e4"), PROFILE, fixed(0.01, other))
                 .move(START, 400).move();
-        assertThat(random).isEqualTo(START.legalMoves().get(19)).isNotEqualTo("e2e4");
+        assertThat(random).isEqualTo(START.legalMoves().get(other)).isNotEqualTo("e2e4");
     }
 
     @Test
@@ -166,6 +168,11 @@ class StockfishEnginePlayerServiceTest {
             @Override
             public Optional<EngineProfile> latest() {
                 return Optional.ofNullable(profile);
+            }
+
+            @Override
+            public Optional<EngineProfile> latestOfBrowser() {
+                return Optional.empty();
             }
         };
     }

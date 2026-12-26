@@ -117,6 +117,11 @@ class StockfishPositionAnalysisServiceTest {
             public Optional<EngineProfile> latest() {
                 return Optional.ofNullable(profile);
             }
+
+            @Override
+            public Optional<EngineProfile> latestOfBrowser() {
+                return Optional.empty();
+            }
         };
     }
 

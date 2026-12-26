@@ -935,6 +935,29 @@ describe('Game review', () => {
     release()
   })
 
+  it.each([
+    { browserStandsIn: false, offered: true },
+    { browserStandsIn: true, offered: false },
+  ])('offers to redo a review by the built-in Stockfish once the Mac has one: $offered', async ({ browserStandsIn, offered }) => {
+    const base = review({ opponent: true })
+    reviews[''] = { status: 200, body: { ...base, myMoves: { ...base.myMoves, browserMade: true } } }
+    reviews['?side=opponent_moves'] = { status: 200, body: base }
+    extras['/api/engine'] = { state: browserStandsIn ? 'not_installed' : 'ready', path: null, engineName: null, browserStandsIn, profile: null }
+    render(<App />)
+
+    expect(await screen.findByText(/Made by the smaller built-in Stockfish/)).toBeInTheDocument()
+    await waitFor(() => expect(requests.some((request) => request.url === '/api/engine')).toBe(true))
+    if (!offered) {
+      expect(screen.queryByRole('button', { name: /again$/ })).not.toBeInTheDocument()
+      return
+    }
+    fireEvent.click(await screen.findByRole('button', { name: /^Analyze .* again$/ }))
+    await waitFor(() => {
+      const start = requests.find((request) => request.url.endsWith('/analyses'))
+      expect(start?.init?.body).toBe(JSON.stringify({ perspective: 'my_moves' }))
+    })
+  })
+
   it('opens Test mode once the game has puzzles, and leaves it again', async () => {
     extras['/puzzles'] = { puzzles: [{ id: 5, ply: 6, list: null }] }
     render(<App />)

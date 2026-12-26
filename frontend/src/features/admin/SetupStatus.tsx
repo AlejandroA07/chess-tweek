@@ -67,6 +67,7 @@ function lichessRow(lichess: LichessStatus): Omit<Row, 'piece'> {
 }
 
 function engineRow(status: EngineStatus): Omit<Row, 'piece'> {
+  if (status.browserStandsIn) return { mark: 'ready', text: 'Using the built-in Stockfish' }
   switch (status.state) {
     case 'ready': return { mark: 'ready', text: status.engineName === null ? 'Ready' : `Ready: ${status.engineName}` }
     case 'not_checked': return { mark: 'unknown', text: 'Not checked yet' }

@@ -14,6 +14,7 @@ import { loadMoveNotes, type MoveNote } from './moveNotes'
 import { importKey, loadImport, loadImportedGame, ImportRequestError } from '../imported/importApi'
 import { IMPORTED } from '../imported/importedRoutes'
 import { routePath } from '../../shared/ui/routePath'
+import { ENGINE_QUERY, requestEngineStatus } from '../admin/engine'
 import { GameTest } from './GameTest'
 import { ReviewRequestError, requestRepertoireCheck, requestReview, type GameReview as Review, type ReviewFailure, type ReviewSide } from './reviewData'
 import { useGameAnalysis } from './useGameAnalysis'
@@ -87,6 +88,16 @@ export function GameReview({
     [queryClient, source, id],
   )
   const analysis = useGameAnalysis({ enabled: true, onCompleted: reload, onSessionFailure })
+
+  // A review the built-in Stockfish made can be made again once the Mac's own works.
+  const browserMade = reviewQuery.data?.myMoves?.browserMade === true || reviewQuery.data?.opponentMoves?.browserMade === true
+  const engineQuery = useQuery({
+    queryKey: ENGINE_QUERY,
+    queryFn: ({ signal }) => requestEngineStatus(signal),
+    enabled: browserMade,
+  })
+  const nativeWorks = engineQuery.data !== undefined && !engineQuery.data.browserStandsIn
+    && (engineQuery.data.state === 'ready' || engineQuery.data.state === 'not_checked')
 
   const [testing, setTesting] = useState(false)
   const navigate = useNavigate()
@@ -242,6 +253,7 @@ export function GameReview({
         if (perspective !== 'both') setSide(perspective)
         analysis.start(review.game, perspective)
       }}
+      canRedo={nativeWorks}
       onTest={() => setTesting(true)}
       onNoteSaving={(note) => void storeResult<MoveNote[]>(queryClient, notesKey, (current) =>
         [...(current ?? []).filter((item) => item.ply !== note.ply), note].sort((a, b) => a.ply - b.ply))}

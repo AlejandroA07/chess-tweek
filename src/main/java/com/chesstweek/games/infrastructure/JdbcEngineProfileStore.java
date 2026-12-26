@@ -31,6 +31,7 @@ public class JdbcEngineProfileStore implements EngineProfileStore {
     private static final String LATEST = """
             SELECT *
             FROM game_review_engine_profile
+            WHERE (engine_name LIKE '% WASM') = :browser
             ORDER BY id DESC
             LIMIT 1
             """;
@@ -64,7 +65,16 @@ public class JdbcEngineProfileStore implements EngineProfileStore {
 
     @Override
     public Optional<EngineProfile> latest() {
-        return namedJdbc.query(LATEST, new MapSqlParameterSource(), JdbcEngineProfileStore::map)
+        return newest(false);
+    }
+
+    @Override
+    public Optional<EngineProfile> latestOfBrowser() {
+        return newest(true);
+    }
+
+    private Optional<EngineProfile> newest(boolean browser) {
+        return namedJdbc.query(LATEST, new MapSqlParameterSource("browser", browser ? 1 : 0), JdbcEngineProfileStore::map)
                 .stream()
                 .findFirst();
     }

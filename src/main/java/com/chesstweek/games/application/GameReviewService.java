@@ -87,7 +87,7 @@ public class GameReviewService implements GameReviews {
     private static VersionInfo info(StoredVersion version) {
         return version == null ? null
                 : new VersionInfo(version.id(), version.completedAt(), version.currentProfile(),
-                        version.moveCount(), version.inaccuracies(), version.mistakes(), version.blunders());
+                        version.engineName(), version.moveCount(), version.inaccuracies(), version.mistakes(), version.blunders());
     }
 
     private static SideReview sideReview(

@@ -71,7 +71,7 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                     "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'a' THEN '-attack' ELSE '-check' END)",
                     List.of("bishop-attack", "bishop-check", "rook-attack", "rook-check", "queen-attack", "queen-check"))));
 
-    /** Adds the motifs that are one family each, whatever the fingerprint (decisions 15 and 16). */
+    /** Adds the motifs that are one family each, whatever the fingerprint (decisions 15 to 17). */
     private static Map<String, Grouping> groupings(Map<String, Grouping> byPiece) {
         Map<String, Grouping> groupings = new HashMap<>(byPiece);
         for (String theme : PatternFamilies.ONE_FAMILY) {

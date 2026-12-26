@@ -91,6 +91,10 @@ const HANGING_LIST = {
   motif: 'hangingPiece', families: [{ key: 'hanging-piece', puzzles: 9_000, packages: [band('1500-1700', 9_000)] }],
 }
 
+const QUIET_LIST = {
+  motif: 'quietMove', families: [{ key: 'quiet-move', puzzles: 8_000, packages: [band('1500-1700', 8_000)] }],
+}
+
 function knight(first: { presented: number; lastRating: number } | null) {
   return { motif: 'fork', key: 'knight', packages: [band('1500-1700', 25_659, first), band('1900-2100', 12_363)] }
 }
@@ -110,7 +114,7 @@ describe('Tactic patterns', () => {
 
   it('lists each motif apart, one card per family, largest first, with its packages', async () => {
     const requests = stub((url) => url === EVERY ? response({
-      motifs: [LIST, PIN_LIST, SKEWER_LIST, DISCOVERED_LIST, HANGING_LIST, NO_MATES, SMOTHERED_LIST, BACK_RANK_LIST],
+      motifs: [LIST, PIN_LIST, SKEWER_LIST, DISCOVERED_LIST, HANGING_LIST, QUIET_LIST, NO_MATES, SMOTHERED_LIST, BACK_RANK_LIST],
     }) : undefined)
     show({ kind: 'families', family: null, band: null })
 
@@ -140,6 +144,8 @@ describe('Tactic patterns', () => {
       .toEqual(['Queen attacks opened by another piece', 'Bishop checks uncovered by another piece'])
     const others = within(screen.getByRole('region', { name: 'Other motifs' })).getAllByRole('listitem')
     expect(others.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Hanging piece'])
+    const advanced = within(screen.getByRole('region', { name: 'Advanced themes' })).getAllByRole('listitem')
+    expect(advanced.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Quiet move'])
     // The named mates share a section, largest first, though each is a motif of its own on the server.
     const mates = within(screen.getByRole('region', { name: 'Named mates' })).getAllByRole('listitem')
     expect(mates.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Back rank mate', 'Smothered mate'])

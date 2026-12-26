@@ -110,7 +110,7 @@ describe('ThinkingPractice', () => {
         })) })
         return response({ motifs: [
           motif('fork', ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king']), motif('pin', ['rook-wins']),
-          motif('skewer', ['rook-king']), motif('discoveredAttack', ['queen-attack']), motif('sacrifice', ['sacrifice']),
+          motif('skewer', ['rook-king']), motif('discoveredAttack', ['queen-attack']), motif('sacrifice', ['sacrifice']), motif('zugzwang', ['zugzwang']),
           motif('backRankMate', ['back-rank-mate']), motif('smotheredMate', ['smothered-mate']),
         ] })
       }
@@ -130,7 +130,7 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
-    expect(await within(card('Tactic patterns')).findByText('12 families of forks, pins, skewers, discovered attacks, other motifs and named mates')).toBeInTheDocument()
+    expect(await within(card('Tactic patterns')).findByText('13 families of forks, pins, skewers, discovered attacks, other motifs, advanced themes and named mates')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
 

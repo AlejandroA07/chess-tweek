@@ -38,7 +38,7 @@ import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
 
-/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through, discovered attacks by the piece behind and whether it gives check, and one family for each other motif and named mate. */
+/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through, discovered attacks by the piece behind and whether it gives check, and one family for each other motif, advanced theme and named mate. */
 
 /** Each family's name, and the start of the sentence on its page. */
 const PIECE_FAMILIES: Record<Exclude<TacticFamilyKey, TacticThemeKey>, { name: string; about: string }> = {
@@ -80,6 +80,17 @@ const THEME_NAMES: Record<TacticThemeKey, string> = {
   'queenside-attack': 'Queenside attack',
   sacrifice: 'Sacrifice',
   'trapped-piece': 'Trapped piece',
+  attraction: 'Attraction',
+  clearance: 'Clearance',
+  'collinear-move': 'Collinear move',
+  'defensive-move': 'Defensive move',
+  deflection: 'Deflection',
+  'discovered-check': 'Discovered check',
+  interference: 'Interference',
+  intermezzo: 'Intermezzo',
+  'quiet-move': 'Quiet move',
+  'x-ray-attack': 'X-ray attack',
+  zugzwang: 'Zugzwang',
   'anastasia-mate': 'Anastasia’s mate',
   'arabian-mate': 'Arabian mate',
   'back-rank-mate': 'Back rank mate',
@@ -200,7 +211,7 @@ function showSection(section: TacticSectionKey) {
   heading?.focus({ preventScroll: true })
 }
 
-/** The Tactic patterns page: a section per motif, one for the other motifs and one for the named mates, with one card per family, largest first. */
+/** The Tactic patterns page: a section per motif, one each for the other motifs, the advanced themes and the named mates, with one card per family, largest first. */
 export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const { state, reload } = useLoad<TacticSection[]>([...TACTIC_PATTERNS_QUERY, 'list'], loadTacticPatterns, onSessionFailure)
   const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }

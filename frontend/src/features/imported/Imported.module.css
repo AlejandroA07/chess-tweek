@@ -32,6 +32,11 @@
   max-width: 34rem;
 }
 
+/* A chosen file's name may be long and without spaces. */
+.form p {
+  overflow-wrap: anywhere;
+}
+
 .form textarea {
   font-family: var(--font-technical);
   font-size: 0.875rem;

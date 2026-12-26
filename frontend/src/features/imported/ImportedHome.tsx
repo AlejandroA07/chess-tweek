@@ -55,7 +55,7 @@ function ImportForm({ onSessionFailure }: { onSessionFailure: SessionFailure }) 
     const input = event.target
     const file = input.files?.[0]
     if (file === undefined) return
-    setBusy(true)
+    // The button stays enabled: disabling it would drop the keyboard focus the picker just gave back.
     setError(null)
     try {
       const read = await readImportFile(file)
@@ -71,7 +71,6 @@ function ImportForm({ onSessionFailure }: { onSessionFailure: SessionFailure }) 
     } finally {
       // Choosing the same file again, as after editing it, reads it again.
       input.value = ''
-      setBusy(false)
     }
   }
 

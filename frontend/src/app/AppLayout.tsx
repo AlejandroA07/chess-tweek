@@ -5,6 +5,7 @@ import { Outlet, useMatches } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { storeResult } from '../shared/api/queryClient'
 import { useLocalProfile } from '../features/accounts/useLocalProfile'
+import { usePuzzleLevel } from './usePuzzleLevel'
 import styles from './App.module.css'
 import { ReloadNeeded, type ConnectionProps } from './AccountPanels'
 import { AppHeader } from './AppHeader'
@@ -30,6 +31,7 @@ export function AppLayout() {
   const { profile, access: profileAccess } = useLocalProfile(sessionQuery.isPending ? { kind: 'checking' }
     : sessionQuery.data?.kind === 'connected' ? { kind: 'connected', username: sessionQuery.data.account.username }
       : { kind: 'none' })
+  usePuzzleLevel(profile !== null && session.kind === 'connected' ? session.account.id : null)
   // Pages open with the local profile and never wait for Lichess (docs/specs/no-account-needed.md,
   // rule 1). A connected session also opens them, as the server then answers for that account
   // while the profile cannot be read.

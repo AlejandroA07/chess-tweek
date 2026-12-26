@@ -21,6 +21,7 @@ import org.springframework.web.client.RestClient;
 
 import com.chesstweek.composition.web.LichessSessionController;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,7 +51,7 @@ class LichessSessionControllerTest {
         LichessAccountClient accountClient = token -> new LichessAccount(
                 "bobby",
                 "Bobby",
-                new LichessRatings(1755, 1623, 1824, 1756, 1648));
+                new LichessRatings(1755, 1623, 1824, 1756, 1648, 1690));
         var service = new LichessSessionService(
                 CLOCK,
                 accountClient,
@@ -343,7 +344,7 @@ class LichessSessionControllerTest {
                             "rapid": { "rating": 1824 },
                             "classical": { "rating": 1756 },
                             "correspondence": { "rating": 1648 },
-                            "puzzle": { "rating": 2100 }
+                            "puzzle": { "rating": 2100, "games": 40 }
                           },
                           "profile": { "bio": "not returned by Chess Tweek" }
                         }
@@ -367,6 +368,9 @@ class LichessSessionControllerTest {
                 .andExpect(jsonPath("$.account.username").value("Bobby"))
                 .andExpect(jsonPath("$.account.profile").doesNotExist())
                 .andExpect(jsonPath("$.account.ratings.puzzle").doesNotExist());
+        // Only the server uses it, for the puzzle library's level.
+        assertThat(service.authorize(cookieValue).puzzleRating()).isEqualTo(2100);
+        assertThat(service.authorize(cookieValue).forAccount("profile").puzzleRating()).isEqualTo(2100);
 
         upstream.verify();
     }

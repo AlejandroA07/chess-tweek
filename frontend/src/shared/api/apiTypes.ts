@@ -209,6 +209,7 @@ export interface CorpusResponse {
     issues: IssueResponse[];
     lastCheck: CheckResponse | null;
     latestImport: ImportResponse | null;
+    level: LevelResponse;
     storage: StorageResponse;
     stored: StoredResponse | null;
 }
@@ -723,6 +724,20 @@ export interface LeftTheoryResponse {
     status: TheoryStatus;
 }
 
+export interface LevelRatingResponse {
+    best: number;
+    checkedAt: string;
+    current: number;
+    high: number;
+    low: number;
+}
+
+export interface LevelResponse {
+    automatic: boolean;
+    rating: LevelRatingResponse | null;
+    waiting: boolean;
+}
+
 export interface LichessExplorerResponse {
     fetchedAt: DateAsString;
     moves: LichessMoveResponse[];
@@ -1080,6 +1095,7 @@ export interface PatternFamilyProgressResponse {
 }
 
 export interface Perf {
+    games: number;
     rating: number;
 }
 
@@ -1088,6 +1104,7 @@ export interface Perfs {
     bullet: Perf;
     classical: Perf;
     correspondence: Perf;
+    puzzle: Perf;
     rapid: Perf;
 }
 

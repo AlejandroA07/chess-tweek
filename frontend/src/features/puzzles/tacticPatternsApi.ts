@@ -55,7 +55,7 @@ export function motifOf(family: TacticFamilyKey): TacticMotif {
 export function isTacticBandKey(value: unknown): value is TacticBandKey {
   if (typeof value !== 'string' || !/^[1-9][0-9]{2,3}-[1-9][0-9]{2,3}$/.test(value)) return false
   const { low, high } = tacticBandRange(value)
-  return low % 100 === 0 && high % 100 === 0 && low < high && high - low <= 200
+  return low % 50 === 0 && high % 50 === 0 && low < high && high - low <= 200
 }
 
 /** A band's ratings: `low` inclusive and `high` exclusive, read from its key. */

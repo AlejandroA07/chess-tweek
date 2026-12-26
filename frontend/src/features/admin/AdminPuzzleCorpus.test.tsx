@@ -48,6 +48,7 @@ function status(overrides: Partial<CorpusStatus> = {}): CorpusStatus {
     compaction: null,
     filter: whole,
     fileKept: false,
+    level: { automatic: false, waiting: false, rating: null },
     ...overrides,
   }
 }
@@ -265,8 +266,70 @@ describe('AdminPuzzleCorpus', () => {
     const [url, init] = fetchMock.mock.lastCall as [string, RequestInit]
     expect(url).toBe('/api/admin/puzzle-corpus/imports')
     expect(JSON.parse(init.body as string)).toEqual({
-      lowRating: 1400, highRating: 1800, maxDeviation: 90, minPopularity: 80, minPlays: 200,
+      lowRating: 1400, highRating: 1800, maxDeviation: 90, minPopularity: 80, minPlays: 200, automatic: false,
     })
+  })
+
+  const levelOf = (best: number, current: number, overrides: Partial<CorpusStatus['level']> = {}): CorpusStatus['level'] => {
+    const high = Math.floor(best / 50) * 50
+    return {
+      automatic: true, waiting: false, ...overrides,
+      rating: { best, current, checkedAt: '2026-12-26T10:00:00Z', low: high - 200, high },
+    }
+  }
+  const at1650 = { lowRating: 1450, highRating: 1650, maxDeviation: 90, minPopularity: 80, minPlays: 200 }
+
+  it('recommends the Lichess puzzle rating for the first library, with Standard quality', async () => {
+    const waiting = importOf({ phase: 'paused', failureCode: 'filter_needed', downloadedBytes: 309_751_173 })
+    const fetchMock = stubFetch(
+      ok(status({ filter: null, latestImport: waiting, level: levelOf(1690, 1690) })),
+      ok(previewOf({ puzzles: 524_444, databaseBytes: 250_000_000 })),
+      ok(status({ filter: null, latestImport: importOf({ phase: 'importing' }), level: levelOf(1690, 1690) })),
+    )
+
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+    expect(await screen.findByLabelText('Ratings')).toHaveValue('level')
+    expect(screen.getByLabelText('Quality')).toHaveValue('standard')
+    expect(screen.getByText(/Your best Lichess puzzle rating is 1690/))
+      .toHaveTextContent('so the library keeps 1450–1649. It moves up by 50 when you reach 1700, and stays when your rating drops.')
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep these Puzzles' }))
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const [, init] = fetchMock.mock.lastCall as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ ...at1650, automatic: true })
+  })
+
+  it('goes back to a lower current rating on request', async () => {
+    const fetchMock = stubFetch(
+      ok(status({ stored: storedSnapshot, fileKept: true, filter: at1650, level: levelOf(1690, 1460) })),
+      ok(status({ stored: storedSnapshot, fileKept: true, filter: at1650, level: levelOf(1460, 1460, { waiting: true }) })),
+    )
+
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use my current rating, 1460' }))
+
+    expect(await screen.findByText(/Your best Lichess puzzle rating is 1460/)).toHaveTextContent('keeps 1250–1449')
+    expect(screen.getByText(/The library does not have these ratings yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Use my current rating/ })).not.toBeInTheDocument()
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/admin/puzzle-corpus/level/current-rating')
+  })
+
+  it('offers a range in steps of 50, which turns the level off', async () => {
+    const fetchMock = stubFetch(
+      ok(status({ stored: storedSnapshot, fileKept: true, filter: at1650, level: levelOf(1690, 1690) })),
+      ok(previewOf({ puzzles: 500_000, databaseBytes: 240_000_000 })),
+      ok(status({ stored: storedSnapshot, fileKept: true, filter: at1650, level: levelOf(1690, 1690, { automatic: false }) })),
+    )
+
+    render(<AdminPuzzleCorpus onSessionFailure={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText('Ratings'), { target: { value: 'range' } })
+    expect(screen.queryByText(/Your best Lichess puzzle rating/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '1750' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep these Puzzles' }))
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const [, init] = fetchMock.mock.lastCall as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ ...at1650, highRating: 1750, automatic: false })
   })
 
   it('warns what a narrower library removes, and keeps the current one on request', async () => {

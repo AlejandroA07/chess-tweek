@@ -12,6 +12,7 @@ import {
   cancelCorpusImport,
   checkCorpusUpdate,
   compactDatabase,
+  followCurrentRating,
   isActive,
   requestCorpusStatus,
   startCorpusImport,
@@ -19,11 +20,11 @@ import {
   type CorpusImport,
   type CorpusIssue,
   type CorpusStatus,
-  type LibraryFilter,
+  type LibraryChoice,
 } from '../puzzles/puzzleCorpus'
 
 type LoadState = { kind: 'loading' } | { kind: 'ready'; status: CorpusStatus } | { kind: 'error' }
-type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting'
+type Action = 'idle' | 'checking' | 'starting' | 'cancelling' | 'compacting' | 'following'
 
 const POLL_MS = 1_000
 
@@ -98,7 +99,7 @@ export function AdminPuzzleCorpus({
   const [action, setAction] = useState<Action>('idle')
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const runAction = async (kind: Exclude<Action, 'idle'>, filter?: LibraryFilter) => {
+  const runAction = async (kind: Exclude<Action, 'idle'>, filter?: LibraryChoice) => {
     setAction(kind)
     setActionError(null)
     try {
@@ -108,7 +109,9 @@ export function AdminPuzzleCorpus({
           ? await startCorpusImport(filter)
           : kind === 'compacting'
             ? await compactDatabase()
-            : await cancelCorpusImport()
+            : kind === 'following'
+              ? await followCurrentRating()
+              : await cancelCorpusImport()
       await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return
@@ -128,7 +131,7 @@ export function AdminPuzzleCorpus({
       <p className={styles.muted}>
         Chess Tweek stores the official Lichess Puzzle snapshot (CC0) on this Mac: all of it, or only the
         Puzzles you choose to keep.
-        Updates happen only when you check and import here.
+        New snapshots are downloaded only when you check and import here.
       </p>
 
       {state.kind === 'loading' && <p className={styles.muted} aria-live="polite">Loading the Puzzle Library status…</p>}
@@ -151,6 +154,7 @@ export function AdminPuzzleCorpus({
           onStart={() => void runAction('starting')}
           onCancel={() => void runAction('cancelling')}
           onCompact={() => void runAction('compacting')}
+          onCurrentRating={() => void runAction('following')}
           onFilter={(filter) => void runAction('starting', filter)}
           onSessionFailure={onSessionFailure}
         />
@@ -168,6 +172,7 @@ function CorpusDetails({
   onCancel,
   onCompact,
   onFilter,
+  onCurrentRating,
   onSessionFailure,
 }: {
   status: CorpusStatus
@@ -176,7 +181,8 @@ function CorpusDetails({
   onStart: () => void
   onCancel: () => void
   onCompact: () => void
-  onFilter: (filter: LibraryFilter) => void
+  onFilter: (filter: LibraryChoice) => void
+  onCurrentRating: () => void
   onSessionFailure: (failure: 'not_connected' | 'session_unavailable') => void
 }) {
   const latest = status.latestImport
@@ -282,6 +288,7 @@ function CorpusDetails({
           status={status}
           disabled={busy || active}
           onApply={onFilter}
+          onCurrentRating={onCurrentRating}
           onSessionFailure={onSessionFailure}
         />
       )}

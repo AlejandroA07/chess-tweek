@@ -152,9 +152,17 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
     }
 
     private static List<PatternFamilies.Band> lostBands(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
+        if (movedBand(before, after)) {
+            return List.of();
+        }
         List<PatternFamilies.Band> lost = new ArrayList<>(before.bands());
         lost.removeAll(after.bands());
         return lost;
+    }
+
+    /** A library of one band stays one: its places move with it (decision 8), as at a new level. */
+    private static boolean movedBand(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
+        return before.bands().size() == 1 && after.bands().size() == 1;
     }
 
     @Override
@@ -356,6 +364,10 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         }
         for (PatternFamilies.Band band : lostBands(before, filter)) {
             jdbc.update("DELETE FROM training_puzzle_family_progress WHERE band = ?", band.low());
+        }
+        if (movedBand(before, filter)) {
+            jdbc.update("UPDATE training_puzzle_family_progress SET band = ? WHERE band = ?",
+                    filter.bands().getFirst().low(), before.bands().getFirst().low());
         }
         categories.refreshCounts();
         if (!before.equals(filter)) {

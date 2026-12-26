@@ -105,7 +105,7 @@ class LichessSessionValidationReuseTest {
             if (failure != null) {
                 throw failure;
             }
-            return new LichessAccount("bobby", "Bobby", new LichessRatings(1755, 1623, 1824, 1756, 1648));
+            return new LichessAccount("bobby", "Bobby", new LichessRatings(1755, 1623, 1824, 1756, 1648, 1690));
         };
         var service = new LichessSessionService(
                 clock, accountClient, token -> {}, new SessionCookieSealer(key, new SecureRandom()));

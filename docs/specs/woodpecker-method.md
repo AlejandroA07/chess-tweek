@@ -19,7 +19,7 @@ A Woodpecker training mode done properly, following *The Woodpecker Method* (Axe
 ## The set (proposed)
 
 - **Size and grading:** 984 Lichess puzzles, 222 easy and 762 intermediate, easy first, as the book orders its levels. "Easy" and "intermediate" are relative to the owner's puzzle rating when the set is made. Proposal: easy is 400 to 200 points below it, intermediate 200 below to the rating itself. The book's own level ratings are not known.
-- **Quality:** the library's quality gates (`QUALITY_*` in `PuzzleCategoryIndex.java`), so each solution is clear and well tested.
+- **Quality:** the library's quality limits (`PuzzleLibraryFilter`), so each solution is clear and well tested.
 - **Mixed and blind:** motifs mixed as they come, and no theme, opening or rating is shown while solving, as the book gives "no prior information".
 - **Fixed:** chosen once, in a fixed order, the same in every cycle. A new set is a new start.
 - **What Lichess cannot copy:** the book's red herrings and positions without a tactic. Every Lichess puzzle has a winning solution.

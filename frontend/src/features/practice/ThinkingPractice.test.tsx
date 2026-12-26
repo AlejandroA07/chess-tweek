@@ -49,7 +49,9 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1600'))
       .toEqual({ kind: 'families', family: 'knight', band: '1500-1600' })
     expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1800')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/knight/1550-1700')).toBeNull()
+    expect(thinkingRoute('#/training/tactic-patterns/knight/1525-1700')).toBeNull()
+    expect(thinkingRoute('#/training/tactic-patterns/knight/1450-1650'))
+      .toEqual({ kind: 'families', family: 'knight', band: '1450-1650' })
     // The addresses from when the page was named Fork families read as the same pages.
     expect(thinkingRoute('#/training/fork-families')).toEqual({ kind: 'families', family: null, band: null })
     // The bands follow the library's rating range.

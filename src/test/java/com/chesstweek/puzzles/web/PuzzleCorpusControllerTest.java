@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +37,7 @@ class PuzzleCorpusControllerTest {
             + "?lowRating=1400&highRating=1800&maxDeviation=90&minPopularity=80&minPlays=200";
 
     private final FakeCorpus corpus = new FakeCorpus();
+    private final FakeLevel level = new FakeLevel();
 
     @Test
     void reportsStoredSnapshotProgressAndIssuesForTheConnectedOwner() throws Exception {
@@ -247,11 +249,126 @@ class PuzzleCorpusControllerTest {
     }
 
     private MockMvc mockMvc(LichessSessionAuthorizer authorizer) {
-        return MockMvcBuilders.standaloneSetup(new PuzzleCorpusController(authorizer, corpus)).build();
+        return MockMvcBuilders.standaloneSetup(new PuzzleCorpusController(authorizer, corpus, level)).build();
     }
 
     private static LichessSessionAuthorizer connected() {
         return sealed -> LichessSessionAuthorization.connected("owner-id", "ChessOwner", "liu_token");
+    }
+
+    @Test
+    void readsTheRatingFromTheLichessSessionAndReportsTheLevel() throws Exception {
+        mockMvc(rated("owner-id", 1690)).perform(post(LEVEL + "/checks").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level.automatic").value(true))
+                .andExpect(jsonPath("$.level.waiting").value(false))
+                .andExpect(jsonPath("$.level.rating.best").value(1690))
+                .andExpect(jsonPath("$.level.rating.low").value(1450))
+                .andExpect(jsonPath("$.level.rating.high").value(1650));
+        assertThat(level.read).isEqualTo(1690);
+
+        mockMvc(rated("owner-id", 1690)).perform(post(LEVEL + "/current-rating").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk());
+        assertThat(level.resets).isEqualTo(1);
+    }
+
+    @Test
+    void aMissingRatingAndAnotherLichessAccountsRatingAreNotUsed() throws Exception {
+        mockMvc(rated("owner-id", null)).perform(post(LEVEL + "/checks").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level.rating").isEmpty());
+        mockMvc(rated("someone-else", 2400)).perform(post(LEVEL + "/checks").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk());
+        assertThat(level.read).isNull();
+    }
+
+    @Test
+    void refusesLevelChangesFromAnotherOriginOrWithoutTheSession() throws Exception {
+        for (String path : List.of("/checks", "/current-rating")) {
+            mockMvc(connected()).perform(post(LEVEL + path).cookie(SESSION).header("Origin", "https://evil.example"))
+                    .andExpect(status().isForbidden());
+            mockMvc(sealed -> LichessSessionAuthorization.disconnected(true))
+                    .perform(post(LEVEL + path).cookie(SESSION).header("Origin", ORIGIN))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error").value("not_connected"));
+        }
+        // The local account alone has no Lichess rating to read.
+        mockMvc(sealed -> LichessSessionAuthorization.local("owner-id"))
+                .perform(post(LEVEL + "/checks").header("Origin", ORIGIN))
+                .andExpect(status().isUnauthorized());
+        assertThat(level.read).isNull();
+        assertThat(level.resets).isZero();
+    }
+
+    @Test
+    void passesOnWhetherTheOwnerChoseTheLevel() throws Exception {
+        MockMvc mockMvc = mockMvc(connected());
+        String automatic = FILTER_JSON.replace("}", ", \"automatic\": true}");
+        // Without a rating there is no level to follow.
+        mockMvc.perform(post("/api/admin/puzzle-corpus/imports").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(automatic))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_request"));
+        level.read = 1690;
+        mockMvc.perform(post("/api/admin/puzzle-corpus/imports").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(automatic))
+                .andExpect(status().isOk());
+        assertThat(level.automatic).isTrue();
+        mockMvc.perform(post("/api/admin/puzzle-corpus/imports").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(FILTER_JSON))
+                .andExpect(status().isOk());
+        assertThat(level.automatic).isFalse();
+    }
+
+    private static final String LEVEL = "/api/admin/puzzle-corpus/level";
+
+    /** The owner's profile, connected to Lichess as {@code accountId} with this puzzle rating. */
+    private static LichessSessionAuthorizer rated(String accountId, Integer rating) {
+        return new LichessSessionAuthorizer() {
+            @Override
+            public LichessSessionAuthorization authorize(String sealedSession) {
+                return LichessSessionAuthorization.local("owner-id");
+            }
+
+            @Override
+            public LichessSessionAuthorization authorizeConnected(String sealedSession) {
+                return LichessSessionAuthorization.connected(accountId, "ChessOwner", "liu_token").withPuzzleRating(rating);
+            }
+        };
+    }
+
+    /** Hands a chosen filter to the corpus, as the real level does. */
+    private final class FakeLevel implements PuzzleLevel {
+        private Integer read;
+        private int resets;
+        private boolean automatic = true;
+
+        @Override
+        public State state() {
+            return new State(automatic, read == null ? null
+                    : new Rating(read, read, Instant.parse("2026-12-26T10:00:00Z")), false);
+        }
+
+        @Override
+        public State ratingRead(int rating) {
+            read = rating;
+            return state();
+        }
+
+        @Override
+        public PuzzleCorpus.StartResult choose(boolean automatic, PuzzleLibraryFilter filter) {
+            if (automatic && read == null) {
+                throw new IllegalArgumentException("No rating");
+            }
+            this.automatic = automatic;
+            return corpus.startImport(filter);
+        }
+
+        @Override
+        public State useCurrentRating() {
+            resets++;
+            return state();
+        }
     }
 
     private static final class FakeCorpus implements PuzzleCorpus {

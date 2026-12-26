@@ -38,6 +38,7 @@ import com.chesstweek.MigratedDatabase;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.shared.database.MaintenanceLock;
@@ -596,6 +597,48 @@ class PuzzleCorpusLifecycleTest {
             assertThat(corpusIds(application.getBean(JdbcTemplate.class))).hasSize(total / 2);
             assertThat(lichess.gets).hasValue(1);
             assertThat(corpusFiles()).hasSize(1);
+        }
+    }
+
+    @Test
+    void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndMovesThePlaces() throws Exception {
+        lichess.publish(snapshot(
+                record("L1449", 1449, "fork short", ""), record("L1450", 1450, "fork short", ""),
+                record("L1500", 1500, "fork short", ""), record("L1649", 1649, "fork short", ""),
+                record("L1699", 1699, "fork short", ""), record("L1700", 1700, "fork short", "")),
+                "\"l1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            PuzzleLevel level = application.getBean(PuzzleLevel.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            corpus.checkForUpdate();
+
+            // A rating alone downloads nothing.
+            assertThat(level.ratingRead(1690).automatic()).isTrue();
+            assertThat(lichess.gets).hasValue(0);
+            assertThat(level.choose(true, new PuzzleLibraryFilter(null, null, 90, 80, 200)))
+                    .isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).containsExactly("L1450", "L1500", "L1649");
+
+            jdbc.update("""
+                    INSERT INTO training_puzzle_family_progress (
+                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                        last_puzzle_id, presented, updated_at_ms)
+                    VALUES ('owner-id', 'fork', 'knight', 1450, 12, 3, 1500, 1, 1, 0)
+                    """);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1500, 1700, 90, 80, 200)).placesReset()).isZero();
+
+            level.ratingRead(1450);
+            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1450, 1650, 90, 80, 200));
+            level.ratingRead(1700);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).containsExactly("L1500", "L1649", "L1699");
+            assertThat(level.state().waiting()).isFalse();
+            assertThat(lichess.gets).hasValue(1);
+        }
+        try (var application = start(database(), List.of())) {
+            assertThat(application.getBean(PuzzleLevel.class).state().rating().best()).isEqualTo(1700);
         }
     }
 

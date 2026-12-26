@@ -5,6 +5,7 @@ import type {
   FilterResponse,
   ImportResponse,
   IssueResponse,
+  LevelResponse,
   Phase,
   PreviewResponse,
   StorageResponse,
@@ -27,6 +28,10 @@ export type CorpusStatus = CorpusResponse
 /** Which Puzzles the library keeps; `highRating` is exclusive, and both ratings are null for all. */
 export type LibraryFilter = FilterResponse
 export type LibraryPreview = PreviewResponse
+/** The automatic level: the Lichess puzzle rating the library follows, once Lichess gave one. */
+export type LibraryLevel = LevelResponse
+/** A filter to store; `automatic` follows the Lichess puzzle rating instead of its ratings. */
+export type LibraryChoice = LibraryFilter & { automatic: boolean }
 
 export type CorpusFailure =
   | 'not_connected'
@@ -73,7 +78,7 @@ export function checkCorpusUpdate(): Promise<CorpusStatus> {
 }
 
 /** Without a filter, resumes the import or downloads the checked update with the saved one. */
-export function startCorpusImport(filter?: LibraryFilter): Promise<CorpusStatus> {
+export function startCorpusImport(filter?: LibraryChoice): Promise<CorpusStatus> {
   return send('/api/admin/puzzle-corpus/imports', filter === undefined ? { method: 'POST' } : {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -89,6 +94,16 @@ export function previewLibrary(filter: LibraryFilter, signal?: AbortSignal): Pro
   query.set('minPopularity', String(filter.minPopularity))
   query.set('minPlays', String(filter.minPlays))
   return send<LibraryPreview>(`/api/admin/puzzle-corpus/preview?${query}`, { method: 'GET', signal })
+}
+
+/** Reads the connected player's Lichess puzzle rating; a new level then updates the library. */
+export function checkPuzzleLevel(): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/level/checks', { method: 'POST' })
+}
+
+/** Lets the level follow the current Lichess puzzle rating, even when it is below the best one. */
+export function followCurrentRating(): Promise<CorpusStatus> {
+  return send('/api/admin/puzzle-corpus/level/current-rating', { method: 'POST' })
 }
 
 export function cancelCorpusImport(): Promise<CorpusStatus> {

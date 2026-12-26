@@ -73,7 +73,7 @@ final class HttpLichessAccountClient implements LichessAccountClient {
 
         private LichessAccount toAccount() {
             LichessRatings ratings = perfs == null
-                    ? new LichessRatings(null, null, null, null, null)
+                    ? new LichessRatings(null, null, null, null, null, null)
                     : perfs.toRatings();
             return new LichessAccount(id, username, ratings);
         }
@@ -85,7 +85,8 @@ final class HttpLichessAccountClient implements LichessAccountClient {
             Perf blitz,
             Perf rapid,
             Perf classical,
-            Perf correspondence) {
+            Perf correspondence,
+            Perf puzzle) {
 
         private LichessRatings toRatings() {
             return new LichessRatings(
@@ -93,7 +94,8 @@ final class HttpLichessAccountClient implements LichessAccountClient {
                     rating(blitz),
                     rating(rapid),
                     rating(classical),
-                    rating(correspondence));
+                    rating(correspondence),
+                    puzzle == null || puzzle.games() == null || puzzle.games() == 0 ? null : puzzle.rating());
         }
 
         private static Integer rating(Perf performance) {
@@ -102,5 +104,5 @@ final class HttpLichessAccountClient implements LichessAccountClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Perf(Integer rating) {}
+    private record Perf(Integer rating, Integer games) {}
 }

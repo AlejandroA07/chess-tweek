@@ -17,7 +17,8 @@ import java.util.stream.Stream;
  * king or another piece ({@code rook-king}, {@code bishop-piece}; decision 12, 2026-12-26). A Discovered attack family is
  * the piece behind the one that moves, and whether it attacks or gives check ({@code queen-attack},
  * {@code rook-check}; decision 13, 2026-12-26). A named mate is one family ({@code smothered-mate};
- * decision 15, 2026-12-26), and so is each other motif ({@code hanging-piece}; decision 16, 2026-12-26).
+ * decision 15, 2026-12-26), and so is each other motif ({@code hanging-piece}; decision 16,
+ * 2026-12-26) and advanced Theme ({@code quiet-move}; decision 17, 2026-12-27).
  *
  * <p>Inside a family the owner chooses how alike the Puzzles are (decision 14, 2026-12-26): the whole family,
  * a group by target, or a group by exact moves. A group's key is the end of the fingerprint ({@code n-kq}) or
@@ -36,6 +37,11 @@ public interface PatternFamilies {
             "advancedPawn", "attackingF2F7", "capturingDefender", "doubleCheck", "exposedKing", "hangingPiece",
             "kingsideAttack", "queensideAttack", "sacrifice", "trappedPiece");
 
+    /** Lichess's advanced Themes, each with one family (decision 17, 2026-12-27). */
+    List<String> ADVANCED_THEMES = List.of(
+            "attraction", "clearance", "collinearMove", "defensiveMove", "deflection", "discoveredCheck",
+            "interference", "intermezzo", "quietMove", "xRayAttack", "zugzwang");
+
     /** The Lichess Themes of the named mates, each a motif with one family (decision 15, 2026-12-26). */
     List<String> NAMED_MATES = List.of(
             "anastasiaMate", "arabianMate", "backRankMate", "balestraMate", "blindSwineMate", "bodenMate",
@@ -44,7 +50,7 @@ public interface PatternFamilies {
             "vukovicMate");
 
     /** The motifs that are one family each, named by their Theme ({@link #themeFamily}). */
-    List<String> ONE_FAMILY = Stream.concat(OTHER_MOTIFS.stream(), NAMED_MATES.stream()).toList();
+    List<String> ONE_FAMILY = Stream.of(OTHER_MOTIFS, ADVANCED_THEMES, NAMED_MATES).flatMap(List::stream).toList();
 
     /** The motifs with families, named by their Lichess Theme. */
     List<String> MOTIFS = Stream.concat(

@@ -16,6 +16,11 @@ const SKEWER = /^([brq])-([pnbrqk])-([pnbrq])$/
 const MATE = /^([pnbrqk])-(alone|[bknpqr]{1,6})$/
 const ADVANCED_PAWN = /^p(x?)-(step|[nbrq])$/
 const PAIR = /^([pnbrqk])-([pnbrq])$/
+const LURE = /^([pnbrq])-([rqk])$/
+const DEFENSIVE = /^([pnbrqk])-(check|quiet)$/
+const DEFLECTION = /^([pnbrqk])-([pnbrqk])-(promotion|[pnbrq])$/
+const INTERFERENCE = /^((?:own-)?)([pnbrqk])-([brq])-([pnbrq])$/
+const INTERMEZZO = /^([pnbrqk])([cx]?)-([pnbrq])$/
 const DEFENDER = /^([pnbrqk])-([pnbrq])-(mate|[pnbrq])$/
 const SACRIFICE = /^([pnbrq])-(mate|other)$/
 const ATTACK = /^([bknpqr]{1,6})-(mate|other)$/
@@ -42,18 +47,20 @@ function movesText(family: TacticFamilyKey, moves: string) {
     case 'pin': return `Up to the pin: ${moves}.`
     case 'skewer': return `Up to the skewer: ${moves}.`
     case 'discoveredAttack': return `Up to the open line: ${moves}.`
-    case 'motif': return motifMovesText(family, moves)
+    case 'motif':
+    case 'advanced': return motifMovesText(family, moves)
     case 'mate': return moves === '' ? 'The first move is the mate.' : `Before the mate: ${moves}.`
   }
 }
 
-/** A motif's moves: the whole solution when the pattern is its first move or all of it. */
+/** The moves of a motif or an advanced theme: the whole solution when the pattern is its first move or all of it. */
 function motifMovesText(family: TacticFamilyKey, moves: string) {
   switch (family) {
     case 'hanging-piece':
     case 'exposed-king':
     case 'kingside-attack':
-    case 'queenside-attack': return `The solution: ${moves}.`
+    case 'queenside-attack':
+    case 'zugzwang': return `The solution: ${moves}.`
     case 'sacrifice': return `Up to the sacrifice: ${moves}.`
     default: return moves === '' ? 'It starts with the first move.' : `Before it: ${moves}.`
   }
@@ -77,12 +84,23 @@ function themeName(family: TacticThemeKey, pattern: string): string | null {
     case 'exposed-king':
     case 'kingside-attack':
     case 'queenside-attack': return endName(pattern, ATTACK, (movers) => `Attack with ${targetsText(movers)}`)
+    case 'attraction': return pairName(pattern, (offered, lured) => `${offered} lures the ${lured}`, LURE)
+    case 'clearance': return pairName(pattern, (away, next) => `${away} clears the way for the ${next}`)
+    case 'collinear-move': return pairName(pattern, (moved, facing) => `${moved} stays in line with the ${facing}`)
+    case 'defensive-move': return defensiveName(pattern)
+    case 'deflection': return deflectionName(pattern)
+    case 'discovered-check': return pairName(pattern, (moved, checking) => `${moved} moves and the ${checking} checks`)
+    case 'interference': return interferenceName(pattern)
+    case 'intermezzo': return intermezzoName(pattern)
+    case 'quiet-move': return endName(pattern, SACRIFICE, (moved) => `Quiet ${piece(moved)} move`)
+    case 'x-ray-attack': return pairName(pattern, (attacking, through) => `${attacking} attacks through the ${through}`)
+    case 'zugzwang': return endName(pattern, ATTACK, (movers) => `Zugzwang with ${targetsText(movers)}`)
     default: return mateName(pattern)
   }
 }
 
-function pairName(pattern: string, text: (first: string, second: string) => string) {
-  const pair = PAIR.exec(pattern)
+function pairName(pattern: string, text: (first: string, second: string) => string, form = PAIR) {
+  const pair = form.exec(pattern)
   return pair === null ? null : text(capital(piece(pair[1])), piece(pair[2]))
 }
 
@@ -104,6 +122,33 @@ function defenderName(pattern: string) {
   if (parts === null) return null
   const guards = parts[3] === 'mate' ? 'stops mate' : `guards the ${piece(parts[3])}`
   return `${capital(piece(parts[1]))} takes the ${piece(parts[2])} that ${guards}`
+}
+
+function defensiveName(pattern: string) {
+  const parts = DEFENSIVE.exec(pattern)
+  if (parts === null) return null
+  return `${capital(piece(parts[1]))} ${parts[2] === 'check' ? 'answers a check' : 'makes a quiet last move'}`
+}
+
+function deflectionName(pattern: string) {
+  const parts = DEFLECTION.exec(pattern)
+  if (parts === null) return null
+  const pulls = `${capital(piece(parts[1]))} pulls the ${piece(parts[2])} away`
+  return parts[3] === 'promotion' ? `${pulls}, then a pawn promotes` : `${pulls} from the ${piece(parts[3])}`
+}
+
+function interferenceName(pattern: string) {
+  const parts = INTERFERENCE.exec(pattern)
+  if (parts === null) return null
+  const blocking = parts[1] === '' ? capital(piece(parts[2])) : `The opponent’s ${piece(parts[2])}`
+  return `${blocking} blocks the ${piece(parts[3])} that guards the ${piece(parts[4])}`
+}
+
+function intermezzoName(pattern: string) {
+  const parts = INTERMEZZO.exec(pattern)
+  if (parts === null) return null
+  const first = { c: 'checks', x: 'takes', '': 'moves' }[parts[2]]
+  return `${capital(piece(parts[1]))} ${first} first, then the ${piece(parts[3])} is taken`
 }
 
 /** The piece that mates and the kinds of piece that help it. */

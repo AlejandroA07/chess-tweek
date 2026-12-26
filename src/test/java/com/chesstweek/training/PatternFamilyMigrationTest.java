@@ -167,13 +167,47 @@ class PatternFamilyMigrationTest {
             assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))
                     .isEqualTo(before.get(index)).hasSize(4);
         }
-        // Every motif the application fills, and one of the later part of issue #265.
+        // Every motif the application fills.
         for (String motif : com.chesstweek.puzzles.api.PatternFamilies.ONE_FAMILY) {
             insertRows(jdbc, motif);
         }
-        insertRows(jdbc, "zugzwang");
         for (String other : new String[] {"mateIn2", "endgame", "smotheredmate"}) {
             assertThatThrownBy(() -> insertRows(jdbc, other))
+                    .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+        }
+    }
+
+    @Test
+    void theLargeTablesNoLongerCompareEveryRowWithTheTactics(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "63");
+        var jdbc = new JdbcTemplate(dataSource);
+        String[] tables = {"fingerprint", "member", "package", "progress"};
+        for (String motif : new String[] {"fork", "attackingF2F7", "zugzwang"}) {
+            insertRows(jdbc, motif);
+        }
+        var before = new java.util.ArrayList<Object>();
+        for (String table : tables) {
+            before.add(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + table));
+        }
+
+        migrate(dataSource, "64");
+
+        for (int index = 0; index < tables.length; index++) {
+            assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))
+                    .isEqualTo(before.get(index)).hasSize(3);
+        }
+        for (String motif : com.chesstweek.puzzles.api.PatternFamilies.ADVANCED_THEMES) {
+            if (!motif.equals("zugzwang")) {
+                insertRows(jdbc, motif);
+            }
+        }
+        // The other limits stay, and the small tables still know every tactic.
+        for (String row : new String[] {
+                "fingerprint VALUES ('', 2, 1, 'r-k', 14, 3)", "fingerprint VALUES ('fork', 2, 1, 'r-k', 1, 3)",
+                "member VALUES ('fork', 'r-k', 1500, 14, 3, 5000, 1)", "member VALUES ('fork', 'r', 1500, 14, 3, 1650, 1)",
+                "package VALUES ('mateIn2', 'r-k', 1500, 10)"}) {
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO training_puzzle_family_" + row))
                     .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
         }
     }

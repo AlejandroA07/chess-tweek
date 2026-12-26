@@ -13,7 +13,7 @@ import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 /**
  * The Tactic patterns client (docs/specs/pattern-families.md): the families of each motif (forks by
  * the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it
- * goes through, discovered attacks by the piece behind and whether it gives check, and each other motif and named mate), each with a
+ * goes through, discovered attacks by the piece behind and whether it gives check, and each other motif, advanced theme and named mate), each with a
  * package per rating band. Requests go through the Puzzle client, so a lost session and a finished package
  * (`ladder_complete`) are reported the same way.
  */
@@ -41,6 +41,20 @@ const MOTIF_THEMES = {
   sacrifice: 'sacrifice',
   'trapped-piece': 'trappedPiece',
 } as const
+/** The advanced themes (decision 17), in the same form. */
+const ADVANCED_THEMES = {
+  attraction: 'attraction',
+  clearance: 'clearance',
+  'collinear-move': 'collinearMove',
+  'defensive-move': 'defensiveMove',
+  deflection: 'deflection',
+  'discovered-check': 'discoveredCheck',
+  interference: 'interference',
+  intermezzo: 'intermezzo',
+  'quiet-move': 'quietMove',
+  'x-ray-attack': 'xRayAttack',
+  zugzwang: 'zugzwang',
+} as const
 /** The named mates (decision 15): each family with its Lichess theme, which is its motif on the server. */
 const MATE_THEMES = {
   'anastasia-mate': 'anastasiaMate',
@@ -64,14 +78,14 @@ const MATE_THEMES = {
   'vukovic-mate': 'vukovicMate',
 } as const
 /** Every family that is a whole Lichess theme. */
-const THEMES = { ...MOTIF_THEMES, ...MATE_THEMES }
+const THEMES = { ...MOTIF_THEMES, ...ADVANCED_THEMES, ...MATE_THEMES }
 export type TacticThemeKey = keyof typeof THEMES
 /** A key names one family across every motif, so an address needs no motif. */
 export type TacticFamilyKey = (typeof FORK_FAMILY_KEYS)[number] | (typeof PIN_FAMILY_KEYS)[number]
   | (typeof SKEWER_FAMILY_KEYS)[number] | (typeof DISCOVERED_FAMILY_KEYS)[number] | TacticThemeKey
 
-/** The page's sections, in its order: a motif each, then the other motifs and the named mates. */
-const SECTIONS = ['fork', 'pin', 'skewer', 'discoveredAttack', 'motif', 'mate'] as const
+/** The page's sections, in its order: a motif each, then the other motifs, the advanced themes and the named mates. */
+const SECTIONS = ['fork', 'pin', 'skewer', 'discoveredAttack', 'motif', 'advanced', 'mate'] as const
 export type TacticSectionKey = (typeof SECTIONS)[number]
 
 /** Each section's heading on the page, and one of its puzzles in the player's "Next fork". */
@@ -81,6 +95,7 @@ export const TACTIC_SECTIONS: Record<TacticSectionKey, { title: string; one: str
   skewer: { title: 'Skewers', one: 'skewer' },
   discoveredAttack: { title: 'Discovered attacks', one: 'discovered attack' },
   motif: { title: 'Other motifs', one: 'puzzle' },
+  advanced: { title: 'Advanced themes', one: 'puzzle' },
   mate: { title: 'Named mates', one: 'mate' },
 }
 
@@ -132,7 +147,9 @@ export function familyTheme(family: TacticThemeKey) {
 }
 
 export function sectionOf(family: TacticFamilyKey): TacticSectionKey {
-  if (isTacticThemeKey(family)) return Object.hasOwn(MATE_THEMES, family) ? 'mate' : 'motif'
+  if (Object.hasOwn(MOTIF_THEMES, family)) return 'motif'
+  if (Object.hasOwn(ADVANCED_THEMES, family)) return 'advanced'
+  if (isTacticThemeKey(family)) return 'mate'
   if (isOneOf(family, FORK_FAMILY_KEYS)) return 'fork'
   if (isOneOf(family, PIN_FAMILY_KEYS)) return 'pin'
   return isOneOf(family, SKEWER_FAMILY_KEYS) ? 'skewer' : 'discoveredAttack'

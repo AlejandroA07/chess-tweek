@@ -22,7 +22,7 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
  * pattern index that have none of its current rules version ({@link ForkFingerprints#RULES_VERSION},
  * {@link PinFingerprints#RULES_VERSION}, {@link SkewerFingerprints#RULES_VERSION},
  * {@link DiscoveredAttackFingerprints#RULES_VERSION}, {@link MateFingerprints#RULES_VERSION},
- * {@link MotifFingerprints#RULES_VERSION}), then the packages are rebuilt:
+ * {@link MotifFingerprints#RULES_VERSION}, {@link AdvancedThemeFingerprints#RULES_VERSION}), then the packages are rebuilt:
  *
  * <ul>
  *   <li>for every import and change of ratings: the missing fingerprints just before it, in short
@@ -30,7 +30,7 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
  *       database; then the packages inside it, like the pattern index;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
  *       V43 for forks, V55 for pins, V58 for skewers, V59 for discovered
- *       attacks, V63 for the named mates and the other motifs, and after a rules change), and the packages are
+ *       attacks, V63 for the other tactics, and after a rules change), and the packages are
  *       rebuilt after a fill or when they are stale (built under an older grouping, or never built
  *       after a fill). It runs after the migrations and before the web server accepts requests, so
  *       no request can race it. Otherwise startup writes nothing. A failure there is logged and
@@ -52,6 +52,8 @@ public class PatternFamilyRefresher implements SmartInitializingSingleton {
             new Motif("discoveredAttack", DiscoveredAttackFingerprints.RULES_VERSION, DiscoveredAttackFingerprints::of)),
             PatternFamilies.OTHER_MOTIFS.stream().map(theme -> new Motif(theme, MotifFingerprints.RULES_VERSION,
                     (position, solution) -> MotifFingerprints.of(theme, position, solution))),
+            PatternFamilies.ADVANCED_THEMES.stream().map(theme -> new Motif(theme, AdvancedThemeFingerprints.RULES_VERSION,
+                    (position, solution) -> AdvancedThemeFingerprints.of(theme, position, solution))),
             PatternFamilies.NAMED_MATES.stream().map(
                     theme -> new Motif(theme, MateFingerprints.RULES_VERSION, MateFingerprints::of)))
             .flatMap(motifs -> motifs).toList();

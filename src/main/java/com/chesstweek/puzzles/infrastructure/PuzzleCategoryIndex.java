@@ -190,7 +190,7 @@ class PuzzleCategoryIndex {
 
     /**
      * Rebuilds the pattern index: the quality-gated, rating-ordered members of every pattern Theme,
-     * which the Fork families build their packages from (migration V17 holds the same definition for
+     * which the pattern families build their packages from (migration V17 holds the same definition for
      * existing libraries). Its table keeps the name of the removed pattern ladders that first used
      * it (migration V48).
      */

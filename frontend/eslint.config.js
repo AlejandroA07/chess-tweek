@@ -19,8 +19,8 @@ const publicFiles = {
   openings: ['MyOpenings', 'openingExplorer'],
   practice: ['guidedGameApi', 'thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [
-    'ForkFamilies', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer',
-    'VariationPuzzles', 'dashboardText', 'forkFamiliesApi', 'openingsPuzzlesApi', 'ownPuzzleApi',
+    'TacticPatterns', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer',
+    'VariationPuzzles', 'dashboardText', 'tacticPatternsApi', 'openingsPuzzlesApi', 'ownPuzzleApi',
     'puzzleCorpus', 'puzzles',
   ],
   admin: [],

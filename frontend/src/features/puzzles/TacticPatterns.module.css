@@ -37,6 +37,20 @@
   margin: 0;
 }
 
+/* One motif's families, under the page's title. */
+.motif {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.motif > h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 /* One package card per shown band, two across, stacked on narrow windows. */
 .packages {
   display: grid;

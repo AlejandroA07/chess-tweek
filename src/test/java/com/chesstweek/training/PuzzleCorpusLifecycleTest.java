@@ -446,7 +446,7 @@ class PuzzleCorpusLifecycleTest {
     void waitsForAFilterThenStoresOnlyThePuzzlesItAcceptsAndChangesItWithoutDownloadingAgain() throws Exception {
         lichess.publish(snapshot(
                 record("A1399", 1399, "fork short", ""),
-                record("A1400", 1400, "fork short", ""),
+                record("A1400", 1400, "fork pin short", ""),
                 record("A1500", 1500, "fork short", ""),
                 record("A1799", 1799, "fork short", ""),
                 record("A1800", 1800, "fork short", ""),
@@ -491,6 +491,13 @@ class PuzzleCorpusLifecycleTest {
             assertThat(openings.low()).isEqualTo(1400);
             assertThat(openings.high()).isEqualTo(1800);
 
+            String pinFingerprints = "SELECT COUNT(*) FROM training_puzzle_family_fingerprint f "
+                    + "WHERE motif = 'pin' AND NOT EXISTS (SELECT 1 FROM training_puzzle_current c "
+                    + "WHERE c.puzzle_id = f.puzzle_id)";
+            long pinned = library.puzzle("lichess-puzzle-database", "A1400").orElseThrow().id();
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_family_fingerprint "
+                    + "WHERE motif = 'pin' AND puzzle_id = " + pinned)).isOne();
+
             // The owner tries one Puzzle that a narrower filter leaves out, and has places in packages.
             long tried = library.puzzle("lichess-puzzle-database", "A1500").orElseThrow().id();
             assertThat(training.startInCategory("owner-id", new PuzzleLibrary.Category(
@@ -510,6 +517,8 @@ class PuzzleCorpusLifecycleTest {
             assertThat(narrowed.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(narrowed.removedPuzzles()).isEqualTo(1);
             assertThat(corpusIds(jdbc)).containsExactly("A1500", "A1799");
+            // A removed Puzzle takes its pin fingerprint with it.
+            assertThat(count(jdbc, pinFingerprints)).isZero();
             assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_variation_progress")).isZero();
             assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_attempt WHERE puzzle_id = " + tried)).isOne();
             assertThat(corpusFiles()).hasSize(1);

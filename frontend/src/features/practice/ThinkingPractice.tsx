@@ -5,7 +5,7 @@ import { GuidedReasoning } from '../puzzles/GuidedReasoning'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { OPENINGS_PUZZLES, OpeningsPuzzlePlayer, OpeningsPuzzlesHome, OpeningsPuzzleVariation } from '../puzzles/OpeningsPuzzles'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
-import { ForkFamiliesHome, ForkFamilyPage, ForkFamilyPlayer } from '../puzzles/ForkFamilies'
+import { TacticPatternsHome, TacticFamilyPage, TacticFamilyPlayer } from '../puzzles/TacticPatterns'
 import type { SessionFailure } from './thinkingPracticeParts'
 import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 import { reloadPage } from '../../shared/ui/reloadPage'
@@ -50,11 +50,11 @@ export function ThinkingPractice({
   if (route.kind === 'families') {
     // Tactic patterns keeps the place in each package for the local account.
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    if (route.family === null) return <ForkFamiliesHome onSessionFailure={onSessionFailure} />
+    if (route.family === null) return <TacticPatternsHome onSessionFailure={onSessionFailure} />
     if (route.band === null) {
-      return <ForkFamilyPage key={route.family} family={route.family} onSessionFailure={onSessionFailure} />
+      return <TacticFamilyPage key={route.family} family={route.family} onSessionFailure={onSessionFailure} />
     }
-    return <ForkFamilyPlayer key={`${route.family}/${route.band}`} family={route.family} band={route.band}
+    return <TacticFamilyPlayer key={`${route.family}/${route.band}`} family={route.family} band={route.band}
       onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'openings') {

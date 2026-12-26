@@ -31,14 +31,14 @@ public interface PatternFamilyStore {
 
     /**
      * Rebuilds the motif's packages from its Puzzles in the pattern index and their fingerprints of
-     * {@code rulesVersion}, one family per forking piece, keeping only packages of at least
+     * {@code rulesVersion}, grouped into the motif's families, keeping only packages of at least
      * {@link PatternFamilies#MIN_PACKAGE_SIZE}.
      */
     void rebuildPackages(String motif, int rulesVersion);
 
     /**
      * Whether the motif's packages need a rebuild without any new fingerprint: a stored family is
-     * not one of {@link #FAMILIES}, or fingerprints with a pattern exist but no package was built.
+     * not one the motif has now, or fingerprints with a pattern exist but no package was built.
      */
     boolean packagesStale(String motif);
 

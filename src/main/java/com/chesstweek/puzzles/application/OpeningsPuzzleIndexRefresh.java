@@ -26,7 +26,7 @@ import com.chesstweek.shared.database.MaintenanceLock;
  * the application is ready: the server opens at once, and from the first request the index is
  * reported as {@link #preparing} until it is built. The build takes its turn with imports through
  * the {@link MaintenanceLock}. A failure is logged and never stops the application; the next start
- * tries again. (The Fork families stay filled before the server starts, because a training action
+ * tries again. (The pattern families stay filled before the server starts, because a training action
  * must never race their rebuild.)
  */
 @Component

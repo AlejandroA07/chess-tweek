@@ -4,6 +4,7 @@ import { ThinkingPractice, type ThinkingRoute } from '../practice/ThinkingPracti
 import { requestUrl, settle } from '../../test/fetchStub'
 
 const BASE = '/api/training/puzzles/families/fork'
+const PINS = '/api/training/puzzles/families/pin'
 const PUZZLE_FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
 
 type Handler = (url: string, init?: RequestInit) => Response | undefined
@@ -51,6 +52,15 @@ const LIST = {
   ],
 }
 
+const NO_PINS = { motif: 'pin', families: [] }
+const PIN_LIST = {
+  motif: 'pin',
+  families: [
+    { key: 'queen-holds', puzzles: 33_206, packages: [band('1500-1700', 10_656), band('1700-1900', 22_550)] },
+    { key: 'rook-wins', puzzles: 22_547, packages: [band('1500-1700', 22_547)] },
+  ],
+}
+
 function knight(first: { presented: number; lastRating: number } | null) {
   return { motif: 'fork', key: 'knight', packages: [band('1500-1700', 25_659, first), band('1900-2100', 12_363)] }
 }
@@ -68,11 +78,11 @@ function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState:
 describe('Tactic patterns', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists one card per forking piece, largest first, with its packages', async () => {
-    const requests = stub((url) => url === BASE ? response(LIST) : undefined)
+  it('lists forks and pins apart, one card per family, largest first, with its packages', async () => {
+    const requests = stub((url) => url === BASE ? response(LIST) : url === PINS ? response(PIN_LIST) : undefined)
     show({ kind: 'families', family: null, band: null })
 
-    const list = await screen.findByRole('list', { name: 'Tactic patterns' })
+    const list = await screen.findByRole('list', { name: 'Forks' })
     const cards = within(list).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
       .toEqual(['Knight forks', 'Pawn forks', 'King forks'])
@@ -83,11 +93,24 @@ describe('Tactic patterns', () => {
     expect(within(cards[0]).getByRole('link', { name: 'Open Knight forks' }))
       .toHaveAttribute('href', '#/training/tactic-patterns/knight')
     expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
-    expect(requests).toEqual([`GET ${BASE}`])
+    const pins = within(screen.getByRole('region', { name: 'Pins' })).getAllByRole('listitem')
+    expect(pins.map((card) => within(card).getByRole('heading').textContent))
+      .toEqual(['Queen pins that hold the piece', 'Rook pins that win the piece'])
+    expect(within(pins[1]).getByRole('link', { name: 'Open Rook pins that win the piece' }))
+      .toHaveAttribute('href', '#/training/tactic-patterns/rook-wins')
+    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`])
+  })
+
+  it('leaves out a motif that has no families yet', async () => {
+    stub((url) => url === BASE ? response(LIST) : url === PINS ? response(NO_PINS) : undefined)
+    show({ kind: 'families', family: null, band: null })
+
+    expect(await screen.findByRole('heading', { name: 'Forks' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Pins' })).not.toBeInTheDocument()
   })
 
   it('says how tactic patterns appear when there are none yet', async () => {
-    stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : undefined)
+    stub((url) => url === BASE ? response({ motif: 'fork', families: [] }) : url === PINS ? response(NO_PINS) : undefined)
     show({ kind: 'families', family: null, band: null })
 
     expect(await screen.findByText(
@@ -98,6 +121,7 @@ describe('Tactic patterns', () => {
   it('shows a failed load with Try again', async () => {
     let calls = 0
     stub((url) => {
+      if (url === PINS) return response(PIN_LIST)
       if (url !== BASE) return undefined
       calls++
       return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(LIST)
@@ -106,7 +130,7 @@ describe('Tactic patterns', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tactic patterns could not be loaded.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('list', { name: 'Tactic patterns' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Forks' })).toBeInTheDocument()
   })
 
   it("shows a family's packages with the place in words, and restarts one after confirming", async () => {
@@ -148,6 +172,37 @@ describe('Tactic patterns', () => {
     expect(requests).toContain(`POST ${BASE}/knight/1500-1700/restart`)
   })
 
+  it('explains a pin family, and plays it from the pin addresses', async () => {
+    const requests = stub((url) => {
+      if (url === `${PINS}/rook-holds`) {
+        return response({ motif: 'pin', key: 'rook-holds', packages: [band('1500-1700', 11_000)] })
+      }
+      if (url === `${PINS}/rook-holds/1500-1700/attempts`) {
+        return response({ attempt: ATTEMPT, progress: { presented: 1, lastRating: 1650 } }, 201)
+      }
+      if (url === '/api/training/puzzles/attempts/7/reveal') {
+        return response({ remainingMoves: ['c8e7', 'g8f7', 'e7f5'], completion: { previousList: null, list: 'hard_to_solve',
+          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 30_000,
+          gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['pin'] } })
+      }
+      return undefined
+    })
+    const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected"
+      route={{ kind: 'families', family: 'rook-holds', band: null }} onSessionFailure={vi.fn()} />)
+    expect(await screen.findByRole('heading', { name: 'Rook pins that hold the piece' })).toBeInTheDocument()
+    expect(screen.getByText('Every pin by a rook that holds the pinned piece, so it cannot take. '
+      + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start the 1500–1699 rook pins that hold the piece' }))
+      .toHaveAttribute('href', '#/training/tactic-patterns/rook-holds/1500-1700')
+    unmount()
+
+    show({ kind: 'families', family: 'rook-holds', band: '1500-1700' })
+    expect(await screen.findByText('Puzzle 1 of 11,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
+    expect(await screen.findByRole('button', { name: 'Next pin' })).toBeInTheDocument()
+    expect(requests).toContain(`POST ${PINS}/rook-holds/1500-1700/attempts`)
+  })
+
   it('plays a package with its place beside the board until nothing is left', async () => {
     let served = 0
     const requests = stub((url) => {
@@ -187,7 +242,7 @@ describe('Tactic patterns', () => {
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 
-    stub((url) => url === BASE ? response({ error: 'not_connected' }, 401) : undefined)
+    stub((url) => url === BASE || url === PINS ? response({ error: 'not_connected' }, 401) : undefined)
     const onSessionFailure = show({ kind: 'families', family: null, band: null })
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })

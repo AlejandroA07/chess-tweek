@@ -41,7 +41,7 @@ public class JdbcVariationPuzzleStore implements VariationPuzzleStore {
 
     @Override
     public PuzzleLibraryFilter.Range ratings() {
-        return PuzzleCategoryIndex.variationRatings(StoredLibraryFilter.current(jdbc));
+        return StoredLibraryFilter.current(jdbc).range();
     }
 
     @Transactional(readOnly = true)

@@ -131,6 +131,23 @@ describe('App', () => {
     await waitFor(() => expect(created).toEqual(['ChessComOwner']))
   })
 
+  it('has the puzzle rating checked once with Lichess connected, and never without it', async () => {
+    const levelChecks = () => vi.mocked(fetch).mock.calls
+      .filter(([url]) => requestUrl(url) === '/api/admin/puzzle-corpus/level/checks')
+    profileStub(connectedSession(), 'none', null)
+    const connected = render(<App />)
+    await waitFor(() => expect(levelChecks()).toHaveLength(1))
+    expect(levelChecks()[0][1]?.method).toBe('POST')
+    // The rating is read by the server; the browser sends none.
+    expect(levelChecks()[0][1]?.body).toBeUndefined()
+    connected.unmount()
+
+    const created = profileStub({ connected: false, account: null }, 'none')
+    render(<App />)
+    await waitFor(() => expect(created).toEqual(['Player']))
+    expect(levelChecks()).toHaveLength(0)
+  })
+
   it('names the profile after the Lichess account when no Chess.com username is set', async () => {
     const created = profileStub(connectedSession(), 'none', null)
 

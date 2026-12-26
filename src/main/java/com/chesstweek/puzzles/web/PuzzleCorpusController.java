@@ -24,6 +24,7 @@ import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.web.ApiError;
 import com.chesstweek.web.LichessSessionCookies;
@@ -39,10 +40,12 @@ public final class PuzzleCorpusController {
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final PuzzleCorpus corpus;
+    private final PuzzleLevel level;
 
-    PuzzleCorpusController(LichessSessionAuthorizer sessionAuthorizer, PuzzleCorpus corpus) {
+    PuzzleCorpusController(LichessSessionAuthorizer sessionAuthorizer, PuzzleCorpus corpus, PuzzleLevel level) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.corpus = corpus;
+        this.level = level;
     }
 
     @GetMapping
@@ -94,7 +97,10 @@ public final class PuzzleCorpusController {
         }
         PuzzleCorpus.StartResult result;
         try {
-            result = corpus.startImport(filter.orElse(null));
+            result = filter.isEmpty() ? corpus.startImport(null)
+                    : level.choose(Boolean.TRUE.equals(body.automatic()), filter.get());
+        } catch (IllegalArgumentException exception) {
+            return error(HttpStatus.BAD_REQUEST, ApiError.INVALID_REQUEST);
         } catch (DataAccessException | IllegalStateException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
@@ -106,6 +112,57 @@ public final class PuzzleCorpusController {
             case NO_UPDATE_AVAILABLE -> error(HttpStatus.CONFLICT, "no_update_available");
             case INSUFFICIENT_DISK -> error(HttpStatus.CONFLICT, "insufficient_disk");
         };
+    }
+
+    /**
+     * Reads the connected owner's Lichess puzzle rating, which the automatic level follows. The
+     * rating comes from the Lichess session, never from the request; another Lichess account's is
+     * not used.
+     */
+    @PostMapping("/level/checks")
+    public ResponseEntity<?> checkLevel(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        if (!LoopbackRequestPolicy.isSameOrigin(request)) {
+            return ApiError.refused();
+        }
+        LichessSessionAuthorization connected = sessionAuthorizer.authorizeConnected(sealedSession);
+        if (connected.type() == LichessSessionAuthorization.Type.LOCAL) {
+            return error(HttpStatus.UNAUTHORIZED, "not_connected");
+        }
+        ResponseEntity<ApiError> denied = deny(connected);
+        if (denied != null) {
+            return denied;
+        }
+        Integer rating = connected.puzzleRating();
+        if (rating != null
+                && connected.accountId().equals(sessionAuthorizer.authorize(sealedSession).accountId())) {
+            try {
+                level.ratingRead(rating);
+            } catch (DataAccessException | IllegalStateException exception) {
+                return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+            }
+        }
+        return current();
+    }
+
+    /** Makes the current Lichess puzzle rating the one the level follows, even when it is lower. */
+    @PostMapping("/level/current-rating")
+    public ResponseEntity<?> useCurrentRating(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        ResponseEntity<?> rejected = authorizeChange(request, sealedSession);
+        if (rejected != null) {
+            return rejected;
+        }
+        try {
+            level.useCurrentRating();
+        } catch (DataAccessException | IllegalStateException exception) {
+            return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
+        }
+        return current();
     }
 
     /** Counts what a filter would keep and remove; counting a snapshot can take some seconds. */
@@ -195,13 +252,14 @@ public final class PuzzleCorpusController {
         try {
             return ResponseEntity.ok()
                     .cacheControl(CacheControl.noStore())
-                    .body(response(corpus.status()));
+                    .body(response(corpus.status(), level.state()));
         } catch (DataAccessException exception) {
             return error(HttpStatus.SERVICE_UNAVAILABLE, "puzzle_corpus_unavailable");
         }
     }
 
-    private static CorpusResponse response(PuzzleCorpus.Status status) {
+    private static CorpusResponse response(PuzzleCorpus.Status status, PuzzleLevel.State level) {
+        PuzzleLevel.Rating rating = level.rating();
         PuzzleCorpus.StoredSnapshot stored = status.stored();
         PuzzleCorpus.UpdateCheck check = status.lastCheck();
         PuzzleCorpus.ImportProgress progress = status.latestImport();
@@ -262,7 +320,10 @@ public final class PuzzleCorpusController {
                         status.filter().lowRating(), status.filter().highRating(),
                         status.filter().maxDeviation(), status.filter().minPopularity(),
                         status.filter().minPlays()),
-                status.fileKept());
+                status.fileKept(),
+                new LevelResponse(level.automatic(), level.waiting(), rating == null ? null : new LevelRatingResponse(
+                        rating.best(), rating.current(), rating.checkedAt().toString(),
+                        rating.range().low(), rating.range().high())));
     }
 
     private static ResponseEntity<ApiError> deny(LichessSessionAuthorization authorization) {
@@ -294,15 +355,26 @@ public final class PuzzleCorpusController {
             List<IssueResponse> issues,
             @Nullable CompactionResponse compaction,
             @Nullable FilterResponse filter,
-            boolean fileKept) {}
+            boolean fileKept,
+            LevelResponse level) {}
 
-    /** Both ratings are null for every rating; {@code highRating} is exclusive. */
+    /** {@code waiting}: the library does not have the level's ratings yet. {@code rating} is null until Lichess gave one. */
+    public record LevelResponse(boolean automatic, boolean waiting, @Nullable LevelRatingResponse rating) {}
+
+    /** The Lichess puzzle rating the level follows, and the ratings it keeps; {@code high} is exclusive. */
+    public record LevelRatingResponse(int best, int current, String checkedAt, int low, int high) {}
+
+    /**
+     * Both ratings are null for every rating; {@code highRating} is exclusive. {@code automatic}
+     * follows the Lichess puzzle rating instead of the given ratings; missing means false.
+     */
     public record FilterRequest(
             @Nullable Integer lowRating,
             @Nullable Integer highRating,
             @Nullable Integer maxDeviation,
             @Nullable Integer minPopularity,
-            @Nullable Integer minPlays) {}
+            @Nullable Integer minPlays,
+            @Nullable Boolean automatic) {}
 
     /** The library's filter, as {@link FilterRequest} names it. */
     public record FilterResponse(

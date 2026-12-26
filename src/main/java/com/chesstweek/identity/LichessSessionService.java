@@ -93,7 +93,8 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
             case CONNECTED -> LichessSessionAuthorization.connected(
                     validation.account().id(),
                     validation.account().username(),
-                    validation.session().accessToken());
+                    validation.session().accessToken())
+                    .withPuzzleRating(validation.account().ratings().puzzle());
         };
     }
 
@@ -177,7 +178,8 @@ public final class LichessSessionService implements LichessSessionAuthorizer {
                 && validRating(account.ratings().blitz())
                 && validRating(account.ratings().rapid())
                 && validRating(account.ratings().classical())
-                && validRating(account.ratings().correspondence());
+                && validRating(account.ratings().correspondence())
+                && validRating(account.ratings().puzzle());
     }
 
     private static boolean validRating(Integer rating) {

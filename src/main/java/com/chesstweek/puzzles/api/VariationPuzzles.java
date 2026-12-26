@@ -7,20 +7,16 @@ import java.util.Optional;
 
 /**
  * The two puzzle packages of a variation (Stage 10 Part 4c, owner decisions 2026-11-27): Lichess
- * Puzzles tagged with the variation's opening and with the Opening or Middlegame Theme, rated
- * 1800-2199, with the guided-course quality gates, played hardest first; a package holds at most
+ * Puzzles tagged with the variation's opening and with the Opening or Middlegame Theme, in
+ * the library's rating range (docs/specs/puzzle-library-filter.md), played hardest first; a package holds at most
  * its {@value #MAX_PUZZLES} hardest Puzzles. Each package remembers
  * where the owner stopped and skips Mastered Puzzles. Attempts are
  * ordinary Puzzle attempts, so they count in the Training Lists.
  */
 public interface VariationPuzzles {
 
-    /** The range while the library holds every rating; otherwise packages use the library's. */
-    int LOW_RATING = 1800;
     /** The most Puzzles one package holds: its hardest ones (owner decision, 2026-11-30). */
     int MAX_PUZZLES = 1000;
-    /** Exclusive. */
-    int HIGH_RATING = 2200;
 
     /**
      * The packages for an opening name from the Lichess opening table, such as "Caro-Kann Defense:

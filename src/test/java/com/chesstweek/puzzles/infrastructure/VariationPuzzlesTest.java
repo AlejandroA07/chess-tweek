@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.api.VariationPuzzles.NextOutcome;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
@@ -180,6 +181,7 @@ class VariationPuzzlesTest {
             member(jdbc, ids.get(index), "opening_family", "Caro-Kann_Defense");
             member(jdbc, ids.get(index), "opening_variation", "Caro-Kann_Defense_Advance_Variation");
         }
+        StoredLibraryFilter.save(application.getBean(JdbcTemplate.class), new PuzzleLibraryFilter(1800, 2200, 90, 80, 200));
         application.getBean(PuzzleCategoryIndex.class).refreshCounts();
         return ids;
     }

@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * Pattern families (Stage 9B, {@code docs/specs/pattern-families.md}): look-alike Puzzles back
- * to back. A Fork family is the quality-gated fork Puzzles whose forking piece is the same; its key
+ * to back. A Fork family is the fork Puzzles whose forking piece is the same; its key
  * is the piece as a word ({@code knight}, {@code queen}, {@code rook}, {@code bishop}, {@code pawn},
  * {@code king}; owner decision, 2026-12-14). A Pin family is the pinning piece and whether the pin
  * wins the pinned piece or holds it so it cannot take ({@code rook-wins}, {@code queen-holds};

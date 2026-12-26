@@ -21,7 +21,7 @@ The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A
 ## Owner decisions
 
 1. **Fingerprint (2026-12-14):** the lead-in and the fork, as defined above. A stricter fingerprint, which also fixes where every piece involved stands relative to the fork square, was tried and gave very alike families, but left 42% of the fork puzzles in families of one. The owner chose the looser rule. The strict rule is kept below for later.
-2. **Rating bands (2026-12-14):** 1500–1699, 1700–1899, 1900–2099, and 2100–2299. A package holds every puzzle of its family in its band; there is no fixed package size. Since 2026-12-25 (#238) these are the bands of a whole library; when the owner keeps a rating range, the bands are 200 points wide from its lower end (`docs/specs/puzzle-library-filter.md`).
+2. **Rating bands (2026-12-14):** 1500–1699, 1700–1899, 1900–2099, and 2100–2299. A package holds every puzzle of its family in its band; there is no fixed package size. Since 2026-12-25 (#238) these are the bands of a whole library; when the owner keeps a rating range, the bands are 200 points wide from its lower end. Since 2026-12-26 a whole library is split the same way over every rating (`docs/specs/puzzle-library-filter.md`, decision 9).
 3. **Smallest package (2026-12-14):** a package with fewer than 10 puzzles is not shown.
 4. **Motifs (2026-12-14):** Fork first. Then Pin, Skewer, and Discovered attack, each with its own fingerprint rules, which name the pieces involved in the same way. Themes without clear piece roles, such as Deflection or Quiet move, are not planned.
 5. **Order inside a package (2026-12-14):** fewest pieces on the board first, then the shorter solution, then the lower rating.
@@ -37,7 +37,7 @@ The pattern ladders of Stage 9, removed on 2026-12-24 (#232), did not do this. A
 
 These follow the Stage 9 decisions, first made for the pattern ladders:
 
-- Only quality-gated corpus puzzles: rating deviation at most 90, popularity at least 80, at least 200 plays. Positions are never generated or altered.
+- Only corpus puzzles that pass the library's filter; there are no other quality limits (`docs/specs/puzzle-library-filter.md`, decision 9). Positions are never generated or altered.
 - Each package remembers where the owner stopped, and can be restarted. Mastered puzzles are skipped.
 - Attempts are ordinary Puzzle attempts, so they update the Training Lists and misses reach Repetition.
 - Families are derived data, rebuilt after every puzzle import, never on a request.
@@ -84,7 +84,7 @@ Owner decisions 7, 8, and 10 (2026-12-14 and 2026-12-25). They follow the shared
 
 ## Acceptance
 
-- Every puzzle in a package has the package's fingerprint and a rating inside its band, and is quality-gated. No shown package has fewer than 10 puzzles.
+- Every puzzle in a package has the package's fingerprint and a rating inside its band, and passes the library's filter. No shown package has fewer than 10 puzzles.
 - Inside a package, puzzles run by pieces on the board, then solution length, then rating.
 - The same pattern on another part of the board, mirrored, or for the other colour, lands in the same family.
 - Leaving and returning resumes at the next puzzle; restart starts the package again; Mastered puzzles are skipped.

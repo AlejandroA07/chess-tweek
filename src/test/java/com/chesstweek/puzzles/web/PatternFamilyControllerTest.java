@@ -113,7 +113,7 @@ class PatternFamilyControllerTest {
         MockMvc mockMvc = mockMvc(counting(authorizations));
         for (String path : List.of(
                 "/fork/" + FAMILY + "/1500-1750/attempts", "/fork/" + FAMILY + "/1700-1500/restart",
-                "/fork/" + FAMILY + "/1550-1700/attempts", "/fork/" + FAMILY + "/01500-1700/restart",
+                "/fork/" + FAMILY + "/1525-1700/attempts", "/fork/" + FAMILY + "/01500-1700/restart",
                 "/fork/N-KQ/1500-1700/attempts", "/fork/n%20kq/1500-1700/attempts",
                 "/fork/" + "n".repeat(401) + "/1500-1700/attempts", "/Fork/" + FAMILY + "/1500-1700/restart")) {
             mockMvc.perform(post(BASE + path).cookie(SESSION).header("Origin", ORIGIN))

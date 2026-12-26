@@ -169,6 +169,8 @@ Measured on the public Lichess file of 2026-12-01 with Standard quality and ever
 
 By exact moves reaches fewer puzzles in the wide motifs (11,632 of 38,151 for Exposed king), because their solutions are long and differ more.
 
+An import and a change of ratings compute the missing fingerprints before their last transaction, in batches of 500 Puzzles, because a write waits for the database at most 15 seconds. With 772,192 Puzzles that transaction blocked other writes for 30.4 seconds with the fingerprints inside it, and 11.7 seconds without them (measured on 2026-12-27).
+
 ## Parts
 
 1. **Fork families, backend.** The fork fingerprint with the wider rules, the derived family and package tables (a migration), the rebuild after import, the account's place per package, and the API. The handoff reports the share of Fork puzzles still without a family.

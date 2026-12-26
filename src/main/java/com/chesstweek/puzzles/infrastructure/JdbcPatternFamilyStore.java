@@ -111,6 +111,26 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
     }
 
     @Override
+    public List<Long> pendingFingerprints(String motif, int rulesVersion, PuzzleLibraryFilter filter) {
+        List<Band> bands = PuzzleLibraryFilter.bands(
+                FeatureRanges.after(jdbc, filter).get(PuzzleFeature.TACTIC_PATTERNS));
+        return jdbc.queryForList("""
+                SELECT m.puzzle_id
+                FROM training_puzzle_category category
+                JOIN training_puzzle_category_member m ON m.category_id = category.id
+                JOIN training_puzzle_current c ON c.puzzle_id = m.puzzle_id
+                LEFT JOIN training_puzzle_family_fingerprint f
+                  ON f.motif = ? AND f.puzzle_id = m.puzzle_id
+                WHERE category.kind = 'theme' AND category.classification_key = ?
+                  AND c.rating >= ? AND c.rating < ?
+                  AND c.rating_deviation <= ? AND c.popularity >= ? AND c.play_count >= ?
+                  AND (f.puzzle_id IS NULL OR f.rules_version <> ?)
+                ORDER BY m.puzzle_id
+                """, Long.class, motif, motif, bands.getFirst().low(), bands.getLast().high(),
+                filter.maxDeviation(), filter.minPopularity(), filter.minPlays(), rulesVersion);
+    }
+
+    @Override
     public List<PuzzleMoves> puzzles(List<Long> puzzleIds) {
         if (puzzleIds.isEmpty()) {
             return List.of();

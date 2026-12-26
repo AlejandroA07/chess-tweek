@@ -17,6 +17,7 @@ import com.chesstweek.puzzles.api.PatternFamilies.NextOutcome;
 import com.chesstweek.puzzles.api.PatternFamilies;
 import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
+import com.chesstweek.puzzles.application.PatternFamilyStore;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.puzzles.application.PuzzleLevelStore;
 import com.chesstweek.puzzles.api.PuzzleTraining;
@@ -278,6 +279,35 @@ class PatternFamilyTest {
             application.getBean(PuzzleCorpusStore.class).switchTo(StoredLibraryFilter.current(jdbc));
             assertThat(FeatureRanges.current(jdbc, PuzzleFeature.TACTIC_PATTERNS))
                     .isEqualTo(new PuzzleLibraryFilter.Range(1900, 2200));
+        }
+    }
+
+    @Test
+    void theFingerprintsAFilterWillNeedAreKnownBeforeItIsTheLibrarys() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Inserter hanging = new Inserter(jdbc, "hangingPiece");
+            String fen = "6k1/8/8/3n4/8/8/8/3Q2K1 w - - 0 1";
+            hanging.puzzle(fen, List.of("d1d5"), 1599, 90);
+            long wanted = hanging.puzzle(fen, List.of("d1d5"), 1600, 90);
+            hanging.puzzle(fen, List.of("d1d5"), 1650, 10);
+            hanging.puzzle(fen, List.of("d1d5"), 1700, 90);
+            PatternFamilyStore store = application.getBean(PatternFamilyStore.class);
+            var filter = new PuzzleLibraryFilter(1600, 1700, 90, 80, 200);
+
+            // The built-in library may hold more; none of the others here belongs.
+            List<Long> pending = store.pendingFingerprints("hangingPiece", 1, filter);
+            assertThat(pending).contains(wanted).doesNotContain(wanted - 1, wanted + 1, wanted + 2);
+            store.saveFingerprints("hangingPiece", 1, pending.stream()
+                    .map(id -> new PatternFamilyStore.Fingerprint(id, "qx_q-n", 4, 1)).toList());
+
+            assertThat(store.pendingFingerprints("hangingPiece", 1, filter)).isEmpty();
+            // Older rules count as missing.
+            assertThat(store.pendingFingerprints("hangingPiece", 2, filter)).isEqualTo(pending);
+            StoredLibraryFilter.save(jdbc, filter);
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            assertThat(store.pendingFingerprints("hangingPiece", 1)).isEmpty();
         }
     }
 

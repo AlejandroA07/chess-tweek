@@ -3,6 +3,7 @@ package com.chesstweek.puzzles.application;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -12,6 +13,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import com.chesstweek.puzzles.api.PatternFamilies;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PatternFamilyStore;
 import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
 
@@ -23,8 +25,9 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
  * {@link MotifFingerprints#RULES_VERSION}), then the packages are rebuilt:
  *
  * <ul>
- *   <li>after every import, inside the import, like the pattern index, so no second writer ever
- *       races a request; only the import's new Puzzles need fingerprints;
+ *   <li>for every import and change of ratings: the missing fingerprints just before it, in short
+ *       transactions ({@link #prepare}), because the chess rules take longer than a request waits for the
+ *       database; then the packages inside it, like the pattern index;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
  *       V43 for forks, V55 for pins, V58 for skewers, V59 for discovered
  *       attacks, V63 for the named mates and the other motifs, and after a rules change), and the packages are
@@ -79,24 +82,41 @@ public class PatternFamilyRefresher implements SmartInitializingSingleton {
         if (pending.isEmpty() && !store.packagesStale(motif.name())) {
             return;
         }
-        fill(motif, pending);
+        fill(motif, pending, () -> false);
         store.rebuildPackages(motif.name(), motif.rulesVersion());
         LOGGER.info("Fingerprinted {} {} Puzzles for rules version {} and rebuilt their families",
                 pending.size(), motif.name(), motif.rulesVersion());
     }
 
-    /** Runs inside the import that changed the library; a storage failure fails the import. */
+    /**
+     * Fingerprints the stored Puzzles that {@code filter} will bring into the families, before it becomes
+     * the library's. Each batch is its own transaction, so requests can write in between; stopping early
+     * loses nothing, since the rest is still missing the next time.
+     */
+    void prepare(PuzzleLibraryFilter filter, BooleanSupplier stopped) {
+        for (Motif motif : MOTIFS) {
+            if (stopped.getAsBoolean()) {
+                return;
+            }
+            fill(motif, store.pendingFingerprints(motif.name(), motif.rulesVersion(), filter), stopped);
+        }
+    }
+
+    /**
+     * Runs inside the import that changed the library, after {@link #prepare} did the slow part; a storage
+     * failure fails the import.
+     */
     @EventListener
     void libraryChanged(PuzzleLibraryChanged event) {
         for (Motif motif : MOTIFS) {
-            fill(motif, store.pendingFingerprints(motif.name(), motif.rulesVersion()));
+            fill(motif, store.pendingFingerprints(motif.name(), motif.rulesVersion()), () -> false);
             store.rebuildPackages(motif.name(), motif.rulesVersion());
         }
     }
 
-    /** Fingerprints the given Puzzles in batches. */
-    private void fill(Motif motif, List<Long> pending) {
-        for (int start = 0; start < pending.size(); start += BATCH) {
+    /** Fingerprints the given Puzzles in batches, until {@code stopped}. */
+    private void fill(Motif motif, List<Long> pending, BooleanSupplier stopped) {
+        for (int start = 0; start < pending.size() && !stopped.getAsBoolean(); start += BATCH) {
             List<Long> batch = pending.subList(start, Math.min(pending.size(), start + BATCH));
             List<PatternFamilyStore.Fingerprint> fingerprints = new ArrayList<>();
             for (PatternFamilyStore.PuzzleMoves puzzle : store.puzzles(batch)) {

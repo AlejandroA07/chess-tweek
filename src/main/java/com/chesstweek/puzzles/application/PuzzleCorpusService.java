@@ -64,6 +64,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     private final MaintenanceLock maintenance;
     private final LibraryPreview previews;
     private final DatabaseCompaction compactor;
+    private final PatternFamilyRefresher families;
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
     private volatile ActiveImport active;
@@ -82,9 +83,10 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             @Value("${chess-tweek.puzzle-corpus.chunk-records:5000}") int chunkRecords,
             @Value("${chess-tweek.puzzle-corpus.download-stall-seconds:60}") int stallSeconds,
             MaintenanceLock maintenance,
-            DatabaseCompaction compactor) {
+            DatabaseCompaction compactor,
+            PatternFamilyRefresher families) {
         this(store, source, Path.of(directory), requiredFreeBytes, minimumFreeBytes,
-                maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC(), maintenance, compactor);
+                maximumRejectedRecords, chunkRecords, stallSeconds, Clock.systemUTC(), maintenance, compactor, families);
     }
 
     PuzzleCorpusService(
@@ -98,7 +100,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             int stallSeconds,
             Clock clock,
             MaintenanceLock maintenance,
-            DatabaseCompaction compactor) {
+            DatabaseCompaction compactor,
+            PatternFamilyRefresher families) {
         if (requiredFreeBytes < 0 || minimumFreeBytes < 0 || maximumRejectedRecords < 0
                 || chunkRecords < 1 || chunkRecords > 50_000
                 || stallSeconds < 1 || stallSeconds > 3_600) {
@@ -115,6 +118,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         this.clock = clock;
         this.maintenance = maintenance;
         this.compactor = compactor;
+        this.families = families;
         this.worker = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "puzzle-corpus-import");
             thread.setDaemon(true);
@@ -215,7 +219,10 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         worker.execute(() -> {
             try {
                 long started = System.nanoTime();
-                maintenance.run(() -> store.switchTo(filter));
+                maintenance.run(() -> {
+                    families.prepare(filter, () -> shuttingDown);
+                    store.switchTo(filter);
+                });
                 LOGGER.info("Switched the Puzzle library to {} in {} ms", filter,
                         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             } catch (RuntimeException exception) {
@@ -480,9 +487,15 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         ImportRow verified;
         try {
             // Verifying rebuilds the derived indexes, so it waits for a background rebuild to finish.
-            verified = maintenance.call(() -> store.verify(row.id(), now()));
+            verified = maintenance.call(() -> {
+                families.prepare(row.filter(), running.cancelled::get);
+                return running.cancelled.get() ? null : store.verify(row.id(), now());
+            });
         } catch (IllegalStateException exception) {
             throw new ImportStop("verification_failed", false);
+        }
+        if (verified == null) {
+            throw new ImportStop("cancelled", false);
         }
         deleteOldSources();
         if (starter(row)) {

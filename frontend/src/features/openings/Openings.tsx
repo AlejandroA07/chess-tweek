@@ -5,6 +5,7 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { gameReviewHref } from '../games/gameRef'
 import { newRepertoireHref } from './repertoireApi'
+import { StudiesAtPosition } from './OpeningStudySources'
 import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
@@ -322,6 +323,7 @@ function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSession
           </div>}
           <Statistics database={database} state={stats} canPlay={moving} onPlay={play} onRetry={() => void statsQuery.refetch()} />
         </section>
+        <StudiesAtPosition fen={fen} onSessionFailure={onSessionFailure} />
       </div>
     </div>
   </div>

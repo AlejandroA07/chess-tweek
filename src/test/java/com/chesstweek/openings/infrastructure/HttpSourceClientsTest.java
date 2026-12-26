@@ -26,7 +26,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class HttpSourceClientsTest {
 
     private static final String STUDY_URL =
-            "https://lichess.org/api/study/AbCd1234.pgn?clocks=false&comments=true&variations=false&orientation=false";
+            "https://lichess.org/api/study/AbCd1234.pgn?clocks=false&comments=true&variations=true&orientation=false";
 
     @Test
     void downloadsAStudyWithTheApprovedUserAgentAndNoToken() {

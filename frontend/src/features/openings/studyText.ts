@@ -37,3 +37,9 @@ export function engineFailureText(failure: StudyFailure) {
       return 'Stockfish could not finish looking at this position.'
   }
 }
+
+/** A side line named by its own first move, such as "2. c4": {@code branchPly} moves after the chapter's start. */
+export function sideLineLabel(start: string, branchPly: number, firstSan: string) {
+  const [, toMove, , , , firstMove] = start.split(' ')
+  return numberedLabel(branchPly, firstSan, toMove === 'w', Number(firstMove) || 1)
+}

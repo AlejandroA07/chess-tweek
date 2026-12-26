@@ -84,17 +84,23 @@ public final class PgnTokens {
         return null;
     }
 
-    /** Skips the rest of the side line just opened, nested side lines and comments included. */
-    public void skipSideLine() {
+    /**
+     * Skips the rest of the side line just opened, nested side lines and comments included.
+     * Returns how many nested side lines were in it.
+     */
+    public int skipSideLine() {
+        int nested = 0;
         int depth = 1;
         Token token;
         while (depth > 0 && (token = next()) != null) {
             if (token.kind() == Kind.OPEN) {
                 depth++;
+                nested++;
             } else if (token.kind() == Kind.CLOSE) {
                 depth--;
             }
         }
+        return nested;
     }
 
     /**

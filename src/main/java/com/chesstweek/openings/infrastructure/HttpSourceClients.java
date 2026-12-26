@@ -64,7 +64,7 @@ final class HttpSourceClients implements SourceClients {
         if (!OpeningStudies.validStudyId(studyId)) {
             throw new IllegalArgumentException("Invalid study id");
         }
-        URI uri = URI.create(STUDY_ENDPOINT + studyId + ".pgn?clocks=false&comments=true&variations=false&orientation=false");
+        URI uri = URI.create(STUDY_ENDPOINT + studyId + ".pgn?clocks=false&comments=true&variations=true&orientation=false");
         return get(uri, PGN, MAX_STUDY_BYTES, body -> body);
     }
 

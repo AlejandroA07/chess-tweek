@@ -32,6 +32,10 @@ _Avoid_: Retrieval (games from Lichess or Chess.com), study, library import
 The positions of one Import, played or looked at one after the other in the order they were pasted.
 _Avoid_: Course, Training List
 
+**Side line**:
+A variation in brackets in a saved Lichess study: another move at some point of a chapter, with the moves that follow. It is attached to the position it leaves and to every position after it.
+_Avoid_: Branch, sub-variation
+
 **Practice positions**:
 An untimed game against Stockfish from the start or from a position in the owner's games, with a verdict on each move and take-backs. Called Guided Game until 2026-12-24; the code keeps that name.
 _Avoid_: Guided Game (in the interface), Play a game

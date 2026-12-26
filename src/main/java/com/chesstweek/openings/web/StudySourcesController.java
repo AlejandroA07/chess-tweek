@@ -107,7 +107,7 @@ public final class StudySourcesController {
                         : TrainingRequests.error(HttpStatus.NOT_FOUND, "study_not_found"));
     }
 
-    /** The saved chapters whose main line passes through a position; no network. */
+    /** The saved chapters with a main line or side line through a position; no network. */
     @GetMapping("/api/study/sources/at")
     public ResponseEntity<?> at(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
@@ -116,25 +116,29 @@ public final class StudySourcesController {
         if (position.isEmpty()) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         }
-        return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> TrainingRequests.ok(
-                new MatchesBody(studies.at(accountId, position.get()).stream()
-                        .map(match -> new MatchBody(
-                                StudyBody.from(match.study()), match.chapterIndex(), match.chapterName(),
-                                match.chapterUrl(), match.ply(), match.comment(), match.nextSan()))
-                        .toList())));
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> {
+            OpeningStudies.Matches found = studies.at(accountId, position.get());
+            return TrainingRequests.ok(new MatchesBody(
+                    found.chapters().stream().map(MatchBody::from).toList(), found.chapterCount()));
+        });
     }
 
-    /** One saved chapter with the position after each move, to step through; no network. */
+    /**
+     * One line of a saved chapter with the position after each move, to step through; no network.
+     * {@code line} 0 is the main line.
+     */
     @GetMapping("/api/study/sources/{studyId}/chapters/{chapterIndex}")
     public ResponseEntity<?> chapter(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("studyId") String studyId,
-            @PathVariable("chapterIndex") int chapterIndex) {
-        if (!OpeningStudies.validStudyId(studyId) || chapterIndex < 0 || chapterIndex >= OpeningStudies.MAX_CHAPTERS) {
+            @PathVariable("chapterIndex") int chapterIndex,
+            @RequestParam(name = "line", defaultValue = "0") int line) {
+        if (!OpeningStudies.validStudyId(studyId) || chapterIndex < 0 || chapterIndex >= OpeningStudies.MAX_CHAPTERS
+                || line < 0 || line > OpeningStudies.MAX_SIDE_LINES) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         }
         return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> studies
-                .chapter(accountId, studyId, chapterIndex)
+                .chapter(accountId, studyId, chapterIndex, line)
                 .<ResponseEntity<?>>map(chapter -> TrainingRequests.ok(ChapterBody.from(chapter)))
                 .orElseGet(() -> TrainingRequests.error(HttpStatus.NOT_FOUND, "study_not_found")));
     }
@@ -179,28 +183,57 @@ public final class StudySourcesController {
 
     public record StarterBody(String id, String opening, String name, String author, String url, boolean added) {}
 
+    /** {@code sideLines} is null for a study saved before side lines were kept. */
     public record StudyBody(
-            String id, String name, @Nullable String author, int chapters, Instant fetchedAt, String url) {
+            String id, String name, @Nullable String author, int chapters, @Nullable Integer sideLines,
+            int sideLinesLeftOut, Instant fetchedAt, String url) {
 
         static StudyBody from(OpeningStudies.Study study) {
-            return new StudyBody(study.id(), study.name(), study.author(), study.chapters(), study.fetchedAt(), study.url());
+            return new StudyBody(study.id(), study.name(), study.author(), study.chapters(), study.sideLines(),
+                    study.sideLinesLeftOut(), study.fetchedAt(), study.url());
         }
     }
 
     public record SourcesBody(List<StarterBody> starters, List<StudyBody> studies, int limit) {}
 
+    /** {@code main} is null when only side lines reach the position. */
     public record MatchBody(
-            StudyBody study, int chapterIndex, String chapterName, String chapterUrl, int ply, @Nullable String comment,
-            List<String> next) {}
+            StudyBody study, int chapterIndex, String chapterName, String chapterUrl, String start,
+            @Nullable LineAtBody main, List<SideLineAtBody> sideLines, int sideLineCount) {
 
-    public record MatchesBody(List<MatchBody> matches) {}
+        static MatchBody from(OpeningStudies.Match match) {
+            return new MatchBody(
+                    StudyBody.from(match.study()), match.chapterIndex(), match.chapterName(), match.chapterUrl(),
+                    match.startFen(), match.main() == null ? null : LineAtBody.from(match.main()),
+                    match.sideLines().stream()
+                            .map(side -> new SideLineAtBody(
+                                    side.line(), side.branchPly(), side.firstSan(), LineAtBody.from(side.at())))
+                            .toList(),
+                    match.sideLineCount());
+        }
+    }
+
+    public record LineAtBody(int ply, @Nullable String comment, List<String> next) {
+
+        static LineAtBody from(OpeningStudies.LineAt at) {
+            return new LineAtBody(at.ply(), at.comment(), at.nextSan());
+        }
+    }
+
+    public record SideLineAtBody(int line, int branchPly, String firstSan, LineAtBody at) {}
+
+    /** {@code chapterCount} counts every chapter at the position, also those not listed. */
+    public record MatchesBody(List<MatchBody> matches, int chapterCount) {}
 
     public record ChapterMoveBody(String uci, String san, String fen, @Nullable String comment) {}
 
-    /** The chapter's moves up to its first move that cannot be replayed from its start. */
+    /**
+     * The line's moves up to its first move that cannot be replayed from its start. {@code line} is
+     * 0 for the main line; a side line's own moves begin after {@code branchPly}.
+     */
     public record ChapterBody(
             StudyBody study, int chapterIndex, String name, String url, String start, @Nullable String intro,
-            List<ChapterMoveBody> moves) {
+            int line, int branchPly, List<ChapterMoveBody> moves) {
 
         static ChapterBody from(OpeningStudies.Chapter chapter) {
             var moves = new ArrayList<ChapterMoveBody>();
@@ -215,7 +248,7 @@ public final class StudySourcesController {
                 position = Optional.of(step.position());
             }
             return new ChapterBody(StudyBody.from(chapter.study()), chapter.chapterIndex(), chapter.name(),
-                    chapter.url(), chapter.startFen(), chapter.intro(), moves);
+                    chapter.url(), chapter.startFen(), chapter.intro(), chapter.line(), chapter.branchPly(), moves);
         }
     }
 

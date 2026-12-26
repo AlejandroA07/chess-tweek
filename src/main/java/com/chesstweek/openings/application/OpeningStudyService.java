@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -130,9 +131,15 @@ public class OpeningStudyService implements OpeningStudies {
             StudyPgn.ParsedChapter chapter = parsed.chapters().get(index);
             chapters.add(new StudyStore.StoredChapter(
                     index, chapter.name(), chapter.url(), chapter.startFen(), chapter.intro(),
-                    objectMapper.writeValueAsString(chapter.moves()), chapter.positionKeys()));
+                    objectMapper.writeValueAsString(chapter.moves()), chapter.positionKeys(),
+                    chapter.sideLines().stream()
+                            .map(line -> new StudyStore.StoredSideLine(line.index(), line.parent(), line.branchPly(),
+                                    objectMapper.writeValueAsString(line.moves()), line.positionKeys()))
+                            .toList()));
         }
-        var stored = new StudyStore.StoredStudy(studyId, parsed.name(), parsed.author(), chapters.size(), now, now);
+        int sideLines = chapters.stream().mapToInt(chapter -> chapter.sideLines().size()).sum();
+        var stored = new StudyStore.StoredStudy(studyId, parsed.name(), parsed.author(), chapters.size(),
+                sideLines, parsed.sideLinesLeftOut(), now, now);
         store.replace(accountId, stored, chapters);
         return new AddResult(AddResult.Status.ADDED, study(store.study(accountId, studyId).orElse(stored)), null);
     }
@@ -143,10 +150,10 @@ public class OpeningStudyService implements OpeningStudies {
     }
 
     @Override
-    public List<Match> at(String accountId, ExplorerPosition position) {
+    public Matches at(String accountId, ExplorerPosition position) {
         List<StudyStore.Hit> hits = store.hits(accountId, position.key(), MAX_MATCHES);
         if (hits.isEmpty()) {
-            return List.of();
+            return new Matches(List.of(), 0);
         }
         Map<String, Study> studies = new HashMap<>();
         store.studies(accountId).forEach(stored -> studies.put(stored.studyId(), study(stored)));
@@ -157,18 +164,34 @@ public class OpeningStudyService implements OpeningStudies {
             if (study == null || chapter.isEmpty()) {
                 continue;
             }
-            List<ChapterMove> moves = moves(chapter.get().movesJson());
-            int ply = Math.min(hit.ply(), moves.size());
-            String comment = ply == 0 ? chapter.get().intro() : moves.get(ply - 1).comment();
+            LineAt main = hit.mainPly() == null
+                    ? null
+                    : lineAt(moves(chapter.get().movesJson()), hit.mainPly(), 0, chapter.get().intro());
+            List<StudyStore.SideHit> sideHits = hit.sideLines() == 0 ? List.of() : store.sideHits(
+                    accountId, position.key(), hit.studyId(), hit.chapterIndex(), MAX_SIDE_MATCHES);
             matches.add(new Match(
-                    study, hit.chapterIndex(), chapter.get().name(), chapter.get().url(), ply, comment,
-                    moves.subList(ply, Math.min(moves.size(), ply + NEXT_MOVES)).stream().map(ChapterMove::san).toList()));
+                    study, hit.chapterIndex(), chapter.get().name(), chapter.get().url(), chapter.get().startFen(),
+                    main, sideHits.stream().map(this::sideLineAt).toList(), hit.sideLines()));
         }
-        return matches;
+        return new Matches(matches, hits.getFirst().chapters());
+    }
+
+    private SideLineAt sideLineAt(StudyStore.SideHit hit) {
+        StudyStore.StoredSideLine line = hit.line();
+        List<ChapterMove> moves = moves(line.movesJson());
+        return new SideLineAt(line.lineIndex(), line.branchPly(), moves.getFirst().san(),
+                lineAt(moves, hit.ply(), line.branchPly(), null));
+    }
+
+    /** The place {@code ply} moves from the chapter's start in moves that begin after {@code from}. */
+    private static LineAt lineAt(List<ChapterMove> moves, int ply, int from, String startComment) {
+        int played = Math.min(ply - from, moves.size());
+        return new LineAt(from + played, played == 0 ? startComment : moves.get(played - 1).comment(),
+                moves.subList(played, Math.min(moves.size(), played + NEXT_MOVES)).stream().map(ChapterMove::san).toList());
     }
 
     @Override
-    public Optional<Chapter> chapter(String accountId, String studyId, int chapterIndex) {
+    public Optional<Chapter> chapter(String accountId, String studyId, int chapterIndex, int line) {
         if (!OpeningStudies.validStudyId(studyId)) {
             return Optional.empty();
         }
@@ -176,9 +199,32 @@ public class OpeningStudyService implements OpeningStudies {
         if (study.isEmpty()) {
             return Optional.empty();
         }
-        return store.chapter(accountId, studyId, chapterIndex).map(chapter -> new Chapter(
-                study(study.get()), chapter.chapterIndex(), chapter.name(), chapter.url(), chapter.startFen(),
-                chapter.intro(), moves(chapter.movesJson())));
+        Optional<StudyStore.StoredChapter> chapter = store.chapter(accountId, studyId, chapterIndex);
+        if (chapter.isEmpty()) {
+            return Optional.empty();
+        }
+        List<ChapterMove> moves = moves(chapter.get().movesJson());
+        int branchPly = 0;
+        if (line != 0) {
+            // From the side line back to the main line; each parent has a lower number.
+            var lines = new ArrayDeque<StudyStore.StoredSideLine>();
+            for (int index = line; index != 0; index = lines.peek().parentIndex()) {
+                Optional<StudyStore.StoredSideLine> found = store.sideLine(accountId, studyId, chapterIndex, index);
+                if (found.isEmpty()) {
+                    return Optional.empty();
+                }
+                lines.push(found.get());
+            }
+            for (StudyStore.StoredSideLine side : lines) {
+                branchPly = side.branchPly();
+                var path = new ArrayList<>(moves.subList(0, Math.min(branchPly, moves.size())));
+                path.addAll(moves(side.movesJson()));
+                moves = path;
+            }
+        }
+        return Optional.of(new Chapter(
+                study(study.get()), chapterIndex, chapter.get().name(), chapter.get().url(), chapter.get().startFen(),
+                chapter.get().intro(), line, branchPly, moves));
     }
 
     private List<ChapterMove> moves(String json) {
@@ -186,7 +232,8 @@ public class OpeningStudyService implements OpeningStudies {
     }
 
     private static Study study(StudyStore.StoredStudy stored) {
-        return new Study(stored.studyId(), stored.name(), stored.author(), stored.chapterCount(), stored.fetchedAt());
+        return new Study(stored.studyId(), stored.name(), stored.author(), stored.chapterCount(),
+                stored.sideLineCount(), stored.sideLinesLeftOut(), stored.fetchedAt());
     }
 
     private Long remainingWait() {

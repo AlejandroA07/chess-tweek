@@ -12,8 +12,9 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 /**
  * Public Lichess studies the owner adds by link (Stage 10 Part 4b). A study is downloaded only when
  * the owner adds or refreshes it, saved only in the local database for that account, and each
- * chapter's main line is attached to every position it passes through. The project ships only the
- * links of an approved starter list, never study content.
+ * chapter's main line and side lines are attached to every position they pass through
+ * (docs/specs/study-side-lines.md). The project ships only the links of an approved starter list,
+ * never study content.
  */
 public interface OpeningStudies {
 
@@ -23,7 +24,11 @@ public interface OpeningStudies {
     int MAX_CHAPTERS = 64;
     /** The most chapters shown at one position. */
     int MAX_MATCHES = 20;
-    /** The moves of a chapter shown after the position. */
+    /** The most side lines one study keeps, over three times the largest starter study's 1,552. */
+    int MAX_SIDE_LINES = 5000;
+    /** The most side lines of one chapter listed at one position. */
+    int MAX_SIDE_MATCHES = 50;
+    /** The moves of a line shown after the position. */
     int NEXT_MOVES = 6;
 
     /** The approved starter list, in its authored order. */
@@ -38,11 +43,14 @@ public interface OpeningStudies {
     /** Forgets a study and its chapters; false when the account has no such study. */
     boolean remove(String accountId, String studyId);
 
-    /** The chapters whose main line passes through a position, each at its first such move. */
-    List<Match> at(String accountId, ExplorerPosition position);
+    /** The chapters with a main line or side line through a position; main lines come first. */
+    Matches at(String accountId, ExplorerPosition position);
 
-    /** One saved chapter, to step through. */
-    Optional<Chapter> chapter(String accountId, String studyId, int chapterIndex);
+    /**
+     * One line of a saved chapter from the chapter's start, to step through: the main line for
+     * {@code line} 0, otherwise that side line with the moves that lead to it.
+     */
+    Optional<Chapter> chapter(String accountId, String studyId, int chapterIndex, int line);
 
     /** Whether text can be a Lichess study id. */
     static boolean validStudyId(String id) {
@@ -69,8 +77,14 @@ public interface OpeningStudies {
 
     record StarterStudy(String id, String opening, String name, String author) {}
 
-    /** {@code author} is the Lichess user named as annotator, or null when the study names none. */
-    record Study(String id, String name, String author, int chapters, Instant fetchedAt) {
+    /**
+     * {@code author} is the Lichess user named as annotator, or null when the study names none.
+     * {@code sideLines} is null for a study saved before side lines were kept;
+     * {@code sideLinesLeftOut} counts those beyond the limit of one study.
+     */
+    record Study(
+            String id, String name, String author, int chapters, Integer sideLines, int sideLinesLeftOut,
+            Instant fetchedAt) {
 
         public Study {
             Objects.requireNonNull(id);
@@ -111,26 +125,56 @@ public interface OpeningStudies {
         }
     }
 
+    /** At most {@link #MAX_MATCHES} of the {@code chapterCount} chapters at a position. */
+    record Matches(List<Match> chapters, int chapterCount) {
+
+        public Matches {
+            chapters = List.copyOf(chapters);
+        }
+    }
+
     /**
-     * A chapter at a position. {@code ply} counts the chapter's moves played to reach it;
-     * {@code comment} is the author's comment there (the chapter's opening comment at ply 0),
-     * if any; {@code nextSan} are the chapter's next moves.
+     * A chapter at a position. {@code main} is null when only side lines reach it. {@code sideLines}
+     * holds at most {@link #MAX_SIDE_MATCHES} of the {@code sideLineCount} side lines there.
      */
     record Match(
             Study study,
             int chapterIndex,
             String chapterName,
             String chapterUrl,
-            int ply,
-            String comment,
-            List<String> nextSan) {
+            String startFen,
+            LineAt main,
+            List<SideLineAt> sideLines,
+            int sideLineCount) {
 
         public Match {
+            sideLines = List.copyOf(sideLines);
+        }
+    }
+
+    /**
+     * A line at a position. {@code ply} counts the moves from the chapter's start to reach it;
+     * {@code comment} is the author's comment there (the chapter's opening comment at ply 0), if
+     * any; {@code nextSan} are the line's next moves.
+     */
+    record LineAt(int ply, String comment, List<String> nextSan) {
+
+        public LineAt {
             nextSan = List.copyOf(nextSan);
         }
     }
 
-    /** A chapter's main line from its start position, each move with the comment after it. */
+    /**
+     * A side line at a position: number {@code line} of its chapter, whose own first move
+     * {@code firstSan} is played after {@code branchPly} moves. Where it starts, the comment is null:
+     * that position belongs to the line it leaves.
+     */
+    record SideLineAt(int line, int branchPly, String firstSan, LineAt at) {}
+
+    /**
+     * One line of a chapter from its start position, each move with the comment after it.
+     * {@code line} is 0 for the main line; a side line's own moves begin after {@code branchPly}.
+     */
     record Chapter(
             Study study,
             int chapterIndex,
@@ -138,6 +182,8 @@ public interface OpeningStudies {
             String url,
             String startFen,
             String intro,
+            int line,
+            int branchPly,
             List<ChapterMove> moves) {
 
         public Chapter {

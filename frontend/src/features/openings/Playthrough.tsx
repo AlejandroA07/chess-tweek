@@ -34,6 +34,7 @@ import {
   type PlaythroughNode,
   type PlaythroughTree,
 } from './playthroughTree'
+import { FoldedStudiesAtPosition } from './OpeningStudySources'
 import { engineFailureText, failureText, numberedLabel } from './studyText'
 import { SAVED_PLAYTHROUGHS } from '../games/gameLists'
 
@@ -321,6 +322,7 @@ export function Playthrough({ startFen, ownerSide, title, saved = null, onExit, 
           onExit()
         }}>End playthrough</button>
       </section>
+      <FoldedStudiesAtPosition fen={node.fen} onSessionFailure={onSessionFailure} />
     </div>
   </div>
 }

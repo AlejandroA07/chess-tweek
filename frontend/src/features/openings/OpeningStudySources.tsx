@@ -6,6 +6,7 @@ import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import studyStyles from './OpeningStudy.module.css'
+import { sideLineLabel } from './studyText'
 import {
   addStudy,
   fetchSources,
@@ -17,6 +18,8 @@ import {
   type SavedStudy,
   type StudyFailure,
   type StudyMatch,
+  type StudyMatches,
+  type StudySideLine,
   type StudySources,
   type WikibooksPage,
 } from './openingExplorer'
@@ -182,6 +185,8 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
     if (link.trim() !== '') void add([{ link: link.trim(), name: 'That link' }])
   }
 
+  // Saved before side lines were kept (docs/specs/study-side-lines.md): a new download adds them.
+  const outdated = sources?.studies.filter((study) => study.sideLines === null) ?? []
   const missing = sources?.starters.filter((starter) => !starter.added) ?? []
   const openings = [...new Set(sources?.starters.map((starter) => starter.opening) ?? [])]
 
@@ -239,10 +244,21 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
       <h3>Your studies</h3>
       {sources.studies.length === 0
         ? <p className={panelStyles.muted}>No studies yet. Add a starter study or paste a link.</p>
-        : <ul className={styles.gameList}>
+        : <>
+          {outdated.length > 0 && <div className={panelStyles.notice}>
+            <p>{outdated.length === 1 ? '1 study was' : `${outdated.length} studies were`} saved without side lines. Download {outdated.length === 1 ? 'it' : 'them'} again to add them.</p>
+            <button type="button" disabled={busy !== null}
+              onClick={() => void add(outdated.map((study) => ({ link: study.id, name: study.name })))}>
+              Download {outdated.length === 1 ? 'the study' : `${outdated.length} studies`} again
+            </button>
+          </div>}
+          <ul className={styles.gameList}>
           {sources.studies.map((study) => <li key={study.id} className={studyStyles.gameRow}>
             <a href={study.url} target="_blank" rel="noreferrer">{study.name}</a>
-            <span className={panelStyles.muted}>{study.author === null ? '' : `by ${study.author} · `}{study.chapters} {study.chapters === 1 ? 'chapter' : 'chapters'} · saved {new Date(study.fetchedAt).toLocaleDateString()}</span>
+            <span className={panelStyles.muted}>{study.author === null ? '' : `by ${study.author} · `}{study.chapters} {study.chapters === 1 ? 'chapter' : 'chapters'} · {study.sideLines === null ? 'no side lines yet' : sideLinesText(study.sideLines)} · saved {new Date(study.fetchedAt).toLocaleDateString()}</span>
+            {study.sideLinesLeftOut > 0 && <span className={panelStyles.muted}>
+              This study has more side lines than Chess Tweek keeps, so {sideLinesText(study.sideLinesLeftOut)} {study.sideLinesLeftOut === 1 ? 'was' : 'were'} left out.
+            </span>}
             {confirming === study.id
               ? <span className={styles.confirm} role="group" aria-label={`Remove ${study.name}`}>
                 <span>Remove this study from Chess Tweek? You can add it again later.</span>
@@ -256,7 +272,8 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
                   aria-label={`Remove ${study.name}`} onClick={() => setConfirming(study.id)}>Remove</button>
               </span>}
           </li>)}
-        </ul>}
+          </ul>
+        </>}
       <p className={panelStyles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
     </>}
   </section>
@@ -264,45 +281,111 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed'; failure: StudyFailure }
 
-/** The saved chapters whose main line passes through the shown position; no network. */
-export function StudiesAtPosition({ fen, disabled, onOpenChapter, onSessionFailure }: {
+function sideLinesText(count: number) {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? 'side line' : 'side lines'}`
+}
+
+/** Opens one line of a chapter: the main line for 0, otherwise that side line; {@code ply} is the shown position. */
+export type OpenChapter = (match: StudyMatch, line: number, ply: number) => void
+
+type AtPosition = {
   fen: string | null
-  disabled: boolean
-  onOpenChapter: (match: StudyMatch) => void
   onSessionFailure: (failure: SessionFailure) => void
-}) {
+  /** Steps through a line on the page's board; left out where the board belongs to something else. */
+  stepping?: { disabled: boolean; onOpen: OpenChapter }
+}
+
+/** The saved chapters with a line through the shown position; no network. */
+export function StudiesAtPosition(props: AtPosition) {
+  return <section className={panelStyles.panel} aria-labelledby="study-sources-title">
+    <h2 id="study-sources-title">Studies at this position</h2>
+    <StudyChapters {...props} />
+  </section>
+}
+
+/** The same, folded and not looked up until opened: in a playthrough the author's next moves give the answer away. */
+export function FoldedStudiesAtPosition(props: AtPosition) {
+  const [open, setOpen] = useState(false)
+  return <section className={panelStyles.panel} aria-labelledby="study-sources-title">
+    <h2 id="study-sources-title">Studies at this position</h2>
+    <details className={studyStyles.fold} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Show what your studies say here</summary>
+      {open && <StudyChapters {...props} />}
+    </details>
+  </section>
+}
+
+function StudyChapters({ fen, stepping, onSessionFailure }: AtPosition) {
   const matches = useQuery({
     queryKey: ['studies', 'at', fen],
     queryFn: fen === null ? skipToken : ({ signal }) => fetchStudiesAt(fen, signal),
   })
   const failure = useReadFailure(matches, studyFailure, onSessionFailure, ignoreFailure)
-  const state: Load<StudyMatch[]> = failureView(matches, failure)
+  const state: Load<StudyMatches> = failureView(matches, failure)
 
-  return <section className={panelStyles.panel} aria-labelledby="study-sources-title">
-    <h2 id="study-sources-title">Studies at this position</h2>
-    {fen === null && <p className={panelStyles.muted}>Studies are shown once the board shows a position.</p>}
-    {fen !== null && state.kind === 'loading' && <p role="status">Looking in your studies…</p>}
-    {fen !== null && state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
-      <p>Your studies could not be searched.</p>
-      <button type="button" onClick={() => void matches.refetch()}>Try again</button>
-    </div>}
-    {fen !== null && state.kind === 'ready' && state.data.length === 0 && <p className={panelStyles.muted}>
-      None of your studies reaches this position. <Link to="/openings/studies">Add studies on the Studies page</Link>.
-    </p>}
-    {fen !== null && state.kind === 'ready' && state.data.length > 0 && <ul className={studyStyles.matches}>
-      {state.data.map((match) => <li key={`${match.study.id}:${match.chapterIndex}`}>
+  if (fen === null) return <p className={panelStyles.muted}>Studies are shown once the board shows a position.</p>
+  if (state.kind === 'loading') return <p role="status">Looking in your studies…</p>
+  if (state.kind === 'failed') return <div className={panelStyles.notice} role="alert">
+    <p>Your studies could not be searched.</p>
+    <button type="button" onClick={() => void matches.refetch()}>Try again</button>
+  </div>
+  const { matches: chapters, chapterCount } = state.data
+  if (chapters.length === 0) return <p className={panelStyles.muted}>
+    None of your studies reaches this position. <Link to="/openings/studies">Add studies on the Studies page</Link>.
+  </p>
+  return <>
+    <ul className={studyStyles.matches}>
+      {chapters.map((match) => <li key={`${match.study.id}:${match.chapterIndex}`}>
         <p className={studyStyles.matchTitle}>
           <a href={match.chapterUrl} target="_blank" rel="noreferrer">{match.chapterName}</a>
           <span className={panelStyles.muted}> in {match.study.name}{match.study.author === null ? '' : ` by ${match.study.author}`}</span>
         </p>
-        {match.comment !== null && <p className={styles.noteText}>{match.comment}</p>}
-        {match.next.length > 0 && <p className={panelStyles.muted}>The chapter continues <span className={styles.technical}>{match.next.join(' ')}</span>.</p>}
-        <button type="button" className={studyStyles.gameButton} disabled={disabled} onClick={() => onOpenChapter(match)}>
-          Step through this chapter
-        </button>
+        <MainLineHere match={match} stepping={stepping} />
+        {match.sideLineCount > 0 && <details className={studyStyles.fold}>
+          <summary>{sideLinesText(match.sideLineCount)}</summary>
+          <ul className={studyStyles.sideLines}>
+            {match.sideLines.map((side) => <SideLineHere key={side.line} match={match} side={side} stepping={stepping} />)}
+          </ul>
+          {match.sideLineCount > match.sideLines.length && <p className={panelStyles.muted}>
+            The first {match.sideLines.length} of {sideLinesText(match.sideLineCount)} are listed.
+          </p>}
+        </details>}
       </li>)}
-    </ul>}
-  </section>
+    </ul>
+    {chapterCount > chapters.length && <p className={panelStyles.muted}>
+      {chapters.length} of {chapterCount} chapters are listed. Play on to see fewer.
+    </p>}
+  </>
+}
+
+function MainLineHere({ match, stepping }: { match: StudyMatch; stepping: AtPosition['stepping'] }) {
+  const main = match.main
+  if (main === null) return <p className={panelStyles.muted}>The chapter's main line does not reach this position.</p>
+  return <>
+    <p className={styles.sourceLabel}>Main line</p>
+    {main.comment !== null && <p className={styles.noteText}>{main.comment}</p>}
+    {main.next.length > 0 && <p className={panelStyles.muted}>The chapter continues <span className={styles.technical}>{main.next.join(' ')}</span>.</p>}
+    {stepping !== undefined && <button type="button" className={studyStyles.gameButton} disabled={stepping.disabled}
+      onClick={() => stepping.onOpen(match, 0, main.ply)}>
+      Step through this chapter
+    </button>}
+  </>
+}
+
+function SideLineHere({ match, side, stepping }: { match: StudyMatch; side: StudySideLine; stepping: AtPosition['stepping'] }) {
+  const first = sideLineLabel(match.start, side.branchPly, side.firstSan)
+  const { ply, comment, next } = side.at
+  return <li>
+    <p className={styles.sourceLabel}>Side line {first}</p>
+    {comment !== null && <p className={styles.noteText}>{comment}</p>}
+    {next.length > 0 && <p className={panelStyles.muted}>
+      {ply === side.branchPly ? 'It starts here with' : 'It continues'} <span className={styles.technical}>{next.join(' ')}</span>.
+    </p>}
+    {stepping !== undefined && <button type="button" className={studyStyles.gameButton} disabled={stepping.disabled}
+      onClick={() => stepping.onOpen(match, side.line, ply)}>
+      Step through side line {first}
+    </button>}
+  </li>
 }
 
 /** The nearest Wikibooks page for the variation, fetched only when the owner asks. */

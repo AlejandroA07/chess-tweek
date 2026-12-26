@@ -35,13 +35,21 @@ class EngineProfilePersistenceTest {
 
             assertThat(first.id()).isPositive();
             assertThat(second.id()).isGreaterThan(first.id());
+
+            // The browser's engine has its own profile and never replaces the Mac's.
+            assertThat(store.latestOfBrowser()).isEmpty();
+            EngineProfile browser = store.save(new EngineProfile(
+                    0, "Stockfish 19 Lite WASM", 1, 64, 3, 6, 200_000, 900_000, 750, 3_000,
+                    680_000, 2_700_000, Instant.parse("2026-11-14T11:00:00Z")));
+            assertThat(store.latestOfBrowser()).contains(browser);
+            assertThat(store.latest()).contains(second);
         }
 
         try (var restarted = start(database)) {
             assertThat(restarted.getBean(EngineBenchmark.class).currentProfile()).contains(second);
             assertThat(restarted.getBean(JdbcTemplate.class).queryForObject(
                     "SELECT COUNT(*) FROM game_review_engine_profile", Integer.class))
-                    .isEqualTo(2);
+                    .isEqualTo(3);
         }
     }
 

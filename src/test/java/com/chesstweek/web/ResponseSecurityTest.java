@@ -75,6 +75,18 @@ class ResponseSecurityTest {
     }
 
     @Test
+    void onlyTheEnginesWorkerMayCompileWebAssembly() throws Exception {
+        HttpResponse<String> response = send(
+                HttpRequest.newBuilder(URI.create(base + "/engine/stockfish-19-lite-single.js")).GET());
+
+        assertThat(response.headers().allValues("Content-Security-Policy"))
+                .containsExactly(RequestGuardFilter.ENGINE_CONTENT_SECURITY_POLICY);
+        assertThat(RequestGuardFilter.ENGINE_CONTENT_SECURITY_POLICY)
+                .contains("script-src 'self' 'wasm-unsafe-eval';", "object-src 'none'");
+        assertThat(RequestGuardFilter.CONTENT_SECURITY_POLICY).doesNotContain("wasm");
+    }
+
+    @Test
     void aRefusedRequestCarriesTheSecurityHeadersToo() throws Exception {
         HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(base + "/api/games")).GET());
 

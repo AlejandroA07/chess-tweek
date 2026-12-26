@@ -43,6 +43,14 @@ describe('SetupStatus', () => {
     }
   })
 
+  it('counts the built-in Stockfish as set up while it stands in', async () => {
+    stub({ engine: json({ state: 'not_installed', path: null, engineName: null, browserStandsIn: true }) })
+    render(<SetupStatus lichess={{ kind: 'disconnected' }} />)
+
+    await waitFor(() => expect(row('Stockfish')).toHaveTextContent('Using the built-in Stockfish'))
+    expect(row('Stockfish')).toHaveAttribute('data-mark', 'ready')
+  })
+
   it('says a piece is unknown while it is checked, when its check fails, or when it is not working', async () => {
     stub({
       chesscom: json({ error: 'internal' }, 500),

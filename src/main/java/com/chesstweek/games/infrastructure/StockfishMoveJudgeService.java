@@ -59,20 +59,21 @@ class StockfishMoveJudgeService implements MoveJudge {
         ExplorerPosition after = played.get().end();
         String san = played.get().steps().getFirst().san();
         ReplayedGame.Terminal terminal = terminal(after);
-        EngineProfile profile;
+        EngineProfile stored;
         try {
-            profile = profiles.latest().orElse(null);
+            stored = profiles.latest().orElse(null);
         } catch (DataAccessException exception) {
             return Result.failed(Status.FAILED);
         }
-        if (profile == null) {
+        if (stored == null && !engine.browserStandsInAfterTest()) {
             return Result.failed(Status.NO_PROFILE);
         }
-        long nodes = depth == Depth.DEEP ? profile.deepNodes() : profile.quickNodes();
         var outcome = engine.withReadyEngine((connection, engineName) -> {
-            if (!engineName.equals(profile.engineName())) {
+            EngineProfile profile = SearchProfile.of(stored, profiles, connection, engineName);
+            if (profile == null) {
                 return Result.failed(Status.PROFILE_OUTDATED);
             }
+            long nodes = depth == Depth.DEEP ? profile.deepNodes() : profile.quickNodes();
             connection.send("setoption name Threads value " + profile.threads());
             connection.send("setoption name Hash value " + profile.hashMb());
             connection.send("setoption name MultiPV value " + profile.multiPv());

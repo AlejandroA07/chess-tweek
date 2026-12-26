@@ -10,6 +10,7 @@ import { ReloadNeeded, type ConnectionProps } from './AccountPanels'
 import { AppHeader } from './AppHeader'
 import { PageFailure } from './PageFailure'
 import { InstallKeyRequiredError, readCallbackNotice, readSession, SESSION_QUERY, type CallbackNotice, type SessionState } from './session'
+import { useBrowserEngine } from './browserEngine'
 import { DASHBOARD_PAGE, useHashAddress, type PageHandle, type Shell } from './shell'
 
 export function AppLayout() {
@@ -34,6 +35,7 @@ export function AppLayout() {
   // rule 1). A connected session also opens them, as the server then answers for that account
   // while the profile cannot be read.
   const access = session.kind === 'connected' ? 'connected' : profileAccess
+  useBrowserEngine(access === 'connected')
   const accountKey = profile !== null ? 'profile' : session.kind === 'connected' ? session.account.id : profileAccess
   const setSession = useCallback((next: SessionState) => {
     void storeResult(queryClient, SESSION_QUERY, next)

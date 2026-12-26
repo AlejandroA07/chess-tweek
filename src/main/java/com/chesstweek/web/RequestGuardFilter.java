@@ -62,6 +62,10 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
             "base-uri 'none'",
             "form-action 'self' https://lichess.org",
             "frame-ancestors 'none'");
+    /** The built-in Stockfish is a worker with its own policy, so only it may compile WebAssembly. */
+    static final String ENGINE_PATH = "/engine/";
+    static final String ENGINE_CONTENT_SECURITY_POLICY =
+            CONTENT_SECURITY_POLICY.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
 
     private final InstallKey installKey;
 
@@ -73,13 +77,13 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        addSecurityHeaders(response);
+        // The servlet path is decoded and normalized, as the controllers' mappings see it.
+        String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
+        addSecurityHeaders(response, path);
         if (!LoopbackRequestPolicy.isLocalHost(request)) {
             refuse(response);
             return;
         }
-        // The servlet path is decoded and normalized, as the controllers' mappings see it.
-        String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
         if (path.equals("/api") || path.startsWith("/api/")) {
             boolean lichessCallback = path.equals(LICHESS_CALLBACK_PATH) && request.getMethod().equals("GET");
             if (!lichessCallback && !carriesInstallKey(request)) {
@@ -96,8 +100,9 @@ public final class RequestGuardFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    private static void addSecurityHeaders(HttpServletResponse response) {
-        response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+    private static void addSecurityHeaders(HttpServletResponse response, String path) {
+        response.setHeader("Content-Security-Policy",
+                path.startsWith(ENGINE_PATH) ? ENGINE_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY);
         response.setHeader("X-Content-Type-Options", "nosniff");
         // Not "no-referrer": with it, browsers send "Origin: null" on the app's own form posts
         // (the Lichess connect form), and the same-origin guard would refuse them.

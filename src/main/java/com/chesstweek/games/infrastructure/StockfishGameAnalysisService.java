@@ -39,8 +39,9 @@ import com.chesstweek.games.application.GameLookup;
  * stored profile's settings and a share of its node budgets, and only when it is the engine that was
  * benchmarked. Findings are stored only after every search succeeded, in one transaction, as
  * one new version per analyzed side; a failed or canceled analysis stores nothing. A side that
- * already has a stored version is never analyzed again. Completion listeners hear about each
- * stored analysis after its job is reported as completed.
+ * already has a stored version is never analyzed again, unless the browser's engine made it and the
+ * Mac's Stockfish works now (docs/specs/browser-stockfish.md, rule 5). Completion listeners hear
+ * about each stored analysis after its job is reported as completed.
  */
 @Service
 class StockfishGameAnalysisService implements GameAnalysis {
@@ -122,7 +123,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
             return new StartResult(StartResult.Outcome.NOT_ELIGIBLE, null);
         }
         EngineProfile profile = profiles.latest().orElse(null);
-        if (profile == null) {
+        if (profile == null && !engine.browserStandsInAfterTest()) {
             return new StartResult(StartResult.Outcome.NO_PROFILE, null);
         }
         RunningJob job;
@@ -189,7 +190,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
                 case PROFILE_OUTDATED -> job.fail(Failure.PROFILE_OUTDATED, now());
                 case CANCELED -> job.finish(State.CANCELED, null, List.of(), now());
                 case SEARCH_FAILED -> job.fail(Failure.ENGINE_FAILED, now());
-                case COMPLETED -> store(job, game, profile, phases, result.findings());
+                case COMPLETED -> store(job, game, result.profile(), phases, result.findings());
             }
         } catch (RuntimeException exception) {
             job.fail(Failure.ENGINE_FAILED, now());
@@ -202,12 +203,13 @@ class StockfishGameAnalysisService implements GameAnalysis {
     private EngineRun analyze(
             UciConnection connection,
             String engineName,
-            EngineProfile profile,
+            EngineProfile stored,
             ReplayedGame replay,
             GamePhases phases,
             Set<ReplayedGame.Color> sides,
             RunningJob job) throws UciConnection.UciException {
-        if (!engineName.equals(profile.engineName())) {
+        EngineProfile profile = SearchProfile.of(stored, profiles, connection, engineName);
+        if (profile == null) {
             return EngineRun.ended(EngineRun.Ending.PROFILE_OUTDATED);
         }
         connection.send("setoption name Threads value " + profile.threads());
@@ -223,7 +225,7 @@ class StockfishGameAnalysisService implements GameAnalysis {
             List<TwoPassAnalysis.MoveFinding> findings =
                     new TwoPassAnalysis(search, budget.quickNodes(), budget.deepNodes())
                             .analyze(replay, phases, sides, job);
-            return new EngineRun(EngineRun.Ending.COMPLETED, findings);
+            return new EngineRun(EngineRun.Ending.COMPLETED, profile, findings);
         } catch (TwoPassAnalysis.SearchFailedException exception) {
             return EngineRun.ended(job.cancelRequested
                     ? EngineRun.Ending.CANCELED
@@ -309,7 +311,13 @@ class StockfishGameAnalysisService implements GameAnalysis {
             case BOTH -> List.of(AnalysisVersionStore.Side.OWNER, AnalysisVersionStore.Side.OPPONENT);
         };
         return requested.stream()
-                .anyMatch(side -> stored.newest(accountId, game, side).isPresent());
+                .flatMap(side -> stored.newest(accountId, game, side).stream())
+                .anyMatch(version -> !replaceable(version));
+    }
+
+    /** A review made by the browser's engine can be made again once the Mac's Stockfish works. */
+    private boolean replaceable(AnalysisVersionReader.StoredVersion version) {
+        return EngineProfile.isBrowserEngine(version.engineName()) && !engine.browserStandsIn();
     }
 
     /** Every listener runs; a failing one is logged and never changes the completed job. */
@@ -343,10 +351,10 @@ class StockfishGameAnalysisService implements GameAnalysis {
         return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
-    private record EngineRun(Ending ending, List<TwoPassAnalysis.MoveFinding> findings) {
+    private record EngineRun(Ending ending, EngineProfile profile, List<TwoPassAnalysis.MoveFinding> findings) {
 
         static EngineRun ended(Ending ending) {
-            return new EngineRun(ending, List.of());
+            return new EngineRun(ending, null, List.of());
         }
 
         enum Ending {

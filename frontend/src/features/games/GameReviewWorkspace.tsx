@@ -39,6 +39,7 @@ export function ReviewWorkspace({
   analysisPanel,
   analysisLocked,
   onAnalyze,
+  canRedo,
   onTest,
   onNoteSaving,
   onDeleted,
@@ -63,6 +64,7 @@ export function ReviewWorkspace({
   analysisPanel: ReactNode
   analysisLocked: boolean
   onAnalyze: (perspective: AnalysisPerspective) => void
+  canRedo: boolean
   onTest: () => void
   onNoteSaving: (note: MoveNote) => void
   onDeleted: () => void
@@ -317,7 +319,7 @@ export function ReviewWorkspace({
 
           <section className={styles.analysisColumn} aria-label="Analysis">
             <div className={styles.gameActions}>
-              <GameActions review={review} locked={analysisLocked} puzzles={puzzles} onAnalyze={onAnalyze} onTest={onTest} />
+              <GameActions review={review} locked={analysisLocked} puzzles={puzzles} canRedo={canRedo} onAnalyze={onAnalyze} onTest={onTest} />
               <DeleteGame game={game} imported={imported} onDeleted={onDeleted} onSessionFailure={onSessionFailure} />
             </div>
             {analysisLocked && <p className={styles.note}>Analyze and Test mode are available when the current analysis finishes.</p>}

@@ -21,6 +21,11 @@ class StockfishHealthService implements EngineHealth {
 
     @Override
     public EngineStatus check() {
-        return engine.withReadyEngine((connection, name) -> Boolean.TRUE).status();
+        return engine.checkNative();
+    }
+
+    @Override
+    public boolean browserStandsIn() {
+        return engine.browserStandsIn();
     }
 }

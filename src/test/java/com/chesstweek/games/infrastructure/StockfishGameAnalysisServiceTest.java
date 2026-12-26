@@ -171,6 +171,20 @@ class StockfishGameAnalysisServiceTest {
     }
 
     @Test
+    void aReviewTheBrowsersEngineMadeCanBeMadeAgainByTheMacs(@TempDir Path directory) throws Exception {
+        catalog.add(game(CatalogGame.Color.WHITE, "e4 e5", true));
+        var service = service(directory, levelEngine("Stockfish 19"));
+        versions.stored(ACCOUNT, GAME_ID, AnalysisVersionStore.Side.OWNER);
+        versions.engineName = "Stockfish 19 Lite WASM";
+
+        assertThat(service.start(ACCOUNT, GAME_ID, Perspective.MY_MOVES).outcome()).isEqualTo(Outcome.STARTED);
+        runPending();
+
+        assertThat(versions.saved).hasSize(1);
+        assertThat(versions.saved.getFirst().profileId()).isEqualTo(PROFILE.id());
+    }
+
+    @Test
     void anotherAccountsAnalysisDoesNotCountAsAlreadyAnalyzed(@TempDir Path directory)
             throws Exception {
         catalog.add(game(CatalogGame.Color.WHITE, "e4 e5", true));
@@ -560,6 +574,11 @@ class StockfishGameAnalysisServiceTest {
         public Optional<EngineProfile> latest() {
             return Optional.ofNullable(profile);
         }
+
+        @Override
+        public Optional<EngineProfile> latestOfBrowser() {
+            return Optional.empty();
+        }
     }
 
     private static final class Versions implements AnalysisVersionStore, AnalysisVersionReader {
@@ -573,13 +592,15 @@ class StockfishGameAnalysisServiceTest {
             stored.add(accountId + "/" + game + "/" + side);
         }
 
+        private String engineName = "Stockfish 19";
+
         @Override
         public Optional<StoredVersion> newest(String accountId, GameRef game, Side side) {
             if (!stored.contains(accountId + "/" + game + "/" + side)) {
                 return Optional.empty();
             }
             return Optional.of(new StoredVersion(stored.size(), side, "white", "inferred", 20,
-                    null, NOW, true, "Stockfish 19", 1, 1, 0, 0, 0, 0));
+                    null, NOW, true, engineName, 1, 1, 0, 0, 0, 0));
         }
 
         @Override

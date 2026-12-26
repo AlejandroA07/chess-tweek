@@ -4,5 +4,5 @@ The app talks UCI to a native Stockfish process from a Java `ProcessBuilder` ada
 
 ## Considered options
 
-- Browser WebAssembly Stockfish for analysis: weaker background control. (The platform upgrade plans browser Stockfish for interactive features only; see `docs/specs/platform-upgrade.md`.)
+- Browser WebAssembly Stockfish for analysis: weaker background control. (Since 2026-12-26 it stands in, behind the same adapter, when native Stockfish is missing or not working; see `docs/specs/browser-stockfish.md`.)
 - Lichess cloud analysis: incomplete, and not reproducible locally.

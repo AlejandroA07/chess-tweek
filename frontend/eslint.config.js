@@ -23,7 +23,7 @@ const publicFiles = {
     'VariationPuzzles', 'dashboardText', 'tacticPatternsApi', 'openingsPuzzlesApi', 'ownPuzzleApi',
     'puzzleCorpus', 'puzzles',
   ],
-  admin: [],
+  admin: ['engine'],
 }
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const allowed = Object.entries(publicFiles)

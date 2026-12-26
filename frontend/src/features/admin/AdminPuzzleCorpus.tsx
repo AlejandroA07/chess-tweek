@@ -88,8 +88,7 @@ export function AdminPuzzleCorpus({
     queryKey: CORPUS_QUERY,
     queryFn: ({ signal }) => requestCorpusStatus(signal),
     // While an import, a compaction or a switch to other stored ratings runs, its progress is read again
-    // every POLL_MS. A failed read keeps the
-    // last known progress on screen and is tried again on the next tick.
+    // every POLL_MS. A failed read keeps the last known progress on screen and is tried again on the next tick.
     refetchInterval: (query) => {
       const latest = query.state.data?.latestImport ?? null
       const compacting = isCompacting(query.state.data?.compaction ?? null)
@@ -114,7 +113,7 @@ export function AdminPuzzleCorpus({
             ? await compactDatabase()
             : kind === 'removing'
               ? await removeUnused()
-            : await cancelCorpusImport()
+              : await cancelCorpusImport()
       await storeResult(queryClient, CORPUS_QUERY, status)
     } catch (error: unknown) {
       if (sessionFailure(error, onSessionFailure)) return

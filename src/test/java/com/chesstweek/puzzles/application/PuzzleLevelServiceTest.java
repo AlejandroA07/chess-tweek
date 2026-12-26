@@ -330,6 +330,33 @@ class PuzzleLevelServiceTest {
     }
 
     @Test
+    void aRestoredBackupHasNoUnusedPuzzles() {
+        corpus.filter = AT_1500.withExtra(List.of(new PuzzleLibraryFilter.Range(1550, 1750)));
+        assertThat(level.unused()).hasSize(1);
+        corpus.stored = false;
+        assertThat(level.unused()).isEmpty();
+    }
+
+    @Test
+    void aFirstDownloadThatCannotStartDoesNotAskLichessAtEveryCheck() {
+        corpus.empty();
+        corpus.result = PuzzleCorpus.StartResult.INSUFFICIENT_DISK;
+        level.prepare();
+        assertThat(corpus.checks).isEqualTo(1);
+        corpus.checkedAt = NOW.minusSeconds(60);
+        level.prepare();
+        assertThat(corpus.checks).isEqualTo(1);
+        // Once there is space it starts with that check.
+        corpus.result = PuzzleCorpus.StartResult.STARTED;
+        level.prepare();
+        assertThat(corpus.started).hasSize(1);
+        assertThat(corpus.checks).isEqualTo(1);
+        corpus.checkedAt = NOW.minusSeconds(16 * 60);
+        level.prepare();
+        assertThat(corpus.checks).isEqualTo(2);
+    }
+
+    @Test
     void storingTheLibraryAgainContinuesAfterTheAppWasClosedButNotAfterACancel() {
         corpus.filter = AT_1650;
         corpus.phase = PuzzleCorpus.Phase.PAUSED;
@@ -421,6 +448,7 @@ class PuzzleLevelServiceTest {
         private boolean starterLeft;
         private String version = "v1";
         private int checks;
+        private @Nullable Instant checkedAt;
         private final List<PuzzleLibraryFilter> switched = new ArrayList<>();
         private final List<PuzzleLibraryFilter> removals = new ArrayList<>();
         private @Nullable PuzzleLibraryFilter previewed;
@@ -441,7 +469,7 @@ class PuzzleLevelServiceTest {
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, NOW, NOW, null);
             return new Status(new Storage(0, 0, 0, 0, 0),
                     stored ? new StoredSnapshot(1, LocalDate.of(2026, 12, 1), "url", "checksum", version, 1, NOW) : null,
-                    null, latest, List.of(), null, filter, fileKept);
+                    checkedAt == null ? null : new UpdateCheck(checkedAt, LocalDate.of(2026, 12, 1), 1, true), latest, List.of(), null, filter, fileKept);
         }
 
         @Override

@@ -1,6 +1,7 @@
 package com.chesstweek.puzzles.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +33,8 @@ public class PuzzleLevelService implements PuzzleLevel {
     /** Why a first download can have stopped without the owner. */
     private static final Set<String> RESUMED =
             Set.of("interrupted", "filter_needed", "download_failed", "download_incomplete");
+
+    private static final Duration CHECK_AGAIN = Duration.ofMinutes(15);
 
     private final PuzzleLevelStore store;
     private final PuzzleCorpus corpus;
@@ -162,7 +165,8 @@ public class PuzzleLevelService implements PuzzleLevel {
     public List<PuzzleLibraryFilter.Range> unused() {
         PuzzleCorpus.Status status = corpus.status();
         PuzzleLibraryFilter filter = status.filter();
-        if (filter == null || onlyStarter(status)) {
+        // A restored backup keeps the filter, but not the Puzzles.
+        if (filter == null || status.stored() == null || onlyStarter(status)) {
             return List.of();
         }
         List<PuzzleLibraryFilter.Range> used = new ArrayList<>(List.of(filter.range()));
@@ -260,12 +264,19 @@ public class PuzzleLevelService implements PuzzleLevel {
         if (start && corpus.installStarter()) {
             return;
         }
-        if (start && corpus.checkForUpdate().outcome() != PuzzleCorpus.UpdateCheckOutcome.CHECKED) {
+        if (start && !checkedLately(status)
+                && corpus.checkForUpdate().outcome() != PuzzleCorpus.UpdateCheckOutcome.CHECKED) {
             return;
         }
         PuzzleLibraryFilter.Range range = state(status).range();
         PuzzleCorpus.StartResult result = corpus.startImport(withFeatures(PuzzleLibraryFilter.standard(range)));
         LOGGER.info("First Puzzle library for ratings {} to below {}: {}", range.low(), range.high(), result);
+    }
+
+    /** A download that cannot start, as when the disk is full, asks Lichess again only after a while. */
+    private boolean checkedLately(PuzzleCorpus.Status status) {
+        return status.lastCheck() != null
+                && status.lastCheck().checkedAt().isAfter(clock.instant().minus(CHECK_AGAIN));
     }
 
     /** Whether no import is running or waiting to be resumed. */

@@ -44,6 +44,11 @@ public class PatternFamilyService implements PatternFamilies {
     }
 
     @Override
+    public List<FamilyList> families() {
+        return MOTIFS.stream().map(motif -> families(motif).orElseThrow()).toList();
+    }
+
+    @Override
     public Optional<FamilyList> families(String motif) {
         if (!MOTIFS.contains(motif)) {
             return Optional.empty();

@@ -1,8 +1,8 @@
 import type {
-  FamiliesResponse,
   FamilyGroupsResponse,
   FamilyResponse,
   FamilySummaryResponse,
+  MotifsResponse,
   PatternFamilyNextResponse,
   PatternFamilyPackageResponse,
   PatternFamilyProgressResponse,
@@ -13,7 +13,7 @@ import { PuzzleRequestError, read, send, type PuzzleAttempt } from './puzzles'
 /**
  * The Tactic patterns client (docs/specs/pattern-families.md): the families of each motif (forks by
  * the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it
- * goes through, discovered attacks by the piece behind and whether it gives check), each with a
+ * goes through, discovered attacks by the piece behind and whether it gives check, and each named mate), each with a
  * package per rating band. Requests go through the Puzzle client, so a lost session and a finished package
  * (`ladder_complete`) are reported the same way.
  */
@@ -28,20 +28,44 @@ const SKEWER_FAMILY_KEYS = [
 const DISCOVERED_FAMILY_KEYS = [
   'queen-attack', 'queen-check', 'rook-attack', 'rook-check', 'bishop-attack', 'bishop-check',
 ] as const
+/** The named mates (decision 15): each family with its Lichess theme, which is its motif on the server. */
+const MATE_THEMES = {
+  'anastasia-mate': 'anastasiaMate',
+  'arabian-mate': 'arabianMate',
+  'back-rank-mate': 'backRankMate',
+  'balestra-mate': 'balestraMate',
+  'blind-swine-mate': 'blindSwineMate',
+  'boden-mate': 'bodenMate',
+  'corner-mate': 'cornerMate',
+  'double-bishop-mate': 'doubleBishopMate',
+  'dovetail-mate': 'dovetailMate',
+  'epaulette-mate': 'epauletteMate',
+  'hook-mate': 'hookMate',
+  'kill-box-mate': 'killBoxMate',
+  'morphys-mate': 'morphysMate',
+  'opera-mate': 'operaMate',
+  'pillsburys-mate': 'pillsburysMate',
+  'smothered-mate': 'smotheredMate',
+  'swallowstail-mate': 'swallowstailMate',
+  'triangle-mate': 'triangleMate',
+  'vukovic-mate': 'vukovicMate',
+} as const
+export type TacticMateKey = keyof typeof MATE_THEMES
 /** A key names one family across every motif, so an address needs no motif. */
 export type TacticFamilyKey = (typeof FORK_FAMILY_KEYS)[number] | (typeof PIN_FAMILY_KEYS)[number]
-  | (typeof SKEWER_FAMILY_KEYS)[number] | (typeof DISCOVERED_FAMILY_KEYS)[number]
+  | (typeof SKEWER_FAMILY_KEYS)[number] | (typeof DISCOVERED_FAMILY_KEYS)[number] | TacticMateKey
 
-/** The motifs with families, in the order the page shows them. */
-const MOTIFS = ['fork', 'pin', 'skewer', 'discoveredAttack'] as const
-export type TacticMotif = (typeof MOTIFS)[number]
+/** The page's sections, in its order: a motif each, and the named mates together. */
+const SECTIONS = ['fork', 'pin', 'skewer', 'discoveredAttack', 'mate'] as const
+export type TacticSectionKey = (typeof SECTIONS)[number]
 
-/** Each motif's heading on the page, and one of its puzzles in the player's "Next fork". */
-export const TACTIC_MOTIFS: Record<TacticMotif, { title: string; one: string }> = {
+/** Each section's heading on the page, and one of its puzzles in the player's "Next fork". */
+export const TACTIC_SECTIONS: Record<TacticSectionKey, { title: string; one: string }> = {
   fork: { title: 'Forks', one: 'fork' },
   pin: { title: 'Pins', one: 'pin' },
   skewer: { title: 'Skewers', one: 'skewer' },
   discoveredAttack: { title: 'Discovered attacks', one: 'discovered attack' },
+  mate: { title: 'Named mates', one: 'mate' },
 }
 
 /** A band as "low-high". The bands follow the library's rating range, so the server decides which exist. */
@@ -70,8 +94,8 @@ export type TacticGroup = { key: TacticGroupKey; puzzles: number; packages: Tact
 /** A family's groups by target and by exact moves, largest first. */
 export type TacticGroups = { targets: TacticGroup[]; exact: TacticGroup[] }
 
-/** One motif's families, largest first. */
-export type TacticMotifFamilies = { motif: TacticMotif; families: TacticFamily[] }
+/** One section's families, largest first. */
+export type TacticSection = { section: TacticSectionKey; families: TacticFamily[] }
 
 export type TacticStep = { attempt: PuzzleAttempt; place: TacticPlace }
 
@@ -79,10 +103,20 @@ const BASE = '/api/training/puzzles/families'
 
 export function isTacticFamilyKey(value: unknown): value is TacticFamilyKey {
   return isOneOf(value, FORK_FAMILY_KEYS) || isOneOf(value, PIN_FAMILY_KEYS)
-    || isOneOf(value, SKEWER_FAMILY_KEYS) || isOneOf(value, DISCOVERED_FAMILY_KEYS)
+    || isOneOf(value, SKEWER_FAMILY_KEYS) || isOneOf(value, DISCOVERED_FAMILY_KEYS) || isTacticMateKey(value)
 }
 
-export function motifOf(family: TacticFamilyKey): TacticMotif {
+export function isTacticMateKey(value: unknown): value is TacticMateKey {
+  return typeof value === 'string' && Object.hasOwn(MATE_THEMES, value)
+}
+
+/** The Lichess theme of a named mate. */
+export function mateTheme(family: TacticMateKey) {
+  return MATE_THEMES[family]
+}
+
+export function sectionOf(family: TacticFamilyKey): TacticSectionKey {
+  if (isTacticMateKey(family)) return 'mate'
   if (isOneOf(family, FORK_FAMILY_KEYS)) return 'fork'
   if (isOneOf(family, PIN_FAMILY_KEYS)) return 'pin'
   return isOneOf(family, SKEWER_FAMILY_KEYS) ? 'skewer' : 'discoveredAttack'
@@ -105,19 +139,16 @@ export function tacticBandRange(key: TacticBandKey): { low: number; high: number
   return { low, high }
 }
 
-/** Every motif that has families, each with its families as the server orders them. */
-export async function loadTacticPatterns(signal?: AbortSignal): Promise<TacticMotifFamilies[]> {
-  const motifs = await Promise.all(MOTIFS.map(async (motif) => ({ motif, families: await loadMotif(motif, signal) })))
-  return motifs.filter(({ families }) => families.length > 0)
-}
-
-async function loadMotif(motif: TacticMotif, signal?: AbortSignal): Promise<TacticFamily[]> {
-  const value = await read<FamiliesResponse>(`${BASE}/${motif}`, signal)
-  return value.families.map((family) => ({
+/** Every section that has families, each with its families largest first. */
+export async function loadTacticPatterns(signal?: AbortSignal): Promise<TacticSection[]> {
+  const value = await read<MotifsResponse>(BASE, signal)
+  const families = value.motifs.flatMap((motif) => motif.families.map((family): TacticFamily => ({
     key: checkedFamily(family.key),
     puzzles: family.puzzles,
     packages: family.packages.map(tacticPackage),
-  }))
+  }))).sort((a, b) => b.puzzles - a.puzzles)
+  return SECTIONS.map((section) => ({ section, families: families.filter(({ key }) => sectionOf(key) === section) }))
+    .filter((entry) => entry.families.length > 0)
 }
 
 /** One family or group with the account's place in each of its packages. */
@@ -144,6 +175,11 @@ export async function nextTacticPuzzle(set: TacticSet, band: TacticBandKey): Pro
 
 export async function restartTacticPackage(set: TacticSet, band: TacticBandKey): Promise<void> {
   await send(`${setPath(set)}/${checkedBand(band)}/restart`)
+}
+
+/** The family's motif on the server: a section's, or a named mate's own theme. */
+function motifOf(family: TacticFamilyKey) {
+  return isTacticMateKey(family) ? mateTheme(family) : sectionOf(family)
 }
 
 /** The address of a family or group; the server takes a group's key in place of its family's. */

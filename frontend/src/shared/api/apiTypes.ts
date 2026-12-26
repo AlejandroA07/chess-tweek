@@ -885,6 +885,10 @@ export interface MatchesBody {
     matches: MatchBody[];
 }
 
+export interface MotifsResponse {
+    motifs: FamiliesResponse[];
+}
+
 export interface MoveNoteResponse {
     causes: MoveCause[];
     ply: number;

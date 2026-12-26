@@ -141,5 +141,10 @@ export const THEME_SECTIONS: ThemeSection[] = [
   },
 ]
 
+/** What a Theme's puzzles are about, in one sentence. */
+export function themeDescription(key: string) {
+  return THEME_SECTIONS.flatMap(({ themes }) => themes).find((theme) => theme.key === key)?.description ?? ''
+}
+
 /** Themes never offered as a category, such as Lichess's "Healthy mix". */
 export const HIDDEN_THEMES = new Set(['mix'])

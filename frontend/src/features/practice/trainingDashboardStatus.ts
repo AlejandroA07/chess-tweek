@@ -7,7 +7,7 @@ import { loadOwnListCounts } from '../puzzles/ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
 import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
-import { loadTacticPatterns, TACTIC_MOTIFS, type TacticMotifFamilies } from '../puzzles/tacticPatternsApi'
+import { loadTacticPatterns, TACTIC_SECTIONS, type TacticSection } from '../puzzles/tacticPatternsApi'
 import { loadWoodpecker } from '../puzzles/woodpeckerApi'
 import { woodpeckerText } from '../puzzles/woodpeckerText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
@@ -88,10 +88,10 @@ function hardToSolveText(counts: ListCount[]) {
 }
 
 /** The Tactic patterns status: how many families there are to play. */
-export function familiesText(motifs: TacticMotifFamilies[]) {
-  if (motifs.length === 0) return 'No tactic patterns yet'
-  const count = motifs.reduce((sum, { families }) => sum + families.length, 0)
-  const kinds = new Intl.ListFormat('en-GB').format(motifs.map(({ motif }) => TACTIC_MOTIFS[motif].title.toLowerCase()))
+export function familiesText(sections: TacticSection[]) {
+  if (sections.length === 0) return 'No tactic patterns yet'
+  const count = sections.reduce((sum, { families }) => sum + families.length, 0)
+  const kinds = new Intl.ListFormat('en-GB').format(sections.map(({ section }) => TACTIC_SECTIONS[section].title.toLowerCase()))
   return `${count} ${count === 1 ? 'family' : 'families'} of ${kinds}`
 }
 

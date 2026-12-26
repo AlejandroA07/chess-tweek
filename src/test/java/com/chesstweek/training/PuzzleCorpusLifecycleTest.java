@@ -794,8 +794,8 @@ class PuzzleCorpusLifecycleTest {
                     """, Integer.class)).isZero();
             assertThat(corpusFiles()).isEmpty();
             // The features have puzzles at once.
-            assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT motif) FROM training_puzzle_family_package",
-                    Integer.class)).isEqualTo(4);
+            assertThat(jdbc.queryForList("SELECT DISTINCT motif FROM training_puzzle_family_package", String.class))
+                    .contains("fork", "pin", "skewer", "discoveredAttack", "backRankMate");
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_openings_puzzle_member", Integer.class))
                     .isPositive();
             assertThat(corpus.installStarter()).isFalse();

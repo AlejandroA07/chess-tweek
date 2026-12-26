@@ -15,6 +15,9 @@ describe('tacticGroupText', () => {
     ['queen-attack', 'q-n-r-a', 'Knight opens the queen’s line to the rook'],
     ['rook-check', 'r-b-k-c', 'Bishop uncovers a check from the rook'],
     ['rook-check', 'r-n-k-d', 'Knight and rook give double check'],
+    ['smothered-mate', 'n-alone', 'Knight mates alone'],
+    ['opera-mate', 'r-b', 'Rook mates with bishop'],
+    ['hook-mate', 'r-knp', 'Rook mates with king, knight and pawn'],
   ])('names a group by target: %s %s', (family, key, name) => {
     expect(tacticGroupText(family, key)).toEqual({ name, moves: null })
   })
@@ -28,6 +31,8 @@ describe('tacticGroupText', () => {
     ['bishop-wins', 'qc.k.b_b-q-w', 'Up to the pin: queen checks, king moves, bishop moves.'],
     ['rook-king', 'rc_r-k-q', 'Up to the skewer: rook checks.'],
     ['rook-attack', 'bxc_r-b-q-a', 'Up to the open line: bishop takes with check.'],
+    ['smothered-mate', '_n-alone', 'The first move is the mate.'],
+    ['opera-mate', 'qc.nx_r-b', 'Before the mate: queen checks, knight takes.'],
   ])('tells the moves of a group by exact moves: %s %s', (family, key, moves) => {
     expect(tacticGroupText(family, key)?.moves).toBe(moves)
   })
@@ -42,6 +47,9 @@ describe('tacticGroupText', () => {
     ['knight', 'q.._n-kq'],
     ['knight', 'knight'],
     ['knight', '_'],
+    ['knight', 'n-alone'],
+    ['smothered-mate', 'n-k-q'],
+    ['smothered-mate', 'n-'],
   ])('reads no group of the family %s in %s', (family, key) => {
     expect(tacticGroupText(family, key)).toBeNull()
   })

@@ -30,6 +30,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.Repertoires;
 import com.chesstweek.practice.api.BotGames;
 import com.chesstweek.practice.application.BotGamePlay;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -221,6 +222,18 @@ class BotGameControllerTest {
         }
     }
 
+    @Test
+    void aFirstGameStartsAtTheAppsRating() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            mvc.perform(get("/api/training/bot-games").cookie(SESSION))
+                    .andExpect(jsonPath("$.choices.standardRating").value(1500));
+            application.getBean(PuzzleLevel.class).chooseRating(1690);
+            mvc.perform(get("/api/training/bot-games").cookie(SESSION))
+                    .andExpect(jsonPath("$.choices.standardRating").value(1650));
+        }
+    }
+
     private MockMvc mvc(ConfigurableApplicationContext application, LichessSessionAuthorizer authorizer) {
         BotGames games = application.getBean(BotGames.class);
         return MockMvcBuilders.standaloneSetup(new BotGameController(authorizer, games,
@@ -240,7 +253,7 @@ class BotGameControllerTest {
                     public BenchmarkResult run() {
                         throw new UnsupportedOperationException();
                     }
-                })).build();
+                }, application.getBean(PuzzleLevel.class))).build();
     }
 
     private static MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String body) {

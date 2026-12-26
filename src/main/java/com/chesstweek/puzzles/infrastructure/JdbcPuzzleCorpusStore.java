@@ -4,7 +4,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,7 +15,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.puzzles.api.PatternFamilies;
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter.Range;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.puzzles.infrastructure.CorpusChunkWriter.Member;
@@ -50,14 +55,14 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                     provider, source_url, source_etag, source_last_modified_ms, snapshot_date,
                     source_bytes, importer_version, state, started_at_ms, updated_at_ms,
                     filter_low_rating, filter_high_rating, filter_max_deviation,
-                    filter_min_popularity, filter_min_plays
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'downloading', ?, ?, ?, ?, ?, ?, ?)
+                    filter_min_popularity, filter_min_plays, filter_extra_ranges
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'downloading', ?, ?, ?, ?, ?, ?, ?, ?)
                 """, PROVIDER, value.sourceUrl(), value.sourceEtag(), value.sourceLastModifiedMs(),
                 value.snapshotDate().toString(), value.sourceBytes(), value.importerVersion(),
                 value.nowMs(), value.nowMs(),
                 filter == null ? null : filter.lowRating(), filter == null ? null : filter.highRating(),
                 filter == null ? null : filter.maxDeviation(), filter == null ? null : filter.minPopularity(),
-                filter == null ? null : filter.minPlays());
+                filter == null ? null : filter.minPlays(), StoredLibraryFilter.extra(filter));
         return unfinished().orElseThrow();
     }
 
@@ -109,60 +114,104 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         require(jdbc.update("""
                 UPDATE training_puzzle_corpus_import
                 SET filter_low_rating = ?, filter_high_rating = ?, filter_max_deviation = ?,
-                    filter_min_popularity = ?, filter_min_plays = ?, updated_at_ms = ?
+                    filter_min_popularity = ?, filter_min_plays = ?, filter_extra_ranges = ?,
+                    updated_at_ms = ?
                 WHERE id = ? AND state = 'paused' AND processed_records = 0
                 """, filter.lowRating(), filter.highRating(), filter.maxDeviation(),
-                filter.minPopularity(), filter.minPlays(), nowMs, id));
+                filter.minPopularity(), filter.minPlays(), StoredLibraryFilter.extra(filter), nowMs, id));
     }
 
     /** What {@link PuzzleLibraryFilter#accepts} says of a current observation {@code c}. */
-    private static final String ACCEPTED = """
-            (? IS NULL OR (c.rating >= ? AND c.rating < ?))
-                AND c.rating_deviation <= ? AND c.popularity >= ? AND c.play_count >= ?
-            """;
+    private static String accepted(PuzzleLibraryFilter filter) {
+        return """
+                (? IS NULL OR (c.rating >= ? AND c.rating < ?)%s)
+                    AND c.rating_deviation <= ? AND c.popularity >= ? AND c.play_count >= ?
+                """.formatted(" OR (c.rating >= ? AND c.rating < ?)".repeat(filter.extra().size()));
+    }
+
+    /** The arguments of {@link #accepted}. */
+    private static Object[] limits(PuzzleLibraryFilter filter) {
+        List<Object> limits = new ArrayList<>(
+                Arrays.asList(filter.lowRating(), filter.lowRating(), filter.highRating()));
+        for (Range range : filter.extra()) {
+            limits.add(range.low());
+            limits.add(range.high());
+        }
+        limits.addAll(List.of(filter.maxDeviation(), filter.minPopularity(), filter.minPlays()));
+        return limits.toArray();
+    }
 
     @Transactional(readOnly = true)
     @Override
     public StoredCounts counts(PuzzleLibraryFilter filter) {
-        Object[] limits = {filter.lowRating(), filter.lowRating(), filter.highRating(),
-            filter.maxDeviation(), filter.minPopularity(), filter.minPlays()};
+        String accepted = accepted(filter);
+        Object[] limits = limits(filter);
         long[] counts = jdbc.queryForObject("""
                 SELECT COUNT(*), COALESCE(SUM(%s), 0) FROM training_puzzle_current c
                 WHERE c.corpus_import_id IS NOT NULL
-                """.formatted(ACCEPTED), (row, number) -> new long[] {row.getLong(1), row.getLong(2)}, limits);
+                """.formatted(accepted), (row, number) -> new long[] {row.getLong(1), row.getLong(2)}, limits);
         // Driven from the owner's rows, which are few, instead of from millions of Puzzles.
         long kept = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM training_puzzle_current c
                 WHERE c.puzzle_id IN (%s) AND c.corpus_import_id IS NOT NULL AND NOT (%s)
-                """.formatted(REFERENCED, ACCEPTED), Long.class, limits);
+                """.formatted(REFERENCED, accepted), Long.class, limits);
         return new StoredCounts(counts[0], counts[1], kept);
     }
 
     @Transactional(readOnly = true)
     @Override
     public long placesReset(PuzzleLibraryFilter filter) {
-        PuzzleLibraryFilter current = StoredLibraryFilter.current(jdbc);
-        long places = current.sameRatings(filter) ? 0
+        Map<PuzzleFeature, Range> before = FeatureRanges.all(jdbc);
+        Map<PuzzleFeature, Range> after = FeatureRanges.after(jdbc, filter);
+        long places = same(before, after, PuzzleFeature.VARIATION_PUZZLES) ? 0
                 : jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_progress", Long.class);
-        for (PatternFamilies.Band band : lostBands(current, filter)) {
+        for (PatternFamilies.Band band : lostBands(before.get(PuzzleFeature.TACTIC_PATTERNS),
+                after.get(PuzzleFeature.TACTIC_PATTERNS))) {
             places += jdbc.queryForObject(
                     "SELECT COUNT(*) FROM training_puzzle_family_progress WHERE band = ?", Long.class, band.low());
         }
         return places;
     }
 
-    private static List<PatternFamilies.Band> lostBands(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
+    private static List<PatternFamilies.Band> lostBands(Range before, Range after) {
         if (movedBand(before, after)) {
             return List.of();
         }
-        List<PatternFamilies.Band> lost = new ArrayList<>(before.bands());
-        lost.removeAll(after.bands());
+        List<PatternFamilies.Band> lost = new ArrayList<>(PuzzleLibraryFilter.bands(before));
+        lost.removeAll(PuzzleLibraryFilter.bands(after));
         return lost;
     }
 
-    /** A library of one band stays one: its places move with it (decision 8), as at a new level. */
-    private static boolean movedBand(PuzzleLibraryFilter before, PuzzleLibraryFilter after) {
-        return before.bands().size() == 1 && after.bands().size() == 1;
+    /**
+     * Whether the bands only moved, so their places move with them (decision 8): one band stays one,
+     * or, as at a new level, a range of the same width shares no band with the one before.
+     */
+    private static boolean movedBand(Range before, Range after) {
+        List<PatternFamilies.Band> from = PuzzleLibraryFilter.bands(before);
+        List<PatternFamilies.Band> to = PuzzleLibraryFilter.bands(after);
+        return from.size() == to.size() && (from.size() == 1
+                || (width(before) == width(after) && Collections.disjoint(from, to)));
+    }
+
+    private static int width(Range range) {
+        return range.high() - range.low();
+    }
+
+    private static boolean same(
+            Map<PuzzleFeature, Range> before, Map<PuzzleFeature, Range> after, PuzzleFeature feature) {
+        return before.get(feature).equals(after.get(feature));
+    }
+
+    /** Moves every place to the band at the same position, starting from the end the bands move to. */
+    private void moveBands(Range before, Range after) {
+        List<PatternFamilies.Band> from = PuzzleLibraryFilter.bands(before);
+        List<PatternFamilies.Band> to = PuzzleLibraryFilter.bands(after);
+        boolean up = to.getFirst().low() > from.getFirst().low();
+        for (int step = 0; step < from.size(); step++) {
+            int band = up ? from.size() - 1 - step : step;
+            jdbc.update("UPDATE training_puzzle_family_progress SET band = ? WHERE band = ?",
+                    to.get(band).low(), from.get(band).low());
+        }
     }
 
     @Override
@@ -356,22 +405,35 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         return get(importId).orElseThrow();
     }
 
-    /** Makes a filter the library's: its ranges, the indexes built from them, and the places in them. */
+    @Transactional
+    @Override
+    public void switchTo(PuzzleLibraryFilter filter) {
+        applyFilter(filter);
+    }
+
+    /**
+     * Makes a filter the library's: the features' ranges, the indexes built from them, and the places
+     * in them.
+     */
     private void applyFilter(PuzzleLibraryFilter filter) {
-        PuzzleLibraryFilter before = StoredLibraryFilter.current(jdbc);
+        PuzzleLibraryFilter earlier = StoredLibraryFilter.current(jdbc);
+        Map<PuzzleFeature, Range> before = FeatureRanges.all(jdbc);
         StoredLibraryFilter.save(jdbc, filter);
-        if (!before.sameRatings(filter)) {
+        FeatureRanges.apply(jdbc, filter);
+        Map<PuzzleFeature, Range> after = FeatureRanges.all(jdbc);
+        if (!same(before, after, PuzzleFeature.VARIATION_PUZZLES)) {
             jdbc.update("DELETE FROM training_puzzle_variation_progress");
         }
-        for (PatternFamilies.Band band : lostBands(before, filter)) {
+        Range from = before.get(PuzzleFeature.TACTIC_PATTERNS);
+        Range to = after.get(PuzzleFeature.TACTIC_PATTERNS);
+        for (PatternFamilies.Band band : lostBands(from, to)) {
             jdbc.update("DELETE FROM training_puzzle_family_progress WHERE band = ?", band.low());
         }
-        if (movedBand(before, filter)) {
-            jdbc.update("UPDATE training_puzzle_family_progress SET band = ? WHERE band = ?",
-                    filter.bands().getFirst().low(), before.bands().getFirst().low());
+        if (movedBand(from, to)) {
+            moveBands(from, to);
         }
         categories.refreshCounts();
-        if (!before.equals(filter)) {
+        if (!earlier.equals(filter) || !before.equals(after)) {
             recountPlaces();
         }
     }

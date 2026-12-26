@@ -39,6 +39,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.practice.application.GuidedGamePlay;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
@@ -66,22 +67,24 @@ public final class GuidedGameController {
     private final GuidedGamePlay play;
     private final GameShortlists shortlists;
     private final GameAnalysisSummaries analysisSummaries;
+    private final PuzzleLevel level;
 
     GuidedGameController(
             LichessSessionAuthorizer sessionAuthorizer, GuidedGames games, GuidedGamePlay play,
-            GameShortlists shortlists, GameAnalysisSummaries analysisSummaries) {
+            GameShortlists shortlists, GameAnalysisSummaries analysisSummaries, PuzzleLevel level) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.games = games;
         this.play = play;
         this.shortlists = shortlists;
         this.analysisSummaries = analysisSummaries;
+        this.level = level;
     }
 
     @GetMapping("/games")
     public ResponseEntity<?> saved(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> ok(new SavedResponse(
-                new RatingLimitsResponse(GuidedGames.MIN_RATING, GuidedGames.MAX_RATING, GuidedGames.DEFAULT_RATING),
+                new RatingLimitsResponse(GuidedGames.MIN_RATING, GuidedGames.MAX_RATING, level.level()),
                 games.saved(account).stream().map(GuidedGameController::summary).toList())));
     }
 

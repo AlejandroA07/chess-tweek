@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.application.PerformanceState;
 import com.chesstweek.puzzles.application.PuzzleImportBatch;
@@ -63,14 +64,16 @@ public class JdbcPuzzlePerformanceStore implements PuzzlePerformanceStore {
         long start = random.nextLong(low, high + 1);
         String seek = """
                 SELECT c.puzzle_id FROM training_puzzle_current c
-                WHERE c.puzzle_id %s ?
+                WHERE c.puzzle_id %s ? AND c.rating >= ? AND c.rating < ?
                   AND NOT EXISTS (
                       SELECT 1 FROM training_puzzle_performance s
                       WHERE s.account_id = ? AND s.puzzle_id = c.puzzle_id)
                 ORDER BY c.puzzle_id LIMIT 1
                 """;
-        Long found = firstLong(seek.formatted(">="), start, accountId);
-        return Optional.ofNullable(found != null ? found : firstLong(seek.formatted("<"), start, accountId));
+        PuzzleLibraryFilter.Range ratings = ratings();
+        Long found = firstLong(seek.formatted(">="), start, ratings.low(), ratings.high(), accountId);
+        return Optional.ofNullable(found != null ? found
+                : firstLong(seek.formatted("<"), start, ratings.low(), ratings.high(), accountId));
     }
 
     @Override
@@ -93,31 +96,41 @@ public class JdbcPuzzlePerformanceStore implements PuzzlePerformanceStore {
         String seek = """
                 SELECT m.puzzle_id FROM training_puzzle_category_member m
                 WHERE m.category_id = ? AND m.puzzle_id %s ?
+                  AND EXISTS (
+                      SELECT 1 FROM training_puzzle_current c
+                      WHERE c.puzzle_id = m.puzzle_id AND c.rating >= ? AND c.rating < ?)
                   AND NOT EXISTS (
                       SELECT 1 FROM training_puzzle_performance s
                       WHERE s.account_id = ? AND s.puzzle_id = m.puzzle_id
                         AND s.list = 'mastered')
                 ORDER BY m.puzzle_id LIMIT 1
                 """;
-        Long found = firstLong(seek.formatted(">="), category, start, accountId);
-        return Optional.ofNullable(
-                found != null ? found : firstLong(seek.formatted("<"), category, start, accountId));
+        PuzzleLibraryFilter.Range ratings = ratings();
+        Long found = firstLong(seek.formatted(">="), category, start, ratings.low(), ratings.high(), accountId);
+        return Optional.ofNullable(found != null ? found
+                : firstLong(seek.formatted("<"), category, start, ratings.low(), ratings.high(), accountId));
+    }
+
+    /** The ratings new Puzzles come from; everything stored when the library has no other ranges. */
+    private PuzzleLibraryFilter.Range ratings() {
+        return FeatureRanges.puzzles(jdbc).orElse(new PuzzleLibraryFilter.Range(Integer.MIN_VALUE, Integer.MAX_VALUE));
     }
 
     @Override
     public Map<PuzzleImportBatch.Kind, Map<String, Integer>> masteredCategoryCounts(String accountId) {
+        PuzzleLibraryFilter.Range ratings = ratings();
         Map<Integer, Integer> byId = new HashMap<>();
         jdbc.query("""
                 SELECT c.source_themes, c.source_opening_tags
                 FROM training_puzzle_performance s
                 JOIN training_puzzle_current c ON c.puzzle_id = s.puzzle_id
-                WHERE s.account_id = ? AND s.list = 'mastered'
+                WHERE s.account_id = ? AND s.list = 'mastered' AND c.rating >= ? AND c.rating < ?
                 """, row -> {
                     for (Integer id : categories.categories(
                             split(row.getString(1)), split(row.getString(2)), false)) {
                         byId.merge(id, 1, Integer::sum);
                     }
-                }, accountId);
+                }, accountId, ratings.low(), ratings.high());
         Map<PuzzleImportBatch.Kind, Map<String, Integer>> counts =
                 new EnumMap<>(PuzzleImportBatch.Kind.class);
         if (byId.isEmpty()) {

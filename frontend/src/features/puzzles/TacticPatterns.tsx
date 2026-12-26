@@ -22,6 +22,7 @@ import {
   type TacticMotifFamilies,
   type TacticPackage,
 } from './tacticPatternsApi'
+import { FeatureRating } from './FeatureRating'
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
@@ -126,6 +127,7 @@ export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (fa
     {state.kind === 'ready' && state.data.length === 0 && <p className={puzzleStyles.muted}>
       No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.
     </p>}
+    {state.kind === 'ready' && <FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={reload} />}
     {state.kind === 'ready' && state.data.map(({ motif, families }) => <section key={motif} className={styles.motif}
       aria-labelledby={`tactic-${motif}`}>
       <h2 id={`tactic-${motif}`}>{TACTIC_MOTIFS[motif].title}</h2>

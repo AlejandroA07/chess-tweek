@@ -126,7 +126,8 @@ describe('Tactic patterns', () => {
     const discovered = within(screen.getByRole('region', { name: 'Discovered attacks' })).getAllByRole('listitem')
     expect(discovered.map((card) => within(card).getByRole('heading').textContent))
       .toEqual(['Queen attacks opened by another piece', 'Bishop checks uncovered by another piece'])
-    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`, `GET ${SKEWERS}`, `GET ${DISCOVERED}`])
+    expect(requests).toEqual([`GET ${BASE}`, `GET ${PINS}`, `GET ${SKEWERS}`, `GET ${DISCOVERED}`,
+      'GET /api/admin/puzzle-corpus'])
   })
 
   it('leaves out a motif that has no families yet', async () => {

@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.chesstweek.games.api.EnginePlayer;
 import com.chesstweek.games.api.GameRef;
 
 /**
@@ -15,7 +14,6 @@ import com.chesstweek.games.api.GameRef;
  */
 public interface BotGames {
 
-    int DEFAULT_RATING = EnginePlayer.DEFAULT_RATING;
     /** Minutes for each side, for the whole game (decision 3); the first choice is the usual one. */
     int DEFAULT_MINUTES = 10;
     List<Integer> MINUTES = List.of(3, 5, 10, 15, 30, 60);

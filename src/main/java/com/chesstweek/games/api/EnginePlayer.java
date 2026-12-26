@@ -18,7 +18,6 @@ public interface EnginePlayer {
     int FULL_STRENGTH = 3200;
     /** Below this, Stockfish has no rating of its own, so the strength is an estimate. */
     int LOWEST_MEASURED_RATING = 1350;
-    int DEFAULT_RATING = 1500;
 
     /**
      * Stockfish's move in {@code position} at {@code rating}, which must be within

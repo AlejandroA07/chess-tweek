@@ -81,11 +81,11 @@ A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork
 _Avoid_: Pattern (the term of the removed Pattern Ladders)
 
 **Family Package**:
-A Pattern Family within one band: 200 rating points of the library's range, counted from its lower end (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
+A Pattern Family within one band: 200 rating points of the feature's range, counted from its lower end (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
 _Avoid_: Ladder, rating package (the terms of the removed Pattern Ladders)
 
 **Puzzle Level**:
-The owner's best Lichess puzzle rating, rounded down to a multiple of 50 (`PuzzleLevel`). While the automatic level is on, the Puzzle library keeps the 200 rating points below it. A lower rating later does not lower it.
+The app's rating, rounded down to a multiple of 50 (`PuzzleLevel`). The rating is the one the owner set, else the best Lichess puzzle rating, else 1500 (`docs/specs/player-rating.md`). While the automatic level is on, the Puzzle library keeps the ratings from 250 below the level to 50 above it.
 _Avoid_: Current rating (the last one read, which can be lower)
 
 **Exercise**:

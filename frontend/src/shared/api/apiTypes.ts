@@ -329,6 +329,14 @@ export interface FavoritesResponse {
     games: GameRefResponse[];
 }
 
+export interface FeatureRatingResponse {
+    feature: FeatureKey;
+    high: number;
+    low: number;
+    rating: number | null;
+    waiting: boolean;
+}
+
 export interface FeedbackBody {
     betterMove: RepertoireTrainerMoveBody | null;
     betterScore: ScoreBody | null;
@@ -733,17 +741,15 @@ export interface LeftTheoryResponse {
     status: TheoryStatus;
 }
 
-export interface LevelRatingResponse {
-    best: number;
-    checkedAt: string;
-    current: number;
-    high: number;
-    low: number;
-}
-
 export interface LevelResponse {
     automatic: boolean;
-    rating: LevelRatingResponse | null;
+    features: FeatureRatingResponse[];
+    high: number;
+    lichess: LichessRatingResponse | null;
+    low: number;
+    rating: number;
+    source: LevelSource;
+    unused: RangeResponse[];
     waiting: boolean;
 }
 
@@ -772,6 +778,12 @@ export interface LichessMoveResponse {
     results: ResultsResponse;
     san: string;
     uci: string;
+}
+
+export interface LichessRatingResponse {
+    best: number;
+    checkedAt: string;
+    current: number;
 }
 
 export interface LichessSessionSessionResponse {
@@ -1243,6 +1255,11 @@ export interface PuzzleResponse {
     tactics: TacticResponse[];
 }
 
+export interface RangeResponse {
+    high: number;
+    low: number;
+}
+
 export interface RatingContextResponse {
     botRecord: BotRecordResponse;
     ratings: SpeedRatingResponse[];
@@ -1554,6 +1571,11 @@ export interface TopGameResponse {
     year: number | null;
 }
 
+export interface UnusedResponse {
+    bytes: number;
+    puzzles: number;
+}
+
 export interface VariationDetailResponse {
     high: number;
     low: number;
@@ -1627,6 +1649,8 @@ export type DateAsString = string;
 
 export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
 
+export type FeatureKey = "tactic_patterns" | "openings_puzzles" | "variation_puzzles" | "puzzles";
+
 export type GameOutcome = "win" | "draw" | "loss";
 
 export type GameSite = "lichess" | "chesscom" | "bot" | "import";
@@ -1662,6 +1686,8 @@ export type JobPass = "starting" | "quick" | "deep" | "saving";
 export type JobPerspective = "my_moves" | "opponent_moves" | "both";
 
 export type JobState = "running" | "completed" | "failed" | "canceled";
+
+export type LevelSource = "owner" | "lichess" | "default";
 
 export type MastersResult = "1-0" | "0-1" | "1/2-1/2" | "*";
 

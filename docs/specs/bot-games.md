@@ -10,7 +10,7 @@ Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice
 4. **Resign** ends the game, as checkmate and running out of time do.
 5. A finished game is stored in Games under its own source, "Bot Games", and opens in the game view with analysis, review questions and Test mode.
 6. Bot games do not count in the Dashboard's Lichess and Chess.com ratings and statistics.
-7. Ratings go from 400 to 3150 in steps of 50, then Full strength. Any step can be chosen. The Guided Game's earlier limit of 1320 to 3190 is gone.
+7. Ratings go from 400 to 3150 in steps of 50, then Full strength. Any step can be chosen. Since 2026-12-26 the first game starts at the app's rating (`player-rating.md`, "Stockfish"). The Guided Game's earlier limit of 1320 to 3190 is gone.
 8. From 1350 to 3150 Stockfish limits itself with `UCI_LimitStrength` and `UCI_Elo`. From 400 to 1300 it plays at Skill Level 0 with a shorter search, and the rating is marked **estimated**. Full strength has no limit.
 9. A rating is **beaten** after 5 wins in a row at it. A loss or a draw starts the count again; a resignation is a loss. Each rating has its own streak, and beating one does not mark the lower ones. The highest rating beaten is shown.
 10. The bot's openings are any mix of Repertoires (one, several or all) and entries of the opening list (a whole opening or a variation), or none.

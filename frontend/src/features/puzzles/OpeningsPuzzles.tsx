@@ -19,6 +19,7 @@ import {
   type OpeningsPuzzlePhase,
   type OpeningsPuzzleVariationDetail,
 } from './openingsPuzzlesApi'
+import { FeatureRating } from './FeatureRating'
 import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 
@@ -116,6 +117,8 @@ export function OpeningsPuzzlesHome({ onSessionFailure }: { onSessionFailure: (f
     {state.kind === 'failed' && <LoadFailure what="Openings Puzzles" onRetry={reload}
       back={{ href: TRAINING_DASHBOARD, label: 'Back to Training dashboard' }} />}
     {state.kind === 'ready' && state.data.preparing && <p role="status">{PREPARING_TEXT}</p>}
+    {state.kind === 'ready' && !state.data.preparing
+      && <FeatureRating feature="openings_puzzles" name="Openings Puzzles" onReady={reload} />}
     {state.kind === 'ready' && !state.data.preparing && state.data.openings.map((opening) => {
       const id = `openings-puzzles-${opening.key}`
       return <section key={opening.key} className={styles.opening} aria-labelledby={id}>

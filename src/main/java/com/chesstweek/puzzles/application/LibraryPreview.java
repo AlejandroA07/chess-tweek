@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.PuzzleCorpus.Preview;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
@@ -25,9 +26,6 @@ import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 final class LibraryPreview {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LibraryPreview.class);
-    /** The measured size of one Puzzle with its indexes (issue #238). */
-    static final long BYTES_PER_PUZZLE = 440;
-
     private final PuzzleCorpusStore store;
     private final CorpusFiles files;
     /** Reading a snapshot takes some seconds, so one runs at a time. */
@@ -46,15 +44,15 @@ final class LibraryPreview {
         if (waiting.isPresent()) {
             puzzles = countFile(waiting.get(), filter);
         } else if (verified.isPresent()) {
-            puzzles = verified.get().filter().covers(filter)
+            puzzles = store.filter().orElse(verified.get().filter()).covers(filter)
                     ? Long.valueOf(stored.accepted()) : countFile(verified.get(), filter);
         }
         long removed = stored.puzzles() - stored.accepted() - stored.keptOutside();
         long other = Math.max(0, store.databaseBytes() - store.reclaimableBytes()
-                - BYTES_PER_PUZZLE * stored.puzzles());
+                - PuzzleCorpus.BYTES_PER_PUZZLE * stored.puzzles());
         return new Preview(
                 puzzles,
-                puzzles == null ? null : other + BYTES_PER_PUZZLE * (puzzles + stored.keptOutside()),
+                puzzles == null ? null : other + PuzzleCorpus.BYTES_PER_PUZZLE * (puzzles + stored.keptOutside()),
                 removed, stored.keptOutside(), store.placesReset(filter));
     }
 

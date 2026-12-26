@@ -38,6 +38,7 @@ import com.chesstweek.MigratedDatabase;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
@@ -603,7 +604,7 @@ class PuzzleCorpusLifecycleTest {
     @Test
     void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndMovesThePlaces() throws Exception {
         lichess.publish(snapshot(
-                record("L1449", 1449, "fork short", ""), record("L1450", 1450, "fork short", ""),
+                record("L1399", 1399, "fork short", ""), record("L1400", 1400, "fork short", ""),
                 record("L1500", 1500, "fork short", ""), record("L1649", 1649, "fork short", ""),
                 record("L1699", 1699, "fork short", ""), record("L1700", 1700, "fork short", "")),
                 "\"l1\"", "2026-11-01T07:57:40Z");
@@ -611,34 +612,215 @@ class PuzzleCorpusLifecycleTest {
             PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
             PuzzleLevel level = application.getBean(PuzzleLevel.class);
             JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
-            corpus.checkForUpdate();
 
-            // A rating alone downloads nothing.
-            assertThat(level.ratingRead(1690).automatic()).isTrue();
+            // Opening the app downloads the first library for the rating, at Standard quality.
+            level.ratingRead(1690);
             assertThat(lichess.gets).hasValue(0);
-            assertThat(level.choose(true, new PuzzleLibraryFilter(null, null, 90, 80, 200)))
-                    .isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            level.prepare();
+            awaitStarter(corpus);
+            level.prepare();
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
-            assertThat(corpusIds(jdbc)).containsExactly("L1450", "L1500", "L1649");
+            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
+            assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699");
 
-            jdbc.update("""
-                    INSERT INTO training_puzzle_family_progress (
-                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
-                        last_puzzle_id, presented, updated_at_ms)
-                    VALUES ('owner-id', 'fork', 'knight', 1450, 12, 3, 1500, 1, 1, 0)
-                    """);
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1500, 1700, 90, 80, 200)).placesReset()).isZero();
+            for (int band : new int[] {1400, 1600}) {
+                insertForkPlace(jdbc, band);
+            }
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1750, 90, 80, 200)).placesReset()).isZero();
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1600, 1900, 90, 80, 200)).placesReset()).isZero();
+            // Another width is another set of packages.
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1850, 90, 80, 200)).placesReset()).isEqualTo(2);
 
             level.ratingRead(1450);
-            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1450, 1650, 90, 80, 200));
+            assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             level.ratingRead(1700);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
-            assertThat(corpusIds(jdbc)).containsExactly("L1500", "L1649", "L1699");
+            assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699", "L1700");
             assertThat(level.state().waiting()).isFalse();
             assertThat(lichess.gets).hasValue(1);
+
+            level.chooseRating(1520);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc))
+                    .containsExactly("L1399", "L1400", "L1500", "L1649", "L1699", "L1700");
+            assertThat(forkCount(jdbc)).isEqualTo(3);
+
+            // Between stored ratings the app only switches: no import, and nothing is removed.
+            long imports = corpus.status().latestImport().importId();
+            level.chooseRating(1700);
+            awaitReady(level);
+            assertThat(forkCount(jdbc)).isEqualTo(4);
+            level.chooseRating(1520);
+            awaitReady(level);
+            assertThat(forkCount(jdbc)).isEqualTo(3);
+            assertThat(corpus.status().latestImport().importId()).isEqualTo(imports);
+            assertThat(corpusIds(jdbc)).hasSize(6);
+
+            assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1550, 1750));
+            assertThat(level.countUnused().puzzles()).isEqualTo(3);
+            assertThat(level.removeUnused()).isEqualTo(PuzzleCorpus.StartResult.STARTED);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).containsExactly("L1399", "L1400", "L1500");
+            assertThat(level.unused()).isEmpty();
+            assertThat(lichess.gets).hasValue(1);
+            long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+            while (corpus.status().compaction() == null || corpus.status().compaction().finishedAt() == null) {
+                assertThat(System.nanoTime()).isLessThan(deadline);
+                Thread.sleep(20);
+            }
+            assertThat(corpus.status().compaction().phase()).isEqualTo(PuzzleCorpus.CompactionPhase.COMPACTED);
         }
         try (var application = start(database(), List.of())) {
-            assertThat(application.getBean(PuzzleLevel.class).state().rating().best()).isEqualTo(1700);
+            PuzzleLevel.State kept = application.getBean(PuzzleLevel.class).state();
+            assertThat(kept.rating()).isEqualTo(1520);
+            assertThat(kept.source()).isEqualTo(PuzzleLevel.Source.OWNER);
+            assertThat(kept.lichess().best()).isEqualTo(1700);
+        }
+    }
+
+    @Test
+    void aFeatureWithItsOwnRatingGetsItsPuzzlesAndNoOtherFeatureDoes() throws Exception {
+        List<String> records = new ArrayList<>();
+        for (int number = 0; number < 12; number++) {
+            records.add(record("L11" + (10 + number), 1110 + number, "fork opening short", "London_System"));
+            records.add(record("L15" + (10 + number), 1510 + number, "fork opening short", "London_System"));
+        }
+        lichess.publish(snapshot(records.toArray(String[]::new)), "\"g1\"", "2026-11-01T07:57:40Z");
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            PuzzleLevel level = application.getBean(PuzzleLevel.class);
+            PuzzleTraining training = application.getBean(PuzzleTraining.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            level.prepare();
+            awaitStarter(corpus);
+            level.prepare();
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).hasSize(12);
+            assertThat(variationRatings(jdbc)).containsExactly(1510, 1521);
+
+            level.chooseFeatureRating(PuzzleFeature.VARIATION_PUZZLES, 1350);
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpusIds(jdbc)).hasSize(24);
+            assertThat(lichess.gets).hasValue(1);
+            // Only the ratings the library lacked.
+            assertThat(corpus.status().filter().extra()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1250));
+            assertThat(level.features()).contains(
+                    new PuzzleLevel.FeatureRating(PuzzleFeature.VARIATION_PUZZLES, 1350,
+                            new PuzzleLibraryFilter.Range(1100, 1400), false),
+                    new PuzzleLevel.FeatureRating(PuzzleFeature.PUZZLES, null,
+                            new PuzzleLibraryFilter.Range(1250, 1550), false));
+            assertThat(variationRatings(jdbc)).containsExactly(1110, 1121);
+
+            // The Puzzles pages neither count nor serve the easier ones, nor a built-in one outside their range.
+            assertThat(forkCount(jdbc)).isEqualTo(12);
+            for (int round = 0; round < 40; round++) {
+                PuzzleTraining.Attempt random = training.startRandom("owner-id").orElseThrow();
+                assertThat(ratingOf(jdbc, random.puzzleId())).isBetween(1250, 1549);
+            }
+
+            // Its own rating for the Puzzles pages turns that around.
+            level.chooseFeatureRating(PuzzleFeature.PUZZLES, 1350);
+            awaitReady(level);
+            for (int round = 0; round < 10; round++) {
+                PuzzleTraining.Attempt random = training.startRandom("owner-id").orElseThrow();
+                assertThat(ratingOf(jdbc, random.puzzleId())).isBetween(1100, 1399);
+            }
+
+            level.chooseFeatureRating(PuzzleFeature.PUZZLES, null);
+            awaitReady(level);
+            level.chooseFeatureRating(PuzzleFeature.VARIATION_PUZZLES, null);
+            awaitReady(level);
+            assertThat(corpusIds(jdbc)).hasSize(24);
+            assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1250));
+            assertThat(variationRatings(jdbc)).containsExactly(1510, 1521);
+        }
+    }
+
+    private static void awaitReady(PuzzleLevel level) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (level.state().waiting() || level.features().stream().anyMatch(PuzzleLevel.FeatureRating::waiting)) {
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(20);
+        }
+    }
+
+    /** The lowest and the highest rating in the packages of Study this variation. */
+    private static List<Integer> variationRatings(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("SELECT MIN(rating), MAX(rating) FROM training_puzzle_variation_member",
+                (row, number) -> List.of(row.getInt(1), row.getInt(2)));
+    }
+
+    private static int forkCount(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("""
+                SELECT puzzle_count FROM training_puzzle_category
+                WHERE kind = 'theme' AND classification_key = 'fork'
+                """, Integer.class);
+    }
+
+    private static int ratingOf(JdbcTemplate jdbc, long puzzleId) {
+        return jdbc.queryForObject(
+                "SELECT rating FROM training_puzzle_current WHERE puzzle_id = ?", Integer.class, puzzleId);
+    }
+
+    private static void insertForkPlace(JdbcTemplate jdbc, int band) {
+        jdbc.update("""
+                INSERT INTO training_puzzle_family_progress (
+                    account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
+                    last_puzzle_id, presented, updated_at_ms)
+                VALUES ('owner-id', 'fork', 'knight', ?, 12, 3, ?, 1, 1, 0)
+                """, band, band);
+    }
+
+    @Test
+    void theStarterPackWorksWithoutTheInternetAndGivesWayToTheFirstDownload() throws Exception {
+        try (var application = start(database(), List.of())) {
+            PuzzleCorpus corpus = application.getBean(PuzzleCorpus.class);
+            PuzzleLevel level = application.getBean(PuzzleLevel.class);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            level.prepare();
+            awaitStarter(corpus);
+
+            PuzzleCorpus.Status status = corpus.status();
+            assertThat(status.stored().importerVersion()).isEqualTo(PuzzleCorpus.STARTER_VERSION);
+            assertThat(status.stored().recordCount()).isEqualTo(5_000);
+            assertThat(status.latestImport()).isNull();
+            assertThat(status.fileKept()).isFalse();
+            assertThat(status.filter()).isEqualTo(new PuzzleLibraryFilter(1250, 1550, 90, 80, 200));
+            // Every record of the pack passes the import's own checks and the filter.
+            assertThat(jdbc.queryForObject("""
+                    SELECT rejected_records + conflicting_records + filtered_records
+                    FROM training_puzzle_corpus_import
+                    """, Integer.class)).isZero();
+            assertThat(corpusFiles()).isEmpty();
+            // The features have puzzles at once.
+            assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT motif) FROM training_puzzle_family_package",
+                    Integer.class)).isEqualTo(4);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_openings_puzzle_member", Integer.class))
+                    .isPositive();
+            assertThat(corpus.installStarter()).isFalse();
+
+            // A puzzle the owner attempted stays when the full library does not hold it.
+            String attempted = corpusIds(jdbc).getFirst();
+            assertThat(jdbc.update("""
+                    INSERT INTO training_puzzle_attempt (
+                        account_id, puzzle_id, entry, status, next_ply, wrong_moves, hint_used,
+                        revealed, fast_limit_ms, started_at_ms)
+                    SELECT 'owner-id', id, 'random', 'active', 0, 0, 0, 0, 30000, 0
+                    FROM training_puzzle WHERE external_id = ?
+                    """, attempted)).isOne();
+            lichess.publish(snapshot(record("L1500", 1500, "fork short", "")), "\"f1\"", "2026-12-01T07:57:40Z");
+            level.prepare();
+            assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
+            assertThat(corpus.status().stored().recordCount()).isEqualTo(1);
+            assertThat(corpusIds(jdbc)).containsExactlyInAnyOrder("L1500", attempted);
+        }
+    }
+
+    private static void awaitStarter(PuzzleCorpus corpus) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (corpus.status().stored() == null || corpus.status().latestImport() != null) {
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(20);
         }
     }
 
@@ -650,12 +832,7 @@ class PuzzleCorpusLifecycleTest {
                 SELECT 'owner-id', id, 'opening', 1500, 1, 1, 0 FROM training_puzzle_category LIMIT 1
                 """);
         for (int band : new int[] {1400, 1600}) {
-            jdbc.update("""
-                    INSERT INTO training_puzzle_family_progress (
-                        account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
-                        last_puzzle_id, presented, updated_at_ms)
-                    VALUES ('owner-id', 'fork', 'knight', ?, 12, 3, ?, 1, 1, 0)
-                    """, band, band);
+            insertForkPlace(jdbc, band);
         }
     }
 
@@ -664,7 +841,7 @@ class PuzzleCorpusLifecycleTest {
                 SELECT p.external_id FROM training_puzzle p
                 JOIN training_puzzle_current c ON c.puzzle_id = p.id
                 WHERE c.corpus_import_id IS NOT NULL
-                  AND p.external_id NOT IN ('lDWH9', 'xrHJJ') ORDER BY 1
+                  AND p.external_id NOT IN ('lDWH9', 'xrHJJ', 't2mmB') ORDER BY 1
                 """, String.class);
     }
 

@@ -3,7 +3,7 @@ import sectionStyles from './AdminChessCom.module.css'
 import styles from './SetupStatus.module.css'
 import { CHESSCOM_USERNAME_QUERY, requestChessComUsername } from '../games/chessComPlayer'
 import { ENGINE_QUERY, requestEngineStatus, type EngineStatus } from './engine'
-import { CORPUS_QUERY, isActive, requestCorpusStatus, type CorpusStatus } from '../puzzles/puzzleCorpus'
+import { CORPUS_QUERY, isActive, isStarter, requestCorpusStatus, type CorpusStatus } from '../puzzles/puzzleCorpus'
 
 /** The Lichess connection as the shell knows it. */
 export type LichessStatus =
@@ -77,10 +77,14 @@ function engineRow(status: EngineStatus): Omit<Row, 'piece'> {
 }
 
 function corpusRow(status: CorpusStatus): Omit<Row, 'piece'> {
+  const running = status.latestImport !== null && isActive(status.latestImport.phase)
+  if (isStarter(status.stored)) {
+    return { mark: 'unknown', text: running ? 'Starter puzzles, downloading the rest…' : 'Starter puzzles only' }
+  }
   if (status.stored !== null) {
     return { mark: 'ready', text: `Downloaded, snapshot of ${formatDate(status.stored.snapshotDate)}` }
   }
-  if (status.latestImport !== null && isActive(status.latestImport.phase)) {
+  if (running) {
     return { mark: 'unknown', text: 'Downloading…' }
   }
   return { mark: 'missing', text: 'Not downloaded' }

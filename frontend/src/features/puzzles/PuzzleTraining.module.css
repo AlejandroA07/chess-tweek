@@ -493,6 +493,35 @@
   background: var(--color-error);
 }
 
+.dashboard {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* The rating one feature trains at (docs/specs/player-rating.md). */
+.featureRating {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.featureRating p {
+  margin: 0;
+}
+
+.featureRating p:empty {
+  display: none;
+}
+
+.featureRating form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 28rem;
+}
+
 .confirm {
   display: grid;
   gap: var(--space-3);

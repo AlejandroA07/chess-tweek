@@ -33,6 +33,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.practice.application.GuidedGamePlay;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
@@ -534,10 +535,20 @@ class GuidedGameControllerTest {
     }
 
     @Test
+    void stockfishStartsAtTheAppsRating() throws Exception {
+        try (ConfigurableApplicationContext application = start()) {
+            MockMvc mvc = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            application.getBean(PuzzleLevel.class).chooseRating(1690);
+            mvc.perform(get("/api/training/guided-game/games").cookie(SESSION))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ratings.standard").value(1650));
+        }
+    }
+
+    @Test
     void theGameRatingsAreTheEnginePlayersRange() {
         assertThat(GuidedGames.MIN_RATING).isEqualTo(EnginePlayer.MIN_RATING);
         assertThat(GuidedGames.MAX_RATING).isEqualTo(EnginePlayer.FULL_STRENGTH);
-        assertThat(GuidedGames.DEFAULT_RATING).isEqualTo(EnginePlayer.DEFAULT_RATING);
         assertThat(GuidedGames.MAX_LINE_MOVES).isEqualTo(MoveJudge.MAX_LINE_MOVES);
         assertThat(GuidedGames.MAX_REPLY_RANK).isEqualTo(OpeningExplorer.LISTED_MOVES);
     }
@@ -546,7 +557,7 @@ class GuidedGameControllerTest {
         GuidedGames games = application.getBean(GuidedGames.class);
         return MockMvcBuilders.standaloneSetup(new GuidedGameController(authorizer, games,
                 new GuidedGamePlay(games, engine, engine, GuidedGameControllerTest::review, explorer, new java.util.Random(1)),
-                new Shortlists(), (account, refs) -> Map.of())).build();
+                new Shortlists(), (account, refs) -> Map.of(), application.getBean(PuzzleLevel.class))).build();
     }
 
     /** The owner's games: game0001 (a favorite) and game0002, both analyzed; others have none. */

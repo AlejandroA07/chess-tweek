@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PuzzlePlayer, reportSessionFailure, type PlayerAttempt, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import styles from './PuzzleTraining.module.css'
 import { studyHref, type StudyRoute } from '../openings/openingExplorer'
+import { FeatureRating } from './FeatureRating'
 import { formatCount } from './puzzleViews'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { queryView } from '../../shared/api/queryView'
@@ -50,7 +51,7 @@ function usePackages(route: StudyRoute, onSessionFailure: (failure: SessionFailu
 
 /**
  * The study page's "Puzzles of this variation" panel: the Opening and Middlegame packages of the
- * variation's opening, in the library's rating range, hardest first, each remembering the owner's place.
+ * variation's opening, in the feature's rating range, hardest first, each remembering the owner's place.
  */
 export function VariationPuzzlesPanel({ route, onSessionFailure }: {
   route: StudyRoute
@@ -76,6 +77,7 @@ export function VariationPuzzlesPanel({ route, onSessionFailure }: {
         hardest first, up to the 1,000 hardest in each package. Mastered puzzles are skipped, your place is saved, and
         every attempt counts in your Training Lists.
       </p>
+      <FeatureRating feature="variation_puzzles" name="Study this variation" onReady={reload} />
       <div className={styles.variationPackages}>
         {state.data.packages.map((entry) => <PackageCard key={entry.phase} route={route} source={source}
           entry={entry} onRestarted={reload} onSessionFailure={onSessionFailure} />)}

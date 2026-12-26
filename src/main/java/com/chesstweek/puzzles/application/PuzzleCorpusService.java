@@ -2,14 +2,18 @@ package com.chesstweek.puzzles.application;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.jspecify.annotations.Nullable;
@@ -21,6 +25,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.chesstweek.puzzles.api.PuzzleCorpus;
+import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore.ImportRow;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
@@ -39,6 +44,10 @@ import com.chesstweek.shared.database.MaintenanceLock;
 public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     static final String IMPORTER_VERSION = "puzzle-corpus-v1";
+    private static final String STARTER_RESOURCE = "/training/starter-puzzles.csv.zst";
+    private static final String STARTER_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst";
+    /** The snapshot scripts/starter-pack.mjs made the pack from. */
+    private static final LocalDate STARTER_DATE = LocalDate.of(2026, 12, 1);
     static final long GIB = 1024L * 1024 * 1024;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PuzzleCorpusService.class);
@@ -58,6 +67,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     private final ExecutorService worker;
     private final AtomicReference<Checked> lastCheck = new AtomicReference<>();
     private volatile ActiveImport active;
+    private final AtomicBoolean rebuilding = new AtomicBoolean();
     private volatile Compaction compaction;
     private volatile boolean shuttingDown;
 
@@ -113,6 +123,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         int interrupted = store.markInterrupted(now());
         if (interrupted > 0) {
             LOGGER.info("Paused {} interrupted Puzzle corpus import", interrupted);
+            store.unfinished().filter(PuzzleCorpusService::starter).ifPresent(row -> failStarter(row.id(), "interrupted"));
         }
         deleteOldSources();
     }
@@ -121,7 +132,8 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     @Override
     public Status status() {
-        Optional<ImportRow> latest = store.latest();
+        // The starter pack is not an import the owner has to follow or resume.
+        Optional<ImportRow> latest = store.latest().filter(row -> !starter(row) || row.id() == activeId());
         Optional<ImportRow> verified = store.latestVerified();
         ActiveImport running = active;
         long databaseBytes = store.databaseBytes();
@@ -166,6 +178,80 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
     }
 
     @Override
+    public synchronized boolean installStarter() {
+        if (active != null || shuttingDown || compacting() || store.latest().isPresent()) {
+            return false;
+        }
+        byte[] pack;
+        try (InputStream input = PuzzleCorpusService.class.getResourceAsStream(STARTER_RESOURCE)) {
+            if (input == null) {
+                throw new IllegalStateException("The starter pack is missing");
+            }
+            pack = input.readAllBytes();
+        } catch (IOException exception) {
+            throw new IllegalStateException("The starter pack could not be read", exception);
+        }
+        ImportRow row = store.create(new PuzzleCorpusStore.NewImport(
+                STARTER_URL, "starter-pack", STARTER_DATE.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+                STARTER_DATE, pack.length, STARTER_VERSION,
+                PuzzleLibraryFilter.standard(PuzzleLevel.range(PuzzleLevel.DEFAULT_RATING)), now()));
+        try {
+            files.prepareDirectory();
+            Files.write(files.sourceFile(row.id()), pack);
+            store.downloaded(row.id(), CorpusFiles.sha256(files.sourceFile(row.id())), now());
+        } catch (IOException | ImportStop exception) {
+            failStarter(row.id(), "storage_unavailable");
+            return false;
+        }
+        launch(row.id());
+        return true;
+    }
+
+    @Override
+    public synchronized void switchTo(PuzzleLibraryFilter filter) {
+        if (active != null || shuttingDown || compacting() || !rebuilding.compareAndSet(false, true)) {
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                long started = System.nanoTime();
+                maintenance.run(() -> store.switchTo(filter));
+                LOGGER.info("Switched the Puzzle library to {} in {} ms", filter,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+            } catch (RuntimeException exception) {
+                // The features keep their earlier packages; the next check tries again.
+                LOGGER.warn("Could not switch the Puzzle library: {}", exception.getClass().getSimpleName());
+            } finally {
+                rebuilding.set(false);
+            }
+        });
+    }
+
+    @Override
+    public synchronized StartResult startRemoval(PuzzleLibraryFilter filter) {
+        StartResult result = startImport(filter);
+        if (result == StartResult.STARTED || result == StartResult.RESUMED) {
+            active.compactAfter = true;
+        }
+        return result;
+    }
+
+    private static boolean starter(ImportRow row) {
+        return STARTER_VERSION.equals(row.importerVersion());
+    }
+
+    /** A starter pack that did not finish is left for the full library to replace. */
+    private void failStarter(long id, String code) {
+        safely(() -> store.transition(id, "failed", code, now()));
+        deleteSource(id);
+    }
+
+    private long activeId() {
+        ActiveImport running = active;
+        return running == null ? -1 : running.importId;
+    }
+
+    @Override
     public synchronized StartResult startImport(@Nullable PuzzleLibraryFilter filter) {
         if (active != null || shuttingDown) {
             return StartResult.ALREADY_RUNNING;
@@ -198,7 +284,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             return StartResult.RESUMED;
         }
         Optional<ImportRow> verified = store.latestVerified();
-        boolean changed = filter != null && !verified.map(row -> filter.equals(row.filter())).orElse(false);
+        // The library's filter, not the import's: switching ranges changes only the first.
+        boolean changed = filter != null
+                && (verified.isEmpty() || !filter.equals(store.filter().orElse(null)));
         if (changed && verified.filter(this::kept).isPresent()) {
             return replace(verified.get(), filter);
         }
@@ -297,6 +385,7 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
 
     private void run(ActiveImport running) {
         long id = running.importId;
+        boolean finished = false;
         try {
             ImportRow row = store.get(id).orElseThrow();
             if ("downloading".equals(row.state())) {
@@ -313,8 +402,14 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             }
             if ("finalizing".equals(row.state())) {
                 finalizeImport(running, row);
+                finished = true;
             }
         } catch (ImportStop stop) {
+            if (store.get(id).filter(PuzzleCorpusService::starter).isPresent()) {
+                LOGGER.info("The starter pack was not stored: {}", stop.code);
+                failStarter(id, stop.code);
+                return;
+            }
             String state = stop.terminal ? "failed" : "paused";
             String code = !stop.terminal && shuttingDown ? "interrupted" : stop.code;
             LOGGER.info("Puzzle corpus import {} {}: {}", id, state, code);
@@ -325,9 +420,18 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
         } catch (RuntimeException exception) {
             LOGGER.warn("Puzzle corpus import {} stopped unexpectedly: {}",
                     id, exception.getClass().getSimpleName());
-            safely(() -> store.transition(id, "paused", "import_error", now()));
+            if (store.get(id).filter(PuzzleCorpusService::starter).isPresent()) {
+                failStarter(id, "import_error");
+            } else {
+                safely(() -> store.transition(id, "paused", "import_error", now()));
+            }
         } finally {
-            active = null;
+            synchronized (this) {
+                active = null;
+            }
+        }
+        if (finished && running.compactAfter) {
+            LOGGER.info("Compacting after the removal: {}", compactDatabase());
         }
     }
 
@@ -381,6 +485,9 @@ public final class PuzzleCorpusService implements PuzzleCorpus, DisposableBean {
             throw new ImportStop("verification_failed", false);
         }
         deleteOldSources();
+        if (starter(row)) {
+            deleteSource(row.id());
+        }
         LOGGER.info(
                 "Puzzle corpus import {} verified {} Puzzles ({} inserted, {} updated, {} unchanged, "
                         + "{} rejected, {} conflicts, {} filtered, {} removed, {} retained) in {} ms; "

@@ -11,6 +11,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
@@ -101,26 +102,40 @@ class PuzzleCategoryIndex {
      * Call once after an import changes membership, never on a request.
      */
     void refreshCounts() {
-        jdbc.update("""
+        FeatureRanges.puzzles(jdbc).ifPresentOrElse(this::countCategories, () -> jdbc.update("""
                 UPDATE training_puzzle_category
                 SET puzzle_count = (
                     SELECT COUNT(*) FROM training_puzzle_category_member m
                     WHERE m.category_id = training_puzzle_category.id)
-                """);
+                """));
         refreshPatternIndex();
         refreshVariationPackages();
         openingsPuzzles.rebuild();
         events.publishEvent(new PuzzleLibraryChanged());
     }
 
+    /** Counts only the Puzzles the Puzzles pages use, when the library also holds other features' ranges. */
+    private void countCategories(PuzzleLibraryFilter.Range ratings) {
+        jdbc.update("UPDATE training_puzzle_category SET puzzle_count = 0");
+        jdbc.update("""
+                UPDATE training_puzzle_category SET puzzle_count = counted.puzzles
+                FROM (SELECT m.category_id, COUNT(*) AS puzzles
+                      FROM training_puzzle_category_member m
+                      JOIN training_puzzle_current c ON c.puzzle_id = m.puzzle_id
+                      WHERE c.rating >= ? AND c.rating < ?
+                      GROUP BY m.category_id) AS counted
+                WHERE counted.category_id = training_puzzle_category.id
+                """, ratings.low(), ratings.high());
+    }
+
     /**
      * Rebuilds the Opening and Middlegame packages of every opening family and variation: the
-     * members in the library's rating range (migration V24 holds the first definition, with
+     * members in the feature's rating range (migration V24 holds the first definition, with
      * a fixed range and quality limits).
      */
     private void refreshVariationPackages() {
         PuzzleLibraryFilter filter = StoredLibraryFilter.current(jdbc);
-        PuzzleLibraryFilter.Range ratings = filter.range();
+        PuzzleLibraryFilter.Range ratings = FeatureRanges.current(jdbc, PuzzleFeature.VARIATION_PUZZLES);
         jdbc.update("DELETE FROM training_puzzle_variation_count");
         jdbc.update("DELETE FROM training_puzzle_variation_member");
         // Driven from the Puzzles in range, whose opening tags are split from the current observation;

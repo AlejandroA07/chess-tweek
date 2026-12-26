@@ -14,6 +14,28 @@ import org.jspecify.annotations.Nullable;
  */
 public interface PuzzleCorpus {
 
+    /** The importer version of a library that holds only the starter pack. */
+    String STARTER_VERSION = "starter-pack-v1";
+
+    /**
+     * Stores the starter pack that ships with the app, unless anything was ever imported. False when
+     * it was not started. Once it ends it is no longer the latest import, and never pauses.
+     */
+    boolean installStarter();
+
+    /** About the size of one Puzzle in the database with its indexes (issue #238). */
+    long BYTES_PER_PUZZLE = 440;
+
+    /**
+     * Makes a filter the library's without reading the snapshot, and rebuilds every feature's packages
+     * in the background; every rating it names must be stored already. It does nothing while an
+     * import, a compaction or another switch is under way.
+     */
+    void switchTo(PuzzleLibraryFilter filter);
+
+    /** {@link #startImport} with a filter that leaves Puzzles out, then compacts the database. */
+    StartResult startRemoval(PuzzleLibraryFilter filter);
+
     Status status();
 
     /** Sends one metadata request to the official source. It never downloads a snapshot. */
@@ -91,6 +113,7 @@ public interface PuzzleCorpus {
         INSUFFICIENT_DISK
     }
 
+    /** The library's snapshot, or the starter pack ({@link #STARTER_VERSION}). */
     record StoredSnapshot(
             long importId,
             LocalDate snapshotDate,

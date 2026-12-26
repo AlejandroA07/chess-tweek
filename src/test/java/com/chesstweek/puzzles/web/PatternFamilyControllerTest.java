@@ -70,8 +70,11 @@ class PatternFamilyControllerTest {
                 .andExpect(jsonPath("$.exactGroups").value(120));
         assertThat(families.accounts).containsExactly("owner-id");
 
-        // A Lichess Theme key can hold capitals after its first letter.
-        mockMvc.perform(get(BASE + "/discoveredAttack/queen-attack").cookie(SESSION)).andExpect(status().isOk());
+        // A Lichess Theme key can hold capitals and digits after its first letter.
+        for (String motif : PatternFamilies.MOTIFS) {
+            mockMvc.perform(get(BASE + "/" + motif + "/" + PatternFamilies.themeFamily(motif)).cookie(SESSION))
+                    .andExpect(status().isOk());
+        }
 
         families.missing = true;
         mockMvc.perform(get(BASE + "/pin/rook-wins").cookie(SESSION))

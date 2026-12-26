@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.chesstweek.puzzles.api.PatternFamilies.Band;
 import com.chesstweek.puzzles.api.PatternFamilies.Progress;
 import com.chesstweek.puzzles.api.PatternFamilies;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 
 /**
  * Pattern-family fingerprints, packages, and each account's place (migration V43). Fingerprints are
@@ -22,6 +23,12 @@ public interface PatternFamilyStore {
      * {@code rulesVersion}, by Puzzle ID.
      */
     List<Long> pendingFingerprints(String motif, int rulesVersion);
+
+    /**
+     * The motif's stored Puzzles that will be in the pattern index within the bands' rating range once
+     * {@code filter} is the library's, and that have no fingerprint of {@code rulesVersion}, by Puzzle ID.
+     */
+    List<Long> pendingFingerprints(String motif, int rulesVersion, PuzzleLibraryFilter filter);
 
     /** The positions and solutions of the given Puzzles; unknown IDs are left out. */
     List<PuzzleMoves> puzzles(List<Long> puzzleIds);

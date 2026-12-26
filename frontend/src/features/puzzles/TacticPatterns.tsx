@@ -11,8 +11,8 @@ import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import {
   tacticBandRange,
-  isTacticMateKey,
-  mateTheme,
+  isTacticThemeKey,
+  familyTheme,
   sectionOf,
   TACTIC_SECTIONS,
   loadTacticPatterns,
@@ -24,9 +24,10 @@ import {
   type TacticFamilyKey,
   type TacticGroup,
   type TacticGroups,
-  type TacticMateKey,
+  type TacticThemeKey,
   type TacticPackage,
   type TacticSection,
+  type TacticSectionKey,
   type TacticSet,
   type TacticSetPackages,
 } from './tacticPatternsApi'
@@ -37,10 +38,10 @@ import { formatCount } from './puzzleViews'
 import { requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import { TACTIC_PATTERNS, THINKING_HOME } from '../practice/trainingRoutes'
 
-/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through, discovered attacks by the piece behind and whether it gives check, and one family for each named mate. */
+/** Tactic patterns (docs/specs/pattern-families.md): forks by the forking piece, pins by the pinning piece and what the pin does, skewers by the skewering piece and what it goes through, discovered attacks by the piece behind and whether it gives check, and one family for each other motif and named mate. */
 
 /** Each family's name, and the start of the sentence on its page. */
-const PIECE_FAMILIES: Record<Exclude<TacticFamilyKey, TacticMateKey>, { name: string; about: string }> = {
+const PIECE_FAMILIES: Record<Exclude<TacticFamilyKey, TacticThemeKey>, { name: string; about: string }> = {
   knight: { name: 'Knight forks', about: 'Every fork by a knight, whatever it hits and whatever comes before it.' },
   queen: { name: 'Queen forks', about: 'Every fork by a queen, whatever it hits and whatever comes before it.' },
   rook: { name: 'Rook forks', about: 'Every fork by a rook, whatever it hits and whatever comes before it.' },
@@ -67,7 +68,18 @@ const PIECE_FAMILIES: Record<Exclude<TacticFamilyKey, TacticMateKey>, { name: st
   'bishop-check': { name: 'Bishop checks uncovered by another piece', about: 'Every move that uncovers a check from the bishop behind it.' },
 }
 
-const MATES: Record<TacticMateKey, string> = {
+/** The families that are a whole Lichess theme, whose sentence is the theme's own. */
+const THEME_NAMES: Record<TacticThemeKey, string> = {
+  'advanced-pawn': 'Advanced pawn',
+  'attacking-f-pawn': 'Attacking f2 or f7',
+  'capturing-defender': 'Capturing the defender',
+  'double-check': 'Double check',
+  'exposed-king': 'Exposed king',
+  'hanging-piece': 'Hanging piece',
+  'kingside-attack': 'Kingside attack',
+  'queenside-attack': 'Queenside attack',
+  sacrifice: 'Sacrifice',
+  'trapped-piece': 'Trapped piece',
   'anastasia-mate': 'Anastasia’s mate',
   'arabian-mate': 'Arabian mate',
   'back-rank-mate': 'Back rank mate',
@@ -91,9 +103,9 @@ const MATES: Record<TacticMateKey, string> = {
 
 /** A family's name, its puzzles in a sentence, and the start of the text on its page. */
 function describeFamily(family: TacticFamilyKey) {
-  if (isTacticMateKey(family)) {
-    const name = MATES[family]
-    return { name, puzzles: `puzzles of “${name}”`, about: themeDescription(mateTheme(family)) }
+  if (isTacticThemeKey(family)) {
+    const name = THEME_NAMES[family]
+    return { name, puzzles: `puzzles of “${name}”`, about: themeDescription(familyTheme(family)) }
   }
   const { name, about } = PIECE_FAMILIES[family]
   return { name, puzzles: name.toLowerCase(), about }
@@ -181,7 +193,14 @@ function LoadFailure({ what, onRetry, back }: { what: string; onRetry: () => voi
   </div>
 }
 
-/** The Tactic patterns page: a section per motif and one for the named mates, with one card per family, largest first. */
+/** Goes to a section of the long page. The address holds the route, so it cannot also hold a place on the page. */
+function showSection(section: TacticSectionKey) {
+  const heading = document.getElementById(`tactic-${section}`)
+  heading?.scrollIntoView()
+  heading?.focus({ preventScroll: true })
+}
+
+/** The Tactic patterns page: a section per motif, one for the other motifs and one for the named mates, with one card per family, largest first. */
 export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const { state, reload } = useLoad<TacticSection[]>([...TACTIC_PATTERNS_QUERY, 'list'], loadTacticPatterns, onSessionFailure)
   const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }
@@ -193,9 +212,14 @@ export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (fa
       No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.
     </p>}
     {state.kind === 'ready' && <FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={reload} />}
+    {state.kind === 'ready' && state.data.length > 1 && <nav className={styles.jump} aria-label="Sections">
+      {state.data.map(({ section }) => <button key={section} type="button" onClick={() => showSection(section)}>
+        {TACTIC_SECTIONS[section].title}
+      </button>)}
+    </nav>}
     {state.kind === 'ready' && state.data.map(({ section, families }) => <section key={section} className={styles.motif}
       aria-labelledby={`tactic-${section}`}>
-      <h2 id={`tactic-${section}`}>{TACTIC_SECTIONS[section].title}</h2>
+      <h2 id={`tactic-${section}`} tabIndex={-1}>{TACTIC_SECTIONS[section].title}</h2>
       <DashboardCards label={TACTIC_SECTIONS[section].title} cards={families.map((family) => ({
         title: describeFamily(family.key).name,
         detail: packagesText(family.packages),
@@ -228,9 +252,9 @@ function saveAlike(alike: Alike) {
   }
 }
 
-/** The middle level's name: every named mate has the king as its target, so there it is the pieces. */
+/** The middle level's name: a family that is a whole theme splits by the pieces in it. */
 function byTarget(family: TacticFamilyKey) {
-  return isTacticMateKey(family) ? 'By pieces' : 'By target'
+  return isTacticThemeKey(family) ? 'By pieces' : 'By target'
 }
 
 function groupsText(count: number) {

@@ -24,7 +24,7 @@ public interface PuzzleCorpus {
     boolean installStarter();
 
     /** About the size of one Puzzle in the database with its indexes (issue #238). */
-    long BYTES_PER_PUZZLE = 500;
+    long BYTES_PER_PUZZLE = 560;
 
     /**
      * Makes a filter the library's without reading the snapshot, and rebuilds every feature's packages

@@ -17,7 +17,7 @@ import java.util.stream.Stream;
  * king or another piece ({@code rook-king}, {@code bishop-piece}; decision 12, 2026-12-26). A Discovered attack family is
  * the piece behind the one that moves, and whether it attacks or gives check ({@code queen-attack},
  * {@code rook-check}; decision 13, 2026-12-26). A named mate is one family ({@code smothered-mate};
- * decision 15, 2026-12-26).
+ * decision 15, 2026-12-26), and so is each other motif ({@code hanging-piece}; decision 16, 2026-12-26).
  *
  * <p>Inside a family the owner chooses how alike the Puzzles are (decision 14, 2026-12-26): the whole family,
  * a group by target, or a group by exact moves. A group's key is the end of the fingerprint ({@code n-kq}) or
@@ -31,6 +31,11 @@ import java.util.stream.Stream;
  */
 public interface PatternFamilies {
 
+    /** The other Lichess motifs, each with one family (decision 16, 2026-12-26). */
+    List<String> OTHER_MOTIFS = List.of(
+            "advancedPawn", "attackingF2F7", "capturingDefender", "doubleCheck", "exposedKing", "hangingPiece",
+            "kingsideAttack", "queensideAttack", "sacrifice", "trappedPiece");
+
     /** The Lichess Themes of the named mates, each a motif with one family (decision 15, 2026-12-26). */
     List<String> NAMED_MATES = List.of(
             "anastasiaMate", "arabianMate", "backRankMate", "balestraMate", "blindSwineMate", "bodenMate",
@@ -38,13 +43,17 @@ public interface PatternFamilies {
             "morphysMate", "operaMate", "pillsburysMate", "smotheredMate", "swallowstailMate", "triangleMate",
             "vukovicMate");
 
+    /** The motifs that are one family each, named by their Theme ({@link #themeFamily}). */
+    List<String> ONE_FAMILY = Stream.concat(OTHER_MOTIFS.stream(), NAMED_MATES.stream()).toList();
+
     /** The motifs with families, named by their Lichess Theme. */
     List<String> MOTIFS = Stream.concat(
-            Stream.of("fork", "pin", "skewer", "discoveredAttack"), NAMED_MATES.stream()).toList();
+            Stream.of("fork", "pin", "skewer", "discoveredAttack"), ONE_FAMILY.stream()).toList();
 
-    /** The only family of a motif that is not split by piece: its Theme as a key, such as {@code smothered-mate}. */
+    /** The only family of a motif in {@link #ONE_FAMILY}: its Theme as a key, such as {@code smothered-mate}. */
     static String themeFamily(String theme) {
-        return theme.replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT);
+        // A key holds no digits.
+        return theme.equals("attackingF2F7") ? "attacking-f-pawn" : theme.replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT);
     }
 
     /** The smallest package that is shown (owner decision, 2026-12-14). */

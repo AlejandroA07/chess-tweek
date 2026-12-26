@@ -17,6 +17,7 @@ import com.chesstweek.puzzles.api.PatternFamilies.NextOutcome;
 import com.chesstweek.puzzles.api.PatternFamilies;
 import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
+import com.chesstweek.puzzles.application.PatternFamilyStore;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.puzzles.application.PuzzleLevelStore;
 import com.chesstweek.puzzles.api.PuzzleTraining;
@@ -91,7 +92,7 @@ class PatternFamilyTest {
                     new PatternFamilies.PackageEntry(FROM_1500, 11, null),
                     new PatternFamilies.PackageEntry(FROM_1900, 10, null));
 
-            assertThat(families.families("hangingPiece")).isEmpty();
+            assertThat(families.families("mateIn2")).isEmpty();
             assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
             assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
         }
@@ -282,6 +283,35 @@ class PatternFamilyTest {
     }
 
     @Test
+    void theFingerprintsAFilterWillNeedAreKnownBeforeItIsTheLibrarys() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Inserter hanging = new Inserter(jdbc, "hangingPiece");
+            String fen = "6k1/8/8/3n4/8/8/8/3Q2K1 w - - 0 1";
+            hanging.puzzle(fen, List.of("d1d5"), 1599, 90);
+            long wanted = hanging.puzzle(fen, List.of("d1d5"), 1600, 90);
+            hanging.puzzle(fen, List.of("d1d5"), 1650, 10);
+            hanging.puzzle(fen, List.of("d1d5"), 1700, 90);
+            PatternFamilyStore store = application.getBean(PatternFamilyStore.class);
+            var filter = new PuzzleLibraryFilter(1600, 1700, 90, 80, 200);
+
+            // The built-in library may hold more; none of the others here belongs.
+            List<Long> pending = store.pendingFingerprints("hangingPiece", 1, filter);
+            assertThat(pending).contains(wanted).doesNotContain(wanted - 1, wanted + 1, wanted + 2);
+            store.saveFingerprints("hangingPiece", 1, pending.stream()
+                    .map(id -> new PatternFamilyStore.Fingerprint(id, "qx_q-n", 4, 1)).toList());
+
+            assertThat(store.pendingFingerprints("hangingPiece", 1, filter)).isEmpty();
+            // Older rules count as missing.
+            assertThat(store.pendingFingerprints("hangingPiece", 2, filter)).isEqualTo(pending);
+            StoredLibraryFilter.save(jdbc, filter);
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            assertThat(store.pendingFingerprints("hangingPiece", 1)).isEmpty();
+        }
+    }
+
+    @Test
     void masteredPuzzlesAreSkippedAndAttemptsAreOrdinaryPuzzleAttempts() {
         try (var application = start()) {
             Fixture fixture = fixture(application);
@@ -413,7 +443,7 @@ class PatternFamilyTest {
             assertThat(families.groups("fork", "queen")).isEmpty();
             assertThat(families.groups("fork", "n-kb")).isEmpty();
             assertThat(families.groups("pin", "knight")).isEmpty();
-            assertThat(families.groups("hangingPiece", "knight")).isEmpty();
+            assertThat(families.groups("mateIn2", "knight")).isEmpty();
         }
     }
 
@@ -513,6 +543,32 @@ class PatternFamilyTest {
                     String.class)).containsExactly("arabianMate", "smotheredMate");
             assertThat(families(application).family(OWNER, "backRankMate", "r-b").orElseThrow().packages().getFirst()
                     .progress()).isEqualTo(new PatternFamilies.Progress(1, 1600));
+        }
+    }
+
+    @Test
+    void anotherMotifIsAFamilySplitByThePiecesInIt() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Inserter hanging = new Inserter(jdbc, "hangingPiece");
+            Inserter weakPawn = new Inserter(jdbc, "attackingF2F7");
+            for (int index = 0; index < 10; index++) {
+                hanging.puzzle("6k1/8/8/3n4/8/8/8/3Q2K1 w - - 0 1", List.of("d1d5"), 1600, 90);
+                hanging.puzzle("6k1/8/8/3n4/8/8/8/3R2K1 w - - 0 1", List.of("d1d5"), 1600, 90);
+                weakPawn.puzzle("4k3/5p2/8/7Q/8/8/8/6K1 w - - 0 1", List.of("h5f7"), 1600, 90);
+            }
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            PatternFamilies families = families(application);
+
+            assertThat(families.families("hangingPiece").orElseThrow().families()).containsExactly(
+                    new PatternFamilies.FamilySummary("hanging-piece", 20, List.of(new PatternFamilies.BandSize(FROM_1500, 20))));
+            assertThat(targets(families, "hangingPiece", "hanging-piece")).containsExactly("q-n", "r-n");
+            assertThat(families.groups("hangingPiece", "hanging-piece").orElseThrow().exact())
+                    .extracting(PatternFamilies.FamilySummary::key).containsExactly("qxc_q-n", "rx_r-n");
+            assertThat(targets(families, "attackingF2F7", "attacking-f-pawn")).containsExactly("q-p");
+            assertThat(families.next(OWNER, "hangingPiece", "r-n", FROM_1500).progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1600));
         }
     }
 

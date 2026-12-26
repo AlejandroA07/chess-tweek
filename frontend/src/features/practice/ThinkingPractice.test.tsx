@@ -52,6 +52,8 @@ describe('ThinkingPractice', () => {
       .toEqual({ kind: 'families', family: 'knight', group: 'qxc.kx_n-kq', band: '1500-1700' })
     expect(thinkingRoute('#/training/tactic-patterns/double-bishop-mate/b-b/1500-1700'))
       .toEqual({ kind: 'families', family: 'double-bishop-mate', group: 'b-b', band: '1500-1700' })
+    expect(thinkingRoute('#/training/tactic-patterns/capturing-defender/b-n-q'))
+      .toEqual({ kind: 'families', family: 'capturing-defender', group: 'b-n-q', band: null })
     // A group of another family, text that is no group, and a wrong band have no page.
     expect(thinkingRoute('#/training/tactic-patterns/knight/q-kr')).toBeNull()
     expect(thinkingRoute('#/training/tactic-patterns/knight/groups')).toBeNull()
@@ -108,7 +110,7 @@ describe('ThinkingPractice', () => {
         })) })
         return response({ motifs: [
           motif('fork', ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king']), motif('pin', ['rook-wins']),
-          motif('skewer', ['rook-king']), motif('discoveredAttack', ['queen-attack']),
+          motif('skewer', ['rook-king']), motif('discoveredAttack', ['queen-attack']), motif('sacrifice', ['sacrifice']),
           motif('backRankMate', ['back-rank-mate']), motif('smotheredMate', ['smothered-mate']),
         ] })
       }
@@ -128,7 +130,7 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
-    expect(await within(card('Tactic patterns')).findByText('11 families of forks, pins, skewers, discovered attacks and named mates')).toBeInTheDocument()
+    expect(await within(card('Tactic patterns')).findByText('12 families of forks, pins, skewers, discovered attacks, other motifs and named mates')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
 

@@ -71,10 +71,10 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                     "(" + PIECE + " || CASE substr(f.family_key, -1) WHEN 'a' THEN '-attack' ELSE '-check' END)",
                     List.of("bishop-attack", "bishop-check", "rook-attack", "rook-check", "queen-attack", "queen-check"))));
 
-    /** Adds the named mates, each one family whatever its fingerprint (decision 15, 2026-12-26). */
+    /** Adds the motifs that are one family each, whatever the fingerprint (decisions 15 and 16). */
     private static Map<String, Grouping> groupings(Map<String, Grouping> byPiece) {
         Map<String, Grouping> groupings = new HashMap<>(byPiece);
-        for (String theme : PatternFamilies.NAMED_MATES) {
+        for (String theme : PatternFamilies.ONE_FAMILY) {
             String family = PatternFamilies.themeFamily(theme);
             groupings.put(theme, new Grouping("'" + family + "'", List.of(family)));
         }
@@ -108,6 +108,26 @@ public class JdbcPatternFamilyStore implements PatternFamilyStore {
                   AND (f.puzzle_id IS NULL OR f.rules_version <> ?)
                 ORDER BY l.puzzle_id
                 """, Long.class, motif, motif, bands.getFirst().low(), bands.getLast().high(), rulesVersion);
+    }
+
+    @Override
+    public List<Long> pendingFingerprints(String motif, int rulesVersion, PuzzleLibraryFilter filter) {
+        List<Band> bands = PuzzleLibraryFilter.bands(
+                FeatureRanges.after(jdbc, filter).get(PuzzleFeature.TACTIC_PATTERNS));
+        return jdbc.queryForList("""
+                SELECT m.puzzle_id
+                FROM training_puzzle_category category
+                JOIN training_puzzle_category_member m ON m.category_id = category.id
+                JOIN training_puzzle_current c ON c.puzzle_id = m.puzzle_id
+                LEFT JOIN training_puzzle_family_fingerprint f
+                  ON f.motif = ? AND f.puzzle_id = m.puzzle_id
+                WHERE category.kind = 'theme' AND category.classification_key = ?
+                  AND c.rating >= ? AND c.rating < ?
+                  AND c.rating_deviation <= ? AND c.popularity >= ? AND c.play_count >= ?
+                  AND (f.puzzle_id IS NULL OR f.rules_version <> ?)
+                ORDER BY m.puzzle_id
+                """, Long.class, motif, motif, bands.getFirst().low(), bands.getLast().high(),
+                filter.maxDeviation(), filter.minPopularity(), filter.minPlays(), rulesVersion);
     }
 
     @Override

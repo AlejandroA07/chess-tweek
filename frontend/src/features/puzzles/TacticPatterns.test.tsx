@@ -87,6 +87,10 @@ const BACK_RANK_LIST = {
   motif: 'backRankMate', families: [{ key: 'back-rank-mate', puzzles: 4_100, packages: [band('1500-1700', 4_100)] }],
 }
 
+const HANGING_LIST = {
+  motif: 'hangingPiece', families: [{ key: 'hanging-piece', puzzles: 9_000, packages: [band('1500-1700', 9_000)] }],
+}
+
 function knight(first: { presented: number; lastRating: number } | null) {
   return { motif: 'fork', key: 'knight', packages: [band('1500-1700', 25_659, first), band('1900-2100', 12_363)] }
 }
@@ -106,7 +110,7 @@ describe('Tactic patterns', () => {
 
   it('lists each motif apart, one card per family, largest first, with its packages', async () => {
     const requests = stub((url) => url === EVERY ? response({
-      motifs: [LIST, PIN_LIST, SKEWER_LIST, DISCOVERED_LIST, NO_MATES, SMOTHERED_LIST, BACK_RANK_LIST],
+      motifs: [LIST, PIN_LIST, SKEWER_LIST, DISCOVERED_LIST, HANGING_LIST, NO_MATES, SMOTHERED_LIST, BACK_RANK_LIST],
     }) : undefined)
     show({ kind: 'families', family: null, band: null })
 
@@ -134,12 +138,28 @@ describe('Tactic patterns', () => {
     const discovered = within(screen.getByRole('region', { name: 'Discovered attacks' })).getAllByRole('listitem')
     expect(discovered.map((card) => within(card).getByRole('heading').textContent))
       .toEqual(['Queen attacks opened by another piece', 'Bishop checks uncovered by another piece'])
+    const others = within(screen.getByRole('region', { name: 'Other motifs' })).getAllByRole('listitem')
+    expect(others.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Hanging piece'])
     // The named mates share a section, largest first, though each is a motif of its own on the server.
     const mates = within(screen.getByRole('region', { name: 'Named mates' })).getAllByRole('listitem')
     expect(mates.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Back rank mate', 'Smothered mate'])
     expect(within(mates[1]).getByRole('link', { name: 'Open Smothered mate' }))
       .toHaveAttribute('href', '#/training/tactic-patterns/smothered-mate')
     expect(requests).toEqual([`GET ${EVERY}`, 'GET /api/admin/puzzle-corpus'])
+  })
+
+  it('goes to a section of the long page and focuses its heading', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = function scrollIntoView() { scrolled(this.textContent) }
+    stub((url) => url === EVERY ? response({ motifs: [LIST, HANGING_LIST, SMOTHERED_LIST] }) : undefined)
+    show({ kind: 'families', family: null, band: null })
+
+    const sections = await screen.findByRole('navigation', { name: 'Sections' })
+    expect(within(sections).getAllByRole('button').map((button) => button.textContent))
+      .toEqual(['Forks', 'Other motifs', 'Named mates'])
+    fireEvent.click(within(sections).getByRole('button', { name: 'Named mates' }))
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith('Named mates')
+    expect(screen.getByRole('heading', { name: 'Named mates' })).toHaveFocus()
   })
 
   it('leaves out a motif that has no families yet', async () => {

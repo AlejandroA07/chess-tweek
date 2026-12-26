@@ -481,8 +481,18 @@ class PuzzleCorpusLifecycleTest {
             assertThat(first.databaseBytes()).isPositive();
             assertThat(first.removedPuzzles()).isZero();
 
+            // Computing fingerprints is slow, so it must be over before the last transaction, which marks the
+            // import verified and holds the database's write lock.
+            jdbc.execute("""
+                    CREATE TRIGGER no_fingerprint_while_verifying BEFORE INSERT ON training_puzzle_family_fingerprint
+                    WHEN EXISTS (SELECT 1 FROM training_puzzle_corpus_import WHERE state = 'verified')
+                    BEGIN SELECT RAISE(ABORT, 'fingerprinted under the write lock'); END""");
             assertThat(corpus.startImport(range)).isEqualTo(PuzzleCorpus.StartResult.RESUMED);
             PuzzleCorpus.ImportProgress filtered = awaitStopped(corpus);
+            jdbc.execute("DROP TRIGGER no_fingerprint_while_verifying");
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_family_fingerprint f "
+                    + "JOIN training_puzzle_current c ON c.puzzle_id = f.puzzle_id WHERE c.corpus_import_id IS NOT NULL"))
+                    .isEqualTo(6);
             assertThat(filtered.phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(filtered.processedRecords()).isEqualTo(7);
             assertThat(filtered.insertedPuzzles()).isEqualTo(3);

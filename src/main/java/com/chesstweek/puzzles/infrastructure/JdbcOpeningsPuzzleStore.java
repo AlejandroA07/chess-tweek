@@ -69,8 +69,7 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
 
     @Override
     public PuzzleLibraryFilter.Range ratings() {
-        return StoredLibraryFilter.current(jdbc).range(
-                new PuzzleLibraryFilter.Range(OpeningsPuzzles.LOW_RATING, OpeningsPuzzles.HIGH_RATING));
+        return StoredLibraryFilter.current(jdbc).range();
     }
 
     @Transactional(readOnly = true)
@@ -95,18 +94,18 @@ public class JdbcOpeningsPuzzleStore implements OpeningsPuzzleStore {
     @Transactional
     @Override
     public void rebuild() {
-        PuzzleLibraryFilter.Range ratings = ratings();
+        PuzzleLibraryFilter filter = StoredLibraryFilter.current(jdbc);
+        PuzzleLibraryFilter.Range ratings = filter.range();
         jdbc.update("DELETE FROM training_openings_puzzle_count");
         jdbc.update("DELETE FROM training_openings_puzzle_member");
         List<Object> arguments = new ArrayList<>(List.of(
                 ratings.low(), ratings.high(),
-                PuzzleCategoryIndex.QUALITY_MAX_RATING_DEVIATION, PuzzleCategoryIndex.QUALITY_MIN_POPULARITY,
-                PuzzleCategoryIndex.QUALITY_MIN_PLAYS, "%London%", "%" + OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
+                filter.maxDeviation(), filter.minPopularity(), filter.minPlays(), "%London%", "%" + OpeningsPuzzles.CARO_KANN_FAMILY + "%"));
         arguments.addAll(OpeningsPuzzles.LONDON_TAGS);
         arguments.add(CARO_KANN_PREFIX.length());
         arguments.add(CARO_KANN_PREFIX.length());
         arguments.add(CARO_KANN_PREFIX);
-        // Driven from the gated Puzzles of the two openings (the LIKE filters only narrow the scan,
+        // Driven from the Puzzles in range of the two openings (the LIKE filters only narrow the scan,
         // wherever the tag sits; the exact tag comparison below decides). The Puzzle's position_fen
         // is the position after the setup move, so its side to move is the owner's side. This scans
         // the whole library once, which takes a few seconds and runs only at import or startup.

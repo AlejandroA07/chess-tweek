@@ -371,6 +371,7 @@ class PatternFamilyTest {
             insert.puzzle(PAWN, PAWN_SOLUTION, 1600, 90);
         }
         insert.puzzle(NO_FORK, NO_FORK_SOLUTION, 1600, 90);
+        StoredLibraryFilter.save(application.getBean(JdbcTemplate.class), new PuzzleLibraryFilter(1500, 2300, 90, 80, 200));
         application.getBean(PuzzleCategoryIndex.class).refreshCounts();
         return new Fixture(List.copyOf(order));
     }

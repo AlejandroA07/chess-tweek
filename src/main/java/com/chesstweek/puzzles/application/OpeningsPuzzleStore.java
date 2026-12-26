@@ -28,7 +28,7 @@ public interface OpeningsPuzzleStore {
     /**
      * Rebuilds every package: the London System tags with White to move and the Caro-Kann
      * variation tags with Black to move (the rule of {@link OpeningsPuzzles#openingOf}), rated in
-     * range, passing the guided-course quality gates, and carrying the Opening or Middlegame Theme.
+     * range, passing the library's quality limits, and carrying the Opening or Middlegame Theme.
      * Each tag is its own variation, however few Puzzles it has, and no package is capped.
      */
     void rebuild();

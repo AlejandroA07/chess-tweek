@@ -17,6 +17,7 @@ import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
 import com.chesstweek.puzzles.api.OpeningsPuzzles.NextOutcome;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
+import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 import com.chesstweek.puzzles.application.OpeningsPuzzleStore;
@@ -304,6 +305,7 @@ class OpeningsPuzzlesTest {
         puzzle(jdbc, blacks.get(4), LONDON, "opening", 1700, true);
         puzzle(jdbc, blacks.get(5), ADVANCE, "opening", 1599, true);
         puzzle(jdbc, blacks.get(6), ADVANCE, "endgame", 1700, true);
+        StoredLibraryFilter.save(application.getBean(JdbcTemplate.class), new PuzzleLibraryFilter(1600, 2000, 90, 80, 200));
         application.getBean(PuzzleCategoryIndex.class).refreshCounts();
         return new Fixture(whites, blacks);
     }

@@ -48,8 +48,8 @@ class OpeningsPuzzlesControllerTest {
         mvc(connected()).perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preparing").value(false))
-                .andExpect(jsonPath("$.low").value(1600))
-                .andExpect(jsonPath("$.high").value(2000))
+                .andExpect(jsonPath("$.low").value(1450))
+                .andExpect(jsonPath("$.high").value(1650))
                 .andExpect(jsonPath("$.openings[0].key").value("caro-kann"))
                 .andExpect(jsonPath("$.openings[0].name").value("Caro-Kann Defense"))
                 .andExpect(jsonPath("$.openings[0].side").value("black"))
@@ -172,7 +172,7 @@ class OpeningsPuzzlesControllerTest {
             @Override
             public Overview overview(String accountId) {
                 calls.add("overview " + accountId);
-                return new Overview(LOW_RATING, HIGH_RATING, List.of(
+                return new Overview(1450, 1650, List.of(
                         new OpeningEntry(Opening.CARO_KANN, List.of(VARIATION))));
             }
 

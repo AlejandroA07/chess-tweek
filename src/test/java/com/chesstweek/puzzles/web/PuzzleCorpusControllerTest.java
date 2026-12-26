@@ -156,7 +156,7 @@ class PuzzleCorpusControllerTest {
         for (String body : List.of(
                 "{}",
                 FILTER_JSON.replace("1800", "null"),
-                FILTER_JSON.replace("1400", "1450"),
+                FILTER_JSON.replace("1400", "1425"),
                 FILTER_JSON.replace("1400", "1800"),
                 FILTER_JSON.replace("1800", "4100"),
                 FILTER_JSON.replace("90", "501"),
@@ -167,7 +167,7 @@ class PuzzleCorpusControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error").value("invalid_request"));
         }
-        mockMvc.perform(get(PREVIEW.replace("1400", "1450")).cookie(SESSION)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(PREVIEW.replace("1400", "1425")).cookie(SESSION)).andExpect(status().isBadRequest());
         mockMvc.perform(get(PREVIEW.replace("1400", "low")).cookie(SESSION)).andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/admin/puzzle-corpus/preview").cookie(SESSION)).andExpect(status().isBadRequest());
         assertThat(corpus.starts).hasValue(0);

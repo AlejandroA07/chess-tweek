@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Which Lichess Puzzles the library stores (docs/specs/puzzle-library-filter.md): every rating, or
  * a rating range, and three quality limits. {@code lowRating} is inclusive and {@code highRating}
- * exclusive, both multiples of 100; both are null for every rating.
+ * exclusive, both multiples of 50; both are null for every rating.
  */
 public record PuzzleLibraryFilter(
         @Nullable Integer lowRating,
@@ -20,15 +20,12 @@ public record PuzzleLibraryFilter(
 
     static final int MINIMUM_RATING = 100;
     static final int MAXIMUM_RATING = 4000;
-    static final int RATING_STEP = 100;
+    static final int RATING_STEP = 50;
     /** The width of a Tactic patterns band; the last one may be narrower (owner decision 5). */
     public static final int BAND_WIDTH = 200;
 
     /** The complete snapshot. */
     public static final PuzzleLibraryFilter WHOLE = new PuzzleLibraryFilter(null, null, 500, -100, 0);
-
-    /** Tactic patterns' range while the library holds every rating. */
-    static final Range TACTIC_PATTERNS = new Range(1500, 2300);
 
     public PuzzleLibraryFilter {
         if ((lowRating == null) != (highRating == null)
@@ -60,14 +57,14 @@ public record PuzzleLibraryFilter(
         return Objects.equals(lowRating, other.lowRating) && Objects.equals(highRating, other.highRating);
     }
 
-    /** The library's rating range, or a feature's own one while the library holds every rating. */
-    public Range range(Range whenWhole) {
-        return lowRating == null ? whenWhole : new Range(lowRating, highRating);
+    /** The ratings every feature uses: the library's range, or every rating a Puzzle can have. */
+    public Range range() {
+        return lowRating == null ? new Range(MINIMUM_RATING, MAXIMUM_RATING) : new Range(lowRating, highRating);
     }
 
     /** Tactic patterns' rating bands, from the range's lower end. */
     public List<PatternFamilies.Band> bands() {
-        Range range = range(TACTIC_PATTERNS);
+        Range range = range();
         List<PatternFamilies.Band> bands = new ArrayList<>();
         for (int low = range.low(); low < range.high(); low += BAND_WIDTH) {
             bands.add(new PatternFamilies.Band(low, Math.min(low + BAND_WIDTH, range.high())));

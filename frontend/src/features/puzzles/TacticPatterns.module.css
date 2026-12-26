@@ -37,6 +37,28 @@
   margin: 0;
 }
 
+/* The sections of the page, to go to one at once. */
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.jump button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.jump button:hover {
+  border-color: var(--color-primary);
+}
+
 /* One motif's families, under the page's title. */
 .motif {
   display: grid;
@@ -45,6 +67,8 @@
 
 .motif > h2 {
   margin: 0;
+  /* Clears the app's sticky header when a section is gone to. */
+  scroll-margin-top: 6rem;
   font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 600;

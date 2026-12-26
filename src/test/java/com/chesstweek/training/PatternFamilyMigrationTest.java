@@ -167,11 +167,10 @@ class PatternFamilyMigrationTest {
             assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))
                     .isEqualTo(before.get(index)).hasSize(4);
         }
-        // Every motif the application fills, and one of each later part of issue #265.
-        for (String motif : com.chesstweek.puzzles.api.PatternFamilies.NAMED_MATES) {
+        // Every motif the application fills, and one of the later part of issue #265.
+        for (String motif : com.chesstweek.puzzles.api.PatternFamilies.ONE_FAMILY) {
             insertRows(jdbc, motif);
         }
-        insertRows(jdbc, "hangingPiece");
         insertRows(jdbc, "zugzwang");
         for (String other : new String[] {"mateIn2", "endgame", "smotheredmate"}) {
             assertThatThrownBy(() -> insertRows(jdbc, other))

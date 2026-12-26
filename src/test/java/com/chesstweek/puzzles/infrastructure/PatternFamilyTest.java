@@ -91,7 +91,7 @@ class PatternFamilyTest {
                     new PatternFamilies.PackageEntry(FROM_1500, 11, null),
                     new PatternFamilies.PackageEntry(FROM_1900, 10, null));
 
-            assertThat(families.families("hangingPiece")).isEmpty();
+            assertThat(families.families("mateIn2")).isEmpty();
             assertThat(families.family(OWNER, "fork", "queen")).isEmpty();
             assertThat(families.family(OWNER, "fork", "not a key")).isEmpty();
         }
@@ -413,7 +413,7 @@ class PatternFamilyTest {
             assertThat(families.groups("fork", "queen")).isEmpty();
             assertThat(families.groups("fork", "n-kb")).isEmpty();
             assertThat(families.groups("pin", "knight")).isEmpty();
-            assertThat(families.groups("hangingPiece", "knight")).isEmpty();
+            assertThat(families.groups("mateIn2", "knight")).isEmpty();
         }
     }
 
@@ -513,6 +513,32 @@ class PatternFamilyTest {
                     String.class)).containsExactly("arabianMate", "smotheredMate");
             assertThat(families(application).family(OWNER, "backRankMate", "r-b").orElseThrow().packages().getFirst()
                     .progress()).isEqualTo(new PatternFamilies.Progress(1, 1600));
+        }
+    }
+
+    @Test
+    void anotherMotifIsAFamilySplitByThePiecesInIt() {
+        try (var application = start()) {
+            fixture(application);
+            JdbcTemplate jdbc = application.getBean(JdbcTemplate.class);
+            Inserter hanging = new Inserter(jdbc, "hangingPiece");
+            Inserter weakPawn = new Inserter(jdbc, "attackingF2F7");
+            for (int index = 0; index < 10; index++) {
+                hanging.puzzle("6k1/8/8/3n4/8/8/8/3Q2K1 w - - 0 1", List.of("d1d5"), 1600, 90);
+                hanging.puzzle("6k1/8/8/3n4/8/8/8/3R2K1 w - - 0 1", List.of("d1d5"), 1600, 90);
+                weakPawn.puzzle("4k3/5p2/8/7Q/8/8/8/6K1 w - - 0 1", List.of("h5f7"), 1600, 90);
+            }
+            application.getBean(PuzzleCategoryIndex.class).refreshCounts();
+            PatternFamilies families = families(application);
+
+            assertThat(families.families("hangingPiece").orElseThrow().families()).containsExactly(
+                    new PatternFamilies.FamilySummary("hanging-piece", 20, List.of(new PatternFamilies.BandSize(FROM_1500, 20))));
+            assertThat(targets(families, "hangingPiece", "hanging-piece")).containsExactly("q-n", "r-n");
+            assertThat(families.groups("hangingPiece", "hanging-piece").orElseThrow().exact())
+                    .extracting(PatternFamilies.FamilySummary::key).containsExactly("qxc_q-n", "rx_r-n");
+            assertThat(targets(families, "attackingF2F7", "attacking-f-pawn")).containsExactly("q-p");
+            assertThat(families.next(OWNER, "hangingPiece", "r-n", FROM_1500).progress())
+                    .isEqualTo(new PatternFamilies.Progress(1, 1600));
         }
     }
 

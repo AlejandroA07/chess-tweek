@@ -1,10 +1,10 @@
-import { isTacticFamilyKey, isTacticMateKey, sectionOf, type TacticFamilyKey, type TacticGroupKey } from './tacticPatternsApi'
+import { isTacticFamilyKey, isTacticThemeKey, sectionOf, type TacticFamilyKey, type TacticGroupKey, type TacticThemeKey } from './tacticPatternsApi'
 
 /**
  * The groups inside a Tactic patterns family (docs/specs/pattern-families.md, decision 14), read from
  * their keys. The backend's fingerprint classes define the format: the moves before the pattern, joined
- * by `.` and ended by `_` (only in a group by exact moves), then the pattern itself, such as `n-kq`. A named
- * mate's pattern does not say which mate it is, only the pieces in it, such as `r-b`.
+ * by `.` and ended by `_` (only in a group by exact moves), then the pattern itself, such as `n-kq`. A family
+ * that is a whole theme has patterns that name only the pieces in it, such as `r-b` in a named mate.
  */
 
 const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const
@@ -14,6 +14,11 @@ const FORK = /^([pnbrqk])(x?)-([kqrbn]{2,8})(-m)?$/
 const PIN = /^([brq])-([pnbrq])-([wh])$/
 const SKEWER = /^([brq])-([pnbrqk])-([pnbrq])$/
 const MATE = /^([pnbrqk])-(alone|[bknpqr]{1,6})$/
+const ADVANCED_PAWN = /^p(x?)-(step|[nbrq])$/
+const PAIR = /^([pnbrqk])-([pnbrq])$/
+const DEFENDER = /^([pnbrqk])-([pnbrq])-(mate|[pnbrq])$/
+const SACRIFICE = /^([pnbrq])-(mate|other)$/
+const ATTACK = /^([bknpqr]{1,6})-(mate|other)$/
 const DISCOVERED = /^([brq])-([pnbrqk])-([pnbrqk])-([acd])$/
 
 /** A group in words; `moves` tells what comes before the pattern, and is null for a group by target. */
@@ -22,7 +27,7 @@ export type TacticGroupText = { name: string; moves: string | null }
 /** The group's pattern in words, or null when the key is not a group of this family. */
 export function tacticGroupText(family: TacticFamilyKey, key: TacticGroupKey): TacticGroupText | null {
   const end = key.indexOf('_')
-  const pattern = isTacticMateKey(family) ? mateText(family, key.slice(end + 1)) : patternText(key.slice(end + 1))
+  const pattern = isTacticThemeKey(family) ? themeText(family, key.slice(end + 1)) : patternText(key.slice(end + 1))
   if (pattern === null || pattern.family !== family) return null
   if (end < 0) return { name: pattern.name, moves: null }
   const moves = end === 0 ? [] : key.slice(0, end).split('.').map(moveText)
@@ -37,16 +42,76 @@ function movesText(family: TacticFamilyKey, moves: string) {
     case 'pin': return `Up to the pin: ${moves}.`
     case 'skewer': return `Up to the skewer: ${moves}.`
     case 'discoveredAttack': return `Up to the open line: ${moves}.`
+    case 'motif': return motifMovesText(family, moves)
     case 'mate': return moves === '' ? 'The first move is the mate.' : `Before the mate: ${moves}.`
   }
 }
 
+/** A motif's moves: the whole solution when the pattern is its first move or all of it. */
+function motifMovesText(family: TacticFamilyKey, moves: string) {
+  switch (family) {
+    case 'hanging-piece':
+    case 'exposed-king':
+    case 'kingside-attack':
+    case 'queenside-attack': return `The solution: ${moves}.`
+    case 'sacrifice': return `Up to the sacrifice: ${moves}.`
+    default: return moves === '' ? 'It starts with the first move.' : `Before it: ${moves}.`
+  }
+}
+
+/** The pieces in a family that is a whole theme. */
+function themeText(family: TacticThemeKey, pattern: string): { family: TacticFamilyKey; name: string } | null {
+  const name = themeName(family, pattern)
+  return name === null ? null : { family, name }
+}
+
+function themeName(family: TacticThemeKey, pattern: string): string | null {
+  switch (family) {
+    case 'advanced-pawn': return advancedPawnName(pattern)
+    case 'attacking-f-pawn': return pairName(pattern, (taking, taken) => `${taking} takes the ${taken} on f2 or f7`)
+    case 'capturing-defender': return defenderName(pattern)
+    case 'double-check': return pairName(pattern, (moved, other) => `${moved} and ${other} give double check`)
+    case 'hanging-piece': return pairName(pattern, (taking, taken) => `${taking} takes the hanging ${taken}`)
+    case 'trapped-piece': return pairName(pattern, (moved, trapped) => `${moved} traps the ${trapped}`)
+    case 'sacrifice': return endName(pattern, SACRIFICE, (given) => `${capital(piece(given))} sacrifice`)
+    case 'exposed-king':
+    case 'kingside-attack':
+    case 'queenside-attack': return endName(pattern, ATTACK, (movers) => `Attack with ${targetsText(movers)}`)
+    default: return mateName(pattern)
+  }
+}
+
+function pairName(pattern: string, text: (first: string, second: string) => string) {
+  const pair = PAIR.exec(pattern)
+  return pair === null ? null : text(capital(piece(pair[1])), piece(pair[2]))
+}
+
+/** A pattern that ends by saying whether the solution mates. */
+function endName(pattern: string, form: RegExp, text: (pieces: string) => string) {
+  const parts = form.exec(pattern)
+  return parts === null ? null : `${text(parts[1])}, ${parts[2] === 'mate' ? 'then mate' : 'without mate'}`
+}
+
+function advancedPawnName(pattern: string) {
+  const pawn = ADVANCED_PAWN.exec(pattern)
+  if (pawn === null) return null
+  const takes = pawn[1] === '' ? 'Pawn ' : 'Pawn takes and '
+  return pawn[2] === 'step' ? `${takes}reaches the seventh rank` : `${takes}promotes to a ${piece(pawn[2])}`
+}
+
+function defenderName(pattern: string) {
+  const parts = DEFENDER.exec(pattern)
+  if (parts === null) return null
+  const guards = parts[3] === 'mate' ? 'stops mate' : `guards the ${piece(parts[3])}`
+  return `${capital(piece(parts[1]))} takes the ${piece(parts[2])} that ${guards}`
+}
+
 /** The piece that mates and the kinds of piece that help it. */
-function mateText(family: TacticFamilyKey, pattern: string): { family: TacticFamilyKey; name: string } | null {
+function mateName(pattern: string) {
   const mate = MATE.exec(pattern)
   if (mate === null) return null
   const [, mating, helpers] = mate
-  return { family, name: `${capital(piece(mating))} mates ${helpers === 'alone' ? 'alone' : `with ${targetsText(helpers)}`}` }
+  return `${capital(piece(mating))} mates ${helpers === 'alone' ? 'alone' : `with ${targetsText(helpers)}`}`
 }
 
 function patternText(pattern: string): { family: TacticFamilyKey; name: string } | null {

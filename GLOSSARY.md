@@ -73,11 +73,11 @@ A user-visible selection of Puzzle references organized by a Theme, Opening Tag,
 _Avoid_: Puzzle copy, method library
 
 **Pattern Family**:
-The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take; for Skewer, the skewering piece and whether it goes through the king or another piece; for Discovered attack, the piece behind the one that moves and whether it attacks or gives check; for a named mate, the mate itself (Smothered mate). Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint. Inside a family the owner can choose **groups** that are more alike: by target (Knight forks king and queen) or by exact moves (also the same moves before it). Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
+The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take; for Skewer, the skewering piece and whether it goes through the king or another piece; for Discovered attack, the piece behind the one that moves and whether it attacks or gives check; for a named mate or another motif, the Theme itself (Smothered mate, Hanging piece). Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint. Inside a family the owner can choose **groups** that are more alike: by target (Knight forks king and queen) or by exact moves (also the same moves before it). Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
 _Avoid_: Cluster, similar puzzles, motif group
 
 **Motif**:
-A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork, Pin, Skewer, Discovered attack and each named mate have them.
+A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork, Pin, Skewer, Discovered attack, the other Lichess motifs and each named mate have them.
 _Avoid_: Pattern (the term of the removed Pattern Ladders)
 
 **Family Package**:

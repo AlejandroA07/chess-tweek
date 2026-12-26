@@ -19,14 +19,15 @@ import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
  * Keeps the families of every motif up to date. Fingerprints are computed for the motif's Puzzles of the
  * pattern index that have none of its current rules version ({@link ForkFingerprints#RULES_VERSION},
  * {@link PinFingerprints#RULES_VERSION}, {@link SkewerFingerprints#RULES_VERSION},
- * {@link DiscoveredAttackFingerprints#RULES_VERSION}, {@link MateFingerprints#RULES_VERSION}), then the packages are rebuilt:
+ * {@link DiscoveredAttackFingerprints#RULES_VERSION}, {@link MateFingerprints#RULES_VERSION},
+ * {@link MotifFingerprints#RULES_VERSION}), then the packages are rebuilt:
  *
  * <ul>
  *   <li>after every import, inside the import, like the pattern index, so no second writer ever
  *       races a request; only the import's new Puzzles need fingerprints;
  *   <li>at startup only when needed: fingerprints are filled when missing (once after migration
  *       V43 for forks, V55 for pins, V58 for skewers, V59 for discovered
- *       attacks and V63 for the named mates, and after a rules change), and the packages are
+ *       attacks, V63 for the named mates and the other motifs, and after a rules change), and the packages are
  *       rebuilt after a fill or when they are stale (built under an older grouping, or never built
  *       after a fill). It runs after the migrations and before the web server accepts requests, so
  *       no request can race it. Otherwise startup writes nothing. A failure there is logged and
@@ -41,13 +42,16 @@ public class PatternFamilyRefresher implements SmartInitializingSingleton {
     private record Motif(String name, int rulesVersion, BiFunction<String, List<String>, PatternFingerprint> rules) {}
 
     /** Every motif of {@link PatternFamilies#MOTIFS}. */
-    private static final List<Motif> MOTIFS = Stream.concat(Stream.of(
+    private static final List<Motif> MOTIFS = Stream.of(Stream.of(
             new Motif("fork", ForkFingerprints.RULES_VERSION, ForkFingerprints::of),
             new Motif("pin", PinFingerprints.RULES_VERSION, PinFingerprints::of),
             new Motif("skewer", SkewerFingerprints.RULES_VERSION, SkewerFingerprints::of),
             new Motif("discoveredAttack", DiscoveredAttackFingerprints.RULES_VERSION, DiscoveredAttackFingerprints::of)),
+            PatternFamilies.OTHER_MOTIFS.stream().map(theme -> new Motif(theme, MotifFingerprints.RULES_VERSION,
+                    (position, solution) -> MotifFingerprints.of(theme, position, solution))),
             PatternFamilies.NAMED_MATES.stream().map(
-                    theme -> new Motif(theme, MateFingerprints.RULES_VERSION, MateFingerprints::of))).toList();
+                    theme -> new Motif(theme, MateFingerprints.RULES_VERSION, MateFingerprints::of)))
+            .flatMap(motifs -> motifs).toList();
     private static final int BATCH = 500;
     /** The fewest pieces a stored fingerprint may record, for a position that cannot be read. */
     private static final int UNREADABLE_PIECES = 2;

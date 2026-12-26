@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { storeResult } from '../../shared/api/queryClient'
-import { ChessBoard, InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { sideFromFen } from '../../shared/chess/boardRules'
 import { routePath } from '../../shared/ui/routePath'
 import { importKey, ImportRequestError, markPositionSeen, playImportMove, showImportSolution, type ImportDetail, type ImportedPosition, type ImportProgress } from './importApi'
+import { FreePosition } from './FreePosition'
 import { importHref, positionHref } from './importedRoutes'
 import { importFailureText, nextToDo, progressText, reportSessionFailure, type SessionFailure } from './importText'
 import styles from './Imported.module.css'
@@ -156,7 +157,7 @@ function PositionBoard({ importId, position, side, last, heading, onRecorded, on
     await onRecorded('shown')
   }, 'The solution could not be shown.')
 
-  /** A position that is only shown counts as looked at once it is passed. */
+  /** A position without a solution counts as looked at once it is passed. */
   const next = () => {
     if (playable || position.progress !== null) {
       onNext()
@@ -169,36 +170,49 @@ function PositionBoard({ importId, position, side, last, heading, onRecorded, on
     }, 'Your place could not be saved.')
   }
 
-  const label = `Position ${position.number}: ${side} to move`
-  return (
-    <section className={styles.player} aria-label={`Position ${position.number}`}>
-      <div className={styles.board} data-active-board>
-        {playable ? (
-          <InteractiveChessBoard fen={position.fen} orientation={orientation} label={label}
-            disabled={busy || outcome !== null} solution={null} line={line} onMove={move} />
-        ) : (
-          <ChessBoard fen={position.fen} orientation={orientation} label={`${label}.`} highlight={null} arrow={null} />
+  const name = `Position ${position.number}`
+  const label = `${name}: ${side} to move`
+  const intro = (
+    <>
+      {heading}
+      {position.comment !== null && <p className={styles.comment}>{position.comment}</p>}
+    </>
+  )
+  const actions = (
+    <>
+      {error !== null && <p className={styles.error} role="alert">{error}</p>}
+      <div className={styles.actions}>
+        <button type="button" className={playable && outcome === null ? styles.secondary : styles.primary} disabled={busy} onClick={next}>
+          {last ? 'Finish' : playable && outcome === null ? 'Skip' : 'Next position'}
+        </button>
+        {playable && outcome === null && (
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void show()}>Show solution</button>
         )}
+        {onPrevious !== null && <button type="button" className={styles.secondary} disabled={busy} onClick={onPrevious}>Previous</button>}
+      </div>
+    </>
+  )
+  if (!playable) {
+    return (
+      <FreePosition fen={position.fen} orientation={orientation} label={label} name={name} heading={intro}
+        onSessionFailure={onSessionFailure}>
+        {actions}
+      </FreePosition>
+    )
+  }
+  return (
+    <section className={styles.player} aria-label={name}>
+      <div className={styles.board} data-active-board>
+        <InteractiveChessBoard fen={position.fen} orientation={orientation} label={label}
+          disabled={busy || outcome !== null} solution={null} line={line} onMove={move} />
       </div>
       <div className={styles.side}>
-        {heading}
-        {position.comment !== null && <p className={styles.comment}>{position.comment}</p>}
-        {playable && outcome === null && position.progress === 'solved' && <p>You have solved this one before.</p>}
-        {playable && (
-          <p className={styles.feedback} role="status">
-            {outcome === 'solved' ? 'Solved.' : outcome === 'shown' ? 'This is the solution. Step through it with the buttons under the board.' : feedback}
-          </p>
-        )}
-        {error !== null && <p className={styles.error} role="alert">{error}</p>}
-        <div className={styles.actions}>
-          <button type="button" className={playable && outcome === null ? styles.secondary : styles.primary} disabled={busy} onClick={next}>
-            {last ? 'Finish' : playable && outcome === null ? 'Skip' : 'Next position'}
-          </button>
-          {playable && outcome === null && (
-            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void show()}>Show solution</button>
-          )}
-          {onPrevious !== null && <button type="button" className={styles.secondary} disabled={busy} onClick={onPrevious}>Previous</button>}
-        </div>
+        {intro}
+        {outcome === null && position.progress === 'solved' && <p>You have solved this one before.</p>}
+        <p className={styles.feedback} role="status">
+          {outcome === 'solved' ? 'Solved.' : outcome === 'shown' ? 'This is the solution. Step through it with the buttons under the board.' : feedback}
+        </p>
+        {actions}
       </div>
     </section>
   )

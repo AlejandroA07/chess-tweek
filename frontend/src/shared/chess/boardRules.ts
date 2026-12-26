@@ -103,6 +103,15 @@ export function createHistory(
   return history
 }
 
+/** The step's position as a FEN. The move counters are not tracked. */
+export function stepFen({ placement, side, castling, enPassant }: BoardStep) {
+  const rows = placement.map((rank) => rank
+    .map((piece) => piece === null ? '1' : piece.color === 'white' ? piece.kind.toUpperCase() : piece.kind)
+    .join('')
+    .replace(/1+/g, (empty) => String(empty.length)))
+  return `${rows.join('/')} ${side === 'white' ? 'w' : 'b'} ${castling || '-'} ${enPassant ?? '-'} 0 1`
+}
+
 export function squareVector(from: string, to: string) {
   return {
     file: FILES.indexOf(to[0]) - FILES.indexOf(from[0]),

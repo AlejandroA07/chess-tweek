@@ -91,3 +91,37 @@ test('a long file name does not widen a narrow page', async ({ page }) => {
   await expect(page.getByText(/^The text of long/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('moves on a position without a solution are free, and are checked when asked', async ({ page }) => {
+  await stubApi(page, 'disconnected')
+  await page.route('**/api/imports/7', (route) => route.fulfill({
+    json: {
+      id: 7, title: 'Mates', createdAt: '2026-12-26T10:00:00Z', games: [],
+      positions: [{ number: 1, fen: BACK_RANK, name: null, comment: null, solverMoves: 0, progress: null }],
+    },
+  }))
+  const asked: unknown[] = []
+  await page.route('**/api/study/playthrough/move', (route) => {
+    asked.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        move: { uci: 'd1d2', san: 'Rd2', fen: BACK_RANK }, reply: null, theory: false, lichessFailed: false,
+        judgement: {
+          playedBest: false, label: 'blunder', mateEvent: 'missed_mate', bestLine: [{ uci: 'd1d8', san: 'Rd8#', fen: BACK_RANK }],
+        },
+      },
+    })
+  })
+  await page.goto('/#/imported/7/positions/1')
+  await page.getByRole('button', { name: 'd1, white rook' }).click()
+  await page.getByRole('button', { name: /^d2, / }).click()
+  await expect(page.getByRole('button', { name: 'd2, white rook' })).toBeVisible()
+  expect(asked).toEqual([])
+  await page.getByRole('checkbox', { name: 'Check my moves' }).check()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Rd2' })).toHaveText('Rd2 Blunder. It missed a forced mate. Better: Rd8#')
+  await expect(page.getByTestId('best-move-arrow')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Reset position' }).click()
+  await expect(page.getByRole('button', { name: 'd1, white rook' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reset position' })).toBeFocused()
+  expect(asked).toHaveLength(1)
+})

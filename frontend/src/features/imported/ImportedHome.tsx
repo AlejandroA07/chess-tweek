@@ -122,7 +122,8 @@ function ImportForm({ onSessionFailure }: { onSessionFailure: SessionFailure }) 
           }} />
         <p id={`${textId}-help`} className={panelStyles.muted}>
           A PGN game becomes a game you can review. A PGN exercise, which starts from its own position, becomes a
-          puzzle with its moves as the solution. Each FEN, on a line of its own, becomes a position to look at.
+          puzzle with its moves as the solution. Each FEN, on a line of its own, becomes a position
+          to try moves on.
         </p>
         {error !== null && <p className={styles.error} role="alert">{error}</p>}
         {preview === null ? (

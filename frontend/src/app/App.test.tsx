@@ -1239,10 +1239,11 @@ describe('App', () => {
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
       'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
+      'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/play', '#/training/thinking/guided',
-      '#/training/openings-puzzles', '#/training/tactic-patterns',
+      '#/training/openings-puzzles', '#/training/tactic-patterns', '#/training/woodpecker',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
@@ -1300,6 +1301,8 @@ describe('App', () => {
     ['#/training/tactic-patterns', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight/1500-1700', 'Tactic patterns'],
+    ['#/training/woodpecker', 'Woodpecker'],
+    ['#/training/woodpecker/opening', 'Woodpecker'],
   ])('marks %s as %s in the Training sub-menu', (hash, section) => {
     window.location.hash = hash
     render(<App />)

@@ -1,6 +1,6 @@
 // A position without a solution: both sides' moves are free, and Stockfish says how good each one
 // was when the owner asks for it (docs/specs/imported-page.md, decision 5).
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { createHistory, stepFen, type BoardOrientation } from '../../shared/chess/boardRules'
@@ -103,6 +103,7 @@ const MATE = { none: '', missed_mate: ' It missed a forced mate.', allowed_mate:
 
 /** One move with what Stockfish says about it. A judged move is kept, so stepping through asks nothing again. */
 function CheckedMove({ fen, uci, onSessionFailure }: { fen: string; uci: string; onSessionFailure: SessionFailure }) {
+  const itemRef = useRef<HTMLLIElement>(null)
   const query = useQuery({
     queryKey: ['imports', 'check', fen, uci],
     // Outside theory, so Lichess is not asked. Nothing is stored.
@@ -111,18 +112,22 @@ function CheckedMove({ fen, uci, onSessionFailure }: { fen: string; uci: string;
   })
   const failure = useReadFailure(query, studyFailure, onSessionFailure, ignoreFailure)
   if (query.data === undefined) {
-    if (failure === null || query.isFetching) return <li>Checking…</li>
+    if (failure === null || query.isFetching) return <li ref={itemRef} tabIndex={-1}>Checking…</li>
     return (
-      <li>
+      <li ref={itemRef} tabIndex={-1}>
         {engineFailureText(failure)}{' '}
-        <button type="button" className={styles.secondary} onClick={() => void query.refetch()}>Try again</button>
+        <button type="button" className={styles.secondary} onClick={() => {
+          // The button goes while the move is checked again, so its line takes the focus.
+          itemRef.current?.focus()
+          void query.refetch()
+        }}>Try again</button>
       </li>
     )
   }
   const { move, judgement } = query.data
   const { label, mateEvent, playedBest, bestLine } = judgement
   return (
-    <li>
+    <li ref={itemRef} tabIndex={-1}>
       <strong>{move.san}</strong>{' '}
       <span className={feedbackStyles.label} data-label={label}>{playedBest ? 'Best move' : LABELS[label]}.</span>
       {!playedBest && <>{MATE[mateEvent]} Better: {bestLine[0].san}</>}

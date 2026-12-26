@@ -260,6 +260,7 @@ describe('the Imported page', () => {
     judge = () => judged('Rd8#', { playedBest: true })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Best move.')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveFocus()
   })
 
   it('reports a lost session while checking a move', async () => {

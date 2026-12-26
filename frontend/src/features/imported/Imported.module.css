@@ -256,6 +256,7 @@
 .page input:focus-visible,
 .page textarea:focus-visible,
 .page h2:focus-visible,
+.page li:focus-visible,
 .page [role='group']:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;

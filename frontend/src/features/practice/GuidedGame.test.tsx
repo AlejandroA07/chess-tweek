@@ -37,9 +37,16 @@ function play(from: string, piece: string, to: string) {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${to},`) }))
 }
 
-/** The board is ready once the rating range has loaded; the reply settings stay folded. */
+/** The board is ready once the rating range has loaded, which the settings box shows. */
 async function ready() {
-  await screen.findByText(/; Stockfish 1500 where none were played\.$/)
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+}
+
+/** Opens the box behind the settings button, where a game is saved or stopped. */
+async function openSettings() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
 }
 
 describe('GuidedGame', () => {
@@ -83,15 +90,14 @@ describe('GuidedGame', () => {
     expect(screen.queryByText('Your opponent', { selector: 'legend' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Black')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Start game/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'false')
-    // In Auto the settings and the Lichess list are folded until asked for (owner request, 2026-12-09).
-    expect(screen.getByText('Auto: the most played reply at 1400–1999; Stockfish 1500 where none were played.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Autoreplay' })).toBeChecked()
+    // The settings open from a button beside the board's own (owner request, 2026-12-27).
     expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
-    expect(screen.queryByText('Which reply')).not.toBeInTheDocument()
-    const settings = screen.getByRole('button', { name: 'Reply settings' })
+    const settings = screen.getByRole('button', { name: 'Settings' })
     expect(settings).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(settings)
     expect(settings).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('dialog', { name: 'Reply settings' })).toHaveFocus()
     expect(screen.getByLabelText('Rank')).toHaveValue('1')
     expect(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' })).toHaveValue('1500')
     const ratings = within(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' }))
@@ -101,14 +107,17 @@ describe('GuidedGame', () => {
     expect(ratings.slice(0, 2)).toEqual(['400 (estimated)', '450 (estimated)'])
     expect(ratings.slice(18, 20)).toEqual(['1300 (estimated)', '1350'])
     expect(ratings.slice(-2)).toEqual(['3150', 'Full strength'])
-    fireEvent.click(settings)
+    // Escape closes them and goes back to the button; a press elsewhere closes them too.
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
-    const list = screen.getByRole('button', { name: 'Most played moves' })
-    expect(list).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(list)
-    // Even when shown, the replies list waits for the opponent's turn: it would give the answer away.
-    expect(screen.getByText('The most played replies show on your opponent’s turn.')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(settings).toHaveFocus()
+    fireEvent.click(settings)
+    fireEvent.pointerDown(screen.getByLabelText('Rank'))
+    expect(screen.getByLabelText('Rank')).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
+    // What players chose in the position on the board is always listed.
+    expect(await screen.findByRole('table', { name: /^Most played in Lichess/ })).toBeInTheDocument()
     const recent = screen.getByRole('region', { name: 'Your last 10 analyzed games' })
     expect(within(recent).getAllByRole('listitem')).toHaveLength(2)
     expect(within(recent).getAllByText('White · 1 Dec 2026 · C50 · Italian Game · Blitz')).toHaveLength(2)
@@ -148,17 +157,13 @@ describe('GuidedGame', () => {
     // No coach card: no "Why?", threat, or training advice (owner request, 2026-12-09).
     expect(screen.queryByRole('region', { name: 'Coach' })).not.toBeInTheDocument()
     expect(screen.queryByText('Why?')).not.toBeInTheDocument()
-    // In Auto, no Lichess list is shown or read until asked for.
     expect(await screen.findByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(requests.filter((request) => request.startsWith('GET /api/explorer/lichess'))).toEqual([])
-    // On request: the list the reply came from, with the reply marked; the record says how it was chosen.
-    fireEvent.click(screen.getByRole('button', { name: 'Most played moves' }))
-    const replies = await screen.findByRole('table', { name: /Before your opponent’s 1… e5/ })
-    expect(within(replies).getAllByRole('row').map((row) => row.textContent)).toEqual([
+    // One step back, the list is the one the reply came from, with the reply marked.
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    await screen.findByText('played')
+    expect(within(screen.getByRole('table')).getAllByRole('row').map((row) => row.textContent)).toEqual([
       'RankMoveGamesShare', '1e5 played2,00063%', '2c590028%', '3e63009%',
     ])
-    expect(screen.getByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
     // Lichess is asked about the exact positions the server sent, castling rights included: a
     // position rebuilt without them is a different one to Lichess, with no games.
     const lookup = (fen: string) => `GET /api/explorer/lichess?${new URLSearchParams({ fen, speeds: 'rapid', ratings: '1400,1600,1800' })}`
@@ -175,7 +180,7 @@ describe('GuidedGame', () => {
     expect(requests).toContain(lookup(START))
   })
 
-  it('in Manual, the owner chooses the opponent’s reply from the Lichess list', async () => {
+  it('with autoreplay off, the owner chooses the opponent’s reply from the Lichess list', async () => {
     const requests = stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json(game({ opponent: { kind: 'common_replies', from: 1, to: 1 } }), 201)
       if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4())
@@ -186,15 +191,15 @@ describe('GuidedGame', () => {
     })
     renderGame()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Manual' }))
-    expect(screen.getByRole('button', { name: 'Manual' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Autoreplay' }))
+    expect(screen.getByRole('switch', { name: 'Autoreplay' })).not.toBeChecked()
     play('e2', 'white pawn', 'e4')
 
     // The opponent waits: the most played replies are listed to choose from.
-    const list = await screen.findByRole('table', { name: /Most played here/ })
+    await screen.findByRole('button', { name: 'Play e5' })
+    const list = screen.getByRole('table', { name: /^Most played in Lichess/ })
     expect(requests.some((request) => request.startsWith(`POST ${GAMES}/1/replies/1`))).toBe(false)
-    expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual(['Play e5', 'Play c5', 'Play e6'])
+    expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual(['e5', 'c5', 'e6'])
     fireEvent.click(within(list).getByRole('button', { name: 'Play c5' }))
     await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"move":"c7c5"}`))
   })
@@ -331,8 +336,8 @@ describe('GuidedGame', () => {
     })
     renderGame()
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Reply settings' }))
-    fireEvent.click(screen.getByLabelText('At random between'))
+    await openSettings()
+    fireEvent.click(screen.getByLabelText('Random'))
     expect(screen.getByLabelText('Rank')).toBeDisabled()
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '4' } })
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '3' } })
@@ -543,7 +548,7 @@ describe('GuidedGame', () => {
     await ready()
     play('e2', 'white pawn', 'e4')
     // Playing a move brings up no record and no warning about the game (owner request, 2026-12-27).
-    await screen.findByRole('button', { name: 'Save or stop this game' })
+    await screen.findByRole('button', { name: 'Show 1. e4' })
     expect(screen.queryByText(/discarded/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Title (optional)')).not.toBeInTheDocument()
     // Leaving with an unsaved, unfinished game asks for confirmation first, once the page is listening.
@@ -559,7 +564,8 @@ describe('GuidedGame', () => {
     const second = renderGame()
     await ready()
     play('e2', 'white pawn', 'e4')
-    fireEvent.click(await screen.findByRole('button', { name: 'Save or stop this game' }))
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    await openSettings()
     fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: ' Morning game ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)).toBeInTheDocument()
@@ -594,7 +600,8 @@ describe('GuidedGame', () => {
     const page = renderGame()
     await ready()
     play('e2', 'white pawn', 'e4')
-    fireEvent.click(await screen.findByRole('button', { name: 'Save or stop this game' }))
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    await openSettings()
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)
 
@@ -630,7 +637,8 @@ describe('GuidedGame', () => {
     await ready()
     expect(await screen.findByRole('link', { name: 'Saved games are kept in Games, under Practice Games' })).toBeInTheDocument()
     play('e2', 'white pawn', 'e4')
-    fireEvent.click(await screen.findByRole('button', { name: 'Save or stop this game' }))
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    await openSettings()
     fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByRole('link', { name: 'Open your saved games in Games, under Practice Games (1)' })).toBeInTheDocument()
@@ -644,7 +652,8 @@ describe('GuidedGame', () => {
     })
     renderGame(4)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }))
+    await openSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stop the game' }))
     expect(await screen.findByRole('heading', { name: 'Game over' })).toBeInTheDocument()
     expect(screen.getByText('You stopped the game.')).toBeInTheDocument()
@@ -661,6 +670,7 @@ describe('GuidedGame', () => {
     const first = renderGame(4)
     expect(await screen.findByRole('heading', { name: 'Game over: Italian try' })).toBeInTheDocument()
     expect(screen.getByText('Stockfish won by checkmate.')).toBeInTheDocument()
+    await openSettings()
     expect(screen.getByText(/This game is saved\./)).toBeInTheDocument()
     first.unmount()
 
@@ -734,10 +744,12 @@ describe('GuidedGame', () => {
         : method === 'POST' && url === `${GAMES}/1/moves/0` ? json(afterOwnerE4()) : undefined)
     renderWithRouter(<ThinkingPractice connectionState="connected" lichessMissing route={{ kind: 'game', gameId: null }} onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByText('Auto: Stockfish 1500 replies. The most played replies need Lichess.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Manual' }))
-    expect(screen.getByText('You play each reply on the board.')).toBeInTheDocument()
+    expect(await screen.findByText(/^Needs Lichess\. Connect it in/)).toBeInTheDocument()
+    await openSettings()
+    expect(screen.getByText('Stockfish plays every reply until Lichess is connected.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Autoreplay' }))
     play('e2', 'white pawn', 'e4')
+    expect(await screen.findByRole('button', { name: 'Show 1. e4' })).toBeInTheDocument()
     expect(await screen.findByText(/^Needs Lichess\. Connect it in/)).toBeInTheDocument()
     expect(screen.queryByText(/could not be loaded from Lichess/)).not.toBeInTheDocument()
   })

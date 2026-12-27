@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { useQuery } from '@tanstack/react-query'
@@ -17,6 +17,7 @@ import { SaveGame } from './GuidedGameSave'
 import { plyNumber, replyNote } from './guidedGameText'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
+import { ReplySettingsBox } from './GuidedGameSettings'
 import { StartGameGrid, useStartGames } from './GuidedGameStart'
 import { GameStatus } from './GuidedGameStatus'
 import { useGuidedPlay } from './useGuidedPlay'
@@ -124,14 +125,15 @@ function GuidedBoard({
     play, playFrom, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
   } = useGuidedPlay({ initialGame, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
-  // Hidden until asked for (owner request, 2026-12-09): the reply settings, the Lichess list in
-  // Auto, and the most played moves beside Stockfish's two best before the owner's last move. Each
+  // Hidden until asked for (owner request, 2026-12-09): the reply settings, and the most played moves beside Stockfish's two best before the owner's last move. Each
   // stays as the owner left it for the rest of the visit.
   const [showSettings, setShowSettings] = useState(false)
-  const [showReplyList, setShowReplyList] = useState(false)
   const [showMoveChoices, setShowMoveChoices] = useState(false)
   // The place at the bottom right of the board that holds the board's buttons.
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
+  const settingsId = useId()
+  // A setting that needs fixing is never hidden.
+  const settingsOpen = showSettings || rangeError !== null
 
   // An earlier position of the game, looked at with the arrows; any change of the game returns to
   // its last position.
@@ -172,37 +174,22 @@ function GuidedBoard({
   const lastShown = game === null || shown === 0 ? undefined : game.moves[shown - 1]
   const replyText = game === null || lastShown === undefined ? '' : replyNote(lastShown, game)
   const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
-  const replies = (
-    <RepliesPanel
-      game={game}
-      fen={fen}
-      turn={turn}
-      manual={manual}
-      lichessMissing={lichessMissing}
-      reply={reply}
-      rating={rating}
-      rangeError={rangeError}
-      limits={limits}
-      showSettings={showSettings}
-      showList={showReplyList}
-      onShowSettings={setShowSettings}
-      onShowList={setShowReplyList}
-      asking={busy === 'reply' && !manual}
-      error={replyError}
-      canChoose={busy === null && (game !== null || canStart)}
-      onManual={setManual}
-      onReply={setReply}
-      onRating={setRating}
-      onChoose={(move) => void play(move)}
-      onAskAgain={() => {
-        if (game !== null) void askReply(game)
-      }}
-    />
-  )
+  const shownFen = game === null || !earlier ? fen : positionBefore(game, shown)
+  /** Plays a move at the position on the board, from the board or from the list. */
+  const playShown = (move: string) => {
+    if (game !== null && earlier && canPlayFrom(game, shown)) {
+      // The move already played here steps on to it, and to the reply that followed.
+      const next = game.moves[shown]
+      if (move !== next.move) void playFrom(shown, move)
+      else show(next.byOwner && !manual && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
+    } else if (turn !== 'over') void play(move)
+  }
 
   return (
     <div className={styles.page} data-dark-page>
-      <Link className={`${styles.backLink} ${styles.cornerLink}`} to="/training/thinking">Back to Training dashboard</Link>
+      <Link className={styles.cornerLink} to="/training/thinking" title="Back to Training dashboard" aria-label="Back to Training dashboard">
+        <BoardIcon name="back" />
+      </Link>
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
       <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea} data-title-beside>
@@ -221,7 +208,7 @@ function GuidedBoard({
             >
               <InteractiveChessBoard
                 key={boardKey}
-                fen={game === null || !earlier ? fen : positionBefore(game, shown)}
+                fen={shownFen}
                 orientation={orientation}
                 label={`Practice positions: you play ${orientation}. ${hint}`}
                 disabled={!boardPlayable}
@@ -237,18 +224,22 @@ function GuidedBoard({
                     <button className={styles.iconButton} type="button" title="Flip board" aria-label="Flip board" disabled={busy !== null} onClick={() => void flip()}>
                       <BoardIcon name="flip" />
                     </button>
+                    <button
+                      className={styles.iconButton}
+                      type="button"
+                      title="Settings"
+                      aria-label="Settings"
+                      aria-haspopup="dialog"
+                      aria-expanded={settingsOpen}
+                      aria-controls={settingsOpen ? settingsId : undefined}
+                      onClick={() => setShowSettings(!showSettings)}
+                    >
+                      <BoardIcon name="settings" />
+                    </button>
                   </>
                 )}
                 onMove={(move) => {
-                  if (game !== null && earlier && canPlayFrom(game, shown)) {
-                    // The move already played here steps on to it, and to the reply that followed.
-                    const next = game.moves[shown]
-                    if (move !== next.move) void playFrom(shown, move)
-                    else show(next.byOwner && !manual && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
-                    return true
-                  }
-                  if (turn === 'over') return true
-                  void play(move)
+                  playShown(move)
                   return true
                 }}
               />
@@ -299,25 +290,53 @@ function GuidedBoard({
                 </p>
               )}
             </GuidedGameMoves>
-            <div className={styles.boardControls} ref={setControlsHost} />
+            <div className={styles.boardControls}>
+              {settingsOpen && (
+                <ReplySettingsBox
+                  id={settingsId}
+                  reply={reply}
+                  rating={rating}
+                  rangeError={rangeError}
+                  limits={limits}
+                  lichessMissing={lichessMissing}
+                  within={controlsHost?.parentElement ?? null}
+                  onReply={setReply}
+                  onRating={setRating}
+                  onClose={() => setShowSettings(false)}
+                >
+                  {game !== null && (
+                    <SaveGame
+                      key={game.id}
+                      game={game}
+                      // Saving or stopping a saved game changes the Saved games list below.
+                      onGame={(next) => {
+                        update(next)
+                        if (next.saved) void loadSaved()
+                      }}
+                      onSessionFailure={onSessionFailure}
+                    />
+                  )}
+                </ReplySettingsBox>
+              )}
+              <div ref={setControlsHost} />
+            </div>
           </div>
         </div>
-        {/* Left of the board: the opponent's replies, then saving the game. */}
+        {/* Left of the board: the autoreplay switch, then the most played moves. */}
         <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
-            {replies}
-            {game !== null && (
-              <SaveGame
-                key={game.id}
-                game={game}
-                // Saving or stopping a saved game changes the Saved games list below.
-                onGame={(next) => {
-                  update(next)
-                  if (next.saved) void loadSaved()
-                }}
-                onSessionFailure={onSessionFailure}
-              />
-            )}
+            <RepliesPanel
+              fen={shownFen}
+              played={game?.moves[shown]?.move ?? null}
+              manual={manual}
+              asking={busy === 'reply' && !manual}
+              error={replyError}
+              onManual={setManual}
+              onChoose={boardPlayable && !(turn === 'over' && !(game !== null && canPlayFrom(game, shown))) ? playShown : null}
+              onAskAgain={() => {
+                if (game !== null) void askReply(game)
+              }}
+            />
           </div>
         </div>
       </div>
@@ -368,14 +387,19 @@ function GuidedBoard({
   )
 }
 
-/** The pictures on the board's two buttons, which name themselves: back to the start, and turn round. */
-function BoardIcon({ name }: { name: 'restart' | 'flip' }) {
+const ICONS = {
+  back: 'M19 12H5M12 5l-7 7 7 7',
+  restart: 'M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5',
+  flip: 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
+  settings: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
+}
+
+/** The pictures on the way back and the board's buttons, which name themselves. */
+function BoardIcon({ name }: { name: keyof typeof ICONS }) {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      {name === 'restart'
-        ? <path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5" />
-        : <path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />}
+      <path d={ICONS[name]} />
     </svg>
   )
 }

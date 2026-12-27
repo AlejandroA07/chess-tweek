@@ -100,8 +100,15 @@ async function openSavedGame(page: Page, count: number) {
       ] }
       : { ...played, byOwner: false, manual: false, reply: { rank: 1, listed: 3, games: 2000 }, attempts: [] }),
   } }))
+  const played = [['e2e4', 'e4', 90_000_000], ['d2d4', 'd4', 41_000_000], ['g1f3', 'Nf3', 6_000_000], ['c2c4', 'c4', 5_000_000],
+    ['e2e3', 'e3', 4_000_000], ['b2b3', 'b3', 2_000_000], ['g2g3', 'g3', 1_500_000], ['f2f4', 'f4', 1_200_000],
+    ['b1c3', 'Nc3', 900_000], ['d2d3', 'd3', 800_000], ['c2c3', 'c3', 500_000], ['b2b4', 'b4', 400_000]] as const
+  await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
+    opening: null, results: { white: 80_000_000, draws: 3_300_000, black: 70_000_000 }, topGames: [], fetchedAt: '2026-12-27T10:00:00Z', stale: false,
+    moves: played.map(([uci, san, white]) => ({ uci, san, averageRating: 1700, results: { white, draws: 0, black: 0 } })),
+  } }))
   await page.goto('/#/training/thinking/game/4')
-  await expect(page.getByRole('heading', { name: 'Saved game', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('button', { name: 'Show 1. e4' })).toBeAttached()
 }
 
 async function boxOf(locator: Locator) {
@@ -125,25 +132,30 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     const verdict = await boxOf(page.getByRole('heading', { name: /^1\. e4 is/ }))
     const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
     const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
+    await expect(page.getByRole('button', { name: 'Play e4' })).toBeVisible()
     const replies = await boxOf(page.getByRole('region', { name: 'Your opponent’s replies' }))
-    const record = await boxOf(page.getByRole('region', { name: 'Saved game', exact: true }))
 
     // One top line, close under the header: the title, the board, the way back.
     expect(title.y - header.bottom).toBeLessThan(12)
     expect(Math.abs(board.y - title.y)).toBeLessThan(2)
-    expect(Math.abs(back.y - title.y)).toBeLessThan(2)
+    expect(Math.abs(back.y - board.y)).toBeLessThan(2)
+    expect(back.right).toBeLessThanOrEqual(width)
     // The board is square and reaches the bottom of the window without a scroll.
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
     expect(board.bottom).toBeLessThanOrEqual(height)
     expect(height - board.bottom).toBeLessThan(12)
-    // Left: the replies, then the record, under the title.
+    // Left: the switch and the most played moves, from the title down to the board's bottom edge.
     expect(replies.y).toBeGreaterThan(title.bottom)
     expect(replies.right).toBeLessThan(board.x)
-    expect(record.y).toBeGreaterThanOrEqual(replies.bottom)
+    expect(Math.abs(replies.bottom - board.bottom)).toBeLessThan(2)
+    // Every move Lichess lists shows without a scroll.
+    await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
+    expect((await boxOf(page.getByRole('table', { name: /^Most played in Lichess/ }))).right).toBeLessThanOrEqual(replies.right + 1)
     // Right: the bar, then the moves in two columns with the comment under them.
     expect(bar.x).toBeGreaterThan(board.right)
     expect(moves.x).toBeGreaterThan(bar.right)
-    expect(moves.y).toBeGreaterThan(back.bottom)
+    expect(Math.abs(moves.y - board.y)).toBeLessThan(2)
+    expect(back.x).toBeGreaterThanOrEqual(moves.right)
     expect(Math.abs(black.y - white.y)).toBeLessThan(1)
     expect(black.x).toBeGreaterThanOrEqual(white.right)
     expect(verdict.y).toBeGreaterThan(white.bottom)
@@ -152,6 +164,14 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(Math.abs(flip.y - steps.y)).toBeLessThan(2)
     expect(Math.abs(flip.bottom - board.bottom)).toBeLessThan(2)
     expect(flip.right).toBeLessThanOrEqual(width)
+    // The settings open upwards from their button and fit in the window without a scroll.
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Reply settings' })
+    const settings = await boxOf(dialog)
+    expect(settings.y).toBeGreaterThan(header.bottom)
+    expect(settings.bottom).toBeLessThanOrEqual(flip.y + 1)
+    expect(settings.right).toBeLessThanOrEqual(width)
+    expect(await dialog.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([0, 0])
   })
 }
 

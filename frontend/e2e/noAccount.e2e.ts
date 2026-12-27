@@ -103,7 +103,9 @@ test('a repertoire opens, and only its coverage and Lichess games need Lichess',
 
 test('Practice positions says that Stockfish replies without Lichess', async ({ page }) => {
   await openWithoutAccounts(page, 'training/thinking/game')
-  await expect(page.getByText('Auto: Stockfish 1500 replies. The most played replies need Lichess.')).toBeVisible()
+  await expect(page.getByText('Needs Lichess. Connect it in Settings.')).toBeVisible()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(page.getByText('Stockfish plays every reply until Lichess is connected.')).toBeVisible()
   await expect(page.getByText('Play your first move on the board to start.')).toBeVisible()
 })
 

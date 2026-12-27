@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import type { GuidedGame as Game, Opponent, SavedGames } from './guidedGameApi'
 import { nearestRating } from './botRatings'
-import type { ReplySettings } from './GuidedGameReplies'
+import type { ReplySettings } from './GuidedGameSettings'
 
 /**
  * How the opponent replies: Auto by rank or range, or Manual; and Stockfish's rating where no

@@ -6,6 +6,8 @@ import { normalCastling } from './guidedGamePosition'
 import { COMMON_REPLY_RANGE } from './guidedGameText'
 import styles from './ThinkingPractice.module.css'
 
+const LOOKUP_WAIT_MS = 200
+
 /**
  * What Lichess Rapid players rated 1400–1999 played in a position, the most played first, with the
  * move played in the game marked. With {@code onChoose}, each move is a button that plays it.
@@ -28,15 +30,19 @@ export function CommonMoves({
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchLichess(fen, ['rapid'], [1400, 1600, 1800], controller.signal)
+    // A moment's wait, so stepping quickly through a game asks only for the position it stops at.
+    const wait = window.setTimeout(() => void fetchLichess(fen, ['rapid'], [1400, 1600, 1800], controller.signal)
       .then((statistics) => setState(statistics.moves
         .filter((move) => gameCount(move.results) > 0)
         .sort((first, second) => gameCount(second.results) - gameCount(first.results))))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
         setState(error instanceof ExplorerRequestError && error.failure.kind === 'not_connected' ? 'needs-lichess' : 'failed')
-      })
-    return () => controller.abort()
+      }), LOOKUP_WAIT_MS)
+    return () => {
+      window.clearTimeout(wait)
+      controller.abort()
+    }
   }, [fen, attempt])
 
   const total = typeof state === 'object' ? state.reduce((sum, move) => sum + gameCount(move.results), 0) : 0
@@ -77,8 +83,8 @@ export function CommonMoves({
                   <td className={styles.move}>{index + 1}</td>
                   <th scope="row" className={styles.move}>
                     {onChoose === null ? move.san : (
-                      <button className={styles.textButton} type="button" onClick={() => onChoose(normalCastling(move.uci))}>
-                        Play {move.san}
+                      <button className={styles.playMove} type="button" aria-label={`Play ${move.san}`} onClick={() => onChoose(normalCastling(move.uci))}>
+                        {move.san}
                       </button>
                     )}
                     {isPlayed && <span className={styles.playedMark}> played</span>}

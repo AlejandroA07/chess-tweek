@@ -6,8 +6,8 @@ import { reportSessionFailure, type SessionFailure } from './thinkingPracticePar
 import styles from './ThinkingPractice.module.css'
 
 /**
- * Saving a game with a title, and stopping it, folded away until asked for: playing a move records
- * nothing the owner has to deal with (owner request, 2026-12-27). A saved game says that it is kept.
+ * Saving a game with a title, and stopping it, in the box behind the settings button: playing a
+ * move records nothing the owner has to deal with (owner request, 2026-12-27).
  */
 export function SaveGame({
   game,
@@ -18,7 +18,6 @@ export function SaveGame({
   onGame: (game: Game) => void
   onSessionFailure: SessionFailure
 }) {
-  const [open, setOpen] = useState(false)
   const [title, setTitle] = useState(game.title ?? '')
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -50,16 +49,9 @@ export function SaveGame({
     }
   }
 
-  if (!game.saved && !open) {
-    return (
-      <div className={styles.compact}>
-        <button className={styles.textButton} type="button" onClick={() => setOpen(true)}>Save or stop this game</button>
-      </div>
-    )
-  }
   return (
-    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="save-game-title">
-      <h3 id="save-game-title">{game.saved ? 'Saved game' : 'Save or stop this game'}</h3>
+    <section className={styles.saveGame} aria-labelledby="save-game-title">
+      <h3 id="save-game-title">{game.saved ? 'Saved game' : 'This game'}</h3>
       {/* Saving and stopping on one row (owner request, 2026-12-10). */}
       <div className={styles.recordFooter}>
         {game.saved ? (

@@ -69,7 +69,9 @@ export function WoodpeckerHome({ onSessionFailure }: { onSessionFailure: (failur
     } catch (requestError) {
       reportSessionFailure(requestError, onSessionFailure)
       setError(requestError instanceof PuzzleRequestError && requestError.code === 'no_puzzle_available'
-        ? 'The library has no puzzles for this set.'
+        ? kind === 'opening'
+          ? 'The library has no puzzles for this set. It uses the openings on My Openings.'
+          : 'The library has no puzzles for this set.'
         : 'That could not be started. Nothing has changed; try again.')
       reload()
     } finally {

@@ -9,7 +9,7 @@ import type { OpeningCard } from './savedOpenings'
 const SANS: Record<string, string> = { d2d4: 'd4', e2e4: 'e4', c7c6: 'c6' }
 type Saved = { id: number; name: string; subname: string; note: string; color: string }
 
-const LONDON: OpeningCard = { key: 'London_System', name: 'London System', line: [], variations: [], studies: [], repertoires: [] }
+const LONDON: OpeningCard = { key: 'London_System', name: 'London System', side: 'white', line: [], variations: [], studies: [], repertoires: [] }
 const CARO: OpeningCard = { ...LONDON, key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense' }
 const rep = (id: number, name: string, subname = ''): Saved => ({ id, name, subname, note: '', color: 'white' })
 const summary = (saved: Saved) => ({ ...saved, startMoves: [], moveCount: 1, coverageTarget: 1000, updatedAt: '2026-12-27T10:00:00Z' })

@@ -41,6 +41,7 @@ export function OpeningView({ openingKey, onSessionFailure }: { openingKey: stri
     {back}
     <h2 className={styles.title}>{card.name}</h2>
     {saved.error !== null && <p role="alert">{saved.error}</p>}
+    <Side card={card} onChoose={(side) => change((entry) => ({ ...entry, side }))} />
     <Puzzles card={card} onSessionFailure={onSessionFailure} change={change}
       onAdd={(variation) => saved.change((cards) => withVariation(cards, card, variation))} />
     <Studies card={card} change={change} onSessionFailure={onSessionFailure} />
@@ -59,6 +60,17 @@ export function OpeningView({ openingKey, onSessionFailure }: { openingKey: stri
       </div>
       : <button type="button" className={styles.start} onClick={() => setConfirming(true)}>Remove this opening</button>}
   </div>
+}
+
+/** The side the owner plays, whose puzzles Training uses for this opening. */
+function Side({ card, onChoose }: { card: OpeningCard; onChoose: (side: 'white' | 'black') => void }) {
+  return <fieldset className={styles.side}>
+    <legend>You play</legend>
+    {(['white', 'black'] as const).map((side) => <label key={side}>
+      <input type="radio" name="opening-side" checked={card.side === side} onChange={() => onChoose(side)} />
+      {side === 'white' ? 'White' : 'Black'}
+    </label>)}
+  </fieldset>
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

@@ -11,11 +11,11 @@ const CATEGORIES = [
 ]
 
 test('My Openings starts empty, keeps what the owner adds, and opens its puzzles', async ({ page }) => {
-  type Card = { key: string; variations: { key: string }[] }
+  type Card = { key: string; side: string | null; variations: { key: string }[] }
   let cards: Card[] = []
   const answer = () => ({
     cards: cards.map((card) => ({
-      ...card, line: ['d2d4', 'd7d5', 'c1f4'],
+      ...card, side: card.side ?? 'white', line: ['d2d4', 'd7d5', 'c1f4'],
       variations: card.variations.map((entry) => ({ ...entry, line: ['d2d4', 'd7d5', 'c1f4'] })),
     })),
   })
@@ -55,6 +55,8 @@ test('My Openings starts empty, keeps what the owner adds, and opens its puzzles
   await page.getByRole('link', { name: 'London System' }).click()
   await expect(page).toHaveURL(/#\/openings\/mine\/London_System$/)
   await expect(page.getByRole('heading', { level: 2, name: 'London System' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'White' })).toBeChecked()
+  await page.getByRole('radio', { name: 'Black' }).check()
   await page.getByRole('button', { name: 'Add a variation' }).click()
   await page.getByRole('searchbox', { name: 'Find a variation' }).fill('london')
   await page.getByRole('button', { name: "Add Queen's Pawn Game London System" }).click()
@@ -65,6 +67,7 @@ test('My Openings starts empty, keeps what the owner adds, and opens its puzzles
   await page.getByRole('button', { name: 'Connect London System (for blitz) to London System' }).click()
 
   await page.reload()
+  await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
   await expect(page.getByRole('link', { name: "Queen's Pawn Game London System" })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Connected studies' }).getByRole('link', { name: 'London basics' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Connected repertoires' }).getByRole('link', { name: 'London System (for blitz)' })).toBeVisible()

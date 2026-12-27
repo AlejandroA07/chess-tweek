@@ -47,7 +47,7 @@ public interface Woodpecker {
     enum Kind {
         MIXED("mixed"),
         MIDDLEGAME("middlegame"),
-        /** The owner's openings only, unbalanced. */
+        /** The openings on the owner's cards only, unbalanced. */
         OPENING("opening");
 
         private final String key;

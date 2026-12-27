@@ -16,7 +16,7 @@ Owner decisions of 2026-12-27, for issue #233.
 
 The list of positions with notes that this page showed before is gone. Notes are still written and read in the Explorer. The earlier list in Puzzles (`#/puzzles/openings/mine`) leads here; what the browser had saved for it is not taken over, because it could not be told apart from the openings that list came with.
 
-## Not decided yet
+## Training with the cards
 
-- Training → Openings Puzzles stays as it is for now. It may be removed or reworked.
-- Woodpecker's Opening set still uses the London System and Caro-Kann catalogue of Openings Puzzles.
+10. **The side:** each card has the side the owner plays. Until the owner chooses, it is the side that makes the opening's last move: White in the London System, Black in the Caro-Kann Defense (migration V69).
+11. **Openings Puzzles** (`openings-puzzles.md`) and **Woodpecker's Opening set** (`woodpecker-method.md`) use the openings and variations on the cards, with the owner's side to move. A new account has none there until it adds an opening.

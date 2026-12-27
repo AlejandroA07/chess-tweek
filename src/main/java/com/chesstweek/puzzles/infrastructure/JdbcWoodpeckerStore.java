@@ -3,17 +3,21 @@ package com.chesstweek.puzzles.infrastructure;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import com.chesstweek.puzzles.api.OpeningsPuzzles;
+import com.chesstweek.openings.api.OpeningCards;
+import com.chesstweek.openings.api.Repertoires.Color;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.Woodpecker.Kind;
 import com.chesstweek.puzzles.api.Woodpecker.ThemeResult;
+import com.chesstweek.puzzles.application.OpeningsPuzzleStore.Line;
 import com.chesstweek.puzzles.application.WoodpeckerPicker.Candidate;
 import com.chesstweek.puzzles.application.WoodpeckerPicker.Picked;
 import com.chesstweek.puzzles.application.WoodpeckerStore;
@@ -26,6 +30,7 @@ public class JdbcWoodpeckerStore implements WoodpeckerStore {
     private static final String IN_RANGE = """
             c.rating >= ? AND c.rating < ? AND c.rating_deviation <= ? AND c.popularity >= ? AND c.play_count >= ?
             """;
+    private static final int MAX_PICKED_FOR = 40;
     private static final String WITH_THEME = " AND ' ' || c.source_themes || ' ' LIKE ?";
     private static final String SET = """
             SELECT id, kind, low_rating, high_rating, own_rating, size, created_at_ms, finished_at_ms, closed_at_ms
@@ -57,7 +62,16 @@ public class JdbcWoodpeckerStore implements WoodpeckerStore {
     }
 
     @Override
-    public List<Picked> openings(PuzzleLibraryFilter.Range ratings) {
+    public List<Picked> openings(PuzzleLibraryFilter.Range ratings, List<OpeningCards.Card> cards) {
+        // An opening or variation on several cards counts for the first of them.
+        Map<Line, String> names = new HashMap<>();
+        for (OpeningCards.Card card : cards) {
+            String name = pickedFor(card.name());
+            names.putIfAbsent(new Line(card.key(), card.playedSide()), name);
+            for (OpeningCards.Variation variation : card.variations()) {
+                names.putIfAbsent(new Line(variation.key(), card.playedSide()), name);
+            }
+        }
         List<Object> arguments = inRange(ratings);
         arguments.add("% opening %");
         List<Picked> picked = new ArrayList<>();
@@ -67,18 +81,22 @@ public class JdbcWoodpeckerStore implements WoodpeckerStore {
                        substr(p.position_fen, instr(p.position_fen, ' ') + 1, 1) = 'w'
                 FROM training_puzzle_current c JOIN training_puzzle p ON p.id = c.puzzle_id
                 WHERE c.source_opening_tags <> '' AND\s""" + IN_RANGE + WITH_THEME, row -> {
-                    OpeningsPuzzles.Side side = row.getBoolean(3)
-                            ? OpeningsPuzzles.Side.WHITE : OpeningsPuzzles.Side.BLACK;
+                    Color side = row.getBoolean(3) ? Color.WHITE : Color.BLACK;
                     for (String tag : row.getString(2).split(" ")) {
-                        Optional<OpeningsPuzzles.Opening> opening = OpeningsPuzzles.openingOf(tag)
-                                .filter(found -> found.side() == side);
-                        if (opening.isPresent()) {
-                            picked.add(new Picked(row.getLong(1), opening.get().key()));
+                        String name = names.get(new Line(tag, side));
+                        if (name != null) {
+                            picked.add(new Picked(row.getLong(1), name));
                             break;
                         }
                     }
                 }, arguments.toArray());
         return picked;
+    }
+
+    /** A name as the picked_for column can hold it. */
+    private static String pickedFor(String name) {
+        return name.codePointCount(0, name.length()) <= MAX_PICKED_FOR ? name
+                : name.substring(0, name.offsetByCodePoints(0, MAX_PICKED_FOR));
     }
 
     private List<Object> inRange(PuzzleLibraryFilter.Range ratings) {

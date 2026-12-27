@@ -2,9 +2,13 @@ import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThinkingPractice, type ThinkingRoute } from '../practice/ThinkingPractice'
 import { requestUrl, settle } from '../../test/fetchStub'
+import { openingsText } from './dashboardText'
+import type { OpeningsPuzzleOverview } from './openingsPuzzlesApi'
 
 const BASE = '/api/training/openings-puzzles'
+const CARO_KANN = 'Caro-Kann_Defense'
 const ADVANCE = 'Caro-Kann_Defense_Advance_Variation'
+const LINE = { opening: CARO_KANN, variation: ADVANCE }
 const ADVANCE_FEN = 'rnbqkbnr/pp2pppp/2p5/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3'
 const PUZZLE_FEN = '5rk1/5pb1/B1p4p/2p5/8/5q1P/PQ4P1/R5K1 b - - 0 27'
 
@@ -48,12 +52,13 @@ const OVERVIEW = {
   preparing: false,
   low: 1600, high: 2000, openings: [
     {
-      key: 'london', name: 'London System', side: 'white', percentDone: 10, variations: [
+      key: 'London_System', name: 'London System', side: 'white', percentDone: 10, variations: [
+        variation('London_System', 'London System', [0, 0, 0], [0, 0, 0]),
         variation('Queens_Pawn_Game_London_System', "Queen's Pawn Game: London System", [75, 15, 9], [445, 37, 20]),
       ],
     },
     {
-      key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black', percentDone: 2, variations: [
+      key: CARO_KANN, name: 'Caro-Kann Defense', side: 'black', percentDone: 2, variations: [
         variation(ADVANCE, 'Caro-Kann Defense: Advance Variation', [125, 0, 0], [524, 13, 4]),
         variation('Caro-Kann_Defense_Other_variations', 'Other Caro-Kann lines', [255, 0, 0], [704, 0, 0]),
       ],
@@ -64,7 +69,7 @@ const OVERVIEW = {
 function detail(opening: [number, number, number], middlegame: [number, number, number]) {
   return {
     preparing: false,
-    opening: { key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black' },
+    opening: { key: CARO_KANN, name: 'Caro-Kann Defense', side: 'black' },
     low: 1600,
     high: 2000,
     variation: variation(ADVANCE, 'Caro-Kann Defense: Advance Variation', opening, middlegame),
@@ -84,20 +89,21 @@ function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState:
 describe('Openings Puzzles', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists both openings with a card per variation and its percentage done', async () => {
+  it('lists the openings with a card for the whole opening and per variation and its percentage done', async () => {
     const requests = stub((url) => url === BASE ? response(OVERVIEW) : undefined)
-    show({ kind: 'openings', variation: null, phase: null })
+    show({ kind: 'openings', line: null, phase: null })
 
     const london = await screen.findByRole('region', { name: 'London System (White)' })
     expect(within(london).getByText('10% done')).toBeInTheDocument()
     const londonCards = within(within(london).getByRole('list', { name: 'London System variations' })).getAllByRole('listitem')
-    expect(londonCards).toHaveLength(1)
-    expect(within(londonCards[0]).getByRole('heading', { name: "Queen's Pawn Game: London System" })).toBeInTheDocument()
-    expect(within(londonCards[0]).getByText('Opening 75 · Middlegame 445')).toBeInTheDocument()
+    expect(londonCards).toHaveLength(2)
+    expect(within(londonCards[0]).getByRole('heading', { name: 'Whole opening' })).toBeInTheDocument()
+    expect(within(londonCards[1]).getByRole('heading', { name: "Queen's Pawn Game: London System" })).toBeInTheDocument()
+    expect(within(londonCards[1]).getByText('Opening 75 · Middlegame 445')).toBeInTheDocument()
     // (20% + 8%) / 2: the average of the two packages.
-    expect(within(londonCards[0]).getByText('14% done')).toBeInTheDocument()
-    expect(within(londonCards[0]).getByRole('link', { name: "Open Queen's Pawn Game: London System" }))
-      .toHaveAttribute('href', '#/training/openings-puzzles/Queens_Pawn_Game_London_System')
+    expect(within(londonCards[1]).getByText('14% done')).toBeInTheDocument()
+    expect(within(londonCards[1]).getByRole('link', { name: "Open Queen's Pawn Game: London System" }))
+      .toHaveAttribute('href', '#/training/openings-puzzles/London_System/Queens_Pawn_Game_London_System')
 
     const caroKann = screen.getByRole('region', { name: 'Caro-Kann Defense (Black)' })
     expect(within(caroKann).getAllByRole('listitem').map((card) => within(card).getByRole('heading').textContent))
@@ -114,7 +120,7 @@ describe('Openings Puzzles', () => {
       calls++
       return response(calls === 1 ? { ...OVERVIEW, preparing: true } : OVERVIEW)
     })
-    show({ kind: 'openings', variation: null, phase: null })
+    show({ kind: 'openings', line: null, phase: null })
 
     expect(await screen.findByText('Preparing Openings Puzzles from your Puzzle Library. This takes a few seconds.'))
       .toHaveAttribute('role', 'status')
@@ -125,10 +131,10 @@ describe('Openings Puzzles', () => {
   })
 
   it('offers no package to start while the variation is being prepared', async () => {
-    stub((url) => url === `${BASE}/variations/${ADVANCE}`
+    stub((url) => url === `${BASE}/${CARO_KANN}/${ADVANCE}`
       ? response({ ...detail([125, 0, 0], [524, 13, 4]), preparing: true })
       : undefined)
-    show({ kind: 'openings', variation: ADVANCE, phase: null })
+    show({ kind: 'openings', line: LINE, phase: null })
 
     expect(await screen.findByRole('heading', { name: 'Caro-Kann Defense: Advance Variation' })).toBeInTheDocument()
     expect(screen.getByText(/Preparing Openings Puzzles/)).toHaveAttribute('role', 'status')
@@ -144,24 +150,39 @@ describe('Openings Puzzles', () => {
       calls++
       return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(OVERVIEW)
     })
-    show({ kind: 'openings', variation: null, phase: null })
+    show({ kind: 'openings', line: null, phase: null })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Openings Puzzles could not be loaded.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('region', { name: 'London System (White)' })).toBeInTheDocument()
   })
 
+  it('leads to My Openings while there are no openings', async () => {
+    stub((url) => url === BASE ? response({ ...OVERVIEW, openings: [] }) : undefined)
+    show({ kind: 'openings', line: null, phase: null })
+    expect(await screen.findByRole('link', { name: 'Add one on My Openings' })).toHaveAttribute('href', '#/openings/mine')
+    expect(screen.queryByRole('region', { name: /White|Black/ })).not.toBeInTheDocument()
+  })
+
+  it('says on the dashboards how far the openings are, naming three', () => {
+    const { openings } = OVERVIEW
+    const overview = (list: typeof openings) => ({ ...OVERVIEW, openings: list }) as OpeningsPuzzleOverview
+    expect(openingsText(overview([]))).toBe('No openings added yet')
+    expect(openingsText(overview(openings))).toBe('London System 10% · Caro-Kann Defense 2% done')
+    expect(openingsText(overview([...openings, ...openings]))).toBe('London System 10% · Caro-Kann Defense 2% · London System 10% done · 1 more')
+  })
+
   it('shows a variation with its starting position and both packages, and restarts one after confirming', async () => {
     let middlegame: [number, number, number] = [524, 13, 4]
     const requests = stub((url) => {
-      if (url === `${BASE}/variations/${ADVANCE}`) return response(detail([125, 0, 0], middlegame))
-      if (url === `${BASE}/variations/${ADVANCE}/middlegame/restart`) {
+      if (url === `${BASE}/${CARO_KANN}/${ADVANCE}`) return response(detail([125, 0, 0], middlegame))
+      if (url === `${BASE}/${CARO_KANN}/${ADVANCE}/middlegame/restart`) {
         middlegame = [524, 0, 0]
         return response(null, 204)
       }
       return undefined
     })
-    show({ kind: 'openings', variation: ADVANCE, phase: null })
+    show({ kind: 'openings', line: LINE, phase: null })
 
     expect(await screen.findByRole('heading', { name: 'Caro-Kann Defense: Advance Variation' })).toBeInTheDocument()
     expect(screen.getByText('1. e4 c6 2. d4 d5 3. e5')).toBeInTheDocument()
@@ -175,7 +196,7 @@ describe('Openings Puzzles', () => {
     expect(within(opening).getByText('Rated 1600–1999 · easiest first')).toBeInTheDocument()
     expect(within(opening).getByText('0% (0 of 125)')).toBeInTheDocument()
     expect(within(opening).getByRole('link', { name: 'Start the Opening puzzles' }))
-      .toHaveAttribute('href', `#/training/openings-puzzles/${ADVANCE}/opening`)
+      .toHaveAttribute('href', `#/training/openings-puzzles/${CARO_KANN}/${ADVANCE}/opening`)
     expect(within(opening).queryByRole('button', { name: /Restart/ })).not.toBeInTheDocument()
 
     const middle = screen.getByRole('region', { name: 'Middlegame 524' })
@@ -187,12 +208,12 @@ describe('Openings Puzzles', () => {
     expect(screen.getByRole('button', { name: 'Keep my progress' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
     expect(await screen.findByRole('link', { name: 'Start the Middlegame puzzles' })).toHaveFocus()
-    expect(requests).toContain(`POST ${BASE}/variations/${ADVANCE}/middlegame/restart`)
+    expect(requests).toContain(`POST ${BASE}/${CARO_KANN}/${ADVANCE}/middlegame/restart`)
   })
 
   it('says when a package is empty or finished and offers no Start', async () => {
-    stub((url) => url === `${BASE}/variations/${ADVANCE}` ? response(detail([0, 0, 0], [6, 6, 2])) : undefined)
-    show({ kind: 'openings', variation: ADVANCE, phase: null })
+    stub((url) => url === `${BASE}/${CARO_KANN}/${ADVANCE}` ? response(detail([0, 0, 0], [6, 6, 2])) : undefined)
+    show({ kind: 'openings', line: LINE, phase: null })
 
     const opening = await screen.findByRole('region', { name: 'Opening 0' })
     expect(within(opening).getByText('No opening puzzles in this variation in this rating range.')).toBeInTheDocument()
@@ -207,8 +228,8 @@ describe('Openings Puzzles', () => {
     let served = 0
     let solved = 0
     const requests = stub((url) => {
-      if (url === `${BASE}/variations/${ADVANCE}`) return response(detail([125, solved, 0], [524, 13, 4]))
-      if (url === `${BASE}/variations/${ADVANCE}/opening/attempts`) {
+      if (url === `${BASE}/${CARO_KANN}/${ADVANCE}`) return response(detail([125, solved, 0], [524, 13, 4]))
+      if (url === `${BASE}/${CARO_KANN}/${ADVANCE}/opening/attempts`) {
         served++
         return served === 1
           ? response({
@@ -227,7 +248,7 @@ describe('Openings Puzzles', () => {
       }
       return undefined
     })
-    show({ kind: 'openings', variation: ADVANCE, phase: 'opening' })
+    show({ kind: 'openings', line: LINE, phase: 'opening' })
 
     expect(await screen.findByRole('heading', { name: 'Black to move' })).toBeInTheDocument()
     expect(screen.getByText('Caro-Kann Defense · Opening puzzles')).toBeInTheDocument()
@@ -235,7 +256,7 @@ describe('Openings Puzzles', () => {
     expect(screen.getByText('Puzzle 1 of 125')).toBeInTheDocument()
     expect(screen.queryByText(/of 125 · /)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Back to the variation' }))
-      .toHaveAttribute('href', `#/training/openings-puzzles/${ADVANCE}`)
+      .toHaveAttribute('href', `#/training/openings-puzzles/${CARO_KANN}/${ADVANCE}`)
 
     // The second board shows the variation's starting position from Black's side, beside the puzzle.
     const reference = screen.getByRole('region', { name: 'Variation starting position' })
@@ -259,11 +280,11 @@ describe('Openings Puzzles', () => {
   ] as const)('shows a failed %s load with Try again and the way back', async (_kind, phase, message, loaded) => {
     let calls = 0
     stub((url) => {
-      if (url === `${BASE}/variations/${ADVANCE}`) {
+      if (url === `${BASE}/${CARO_KANN}/${ADVANCE}`) {
         calls++
         return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(detail([125, 0, 0], [524, 13, 4]))
       }
-      if (url === `${BASE}/variations/${ADVANCE}/opening/attempts`) {
+      if (url === `${BASE}/${CARO_KANN}/${ADVANCE}/opening/attempts`) {
         return response({
           attempt: { attemptId: 7, puzzleId: 42, externalId: 'lDWH9', positionFen: PUZZLE_FEN, setupMove: 'g3f3',
             rating: 1650, ownerMoves: 1, fastSolveLimitMillis: 30_000, currentList: null },
@@ -273,7 +294,7 @@ describe('Openings Puzzles', () => {
       }
       return undefined
     })
-    show({ kind: 'openings', variation: ADVANCE, phase })
+    show({ kind: 'openings', line: LINE, phase })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
     expect(screen.getByRole('link', { name: phase === null ? 'Back to Openings Puzzles' : 'Back to the variation' }))
@@ -284,13 +305,13 @@ describe('Openings Puzzles', () => {
 
   it('reads nothing while the account cannot be read, and reports a lost session', async () => {
     const requests = stub(() => undefined)
-    show({ kind: 'openings', variation: null, phase: null }, vi.fn(), 'unavailable')
+    show({ kind: 'openings', line: null, phase: null }, vi.fn(), 'unavailable')
     expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 
     stub((url) => url === BASE ? response({ error: 'not_connected' }, 401) : undefined)
-    const onSessionFailure = show({ kind: 'openings', variation: null, phase: null })
+    const onSessionFailure = show({ kind: 'openings', line: null, phase: null })
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })

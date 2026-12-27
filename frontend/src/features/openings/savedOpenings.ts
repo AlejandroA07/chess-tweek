@@ -2,7 +2,7 @@
 // the page, so Puzzles and the dashboards read them without loading its screen.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { OpeningCardBody, OpeningCardsResponse } from '../../shared/api/apiTypes'
+import type { OpeningCardBody, OpeningCardsResponse, PlayerColor } from '../../shared/api/apiTypes'
 import { queryKeys } from '../../shared/api/queryKeys'
 import { useReadFailure } from '../../shared/api/useReadFailure'
 import { ExplorerRequestError, read, requireResponse } from './explorerNotes'
@@ -11,9 +11,10 @@ import { ExplorerRequestError, read, requireResponse } from './explorerNotes'
 export type OpeningName = { key: string; name: string }
 /**
  * A saved card; `line` is its opening's moves from the start, empty while unknown, and `studies` and
- * `repertoires` are the ids of those the owner connected.
+ * `repertoires` are the ids of those the owner connected. `side` is the side the owner plays; null only
+ * until a new card is saved, when the server gives the opening's usual side.
  */
-export type OpeningCard = OpeningCardBody
+export type OpeningCard = Omit<OpeningCardBody, 'side'> & { side: PlayerColor | null }
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -33,7 +34,7 @@ async function saveCards(cards: OpeningCard[]): Promise<OpeningCard[]> {
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cards: cards.map((card) => ({
-      ...named(card), variations: card.variations.map(named), studies: card.studies, repertoires: card.repertoires,
+      ...named(card), side: card.side, variations: card.variations.map(named), studies: card.studies, repertoires: card.repertoires,
     })) }),
   })
   await requireResponse(response)
@@ -43,7 +44,7 @@ async function saveCards(cards: OpeningCard[]): Promise<OpeningCard[]> {
 /** The cards with an opening added; the same list when it is there or there is no room. */
 export function withOpening(cards: OpeningCard[], opening: OpeningName): OpeningCard[] {
   if (cards.length >= MAX_CARDS || cards.some((card) => card.key === opening.key)) return cards
-  return [...cards, { key: opening.key, name: opening.name, line: [], variations: [], studies: [], repertoires: [] }]
+  return [...cards, { key: opening.key, name: opening.name, side: null, line: [], variations: [], studies: [], repertoires: [] }]
 }
 
 /** The cards with a variation on an opening's card, which is added first when it is missing. */

@@ -14,7 +14,7 @@ export const trainingHandle: PageHandle = {
     return {
       section: '#/training',
       title: THINKING_TITLES[view.kind],
-      centered: view.kind === 'home' || (view.kind === 'openings' && view.variation === null),
+      centered: view.kind === 'home' || (view.kind === 'openings' && view.line === null),
       wide: true,
     }
   },

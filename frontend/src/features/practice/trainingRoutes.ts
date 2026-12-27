@@ -3,7 +3,7 @@
 import { GUIDED_GAME } from './guidedGameRoute'
 import { tacticGroupText } from '../puzzles/tacticGroups'
 import { isTacticBandKey, isTacticFamilyKey, type TacticBandKey, type TacticFamilyKey, type TacticGroupKey } from '../puzzles/tacticPatternsApi'
-import { isVariationKey, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
+import { isVariationKey, type OpeningsPuzzleLine, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
 import { isWoodpeckerKind, type WoodpeckerKind } from '../puzzles/woodpeckerApi'
 
 /** The Openings Puzzles page, which replaced Puzzle Loop. */
@@ -24,7 +24,7 @@ export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
   | { kind: 'play' }
-  | { kind: 'openings'; variation: string | null; phase: OpeningsPuzzlePhase | null }
+  | { kind: 'openings'; line: OpeningsPuzzleLine | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
   | { kind: 'families'; family: TacticFamilyKey | null; group?: TacticGroupKey; band: TacticBandKey | null }
   | { kind: 'woodpecker'; set: WoodpeckerKind | null }
@@ -47,8 +47,8 @@ function literal(text: string) {
   return text.replace(/[.*+?^$()|[\]{}\\/]/g, '\\$&')
 }
 
-/** A variation's page or one of its packages, below the Openings Puzzles page. */
-const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})(?:/(opening|middlegame))?$`)
+/** The page of an opening's variation, or one of its packages, below the Openings Puzzles page. */
+const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})/([^/]{1,400})(?:/(opening|middlegame))?$`)
 
 /** A family's page, a group inside it, or a package of either, below the Tactic patterns page. */
 const TACTIC_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z-]{1,20})(?:/([a-z.=_-]{3,400}))?(?:/([0-9]{3,4}-[0-9]{3,4}))?$`)
@@ -59,7 +59,7 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === PLAY_A_GAME) return { kind: 'play' }
-  if (hash === OPENINGS_PUZZLES) return { kind: 'openings', variation: null, phase: null }
+  if (hash === OPENINGS_PUZZLES) return { kind: 'openings', line: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
   if (hash === TACTIC_PATTERNS) return { kind: 'families', family: null, band: null }
   if (hash === WOODPECKER) return { kind: 'woodpecker', set: null }
@@ -78,14 +78,14 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   }
   const openings = OPENINGS_PUZZLE_PAGE.exec(hash)
   if (openings !== null) {
-    let variation: string
+    let line: OpeningsPuzzleLine
     try {
-      variation = decodeURIComponent(openings[1])
+      line = { opening: decodeURIComponent(openings[1]), variation: decodeURIComponent(openings[2]) }
     } catch {
       return null
     }
-    if (!isVariationKey(variation)) return null
-    return { kind: 'openings', variation, phase: (openings[2] as OpeningsPuzzlePhase | undefined) ?? null }
+    if (!isVariationKey(line.opening) || !isVariationKey(line.variation)) return null
+    return { kind: 'openings', line, phase: (openings[3] as OpeningsPuzzlePhase | undefined) ?? null }
   }
   const saved = /^#\/training\/thinking\/game\/([1-9][0-9]{0,14})$/.exec(hash)
   return saved === null ? null : { kind: 'game', gameId: Number(saved[1]) }

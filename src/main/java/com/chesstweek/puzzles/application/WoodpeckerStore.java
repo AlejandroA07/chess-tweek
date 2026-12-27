@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import com.chesstweek.openings.api.OpeningCards;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.Woodpecker.Kind;
 import com.chesstweek.puzzles.api.Woodpecker.ThemeResult;
@@ -21,8 +22,8 @@ public interface WoodpeckerStore {
     /** The library's Puzzles in a range, within its quality limits. */
     List<WoodpeckerPicker.Candidate> candidates(PuzzleLibraryFilter.Range ratings, boolean middlegameOnly);
 
-    /** The Opening Puzzles of the owner's openings with the owner's side to move, for the opening's key. */
-    List<WoodpeckerPicker.Picked> openings(PuzzleLibraryFilter.Range ratings);
+    /** The Opening Puzzles of the cards' openings and variations with the owner's side to move, for the opening's name. */
+    List<WoodpeckerPicker.Picked> openings(PuzzleLibraryFilter.Range ratings, List<OpeningCards.Card> cards);
 
     /** Closes the kind's current set and saves the new one with its first cycle. */
     void create(NewSet set);

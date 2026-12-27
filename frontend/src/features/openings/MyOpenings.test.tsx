@@ -74,7 +74,7 @@ describe('MyOpenings', () => {
     expect(within(card).getByRole('link')).toHaveAttribute('href', '#/openings/mine/Caro-Kann_Defense')
     expect(card).toHaveTextContent(/^Caro-Kann Defense$/)
     expect(screen.getByText('Added')).toBeInTheDocument()
-    await waitFor(() => expect(state.cards).toEqual([{ key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense', variations: [], studies: [], repertoires: [] }]))
+    await waitFor(() => expect(state.cards).toEqual([{ key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense', side: null, variations: [], studies: [], repertoires: [] }]))
   })
 
   it('puts a variation found on the page on its own opening\'s card', async () => {
@@ -115,17 +115,17 @@ describe('the saved openings', () => {
   const opening = (index: number) => ({ key: `Opening_${index}`, name: `Opening ${index}`, line: [] })
 
   it('stay the same list when there is no room', () => {
-    const full = Array.from({ length: 100 }, (_, index) => ({ ...opening(index), variations: [], studies: [], repertoires: [] }))
+    const full = Array.from({ length: 100 }, (_, index) => ({ ...opening(index), side: null, variations: [], studies: [], repertoires: [] }))
     expect(withOpening(full, opening(100))).toBe(full)
     expect(withVariation(full, opening(100), { key: 'V', name: 'V' })).toBe(full)
-    const card = [{ ...opening(1), variations: Array.from({ length: 100 }, (_, index) => opening(index)), studies: [], repertoires: [] }]
+    const card = [{ ...opening(1), side: null, variations: Array.from({ length: 100 }, (_, index) => opening(index)), studies: [], repertoires: [] }]
     expect(withVariation(card, opening(1), { key: 'V', name: 'V' })).toBe(card)
   })
 
   it('are counted plainly', () => {
-    const card = { ...opening(1), variations: [], studies: [], repertoires: [] }
+    const card = { ...opening(1), side: null, variations: [], studies: [], repertoires: [] }
     expect(savedOpeningsText([])).toBe('No openings added yet')
     expect(savedOpeningsText([card])).toBe('1 opening')
-    expect(savedOpeningsText([card, { ...opening(2), variations: [], studies: [], repertoires: [] }])).toBe('2 openings')
+    expect(savedOpeningsText([card, { ...opening(2), side: null, variations: [], studies: [], repertoires: [] }])).toBe('2 openings')
   })
 })

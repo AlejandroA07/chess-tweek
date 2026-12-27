@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
+import com.chesstweek.openings.api.Repertoires.Color;
 import com.chesstweek.puzzles.api.OpeningsPuzzles.PackageEntry;
 import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
@@ -30,7 +31,10 @@ class OpeningsPuzzlesControllerTest {
     private static final Cookie SESSION = new Cookie("__Host-chess_tweek_session", "sealed-session");
     private static final String FEN = "6k1/5ppp/8/8/8/6Q1/5PPP/6K1 w - - 0 1";
     private static final String BASE = "/api/training/openings-puzzles";
+    private static final String CARO_KANN = "Caro-Kann_Defense";
     private static final String ADVANCE = "Caro-Kann_Defense_Advance_Variation";
+    private static final OpeningsPuzzles.Opening OPENING =
+            new OpeningsPuzzles.Opening(CARO_KANN, "Caro-Kann Defense", Color.BLACK);
     private static final OpeningsPuzzles.Variation VARIATION = new OpeningsPuzzles.Variation(
             ADVANCE, "Caro-Kann Defense: Advance Variation", List.of(
                     new PackageEntry(Phase.OPENING, 40, 10, 5),
@@ -44,13 +48,13 @@ class OpeningsPuzzlesControllerTest {
     private boolean preparing;
 
     @Test
-    void listsBothOpeningsWithPercentages() throws Exception {
+    void listsTheOpeningsWithPercentages() throws Exception {
         mvc(connected()).perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preparing").value(false))
                 .andExpect(jsonPath("$.low").value(1450))
                 .andExpect(jsonPath("$.high").value(1650))
-                .andExpect(jsonPath("$.openings[0].key").value("caro-kann"))
+                .andExpect(jsonPath("$.openings[0].key").value(CARO_KANN))
                 .andExpect(jsonPath("$.openings[0].name").value("Caro-Kann Defense"))
                 .andExpect(jsonPath("$.openings[0].side").value("black"))
                 .andExpect(jsonPath("$.openings[0].percentDone").value(30))
@@ -72,14 +76,14 @@ class OpeningsPuzzlesControllerTest {
         mockMvc.perform(get(BASE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preparing").value(true));
-        mockMvc.perform(get(BASE + "/variations/" + ADVANCE).cookie(SESSION))
+        mockMvc.perform(get(BASE + "/" + CARO_KANN + "/" + ADVANCE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preparing").value(true));
     }
 
     @Test
     void returnsAVariationWithItsStartingPosition() throws Exception {
-        mvc(connected()).perform(get(BASE + "/variations/" + ADVANCE).cookie(SESSION))
+        mvc(connected()).perform(get(BASE + "/" + CARO_KANN + "/" + ADVANCE).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preparing").value(false))
                 .andExpect(jsonPath("$.opening.side").value("black"))
@@ -89,14 +93,14 @@ class OpeningsPuzzlesControllerTest {
                 .andExpect(jsonPath("$.startingLine[4].san").value("e5"))
                 .andExpect(jsonPath("$.startingFen").value("rnbqkbnr/pp2pppp/2p5/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3"));
 
-        mvc(connected()).perform(get(BASE + "/variations/Sicilian_Defense").cookie(SESSION))
+        mvc(connected()).perform(get(BASE + "/Sicilian_Defense/Sicilian_Defense").cookie(SESSION))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("pattern_not_found"));
     }
 
     @Test
     void startsAndRestartsAPackage() throws Exception {
-        mvc(connected()).perform(post(BASE + "/variations/" + ADVANCE + "/opening/attempts")
+        mvc(connected()).perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/opening/attempts")
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.attempt.attemptId").value(7))
@@ -105,58 +109,63 @@ class OpeningsPuzzlesControllerTest {
                 .andExpect(jsonPath("$.progress.percentDone").value(25));
 
         next = new OpeningsPuzzles.Next(OpeningsPuzzles.NextOutcome.COMPLETE, null, 0, null);
-        mvc(connected()).perform(post(BASE + "/variations/" + ADVANCE + "/middlegame/attempts")
+        mvc(connected()).perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/middlegame/attempts")
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ladder_complete"));
 
         next = new OpeningsPuzzles.Next(OpeningsPuzzles.NextOutcome.NOT_FOUND, null, 0, null);
-        mvc(connected()).perform(post(BASE + "/variations/Sicilian_Defense/opening/attempts")
+        mvc(connected()).perform(post(BASE + "/Sicilian_Defense/Sicilian_Defense/opening/attempts")
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNotFound());
 
-        mvc(connected()).perform(post(BASE + "/variations/" + ADVANCE + "/middlegame/restart")
+        mvc(connected()).perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/middlegame/restart")
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNoContent());
-        mvc(connected()).perform(post(BASE + "/variations/Sicilian_Defense/middlegame/restart")
+        mvc(connected()).perform(post(BASE + "/Sicilian_Defense/Sicilian_Defense/middlegame/restart")
                         .cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNotFound());
         assertThat(calls).containsExactly(
-                "next owner-id " + ADVANCE + " OPENING",
-                "next owner-id " + ADVANCE + " MIDDLEGAME",
-                "next owner-id Sicilian_Defense OPENING",
-                "restart owner-id " + ADVANCE + " MIDDLEGAME",
-                "restart owner-id Sicilian_Defense MIDDLEGAME");
+                "next owner-id " + CARO_KANN + " " + ADVANCE + " OPENING",
+                "next owner-id " + CARO_KANN + " " + ADVANCE + " MIDDLEGAME",
+                "next owner-id Sicilian_Defense Sicilian_Defense OPENING",
+                "restart owner-id " + CARO_KANN + " " + ADVANCE + " MIDDLEGAME",
+                "restart owner-id Sicilian_Defense Sicilian_Defense MIDDLEGAME");
     }
 
     @Test
     void validatesBeforeTheSessionAndRefusesCrossOriginWrites() throws Exception {
         MockMvc mvc = mvc(connected());
-        mvc.perform(get(BASE + "/variations/bad key").cookie(SESSION)).andExpect(status().isBadRequest());
-        mvc.perform(get(BASE + "/variations/" + "a".repeat(121)).cookie(SESSION)).andExpect(status().isBadRequest());
-        mvc.perform(post(BASE + "/variations/" + ADVANCE + "/opening2/attempts").cookie(SESSION)
+        mvc.perform(get(BASE + "/" + CARO_KANN + "/bad key").cookie(SESSION)).andExpect(status().isBadRequest());
+        mvc.perform(get(BASE + "/bad key/" + ADVANCE).cookie(SESSION)).andExpect(status().isBadRequest());
+        mvc.perform(post(BASE + "/bad%27key/" + ADVANCE + "/opening/restart").cookie(SESSION)
+                .header("Origin", ORIGIN)).andExpect(status().isBadRequest());
+        mvc.perform(get(BASE + "/" + CARO_KANN + "/" + "a".repeat(121)).cookie(SESSION)).andExpect(status().isBadRequest());
+        mvc.perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/opening2/attempts").cookie(SESSION)
                 .header("Origin", ORIGIN)).andExpect(status().isBadRequest());
         // Endgame packages were dropped (owner decision, 2026-12-10).
-        mvc.perform(post(BASE + "/variations/" + ADVANCE + "/endgame/attempts").cookie(SESSION)
+        mvc.perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/endgame/attempts").cookie(SESSION)
                 .header("Origin", ORIGIN)).andExpect(status().isBadRequest());
-        mvc.perform(post(BASE + "/variations/bad%27key/opening/attempts").cookie(SESSION)
+        mvc.perform(post(BASE + "/" + CARO_KANN + "/bad%27key/opening/attempts").cookie(SESSION)
                 .header("Origin", ORIGIN)).andExpect(status().isBadRequest());
-        mvc.perform(post(BASE + "/variations/" + ADVANCE + "/opening/restart").cookie(SESSION)
+        mvc.perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/opening/restart").cookie(SESSION)
                 .header("Origin", ORIGIN)).andExpect(status().isNoContent());
         calls.clear();
         authorizations.clear();
-        mvc.perform(post(BASE + "/variations/" + ADVANCE + "/opening/attempts").cookie(SESSION))
+        mvc.perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/opening/attempts").cookie(SESSION))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(BASE + "/variations/" + ADVANCE + "/opening/restart").cookie(SESSION)
+        mvc.perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/opening/restart").cookie(SESSION)
                 .header("Origin", "http://evil.example")).andExpect(status().isForbidden());
         assertThat(authorizations).isEmpty();
         assertThat(calls).isEmpty();
 
         MockMvc disconnected = mvc(sealed -> LichessSessionAuthorization.disconnected(false));
         disconnected.perform(get(BASE).cookie(SESSION)).andExpect(status().isUnauthorized());
-        disconnected.perform(get(BASE + "/variations/" + ADVANCE).cookie(SESSION)).andExpect(status().isUnauthorized());
-        disconnected.perform(post(BASE + "/variations/" + ADVANCE + "/opening/attempts").cookie(SESSION)
-                .header("Origin", ORIGIN)).andExpect(status().isUnauthorized());
+        disconnected.perform(get(BASE + "/" + CARO_KANN + "/" + ADVANCE).cookie(SESSION)).andExpect(status().isUnauthorized());
+        for (String action : List.of("attempts", "restart")) {
+            disconnected.perform(post(BASE + "/" + CARO_KANN + "/" + ADVANCE + "/opening/" + action).cookie(SESSION)
+                    .header("Origin", ORIGIN)).andExpect(status().isUnauthorized());
+        }
         assertThat(calls).isEmpty();
     }
 
@@ -173,7 +182,7 @@ class OpeningsPuzzlesControllerTest {
             public Overview overview(String accountId) {
                 calls.add("overview " + accountId);
                 return new Overview(1450, 1650, List.of(
-                        new OpeningEntry(Opening.CARO_KANN, List.of(VARIATION))));
+                        new OpeningEntry(OPENING, List.of(VARIATION))));
             }
 
             @Override
@@ -182,24 +191,24 @@ class OpeningsPuzzlesControllerTest {
             }
 
             @Override
-            public Optional<VariationDetail> variation(String accountId, String key) {
-                calls.add("variation " + accountId + " " + key);
+            public Optional<VariationDetail> variation(String accountId, String opening, String key) {
+                calls.add("variation " + accountId + " " + opening + " " + key);
                 return key.equals(ADVANCE)
-                        ? Optional.of(new VariationDetail(Opening.CARO_KANN,
+                        ? Optional.of(new VariationDetail(OPENING,
                                 new PuzzleLibraryFilter.Range(1600, 2000), VARIATION,
                                 List.of("e2e4", "c7c6", "d2d4", "d7d5", "e4e5")))
                         : Optional.empty();
             }
 
             @Override
-            public Next next(String accountId, String key, Phase phase) {
-                calls.add("next " + accountId + " " + key + " " + phase);
+            public Next next(String accountId, String opening, String key, Phase phase) {
+                calls.add("next " + accountId + " " + opening + " " + key + " " + phase);
                 return next;
             }
 
             @Override
-            public boolean restart(String accountId, String key, Phase phase) {
-                calls.add("restart " + accountId + " " + key + " " + phase);
+            public boolean restart(String accountId, String opening, String key, Phase phase) {
+                calls.add("restart " + accountId + " " + opening + " " + key + " " + phase);
                 return key.equals(ADVANCE);
             }
         };

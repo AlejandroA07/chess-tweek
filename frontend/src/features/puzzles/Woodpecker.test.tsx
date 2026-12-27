@@ -263,8 +263,8 @@ describe('the Woodpecker texts', () => {
     // Rounded down, so 100% means every puzzle.
     expect(accuracy({ done: 500, solved: 499 })).toBe('99%')
     expect(accuracy({ done: 0, solved: 0 })).toBe('–')
-    expect(['discoveredAttack', 'attackingF2F7', 'backRankMate', 'caro-kann', 'constructor'].map(pickedForText))
-      .toEqual(['Discovered attack', 'Attacking f2 or f7', 'Back rank mate', 'Caro-Kann Defense', 'Constructor'])
+    expect(['discoveredAttack', 'attackingF2F7', 'backRankMate', "Queen's Gambit", 'constructor'].map(pickedForText))
+      .toEqual(['Discovered attack', 'Attacking f2 or f7', 'Back rank mate', "Queen's Gambit", 'Constructor'])
   })
 
   it('sums the sets up for the Training card', () => {

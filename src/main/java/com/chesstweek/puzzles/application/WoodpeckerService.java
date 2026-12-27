@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.wolfraam.chessgame.ChessGame;
 import io.github.wolfraam.chessgame.move.Move;
 
+import com.chesstweek.openings.api.OpeningCards;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
@@ -33,6 +34,7 @@ import com.chesstweek.puzzles.application.WoodpeckerStore.SetRow;
 public class WoodpeckerService implements Woodpecker {
 
     private final WoodpeckerStore store;
+    private final OpeningCards cards;
     private final PuzzleLibrary library;
     private final PuzzleCorpus corpus;
     private final PuzzleLevel level;
@@ -40,13 +42,16 @@ public class WoodpeckerService implements Woodpecker {
     private final Random random = new SecureRandom();
 
     @Autowired
-    public WoodpeckerService(WoodpeckerStore store, PuzzleLibrary library, PuzzleCorpus corpus, PuzzleLevel level) {
-        this(store, library, corpus, level, Clock.systemUTC());
+    public WoodpeckerService(
+            WoodpeckerStore store, OpeningCards cards, PuzzleLibrary library, PuzzleCorpus corpus, PuzzleLevel level) {
+        this(store, cards, library, corpus, level, Clock.systemUTC());
     }
 
     WoodpeckerService(
-            WoodpeckerStore store, PuzzleLibrary library, PuzzleCorpus corpus, PuzzleLevel level, Clock clock) {
+            WoodpeckerStore store, OpeningCards cards, PuzzleLibrary library, PuzzleCorpus corpus, PuzzleLevel level,
+            Clock clock) {
         this.store = store;
+        this.cards = cards;
         this.library = library;
         this.corpus = corpus;
         this.level = level;
@@ -91,9 +96,9 @@ public class WoodpeckerService implements Woodpecker {
             case MIXED -> WoodpeckerPicker.balanced(store.candidates(source.ratings(), false), random);
             case MIDDLEGAME -> WoodpeckerPicker.balanced(store.candidates(source.ratings(), true), random);
             case OPENING -> {
-                List<WoodpeckerPicker.Picked> all = new ArrayList<>(store.openings(source.ratings()));
+                List<WoodpeckerPicker.Picked> all = new ArrayList<>(store.openings(source.ratings(), cards.cards(accountId)));
                 Collections.shuffle(all, random);
-                yield all;
+                yield List.copyOf(all.subList(0, Math.min(all.size(), SET_SIZE)));
             }
         };
         if (picked.isEmpty()) {

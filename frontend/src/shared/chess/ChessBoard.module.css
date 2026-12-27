@@ -1,6 +1,6 @@
 .frame {
   width: 100%;
-  max-width: 34rem;
+  max-width: var(--board-max-width, 34rem);
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface);
 }
@@ -208,6 +208,12 @@
   padding: var(--space-1) var(--space-2);
   border-top: 1px solid var(--color-border-strong);
   background: var(--color-surface);
+}
+
+/* Shown elsewhere on the page, in a box of the page's own. */
+.annotationControls[data-detached='true'] {
+  padding: 0;
+  border-top: 0;
 }
 
 /* First, previous, next, and last: the same steps as the arrow keys, Home, and End. */

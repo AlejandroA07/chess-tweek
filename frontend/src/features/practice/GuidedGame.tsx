@@ -89,9 +89,10 @@ export function GuidedGame({
 
 /**
  * Practice positions on one screen (owner request, 2026-12-09): a board ready to play from the starting
- * position, with Starting position and Flip board; beside it, a box as tall as the board with the
- * owner's turn, the verdict on their last move, the opponent's replies (Auto, by rank, or Manual,
- * chosen from the Lichess list), and the game record; the owner's games under it. A game begins
+ * position, as tall as the window. To its left, the verdict on the owner's last move, then the
+ * board's buttons with Starting position and Flip board; to its right, the evaluation bar, the
+ * opponent's replies (Auto, by rank, or Manual, chosen from the Lichess list), then the game record
+ * (owner request, 2026-12-27); the owner's games under it. A game begins
  * with the first move made, the owner's or, in Manual, the opponent's. Flipping the board hands
  * the owner the other side, before or during a game.
  */
@@ -126,6 +127,8 @@ function GuidedBoard({
   const [showSettings, setShowSettings] = useState(false)
   const [showReplyList, setShowReplyList] = useState(false)
   const [showMoveChoices, setShowMoveChoices] = useState(false)
+  // The box to the left of the board that holds the board's buttons.
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
 
   const navigation = review === null ? null : {
     atStart: index === 0,
@@ -178,7 +181,6 @@ function GuidedBoard({
       <div className={styles.playArea} data-title-beside>
         <div className={styles.board} data-active-board>
           <div className={styles.boardRow}>
-            {evaluation !== null && <EvaluationBar evaluation={evaluation} orientation={orientation} />}
             <div
               className={styles.boardFocus}
               role="group"
@@ -199,6 +201,7 @@ function GuidedBoard({
                 solution={null}
                 initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
                 navigation={navigation}
+                controlsHost={controlsHost}
                 actions={(
                   <>
                     <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
@@ -221,11 +224,10 @@ function GuidedBoard({
                 }}
               />
             </div>
+            {evaluation !== null && <EvaluationBar evaluation={evaluation} orientation={orientation} />}
           </div>
-          <p className={styles.reason} aria-live="polite">{hint}</p>
-          {message !== null && <p className={styles.error} role="alert">{message}</p>}
         </div>
-        {/* Left of the board: what happened, and the verdict on the owner's last move. */}
+        {/* Left of the board: what happened, the verdict on the owner's last move, and the board's buttons. */}
         <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             <GameStatus
@@ -246,28 +248,33 @@ function GuidedBoard({
                 onTakeBack={(ply) => void takeBackTo(ply)}
               />
             )}
+            <div className={`${styles.panel} ${styles.compact} ${styles.boardControls}`}>
+              <p aria-live="polite">{hint}</p>
+              {message !== null && <p className={styles.error} role="alert">{message}</p>}
+              <div ref={setControlsHost} />
+            </div>
           </div>
         </div>
-        {/* Right of the board: the opponent's replies. */}
+        {/* Right of the board: the opponent's replies, then the game's record. */}
         <div className={styles.sideBox} data-area="right">
-          <div className={styles.sideBoxInner}>{replies}</div>
-        </div>
-        {game !== null && (
-          <div className={styles.underBoard}>
-            <GameRecord
-              key={game.id}
-              game={game}
-              busy={busy !== null}
-              // Saving or stopping a saved game changes the Saved games list below.
-              onGame={(next) => {
-                update(next)
-                if (next.saved) void loadSaved()
-              }}
-              onTakeBack={(ply) => void takeBackTo(ply)}
-              onSessionFailure={onSessionFailure}
-            />
+          <div className={styles.sideBoxInner}>
+            {replies}
+            {game !== null && (
+              <GameRecord
+                key={game.id}
+                game={game}
+                busy={busy !== null}
+                // Saving or stopping a saved game changes the Saved games list below.
+                onGame={(next) => {
+                  update(next)
+                  if (next.saved) void loadSaved()
+                }}
+                onTakeBack={(ply) => void takeBackTo(ply)}
+                onSessionFailure={onSessionFailure}
+              />
+            )}
           </div>
-        )}
+        </div>
       </div>
       {typeof startGames === 'object' && (startGames.recent.length > 0 || startGames.favorites.length > 0) && (
         <>

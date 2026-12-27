@@ -457,26 +457,37 @@
   gap: var(--space-2) var(--space-3);
 }
 
-/* Guided Game: the evaluation bar beside the board (owner request, 2026-12-10). */
+/* Guided Game: the evaluation bar to the right of the board (owner requests, 2026-12-10 and
+   2026-12-27). The row keeps room for the bar before it shows, so the board never moves. */
 .boardRow {
+  --board-max-width: var(--board-size);
+
   display: flex;
+  min-height: var(--board-size);
   gap: var(--space-2);
 }
 
 .boardRow > [role='group'] {
-  flex: 1 1 auto;
+  flex: 0 0 var(--board-size);
   min-width: 0;
 }
 
-/* Guided Game on one screen: the board in the middle, the verdict to its left, the opponent's
-   replies to its right, each box exactly as tall as the board and scrolling inside, and the game
-   record under the board (owner requests, 2026-12-09 and 2026-12-10). */
+/* Guided Game on one screen: the board in the middle, as tall as the window under the header; the
+   verdict and the board's buttons to its left; the opponent's replies and the game record to its
+   right. Each side is as tall as the board and scrolls inside (owner requests, 2026-12-09,
+   2026-12-10 and 2026-12-27). The board is smaller only where the sides would lose their room. */
 .playArea {
+  --side-min: 15rem;
+  --bar-room: calc(1.75rem + var(--space-2));
+  --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-2));
+  --board-size: min(
+    var(--board-height),
+    calc(100vw - 2 * var(--page-gutter) - 2 * var(--side-min) - 2 * var(--space-3) - var(--bar-room))
+  );
+
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 34rem) minmax(0, 1fr);
-  grid-template-areas:
-    'left board right'
-    '. record .';
+  grid-template-columns: minmax(0, 1fr) calc(var(--board-size) + var(--bar-room)) minmax(0, 1fr);
+  grid-template-areas: 'left board right';
   gap: var(--space-3);
   align-items: stretch;
 }
@@ -491,10 +502,6 @@
 
 .sideBox[data-area='right'] {
   grid-area: right;
-}
-
-.underBoard {
-  grid-area: record;
 }
 
 .sideBox {
@@ -521,6 +528,15 @@
 }
 
 .repliesHeader h3 {
+  margin: 0;
+}
+
+/* The board's buttons in the box to its left, under what to do next. */
+.boardControls {
+  display: grid;
+}
+
+.boardControls p {
   margin: 0;
 }
 
@@ -704,15 +720,21 @@
   }
 }
 
-/* Below 1100px the board keeps the left column and both boxes stack to its right; on narrow
+/* Below 1200px the board keeps the left column and both sides stack to its right; on narrow
    windows everything stacks under the board. */
-@media (max-width: 1100px) {
+@media (max-width: 1199px) {
   .playArea {
-    grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
+    --side-min: 18rem;
+    --board-size: min(
+      var(--board-height),
+      calc(100vw - 2 * var(--page-gutter) - var(--side-min) - var(--space-3) - var(--bar-room))
+    );
+
+    grid-template-columns: calc(var(--board-size) + var(--bar-room)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     grid-template-areas:
       'board left'
-      'board right'
-      'record record';
+      'board right';
     align-items: start;
   }
 
@@ -728,12 +750,14 @@
 
 @media (max-width: 900px) {
   .playArea {
-    grid-template-columns: 1fr;
+    --board-size: min(var(--board-height), calc(100vw - 2 * var(--page-gutter) - var(--bar-room)));
+
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
       'board'
       'left'
-      'right'
-      'record';
+      'right';
   }
 }
 

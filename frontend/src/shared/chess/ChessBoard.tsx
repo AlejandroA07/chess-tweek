@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { createPortal } from 'react-dom'
 import styles from './ChessBoard.module.css'
 import { type BoardOrientation, type Piece, type BoardStep, FILES, parsePlacement, squareName, pieceForSquare, NO_MOVES, firstShown, createHistory, isChessMovementVector, applyMove, isLegalMove, squareLabel } from './boardRules'
 import { ArrowOverlay } from './BoardArrows'
@@ -103,6 +104,7 @@ export function InteractiveChessBoard({
   navigation = null,
   actions = null,
   plain = false,
+  controlsHost,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -129,6 +131,11 @@ export function InteractiveChessBoard({
   actions?: ReactNode
   /** Only the board and {@code actions}: no step buttons, and no line about arrows and history. */
   plain?: boolean
+  /**
+   * Where the page shows the step buttons and {@code actions}; null while that element is not
+   * there yet. Without it they sit under the board. They work the same in either place.
+   */
+  controlsHost?: HTMLElement | null
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
@@ -482,6 +489,28 @@ export function InteractiveChessBoard({
     if (!left && (next === null || !event.currentTarget.contains(next))) onSquare.current = false
   }
 
+  const controls = (
+    <div className={styles.annotationControls} data-detached={controlsHost !== undefined}>
+      {!plain && <BoardSteps navigation={steps} />}
+      {actions ?? (
+        <button
+          className={styles.annotationToggle}
+          type="button"
+          aria-pressed={annotationMode}
+          disabled={disabled}
+          onClick={toggleAnnotationMode}
+        >
+          Draw arrow
+        </button>
+      )}
+      <span className={styles.annotationStatus} aria-live="polite">
+        {annotationMessage ?? (annotationMode
+          ? arrowStart === null ? 'Choose the start square' : 'Choose the end square'
+          : plain ? null : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}
+      </span>
+    </div>
+  )
+
   return (
     <div
       ref={frameRef}
@@ -571,25 +600,7 @@ export function InteractiveChessBoard({
           />
         )}
       </div>
-      <div className={styles.annotationControls}>
-        {!plain && <BoardSteps navigation={steps} />}
-        {actions ?? (
-          <button
-            className={styles.annotationToggle}
-            type="button"
-            aria-pressed={annotationMode}
-            disabled={disabled}
-            onClick={toggleAnnotationMode}
-          >
-            Draw arrow
-          </button>
-        )}
-        <span className={styles.annotationStatus} aria-live="polite">
-          {annotationMessage ?? (annotationMode
-            ? arrowStart === null ? 'Choose the start square' : 'Choose the end square'
-            : plain ? null : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}
-        </span>
-      </div>
+      {controlsHost === undefined ? controls : controlsHost !== null && createPortal(controls, controlsHost)}
       {!disabled && <p id={instructionsId} className={styles.visuallyHidden}>
         Arrow keys move between squares. Enter or Space picks a piece, then the square to move it to.
       </p>}

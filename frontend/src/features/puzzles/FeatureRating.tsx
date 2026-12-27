@@ -93,11 +93,15 @@ export function FeatureRating({ feature, name, onReady, onChanged }: {
     if (valid && !busy) void change(rating)
   }
 
+  // Woodpecker's puzzles follow the app's rating even when the owner chose the library's ratings.
+  const followsRating = level.automatic || feature === 'woodpecker'
   const range = `${current.low}–${current.high - 1}`
   return <section className={styles.featureRating} aria-label={`Rating for ${name}`}>
     <p>
       {current.rating === null
-        ? <>{name}: puzzles rated {range}, from the app&rsquo;s rating.</>
+        ? followsRating
+          ? <>{name}: puzzles rated {range}, from the app&rsquo;s rating.</>
+          : <>{name}: puzzles rated {range}, the ratings you chose in Settings.</>
         : <>{name}: puzzles rated {range}, from the rating set here, {current.rating}.</>}
     </p>
     <p role="status">
@@ -112,7 +116,7 @@ export function FeatureRating({ feature, name, onReady, onChanged }: {
       </button>
       {current.rating !== null && <button className={styles.textButton} type="button" disabled={busy}
         onClick={() => void change(null)}>
-        Use the app&rsquo;s rating, {level.rating}
+        {followsRating ? <>Use the app&rsquo;s rating, {level.rating}</> : 'Use the ratings chosen in Settings'}
       </button>}
     </div>}
     {open && <form onSubmit={save}>

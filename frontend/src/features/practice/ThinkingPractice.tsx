@@ -116,7 +116,7 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
   },
   {
     title: 'Tactic patterns',
-    detail: 'Lichess tactic puzzles grouped by pattern, forks first: one family per forking piece, each in four rating packages that start with the fewest pieces on the board.',
+    detail: 'Lichess tactic puzzles grouped by pattern, in packages by rating that start with the fewest pieces on the board.',
     href: TACTIC_PATTERNS,
     status: 'families',
   },

@@ -49,7 +49,13 @@ class WriteFirstTransactionManager extends JdbcTransactionManager {
         try (var statement = connection.createStatement()) {
             // Ends the empty transaction the driver has just begun.
             statement.execute("COMMIT");
-            statement.execute("BEGIN IMMEDIATE");
+            try {
+                statement.execute("BEGIN IMMEDIATE");
+            } catch (SQLException exception) {
+                // The pool ends the driver's transaction when it takes the connection back.
+                statement.execute("BEGIN");
+                throw exception;
+            }
         }
     }
 }

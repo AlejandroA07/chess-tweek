@@ -8,19 +8,23 @@ Practice positions becomes the **Explorer**: one board to move pieces freely, pl
 
 1. Practice positions and the openings Explorer become one page in **Training**, named **Explorer**.
 2. Stockfish and the most played Lichess moves are enough. Masters games, My games and the speed and rating filters go.
-3. Stockfish's verdicts can be turned off. This is a switch of its own beside Autoreplay, not combined with it.
+3. Stockfish has two jobs, playing replies and giving verdicts. Each has its own switch, not combined with Autoreplay.
 4. The owner's Lichess **studies** show at the position on the board.
 5. **Wikibooks** has no switch. Its page loads when the owner clicks.
+6. With Autoreplay off, the owner moves both sides and a verdict only says how accurate the move just played was. Stockfish never shows a best move before the owner moves.
+7. On the first visit Autoreplay and the verdicts are off. After that the page remembers the choice.
+8. Save has its own button.
+9. Playing another move earlier in a game replaces the moves after it. Repertoires are for keeping several lines.
 
 ## Proposed from the discussion
 
 The owner has seen these and asked for the spec, but has not confirmed each one.
 
-6. "Study this variation" goes, with its main line, Masters games and puzzles. Puzzles of an opening are in Puzzles, linked from My Openings.
-7. Studies have a switch.
-8. Notes stay saved by themselves, one for each position, and get a list so the owner can find them again.
-9. Any line can be saved as a game, also one played with every switch off.
-10. The saved playthroughs are deleted with their page.
+10. "Study this variation" goes, with its main line, Masters games and puzzles. Puzzles of an opening are in Puzzles, linked from My Openings.
+11. Studies have a switch.
+12. Notes stay saved by themselves, one for each position, and get a list so the owner can find them again.
+13. Any line can be saved as a game, also one played with every switch off.
+14. The saved playthroughs are deleted with their page.
 
 ## What stays from the new layout
 
@@ -28,18 +32,20 @@ The board as tall as the window with the evaluation bar beside it; the moves wit
 
 ## The switches
 
-Three switches at the top of the left column. The page remembers each choice on this computer.
+Four switches at the top of the left column. The page remembers each choice on this computer.
 
 | Switch | On | Off | First visit |
 |---|---|---|---|
 | **Autoreplay** | The opponent replies, as today | The owner moves both sides | Off |
-| **Stockfish** | Verdicts and the evaluation bar | No verdict, no bar and no calculation for them | Off |
+| **Stockfish replies** | Stockfish replies where Lichess has no games left, as today | Only Lichess moves are played as replies | On |
+| **Stockfish verdicts** | Verdicts and the evaluation bar | No verdict, no bar and no calculation for them | Off |
 | **Studies** | The studies at this position are looked up and shown | The panel is hidden | On |
 
-- **Stockfish with Autoreplay on** works as today: it judges the owner's move after it is played, and shows nothing about the next move.
-- **Stockfish with Autoreplay off** judges the moves of both sides. It also shows its best line in the position on the board (choice A below).
-- **Turning Stockfish on during a game** judges the move on the board. An earlier move without a verdict is judged when the owner goes back to it. A verdict is calculated once and kept with the game.
-- **The opponent is separate.** With Autoreplay on, Stockfish still replies where no Lichess games are left, or without Lichess, even when the Stockfish switch is off. In the settings box its strength is therefore named "Opponent's strength".
+- **Verdicts with Autoreplay on** work as today: Stockfish judges the owner's move after it is played.
+- **Verdicts with Autoreplay off** judge the moves of both sides, each after it is played. As today, a verdict on a weaker move names the better one. Nothing is shown about the next move.
+- **Turning verdicts on during a game** judges the move on the board. An earlier move without a verdict is judged when the owner goes back to it. A verdict is calculated once and kept with the game.
+- **Stockfish replies** matters only with Autoreplay on, and is greyed out otherwise. When it is off and Lichess has no games left, or is not connected, the page says so and the owner moves both sides from there. Its strength stays in the settings box, named "Opponent's strength".
+- **With all of them off** the board is for playing moves quickly, without waiting for anything.
 
 ## The page
 
@@ -106,7 +112,7 @@ Every new or changed address checks the session, the app's own origin for change
 
 ## Without Lichess, internet or Stockfish
 
-- **No Lichess:** the list says it needs Lichess, and Stockfish replies. Everything else works.
+- **No Lichess:** the list says it needs Lichess, and Stockfish replies if its switch is on. Everything else works.
 - **No internet:** saved studies, notes and Stockfish work. Wikibooks shows a saved page, or says it could not be reached.
 - **No Stockfish on the Mac:** the built-in one takes over, as in `browser-stockfish.md`. If neither works, the page says so and the owner can still move both sides freely.
 
@@ -114,18 +120,9 @@ Every new or changed address checks the session, the app's own origin for change
 
 Each part leaves the app working. Removing comes last, so nothing is missing in between.
 
-1. **The switch:** moves without a verdict, the Stockfish switch, verdicts for both sides, and replacing any move.
+1. **The switches:** moves without a verdict, the two Stockfish switches, verdicts for both sides, and replacing any move.
 2. **The Explorer:** the new name and address, starting from any line, the opening's name, Save, and the links from My Openings and Game Review.
 3. **Studies and notes:** the two panels, stepping through a chapter, Wikibooks and Your notes.
 4. **Removal:** the old Explorer, "Study this variation" with its puzzles, and the playthroughs. The other specs and the glossary are updated to match.
 
 Removing Openings Puzzles from Training (`feature/remove-openings-puzzles`) comes before part 4, because both change the puzzle tables.
-
-## Choices for the owner
-
-Each has a proposal, which is built unless the owner says otherwise.
-
-- **A. Stockfish's best line before a move,** only with Autoreplay off. *Proposed: yes.* That is analysis, not a game, and the owner wants to see Stockfish's moves.
-- **B. The first visit.** *Proposed: Autoreplay and Stockfish off,* so the page opens as an explorer. Today Autoreplay starts on.
-- **C. Save as its own button.** *Proposed: yes.* It is in the settings box since #272, but would now have two choices.
-- **D. Several lines side by side in one game.** *Proposed: no, as today:* playing another move earlier replaces the moves after it. Repertoires are for keeping several lines.

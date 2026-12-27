@@ -19,10 +19,10 @@ function moveRows(count: number, startFen: string): Row[] {
 }
 
 /**
- * The moves in two columns, White's and Black's, each one a button that shows its position, from
- * the top of the board to its middle; under them, what there is to say about the move on the board.
- * Both keep their height and scroll inside, and the moves follow the board (owner requests,
- * 2026-12-27).
+ * The moves in two columns, White's and Black's, each one a button that shows its position, and
+ * right under the move on the board, what there is to say about it. The box goes from the top of
+ * the board to its middle; the moves and the comment scroll in it together and follow the board
+ * (owner requests, 2026-12-27).
  */
 export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
   startFen: string
@@ -30,26 +30,29 @@ export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
   /** How many moves have been played in the position on the board. */
   shown: number
   onShow: (shown: number) => void
-  /** The comment under the moves. */
+  /** The comment under the move on the board. */
   children: ReactNode
 }) {
   const rows = moveRows(moves.length, startFen)
   const listRef = useRef<HTMLDivElement>(null)
+  const commentRef = useRef<HTMLLIElement>(null)
   useLayoutEffect(() => {
     const list = listRef.current
-    if (list === null) return
-    // Only the list scrolls, never the page.
+    const comment = commentRef.current
+    if (list === null || comment === null) return
+    // Only the box scrolls, never the page: to the end of the comment, but never past its move.
     const follow = () => {
       const current = list.querySelector<HTMLElement>('[aria-current]')
       const top = current?.offsetTop ?? 0
-      const bottom = top + (current?.offsetHeight ?? 0)
+      const bottom = comment.offsetTop + comment.offsetHeight
+      if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight
       if (top < list.scrollTop) list.scrollTop = top
-      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight
     }
     follow()
-    // The list gets shorter when a comment comes under it.
+    // The comment gets longer when the verdict comes.
     const resized = new ResizeObserver(follow)
     resized.observe(list)
+    resized.observe(comment)
     return () => resized.disconnect()
   }, [shown, moves.length])
   const cell = (index: number | null) => index === null ? <span className={styles.move}>…</span> : (
@@ -64,21 +67,24 @@ export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
       {moves[index].san}
     </button>
   )
+  const items = rows.map((row) => (
+    <li key={row.number} className={styles.moveRow}>
+      <span className={styles.moveNumber}>{row.number}</span>
+      {cell(row.white)}
+      {row.black !== null && cell(row.black)}
+    </li>
+  ))
+  // The row of the move on the board; the comment goes after it, or first at the starting position.
+  const at = rows.findIndex((row) => row.white === shown - 1 || row.black === shown - 1)
+  // With a key of its own the comment moves along the list as one element, so what changes in it is
+  // read out.
+  items.splice(at + 1, 0, <li key="comment" ref={commentRef} className={styles.moveComment}>{children}</li>)
   return (
-    <section className={`${styles.panel} ${styles.compact} ${styles.movesBox}`} aria-labelledby="moves-title">
+    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="moves-title">
       <h3 id="moves-title" className={styles.visuallyHidden}>Moves</h3>
       <div className={styles.moveList} ref={listRef}>
-        <ol>
-          {rows.map((row) => (
-            <li key={row.number}>
-              <span className={styles.moveNumber}>{row.number}</span>
-              {cell(row.white)}
-              {row.black !== null && cell(row.black)}
-            </li>
-          ))}
-        </ol>
+        <ol>{items}</ol>
       </div>
-      <div className={styles.moveComment}>{children}</div>
     </section>
   )
 }

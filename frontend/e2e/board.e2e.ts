@@ -158,10 +158,10 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(back.x).toBeGreaterThanOrEqual(moves.right)
     expect(Math.abs(black.y - white.y)).toBeLessThan(1)
     expect(black.x).toBeGreaterThanOrEqual(white.right)
-    // The moves take the top half of the board's height, and the comment starts under them.
-    const middle = board.y + board.height / 2
-    expect(verdict.y).toBeGreaterThanOrEqual(middle - 1)
-    expect(verdict.y).toBeLessThan(middle + 40)
+    // The box takes the top half of the board's height, with the comment in it, right under its move.
+    expect(Math.abs(moves.bottom - (board.y + board.height / 2))).toBeLessThan(2)
+    expect(verdict.y - white.bottom).toBeLessThan(20)
+    expect(verdict.bottom).toBeLessThan(moves.bottom)
     await page.mouse.move(board.x + 50, board.y + 50)
     await page.mouse.wheel(0, -100)
     await expect(page.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
@@ -201,6 +201,12 @@ test('a long game scrolls inside its box, and the arrows look back through it', 
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('button', { name: 'Show 40. Nf3' })).toHaveAttribute('aria-current', 'step')
   await expect(page.getByRole('button', { name: 'g8, black knight' })).toBeVisible()
+  // In the middle of the game the comment comes along, under its own move and above the next one.
+  await page.getByRole('button', { name: 'First position' }).click()
+  for (let step = 0; step < 21; step += 1) await page.getByRole('button', { name: 'Next move' }).click()
+  const comment = page.getByRole('heading', { name: /^11\. Ng1 is|^11\. Nf3 is/ })
+  await expect(comment).toBeInViewport()
+  expect((await boxOf(comment)).y).toBeLessThan((await boxOf(page.getByRole('button', { name: /^Show 12\. / }))).y)
   await page.getByRole('button', { name: 'First position' }).click()
   await expect(page.getByRole('button', { name: 'Show 1. e4' })).toBeInViewport()
   await expect(page.getByRole('button', { name: 'e2, white pawn' })).toBeVisible()

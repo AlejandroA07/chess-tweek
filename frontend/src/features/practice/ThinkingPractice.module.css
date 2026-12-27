@@ -585,17 +585,9 @@
   padding-right: 0;
 }
 
-.movesBox {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: 0;
-}
-
-/* From the top of the board to its middle, whatever is under it (owner request, 2026-12-27). */
+/* From the top of the board to its middle, with the comment inside (owner requests, 2026-12-27). */
 .moveList {
   position: relative;
-  flex: none;
   height: calc(var(--board-size) / 2);
   overflow-y: auto;
 }
@@ -608,7 +600,7 @@
   list-style: none;
 }
 
-.moveList li {
+.moveRow {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
@@ -653,11 +645,8 @@
 
 .moveComment {
   display: grid;
-  flex: 0 1 auto;
-  align-content: start;
   gap: var(--space-2);
-  min-height: 0;
-  overflow-y: auto;
+  padding-block: var(--space-1) var(--space-2);
 }
 
 .moveComment > p {
@@ -667,6 +656,7 @@
 .boardControls {
   position: relative;
   flex: none;
+  margin-top: auto;
 }
 
 /* Opens upwards from the settings button, within the height of the board. */
@@ -949,25 +939,15 @@
     flex: none;
   }
 
-  .movesBox {
-    flex: none;
-    height: 24rem;
-  }
-
   .moveList {
-    height: 12rem;
+    height: 24rem;
   }
 }
 
 @media (max-width: 900px) {
-  .movesBox {
-    height: auto;
-    max-height: 24rem;
-  }
-
   .moveList {
     height: auto;
-    max-height: 12rem;
+    max-height: 24rem;
   }
 
   /* Right under the board. */

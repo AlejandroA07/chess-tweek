@@ -15,7 +15,7 @@ describe('PuzzleTraining', () => {
     expect(puzzleRoute('#/puzzles/random')).toEqual({ kind: 'random' })
     expect(puzzleRoute('#/puzzles/themes')).toEqual({ kind: 'themes' })
     expect(puzzleRoute('#/puzzles/openings')).toEqual({ kind: 'openings' })
-    expect(puzzleRoute('#/puzzles/openings/mine')).toEqual({ kind: 'my-openings' })
+    expect(puzzleRoute('#/puzzles/openings/mine')).toBeNull()
     expect(puzzleRoute('#/puzzles/category/opening-family/Caro-Kann_Defense')).toEqual({
       kind: 'category', category: 'opening-family', key: 'Caro-Kann_Defense',
     })
@@ -68,7 +68,7 @@ describe('PuzzleTraining', () => {
 
     const families = async () => (await screen.findAllByRole('heading', { level: 3 })).map((heading) => heading.textContent)
     expect(await families()).toEqual(['Sicilian Defense 9,000', 'Caro-Kann Defense 4,321'])
-    expect(screen.getByRole('link', { name: 'My Openings' })).toHaveAttribute('href', '#/puzzles/openings/mine')
+    expect(screen.getByRole('link', { name: 'My Openings' })).toHaveAttribute('href', '#/openings/mine')
     expect(screen.queryByText('By Category')).not.toBeInTheDocument()
     expect(screen.queryByText(/Choose one to open a puzzle/)).not.toBeInTheDocument()
     const sicilian = screen.getByRole('region', { name: /Sicilian Defense/ })
@@ -92,6 +92,30 @@ describe('PuzzleTraining', () => {
     expect(screen.getByRole('link', { name: /Gurgenidze/ })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Filter openings'), { target: { value: 'zz' } })
     expect(screen.getByText('No openings match.')).toBeInTheDocument()
+  })
+
+  it('adds an opening and a variation to My Openings from the list', async () => {
+    let cards: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
+      if (requestUrl(input) !== '/api/openings/cards') return response({ categories: categories() })
+      if (init?.method !== 'PUT') return response({ cards })
+      cards = (JSON.parse(init.body as string) as { cards: unknown[] }).cards
+      return new Response(null, { status: 204 })
+    })))
+    renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'openings' }} onSessionFailure={vi.fn()} />)
+
+    const sicilian = await screen.findByRole('region', { name: /Sicilian Defense/ })
+    fireEvent.click(within(sicilian).getByRole('button', { name: /Sicilian Defense/ }))
+    fireEvent.click(await within(sicilian).findByRole('button', { name: 'Add Sicilian Defense to My Openings' }))
+    fireEvent.click(within(sicilian).getByRole('button', { name: 'Add Najdorf Variation to My Openings' }))
+    expect(within(sicilian).getAllByText('In My Openings')).toHaveLength(2)
+    await waitFor(() => expect(cards).toEqual([{
+      key: 'Sicilian_Defense', name: 'Sicilian Defense',
+      variations: [{
+        key: 'Sicilian_Defense_Najdorf_Variation',
+        name: categories().find((entry) => entry.key === 'Sicilian_Defense_Najdorf_Variation')?.name,
+      }],
+    }]))
   })
 
   it('offers a retry when categories cannot load and reports a revoked session', async () => {

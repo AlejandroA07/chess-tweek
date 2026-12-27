@@ -16,12 +16,11 @@ export const puzzlesHandle: PageHandle = {
 }
 
 export function PuzzlesPage() {
-  const { access, accountKey, onSessionFailure } = useShell()
+  const { access, onSessionFailure } = useShell()
   const view = puzzleRoute(useHashAddress())
   if (view === null) return <DashboardPage />
   return (
     <PuzzleTraining
-      accountId={access === 'connected' ? accountKey : null}
       connectionState={access}
       route={view}
       onSessionFailure={onSessionFailure}

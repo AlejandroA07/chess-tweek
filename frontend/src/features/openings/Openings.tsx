@@ -20,7 +20,6 @@ import {
   fetchMasters,
   fetchMyGames,
   fetchNote,
-  fetchNoteIndex,
   games,
   NOTE_LIMIT,
   percent,
@@ -38,7 +37,6 @@ import {
   type MyGamesFilter,
   type MyGamesStatistics,
   type Note,
-  type NoteEntry,
   type RatingGroup,
   type Results,
   type Speed,
@@ -92,65 +90,6 @@ function statsFailure(error: unknown, onSessionFailure: (failure: SessionFailure
   return failure?.kind === 'not_connected' ? failure : otherFailure(error, onSessionFailure)
 }
 
-/** My Openings: the positions with notes, starter notes grouped by opening, then the owner's other notes. */
-export function OpeningNotes({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const [entries, setEntries] = useState<NoteEntry[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  // Raised by Try again: the notes are read once more.
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchNoteIndex(controller.signal).then(setEntries, (error: unknown) => {
-      if (otherFailure(error, onSessionFailure) !== null) setFailed(true)
-    })
-    return () => controller.abort()
-  }, [onSessionFailure, attempt])
-
-  const openings = entries === null ? [] : [...new Set(entries.flatMap((entry) => entry.opening === null ? [] : [entry.opening]))]
-  const others = entries?.filter((entry) => entry.opening === null) ?? []
-
-  return <div className={styles.page}>
-    <section className={panelStyles.panel} aria-labelledby="notes-title">
-      {/* Hidden: the page title is the only visible heading, and the outline should not skip a level. */}
-      <h2 id="notes-title" className={styles.visuallyHidden}>Positions with notes</h2>
-      {entries !== null && entries.length === 0 &&
-        <p className={panelStyles.muted}>No notes yet. Open a position in the <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Explorer</Link> and write one.</p>}
-      {failed && <div className={panelStyles.notice} role="alert">
-        <p>The notes could not be loaded.</p>
-        <button type="button" onClick={() => {
-          setFailed(false)
-          setAttempt((count) => count + 1)
-        }}>Try again</button>
-      </div>}
-      {entries === null && !failed && <p role="status">Loading notes…</p>}
-      {openings.map((opening) => <div key={opening} className={styles.noteGroup}>
-        <h3 className={styles.noteGroupTitle}>{opening}</h3>
-        <ul className={styles.noteList}>
-          {entries!.filter((entry) => entry.opening === opening).map((entry) =>
-            <NoteLink key={entry.fen + entry.title} entry={entry} />)}
-        </ul>
-      </div>)}
-      {others.length > 0 && <div className={styles.noteGroup}>
-        <h3 className={styles.noteGroupTitle}>Your other notes</h3>
-        <ul className={styles.noteList}>{others.map((entry) => <NoteLink key={entry.fen} entry={entry} />)}</ul>
-      </div>}
-    </section>
-  </div>
-}
-
-function NoteLink({ entry }: { entry: NoteEntry }) {
-  const href = entry.uciMoves.length > 0
-    ? explorerHref({ from: null, moves: entry.uciMoves })
-    : explorerHref({ from: entry.fen, moves: [] })
-  return <li>
-    <Link to={routePath(href)}>{entry.title ?? 'Your note'}</Link>
-    {entry.moves.length > 0 && <span className={styles.technical}>{movesText(entry.moves)}</span>}
-    <span className={styles.sourceLabel}>{entry.source === 'starter' ? 'Starter note' : 'Your note'}</span>
-    <p>{entry.excerpt}</p>
-  </li>
-}
-
 /**
  * A move with its number when White plays it, or when it opens a line with Black to move.
  * {@code firstMove} is the move number of the line's start position.
@@ -159,11 +98,6 @@ export function moveLabel(index: number, san: string, whiteFirst: boolean, first
   const ply = whiteFirst ? index : index + 1
   if (ply % 2 === 0) return `${firstMove + ply / 2}. ${san}`
   return index === 0 ? `${firstMove + (ply - 1) / 2}… ${san}` : san
-}
-
-/** SAN moves from the standard start with move numbers, such as "1. d4 d5 2. Bf4". */
-function movesText(moves: readonly string[]) {
-  return moves.map((move, index) => moveLabel(index, move, true)).join(' ')
 }
 
 type ReadyStats =

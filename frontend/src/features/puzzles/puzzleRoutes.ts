@@ -67,7 +67,6 @@ export type PuzzleRoute =
   | { kind: 'dashboard' }
   | { kind: 'themes' }
   | { kind: 'openings' }
-  | { kind: 'my-openings' }
   | { kind: 'random' }
   | { kind: 'category'; category: CategoryKind; key: string }
   | { kind: 'repetition' }
@@ -92,7 +91,6 @@ export function puzzleRoute(hash: string): PuzzleRoute | null {
   if (hash === '#/puzzles') return { kind: 'dashboard' }
   if (hash === '#/puzzles/themes') return { kind: 'themes' }
   if (hash === '#/puzzles/openings') return { kind: 'openings' }
-  if (hash === '#/puzzles/openings/mine') return { kind: 'my-openings' }
   if (hash === '#/puzzles/random') return { kind: 'random' }
   if (hash === '#/puzzles/repetition') return { kind: 'repetition' }
   if (hash === '#/puzzles/repetition/mastered') return { kind: 'mastered' }

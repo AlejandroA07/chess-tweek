@@ -6,6 +6,7 @@ export const queryKeys = {
   puzzleLists: ['puzzles', 'lists'],
   puzzleMastered: ['puzzles', 'mastered'],
   puzzleCategories: ['puzzles', 'categories'],
+  openingCards: ['openings', 'cards'],
   ownOverview: ['own-puzzles', 'overview'],
   ownLists: ['own-puzzles', 'lists'],
   ownMastered: ['own-puzzles', 'mastered'],

@@ -45,7 +45,7 @@ import { errorCode } from '../../shared/api/responseErrorCode'
 import { ExplorerRequestError, read, requireResponse, type ExplorerFailure } from './explorerNotes'
 import type { ExplorerRoute } from './explorerRoutes'
 
-export { ExplorerRequestError, fetchNoteIndex, type ExplorerFailure, type NoteEntry } from './explorerNotes'
+export { ExplorerRequestError, type ExplorerFailure } from './explorerNotes'
 export {
   START_FEN, explorerHref, parseExplorerRoute, parseStudyRoute, studyHref, type ExplorerRoute, type StudyRoute,
 } from './explorerRoutes'

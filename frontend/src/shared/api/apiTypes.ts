@@ -135,6 +135,11 @@ export interface BotRepertoireResponse {
     name: string;
 }
 
+export interface CardVariationBody {
+    key: string;
+    name: string;
+}
+
 export interface CatalogResponse {
     games: GameCard[];
     limit: number;
@@ -984,6 +989,16 @@ export interface OpenedResponse {
 export interface Opening {
     eco: string;
     name: string | null;
+}
+
+export interface OpeningCardBody {
+    key: string;
+    name: string;
+    variations: CardVariationBody[];
+}
+
+export interface OpeningCardsResponse {
+    cards: OpeningCardBody[];
 }
 
 export interface OpeningExplorerOpeningResponse {

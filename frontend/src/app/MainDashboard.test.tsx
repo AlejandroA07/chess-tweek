@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, renderWithRouter } from '../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MainDashboard } from './MainDashboard'
-import { START_FEN } from '../features/openings/openingExplorer'
 import { requestUrl, settle } from '../test/fetchStub'
 
 const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered']
@@ -18,7 +17,7 @@ describe('MainDashboard', () => {
     expect(await screen.findByText('120 stored games')).toBeInTheDocument()
     expect(screen.queryByText('No reports yet')).not.toBeInTheDocument()
     expect(await screen.findByText('15 puzzles completed')).toBeInTheDocument()
-    expect(await screen.findByText('1 position with notes in 1 opening')).toBeInTheDocument()
+    expect(await screen.findByText('1 opening')).toBeInTheDocument()
   })
 
   it('requests nothing while the account cannot be read, and offers Try again', () => {
@@ -80,9 +79,7 @@ function respond(url: string, overrides: Record<string, Response>) {
   if (url === '/api/training/puzzles/repetition') {
     return json({ lists: LISTS.map((list, index) => ({ list, puzzles: [5, 4, 3, 2, 1][index] })) })
   }
-  if (url === '/api/explorer/notes/index') {
-    return json({ entries: [{ source: 'owner', opening: 'London System', title: null, moves: [], uciMoves: [], fen: START_FEN, excerpt: 'A plan.' }] })
-  }
+  if (url === '/api/openings/cards') return json({ cards: [{ key: 'Italian_Game', name: 'Italian Game', variations: [] }] })
   throw new Error(`Unexpected request: ${url}`)
 }
 

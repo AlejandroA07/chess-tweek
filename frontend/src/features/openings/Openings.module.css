@@ -70,14 +70,6 @@
   background: var(--color-primary-hover);
 }
 
-/* Two classes, so it wins over the shared panel's heading rule whatever order the pages'
-   styles load in (issue #192). */
-.noteGroup .noteGroupTitle {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
 .noteList,
 .gameList {
   display: grid;

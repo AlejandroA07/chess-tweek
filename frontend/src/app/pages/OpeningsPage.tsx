@@ -10,7 +10,7 @@ import { AccountPending } from '../../shared/ui/AccountPending'
 
 const SavedPlaythroughPage = lazy(() => import('../../features/openings/SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughPage })))
 const OpeningStudy = lazy(() => import('../../features/openings/OpeningStudy').then((m) => ({ default: m.OpeningStudy })))
-const OpeningNotes = lazy(() => import('../../features/openings/Openings').then((m) => ({ default: m.OpeningNotes })))
+const MyOpenings = lazy(() => import('../../features/openings/MyOpenings').then((m) => ({ default: m.MyOpenings })))
 const Openings = lazy(() => import('../../features/openings/Openings').then((m) => ({ default: m.Openings })))
 const OpeningsDashboard = lazy(() => import('../../features/openings/OpeningsDashboard').then((m) => ({ default: m.OpeningsDashboard })))
 const StudySourcesPanel = lazy(() => import('../../features/openings/OpeningStudySources').then((m) => ({ default: m.StudySourcesPanel })))
@@ -54,7 +54,7 @@ export function OpeningsPage() {
     return <OpeningStudy key={`${accountKey} ${studyHref(study)}`} route={study} onSessionFailure={onSessionFailure} />
   }
   if (page === 'home') return <OpeningsDashboard key={accountKey} connectionState={access} onSessionFailure={onSessionFailure} />
-  if (page === 'mine' && connected) return <OpeningNotes key={accountKey} onSessionFailure={onSessionFailure} />
+  if (page === 'mine' && connected) return <MyOpenings key={accountKey} onSessionFailure={onSessionFailure} />
   if (page === 'studies' && connected) return <StudySourcesPanel key={accountKey} onSessionFailure={onSessionFailure} />
   if (repertoire !== null && connected) {
     return <Repertoires key={accountKey} route={repertoire} onSessionFailure={onSessionFailure} />

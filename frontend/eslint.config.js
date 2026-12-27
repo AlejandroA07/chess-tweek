@@ -16,7 +16,7 @@ const publicFiles = {
     'deletedGames', 'gameCatalog', 'gameLists', 'gameRef', 'gameRetrieval', 'reviewData', 'tacticText',
   ],
   imported: ['importApi', 'importedRoutes', 'importText'],
-  openings: ['MyOpenings', 'openingExplorer', 'studyText'],
+  openings: ['savedOpenings', 'openingExplorer', 'studyText'],
   practice: ['guidedGameApi', 'thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [
     'TacticPatterns', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer',

@@ -1,10 +1,5 @@
-// What the Dashboard reads from the explorer client: its request errors and the notes index.
-// Apart from the client so the Dashboard loads without the explorer's parsers.
-import type { IndexEntryBody, IndexResponse } from '../../shared/api/apiTypes'
+// How the explorer client sends a request and the errors it reports.
 import { errorCode } from '../../shared/api/responseErrorCode'
-
-/** One note in the notes index, as the server writes it (spec 5.4). */
-export type NoteEntry = IndexEntryBody
 
 export type ExplorerFailure =
   | { kind: 'not_connected' }
@@ -18,10 +13,6 @@ export class ExplorerRequestError extends Error {
   constructor(readonly failure: ExplorerFailure) {
     super(failure.kind)
   }
-}
-
-export async function fetchNoteIndex(signal?: AbortSignal): Promise<NoteEntry[]> {
-  return (await read('/api/explorer/notes/index', signal) as IndexResponse).entries
 }
 
 export async function read(url: string, signal?: AbortSignal): Promise<unknown> {

@@ -1,7 +1,7 @@
 import { screen, waitFor, renderWithRouter } from '../../test/render'
+import { parseOpeningCardRoute } from './openingsRoutes'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OpeningsDashboard, notesText, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
-import { START_FEN } from './openingExplorer'
+import { OpeningsDashboard, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
 import { requestUrl, settle } from '../../test/fetchStub'
 
 describe('OpeningsDashboard', () => {
@@ -21,7 +21,7 @@ describe('OpeningsDashboard', () => {
     expect(screen.getByRole('list', { name: 'Openings areas' })).toHaveAttribute('data-columns', '2')
 
     expect(screen.getByText('Masters, Lichess, and your own games')).toBeInTheDocument()
-    expect(await screen.findByText('3 positions with notes in 2 openings')).toBeInTheDocument()
+    expect(await screen.findByText('2 openings')).toBeInTheDocument()
     expect(await screen.findByText('1 of 20 studies saved')).toBeInTheDocument()
     expect(await screen.findByText('2 repertoires with 9 prepared moves')).toBeInTheDocument()
   })
@@ -40,7 +40,7 @@ describe('OpeningsDashboard', () => {
     renderWithRouter(<OpeningsDashboard connectionState="connected" onSessionFailure={onSessionFailure} />)
 
     expect(await screen.findByText('Could not be loaded')).toBeInTheDocument()
-    expect(await screen.findByText('3 positions with notes in 2 openings')).toBeInTheDocument()
+    expect(await screen.findByText('2 openings')).toBeInTheDocument()
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 
@@ -50,12 +50,12 @@ describe('OpeningsDashboard', () => {
     expect(openingsPage('#/openings/studies')).toBe('studies')
     expect(openingsPage('#/openings/explore')).toBeNull()
     expect(openingsPage('#/openings/mine/x')).toBeNull()
+    expect(parseOpeningCardRoute('#/openings/mine/Caro-Kann_Defense')).toBe('Caro-Kann_Defense')
+    expect(parseOpeningCardRoute('#/openings/mine')).toBeNull()
+    expect(parseOpeningCardRoute('#/openings/mine/a/b')).toBeNull()
   })
 
   it('words the counts plainly', () => {
-    expect(notesText([])).toBe('No notes yet')
-    expect(notesText([note(null)])).toBe('1 position with notes')
-    expect(notesText([note('London System')])).toBe('1 position with notes in 1 opening')
     expect(studiesText(0, 20)).toBe('No studies saved yet')
     expect(studiesText(2, 20)).toBe('2 of 20 studies saved')
     expect(repertoiresText({ repertoires: [], limit: 50 })).toBe('No repertoires yet')
@@ -63,13 +63,9 @@ describe('OpeningsDashboard', () => {
   })
 })
 
-function note(opening: string | null) {
-  return { source: 'owner' as const, opening, title: null, moves: [], uciMoves: [], fen: START_FEN, excerpt: 'A plan.' }
-}
-
 function repertoire(id: number, moveCount: number) {
   return {
-    id, name: `Repertoire ${id}`, color: 'white' as const, startMoves: [], moveCount, coverageTarget: 1000,
+    id, name: `Repertoire ${id}`, subname: '', note: '', color: 'white' as const, startMoves: [], moveCount, coverageTarget: 1000,
     updatedAt: '2026-12-05T10:00:00Z',
   }
 }
@@ -77,12 +73,13 @@ function repertoire(id: number, moveCount: number) {
 function respond(url: string, overrides: Record<string, Response>) {
   if (url in overrides) return overrides[url]
   if (url === '/api/repertoires') return json({ repertoires: [repertoire(1, 5), repertoire(2, 4)], limit: 50 })
-  if (url === '/api/explorer/notes/index') {
-    return json({ entries: [note('London System'), note('Caro-Kann Defense'), note(null)] })
+  if (url === '/api/openings/cards') {
+    return json({ cards: [
+      { key: 'Italian_Game', name: 'Italian Game', line: [], variations: [], studies: [], repertoires: [] }, { key: 'Bird_Opening', name: 'Bird Opening', line: [], variations: [], studies: [], repertoires: [] },
+    ] })
   }
   if (url === '/api/study/sources') {
     return json({
-      starters: [],
       studies: [{
         id: 'AbCdEfGh', name: 'London basics', author: 'someone', chapters: 4,
         fetchedAt: '2026-12-01T10:00:00Z', url: 'https://lichess.org/study/AbCdEfGh',

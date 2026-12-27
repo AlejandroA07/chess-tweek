@@ -3,8 +3,8 @@ import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } fr
 import styles from './MainDashboard.module.css'
 import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from '../features/games/gameCatalog'
 import { gameCountText } from '../features/games/gameLists'
-import { ExplorerRequestError, fetchNoteIndex } from '../features/openings/explorerNotes'
-import { notesText } from '../features/openings/dashboardText'
+import { ExplorerRequestError } from '../features/openings/explorerNotes'
+import { loadCards, savedOpeningsText } from '../features/openings/savedOpenings'
 import { completedText, openingsText } from '../features/puzzles/dashboardText'
 import { loadListCounts, PuzzleRequestError } from '../features/puzzles/puzzles'
 import type { AccountAccess } from '../shared/ui/AccountPending'
@@ -46,7 +46,7 @@ export function MainDashboard({
       (total) => gameCountText(total, 'stored games'))
     settle(loadListCounts(controller.signal), setPuzzles,
       (counts) => completedText(counts.reduce((sum, count) => sum + count.puzzles, 0)))
-    settle(fetchNoteIndex(controller.signal), setOpenings, notesText)
+    settle(loadCards(controller.signal), setOpenings, savedOpeningsText)
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
@@ -80,7 +80,7 @@ export function MainDashboard({
           },
           {
             title: 'Openings',
-            detail: 'The opening explorer, the positions you keep notes on, and your Lichess studies.',
+            detail: 'The opening explorer, the openings you add with their puzzles, and your Lichess studies.',
             href: '#/openings',
             status: connectedStatus(connectionState, openings),
           },

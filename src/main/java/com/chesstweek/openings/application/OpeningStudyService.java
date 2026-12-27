@@ -1,7 +1,5 @@
 package com.chesstweek.openings.application;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
@@ -16,12 +14,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
 import com.chesstweek.openings.api.OpeningStudies;
@@ -35,14 +31,12 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 @Service
 public class OpeningStudyService implements OpeningStudies {
 
-    static final String STARTER_RESOURCE = "training/starter-studies.json";
     private static final Duration WAIT = Duration.ofSeconds(30);
     private static final long DEFAULT_RETRY_SECONDS = 60;
 
     private final SourceClients client;
     private final StudyStore store;
     private final Clock clock;
-    private final List<StarterStudy> starters;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final ReentrantLock upstream = new ReentrantLock(true);
     private final AtomicReference<Instant> retryAllowedAt = new AtomicReference<>(Instant.EPOCH);
@@ -56,12 +50,6 @@ public class OpeningStudyService implements OpeningStudies {
         this.client = client;
         this.store = store;
         this.clock = clock;
-        this.starters = loadStarters();
-    }
-
-    @Override
-    public List<StarterStudy> starterStudies() {
-        return starters;
     }
 
     @Override
@@ -256,24 +244,4 @@ public class OpeningStudyService implements OpeningStudies {
         return delay;
     }
 
-    /** The shipped starter list; a malformed list stops startup. */
-    private List<StarterStudy> loadStarters() {
-        try (InputStream input = new ClassPathResource(STARTER_RESOURCE).getInputStream()) {
-            JsonNode studies = objectMapper.readTree(input).get("studies");
-            var list = new ArrayList<StarterStudy>();
-            for (JsonNode node : studies) {
-                var starter = new StarterStudy(
-                        node.get("id").stringValue(), node.get("opening").stringValue(),
-                        node.get("name").stringValue(), node.get("author").stringValue());
-                if (!OpeningStudies.validStudyId(starter.id())
-                        || list.stream().anyMatch(existing -> existing.id().equals(starter.id()))) {
-                    throw new IllegalStateException("Invalid starter study list");
-                }
-                list.add(starter);
-            }
-            return List.copyOf(list);
-        } catch (IOException | RuntimeException exception) {
-            throw new IllegalStateException("The starter study list could not be read", exception);
-        }
-    }
 }

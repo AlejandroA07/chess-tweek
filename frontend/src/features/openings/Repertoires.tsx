@@ -4,7 +4,10 @@ import { routePath } from '../../shared/ui/routePath'
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 import { positionKey } from '../../shared/chess/boardPosition'
 import { lastMoveText } from '../../shared/chess/moveCount'
-import { RepertoireTrainer, TrainButton } from './RepertoireTrainer'
+import { RepertoireStudio } from './RepertoireStudio'
+import { RepertoireTrainer } from './RepertoireTrainer'
+import { TitleFields } from './RepertoireFields'
+import { colorName, failureText, otherFailure, positionAt, statsFailure, type Failure, type OnSessionFailure } from './repertoireText'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { moveLabel, NotePanel } from './Openings'
 import styles from './Openings.module.css'
@@ -13,10 +16,9 @@ import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { NeedsPiece } from '../../shared/ui/NeedsPiece'
 import own from './Repertoires.module.css'
+import { MAX_LINE } from './repertoireTraining'
 import {
-  explorerHref,
   ExplorerRequestError,
-  type ExplorerFailure,
   fetchLichess,
   fetchLine,
   games,
@@ -25,88 +27,38 @@ import {
   type Line,
 } from './openingExplorer'
 import {
+  addLine,
   COVERAGE_RATINGS,
   COVERAGE_SPEEDS,
-  createRepertoire,
   deleteRepertoire,
   exportHref,
   loadCoverage,
   loadRepertoire,
-  loadRepertoires,
-  MAX_REPERTOIRES,
   MAX_TARGET,
   moveText,
-  NAME_MAX_LENGTH,
+  removeMove,
   REPERTOIRES,
   repertoireHref,
-  RepertoireRequestError,
+  trainHref,
   updateRepertoire,
   type Coverage,
   type Gap,
   type Repertoire,
-  type RepertoireColor,
-  type RepertoireFailure,
-  type RepertoireList,
   type RepertoireMove,
   type RepertoireRoute,
 } from './repertoireApi'
 
-type SessionFailure = 'not_connected' | 'session_unavailable'
-type Props = { route: RepertoireRoute; onSessionFailure: (failure: SessionFailure) => void }
+type Props = { route: RepertoireRoute; onSessionFailure: OnSessionFailure }
 
 /** The coverage games, as the page names them (owner decision, 2026-12-05). */
 const COVERAGE_GAMES = 'Lichess Rapid games rated 1600–1999'
 
-/** The Repertoires list (with the form for a new one), one repertoire's view, or a training session. */
+/** The Repertoires page with its board, one repertoire's own page, or training. */
 export function Repertoires({ route, onSessionFailure }: Props) {
   switch (route.kind) {
-    case 'list': return <RepertoireListPage start={route.start} onSessionFailure={onSessionFailure} />
+    case 'list': return <RepertoireStudio key={route.start.join(',')} start={route.start} onSessionFailure={onSessionFailure} />
     case 'builder': return <Builder key={route.id} id={route.id} moves={route.moves} onSessionFailure={onSessionFailure} />
-    case 'trainer': return <RepertoireTrainer key={route.sessionId} sessionId={route.sessionId} onSessionFailure={onSessionFailure} />
-  }
-}
-
-/** Why a request failed: a repertoire request or a Lichess explorer request. */
-type Failure = RepertoireFailure | ExplorerFailure['kind']
-
-/**
- * Hands a lost session to the app and returns null; returns any other failure's code, or null for
- * a cancelled request.
- */
-function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): Failure | null {
-  if (error instanceof DOMException && error.name === 'AbortError') return null
-  const code: Failure = error instanceof RepertoireRequestError ? error.code
-    : error instanceof ExplorerRequestError ? error.failure.kind
-      : 'unavailable'
-  if (code === 'not_connected' || code === 'session_unavailable') {
-    onSessionFailure(code)
-    return null
-  }
-  return code
-}
-
-/**
- * As {@link otherFailure}, but a missing Lichess connection is also shown where the Lichess games
- * would be: the profile works without Lichess, so the repertoire goes on (decision 14).
- */
-function statsFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): Failure | null {
-  const lichessMissing = error instanceof ExplorerRequestError ? error.failure.kind === 'not_connected'
-    : error instanceof RepertoireRequestError && error.code === 'not_connected'
-  if (lichessMissing) {
-    onSessionFailure('not_connected')
-    return 'not_connected'
-  }
-  return otherFailure(error, onSessionFailure)
-}
-
-function failureText(code: Failure): string {
-  switch (code) {
-    case 'not_found': return 'This repertoire no longer exists.'
-    case 'name_taken': return 'You already have a repertoire with this name. Choose another name.'
-    case 'too_many': return `You have the most repertoires Chess Tweek keeps (${MAX_REPERTOIRES}). Delete one to make another.`
-    case 'illegal_move': return 'That move is not legal here.'
-    case 'invalid': return 'Chess Tweek could not accept this. Check what you entered.'
-    default: return 'Chess Tweek could not reach its local service. Nothing has changed; try again.'
+    case 'train': return <RepertoireTrainer key={trainHref(route.target)} target={route.target} onSessionFailure={onSessionFailure} />
   }
 }
 
@@ -114,121 +66,6 @@ function startText(startMoves: readonly string[]) {
   return startMoves.length === 0
     ? 'From the first move'
     : `After ${startMoves.map((move, index) => moveLabel(index, move, true)).join(' ')}`
-}
-
-function colorName(color: RepertoireColor) {
-  return color === 'white' ? 'White' : 'Black'
-}
-
-function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSessionFailure: Props['onSessionFailure'] }) {
-  const [list, setList] = useState<RepertoireList | null>(null)
-  const [failed, setFailed] = useState(false)
-  // Raised by Try again: the repertoires are read once more.
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    loadRepertoires(controller.signal).then(setList, (error: unknown) => {
-      if (otherFailure(error, onSessionFailure) !== null) setFailed(true)
-    })
-    return () => controller.abort()
-  }, [onSessionFailure, attempt])
-
-  return <div className={styles.page}>
-    <section className={panelStyles.panel} aria-labelledby="repertoires-title">
-      <h2 id="repertoires-title">Your repertoires</h2>
-      {failed && <div className={panelStyles.notice} role="alert">
-        <p>The repertoires could not be loaded.</p>
-        <button type="button" onClick={() => {
-          setFailed(false)
-          setAttempt((count) => count + 1)
-        }}>Try again</button>
-      </div>}
-      {list === null && !failed && <p role="status">Loading repertoires…</p>}
-      {list !== null && list.repertoires.length === 0 && <p className={panelStyles.muted}>No repertoires yet. Make one below.</p>}
-      {list !== null && list.repertoires.length > 0 && <ul className={own.repertoireList}>
-        {list.repertoires.map((repertoire) => <li key={repertoire.id}>
-          <Link to={routePath(repertoireHref(repertoire.id))}>{repertoire.name}</Link>
-          <span className={styles.sourceLabel}>{colorName(repertoire.color)}</span>
-          <span className={styles.technical}>{startText(repertoire.startMoves)}</span>
-          <span className={panelStyles.muted}>
-            {repertoire.moveCount === 1 ? '1 prepared move' : `${repertoire.moveCount.toLocaleString()} prepared moves`}
-            {' · '}covered below {repertoire.coverageTarget.toLocaleString()} games
-          </span>
-        </li>)}
-      </ul>}
-    </section>
-    <NewRepertoire start={start} full={list !== null && list.repertoires.length >= list.limit} onSessionFailure={onSessionFailure} />
-  </div>
-}
-
-function NewRepertoire({ start, full, onSessionFailure }: {
-  start: string[]
-  full: boolean
-  onSessionFailure: Props['onSessionFailure']
-}) {
-  const nameId = useId()
-  const [name, setName] = useState('')
-  const [line, setLine] = useState<Line | null>(null)
-  const [color, setColor] = useState<RepertoireColor>('white')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (start.length === 0) return
-    const controller = new AbortController()
-    fetchLine(null, start, controller.signal).then((value) => {
-      setLine(value)
-      // The side to move at the start is usually the repertoire's opponent: after 1.e4 it is Black's repertoire.
-      setColor(value.fen.split(' ')[1] === 'b' ? 'black' : 'white')
-    }, (error: unknown) => {
-      if (otherFailure(error, onSessionFailure) !== null) setMessage('This start position could not be read.')
-    })
-    return () => controller.abort()
-  }, [start, onSessionFailure])
-
-  const startSans = line?.moves.map((move) => move.san) ?? []
-
-  return <section className={panelStyles.panel} aria-labelledby="new-repertoire-title">
-    <h2 id="new-repertoire-title">New repertoire</h2>
-    <form className={own.form} onSubmit={(event) => {
-      event.preventDefault()
-      if (name.trim() === '') return
-      setBusy(true)
-      setMessage(null)
-      createRepertoire(name.trim(), color, start).then((created) => {
-        window.location.hash = repertoireHref(created.repertoire.id)
-      }, (error: unknown) => {
-        const code = otherFailure(error, onSessionFailure)
-        if (code !== null) setMessage(failureText(code))
-      }).finally(() => setBusy(false))
-    }}>
-      <label htmlFor={nameId}>Name</label>
-      <input id={nameId} value={name} maxLength={NAME_MAX_LENGTH} required onChange={(event) => setName(event.target.value)} />
-      <fieldset className={styles.choice}>
-        <legend>You play</legend>
-        {(['white', 'black'] as const).map((value) => <label key={value}>
-          <input type="radio" name="repertoire-color" value={value} checked={color === value} onChange={() => setColor(value)} />
-          {colorName(value)}
-        </label>)}
-      </fieldset>
-      <p>
-        <strong>Starts:</strong>{' '}
-        <span className={styles.technical}>{start.length === 0 ? 'From the first move' : line === null ? 'Loading…' : startText(startSans)}</span>
-      </p>
-      <p className={panelStyles.muted}>
-        To start later in the game, open the position in the <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Explorer</Link> and
-        choose “New repertoire from here”. Coverage only counts from the start position.
-      </p>
-      {message !== null && <p role="alert">{message}</p>}
-      {full && <p className={panelStyles.muted}>You have the most repertoires Chess Tweek keeps. Delete one to make another.</p>}
-      <div className={styles.noteActions}>
-        <button type="submit" className={styles.primaryButton} disabled={busy || full || (start.length > 0 && line === null)}>
-          {busy ? 'Creating…' : 'Create repertoire'}
-        </button>
-      </div>
-    </form>
-  </section>
 }
 
 type StatsState =
@@ -343,10 +180,10 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
 
   const markChanged = () => setCoverage((state) => state.kind === 'ready' ? { ...state, changed: true } : state)
 
-  /** Plays a move from the shown position to explore; the repertoire does not change. */
+  /** Plays a move from the shown position; it is saved only when the owner says so. */
   const play = (uci: string) => {
     const playedMoves = [...lineUcis(cursor), uci]
-    if (playedMoves.length > 200) return
+    if (playedMoves.length > MAX_LINE) return
     window.location.hash = repertoireHref(id, playedMoves)
   }
 
@@ -400,11 +237,13 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
       <div className={styles.sideColumn}>
         <section className={panelStyles.panel} aria-labelledby="repertoire-title">
           <h2 id="repertoire-title">{repertoire.repertoire.name}</h2>
+          {repertoire.repertoire.subname !== '' && <p><strong>{repertoire.repertoire.subname}</strong></p>}
+          {repertoire.repertoire.note !== '' && <p className={own.repertoireNote}>{repertoire.repertoire.note}</p>}
           <p className={panelStyles.muted}>
             {colorName(color)} · <span className={styles.technical}>{startText(repertoire.repertoire.startMoves)}</span>
             {' · '}{repertoire.moves.length === 1 ? '1 prepared move' : `${repertoire.moves.length.toLocaleString()} prepared moves`}
           </p>
-          <TrainButton repertoireId={id} onSessionFailure={onSessionFailure} />
+          <p><Link className={styles.primaryLink} to={routePath(trainHref({ kind: 'repertoire', id }))}>Train this repertoire</Link></p>
           <PositionStatus fen={fen} inRepertoire={inRepertoire} ownerToMove={ownerToMove} prepared={preparedHere} />
           {sans.length > 0 && <ol className={styles.moveList} aria-label="Line from the repertoire's start">
             {sans.map((san, index) => <li key={index}>
@@ -415,6 +254,8 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           </ol>}
           {preparedHere.length > 0 && <PreparedMoves moves={preparedHere} disabled={!moving}
             onOpen={(move) => { window.location.hash = repertoireHref(id, [...lineUcis(cursor), move.uci]) }} />}
+          {line !== null && !lineFailed && <SaveMoves key={line.moves.slice(0, cursor).map((move) => move.uci).join(',')} repertoire={repertoire} graph={graph} line={line} cursor={cursor} disabled={!moving}
+            onChanged={(value) => { setRepertoire(value); markChanged() }} onSessionFailure={onSessionFailure} />}
         </section>
         <CoveragePanel state={coverage} target={target} gapIndex={gapIndex} disabled={!moving}
           onCheck={() => void checkCoverage()} onGoToGap={goToGap} />
@@ -455,7 +296,7 @@ function PositionStatus({ fen, inRepertoire, ownerToMove, prepared }: {
 }) {
   if (fen === null) return null
   if (!inRepertoire) {
-    return <p className={own.positionStatus}>Not in this repertoire. Moves played here only explore.</p>
+    return <p className={own.positionStatus}>Not in this repertoire yet.</p>
   }
   if (ownerToMove) {
     return <p className={own.positionStatus} data-kind={prepared.length === 0 ? 'gap' : 'ready'}>
@@ -469,6 +310,76 @@ function PositionStatus({ fen, inRepertoire, ownerToMove, prepared }: {
       ? 'Opponent to move: no replies prepared yet.'
       : `Opponent to move: ${prepared.length === 1 ? '1 reply' : `${prepared.length} replies`} prepared.`}
   </p>
+}
+
+/**
+ * Saves the moves on the board, up to the shown one, that the repertoire does not hold yet, and
+ * deletes the shown move. Your side has one move per position, so another one replaces it only
+ * after the page names both.
+ */
+function SaveMoves({ repertoire, graph, line, cursor, disabled, onChanged, onSessionFailure }: {
+  repertoire: Repertoire
+  graph: Graph
+  line: Line
+  cursor: number
+  disabled: boolean
+  onChanged: (value: Repertoire) => void
+  onSessionFailure: Props['onSessionFailure']
+}) {
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const id = repertoire.repertoire.id
+  const steps = line.moves.slice(0, cursor).map((move, index) => ({ ...move, from: positionAt(line, index) }))
+  const last = steps.at(-1)
+  if (last === undefined) return null
+  const here = (fen: string) => graph.byFrom.get(positionKey(fen)) ?? []
+  const missing = steps.filter((step) => here(step.from).every((move) => move.uci !== step.uci))
+  const replaced = missing.flatMap((step) => here(step.from).filter((move) => move.ownerMove))
+
+  const run = (action: Promise<Repertoire>, done: () => void) => {
+    setBusy(true)
+    setMessage(null)
+    action.then((value) => {
+      onChanged(value)
+      done()
+    }, (error: unknown) => {
+      const code = otherFailure(error, onSessionFailure)
+      if (code === null) return
+      setMessage(failureText(code))
+      if (code === 'move_conflict') loadRepertoire(id).then(onChanged, () => undefined)
+    }).finally(() => setBusy(false))
+  }
+  const ucis = steps.map((step) => step.uci)
+
+  return <div>
+    {missing.length > 0 && <>
+      {replaced.length > 0 && <p className={panelStyles.notice}>
+        You already play {replaced.map((move) => moveText(move.from, move.san)).join(' and ')} in this line. Saving replaces it, and the moves that only it led to go too.
+      </p>}
+      <div className={styles.noteActions}>
+        <button type="button" className={styles.primaryButton} disabled={disabled || busy}
+          onClick={() => run(addLine(id, ucis, replaced.length > 0), () => undefined)}>
+          {busy ? 'Saving…' : replaced.length > 0
+            ? `Replace with ${missing.map((step) => moveText(step.from, step.san)).join(' ')}`
+            : `Save ${missing.map((step) => moveText(step.from, step.san)).join(' ')}`}
+        </button>
+      </div>
+    </>}
+    {missing.length === 0 && !confirming && <div className={styles.noteActions}>
+      <button type="button" className={styles.textButton} disabled={disabled || busy} onClick={() => setConfirming(true)}>
+        Delete {moveText(last.from, last.san)}
+      </button>
+    </div>}
+    {confirming && <div className={styles.confirm} role="group" aria-label={`Delete ${moveText(last.from, last.san)}`}>
+      <p>Delete {moveText(last.from, last.san)} and the moves that only it leads to? This cannot be undone.</p>
+      <button type="button" autoFocus onClick={() => setConfirming(false)}>Keep it</button>
+      <button type="button" className={own.danger} disabled={busy} onClick={() => run(removeMove(id, ucis), () => {
+        window.location.hash = repertoireHref(id, ucis.slice(0, -1))
+      })}>Delete</button>
+    </div>}
+    {message !== null && <p role="alert">{message}</p>}
+  </div>
 }
 
 function PreparedMoves({ moves, disabled, onOpen }: {
@@ -666,10 +577,11 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
   onSaved: (value: Repertoire) => void
   onSessionFailure: Props['onSessionFailure']
 }) {
-  const nameId = useId()
   const targetId = useId()
   const summary = repertoire.repertoire
   const [name, setName] = useState(summary.name)
+  const [subname, setSubname] = useState(summary.subname)
+  const [note, setNote] = useState(summary.note)
   const [target, setTarget] = useState(String(summary.coverageTarget))
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -684,7 +596,7 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
       if (name.trim() === '' || !validTarget) return
       setBusy(true)
       setMessage(null)
-      updateRepertoire(summary.id, name.trim(), targetValue).then((value) => {
+      updateRepertoire(summary.id, { name: name.trim(), subname: subname.trim(), note: note.trim() }, targetValue).then((value) => {
         onSaved(value)
         setMessage('Saved.')
       }, (error: unknown) => {
@@ -692,8 +604,7 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
         if (code !== null) setMessage(failureText(code))
       }).finally(() => setBusy(false))
     }}>
-      <label htmlFor={nameId}>Name</label>
-      <input id={nameId} value={name} maxLength={NAME_MAX_LENGTH} required onChange={(event) => setName(event.target.value)} />
+      <TitleFields name={name} subname={subname} note={note} onName={setName} onSubname={setSubname} onNote={setNote} />
       <label htmlFor={targetId}>Coverage target (games)</label>
       <input id={targetId} type="number" inputMode="numeric" min={1} max={MAX_TARGET} step={1} value={target}
         aria-describedby={`${targetId}-help`} onChange={(event) => setTarget(event.target.value)} />

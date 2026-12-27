@@ -44,13 +44,10 @@ class StudySourcesControllerTest {
                     "https://en.wikibooks.org/wiki/Chess_Opening_Theory/1._d4/1...d5/2._Bf4", 3, "Text", FETCHED, false), null);
 
     @Test
-    void listsTheStarterStudiesAndTheAccountsStudies() throws Exception {
+    void listsTheAccountsStudiesAndSuggestsNone() throws Exception {
         mvc(connected()).perform(get("/api/study/sources").cookie(SESSION))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.starters[0].id").value("KjivNw7F"))
-                .andExpect(jsonPath("$.starters[0].added").value(true))
-                .andExpect(jsonPath("$.starters[1].added").value(false))
-                .andExpect(jsonPath("$.starters[1].url").value("https://lichess.org/study/8isfzJc8"))
+                .andExpect(jsonPath("$.starters").doesNotExist())
                 .andExpect(jsonPath("$.studies[0].chapters").value(2))
                 .andExpect(jsonPath("$.studies[0].sideLines").value(68))
                 .andExpect(jsonPath("$.studies[0].sideLinesLeftOut").value(3))
@@ -217,13 +214,6 @@ class StudySourcesControllerTest {
 
     private MockMvc mvc(LichessSessionAuthorizer authorizer) {
         OpeningStudies studies = new OpeningStudies() {
-            @Override
-            public List<StarterStudy> starterStudies() {
-                return List.of(
-                        new StarterStudy("KjivNw7F", "London System", "Ideas in the London System", "FunnyAnimatorJimTV"),
-                        new StarterStudy("8isfzJc8", "Caro-Kann Defense", "Learn the Caro-Kann like a BOSS", "NoseKnowsAll"));
-            }
-
             @Override
             public List<Study> studies(String accountId) {
                 calls.add("studies " + accountId);

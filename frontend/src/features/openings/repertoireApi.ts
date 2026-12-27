@@ -12,7 +12,7 @@ import { TrainingRequestError } from '../../shared/api/trainingRequestError'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
 export {
-  REPERTOIRES, newRepertoireHref, parseRepertoireRoute, repertoireHref, type RepertoireRoute,
+  REPERTOIRES, newRepertoireHref, parseRepertoireRoute, repertoireHref, trainHref, type RepertoireRoute, type TrainTarget,
 } from './repertoireRoutes'
 
 // The response shapes are generated from the backend's records (spec 5.4).
@@ -47,13 +47,17 @@ export type RepertoireFailure =
   | 'not_found'
   | 'name_taken'
   | 'too_many'
+  | 'too_many_moves'
+  | 'move_conflict'
   | 'illegal_move'
 
 export class RepertoireRequestError extends TrainingRequestError<RepertoireFailure> {}
 
 /** The server's limits (`Repertoires` in the backend). */
 export const MAX_REPERTOIRES = 50
-export const NAME_MAX_LENGTH = 80
+export const NAME_MAX_LENGTH = 160
+export const SUBNAME_MAX_LENGTH = 80
+export const REPERTOIRE_NOTE_MAX_LENGTH = 4000
 export const MAX_TARGET = 100_000_000
 /** The Lichess games coverage counts, as the server asks for them. */
 export const COVERAGE_SPEEDS = ['rapid'] as const
@@ -69,12 +73,28 @@ export async function loadRepertoire(id: number, signal?: AbortSignal): Promise<
   return await read(`${base}/${id}`, signal) as Repertoire
 }
 
-export async function createRepertoire(name: string, color: RepertoireColor, startMoves: string[]): Promise<Repertoire> {
-  return await send('POST', base, { name, color, startMoves }) as Repertoire
+/** What the owner calls a repertoire; the subname and note may be empty. */
+export type RepertoireTitle = { name: string; subname: string; note: string }
+
+/** Creates a repertoire that holds one line; `startMoves` lead to its start and `moves` go on from there (UCI). */
+export async function createRepertoire(
+  title: RepertoireTitle, color: RepertoireColor, startMoves: string[], moves: string[],
+): Promise<Repertoire> {
+  return await send('POST', base, { ...title, color, startMoves, moves }) as Repertoire
 }
 
-export async function updateRepertoire(id: number, name: string, coverageTarget: number): Promise<Repertoire> {
-  return await send('PUT', `${base}/${id}`, { name, coverageTarget }) as Repertoire
+export async function updateRepertoire(id: number, title: RepertoireTitle, coverageTarget: number): Promise<Repertoire> {
+  return await send('PUT', `${base}/${id}`, { ...title, coverageTarget }) as Repertoire
+}
+
+/** Saves a line's moves from the repertoire's start; `replace` lets it take the place of another move of yours. */
+export async function addLine(id: number, line: string[], replace: boolean): Promise<Repertoire> {
+  return await send('POST', `${base}/${id}/moves`, { line, replace }) as Repertoire
+}
+
+/** Deletes the last move of a line from the repertoire's start, with the moves only it led to. */
+export async function removeMove(id: number, line: string[]): Promise<Repertoire> {
+  return await send('DELETE', `${base}/${id}/moves?line=${line.join(',')}`) as Repertoire
 }
 
 export async function deleteRepertoire(id: number): Promise<void> {
@@ -122,6 +142,8 @@ const ERRORS: Record<string, RepertoireRequestError['code']> = {
   [SERVER_ERROR.repertoireNotFound]: 'not_found',
   [SERVER_ERROR.repertoireNameTaken]: 'name_taken',
   [SERVER_ERROR.tooManyRepertoires]: 'too_many',
+  [SERVER_ERROR.tooManyRepertoireMoves]: 'too_many_moves',
+  [SERVER_ERROR.repertoireMoveConflict]: 'move_conflict',
   [SERVER_ERROR.illegalMove]: 'illegal_move',
 }
 

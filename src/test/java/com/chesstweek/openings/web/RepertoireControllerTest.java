@@ -66,31 +66,34 @@ class RepertoireControllerTest {
 
         mvc.perform(post("/api/repertoires").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Scandi\",\"color\":\"black\",\"startMoves\":[\"e2e4\"]}"))
+                        .content("{\"name\":\"Scandi\",\"color\":\"black\",\"subname\":\"blitz\",\"note\":\"\",\"startMoves\":[\"e2e4\"],\"moves\":[\"d7d5\"]}"))
                 .andExpect(status().isCreated());
         mvc.perform(put("/api/repertoires/7").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"London\",\"coverageTarget\":500}"))
+                        .content("{\"name\":\"London\",\"subname\":\"\",\"note\":\"\",\"coverageTarget\":500}"))
                 .andExpect(status().isOk());
         mvc.perform(delete("/api/repertoires/7").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNoContent());
         assertThat(repertoires.calls).containsExactly(
-                "create owner-id Scandi BLACK [e2e4]",
+                "create owner-id Scandi (blitz) BLACK [e2e4] [d7d5]",
                 "update owner-id 7 London 500",
                 "delete owner-id 7");
 
         repertoires.calls.clear();
         mvc.perform(put("/api/repertoires/7").cookie(SESSION).header("Origin", "https://evil.example")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"London\",\"coverageTarget\":500}"))
+                        .content("{\"name\":\"London\",\"subname\":\"\",\"note\":\"\",\"coverageTarget\":500}"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/repertoires/7").cookie(SESSION)).andExpect(status().isForbidden());
         for (String body : List.of(
-                "{\"name\":\"\",\"color\":\"white\",\"startMoves\":[]}",
-                "{\"name\":\"" + "x".repeat(81) + "\",\"color\":\"white\",\"startMoves\":[]}",
-                "{\"name\":\"bell\\u0007\",\"color\":\"white\",\"startMoves\":[]}",
-                "{\"name\":\"A\",\"color\":\"green\",\"startMoves\":[]}",
-                "{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[\"e2e9\"]}",
+                "{\"name\":\"\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[]}",
+                "{\"name\":\"" + "x".repeat(161) + "\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[]}",
+                "{\"name\":\"bell\\u0007\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[]}",
+                "{\"name\":\"A\",\"color\":\"green\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[]}",
+                "{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[\"e2e9\"],\"subname\":\"\",\"note\":\"\",\"moves\":[]}",
+                "{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[\"e2e9\"]}",
+                "{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"" + "x".repeat(81) + "\",\"note\":\"\",\"moves\":[]}",
+                "{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"" + "x".repeat(4001) + "\",\"moves\":[]}",
                 "{\"name\":\"A\",\"color\":\"white\"}")) {
             mvc.perform(post("/api/repertoires").cookie(SESSION).header("Origin", ORIGIN)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -98,15 +101,11 @@ class RepertoireControllerTest {
         }
         mvc.perform(put("/api/repertoires/7").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"London\",\"coverageTarget\":0}"))
+                        .content("{\"name\":\"London\",\"subname\":\"\",\"note\":\"\",\"coverageTarget\":0}"))
                 .andExpect(status().isBadRequest());
         assertThat(repertoires.calls).isEmpty();
 
-        // Moves are not edited by hand, and PGN import is gone (owner decision, 2026-12-06).
-        mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fen\":\"" + START + "\",\"uci\":\"d2d4\"}"))
-                .andExpect(status().isNotFound());
+        // PGN import is gone (owner decision, 2026-12-06).
         mvc.perform(post("/api/repertoires/7/import").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"pgn\":\"1. d4 *\"}"))
@@ -116,12 +115,50 @@ class RepertoireControllerTest {
         repertoires.refusal = RepertoireException.Reason.NAME_TAKEN;
         mvc.perform(post("/api/repertoires").cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"London System\",\"color\":\"white\",\"startMoves\":[]}"))
+                        .content("{\"name\":\"London System\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[]}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("repertoire_name_taken"));
         repertoires.refusal = RepertoireException.Reason.NOT_FOUND;
         mvc.perform(delete("/api/repertoires/9").cookie(SESSION).header("Origin", ORIGIN))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void savesAndDeletesMovesOnlyFromTheAppWithALegalShape() throws Exception {
+        var repertoires = new FakeRepertoires();
+        MockMvc mvc = mvc(CONNECTED, repertoires);
+
+        mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"line\":[\"d2d4\",\"d7d5\"],\"replace\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.moves[0].san").value("d4"));
+        mvc.perform(delete("/api/repertoires/7/moves").param("line", "d2d4,d7d5").cookie(SESSION).header("Origin", ORIGIN))
+                .andExpect(status().isOk());
+        assertThat(repertoires.calls).containsExactly(
+                "add owner-id 7 [d2d4, d7d5] true", "remove owner-id 7 [d2d4, d7d5]");
+
+        repertoires.calls.clear();
+        mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", "https://evil.example")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"line\":[\"d2d4\"],\"replace\":false}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/repertoires/7/moves").param("line", "d2d4").cookie(SESSION)).andExpect(status().isForbidden());
+        for (String body : List.of("{}", "{\"line\":[]}", "{\"line\":[\"d2d9\"]}", "{\"line\":[null]}",
+                "{\"line\":[" + "\"d2d4\",".repeat(200) + "\"d2d4\"]}")) {
+            mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        for (String line : List.of("", "d2d9", "d2d4,", "d2d4,".repeat(300) + "d2d4")) {
+            mvc.perform(delete("/api/repertoires/7/moves").param("line", line).cookie(SESSION).header("Origin", ORIGIN))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(repertoires.calls).isEmpty();
+
+        repertoires.refusal = RepertoireException.Reason.MOVE_CONFLICT;
+        mvc.perform(post("/api/repertoires/7/moves").cookie(SESSION).header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"line\":[\"d2d4\"],\"replace\":false}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("repertoire_move_conflict"));
     }
 
     @Test
@@ -158,7 +195,12 @@ class RepertoireControllerTest {
         mvc.perform(get("/api/repertoires/7/coverage")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/repertoires").header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[]}"))
+                        .content("{\"name\":\"A\",\"color\":\"white\",\"startMoves\":[],\"subname\":\"\",\"note\":\"\",\"moves\":[]}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/repertoires/7/moves").header("Origin", ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"line\":[\"d2d4\"],\"replace\":false}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/repertoires/7/moves").param("line", "d2d4").header("Origin", ORIGIN))
                 .andExpect(status().isUnauthorized());
         assertThat(repertoires.calls).isEmpty();
 
@@ -178,7 +220,7 @@ class RepertoireControllerTest {
         private RepertoireException.Reason refusal;
 
         private static Summary summary(long id) {
-            return new Summary(id, "London System", Color.WHITE, List.of(), 1, 1000, Instant.parse("2026-12-05T12:00:00Z"));
+            return new Summary(id, "London System", "", "", Color.WHITE, List.of(), 1, 1000, Instant.parse("2026-12-05T12:00:00Z"));
         }
 
         private static Detail detail(long id) {
@@ -205,16 +247,31 @@ class RepertoireControllerTest {
         }
 
         @Override
-        public Detail create(String accountId, String name, Color color, List<String> startUci) {
+        public Detail create(String accountId, Title title, Color color, List<String> startUci, List<String> line) {
             refuse();
-            calls.add("create " + accountId + " " + name + " " + color + " " + startUci);
+            calls.add("create " + accountId + " " + Repertoires.label(title.name(), title.subname()) + " " + color
+                    + " " + startUci + " " + line);
             return detail(7);
         }
 
         @Override
-        public Detail update(String accountId, long id, String name, long coverageTarget) {
+        public Detail addLine(String accountId, long id, List<String> line, boolean replace) {
             refuse();
-            calls.add("update " + accountId + " " + id + " " + name + " " + coverageTarget);
+            calls.add("add " + accountId + " " + id + " " + line + " " + replace);
+            return detail(id);
+        }
+
+        @Override
+        public Detail removeMove(String accountId, long id, List<String> line) {
+            refuse();
+            calls.add("remove " + accountId + " " + id + " " + line);
+            return detail(id);
+        }
+
+        @Override
+        public Detail update(String accountId, long id, Title title, long coverageTarget) {
+            refuse();
+            calls.add("update " + accountId + " " + id + " " + title.name() + " " + coverageTarget);
             return detail(id);
         }
 

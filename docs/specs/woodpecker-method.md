@@ -20,7 +20,7 @@ A Woodpecker training mode with the method of *The Woodpecker Method* (Axel Smit
    - **Opening:** opening puzzles from the owner's openings only, the London System as White and the Caro-Kann Defense as Black (`docs/specs/openings-puzzles.md`). It takes all there are and is not balanced.
 6. **The book's cycles, with no minimum number (2026-12-26).** See "The cycles".
 
-My Openings is saved only in the browser, so the server cannot read it. The Opening set uses the two openings of Openings Puzzles.
+The Opening set uses the two openings of Openings Puzzles, not the cards of My Openings (`my-openings.md`), which were saved only in the browser when this was built.
 
 ## The balance
 

@@ -64,42 +64,44 @@ class RepertoireServiceTest {
     }
 
     @Test
-    void createsTheLondonAndCaroKannRepertoiresOnceAndKeepsAccountsApart() {
-        var list = repertoires.list("owner");
-
-        assertThat(list).extracting(Repertoires.Summary::name).containsExactly("London System", "Caro-Kann Defense");
-        assertThat(list.get(0).color()).isEqualTo(Repertoires.Color.WHITE);
-        assertThat(list.get(0).startSan()).isEmpty();
-        assertThat(list.get(1).color()).isEqualTo(Repertoires.Color.BLACK);
-        assertThat(list.get(1).startSan()).containsExactly("e4");
-        assertThat(list.get(1).moveCount()).isEqualTo(5);
-
-        var london = repertoires.detail("owner", list.get(0).id()).orElseThrow();
-        assertThat(london.moves()).extracting(Repertoires.Move::san).containsExactly("d4", "d5", "Bf4", "Nf6", "Bf4");
-        assertThat(london.moves().getFirst().ownerMove()).isTrue();
-        assertThat(london.moves().get(1).ownerMove()).isFalse();
-
-        repertoires.delete("owner", list.get(0).id());
-        repertoires.delete("owner", list.get(1).id());
+    void startsWithoutRepertoiresAndKeepsAccountsApart() {
         assertThat(repertoires.list("owner")).isEmpty();
 
-        assertThat(repertoires.detail("someone-else", list.get(1).id())).isEmpty();
-        assertThat(repertoires.exportPgn("someone-else", list.get(1).id())).isEmpty();
-        assertThatThrownBy(() -> repertoires.coverage("someone-else", list.get(1).id(), "token"))
+        long id = london();
+        long black = repertoires.create("owner", title("Sicilian"), Repertoires.Color.BLACK, List.of("e2e4"), List.of()).summary().id();
+        var list = repertoires.list("owner");
+        assertThat(list).extracting(Repertoires.Summary::name).containsExactly("London System", "Sicilian");
+        assertThat(list.get(0).startSan()).isEmpty();
+        assertThat(list.get(0).moveCount()).isEqualTo(5);
+        assertThat(list.get(1).color()).isEqualTo(Repertoires.Color.BLACK);
+        assertThat(list.get(1).startSan()).containsExactly("e4");
+
+        var detail = repertoires.detail("owner", id).orElseThrow();
+        assertThat(detail.moves()).extracting(Repertoires.Move::san).containsExactly("d4", "d5", "Bf4", "Nf6", "Bf4");
+        assertThat(detail.moves().getFirst().ownerMove()).isTrue();
+        assertThat(detail.moves().get(1).ownerMove()).isFalse();
+
+        assertThat(repertoires.list("someone-else")).isEmpty();
+        assertThat(repertoires.detail("someone-else", id)).isEmpty();
+        assertThat(repertoires.exportPgn("someone-else", id)).isEmpty();
+        assertThatThrownBy(() -> repertoires.coverage("someone-else", id, "token"))
                 .isInstanceOf(RepertoireException.class);
-        assertThat(repertoires.list("someone-else")).hasSize(2);
+
+        repertoires.delete("owner", id);
+        repertoires.delete("owner", black);
+        assertThat(repertoires.list("owner")).isEmpty();
     }
 
     @Test
     void reportsGapsAtTheTargetCountsTranspositionsAndStopsWhenLichessSlowsDown() {
-        long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
+        long id = repertoires.create("owner", title("Test"), Repertoires.Color.WHITE, List.of(), List.of()).summary().id();
         prepare(id, "", "d2d4");
         prepare(id, "d4", "d7d5");
         prepare(id, "d4 d5", "g1f3");
         prepare(id, "d4 d5 Nf3", "g8f6");
         prepare(id, "d4", "g8f6");
         prepare(id, "d4 Nf6", "g1f3");
-        repertoires.update("owner", id, "Test", 1_000);
+        repertoires.update("owner", id, title("Test"), 1_000);
 
         explorer.answer("", 100_000, Map.of("d2d4", 60_000L, "e2e4", 40_000L));
         explorer.answer("d4", 60_000, Map.of("d7d5", 30_000L, "g8f6", 20_000L, "e7e6", 9_000L, "b7b5", 900L));
@@ -137,7 +139,7 @@ class RepertoireServiceTest {
 
     @Test
     void countsRepliesIntoOnePositionAsOneGapAndReportsRepliesLichessLeavesOut() {
-        long id = repertoires.create("owner", "Test", Repertoires.Color.WHITE, List.of()).summary().id();
+        long id = repertoires.create("owner", title("Test"), Repertoires.Color.WHITE, List.of(), List.of()).summary().id();
         prepare(id, "", "d2d4");
         prepare(id, "d4", "d7d5");
         prepare(id, "d4 d5", "g1f3");
@@ -175,6 +177,60 @@ class RepertoireServiceTest {
     }
 
     @Test
+    void savesTheMovesTheOwnerPlaysUnderTheOpeningsNameAndTheirOwnSubname() {
+        var blitz = new Repertoires.Title("Caro-Kann Defense", " for blitz ", "Play fast.");
+        var created = repertoires.create("owner", blitz, Repertoires.Color.BLACK, List.of("e2e4"), List.of("c7c6", "d2d4"));
+        long id = created.summary().id();
+        assertThat(created.summary().label()).isEqualTo("Caro-Kann Defense (for blitz)");
+        assertThat(created.summary().note()).isEqualTo("Play fast.");
+        assertThat(sans(created)).containsExactly("c6", "d4");
+
+        // The same opening again needs another subname.
+        assertThatThrownBy(() -> repertoires.create("owner", blitz, Repertoires.Color.BLACK, List.of(), List.of("e2e4")))
+                .isInstanceOf(RepertoireException.class).hasMessage("NAME_TAKEN");
+        repertoires.create("owner", title("Caro-Kann Defense"), Repertoires.Color.BLACK, List.of(), List.of("e2e4"));
+
+        assertThat(sans(repertoires.addLine("owner", id, List.of("c7c6", "d2d4", "d7d5", "b1c3"), false)))
+                .containsExactly("c6", "d4", "d5", "Nc3");
+        assertThat(sans(repertoires.addLine("owner", id, List.of("c7c6", "d2d4", "d7d5", "e4e5", "c8f5"), false)))
+                .containsExactly("c6", "d4", "d5", "Nc3", "e5", "Bf5");
+
+        // One move of your own per position: another one replaces it only when asked, with what only it led to.
+        var other = List.of("c7c6", "d2d4", "g7g6");
+        assertThatThrownBy(() -> repertoires.addLine("owner", id, other, false))
+                .isInstanceOf(RepertoireException.class).hasMessage("MOVE_CONFLICT");
+        assertThat(sans(repertoires.detail("owner", id).orElseThrow())).contains("d5").doesNotContain("g6");
+        assertThat(sans(repertoires.addLine("owner", id, other, true))).containsExactly("c6", "d4", "g6");
+        assertThat(application.getBean(RepertoireStore.class).moveCount("owner", id)).isEqualTo(3);
+
+        assertThatThrownBy(() -> repertoires.addLine("owner", id, List.of("c7c5", "e4e6"), true))
+                .isInstanceOf(RepertoireException.class).hasMessage("ILLEGAL_MOVE");
+        assertThatThrownBy(() -> repertoires.addLine("someone-else", id, other, true))
+                .isInstanceOf(RepertoireException.class).hasMessage("NOT_FOUND");
+        assertThatThrownBy(() -> repertoires.removeMove("someone-else", id, other))
+                .isInstanceOf(RepertoireException.class).hasMessage("NOT_FOUND");
+    }
+
+    @Test
+    void deletesAMoveWithTheMovesOnlyItLedTo() {
+        long id = repertoires.create("owner", title("Test"), Repertoires.Color.WHITE, List.of(),
+                List.of("d2d4", "d7d5", "g1f3", "g8f6", "c2c4")).summary().id();
+        // 1.d4 Nf6 2.Nf3 d5 reaches the position before 3.c4 by another move order.
+        repertoires.addLine("owner", id, List.of("d2d4", "g8f6", "g1f3", "d7d5"), false);
+
+        assertThat(sans(repertoires.removeMove("owner", id, List.of("d2d4", "d7d5"))))
+                .containsExactly("d4", "Nf6", "Nf3", "d5", "c4");
+        // A move that is not saved changes nothing.
+        assertThat(sans(repertoires.removeMove("owner", id, List.of("d2d4", "e7e6")))).hasSize(5);
+        assertThat(sans(repertoires.removeMove("owner", id, List.of("d2d4")))).isEmpty();
+        assertThat(application.getBean(RepertoireStore.class).moveCount("owner", id)).isZero();
+    }
+
+    private static List<String> sans(Repertoires.Detail detail) {
+        return detail.moves().stream().map(Repertoires.Move::san).toList();
+    }
+
+    @Test
     void numbersAPositionFromThePathThatReachesIt() {
         var parent = ExplorerPosition.parse("rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1").orElseThrow();
         // Stored from a longer move order, with move number 9.
@@ -187,10 +243,8 @@ class RepertoireServiceTest {
     }
 
     @Test
-    void exportsTheTreeWithVisibleNotesAndPathMoveNumbers() {
-        long id = repertoires.list("owner").getFirst().id();
-        // The owner hid the starter note after 1.d4 d5 2.Bf4 and wrote one after 1.d4 Nf6.
-        notes.save("owner", position("d4 d5 Bf4"), "");
+    void exportsTheTreeWithNotesAndPathMoveNumbers() {
+        long id = london();
         notes.save("owner", position("d4 Nf6"), "Bf4 again");
 
         String pgn = repertoires.exportPgn("owner", id).orElseThrow();
@@ -198,11 +252,31 @@ class RepertoireServiceTest {
         assertThat(pgn).startsWith("[Event \"London System\"]")
                 .contains("[White \"Repertoire\"]")
                 .contains("1. d4 d5 (1... Nf6 {Bf4 again} 2. Bf4")
-                // The hidden starter note is not written.
                 .endsWith(") 2. Bf4 *\n");
     }
 
-    /** Stores a move as the trainer will, from the position after {@code moves} (SAN from the start). */
+    private static Repertoires.Title title(String name) {
+        return new Repertoires.Title(name, "", "");
+    }
+
+    /** The London System with its fixed moves 1.d4 and 2.Bf4, and those moves after 1...d5 and 1...Nf6. */
+    private long london() {
+        var store = application.getBean(RepertoireStore.class);
+        Instant now = Instant.parse("2026-12-05T12:00:00Z");
+        long id = store.create("owner", new Repertoires.Title("London System", "", ""), Repertoires.Color.WHITE, "",
+                Repertoires.DEFAULT_TARGET, List.of(), now);
+        int ordinal = 0;
+        for (List<String> move : List.of(List.of("", "d2d4"), List.of("d4", "d7d5"), List.of("d4 d5", "c1f4"),
+                List.of("d4", "g8f6"), List.of("d4 Nf6", "c1f4"))) {
+            ExplorerPosition from = position(move.getFirst());
+            var step = com.chesstweek.shared.chess.ExplorerLine.play(from, List.of(move.getLast())).orElseThrow().steps().getFirst();
+            store.addMoves("owner", id, List.of(new RepertoireStore.StoredMove(
+                    from.key(), step.uci(), step.san(), step.position().key(), step.position().fen(), ordinal++)), now);
+        }
+        return id;
+    }
+
+    /** Stores a move, from the position after {@code moves} (SAN from the start). */
     private void prepare(long id, String moves, String uci) {
         ExplorerPosition from = position(moves);
         var line = com.chesstweek.shared.chess.ExplorerLine.play(from, List.of(uci)).orElseThrow();

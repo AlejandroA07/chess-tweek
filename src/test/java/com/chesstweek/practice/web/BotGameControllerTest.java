@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.chesstweek.openings.api.Repertoires;
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
 import com.chesstweek.games.api.EngineBenchmark;
@@ -62,12 +63,14 @@ class BotGameControllerTest {
     void playsTheChosenOpeningThenStockfishUntilTheOwnerResigns() throws Exception {
         try (var application = start()) {
             MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            application.getBean(Repertoires.class).create("owner-id", new Repertoires.Title("London System", "for blitz", ""),
+                    Repertoires.Color.WHITE, List.of(), List.of("d2d4", "d7d5", "c1f4"));
             owner.perform(get(BASE).cookie(SESSION))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-store"))
                     .andExpect(jsonPath("$.game").isEmpty())
                     .andExpect(jsonPath("$.ratings").isEmpty())
-                    .andExpect(jsonPath("$.repertoires[*].name", hasItem("London System")))
+                    .andExpect(jsonPath("$.repertoires[*].name", hasItem("London System (for blitz)")))
                     .andExpect(jsonPath("$.choices.lowestRating").value(400))
                     .andExpect(jsonPath("$.choices.fullStrength").value(3200))
                     .andExpect(jsonPath("$.choices.standardMinutes").value(10));

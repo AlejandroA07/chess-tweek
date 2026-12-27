@@ -5,8 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,15 +60,7 @@ public final class StudySourcesController {
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> {
             List<StudyBody> added = studies.studies(accountId).stream().map(StudyBody::from).toList();
-            Set<String> ids = added.stream().map(StudyBody::id).collect(Collectors.toSet());
-            return TrainingRequests.ok(new SourcesBody(
-                    studies.starterStudies().stream()
-                            .map(starter -> new StarterBody(
-                                    starter.id(), starter.opening(), starter.name(), starter.author(),
-                                    "https://lichess.org/study/" + starter.id(), ids.contains(starter.id())))
-                            .toList(),
-                    added,
-                    OpeningStudies.MAX_STUDIES));
+            return TrainingRequests.ok(new SourcesBody(added, OpeningStudies.MAX_STUDIES));
         });
     }
 
@@ -181,8 +171,6 @@ public final class StudySourcesController {
 
     public record AddRequest(String link) {}
 
-    public record StarterBody(String id, String opening, String name, String author, String url, boolean added) {}
-
     /** {@code sideLines} is null for a study saved before side lines were kept. */
     public record StudyBody(
             String id, String name, @Nullable String author, int chapters, @Nullable Integer sideLines,
@@ -194,7 +182,7 @@ public final class StudySourcesController {
         }
     }
 
-    public record SourcesBody(List<StarterBody> starters, List<StudyBody> studies, int limit) {}
+    public record SourcesBody(List<StudyBody> studies, int limit) {}
 
     /** {@code main} is null when only side lines reach the position. */
     public record MatchBody(

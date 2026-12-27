@@ -375,7 +375,7 @@ class OpeningContextControllerTest {
             moves.add(new Repertoires.Move(from, ply.uci(), ply.san(), ply.fen(), ply.color().equals(color.value())));
             from = ply.fen();
         }
-        return new Repertoires.Detail(new Repertoires.Summary(id, name, color, List.of(), moves.size(), 1_000, FETCHED),
+        return new Repertoires.Detail(new Repertoires.Summary(id, name, "", "", color, List.of(), moves.size(), 1_000, FETCHED),
                 played.initialFen(), List.of(), moves);
     }
 

@@ -1,9 +1,10 @@
 package com.chesstweek.puzzles.api;
 
-import java.text.Normalizer;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.chesstweek.shared.chess.OpeningTagLines;
 
 /**
  * The two puzzle packages of a variation (Stage 10 Part 4c, owner decisions 2026-11-27): Lichess
@@ -38,8 +39,7 @@ public interface VariationPuzzles {
      * "Caro-Kann_Defense_Advance_Variation").
      */
     static String tagKey(String name) {
-        String ascii = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\x00-\\x7F]", "");
-        return ascii.strip().replace(' ', '_').replaceAll("[^A-Za-z0-9_-]", "");
+        return OpeningTagLines.tagKey(name);
     }
 
     enum Phase {

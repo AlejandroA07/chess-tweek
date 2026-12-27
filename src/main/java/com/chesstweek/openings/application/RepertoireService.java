@@ -37,20 +37,6 @@ public class RepertoireService implements Repertoires {
 
     private static final ExplorerPosition START = ExplorerPosition.parse(RepertoirePgn.START_FEN).orElseThrow();
 
-    /**
-     * The starting repertoires: a name, a colour, start moves, the owner's fixed moves in SAN (the
-     * trainer plays them whenever legal), and lines of prepared moves.
-     */
-    private record Seed(String name, Color color, List<String> start, List<String> fixed, List<List<String>> lines) {}
-
-    private static final List<Seed> SEEDS = List.of(
-            new Seed("London System", Color.WHITE, List.of(), List.of("d4", "Bf4"), List.of(
-                    List.of("d2d4", "d7d5", "c1f4"),
-                    List.of("d2d4", "g8f6", "c1f4"))),
-            new Seed("Caro-Kann Defense", Color.BLACK, List.of("e2e4"), List.of("c6", "d5"), List.of(
-                    List.of("c7c6", "d2d4", "d7d5"),
-                    List.of("c7c6", "b1c3", "d7d5"))));
-
     private final RepertoireStore store;
     private final OpeningNotes notes;
     private final OpeningExplorer explorer;
@@ -69,9 +55,7 @@ public class RepertoireService implements Repertoires {
     }
 
     @Override
-    @Transactional
     public List<Summary> list(String accountId) {
-        seed(accountId);
         return store.all(accountId).stream()
                 .map(stored -> summary(accountId, stored))
                 .toList();
@@ -83,36 +67,75 @@ public class RepertoireService implements Repertoires {
     }
 
     @Override
-    public Detail create(String accountId, String name, Color color, List<String> startUci) {
+    public Detail create(String accountId, Title title, Color color, List<String> startUci, List<String> line) {
+        Objects.requireNonNull(title);
         Objects.requireNonNull(color);
-        if (!Repertoires.validName(name) || startUci == null || startUci.size() > MAX_START_MOVES) {
+        if (startUci == null || startUci.size() > MAX_START_MOVES || line == null) {
             throw new IllegalArgumentException("Invalid repertoire");
         }
-        ExplorerLine line = ExplorerLine.play(START, startUci)
+        ExplorerLine startLine = ExplorerLine.play(START, startUci)
                 .orElseThrow(() -> new RepertoireException(Reason.ILLEGAL_MOVE));
-        String cleanName = name.strip();
+        List<StoredMove> moves = RepertoireEdit.addLine(color, startLine.end(), List.of(), line, false).added();
         if (store.count(accountId) >= MAX_REPERTOIRES) {
             throw new RepertoireException(Reason.TOO_MANY_REPERTOIRES);
         }
-        if (store.nameTaken(accountId, cleanName, null)) {
+        if (store.nameTaken(accountId, title.name(), title.subname(), null)) {
             throw new RepertoireException(Reason.NAME_TAKEN);
         }
-        String start = String.join(",", line.steps().stream().map(ExplorerLine.Step::uci).toList());
-        long id = store.create(accountId, cleanName, color, start, "", DEFAULT_TARGET, clock.instant());
+        String start = String.join(",", startLine.steps().stream().map(ExplorerLine.Step::uci).toList());
+        long id = store.create(accountId, title, color, start, DEFAULT_TARGET, moves, clock.instant());
         return detail(accountId, id).orElseThrow();
     }
 
     @Override
-    public Detail update(String accountId, long id, String name, long coverageTarget) {
-        if (!Repertoires.validName(name) || coverageTarget < 1 || coverageTarget > MAX_TARGET) {
+    public Detail update(String accountId, long id, Title title, long coverageTarget) {
+        Objects.requireNonNull(title);
+        if (coverageTarget < 1 || coverageTarget > MAX_TARGET) {
             throw new IllegalArgumentException("Invalid repertoire");
         }
         found(accountId, id);
-        String cleanName = name.strip();
-        if (store.nameTaken(accountId, cleanName, id)) {
+        if (store.nameTaken(accountId, title.name(), title.subname(), id)) {
             throw new RepertoireException(Reason.NAME_TAKEN);
         }
-        store.update(accountId, id, cleanName, coverageTarget, clock.instant());
+        store.update(accountId, id, title, coverageTarget, clock.instant());
+        return detail(accountId, id).orElseThrow();
+    }
+
+    @Override
+    @Transactional
+    public Detail addLine(String accountId, long id, List<String> line, boolean replace) {
+        return edit(accountId, id, line, (repertoire, start, stored) ->
+                RepertoireEdit.addLine(repertoire.color(), start, stored, line, replace));
+    }
+
+    @Override
+    @Transactional
+    public Detail removeMove(String accountId, long id, List<String> line) {
+        return edit(accountId, id, line, (repertoire, start, stored) -> RepertoireEdit.removeMove(start, stored, line));
+    }
+
+    private interface Edit {
+        RepertoireEdit of(StoredRepertoire repertoire, ExplorerPosition start, List<StoredMove> stored);
+    }
+
+    private Detail edit(String accountId, long id, List<String> line, Edit edit) {
+        if (line == null || line.isEmpty()) {
+            throw new IllegalArgumentException("Invalid line");
+        }
+        Instant now = clock.instant();
+        // Writing first takes SQLite's write lock, so no other change can come between reading and saving.
+        if (!store.touch(accountId, id, now)) {
+            throw new RepertoireException(Reason.NOT_FOUND);
+        }
+        StoredRepertoire repertoire = found(accountId, id);
+        RepertoireEdit change = edit.of(
+                repertoire, RepertoireGraph.startLine(repertoire).end(), store.moves(accountId, id));
+        if (!change.removed().isEmpty()) {
+            store.removeMoves(accountId, id, change.removed(), now);
+        }
+        if (!change.added().isEmpty()) {
+            store.addMoves(accountId, id, change.added(), now);
+        }
         return detail(accountId, id).orElseThrow();
     }
 
@@ -125,7 +148,7 @@ public class RepertoireService implements Repertoires {
     @Override
     public Optional<String> exportPgn(String accountId, long id) {
         return store.find(accountId, id).map(repertoire -> RepertoirePgn.write(
-                repertoire.name(),
+                repertoire.label(),
                 repertoire.color(),
                 graph(accountId, repertoire),
                 position -> visibleNote(accountId, position)));
@@ -269,13 +292,11 @@ public class RepertoireService implements Repertoires {
         return RepertoireGraph.of(RepertoireGraph.startLine(repertoire), store.moves(accountId, repertoire.id()));
     }
 
-    /** The note that shows at a position; a starter note the owner hid shows nothing. */
+    /** The owner's note at a position. */
     private Optional<String> visibleNote(String accountId, ExplorerPosition position) {
         return notes.note(accountId, position)
-                .map(OpeningNotes.Note::text)
-                .filter(text -> !text.isBlank());
+                .map(OpeningNotes.Note::text);
     }
-
 
     private Detail detail(String accountId, StoredRepertoire repertoire) {
         RepertoireGraph graph = graph(accountId, repertoire);
@@ -311,7 +332,9 @@ public class RepertoireService implements Repertoires {
     private static Summary summary(StoredRepertoire repertoire, ExplorerLine startLine, int moveCount) {
         return new Summary(
                 repertoire.id(),
-                repertoire.name(),
+                repertoire.title().name(),
+                repertoire.title().subname(),
+                repertoire.title().note(),
                 repertoire.color(),
                 startLine.steps().stream().map(ExplorerLine.Step::san).toList(),
                 moveCount,
@@ -325,36 +348,5 @@ public class RepertoireService implements Repertoires {
 
     private StoredRepertoire found(String accountId, long id) {
         return store.find(accountId, id).orElseThrow(() -> new RepertoireException(Reason.NOT_FOUND));
-    }
-
-    /** Creates the London System and Caro-Kann repertoires the first time the account lists them. */
-    private void seed(String accountId) {
-        Instant now = clock.instant();
-        if (!store.markSeeded(accountId, now)) {
-            return;
-        }
-        for (Seed seed : SEEDS) {
-            if (store.nameTaken(accountId, seed.name(), null)) {
-                continue;
-            }
-            ExplorerLine start = ExplorerLine.play(START, seed.start()).orElseThrow();
-            long id = store.create(accountId, seed.name(), seed.color(), String.join(",", seed.start()),
-                    String.join(",", seed.fixed()), DEFAULT_TARGET, now);
-            var moves = new ArrayList<StoredMove>();
-            var known = new HashSet<String>();
-            int ordinal = 0;
-            for (List<String> line : seed.lines()) {
-                ExplorerLine played = ExplorerLine.play(start.end(), line).orElseThrow();
-                ExplorerPosition from = start.end();
-                for (ExplorerLine.Step step : played.steps()) {
-                    if (known.add(from.key() + " " + step.uci())) {
-                        moves.add(new StoredMove(from.key(), step.uci(), step.san(),
-                                step.position().key(), step.position().fen(), ordinal++));
-                    }
-                    from = step.position();
-                }
-            }
-            store.addMoves(accountId, id, moves, now);
-        }
     }
 }

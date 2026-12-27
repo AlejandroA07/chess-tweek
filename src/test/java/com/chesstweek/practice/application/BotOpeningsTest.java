@@ -64,7 +64,7 @@ class BotOpeningsTest {
         ExplorerPosition start = after("d2d4", "d7d5");
         ExplorerPosition bf4 = after("d2d4", "d7d5", "c1f4");
         var detail = new Repertoires.Detail(
-                new Repertoires.Summary(7, "London", Repertoires.Color.WHITE, List.of("d4", "d5"), 2, 1000, Instant.EPOCH),
+                new Repertoires.Summary(7, "London", "", "", Repertoires.Color.WHITE, List.of("d4", "d5"), 2, 1000, Instant.EPOCH),
                 start.fen(), List.of("d2d4", "d7d5"), List.of(
                         new Repertoires.Move(start.fen(), "c1f4", "Bf4", bf4.fen(), true),
                         new Repertoires.Move(bf4.fen(), "g8f6", "Nf6", after("d2d4", "d7d5", "c1f4", "g8f6").fen(), false)));

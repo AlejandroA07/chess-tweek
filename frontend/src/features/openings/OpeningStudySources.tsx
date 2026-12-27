@@ -58,6 +58,9 @@ type Busy =
   | { kind: 'removing'; id: string }
   | null
 
+/** Lichess's studies, which have their own search. */
+const LICHESS_STUDIES = 'https://lichess.org/study'
+
 /** The gap between two downloads of one batch, so Lichess is not asked too often. */
 export const STUDY_PAUSE_MS = 1_500
 /** How many times one study waits out a Lichess rate limit before the batch stops. */
@@ -68,8 +71,8 @@ function sleep(milliseconds: number) {
 }
 
 /**
- * The Studies panel of the Openings home page: the approved starter studies, adding a study by
- * link, and the account's saved studies with Refresh and Remove. Studies are downloaded only here.
+ * The Studies panel: finding a study on Lichess, adding it by its link, and the account's saved
+ * studies with Refresh and Remove. The app suggests none.
  */
 export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const [sources, setSources] = useState<StudySources | null>(null)
@@ -187,8 +190,6 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
 
   // Saved before side lines were kept (docs/specs/study-side-lines.md): a new download adds them.
   const outdated = sources?.studies.filter((study) => study.sideLines === null) ?? []
-  const missing = sources?.starters.filter((starter) => !starter.added) ?? []
-  const openings = [...new Set(sources?.starters.map((starter) => starter.opening) ?? [])]
 
   // The page title names it; the panel takes focus after a batch or a removal.
   return <section className={panelStyles.panel} aria-labelledby="studies-title" ref={panelRef} tabIndex={-1}>
@@ -212,28 +213,10 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
       <button type="button" className={studyStyles.gameButton} onClick={() => { stopped.current = true }}>Stop adding</button>}
     {message !== null && <p role={message.alert ? 'alert' : 'status'} className={message.alert ? panelStyles.notice : panelStyles.muted}>{message.text}</p>}
     {sources !== null && <>
-      <h3>Starter studies</h3>
-      <p className={panelStyles.muted}>Chosen for the London System and the Caro-Kann Defense.</p>
-      {openings.map((opening) => <div key={opening}>
-        <h4 className={studyStyles.subheading}>{opening}</h4>
-        <ul className={styles.gameList}>
-          {sources.starters.filter((starter) => starter.opening === opening).map((starter) => <li key={starter.id} className={studyStyles.gameRow}>
-            <a href={starter.url} target="_blank" rel="noreferrer">{starter.name}</a>
-            <span className={panelStyles.muted}>by {starter.author}</span>
-            {starter.added
-              ? <span className={styles.sourceLabel}>Saved</span>
-              : <button type="button" className={studyStyles.gameButton} disabled={busy !== null}
-                aria-label={`Add ${starter.name}`}
-                onClick={() => void add([{ link: starter.id, name: starter.name }])}>Add</button>}
-          </li>)}
-        </ul>
-      </div>)}
-      {missing.length > 1 && <button type="button" className={studyStyles.gameButton} disabled={busy !== null}
-        onClick={() => void add(missing.map((starter) => ({ link: starter.id, name: starter.name })))}>
-        Add all {missing.length} starter studies
-      </button>}
-
-      <h3>Add a study by link</h3>
+      <h3>Add a study from Lichess</h3>
+      <p className={panelStyles.muted}>
+        <a className={styles.studyLink} href={LICHESS_STUDIES} target="_blank" rel="noreferrer">Find a study on Lichess</a>, copy its link and add it here.
+      </p>
       <form className={studyStyles.linkForm} onSubmit={submit}>
         <label htmlFor={linkId}>Lichess study link</label>
         <input id={linkId} type="url" inputMode="url" value={link} maxLength={200}
@@ -241,10 +224,8 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
         <button type="submit" className={studyStyles.gameButton} disabled={busy !== null || link.trim() === ''}>Add study</button>
       </form>
 
-      <h3>Your studies</h3>
-      {sources.studies.length === 0
-        ? <p className={panelStyles.muted}>No studies yet. Add a starter study or paste a link.</p>
-        : <>
+      {sources.studies.length > 0 && <>
+          <h3>Your studies</h3>
           {outdated.length > 0 && <div className={panelStyles.notice}>
             <p>{outdated.length === 1 ? '1 study was' : `${outdated.length} studies were`} saved without side lines. Download {outdated.length === 1 ? 'it' : 'them'} again to add them.</p>
             <button type="button" disabled={busy !== null}
@@ -273,8 +254,8 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
               </span>}
           </li>)}
           </ul>
+          <p className={panelStyles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
         </>}
-      <p className={panelStyles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
     </>}
   </section>
 }

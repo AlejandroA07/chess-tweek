@@ -36,8 +36,9 @@ function response(body: unknown, status = 200, headers: Record<string, string> =
     : new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 }
 
-function starter(id: string, opening: string, name: string, added = false) {
-  return { id, opening, name, author: 'Author', url: `https://lichess.org/study/${id}`, added }
+/** A study saved before side lines were kept, which the page offers to download again. */
+function outdated(id: string, name: string) {
+  return { ...SAVED, id, name, sideLines: null, url: `https://lichess.org/study/${id}` }
 }
 
 describe('StudySourcesPanel', () => {
@@ -46,28 +47,32 @@ describe('StudySourcesPanel', () => {
   it('offers Try again when the studies could not be loaded, and reads them again', async () => {
     let failing = true
     stub((url) => url === '/api/study/sources'
-      ? failing ? response({ error: 'internal_error' }, 500) : response({ starters: [], studies: [], limit: 40 })
+      ? failing ? response({ error: 'internal_error' }, 500) : response({ studies: [], limit: 40 })
       : undefined)
     renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
     expect(screen.getByRole('heading', { level: 2, name: 'Studies' })).toHaveClass(/visuallyHidden/)
     expect(await screen.findByRole('alert')).toHaveTextContent('The studies could not be loaded.')
     failing = false
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { name: 'Starter studies' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add a study from Lichess' })).toBeInTheDocument()
     expect(screen.queryByText('The studies could not be loaded.')).not.toBeInTheDocument()
   })
 
-  it('adds every missing starter study one at a time and lists saved studies', async () => {
+  it('shows a new account only how to get and add a study', async () => {
+    stub((url) => url === '/api/study/sources' ? response({ studies: [], limit: 40 }) : undefined)
+    renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
+    expect(await screen.findByRole('link', { name: 'Find a study on Lichess' })).toHaveAttribute('href', 'https://lichess.org/study')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Add a study from Lichess'])
+    expect(screen.getByLabelText('Lichess study link')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('downloads every outdated study again, one at a time', async () => {
     let saved = false
     const requests = stub((url, init) => {
-      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') return response({
-        starters: [
-          starter('KjivNw7F', 'London System', 'Ideas in the London System', saved),
-          starter('8isfzJc8', 'Caro-Kann Defense', 'Learn the Caro-Kann like a BOSS', saved),
-        ],
-        studies: saved ? [SAVED] : [],
-        limit: 40,
-      })
+      if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') {
+        return response({ studies: saved ? [SAVED] : [outdated('KjivNw7F', 'First'), outdated('8isfzJc8', 'Second')], limit: 40 })
+      }
       if (url === '/api/study/sources') {
         saved = true
         return response(SAVED)
@@ -76,11 +81,7 @@ describe('StudySourcesPanel', () => {
     })
     renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByRole('heading', { name: 'London System' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ideas in the London System' })).toHaveAttribute('href', 'https://lichess.org/study/KjivNw7F')
-    expect(screen.getByText('No studies yet. Add a starter study or paste a link.')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add all 2 starter studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Download 2 studies again' }))
     // Downloads in a batch are 1.5 seconds apart.
     expect(await screen.findByText('2 studies were saved.', {}, { timeout: 4_000 })).toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
@@ -95,8 +96,7 @@ describe('StudySourcesPanel', () => {
     const requests = stub((url, init) => {
       const method = init?.method ?? 'GET'
       if (url === '/api/study/sources' && method === 'GET') return response({
-        starters: [starter('KjivNw7F', 'London System', 'Ideas'), starter('8isfzJc8', 'London System', 'Second')],
-        studies: [SAVED], limit: 40,
+        studies: [outdated('KjivNw7F', SAVED.name), outdated('8isfzJc8', 'Second')], limit: 40,
       })
       if (url === '/api/study/sources' && requestBody(init).includes('KjivNw7F')) {
         return response({ error: 'study_not_shareable' }, 409)
@@ -111,8 +111,8 @@ describe('StudySourcesPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add study' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('That link: Lichess has no public study at that link.')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add all 2 starter studies' }))
-    expect(await screen.findByText('Ideas: The author of this study does not allow it to be downloaded.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download 2 studies again' }))
+    expect(await screen.findByText('Ideas in the London System: The author of this study does not allow it to be downloaded.')).toBeInTheDocument()
     expect(requests.filter((request) => request.includes('8isfzJc8'))).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Ideas in the London System' }))
@@ -128,7 +128,7 @@ describe('StudySourcesPanel', () => {
     const requests = stub((url, init) => {
       if (url !== '/api/study/sources') return undefined
       if ((init?.method ?? 'GET') === 'GET') return response({
-        starters: [], limit: 40,
+        limit: 40,
         studies: [{ ...SAVED, sideLines: refreshed ? 5000 : null, sideLinesLeftOut: refreshed ? 12 : 0 }],
       })
       refreshed = true
@@ -149,7 +149,7 @@ describe('StudySourcesPanel', () => {
   it('says a study was already removed', async () => {
     stub((url, init) => {
       if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') {
-        return response({ starters: [], studies: [SAVED], limit: 40 })
+        return response({ studies: [SAVED], limit: 40 })
       }
       if (url === '/api/study/sources/KjivNw7F') return response({ error: 'study_not_found' }, 404)
       return undefined
@@ -299,9 +299,8 @@ describe('Adding many studies', () => {
     let limited = false
     const requests = stub((url, init) => {
       if (url === '/api/study/sources' && (init?.method ?? 'GET') === 'GET') return response({
-        starters: [starter('KjivNw7F', 'London System', 'First', saved.has('KjivNw7F')),
-          starter('8isfzJc8', 'London System', 'Second', saved.has('8isfzJc8'))],
-        studies: [], limit: 40,
+        studies: [outdated('KjivNw7F', 'First'), outdated('8isfzJc8', 'Second')].filter((study) => !saved.has(study.id)),
+        limit: 40,
       })
       if (url === '/api/study/sources') {
         const id = requestBody(init).includes('KjivNw7F') ? 'KjivNw7F' : '8isfzJc8'
@@ -322,7 +321,7 @@ describe('Adding many studies', () => {
     const requests = batch(true)
     renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Download 2 studies again' }))
     const status = await screen.findByText('Lichess asked for a pause. Continuing with Second in about 2 seconds.', {}, { timeout: 4_000 })
     expect(status).toHaveAttribute('role', 'status')
     expect(screen.getByText(/left$/)).toHaveAttribute('aria-hidden', 'true')
@@ -341,7 +340,7 @@ describe('Adding many studies', () => {
     const requests = batch(false, true)
     renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add First' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh First' }))
     await vi.advanceTimersByTimeAsync(10_000)
 
     expect(await screen.findByText('First: Lichess asked Chess Tweek to slow down. Try again in 2 seconds.')).toBeInTheDocument()
@@ -370,7 +369,7 @@ describe('Adding many studies', () => {
     const requests = batch(false, true)
     renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add all 2 starter studies' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Download 2 studies again' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Stop adding' }))
     await vi.advanceTimersByTimeAsync(3_000)
 

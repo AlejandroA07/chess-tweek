@@ -7,6 +7,7 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { trainingRedirect } from '../features/practice/trainingRoutes'
+import { MY_OPENINGS } from '../features/openings/openingsRoutes'
 import { AppLayout } from './AppLayout'
 import { DASHBOARD } from './navigation'
 import { DASHBOARD_PAGE, fixedPage, useHashAddress } from './shell'
@@ -18,8 +19,9 @@ import { PuzzlesPage, puzzlesHandle } from './pages/PuzzlesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TrainingPage, trainingHandle } from './pages/TrainingPage'
 
-/** The current address for a retired one: Admin became Settings, Puzzle Loop's moved, and Fork families became Tactic patterns. */
+/** The current address for a retired one: Admin became Settings, Puzzle Loop's moved, Fork families became Tactic patterns, and My Openings left Puzzles. */
 function retiredAddressTarget(hash: string): string | null {
+  if (hash === '#/puzzles/openings/mine') return MY_OPENINGS
   return hash === '#/admin' ? SETTINGS : trainingRedirect(hash)
 }
 
@@ -53,6 +55,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'training/fork-families/*', Component: RetiredAddress },
       { path: 'training/*', Component: TrainingPage, handle: trainingHandle },
       { path: 'games/*', Component: GamesPage, handle: gamesHandle },
+      { path: 'puzzles/openings/mine', Component: RetiredAddress },
       { path: 'puzzles/*', Component: PuzzlesPage, handle: puzzlesHandle },
       { path: 'openings/*', Component: OpeningsPage, handle: openingsHandle },
       { path: 'imported/*', Component: ImportedPage, handle: importedHandle },

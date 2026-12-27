@@ -6,7 +6,7 @@ import { stubApi } from './api'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const LISTS = ['hard_to_solve', 'wrong_moves', 'worth_repeating', 'retiring', 'mastered'].map((list) => ({ list, puzzles: 0 }))
-const LONDON = { id: 1, name: 'London System', color: 'white', startMoves: [], moveCount: 1, coverageTarget: 1000, updatedAt: '2026-12-25T13:35:52Z' }
+const LONDON = { id: 1, name: 'London System', subname: '', note: '', color: 'white', startMoves: [], moveCount: 1, coverageTarget: 1000, updatedAt: '2026-12-25T13:35:52Z' }
 const RATINGS = ['rapid', 'blitz', 'bullet', 'classical'].map((speed) => ({ speed, gamesCounted: 0, latestChange: null, points: [] }))
 const NOT_CONNECTED = { status: 401, json: { error: 'not_connected' } }
 
@@ -40,6 +40,7 @@ const EMPTY_COPY: Record<string, unknown> = {
     moves: [{ uci: 'e2e4', san: 'e4', averageRating: 2400, results: { white: 6, draws: 3, black: 1 } }],
   },
   '/api/explorer/my-games': { results: { white: 0, draws: 0, black: 0 }, moves: [], recentGames: [] },
+  '/api/openings/cards': { cards: [] },
   '/api/repertoires': { repertoires: [LONDON], limit: 50 },
   '/api/repertoires/1': {
     repertoire: LONDON, startFen: START, startUci: [],
@@ -73,7 +74,7 @@ const WHOLE: [feature: string, address: string, ready: (page: Page) => ReturnTyp
   ['Own Puzzles', 'puzzles/own', (page) => page.getByText(/becomes an Own Puzzle/)],
   ['Repetition', 'puzzles/repetition', (page) => page.getByText('Hard to Solve').first()],
   ['Masters explorer', 'openings/explore', (page) => page.getByRole('button', { name: 'Play e4' })],
-  ['Repertoires', 'openings/repertoires', (page) => page.getByText('London System').first()],
+  ['Repertoires', 'openings/repertoires', (page) => page.getByRole('button', { name: 'No opening chosen' })],
 ]
 for (const [feature, address, ready] of WHOLE) {
   test(`${feature} works with no linked account`, async ({ page }) => {

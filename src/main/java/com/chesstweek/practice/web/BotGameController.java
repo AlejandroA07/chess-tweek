@@ -77,7 +77,7 @@ public final class BotGameController {
                                 record.losses(), record.streak(), record.beaten()))
                         .toList(),
                 repertoires.list(account).stream()
-                        .map(repertoire -> new BotRepertoireResponse(repertoire.id(), repertoire.name(),
+                        .map(repertoire -> new BotRepertoireResponse(repertoire.id(), repertoire.label(),
                                 GameJson.PlayerColor.of(repertoire.color().value())))
                         .toList(),
                 new BotGameChoicesResponse(EnginePlayer.MIN_RATING, EnginePlayer.FULL_STRENGTH,

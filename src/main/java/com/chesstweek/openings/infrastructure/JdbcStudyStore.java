@@ -109,6 +109,8 @@ public class JdbcStudyStore implements StudyStore {
     @Override
     @Transactional
     public boolean delete(String accountId, String studyId) {
+        // A refresh keeps the study's place on the owner's opening cards; only removing it takes that away.
+        jdbc.update("DELETE FROM training_opening_card_study WHERE account_id = ? AND study_id = ?", accountId, studyId);
         return deleteRows(accountId, studyId) > 0;
     }
 

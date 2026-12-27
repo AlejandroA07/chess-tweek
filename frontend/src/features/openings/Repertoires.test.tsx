@@ -30,7 +30,7 @@ function response(body: unknown, status = 200) {
 
 function summary(extra: Record<string, unknown> = {}) {
   return {
-    id: 3, name: 'London System', color: 'white', startMoves: [], moveCount: 1, coverageTarget: 1000,
+    id: 3, name: 'London System', subname: '', note: '', color: 'white', startMoves: [], moveCount: 1, coverageTarget: 1000,
     updatedAt: '2026-12-05T10:00:00Z', ...extra,
   }
 }
@@ -91,6 +91,10 @@ describe('Repertoires', () => {
     expect(parseRepertoireRoute('#/openings/repertoires/new/line/e2e4,c7c6')).toEqual({ kind: 'list', start: ['e2e4', 'c7c6'] })
     expect(parseRepertoireRoute('#/openings/repertoires/12')).toEqual({ kind: 'builder', id: 12, moves: [] })
     expect(parseRepertoireRoute('#/openings/repertoires/12/line/d2d4,d7d5')).toEqual({ kind: 'builder', id: 12, moves: ['d2d4', 'd7d5'] })
+    expect(parseRepertoireRoute('#/openings/repertoires/12/train')).toEqual({ kind: 'train', target: { kind: 'repertoire', id: 12 } })
+    expect(parseRepertoireRoute('#/openings/repertoires/opening/Caro-Kann_Defense/train')).toEqual({ kind: 'train', target: { kind: 'opening', key: 'Caro-Kann_Defense' } })
+    expect(parseRepertoireRoute('#/openings/repertoires/opening/a/b/train')).toBeNull()
+    expect(parseRepertoireRoute('#/openings/repertoires/0/train')).toBeNull()
     expect(parseRepertoireRoute('#/openings/repertoires/0')).toBeNull()
     expect(parseRepertoireRoute('#/openings/repertoires/12/line/d2d9')).toBeNull()
     expect(parseRepertoireRoute('#/openings/repertoires/new/line/')).toBeNull()
@@ -100,58 +104,7 @@ describe('Repertoires', () => {
     expect(positionKey(AFTER_D4)).toBe('rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -')
   })
 
-  it('lists the repertoires and creates one from an Explorer position as the other colour', async () => {
-    const requests = stub((url, init) => {
-      if (url === '/api/repertoires' && init?.method === 'POST') return response(repertoire([]), 201)
-      if (url === '/api/repertoires') {
-        return response({ repertoires: [summary({ moveCount: 5 }), summary({ id: 4, name: 'Caro-Kann Defense', color: 'black', startMoves: ['e4'] })], limit: 50 })
-      }
-      if (url.startsWith('/api/explorer/line')) return response({ start: START_FEN, moves: [{ uci: 'e2e4', san: 'e4', fen: AFTER_E4 }], fen: AFTER_E4 })
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={{ kind: 'list', start: ['e2e4'] }} onSessionFailure={vi.fn()} />)
-
-    const list = await screen.findByRole('list')
-    expect(within(list).getByRole('link', { name: 'London System' })).toHaveAttribute('href', '#/openings/repertoires/3')
-    expect(within(list).getByText('5 prepared moves · covered below 1,000 games')).toBeInTheDocument()
-    expect(within(list).getByText('After 1. e4')).toBeInTheDocument()
-    expect(await screen.findByText('After 1. e4', { selector: 'p span' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Black' })).toBeChecked()
-
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '  Scandinavian  ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create repertoire' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/openings/repertoires/3'))
-    expect(requests).toContain('POST /api/repertoires {"name":"Scandinavian","color":"black","startMoves":["e2e4"]}')
-  })
-
-  it('offers Try again when the repertoires could not be loaded, and reads them again', async () => {
-    let failing = true
-    stub((url) => url === '/api/repertoires'
-      ? failing ? response({ error: 'internal_error' }, 500) : response({ repertoires: [], limit: 50 })
-      : undefined)
-    renderWithRouter(<Repertoires route={{ kind: 'list', start: [] }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('The repertoires could not be loaded.')
-    failing = false
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('No repertoires yet. Make one below.')).toBeInTheDocument()
-    expect(screen.queryByText('The repertoires could not be loaded.')).not.toBeInTheDocument()
-  })
-
-  it('names a taken name and keeps the form', async () => {
-    stub((url, init) => {
-      if (url === '/api/repertoires' && init?.method === 'POST') return response({ error: 'repertoire_name_taken' }, 409)
-      if (url === '/api/repertoires') return response({ repertoires: [], limit: 50 })
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={{ kind: 'list', start: [] }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByText('No repertoires yet. Make one below.')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'London System' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create repertoire' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('You already have a repertoire with this name.')
-    expect(screen.getByLabelText('Name')).toHaveValue('London System')
-  })
-
-  it('marks prepared replies, gaps, and rare replies, and a played move only explores', async () => {
+  it('marks prepared replies, gaps, and rare replies, and saves nothing by itself', async () => {
     const state = { detail: repertoire() as unknown }
     const requests = stub(builderHandler(state))
     renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={vi.fn()} />)
@@ -164,9 +117,8 @@ describe('Repertoires', () => {
 
     fireEvent.click(within(table).getByRole('button', { name: 'Play d5' }))
     await waitFor(() => expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4,d7d5'))
-    // The viewer never changes the repertoire: no move is added (owner decision, 2026-12-06).
+    // A played move is saved only with the Save button.
     expect(requests.some((request) => request.startsWith('POST ') || request.startsWith('DELETE '))).toBe(false)
-    expect(screen.queryByRole('checkbox', { name: 'Add the moves I play to the repertoire' })).not.toBeInTheDocument()
   })
 
   it('shows the prepared move and opens it', async () => {
@@ -174,12 +126,53 @@ describe('Repertoires', () => {
     stub(builderHandler(state))
     renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: [] }} onSessionFailure={vi.fn()} />)
     expect(await screen.findByText('Your move: you play 1. d4.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Train this repertoire' })).toHaveAttribute('href', '#/openings/repertoires/3/train')
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Your move')
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '1. d4' }))
     expect(window.location.hash).toBe('#/openings/repertoires/3/line/d2d4')
+  })
+
+  it('saves the moves on the board that the repertoire does not hold', async () => {
+    const after = { from: AFTER_D4, uci: 'd7d5', san: 'd5', to: AFTER_D4_D5, ownerMove: false }
+    const d4 = { from: START_FEN, uci: 'd2d4', san: 'd4', to: AFTER_D4, ownerMove: true }
+    const state = { detail: repertoire([d4]) as unknown }
+    const requests = stub(builderHandler(state, (url, init) =>
+      url === '/api/repertoires/3/moves' && init?.method === 'POST' ? response(repertoire([d4, after])) : undefined))
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4', 'd7d5'] }} onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save 1… d5' }))
+    expect(await screen.findByRole('button', { name: 'Delete 1… d5' })).toBeInTheDocument()
+    expect(requests).toContain('POST /api/repertoires/3/moves {"line":["d2d4","d7d5"],"replace":false}')
+    expect(screen.queryByRole('button', { name: /^Save 1/ })).not.toBeInTheDocument()
+  })
+
+  it('names the move of yours that a new one replaces', async () => {
+    const e4 = { from: START_FEN, uci: 'e2e4', san: 'e4', to: AFTER_E4, ownerMove: true }
+    const requests = stub(builderHandler({ detail: repertoire([e4]) }, (url, init) =>
+      url === '/api/repertoires/3/moves' && init?.method === 'POST' ? response(repertoire()) : undefined))
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={vi.fn()} />)
+
+    expect(await screen.findByText(/You already play 1\. e4 in this line\. Saving replaces it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Replace with 1. d4' }))
+    expect(await screen.findByRole('button', { name: 'Delete 1. d4' })).toBeInTheDocument()
+    expect(requests).toContain('POST /api/repertoires/3/moves {"line":["d2d4"],"replace":true}')
+  })
+
+  it('asks before deleting a move, and goes back to the position before it', async () => {
+    const requests = stub(builderHandler({ detail: repertoire() }, (url, init) =>
+      init?.method === 'DELETE' ? response(repertoire([])) : undefined))
+    window.location.hash = '#/openings/repertoires/3/line/d2d4'
+    renderWithRouter(<Repertoires route={{ kind: 'builder', id: 3, moves: ['d2d4'] }} onSessionFailure={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete 1. d4' }))
+    const confirm = screen.getByRole('group', { name: 'Delete 1. d4' })
+    expect(within(confirm).getByRole('button', { name: 'Keep it' })).toHaveFocus()
+    expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/openings/repertoires/3'))
+    expect(requests).toContain('DELETE /api/repertoires/3/moves?line=d2d4')
   })
 
   it('checks coverage and goes to the next and the biggest gap', async () => {

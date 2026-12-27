@@ -28,6 +28,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.shared.chess.OpeningTable;
 import com.chesstweek.web.ApiError;
 import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
@@ -235,7 +236,8 @@ public final class OpeningExplorerController {
 
     public record LineMoveResponse(String uci, String san, String fen) {}
 
-    public record LineResponse(String start, List<LineMoveResponse> moves, String fen) {
+    /** {@code opening} is the name of the last position of the line that the bundled opening table names. */
+    public record LineResponse(String start, List<LineMoveResponse> moves, String fen, @Nullable String opening) {
 
         static LineResponse from(ExplorerLine line) {
             return new LineResponse(
@@ -243,7 +245,18 @@ public final class OpeningExplorerController {
                     line.steps().stream()
                             .map(step -> new LineMoveResponse(step.uci(), step.san(), step.position().fen()))
                             .toList(),
-                    line.end().fen());
+                    line.end().fen(),
+                    opening(line));
+        }
+
+        private static @Nullable String opening(ExplorerLine line) {
+            for (ExplorerLine.Step step : line.steps().reversed()) {
+                var named = OpeningTable.bundled().at(step.position());
+                if (named.isPresent()) {
+                    return named.get().name();
+                }
+            }
+            return OpeningTable.bundled().at(line.start()).map(OpeningTable.Opening::name).orElse(null);
         }
     }
 

@@ -135,6 +135,12 @@ export interface BotRepertoireResponse {
     name: string;
 }
 
+export interface CardVariationBody {
+    key: string;
+    line: string[];
+    name: string;
+}
+
 export interface CatalogResponse {
     games: GameCard[];
     limit: number;
@@ -254,24 +260,6 @@ export interface DetailBody {
     startUci: string[];
 }
 
-export interface DrillBody {
-    answered: number;
-    color: RepertoireColor;
-    feedback: FeedbackBody | null;
-    fen: string;
-    limit: number;
-    line: string[];
-    newLine: boolean;
-    note: string | null;
-    problem: TrainerProblem | null;
-    repertoireId: number;
-    repertoireName: string;
-    retryAfterSeconds: number | null;
-    sessionId: number;
-    stage: TrainerStage;
-    startFen: string;
-}
-
 export interface EngineLineResponse {
     centipawns: number | null;
     mate: number | null;
@@ -344,18 +332,6 @@ export interface FeatureRatingResponse {
     low: number;
     rating: number | null;
     waiting: boolean;
-}
-
-export interface FeedbackBody {
-    betterMove: RepertoireTrainerMoveBody | null;
-    betterScore: ScoreBody | null;
-    expected: RepertoireTrainerMoveBody;
-    expectedScore: ScoreBody | null;
-    note: string | null;
-    played: RepertoireTrainerMoveBody;
-    playedScore: ScoreBody | null;
-    reply: RepertoireTrainerMoveBody | null;
-    right: boolean;
 }
 
 export interface FilterResponse {
@@ -649,20 +625,6 @@ export interface ImportSummaryResponse {
     title: string;
 }
 
-export interface IndexEntryBody {
-    excerpt: string;
-    fen: string;
-    moves: string[];
-    opening: string | null;
-    source: NoteSource;
-    title: string | null;
-    uciMoves: string[];
-}
-
-export interface IndexResponse {
-    entries: IndexEntryBody[];
-}
-
 export interface IssueResponse {
     externalId: string | null;
     kind: IssueKind;
@@ -827,6 +789,7 @@ export interface LineMoveResponse {
 export interface LineResponse {
     fen: string;
     moves: LineMoveResponse[];
+    opening: string | null;
     start: string;
 }
 
@@ -941,12 +904,8 @@ export interface NewBySourceResponse {
 }
 
 export interface NoteBody {
-    opening: string | null;
-    source: NoteSource;
-    starter: OpeningNotesStarterBody | null;
     text: string;
-    title: string | null;
-    updatedAt: DateAsString | null;
+    updatedAt: DateAsString;
 }
 
 export interface NoteResponse {
@@ -986,6 +945,19 @@ export interface Opening {
     name: string | null;
 }
 
+export interface OpeningCardBody {
+    key: string;
+    line: string[];
+    name: string;
+    repertoires: number[];
+    studies: string[];
+    variations: CardVariationBody[];
+}
+
+export interface OpeningCardsResponse {
+    cards: OpeningCardBody[];
+}
+
 export interface OpeningExplorerOpeningResponse {
     eco: string;
     name: string;
@@ -995,13 +967,6 @@ export interface OpeningExplorerPlayerResponse {
     name: string;
     rating: number | null;
     title: string | null;
-}
-
-export interface OpeningNotesStarterBody {
-    moves: string[];
-    opening: string;
-    text: string;
-    title: string;
 }
 
 export interface OpeningsPuzzlesMoveResponse {
@@ -1330,25 +1295,10 @@ export interface RepertoireSummaryBody {
     id: number;
     moveCount: number;
     name: string;
+    note: string;
     startMoves: string[];
+    subname: string;
     updatedAt: DateAsString;
-}
-
-export interface RepertoireTrainerMoveBody {
-    san: string;
-    uci: string;
-}
-
-export interface RepertoireTrainerSummaryBody {
-    answered: number;
-    finished: boolean;
-    known: number;
-    learned: number;
-    newPositions: number;
-    repertoireId: number;
-    rightFirst: number;
-    sessionId: number;
-    weakest: WeakBody[];
 }
 
 export interface RepetitionResponse {
@@ -1396,11 +1346,6 @@ export interface SavedPlaythroughsSummaryResponse {
     savedAt: DateAsString;
     startFen: string;
     title: string | null;
-}
-
-export interface ScoreBody {
-    centipawns: number | null;
-    mate: number | null;
 }
 
 export interface ScoreResponse {
@@ -1456,7 +1401,6 @@ export interface SourceResponse {
 
 export interface SourcesBody {
     limit: number;
-    starters: StudySourcesStarterBody[];
     studies: StudyBody[];
 }
 
@@ -1530,15 +1474,6 @@ export interface StudyPlayerResponse {
     name: string;
     rating: number | null;
     title: string | null;
-}
-
-export interface StudySourcesStarterBody {
-    added: boolean;
-    author: string;
-    id: string;
-    name: string;
-    opening: string;
-    url: string;
 }
 
 export interface StudyVariationResponse {
@@ -1643,13 +1578,6 @@ export interface VersionResponse {
     completedAt: string;
     currentProfile: boolean;
     id: number;
-}
-
-export interface WeakBody {
-    fen: string;
-    line: string[];
-    right: number;
-    wrong: number;
 }
 
 export interface WikibooksBody {
@@ -1787,8 +1715,6 @@ export type MoveLabel = "none" | "inaccuracy" | "mistake" | "blunder";
 
 export type MoveOutcome = "correct" | "solved" | "wrong";
 
-export type NoteSource = "starter" | "owner";
-
 export type OpponentKind = "stockfish" | "common_replies";
 
 export type OwnGameSource = "lichess" | "chesscom" | "bot" | "import";
@@ -1826,10 +1752,6 @@ export type StudyEnding = "left_theory" | "repetition" | "ply_limit" | "interrup
 export type TheoryDatabase = "lichess" | "masters";
 
 export type TheoryStatus = "in_theory" | "left_theory";
-
-export type TrainerProblem = "engine_no_profile" | "engine_profile_outdated" | "engine_busy" | "engine_unavailable" | "engine_failed" | "lichess_rate_limited" | "lichess_unavailable";
-
-export type TrainerStage = "your_move" | "replay" | "pending" | "finished";
 
 export type TrainingList = "hard_to_solve" | "wrong_moves" | "worth_repeating" | "retiring" | "mastered";
 

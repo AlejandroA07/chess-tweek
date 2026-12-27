@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from '../../shared/ui/DashboardCards'
-import { ExplorerRequestError, StudyRequestError, fetchNoteIndex, fetchSources } from './openingExplorer'
+import { ExplorerRequestError, StudyRequestError, fetchSources } from './openingExplorer'
 import { loadRepertoires, REPERTOIRES, RepertoireRequestError, type RepertoireList } from './repertoireApi'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { EXPLORER, MY_OPENINGS, STUDIES } from './openingsRoutes'
 import { reloadPage } from '../../shared/ui/reloadPage'
+import { loadCards, savedOpeningsText } from './savedOpenings'
 
-export { notesText } from './dashboardText'
-import { notesText } from './dashboardText'
 export { EXPLORER, MY_OPENINGS, OPENINGS_HOME, OPENINGS_SECTIONS, openingsPage, STUDIES } from './openingsRoutes'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -15,7 +14,7 @@ type SessionFailure = 'not_connected' | 'session_unavailable'
 const LOADING: CardStatus = { kind: 'loading' }
 
 /**
- * The Openings Dashboard: the explorer, the owner's noted positions, and the saved Lichess studies.
+ * The Openings Dashboard: the explorer, the owner's openings, and the saved Lichess studies.
  * Nothing is requested until the local account is open.
  */
 export function OpeningsDashboard({
@@ -26,7 +25,7 @@ export function OpeningsDashboard({
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const connected = connectionState === 'connected'
-  const [notes, setNotes] = useState<CardStatus>(LOADING)
+  const [openings, setOpenings] = useState<CardStatus>(LOADING)
   const [studies, setStudies] = useState<CardStatus>(LOADING)
   const [repertoires, setRepertoires] = useState<CardStatus>(LOADING)
 
@@ -37,7 +36,7 @@ export function OpeningsDashboard({
     const controller = new AbortController()
     const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
       settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
-    settle(fetchNoteIndex(controller.signal), setNotes, notesText)
+    settle(loadCards(controller.signal), setOpenings, savedOpeningsText)
     settle(fetchSources(controller.signal), setStudies, (sources) => studiesText(sources.studies.length, sources.limit))
     settle(loadRepertoires(controller.signal), setRepertoires, repertoiresText)
     return () => controller.abort()
@@ -57,9 +56,9 @@ export function OpeningsDashboard({
         },
         {
           title: 'My Openings',
-          detail: 'The positions you keep notes on, grouped by opening. Starter notes for the London System and the Caro-Kann Defense come with Chess Tweek; edit, hide, or restore them.',
+          detail: 'A card for each opening you add, with the variations you save on it. Each one opens a page with its puzzles and the studies and repertoires you connect to it.',
           href: MY_OPENINGS,
-          status: connectedStatus(connectionState, notes),
+          status: connectedStatus(connectionState, openings),
         },
         {
           title: 'Studies',
@@ -69,7 +68,7 @@ export function OpeningsDashboard({
         },
         {
           title: 'Repertoires',
-          detail: 'Your prepared moves for each opening you play, starting with the London System and the Caro-Kann Defense. See the gaps that club players at your level will test, import and export PGN.',
+          detail: 'Your prepared moves for each opening you play. See the gaps that club players at your level will test, import and export PGN.',
           href: REPERTOIRES,
           status: connectedStatus(connectionState, repertoires),
         },

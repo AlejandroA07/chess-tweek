@@ -1,196 +1,255 @@
-import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Repertoires } from './Repertoires'
-import { problemText, scoreText } from './RepertoireTrainer'
-import { parseRepertoireRoute } from './repertoireApi'
-import { START_FEN } from './openingExplorer'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, renderWithRouter, screen, waitFor, within } from '../../test/render'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
+import { playUci } from '../../shared/chess/boardPosition'
+import { RepertoireTrainer } from './RepertoireTrainer'
+import { START_FEN } from './explorerRoutes'
+import type { TrainTarget } from './repertoireApi'
 
-const AFTER_D4_D5 = 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2'
-const AFTER_BF4_NF6 = 'rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3'
+const SANS: Record<string, string> = {
+  d2d4: 'd4', d7d5: 'd5', g8f6: 'Nf6', c1f4: 'Bf4', g1f3: 'Nf3', e2e4: 'e4', c7c6: 'c6', a2a3: 'a3',
+}
 
-type Handler = (url: string, init?: RequestInit) => Response | undefined
+type Rep = { id: number; name: string; color: 'white' | 'black'; lines: string[] }
+const BLITZ: Rep = { id: 3, name: 'London blitz', color: 'white', lines: ['d2d4 d7d5 c1f4', 'd2d4 g8f6 c1f4'] }
+const QUIET: Rep = { id: 4, name: 'London quiet', color: 'white', lines: ['d2d4 d7d5 g1f3'] }
+const CARO: Rep = { id: 5, name: 'Caro', color: 'black', lines: ['e2e4 c7c6'] }
 
-function stub(handler: Handler) {
+const summary = ({ id, name, color }: Rep) => ({
+  id, name, subname: '', note: '', color, startMoves: [], moveCount: 3, coverageTarget: 1000, updatedAt: '2026-12-27T10:00:00Z',
+})
+
+function steps(line: string) {
+  let from = START_FEN
+  return line.split(' ').map((uci, index) => {
+    // playUci leaves the move number at 1.
+    const to = playUci(from, uci)!.replace(/1$/, String(1 + Math.floor((index + 1) / 2)))
+    const step = { from, uci, san: SANS[uci], to }
+    from = step.to
+    return step
+  })
+}
+
+function detail(rep: Rep) {
+  const moves = new Map(rep.lines.flatMap(steps).map((step) =>
+    [`${step.from} ${step.uci}`, { ...step, ownerMove: (step.from.split(' ')[1] === 'w') === (rep.color === 'white') }]))
+  return { repertoire: summary(rep), startFen: START_FEN, startUci: [], moves: [...moves.values()] }
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+/** The London System holds the given repertoires; Lichess counts d5 or Nf6 games, or is not connected. */
+function server(reps: Rep[], lichess: { d7d5: number; g8f6: number } | null = { d7d5: 100, g8f6: 200 }) {
   const requests: string[] = []
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
     const url = requestUrl(input)
-    requests.push(`${init?.method ?? 'GET'} ${url}${init?.body === undefined ? '' : ` ${requestBody(init)}`}`)
-    const answer = handler(url, init)
-    if (answer === undefined) throw new Error(`Unexpected request ${url}`)
-    return answer
+    requests.push(`${init?.method ?? 'GET'} ${url}`)
+    if (url === '/api/openings/cards') {
+      return json({ cards: [{ key: 'London_System', name: 'London System', line: [], variations: [], studies: [], repertoires: reps.map((rep) => rep.id) }] })
+    }
+    if (url === '/api/repertoires') return json({ repertoires: reps.map(summary), limit: 50 })
+    const rep = reps.find((entry) => url === `/api/repertoires/${entry.id}`)
+    if (rep !== undefined) return json(detail(rep))
+    if (url.startsWith('/api/repertoires/')) return json({ error: 'repertoire_not_found' }, 404)
+    if (url.startsWith('/api/explorer/line')) {
+      const moves = new URL(url, 'http://localhost').searchParams.get('moves')
+      const played = moves === null ? [] : steps(moves.replaceAll(',', ' ')).map(({ uci, san, to }) => ({ uci, san, fen: to }))
+      return json({ start: START_FEN, moves: played, fen: played.at(-1)?.fen ?? START_FEN, opening: played.length === 0 ? null : 'London System: Test Variation' })
+    }
+    if (url.startsWith('/api/explorer/lichess')) {
+      if (lichess === null) return json({ error: 'not_connected' }, 401)
+      const results = (white: number) => ({ white, draws: 0, black: 0 })
+      return json({
+        opening: null, results: results(300), topGames: [], fetchedAt: '2026-12-27T10:00:00Z', stale: false,
+        moves: (['d7d5', 'g8f6'] as const).map((uci) => ({ uci, san: SANS[uci], averageRating: 1700, results: results(lichess[uci]), opening: null })),
+      })
+    }
+    if (url === '/api/study/engine-line') return json({ centipawns: requestBody(init).includes(' b ') ? 20 : 35, mate: null, moves: [] })
+    throw new Error(`Unexpected request: ${url}`)
   })))
   return requests
 }
 
-function response(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const ALL: TrainTarget = { kind: 'opening', key: 'London_System' }
+const open = (target: TrainTarget, onSessionFailure = vi.fn()) =>
+  renderWithRouter(<RepertoireTrainer target={target} onSessionFailure={onSessionFailure} />)
+
+const board = () => document.querySelector<HTMLElement>('[data-active-board]')!
+const play = (uci: string) => {
+  fireEvent.click(board().querySelector(`[data-square="${uci.slice(0, 2)}"]`)!)
+  fireEvent.click(board().querySelector(`[data-square="${uci.slice(2)}"]`)!)
 }
+const status = (text: string | RegExp) => waitFor(() => expect(within(board()).getByText(text)).toBeInTheDocument())
+/** The moves shown beside the board. */
+const moves = (text: string) => waitFor(() => expect(screen.getByRole('region', { name: 'Opening on the board' })).toHaveTextContent(text))
 
-function drill(overrides: Record<string, unknown> = {}) {
-  return {
-    sessionId: 5, repertoireId: 3, repertoireName: 'London System', color: 'white', stage: 'your_move',
-    startFen: START_FEN, line: ['d2d4', 'd7d5'], fen: AFTER_D4_D5, newLine: false, answered: 1, limit: 20,
-    feedback: null, problem: null, retryAfterSeconds: null, note: null, ...overrides,
-  }
-}
-
-function play(from: string, to: string) {
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${from}, `) }))
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${to}, `) }))
-}
-
-const route = { kind: 'trainer', sessionId: 5 } as const
-
-describe('Repertoire trainer', () => {
+describe('RepertoireTrainer', () => {
+  beforeEach(() => sessionStorage.clear())
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     window.location.hash = ''
   })
 
-  it('parses the training route', () => {
-    expect(parseRepertoireRoute('#/openings/repertoires/training/5')).toEqual({ kind: 'trainer', sessionId: 5 })
-    expect(parseRepertoireRoute('#/openings/repertoires/training/0')).toBeNull()
-    expect(parseRepertoireRoute('#/openings/repertoires/training/x')).toBeNull()
+  it('names the right move after a wrong one, and goes on only with the right one', async () => {
+    server([QUIET])
+    open({ kind: 'repertoire', id: 4 })
+    await status('Your move.')
+    play('e2e4')
+    await status('That move is not in your repertoire. The right move is 1. d4.')
+    expect(screen.getByText('You play White. 0 of 1 line finished.')).toBeInTheDocument()
+
+    play('d2d4')
+    await moves('1. d4 d5')
+    await status('Your move.')
+    play('a2a3')
+    await status('That move is not in your repertoire. The right move is 2. Nf3.')
+    play('g1f3')
+    await status('Every line is finished: 1 of 1.')
+    expect(screen.getByText('You play White. 1 of 1 line finished.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'London System' })).toBeInTheDocument()
+    expect(screen.getByText('Test Variation')).toBeInTheDocument()
   })
 
-  it('checks a right move and shows the opponent reply', async () => {
-    const requests = stub((url) => {
-      if (url === '/api/repertoire-training/5') return response(drill())
-      if (url === '/api/repertoire-training/5/answer') {
-        return response(drill({
-          line: ['d2d4', 'd7d5', 'c1f4', 'g8f6'], fen: AFTER_BF4_NF6, answered: 2,
-          feedback: {
-            right: true, played: { uci: 'c1f4', san: 'Bf4' }, expected: { uci: 'c1f4', san: 'Bf4' },
-            playedScore: null, expectedScore: null, note: null, betterMove: null, betterScore: null,
-            reply: { uci: 'g8f6', san: 'Nf6' },
-          },
-        }))
-      }
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByText('Your move: play the move your repertoire plays here.')).toBeInTheDocument()
-    expect(screen.getByText(/1 of 20 moves answered/)).toBeInTheDocument()
+  it('plays the most common reply first and takes a finished line out of the round', async () => {
+    const requests = server([BLITZ])
+    open({ kind: 'repertoire', id: 3 })
+    await status('Your move.')
+    play('d2d4')
+    await moves('1. d4 Nf6')
+    play('c1f4')
+    await status('Line finished. You followed it to the end.')
 
-    play('c1', 'f4')
-
-    expect(await screen.findByText(/Right: Bf4\./)).toHaveTextContent('Right: Bf4. Your opponent answered Nf6.')
-    expect(requests).toContain('POST /api/repertoire-training/5/answer {"uci":"c1f4"}')
-    expect(screen.getByText(/2 of 20 moves answered/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next line' }))
+    await status('Your move.')
+    play('d2d4')
+    await moves('1. d4 d5')
+    play('c1f4')
+    await status('Every line is finished: 2 of 2.')
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+    expect(await screen.findByText('You play White. 0 of 2 lines finished.')).toBeInTheDocument()
+    // Training writes nothing to the server.
+    expect(requests.every((request) => request.startsWith('GET '))).toBe(true)
   })
 
-  it('shows a mistake with both scores and the note, then asks for the right move and offers a better one', async () => {
-    const wrong = drill({
-      stage: 'replay', answered: 2,
-      feedback: {
-        right: false, played: { uci: 'g1f3', san: 'Nf3' }, expected: { uci: 'c1f4', san: 'Bf4' },
-        playedScore: { centipawns: -120, mate: null }, expectedScore: { centipawns: 25, mate: null },
-        note: 'Bishop out before e3.', betterMove: { uci: 'c2c4', san: 'c4' }, betterScore: { centipawns: 60, mate: null },
-        reply: null,
-      },
-    })
-    const requests = stub((url) => {
-      if (url === '/api/repertoire-training/5') return response(drill())
-      if (url === '/api/repertoire-training/5/answer') return response(wrong)
-      if (url === '/api/repertoire-training/5/better-move') return response({ ...wrong, feedback: null, stage: 'replay' })
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
-    await screen.findByText('Your move: play the move your repertoire plays here.')
-
-    play('g1', 'f3')
-
-    const mistake = await screen.findByText(/Not this time\./)
-    expect(mistake).toHaveTextContent('Not this time. You played Nf3 (−1.2); your repertoire plays Bf4 (+0.3).')
-    expect(screen.getByText('Bishop out before e3.')).toBeInTheDocument()
-    expect(screen.getByText('Play Bf4 to go on.')).toBeInTheDocument()
-    // The wrong move goes back, so the knight is on g1 again.
-    expect(screen.getByRole('button', { name: /^g1, white knight/ })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Play c4 from now on' }))
-    await waitFor(() => expect(requests).toContain('POST /api/repertoire-training/5/better-move {"uci":"c2c4"}'))
+  it('trains all repertoires of an opening, and says when a move leads only to finished lines', async () => {
+    server([BLITZ, QUIET], { d7d5: 200, g8f6: 100 })
+    open(ALL)
+    await status('Your move.')
+    play('e2e4')
+    await status('That is not your London System. The right move is 1. d4.')
+    play('d2d4')
+    await moves('1. d4 d5')
+    // Either repertoire's move is right here.
+    play('a2a3')
+    await status('That move is not in your repertoire. The right move is 2. Bf4 or 2. Nf3.')
+    play('c1f4')
+    await status('Line finished. You followed it to the end.')
+    fireEvent.click(screen.getByRole('button', { name: 'Next line' }))
+    play('d2d4')
+    await moves('1. d4 d5')
+    await status('Your move.')
+    play('c1f4')
+    await status('You have already finished every line with that move. Play 2. Nf3 next.')
   })
 
-  it('says why a session waits and tries again on request', async () => {
-    let tries = 0
-    stub((url) => {
-      if (url === '/api/repertoire-training/5') return response(drill({ stage: 'pending', problem: 'engine_busy' }))
-      if (url === '/api/repertoire-training/5/proceed') {
-        tries += 1
-        return response(tries === 1 ? drill({ stage: 'pending', problem: 'lichess_rate_limited', retryAfterSeconds: 30 }) : drill())
-      }
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
-
-    // A waiting session is taken on at once.
-    expect(await screen.findByText('Lichess asked Chess Tweek to slow down. Try again in 30 seconds.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Your move: play the move your repertoire plays here.')).toBeInTheDocument()
+  it('plays a random saved reply when the owner chooses so, without asking Lichess', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const requests = server([BLITZ], { d7d5: 200, g8f6: 100 })
+    open({ kind: 'repertoire', id: 3 })
+    fireEvent.click(await screen.findByRole('radio', { name: 'Random replies' }))
+    play('d2d4')
+    await moves('1. d4 Nf6')
+    expect(requests.some((request) => request.includes('/api/explorer/lichess'))).toBe(false)
   })
 
-  it('ends with a summary of accuracy, learned positions, and the weakest ones', async () => {
-    stub((url) => {
-      if (url === '/api/repertoire-training/5') return response(drill())
-      if (url === '/api/repertoire-training/5/stop') return response(drill({ stage: 'finished' }))
-      if (url === '/api/repertoire-training/5/summary') {
-        return response({
-          sessionId: 5, repertoireId: 3, finished: true, answered: 8, rightFirst: 6, newPositions: 3, learned: 2, known: 9,
-          weakest: [{ fen: AFTER_D4_D5, line: ['d2d4', 'd7d5'], wrong: 2, right: 1 }],
-        })
-      }
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'End the session' }))
-
-    const summary = await screen.findByRole('region', { name: 'Session summary' })
-    expect(await within(summary).findByText(/right first time/)).toHaveTextContent('75% right first time · 6 of 8')
-    expect(within(summary).getByText(/2 of 9 positions learned/)).toBeInTheDocument()
-    expect(within(summary).getByText('3 new positions met this session')).toBeInTheDocument()
-    expect(within(summary).getByRole('link', { name: 'Position 1' })).toHaveAttribute('href', '#/openings/repertoires/3/line/d2d4,d7d5')
-    expect(within(summary).getByRole('button', { name: 'Train this repertoire' })).toBeInTheDocument()
-  })
-
-  it('reads the summary again on Try again after a failed read', async () => {
-    let summaryReads = 0
-    stub((url) => {
-      if (url === '/api/repertoire-training/5') return response(drill())
-      if (url === '/api/repertoire-training/5/stop') return response(drill({ stage: 'finished' }))
-      if (url === '/api/repertoire-training/5/summary') {
-        summaryReads += 1
-        return summaryReads === 1 ? response({ error: 'catalog_unavailable' }, 503) : response({
-          sessionId: 5, repertoireId: 3, finished: true, answered: 4, rightFirst: 4, newPositions: 0, learned: 1, known: 9,
-          weakest: [],
-        })
-      }
-      return undefined
-    })
-    renderWithRouter(<Repertoires route={route} onSessionFailure={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'End the session' }))
-
-    const summary = await screen.findByRole('region', { name: 'Session summary' })
-    expect(await within(summary).findByRole('alert')).toHaveTextContent('The summary could not be loaded.')
-    fireEvent.click(within(summary).getByRole('button', { name: 'Try again' }))
-
-    expect(await within(summary).findByText(/right first time/)).toHaveTextContent('100% right first time · 4 of 4')
-    expect(within(summary).queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('passes a lost session to the app', async () => {
+  it('goes on at random without Lichess, and says what the common order needs', async () => {
+    server([BLITZ], null)
     const onSessionFailure = vi.fn()
-    stub(() => response({ error: 'not_connected' }, 401))
-    renderWithRouter(<Repertoires route={route} onSessionFailure={onSessionFailure} />)
-    await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
+    open({ kind: 'repertoire', id: 3 }, onSessionFailure)
+    await status('Your move.')
+    play('d2d4')
+    expect(await screen.findByText(/The most common order needs Lichess\. Connect it in/)).toBeInTheDocument()
+    await moves('1. d4 ')
+    await status('Your move.')
+    expect(screen.getByRole('radio', { name: 'Random replies' })).toBeChecked()
+    expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
 
-  it('words scores and problems plainly', () => {
-    expect(scoreText({ centipawns: 25, mate: null })).toBe('+0.3')
-    expect(scoreText({ centipawns: -120, mate: null })).toBe('−1.2')
-    expect(scoreText({ centipawns: 0, mate: null })).toBe('0.0')
-    expect(scoreText({ centipawns: null, mate: 2 })).toBe('mate in 2')
-    expect(scoreText({ centipawns: null, mate: -3 })).toBe('mated in 3')
-    expect(problemText('engine_no_profile', null)).toBe('Run the Stockfish benchmark in Settings first, so Stockfish knows how long to think.')
+  it('keeps the round when the page is left, and resets it on request', async () => {
+    server([BLITZ])
+    const { unmount } = open({ kind: 'repertoire', id: 3 })
+    await status('Your move.')
+    play('d2d4')
+    await moves('1. d4 Nf6')
+    play('c1f4')
+    await status('Line finished. You followed it to the end.')
+    unmount()
+
+    open({ kind: 'repertoire', id: 3 })
+    expect(await screen.findByText('You play White. 1 of 2 lines finished.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }))
+    expect(await screen.findByText('You play White. 0 of 2 lines finished.')).toBeInTheDocument()
+    await status('Your move.')
+  })
+
+  it('lets the other side start when the repertoire is Black\'s, with a round for each side', async () => {
+    server([QUIET, CARO])
+    open(ALL)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Black' }))
+    await moves('1. e4')
+    await status('Your move.')
+    play('c7c6')
+    await status('Every line is finished: 1 of 1.')
+    fireEvent.click(screen.getByRole('radio', { name: 'White' }))
+    expect(await screen.findByText('You play White. 0 of 1 line finished.')).toBeInTheDocument()
+  })
+
+  it('shows the evaluation only on request, and plays on for both sides after the end', async () => {
+    const requests = server([CARO])
+    open({ kind: 'repertoire', id: 5 })
+    await moves('1. e4')
+    await status('Your move.')
+    play('c7c6')
+    await status('Every line is finished: 1 of 1.')
+    expect(requests.some((request) => request.includes('engine-line'))).toBe(false)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show the Stockfish evaluation' }))
+    expect(await screen.findByText('+0.35')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep playing both sides' }))
+    await status('The repertoire line has ended. You play both sides now.')
+    play('d2d4')
+    await moves('1. e4 c6 2. d4')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Play against Stockfish' })).toBeEnabled())
+    play('d7d5')
+    await moves('1. e4 c6 2. d4 d5')
+    fireEvent.click(screen.getByRole('button', { name: 'Take back the last move' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Opening on the board' })).not.toHaveTextContent('d5'))
+  })
+
+  it('goes on against Stockfish from the end of the line, and comes back', async () => {
+    server([QUIET])
+    sessionStorage.setItem('repertoire-training-round #/openings/repertoires/4/train white', JSON.stringify({ done: ['d2d4,d7d5,g1f3'], moves: ['d2d4', 'd7d5', 'g1f3'] }))
+    open({ kind: 'repertoire', id: 4 })
+    const button = await screen.findByRole('button', { name: 'Play against Stockfish' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    expect(await screen.findByRole('heading', { name: 'Your playthrough' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'End playthrough' }))
+    await status('Every line is finished: 1 of 1.')
+  })
+
+  it('says when the repertoire or opening is gone, or holds no moves', async () => {
+    server([{ ...QUIET, lines: [] }])
+    const first = open({ kind: 'repertoire', id: 9 })
+    expect(await screen.findByText('This repertoire no longer exists.')).toBeInTheDocument()
+    first.unmount()
+    const second = open({ kind: 'opening', key: 'Bird_Opening' })
+    expect(await screen.findByText('This opening is not on My Openings.')).toBeInTheDocument()
+    second.unmount()
+    open(ALL)
+    expect(await screen.findByText('No repertoire of this opening holds moves yet.')).toBeInTheDocument()
   })
 })

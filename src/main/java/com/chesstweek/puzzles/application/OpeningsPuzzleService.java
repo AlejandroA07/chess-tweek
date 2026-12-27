@@ -2,7 +2,6 @@ package com.chesstweek.puzzles.application;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +16,7 @@ import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.puzzles.application.OpeningsPuzzleStore;
 import com.chesstweek.shared.chess.OpeningTable;
+import com.chesstweek.shared.chess.OpeningTagLines;
 
 /**
  * Openings Puzzles over the shared Puzzle training. The catalogue is the five London System cards
@@ -40,27 +40,20 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
     private final OpeningsPuzzleStore store;
     private final PuzzleTrainingService training;
     private final OpeningsPuzzleIndexRefresh refresh;
-    /** The shortest line whose whole name gives a tag, and the shortest whose name before a comma does. */
-    private final Map<String, OpeningTable.Line> exactLines = new HashMap<>();
-    private final Map<String, OpeningTable.Line> prefixLines = new HashMap<>();
+    private final OpeningTagLines lines;
 
     @Autowired
     OpeningsPuzzleService(
             OpeningsPuzzleStore store, PuzzleTrainingService training, OpeningsPuzzleIndexRefresh refresh) {
-        this(store, training, refresh, OpeningTable.bundled());
+        this(store, training, refresh, OpeningTagLines.bundled());
     }
 
     OpeningsPuzzleService(OpeningsPuzzleStore store, PuzzleTrainingService training,
-            OpeningsPuzzleIndexRefresh refresh, OpeningTable openings) {
+            OpeningsPuzzleIndexRefresh refresh, OpeningTagLines lines) {
         this.store = store;
         this.training = training;
         this.refresh = refresh;
-        for (OpeningTable.Line line : openings.lines()) {
-            String name = line.opening().name();
-            shortest(exactLines, VariationPuzzles.tagKey(name), line);
-            int comma = name.indexOf(',');
-            shortest(prefixLines, VariationPuzzles.tagKey(comma < 0 ? name : name.substring(0, comma)), line);
-        }
+        this.lines = lines;
     }
 
     @Override
@@ -192,13 +185,13 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
         if (key.equals(CARO_KANN_OTHER)) {
             return OTHER_NAME;
         }
-        OpeningTable.Line exact = exactLines.get(key);
-        if (exact != null) {
-            return exact.opening().name();
+        Optional<OpeningTable.Line> exact = lines.exact(key);
+        if (exact.isPresent()) {
+            return exact.get().opening().name();
         }
-        OpeningTable.Line prefix = prefixLines.get(key);
-        if (prefix != null) {
-            String name = prefix.opening().name();
+        Optional<OpeningTable.Line> prefix = lines.line(key);
+        if (prefix.isPresent()) {
+            String name = prefix.get().opening().name();
             int comma = name.indexOf(',');
             return comma < 0 ? name : name.substring(0, comma);
         }
@@ -214,18 +207,9 @@ public class OpeningsPuzzleService implements OpeningsPuzzles {
      */
     private Optional<OpeningTable.Line> line(String key) {
         String tag = key.equals(CARO_KANN_OTHER) ? CARO_KANN_FAMILY : key;
-        OpeningTable.Line line = exactLines.getOrDefault(tag, prefixLines.get(tag));
-        if (line == null && OpeningsPuzzles.openingOf(key).orElse(null) == Opening.CARO_KANN) {
-            line = exactLines.get(CARO_KANN_FAMILY);
-        }
-        return Optional.ofNullable(line);
-    }
-
-    private static void shortest(Map<String, OpeningTable.Line> lines, String tag, OpeningTable.Line line) {
-        OpeningTable.Line known = lines.get(tag);
-        if (known == null || line.moves().size() < known.moves().size()) {
-            lines.put(tag, line);
-        }
+        Optional<OpeningTable.Line> line = lines.line(tag);
+        return line.isEmpty() && OpeningsPuzzles.openingOf(key).orElse(null) == Opening.CARO_KANN
+                ? lines.exact(CARO_KANN_FAMILY) : line;
     }
 
     private static void requireAccount(String accountId) {

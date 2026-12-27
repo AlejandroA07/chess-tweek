@@ -189,7 +189,9 @@ describe('solving a Woodpecker set', () => {
   it('opens one puzzle and says nothing that could help', async () => {
     const requests = solving()
     open(SOLVE)
-    expect(await screen.findByRole('heading', { name: 'White to move' })).toHaveFocus()
+    const title = await screen.findByRole('heading', { name: 'White to move' })
+    // The focus follows in an effect, just after the title is shown.
+    await waitFor(() => expect(title).toHaveFocus())
     expect(screen.getByText('35 of 500')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /hint/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/moves to find|rated|Training List/)).not.toBeInTheDocument()

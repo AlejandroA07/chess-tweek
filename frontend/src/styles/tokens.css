@@ -17,6 +17,11 @@
   --color-board-dark: #b98563;
   --color-board-last-move-from: rgb(108 47 0 / 18%);
   --color-board-last-move-to: rgb(108 47 0 / 32%);
+  /* Pieces and board letters keep their colours whatever the page's are. */
+  --color-piece-white: #ffffff;
+  --color-piece-black: #29180a;
+  --color-board-mark: #6c2f00;
+  --color-brand-pattern: rgb(245 211 189 / 45%);
   --color-board-arrow: rgb(62 76 49 / 85%);
   --color-eval-white: #f3dcc6;
   --color-eval-black: #54433a;
@@ -39,4 +44,26 @@
   --shadow-popover: 0 8px 32px rgb(44 30 26 / 8%);
   /* The app header's height; sticky content below it starts here. */
   --header-height: 4.5rem;
+}
+
+/* A dark page, tried on Practice positions first (owner request, 2026-12-27) before the one dark
+   theme of docs/specs/platform-upgrade.md. The board and its pieces keep their colours. */
+:root:has([data-dark-page]) {
+  color-scheme: dark;
+  --color-canvas: #17120f;
+  --color-pattern-square: #4a382d;
+  --color-surface: #211a16;
+  --color-surface-subtle: #2c231d;
+  --color-surface-warm: #382b23;
+  --color-text: #f3e7de;
+  --color-text-muted: #c4b0a3;
+  --color-primary: #f0b890;
+  --color-primary-hover: #f7cdaf;
+  --color-border: #43352c;
+  --color-border-strong: #8a776b;
+  --color-success: #b5c9a0;
+  --color-warning: #e3c27a;
+  --color-error: #ffb4ab;
+  --color-eval-black: #43352c;
+  --color-brand-pattern: rgb(245 211 189 / 8%);
 }

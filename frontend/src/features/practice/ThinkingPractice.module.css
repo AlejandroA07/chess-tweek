@@ -54,27 +54,6 @@
   border-top: 3px solid var(--color-primary);
 }
 
-/* Guided Game: the moves played, numbered, with each owner move's review label and retries. */
-.gameMoves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-2) 0 var(--space-3);
-  padding: 0;
-  list-style: none;
-}
-
-.gameMoves li {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: baseline;
-}
-
-.gameMoves li span:not(.move) {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
 /* Guided Game: the chosen game's board takes focus so the arrow keys step through its moves. */
 .boardFocus {
   border-radius: var(--radius-control);
@@ -461,6 +440,9 @@
    2026-12-27). The row keeps room for the bar before it shows, so the board never moves. */
 .boardRow {
   --board-max-width: var(--board-size);
+  /* No line around the board or the bar, and slightly round corners (owner request, 2026-12-27). */
+  --board-line: 0;
+  --board-radius: var(--radius-panel);
 
   display: flex;
   min-height: var(--board-size);
@@ -478,11 +460,11 @@
    requests, 2026-12-09 to 2026-12-27). The board is smaller only where the sides would lose
    their room. */
 .playArea {
-  --left-min: 15rem;
+  --left-min: 14.5rem;
   /* Six buttons of 40px in one row. */
   --right-min: 15rem;
   --bar-room: calc(1.75rem + var(--space-2));
-  --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-2));
+  --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-1));
   --board-size: min(
     var(--board-height),
     calc(100vw - 2 * var(--page-gutter) - var(--left-min) - var(--right-min) - 2 * var(--space-3) - var(--bar-room))
@@ -590,6 +572,11 @@
   cursor: pointer;
 }
 
+/* Moves after the position on the board: played over by the next move made here. */
+.moveCell[data-later='true'] {
+  opacity: 0.55;
+}
+
 .moveCell:hover {
   background: var(--color-surface-subtle);
 }
@@ -688,16 +675,6 @@
 
 .compact .result {
   padding: var(--space-2);
-}
-
-.compact .gameMoves {
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.compact .gameMoves li {
-  align-items: center;
 }
 
 /* The record's footer: the title (its label beside it), Save, and Stop on one row. */
@@ -888,7 +865,7 @@
 @media (min-width: 1200px) {
   .cornerLink {
     position: absolute;
-    top: var(--space-2);
+    top: var(--space-1);
     right: var(--page-gutter);
   }
 

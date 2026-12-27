@@ -56,6 +56,7 @@ export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
       className={`${styles.moveCell} ${styles.move}`}
       type="button"
       aria-label={`Show ${plyNumber(index, startFen)}${moves[index].san}`}
+      data-later={index >= shown}
       aria-current={shown === index + 1 ? 'step' : undefined}
       onClick={() => onShow(index + 1)}
     >

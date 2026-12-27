@@ -19,7 +19,7 @@ import {
   type Side,
 } from './guidedGameApi'
 import { failureText } from './guidedGameText'
-import { MAX_START_PLY, type Turn } from './guidedGamePosition'
+import { canPlayFrom, MAX_START_PLY, type Turn } from './guidedGamePosition'
 import { useChosenGame } from './GuidedGameStart'
 import { STEPS, type Answer, type Step } from './thinkingPracticeApi'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
@@ -234,6 +234,39 @@ export function useGuidedPlay({
     }
   }
 
+  /**
+   * Plays another move at an earlier position, the one after {@code at} moves: the moves after it
+   * go, and play goes on from there (owner request, 2026-12-27). An opponent's reply is replaced by
+   * taking back the owner's move before it and playing that move again.
+   */
+  const playFrom = async (at: number, move: string) => {
+    if (game === null || busy !== null || !canPlayFrom(game, at)) return
+    const own = game.moves[at].byOwner
+    setBusy(own ? 'move' : 'reply')
+    setMessage(null)
+    setReplyError(null)
+    let current = game
+    try {
+      current = await takeBack(current, own ? at : at - 1)
+      // The same move number comes round again: the opponent replies anew.
+      asked.current = null
+      if (own) {
+        update(current)
+        current = await commitMove(current, 'cues', NO_CHECKLIST, move)
+      } else {
+        current = await commitMove(current, 'cues', NO_CHECKLIST, game.moves[at - 1].move)
+        current = await chooseReply(current, move)
+      }
+      update(current)
+    } catch (failure) {
+      if (current !== game) update(current)
+      setBoardKey((key) => key + 1)
+      await fail(failure, 'That move could not be played.', setMessage, current)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   /** Opens one of the owner's games on the board, just before their first mistake. */
   const choose = (entry: CatalogGame) => {
     if (game !== null && !game.saved) void deleteGame(game.id).catch(() => undefined)
@@ -247,6 +280,6 @@ export function useGuidedPlay({
   return {
     game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey,
-    play, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
+    play, playFrom, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
   }
 }

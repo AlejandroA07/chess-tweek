@@ -234,7 +234,7 @@ describe('GuidedGame', () => {
     play('e2', 'white pawn', 'e4')
 
     await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"opponent":${COMMON_1},"rating":1500}`))
-    expect(await screen.findByText('Stockfish', { selector: 'li span' })).toBeInTheDocument()
+    expect(await screen.findByText('Stockfish', { selector: 'p span' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -287,7 +287,11 @@ describe('GuidedGame', () => {
     // The move could not be judged: it is taken back off the board, and the game waits for it.
     expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
     expect(screen.getByRole('button', { name: /^f1, white bishop/ })).toBeInTheDocument()
-    expect(screen.getAllByText('from your game')).toHaveLength(4)
+    // The moves of the owner's own game are listed too; play goes on only from where the game began.
+    expect(screen.getAllByRole('button', { name: /^Show [12]/ })).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    expect(screen.getByText('Go to a later move to play on.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'b8, black knight' })).toBeDisabled()
   })
 
   it('counts a missed mate as the first mistake, and undoes a star that cannot be saved', async () => {
@@ -346,7 +350,7 @@ describe('GuidedGame', () => {
     expect(await screen.findByText('2nd most played of 5 replies · 1,200 games')).toBeInTheDocument()
   })
 
-  it('takes back a move, from its review or the record, and hides that review until the next move', async () => {
+  it('takes back a move, from its review, and hides that review until the next move', async () => {
     const retried = { ...attempt('retried'), review: null }
     const requests = stub((method, url) => {
       if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true }))
@@ -356,8 +360,6 @@ describe('GuidedGame', () => {
     renderGame(4)
 
     expect(await screen.findByRole('heading', { name: '1. e4 is an inaccuracy' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Take back 1. e4 and play again from before it' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Take back 1… e5/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Take back e4' }))
 
     await waitFor(() => expect(requests).toContain(`POST ${GAMES}/4/moves/0/take-back`))
@@ -366,37 +368,95 @@ describe('GuidedGame', () => {
     expect(screen.queryByText('1. d4 d5')).not.toBeInTheDocument()
   })
 
-  it('looks back through the moves without changing the game, and plays on only from its last position', async () => {
-    const requests = stub((method, url) => {
-      if (method === 'POST' && url === GAMES) return json(game(), 201)
-      if (url === `${GAMES}/1/moves/0`) return json(afterE5())
-      return undefined
-    })
-    renderGame()
+  it('steps back and forward through a saved game without changing it, and keeps its moves', async () => {
+    const requests = stub((method, url) => url === `${GAMES}/4` ? json(afterE5({ id: 4, saved: true })) : undefined)
+    renderGame(4)
     await ready()
-    expect(screen.getByRole('button', { name: 'Previous move' })).toBeDisabled()
-    play('e2', 'white pawn', 'e4')
-
     const moves = await screen.findByRole('region', { name: 'Moves' })
-    expect(await within(moves).findByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
-    expect(within(moves).getByRole('heading', { name: /^1\. e4 is/ })).toBeInTheDocument()
-    const sent = requests.length
+    expect(within(moves).getByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
+    expect(within(moves).getByText('2nd most played of 3 replies · 2,000 games')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     expect(within(moves).getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
-    expect(within(moves).getByText('An earlier position. Go to the last move to play on.')).toBeInTheDocument()
+    expect(within(moves).getByText('This game is saved, so its moves stay. Take a move back to play on from here.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'e7, black pawn' })).toBeDisabled()
 
     // Before the first move there is nothing to comment on, and no evaluation.
     fireEvent.click(screen.getByRole('button', { name: 'First position' }))
-    expect(screen.getByRole('button', { name: 'e2, white pawn' })).toBeDisabled()
     expect(within(moves).queryByRole('heading', { name: /^1\. e4 is/ })).not.toBeInTheDocument()
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
 
     fireEvent.click(within(moves).getByRole('button', { name: 'Show 1… e5' }))
     expect(screen.getByRole('button', { name: 'Last position' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'g1, white knight' })).toBeEnabled()
+    expect(requests.filter((request) => !request.startsWith('GET'))).toEqual([])
+  })
+
+  it('goes on from an earlier position with another move, and only steps on for the move already played', async () => {
+    const afterD4 = game({ phase: 'finished', result: 'stopped', ending: 'stopped', fen: 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1',
+      ply: 1, previousFen: START, lastMove: 'd2d4', lastMoveSan: 'd4', moves: [move(0, 'd2d4', 'd4', true, [attempt('kept')])] })
+    let first = true
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) {
+        const answer = first ? afterE5() : afterD4
+        first = false
+        return json(answer)
+      }
+      if (url === `${GAMES}/1/moves/0/take-back`) return json(game({ retriedHere: [{ ...attempt('retried'), review: null }] }))
+      return undefined
+    })
+    renderGame()
+    await ready()
+    play('e2', 'white pawn', 'e4')
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    const sent = requests.length
+
+    // The same move again changes nothing: the board steps on to the reply that followed it.
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    expect(screen.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('data-later', 'true')
+    play('e2', 'white pawn', 'e4')
+    expect(screen.getByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
     expect(requests).toHaveLength(sent)
+
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    play('d2', 'white pawn', 'd4')
+    expect(await screen.findByRole('button', { name: 'Show 1. d4' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.queryByRole('button', { name: 'Show 1. e4' })).not.toBeInTheDocument()
+    expect(requests.slice(sent).filter((request) => request.startsWith('POST')).map((request) => request.split(' {')[0]))
+      .toEqual([`POST ${GAMES}/1/moves/0/take-back`, `POST ${GAMES}/1/moves/0`])
+  })
+
+  it('gives the opponent another reply at an earlier position', async () => {
+    const afterC5 = afterE5({ fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', lastMove: 'c7c5', lastMoveSan: 'c5',
+      moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), move(1, 'c7c5', 'c5', false, [])] })
+    let first = true
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) {
+        const answer = first ? afterE5() : afterOwnerE4()
+        first = false
+        return json(answer)
+      }
+      if (url === `${GAMES}/1/moves/0/take-back`) return json(game())
+      if (url === `${GAMES}/1/replies/1`) return json(afterC5)
+      return undefined
+    })
+    renderGame()
+    await ready()
+    play('e2', 'white pawn', 'e4')
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    const sent = requests.length
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    play('c7', 'black pawn', 'c5')
+    expect(await screen.findByRole('button', { name: 'Show 1… c5' })).toHaveAttribute('aria-current', 'step')
+    // The owner's move is taken back and played again, then the chosen reply; none is asked for.
+    const posts = requests.slice(sent).filter((request) => request.startsWith('POST'))
+    expect(posts.map((request) => request.split(' {')[0])).toEqual([
+      `POST ${GAMES}/1/moves/0/take-back`, `POST ${GAMES}/1/moves/0`, `POST ${GAMES}/1/replies/1`,
+    ])
+    expect(posts[1]).toContain('"move":"e2e4"')
+    expect(posts[2]).toContain('{"move":"c7c5"}')
   })
 
   it('names only errors and OK moves that were not the best, never a move with no error', async () => {
@@ -435,12 +495,11 @@ describe('GuidedGame', () => {
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
     second.unmount()
 
-    // A missed mate with no other label is named, in the verdict and in the record.
+    // A missed mate with no other label is named in the verdict.
     const missed = clean(['d2d4', 'd7d5'], ['d4', 'd5'])
     shown = withOwnMove({ ...missed, review: { ...missed.review, mateEvent: 'missed_mate' } })
     renderGame(4)
     expect(await screen.findByRole('heading', { name: '1. e4 missed a forced mate' })).toBeInTheDocument()
-    expect(screen.getByText('missed mate', { exact: false, selector: 'span' })).toBeInTheDocument()
   })
 
   it('asks for the opponent’s reply again after a move is taken back and played again', async () => {
@@ -461,7 +520,7 @@ describe('GuidedGame', () => {
     await ready()
     play('g1', 'white knight', 'f3')
     await waitFor(() => expect(replies).toBe(1))
-    fireEvent.click(await screen.findByRole('button', { name: 'Take back 2. Nf3 and play again from before it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Take back Nf3' }))
     await waitFor(() => expect(requests).toContain(`POST ${GAMES}/4/moves/2/take-back`))
     await screen.findByText('Your move: play it on the board.')
     play('g1', 'white knight', 'f3')
@@ -483,7 +542,10 @@ describe('GuidedGame', () => {
     const first = renderGame()
     await ready()
     play('e2', 'white pawn', 'e4')
-    await screen.findByRole('heading', { name: 'The game' })
+    // Playing a move brings up no record and no warning about the game (owner request, 2026-12-27).
+    await screen.findByRole('button', { name: 'Save or stop this game' })
+    expect(screen.queryByText(/discarded/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Title (optional)')).not.toBeInTheDocument()
     // Leaving with an unsaved, unfinished game asks for confirmation first, once the page is listening.
     await waitFor(() => {
       const leaving = new Event('beforeunload', { cancelable: true })
@@ -497,7 +559,8 @@ describe('GuidedGame', () => {
     const second = renderGame()
     await ready()
     play('e2', 'white pawn', 'e4')
-    fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: ' Morning game ' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save or stop this game' }))
+    fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: ' Morning game ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)).toBeInTheDocument()
     expect(requests).toContain(`POST ${GAMES}/1/save {"title":"Morning game"}`)
@@ -531,7 +594,8 @@ describe('GuidedGame', () => {
     const page = renderGame()
     await ready()
     play('e2', 'white pawn', 'e4')
-    fireEvent.click(await screen.findByRole('button', { name: 'Save this game' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save or stop this game' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)
 
     // Black's game starts within the moment that a discard waits.
@@ -566,7 +630,8 @@ describe('GuidedGame', () => {
     await ready()
     expect(await screen.findByRole('link', { name: 'Saved games are kept in Games, under Practice Games' })).toBeInTheDocument()
     play('e2', 'white pawn', 'e4')
-    fireEvent.change(await screen.findByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save or stop this game' }))
+    fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByRole('link', { name: 'Open your saved games in Games, under Practice Games (1)' })).toBeInTheDocument()
   })

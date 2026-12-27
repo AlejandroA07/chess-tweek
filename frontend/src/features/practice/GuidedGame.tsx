@@ -10,10 +10,11 @@ import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { boardHint, evaluationAfter, lastOwnerMove, positionBefore } from './guidedGamePosition'
+import { boardHint, canPlayFrom, evaluationAfter, lastOwnerMove, positionBefore } from './guidedGamePosition'
 import { START_FEN } from '../openings/openingExplorer'
 import { GuidedGameMoves } from './GuidedGameMoves'
-import { GameRecord } from './GuidedGameRecord'
+import { SaveGame } from './GuidedGameSave'
+import { plyNumber, replyNote } from './guidedGameText'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
 import { StartGameGrid, useStartGames } from './GuidedGameStart'
@@ -93,7 +94,7 @@ export function GuidedGame({
  * Practice positions on one screen (owner request, 2026-12-09): a board ready to play from the starting
  * position, as tall as the window. To its right, the evaluation bar, then the moves with
  * Stockfish's verdict on the owner's last one, and at the foot the board's buttons; to its left, the
- * opponent's replies (Auto, by rank, or Manual, chosen from the Lichess list), then the game record
+ * opponent's replies (Auto, by rank, or Manual, chosen from the Lichess list), then saving the game
  * (owner requests, 2026-12-27); the owner's games under it. A game begins
  * with the first move made, the owner's or, in Manual, the opponent's. Flipping the board hands
  * the owner the other side, before or during a game.
@@ -120,7 +121,7 @@ function GuidedBoard({
   const {
     game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey,
-    play, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
+    play, playFrom, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
   } = useGuidedPlay({ initialGame, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
   // Hidden until asked for (owner request, 2026-12-09): the reply settings, the Lichess list in
@@ -157,12 +158,19 @@ function GuidedBoard({
     && (earlier || !(turn === 'owner' && game.retriedHere.length > 0))
   const boardPlayable = busy === null && (game === null
     ? canStart && (turn === 'owner' || manual)
-    : turn === 'over' || (!earlier && (turn === 'owner' || manual)))
-  const hint = earlier && busy === null && turn !== 'over'
-    ? 'An earlier position. Go to the last move to play on.'
+    : earlier ? canPlayFrom(game, shown) || turn === 'over' : turn === 'over' || turn === 'owner' || manual)
+  const locked = earlier && busy === null && !boardPlayable
+  const hint = locked
+    ? game.saved
+      ? 'This game is saved, so its moves stay. Take a move back to play on from here.'
+      : 'Go to a later move to play on.'
+    : earlier && busy === null ? 'An earlier position. Play a move here to go on from it.'
     : boardHint({ game, turn, manual, busy, chosen, review, tooLate })
   // Whose turn it is shows on the board, so only what the board does not show is written out.
-  const hintShows = busy === 'move' || busy === 'starting' || tooLate || (earlier && turn !== 'over')
+  const hintShows = busy === 'move' || busy === 'starting' || tooLate || locked
+  // How the opponent's move on the board was chosen.
+  const lastShown = game === null || shown === 0 ? undefined : game.moves[shown - 1]
+  const replyText = game === null || lastShown === undefined ? '' : replyNote(lastShown, game)
   const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
   const replies = (
     <RepliesPanel
@@ -193,7 +201,7 @@ function GuidedBoard({
   )
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-dark-page>
       <Link className={`${styles.backLink} ${styles.cornerLink}`} to="/training/thinking">Back to Training dashboard</Link>
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
       <h2 className={styles.visuallyHidden}>The board</h2>
@@ -232,6 +240,13 @@ function GuidedBoard({
                   </>
                 )}
                 onMove={(move) => {
+                  if (game !== null && earlier && canPlayFrom(game, shown)) {
+                    // The move already played here steps on to it, and to the reply that followed.
+                    const next = game.moves[shown]
+                    if (move !== next.move) void playFrom(shown, move)
+                    else show(next.byOwner && !manual && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
+                    return true
+                  }
                   if (turn === 'over') return true
                   void play(move)
                   return true
@@ -257,7 +272,7 @@ function GuidedBoard({
                   Let your opponent move
                 </button>
               )}
-              {!earlier && (
+              {!earlier && busy !== 'move' && (
                 <GameStatus
                   game={game}
                   turn={turn}
@@ -277,25 +292,29 @@ function GuidedBoard({
                   onTakeBack={(ply) => void takeBackTo(ply)}
                 />
               )}
+              {replyText !== '' && lastShown !== undefined && game !== null && (
+                <p className={styles.reason}>
+                  <span className={styles.move}>{plyNumber(lastShown.ply, game.startFen)}{lastShown.san}</span>{' '}
+                  <span>{replyText}</span>
+                </p>
+              )}
             </GuidedGameMoves>
             <div className={styles.boardControls} ref={setControlsHost} />
           </div>
         </div>
-        {/* Left of the board: the opponent's replies, then the game's record. */}
+        {/* Left of the board: the opponent's replies, then saving the game. */}
         <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             {replies}
             {game !== null && (
-              <GameRecord
+              <SaveGame
                 key={game.id}
                 game={game}
-                busy={busy !== null}
                 // Saving or stopping a saved game changes the Saved games list below.
                 onGame={(next) => {
                   update(next)
                   if (next.saved) void loadSaved()
                 }}
-                onTakeBack={(ply) => void takeBackTo(ply)}
                 onSessionFailure={onSessionFailure}
               />
             )}

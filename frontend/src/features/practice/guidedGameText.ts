@@ -1,6 +1,5 @@
 import {
   GameRequestError,
-  type Attempt,
   type GameMove,
   type GuidedGame,
   type Opponent,
@@ -12,16 +11,12 @@ import type { CatalogGame } from '../games/gameCatalog'
 import { stockfishName } from './botRatings'
 import { movesText } from '../../shared/chess/moveCount'
 
-/** How each review label reads: on its own, and in a sentence about a move. */
-const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
-  none: { word: 'no error', phrase: '' },
-  inaccuracy: { word: 'inaccuracy', phrase: 'an inaccuracy' },
-  mistake: { word: 'mistake', phrase: 'a mistake' },
-  blunder: { word: 'blunder', phrase: 'a blunder' },
-}
-
-function labelWord(review: Review) {
-  return LABELS[review.label].word
+/** How each review label reads in a sentence about a move. */
+const LABELS: Record<Review['label'], string> = {
+  none: '',
+  inaccuracy: 'an inaccuracy',
+  mistake: 'a mistake',
+  blunder: 'a blunder',
 }
 
 /**
@@ -30,7 +25,7 @@ function labelWord(review: Review) {
  * 2026-12-09). {@code move} is the numbered move, "5. h3".
  */
 export function verdictHeading(move: string, review: Review, playedBest: boolean) {
-  if (review.label !== 'none') return `${move} is ${LABELS[review.label].phrase}`
+  if (review.label !== 'none') return `${move} is ${LABELS[review.label]}`
   if (review.mateEvent === 'missed_mate') return `${move} missed a forced mate`
   if (review.mateEvent === 'allowed_mate') return `${move} allows a forced mate`
   return playedBest ? null : `${move} is OK`
@@ -43,21 +38,6 @@ export function verdictDetail(review: Review) {
     ? ' It missed a forced mate.'
     : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
   return `Your expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
-}
-
-/**
- * A kept owner move's error, if any, and retries, for the game record: a move with no error is not
- * labelled, and a missed or allowed mate is named even without a label.
- */
-export function ownerMoveNote(attempts: Attempt[]) {
-  const kept = attempts.find((attempt) => attempt.state === 'kept')
-  const retries = attempts.filter((attempt) => attempt.state === 'retried').length
-  const review = kept?.review ?? null
-  const label = review === null ? ''
-    : review.label !== 'none' ? ` ${labelWord(review)}`
-      : review.mateEvent === 'missed_mate' ? ' missed mate'
-        : review.mateEvent === 'allowed_mate' ? ' allowed mate' : ''
-  return `${label}${retries === 0 ? '' : retries === 1 ? ' (retried once)' : ` (retried ${retries} times)`}`
 }
 
 export function resultSentence(game: GuidedGame) {

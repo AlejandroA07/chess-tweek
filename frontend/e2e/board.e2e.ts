@@ -101,7 +101,7 @@ async function openSavedGame(page: Page, count: number) {
       : { ...played, byOwner: false, manual: false, reply: { rank: 1, listed: 3, games: 2000 }, attempts: [] }),
   } }))
   await page.goto('/#/training/thinking/game/4')
-  await expect(page.getByRole('heading', { name: 'The game', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Saved game', exact: true })).toBeVisible()
 }
 
 async function boxOf(locator: Locator) {
@@ -126,7 +126,7 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
     const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
     const replies = await boxOf(page.getByRole('region', { name: 'Your opponent’s replies' }))
-    const record = await boxOf(page.getByRole('region', { name: 'The game', exact: true }))
+    const record = await boxOf(page.getByRole('region', { name: 'Saved game', exact: true }))
 
     // One top line, close under the header: the title, the board, the way back.
     expect(title.y - header.bottom).toBeLessThan(12)
@@ -178,6 +178,25 @@ test('a long game scrolls inside its box, and the arrows look back through it', 
   await expect(page.getByRole('button', { name: 'e2, white pawn' })).toBeVisible()
   await page.getByRole('button', { name: 'Last position' }).click()
   await expect(last).toBeInViewport()
+})
+
+test('the board shows no line around it after a click and the keys, only when Tab reaches it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openSavedGame(page, 4)
+  const board = page.getByRole('group', { name: /^Practice positions: you play white/ })
+  await page.getByRole('button', { name: 'a2, white pawn' }).click()
+  // Looking back in a saved game disables the squares, and the board keeps the focus.
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('button', { name: 'a2, white pawn' })).toBeDisabled()
+  await expect(board).toBeFocused()
+  await expect(board).toHaveCSS('outline-style', 'none')
+  await expect(board).toHaveCSS('border-top-width', '0px')
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(board).not.toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(board).toBeFocused()
+  await expect(board).toHaveCSS('outline-style', 'solid')
 })
 
 test('Play a game fits the window and plays a move, the reply, and a resignation', async ({ page }) => {

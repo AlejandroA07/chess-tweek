@@ -144,6 +144,8 @@ export function InteractiveChessBoard({
   )
   const [historyIndex, setHistoryIndex] = useState(() => firstShown(history.length, shownMoves))
   const [syncedKey, setSyncedKey] = useState(inputKey)
+  // Tab brought the focus to the board itself, not to a square.
+  const [tabbed, setTabbed] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   // A piece pressed for a drag. Drags use pointer events: a browser never starts its own
   // drag-and-drop from inside a button, which every square is.
@@ -484,6 +486,7 @@ export function InteractiveChessBoard({
 
   // Leaving the board ends a square's focus, unless the square lost it by being disabled.
   const squareBlurred = (event: ReactFocusEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) setTabbed(false)
     const left = event.target instanceof HTMLButtonElement && event.target.disabled
     const next = event.relatedTarget
     if (!left && (next === null || !event.currentTarget.contains(next))) onSquare.current = false
@@ -524,6 +527,10 @@ export function InteractiveChessBoard({
       onMouseDown={focusBoard}
       onFocus={squareFocused}
       onBlur={squareBlurred}
+      data-tabbed={tabbed}
+      onKeyUp={(event) => {
+        if (event.key === 'Tab') setTabbed(event.target === event.currentTarget)
+      }}
     >
       <div
         className={styles.board}

@@ -88,3 +88,13 @@ export function normalCastling(uci: string) {
   const castling: Record<string, string> = { e1h1: 'e1g1', e1a1: 'e1c1', e8h8: 'e8g8', e8a8: 'e8c8' }
   return castling[uci] ?? uci
 }
+
+/**
+ * Whether another move can be played at the position after {@code at} moves, dropping the later
+ * ones. Not in a saved game, whose kept moves only go with Take back; not before the game began;
+ * and an opponent's move only where the owner moved before it, as only the owner's moves are taken back.
+ */
+export function canPlayFrom(game: Game, at: number) {
+  if (game.saved || at < game.openingPlies || at >= game.moves.length) return false
+  return game.moves[at].byOwner || (at > game.openingPlies && game.moves[at - 1].byOwner)
+}

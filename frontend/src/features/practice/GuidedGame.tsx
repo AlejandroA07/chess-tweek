@@ -172,10 +172,10 @@ function GuidedBoard({
 
   return (
     <div className={styles.page}>
-      <Link className={styles.backLink} to="/training/thinking">Back to Training dashboard</Link>
+      <Link className={`${styles.backLink} ${styles.cornerLink}`} to="/training/thinking">Back to Training dashboard</Link>
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
       <h2 className={styles.visuallyHidden}>The board</h2>
-      <div className={styles.playArea}>
+      <div className={styles.playArea} data-title-beside>
         <div className={styles.board} data-active-board>
           <div className={styles.boardRow}>
             {evaluation !== null && <EvaluationBar evaluation={evaluation} orientation={orientation} />}

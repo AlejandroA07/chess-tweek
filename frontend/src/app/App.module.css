@@ -252,6 +252,8 @@
 }
 
 .mainFrame {
+  --page-gutter: clamp(var(--space-4), 4vw, var(--space-8));
+
   min-width: 0;
   flex: 1;
   display: flex;
@@ -260,7 +262,7 @@
 
 /* A slim page title under the header. */
 .pageTitle {
-  padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-8)) var(--space-2);
+  padding: var(--space-4) var(--page-gutter) var(--space-2);
   background: var(--color-canvas);
 }
 
@@ -309,7 +311,7 @@
   position: relative;
   isolation: isolate;
   flex: 1;
-  padding: var(--space-2) clamp(var(--space-4), 4vw, var(--space-8)) var(--space-6);
+  padding: var(--space-2) var(--page-gutter) var(--space-6);
   overflow: hidden;
   background: var(--color-canvas);
 }
@@ -627,4 +629,25 @@
 
 .reloadPage .connectionPanel {
   max-width: 40rem;
+}
+
+/* Practice positions: the title close under the header and, in a wide window, on one line with the
+   top of the board, over the column to its left (owner request, 2026-12-27). */
+.mainFrame:has([data-title-beside]) .pageTitle {
+  padding-block: var(--space-2) 0;
+}
+
+@media (min-width: 1200px) {
+  .mainFrame:has([data-title-beside]) {
+    position: relative;
+  }
+
+  .mainFrame:has([data-title-beside]) .pageTitle {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    padding-right: 0;
+    background: none;
+  }
 }

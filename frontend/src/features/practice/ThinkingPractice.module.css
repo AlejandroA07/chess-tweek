@@ -737,6 +737,25 @@
   }
 }
 
+/* The way back sits in the page's right corner. In a wide window it shares the top line with the
+   page's title and the board (owner request, 2026-12-27), and both boxes start under that line.
+   App.module.css moves the title. */
+.cornerLink {
+  justify-self: end;
+}
+
+@media (min-width: 1200px) {
+  .cornerLink {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--page-gutter);
+  }
+
+  .playArea .sideBoxInner {
+    top: calc(var(--space-5) + var(--space-3));
+  }
+}
+
 @media (max-width: 560px) {
   .gameGrid {
     grid-template-columns: 1fr;

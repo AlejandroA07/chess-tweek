@@ -64,6 +64,26 @@ test('a piece let go off the board plays nothing', async ({ page }) => {
   expect(starts).toBe(0)
 })
 
+test('the title, the board and the way back share the top line in a wide window', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openGuidedGame(page)
+  const box = async (locator: ReturnType<Page['locator']>) => {
+    const found = await locator.boundingBox()
+    if (found === null) throw new Error('Not on screen')
+    return found
+  }
+  const title = await box(page.getByRole('heading', { level: 1, name: 'Practice positions' }))
+  const board = await box(page.locator('[data-active-board]'))
+  const back = await box(page.getByRole('link', { name: 'Back to Training dashboard' }))
+  const replies = await box(page.getByRole('region', { name: 'Your opponent’s replies' }))
+
+  expect(Math.abs(board.y - title.y)).toBeLessThan(2)
+  expect(Math.abs(back.y - title.y)).toBeLessThan(2)
+  expect(title.x + title.width).toBeLessThan(board.x)
+  expect(back.x).toBeGreaterThan(board.x + board.width)
+  expect(replies.y).toBeGreaterThan(back.y + back.height)
+})
+
 test('Play a game fits the window and plays a move, the reply, and a resignation', async ({ page }) => {
   await stubApi(page, 'connected')
   const start = {

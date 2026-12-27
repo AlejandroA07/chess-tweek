@@ -1,24 +1,21 @@
-// The record of a Guided Game, with saving and stopping. Moved from GuidedGame.tsx.
+// Saving and stopping a Guided Game. Moved from GuidedGame.tsx.
 import { useState } from 'react'
 import { saveGame, stopGame, TITLE_MAX_LENGTH, type GuidedGame as Game } from './guidedGameApi'
-import { failureText, ownerMoveNote, plyNumber, replyNote } from './guidedGameText'
+import { failureText } from './guidedGameText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
 
-/** The game's moves, each of the owner's with a take-back; saving the game with a title, and stopping it. */
-export function GameRecord({
+/**
+ * Saving a game with a title, and stopping it, in the box behind the settings button: playing a
+ * move records nothing the owner has to deal with (owner request, 2026-12-27).
+ */
+export function SaveGame({
   game,
-  busy,
   onGame,
-  onTakeBack,
   onSessionFailure,
 }: {
   game: Game
-  /** Another action is under way. */
-  busy: boolean
   onGame: (game: Game) => void
-  /** Takes back the owner's move at a ply and every move after it. */
-  onTakeBack: (ply: number) => void
   onSessionFailure: SessionFailure
 }) {
   const [title, setTitle] = useState(game.title ?? '')
@@ -53,36 +50,9 @@ export function GameRecord({
   }
 
   return (
-    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="game-record-title">
-      <h3 id="game-record-title">The game</h3>
-      {game.moves.length === 0 ? <p>No moves yet.</p> : (
-        <ol className={styles.gameMoves}>
-          {game.moves.map((move) => {
-            const note = replyNote(move, game)
-            const name = `${plyNumber(move.ply, game.startFen)}${move.san}`
-            return (
-              <li key={move.ply}>
-                <span className={styles.move}>{name}</span>
-                {move.byOwner && <span>{ownerMoveNote(move.attempts)}</span>}
-                {note !== '' && <span>{note}</span>}
-                {move.ply < game.openingPlies && <span>from your game</span>}
-                {move.byOwner && move.ply >= game.openingPlies && (
-                  <button
-                    className={styles.textButton}
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Take back ${name} and play again from before it`}
-                    onClick={() => onTakeBack(move.ply)}
-                  >
-                    Take back
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      )}
-      {/* Saving and stopping on one row, the note under it (owner request, 2026-12-10). */}
+    <section className={styles.saveGame} aria-labelledby="save-game-title">
+      <h3 id="save-game-title">{game.saved ? 'Saved game' : 'This game'}</h3>
+      {/* Saving and stopping on one row (owner request, 2026-12-10). */}
       <div className={styles.recordFooter}>
         {game.saved ? (
           <p className={styles.reason} role="status">
@@ -114,9 +84,6 @@ export function GameRecord({
           <button className={styles.textButton} type="button" onClick={() => setConfirmStop(true)}>Stop</button>
         ))}
       </div>
-      {!game.saved && (
-        <small className={styles.reason}>Unless you save it, the game is discarded when you leave this page or go to the starting position.</small>
-      )}
       {saveError !== null && <p className={styles.error} role="alert">{saveError}</p>}
       {stopError !== null && <p className={styles.error} role="alert">{stopError}</p>}
     </section>

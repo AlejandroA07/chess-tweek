@@ -54,27 +54,6 @@
   border-top: 3px solid var(--color-primary);
 }
 
-/* Guided Game: the moves played, numbered, with each owner move's review label and retries. */
-.gameMoves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-2) 0 var(--space-3);
-  padding: 0;
-  list-style: none;
-}
-
-.gameMoves li {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: baseline;
-}
-
-.gameMoves li span:not(.move) {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
 /* Guided Game: the chosen game's board takes focus so the arrow keys step through its moves. */
 .boardFocus {
   border-radius: var(--radius-control);
@@ -83,36 +62,6 @@
 .boardFocus:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-.rangeFields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  border: 0;
-}
-
-.rangeFields legend {
-  margin-bottom: var(--space-2);
-  font-weight: 700;
-}
-
-.rangeFields .field input {
-  width: 7rem;
-  font-family: var(--font-technical);
-  font-variant-numeric: tabular-nums;
-}
-
-.rangeFields small,
-.rangeFields .error {
-  flex-basis: 100%;
-}
-
-.rangeFields small {
-  color: var(--color-text-muted);
 }
 
 .positionList {
@@ -457,26 +406,43 @@
   gap: var(--space-2) var(--space-3);
 }
 
-/* Guided Game: the evaluation bar beside the board (owner request, 2026-12-10). */
+/* Guided Game: the evaluation bar to the right of the board (owner requests, 2026-12-10 and
+   2026-12-27). The row keeps room for the bar before it shows, so the board never moves. */
 .boardRow {
+  --board-max-width: var(--board-size);
+  /* No line around the board or the bar, and slightly round corners (owner request, 2026-12-27). */
+  --board-line: 0;
+  --board-radius: var(--radius-panel);
+
   display: flex;
+  min-height: var(--board-size);
   gap: var(--space-2);
 }
 
 .boardRow > [role='group'] {
-  flex: 1 1 auto;
+  flex: 0 0 var(--board-size);
   min-width: 0;
 }
 
-/* Guided Game on one screen: the board in the middle, the verdict to its left, the opponent's
-   replies to its right, each box exactly as tall as the board and scrolling inside, and the game
-   record under the board (owner requests, 2026-12-09 and 2026-12-10). */
+/* Guided Game on one screen: the board in the middle, as tall as the window under the header; the
+   autoreplay switch and the most played moves to its left; the moves with Stockfish's comment and
+   the board's buttons to its right. Each side is as tall as the board and scrolls inside (owner
+   requests, 2026-12-09 to 2026-12-27). The board is smaller only where the sides would lose
+   their room. */
 .playArea {
+  --left-min: 14.5rem;
+  /* Seven buttons of 34px in one row. */
+  --right-min: 15rem;
+  --bar-room: calc(1.75rem + var(--space-2));
+  --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-1));
+  --board-size: min(
+    var(--board-height),
+    calc(100vw - 2 * var(--page-gutter) - var(--left-min) - var(--right-min) - 2 * var(--space-3) - var(--bar-room))
+  );
+
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 34rem) minmax(0, 1fr);
-  grid-template-areas:
-    'left board right'
-    '. record .';
+  grid-template-columns: minmax(var(--left-min), 1fr) calc(var(--board-size) + var(--bar-room)) minmax(var(--right-min), 1fr);
+  grid-template-areas: 'left board right';
   gap: var(--space-3);
   align-items: stretch;
 }
@@ -491,10 +457,6 @@
 
 .sideBox[data-area='right'] {
   grid-area: right;
-}
-
-.underBoard {
-  grid-area: record;
 }
 
 .sideBox {
@@ -512,16 +474,298 @@
   padding-right: var(--space-1);
 }
 
-.repliesHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+/* The boxes beside the board have no line or colour of their own: the page shows through (owner
+   request, 2026-12-27). */
+.playArea .panel {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.repliesHeader h3 {
+/* Left of the board: the autoreplay switch, then the most played moves down to the board's bottom
+   edge, scrolling inside. */
+.sideBox[data-area='left'] > .sideBoxInner {
+  display: block;
+  overflow: hidden;
+}
+
+.repliesBox.compact {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+}
+
+.repliesList {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.repliesBox .repliesList table {
+  font-size: 0.75rem;
+}
+
+.repliesBox .repliesList th,
+.repliesBox .repliesList td {
+  padding: 1px var(--space-2) 1px 0;
+}
+
+.playMove {
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.playMove:hover {
+  background: var(--color-surface-subtle);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--color-text);
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switchTrack {
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 1rem;
+  background: var(--color-surface-subtle);
+}
+
+.switchTrack::after {
+  position: absolute;
+  top: 50%;
+  left: 0.1875rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  content: '';
+  transform: translateY(-50%);
+}
+
+.switch[aria-checked='true'] .switchTrack {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.switch[aria-checked='true'] .switchTrack::after {
+  left: auto;
+  right: 0.1875rem;
+  background: var(--color-surface);
+}
+
+/* Right of the board: the moves box fills the height above the board's buttons, which stay level
+   with the board's bottom edge (owner request, 2026-12-27). */
+.sideBox[data-area='right'] > .sideBoxInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow: hidden;
+  padding-right: 0;
+}
+
+/* From the top of the board to its middle, with the comment inside (owner requests, 2026-12-27). */
+.moveList {
+  position: relative;
+  height: calc(var(--board-size) / 2);
+  overflow-y: auto;
+}
+
+.moveList ol {
+  display: grid;
+  gap: 1px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moveRow {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.moveNumber {
+  color: var(--color-text-muted);
+  font: 500 0.875rem / 1.25rem var(--font-technical);
+}
+
+.moveCell {
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: none;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Moves after the position on the board: played over by the next move made here. */
+.moveCell[data-later='true'] {
+  opacity: 0.55;
+}
+
+.moveCell:hover {
+  background: var(--color-surface-subtle);
+}
+
+.moveCell[aria-current] {
+  background: var(--color-surface-warm);
+  font-weight: 700;
+}
+
+.moveCell:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.moveComment {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.moveComment > p {
+  margin: 0;
+}
+
+.boardControls {
+  position: relative;
+  flex: none;
+  margin-top: auto;
+}
+
+/* Opens upwards from the settings button, within the height of the board. */
+.settingsBox {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  gap: var(--space-2);
+  max-height: calc(var(--board-size) - 4rem);
+  padding: var(--space-3);
+  overflow-y: auto;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+}
+
+.settingsBox:focus {
+  outline: none;
+}
+
+.settingsBox fieldset {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settingsBox legend {
+  padding: 0 0 var(--space-1);
+  font-weight: 700;
+}
+
+.settingsBox p,
+.settingsBox h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.settingsRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+}
+
+.settingsRow > :first-child {
+  flex: 1 1 auto;
+}
+
+.settingsRow label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.settingsRow select,
+.saveGame input {
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.settingsRow input {
+  accent-color: var(--color-primary);
+}
+
+.saveGame {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.saveGame .field {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.iconButton {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  background: none;
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.iconButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .commonMovesBlock {
@@ -533,7 +777,7 @@
   font-size: 1rem;
 }
 
-/* Guided Game: compact panels beside and under the board (owner request, 2026-12-10): less
+/* Guided Game: compact panels beside the board (owner request, 2026-12-10): less
    padding and spacing and smaller type; buttons keep the 44px minimum target. */
 .compact {
   gap: var(--space-2);
@@ -560,16 +804,6 @@
 
 .compact .result {
   padding: var(--space-2);
-}
-
-.compact .gameMoves {
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.compact .gameMoves li {
-  align-items: center;
 }
 
 /* The record's footer: the title (its label beside it), Save, and Stop on one row. */
@@ -615,20 +849,7 @@
   padding: var(--space-1) var(--space-2);
 }
 
-/* The verdict panel: the buttons first, the verdict beside them when it fits. */
-.verdictRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: var(--space-2) var(--space-3);
-}
-
-.verdictRow > .actions {
-  order: 1;
-}
-
 .verdict {
-  order: 2;
   display: grid;
   gap: var(--space-1);
   min-width: 10rem;
@@ -647,23 +868,6 @@
 .verdict .referenceMoves dd {
   margin: 0;
   font-size: 0.875rem;
-}
-
-/* Guided Game: the most played moves beside Stockfish's two best, shown on request. */
-.moveChoices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0 var(--space-3);
-  align-items: start;
-}
-
-.bestMoves {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  font-size: 0.875rem;
-  list-style: none;
 }
 
 /* The owner's games, three cards to a row. */
@@ -704,15 +908,21 @@
   }
 }
 
-/* Below 1100px the board keeps the left column and both boxes stack to its right; on narrow
+/* Below 1200px the board keeps the left column and both sides stack to its right; on narrow
    windows everything stacks under the board. */
-@media (max-width: 1100px) {
+@media (max-width: 1199px) {
   .playArea {
-    grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
+    --side-min: 18rem;
+    --board-size: min(
+      var(--board-height),
+      calc(100vw - 2 * var(--page-gutter) - var(--side-min) - var(--space-3) - var(--bar-room))
+    );
+
+    grid-template-columns: calc(var(--board-size) + var(--bar-room)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     grid-template-areas:
-      'board left'
       'board right'
-      'record record';
+      'board left';
     align-items: start;
   }
 
@@ -720,20 +930,68 @@
     min-height: 0;
   }
 
-  .sideBoxInner {
+  .sideBox[data-area] > .sideBoxInner {
     position: static;
     overflow: visible;
+  }
+
+  .repliesList {
+    flex: none;
+  }
+
+  .moveList {
+    height: 24rem;
   }
 }
 
 @media (max-width: 900px) {
+  .moveList {
+    height: auto;
+    max-height: 24rem;
+  }
+
+  /* Right under the board. */
+  .boardControls {
+    order: -1;
+  }
+
   .playArea {
-    grid-template-columns: 1fr;
+    --board-size: min(var(--board-height), calc(100vw - 2 * var(--page-gutter) - var(--bar-room)));
+
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas:
       'board'
-      'left'
       'right'
-      'record';
+      'left';
+  }
+}
+
+/* The way back is an arrow in the page's margin, right of the moves (owner request, 2026-12-27).
+   In a narrower window it sits above them. App.module.css moves the title over the left column. */
+.cornerLink {
+  display: grid;
+  justify-self: end;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+}
+
+.cornerLink:hover {
+  background: var(--color-surface-subtle);
+}
+
+@media (min-width: 1200px) {
+  .cornerLink {
+    position: absolute;
+    top: var(--space-1);
+    right: calc((var(--page-gutter) - 2.5rem) / 2);
+  }
+
+  .playArea .sideBox[data-area='left'] > .sideBoxInner {
+    top: calc(var(--space-5) + var(--space-3));
   }
 }
 

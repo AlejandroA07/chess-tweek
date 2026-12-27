@@ -9,4 +9,11 @@ import { afterEach } from 'vitest'
 // passes is not slowed. Vitest's own per-test limit (vite.config.ts) stays above this wait.
 configure({ asyncUtilTimeout: 10_000 })
 
+// jsdom lays nothing out, so nothing ever changes size: the observer it lacks has nothing to report.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 afterEach(cleanup)

@@ -219,7 +219,6 @@ export function useGuidedPlay({
     void loadSaved()
   }
 
-
   /**
    * Plays another move at an earlier position, the one after {@code at} moves: the moves after it
    * go, and play goes on from there (owner request, 2026-12-27). An opponent's reply is replaced by

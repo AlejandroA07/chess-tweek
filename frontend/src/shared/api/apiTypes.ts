@@ -819,6 +819,7 @@ export interface LineMoveResponse {
 export interface LineResponse {
     fen: string;
     moves: LineMoveResponse[];
+    opening: string | null;
     start: string;
 }
 
@@ -1322,7 +1323,9 @@ export interface RepertoireSummaryBody {
     id: number;
     moveCount: number;
     name: string;
+    note: string;
     startMoves: string[];
+    subname: string;
     updatedAt: DateAsString;
 }
 

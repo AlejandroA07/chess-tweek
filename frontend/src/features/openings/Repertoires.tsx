@@ -14,7 +14,6 @@ import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { NeedsPiece } from '../../shared/ui/NeedsPiece'
 import own from './Repertoires.module.css'
 import {
-  explorerHref,
   ExplorerRequestError,
   type ExplorerFailure,
   fetchLichess,
@@ -25,6 +24,7 @@ import {
   type Line,
 } from './openingExplorer'
 import {
+  addLine,
   COVERAGE_RATINGS,
   COVERAGE_SPEEDS,
   createRepertoire,
@@ -37,9 +37,12 @@ import {
   MAX_TARGET,
   moveText,
   NAME_MAX_LENGTH,
+  removeMove,
+  REPERTOIRE_NOTE_MAX_LENGTH,
   REPERTOIRES,
   repertoireHref,
   RepertoireRequestError,
+  SUBNAME_MAX_LENGTH,
   updateRepertoire,
   type Coverage,
   type Gap,
@@ -49,6 +52,7 @@ import {
   type RepertoireList,
   type RepertoireMove,
   type RepertoireRoute,
+  type RepertoireTitle,
 } from './repertoireApi'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -102,8 +106,10 @@ function statsFailure(error: unknown, onSessionFailure: (failure: SessionFailure
 function failureText(code: Failure): string {
   switch (code) {
     case 'not_found': return 'This repertoire no longer exists.'
-    case 'name_taken': return 'You already have a repertoire with this name. Choose another name.'
+    case 'name_taken': return 'You already have a repertoire with this name and subname. Give this one another subname.'
     case 'too_many': return `You have the most repertoires Chess Tweek keeps (${MAX_REPERTOIRES}). Delete one to make another.`
+    case 'too_many_moves': return 'This repertoire holds the most moves Chess Tweek keeps. Make another one for more lines.'
+    case 'move_conflict': return 'You already have another move prepared in this line. The page now shows it.'
     case 'illegal_move': return 'That move is not legal here.'
     case 'invalid': return 'Chess Tweek could not accept this. Check what you entered.'
     default: return 'Chess Tweek could not reach its local service. Nothing has changed; try again.'
@@ -149,12 +155,14 @@ function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSe
       {list !== null && list.repertoires.length > 0 && <ul className={own.repertoireList}>
         {list.repertoires.map((repertoire) => <li key={repertoire.id}>
           <Link to={routePath(repertoireHref(repertoire.id))}>{repertoire.name}</Link>
+          {repertoire.subname !== '' && <strong>{repertoire.subname}</strong>}
           <span className={styles.sourceLabel}>{colorName(repertoire.color)}</span>
           <span className={styles.technical}>{startText(repertoire.startMoves)}</span>
           <span className={panelStyles.muted}>
             {repertoire.moveCount === 1 ? '1 prepared move' : `${repertoire.moveCount.toLocaleString()} prepared moves`}
             {' · '}covered below {repertoire.coverageTarget.toLocaleString()} games
           </span>
+          {repertoire.note !== '' && <p className={own.repertoireNote}>{repertoire.note}</p>}
         </li>)}
       </ul>}
     </section>
@@ -162,73 +170,135 @@ function RepertoireListPage({ start, onSessionFailure }: { start: string[]; onSe
   </div>
 }
 
+/**
+ * A new repertoire (docs/specs/my-repertoires.md): the owner plays its first line on the board, for
+ * both sides, and saves it. The name follows the opening on the board until they write their own.
+ */
 function NewRepertoire({ start, full, onSessionFailure }: {
   start: string[]
   full: boolean
   onSessionFailure: Props['onSessionFailure']
 }) {
-  const nameId = useId()
-  const [name, setName] = useState('')
-  const [line, setLine] = useState<Line | null>(null)
-  const [color, setColor] = useState<RepertoireColor>('white')
+  const [moves, setMoves] = useState<string[]>([])
+  // The move of the line the board shows, counted from the repertoire's start.
+  const [cursor, setCursor] = useState(0)
+  const [ownName, setOwnName] = useState<string | null>(null)
+  const [subname, setSubname] = useState('')
+  const [note, setNote] = useState('')
+  const [ownColor, setOwnColor] = useState<RepertoireColor | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (start.length === 0) return
-    const controller = new AbortController()
-    fetchLine(null, start, controller.signal).then((value) => {
-      setLine(value)
-      // The side to move at the start is usually the repertoire's opponent: after 1.e4 it is Black's repertoire.
-      setColor(value.fen.split(' ')[1] === 'b' ? 'black' : 'white')
-    }, (error: unknown) => {
-      if (otherFailure(error, onSessionFailure) !== null) setMessage('This start position could not be read.')
-    })
-    return () => controller.abort()
-  }, [start, onSessionFailure])
-
-  const startSans = line?.moves.map((move) => move.san) ?? []
+  const all = [...start, ...moves]
+  const lineQuery = useQuery({
+    queryKey: ['repertoire', 'new-line', all.join(',')],
+    queryFn: ({ signal }) => fetchLine(null, all, signal),
+    placeholderData: keepPreviousData,
+  })
+  const lineFailure = useReadFailure(lineQuery, otherFailure, onSessionFailure, ignoreFailure)
+  const line = lineQuery.data ?? null
+  const shown = line === null ? null : positionAt(line, start.length + cursor)
+  const startFen = line === null ? null : positionAt(line, start.length)
+  // The side to move at the start is usually the repertoire's opponent: after 1.e4 it is Black's repertoire.
+  const color = ownColor ?? (start.length > 0 && startFen?.split(' ')[1] === 'b' ? 'black' : 'white')
+  const name = ownName ?? line?.opening ?? ''
+  const sans = line?.moves.map((move) => move.san) ?? []
+  const settled = line !== null && !lineQuery.isPlaceholderData
 
   return <section className={panelStyles.panel} aria-labelledby="new-repertoire-title">
     <h2 id="new-repertoire-title">New repertoire</h2>
-    <form className={own.form} onSubmit={(event) => {
-      event.preventDefault()
-      if (name.trim() === '') return
-      setBusy(true)
-      setMessage(null)
-      createRepertoire(name.trim(), color, start).then((created) => {
-        window.location.hash = repertoireHref(created.repertoire.id)
-      }, (error: unknown) => {
-        const code = otherFailure(error, onSessionFailure)
-        if (code !== null) setMessage(failureText(code))
-      }).finally(() => setBusy(false))
-    }}>
-      <label htmlFor={nameId}>Name</label>
-      <input id={nameId} value={name} maxLength={NAME_MAX_LENGTH} required onChange={(event) => setName(event.target.value)} />
-      <fieldset className={styles.choice}>
-        <legend>You play</legend>
-        {(['white', 'black'] as const).map((value) => <label key={value}>
-          <input type="radio" name="repertoire-color" value={value} checked={color === value} onChange={() => setColor(value)} />
-          {colorName(value)}
-        </label>)}
-      </fieldset>
-      <p>
-        <strong>Starts:</strong>{' '}
-        <span className={styles.technical}>{start.length === 0 ? 'From the first move' : line === null ? 'Loading…' : startText(startSans)}</span>
-      </p>
-      <p className={panelStyles.muted}>
-        To start later in the game, open the position in the <Link to={routePath(explorerHref({ from: null, moves: [] }))}>Explorer</Link> and
-        choose “New repertoire from here”. Coverage only counts from the start position.
-      </p>
-      {message !== null && <p role="alert">{message}</p>}
-      {full && <p className={panelStyles.muted}>You have the most repertoires Chess Tweek keeps. Delete one to make another.</p>}
-      <div className={styles.noteActions}>
-        <button type="submit" className={styles.primaryButton} disabled={busy || full || (start.length > 0 && line === null)}>
-          {busy ? 'Creating…' : 'Create repertoire'}
-        </button>
+    <p className={panelStyles.muted}>
+      Play the moves you want to prepare, for both sides, and save them. You can add more lines afterwards.
+      {start.length > 0 && <> This one starts <span className={styles.technical}>{startText(sans.slice(0, start.length)).toLowerCase()}</span>.</>}
+    </p>
+    {lineFailure !== null && lineQuery.isError && <p role="alert">This line could not be opened. Take back the last move or start again.</p>}
+    <div className={`${styles.workspace} ${own.newBoard}`}>
+      <div className={styles.boardColumn} data-active-board>
+        {shown !== null && <InteractiveChessBoard
+          fen={shown}
+          orientation={color}
+          label={`New repertoire: ${shown.split(' ')[1] === 'w' ? 'White' : 'Black'} to move`}
+          disabled={!settled || busy || all.length >= MAX_LINE}
+          solution={null}
+          initialLastMove={line?.moves[start.length + cursor - 1]?.uci ?? null}
+          onMove={(uci) => {
+            setMoves([...moves.slice(0, cursor), uci])
+            setCursor(cursor + 1)
+          }}
+          navigation={{
+            atStart: cursor === 0,
+            atEnd: cursor >= moves.length,
+            onStep: (step) => setCursor(step === 'start' ? 0 : step === 'back' ? cursor - 1 : step === 'forward' ? cursor + 1 : moves.length),
+          }}
+        />}
+        {moves.length > 0 && <div className={styles.boardControls}>
+          <button type="button" onClick={() => {
+            setMoves(moves.slice(0, -1))
+            setCursor(Math.min(cursor, moves.length - 1))
+          }}>Take back the last move</button>
+        </div>}
+        {settled && moves.length > 0 && <ol className={styles.moveList} aria-label="Moves of the new repertoire">
+          {sans.slice(start.length).map((san, index) => <li key={index}>
+            <button type="button" aria-current={index + 1 === cursor ? 'step' : undefined} onClick={() => setCursor(index + 1)}>
+              {moveLabel(start.length + index, san, true)}
+            </button>
+          </li>)}
+        </ol>}
       </div>
-    </form>
+      <form className={own.form} onSubmit={(event) => {
+        event.preventDefault()
+        if (name.trim() === '' || !settled) return
+        setBusy(true)
+        setMessage(null)
+        createRepertoire({ name: name.trim(), subname: subname.trim(), note: note.trim() }, color, start, moves).then((created) => {
+          window.location.hash = repertoireHref(created.repertoire.id, moves)
+        }, (error: unknown) => {
+          const code = otherFailure(error, onSessionFailure)
+          if (code !== null) setMessage(failureText(code))
+        }).finally(() => setBusy(false))
+      }}>
+        <TitleFields name={name} subname={subname} note={note} onName={setOwnName} onSubname={setSubname} onNote={setNote} />
+        <fieldset className={styles.choice}>
+          <legend>You play</legend>
+          {(['white', 'black'] as const).map((value) => <label key={value}>
+            <input type="radio" name="repertoire-color" value={value} checked={color === value} onChange={() => setOwnColor(value)} />
+            {colorName(value)}
+          </label>)}
+        </fieldset>
+        {message !== null && <p role="alert">{message}</p>}
+        {full && <p className={panelStyles.muted}>You have the most repertoires Chess Tweek keeps. Delete one to make another.</p>}
+        <div className={styles.noteActions}>
+          <button type="submit" className={styles.primaryButton} disabled={busy || full || !settled || all.length === 0}>
+            {busy ? 'Saving…' : 'Save repertoire'}
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
+}
+
+/** The longest line, from the first move of the game (`ExplorerLine` in the backend). */
+const MAX_LINE = 200
+
+/** The position after a number of a line's moves. */
+function positionAt(line: Line, moves: number) {
+  return moves === 0 ? line.start : line.moves[moves - 1]?.fen ?? line.fen
+}
+
+function TitleFields({ name, subname, note, onName, onSubname, onNote }: RepertoireTitle & {
+  onName: (value: string) => void
+  onSubname: (value: string) => void
+  onNote: (value: string) => void
+}) {
+  const id = useId()
+  return <>
+    <label htmlFor={`${id}-name`}>Name</label>
+    <input id={`${id}-name`} value={name} maxLength={NAME_MAX_LENGTH} required placeholder="Named after the opening you play" onChange={(event) => onName(event.target.value)} />
+    <label htmlFor={`${id}-subname`}>Your subname (optional)</label>
+    <input id={`${id}-subname`} value={subname} maxLength={SUBNAME_MAX_LENGTH} onChange={(event) => onSubname(event.target.value)} />
+    <label htmlFor={`${id}-note`}>Note (optional)</label>
+    <textarea id={`${id}-note`} value={note} maxLength={REPERTOIRE_NOTE_MAX_LENGTH} rows={3} onChange={(event) => onNote(event.target.value)} />
+  </>
 }
 
 type StatsState =
@@ -343,7 +413,7 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
 
   const markChanged = () => setCoverage((state) => state.kind === 'ready' ? { ...state, changed: true } : state)
 
-  /** Plays a move from the shown position to explore; the repertoire does not change. */
+  /** Plays a move from the shown position; it is saved only when the owner says so. */
   const play = (uci: string) => {
     const playedMoves = [...lineUcis(cursor), uci]
     if (playedMoves.length > 200) return
@@ -400,6 +470,8 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
       <div className={styles.sideColumn}>
         <section className={panelStyles.panel} aria-labelledby="repertoire-title">
           <h2 id="repertoire-title">{repertoire.repertoire.name}</h2>
+          {repertoire.repertoire.subname !== '' && <p><strong>{repertoire.repertoire.subname}</strong></p>}
+          {repertoire.repertoire.note !== '' && <p className={own.repertoireNote}>{repertoire.repertoire.note}</p>}
           <p className={panelStyles.muted}>
             {colorName(color)} · <span className={styles.technical}>{startText(repertoire.repertoire.startMoves)}</span>
             {' · '}{repertoire.moves.length === 1 ? '1 prepared move' : `${repertoire.moves.length.toLocaleString()} prepared moves`}
@@ -415,6 +487,8 @@ function Builder({ id, moves, onSessionFailure }: { id: number; moves: string[];
           </ol>}
           {preparedHere.length > 0 && <PreparedMoves moves={preparedHere} disabled={!moving}
             onOpen={(move) => { window.location.hash = repertoireHref(id, [...lineUcis(cursor), move.uci]) }} />}
+          {line !== null && !lineFailed && <SaveMoves key={line.moves.slice(0, cursor).map((move) => move.uci).join(',')} repertoire={repertoire} graph={graph} line={line} cursor={cursor} disabled={!moving}
+            onChanged={(value) => { setRepertoire(value); markChanged() }} onSessionFailure={onSessionFailure} />}
         </section>
         <CoveragePanel state={coverage} target={target} gapIndex={gapIndex} disabled={!moving}
           onCheck={() => void checkCoverage()} onGoToGap={goToGap} />
@@ -455,7 +529,7 @@ function PositionStatus({ fen, inRepertoire, ownerToMove, prepared }: {
 }) {
   if (fen === null) return null
   if (!inRepertoire) {
-    return <p className={own.positionStatus}>Not in this repertoire. Moves played here only explore.</p>
+    return <p className={own.positionStatus}>Not in this repertoire yet.</p>
   }
   if (ownerToMove) {
     return <p className={own.positionStatus} data-kind={prepared.length === 0 ? 'gap' : 'ready'}>
@@ -469,6 +543,76 @@ function PositionStatus({ fen, inRepertoire, ownerToMove, prepared }: {
       ? 'Opponent to move: no replies prepared yet.'
       : `Opponent to move: ${prepared.length === 1 ? '1 reply' : `${prepared.length} replies`} prepared.`}
   </p>
+}
+
+/**
+ * Saves the moves on the board, up to the shown one, that the repertoire does not hold yet, and
+ * deletes the shown move. Your side has one move per position, so another one replaces it only
+ * after the page names both.
+ */
+function SaveMoves({ repertoire, graph, line, cursor, disabled, onChanged, onSessionFailure }: {
+  repertoire: Repertoire
+  graph: Graph
+  line: Line
+  cursor: number
+  disabled: boolean
+  onChanged: (value: Repertoire) => void
+  onSessionFailure: Props['onSessionFailure']
+}) {
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const id = repertoire.repertoire.id
+  const steps = line.moves.slice(0, cursor).map((move, index) => ({ ...move, from: positionAt(line, index) }))
+  const last = steps.at(-1)
+  if (last === undefined) return null
+  const here = (fen: string) => graph.byFrom.get(positionKey(fen)) ?? []
+  const missing = steps.filter((step) => here(step.from).every((move) => move.uci !== step.uci))
+  const replaced = missing.flatMap((step) => here(step.from).filter((move) => move.ownerMove))
+
+  const run = (action: Promise<Repertoire>, done: () => void) => {
+    setBusy(true)
+    setMessage(null)
+    action.then((value) => {
+      onChanged(value)
+      done()
+    }, (error: unknown) => {
+      const code = otherFailure(error, onSessionFailure)
+      if (code === null) return
+      setMessage(failureText(code))
+      if (code === 'move_conflict') loadRepertoire(id).then(onChanged, () => undefined)
+    }).finally(() => setBusy(false))
+  }
+  const ucis = steps.map((step) => step.uci)
+
+  return <div>
+    {missing.length > 0 && <>
+      {replaced.length > 0 && <p className={panelStyles.notice}>
+        You already play {replaced.map((move) => moveText(move.from, move.san)).join(' and ')} in this line. Saving replaces it, and the moves that only it led to go too.
+      </p>}
+      <div className={styles.noteActions}>
+        <button type="button" className={styles.primaryButton} disabled={disabled || busy}
+          onClick={() => run(addLine(id, ucis, replaced.length > 0), () => undefined)}>
+          {busy ? 'Saving…' : replaced.length > 0
+            ? `Replace with ${missing.map((step) => moveText(step.from, step.san)).join(' ')}`
+            : `Save ${missing.map((step) => moveText(step.from, step.san)).join(' ')}`}
+        </button>
+      </div>
+    </>}
+    {missing.length === 0 && !confirming && <div className={styles.noteActions}>
+      <button type="button" className={styles.textButton} disabled={disabled || busy} onClick={() => setConfirming(true)}>
+        Delete {moveText(last.from, last.san)}
+      </button>
+    </div>}
+    {confirming && <div className={styles.confirm} role="group" aria-label={`Delete ${moveText(last.from, last.san)}`}>
+      <p>Delete {moveText(last.from, last.san)} and the moves that only it leads to? This cannot be undone.</p>
+      <button type="button" autoFocus onClick={() => setConfirming(false)}>Keep it</button>
+      <button type="button" className={own.danger} disabled={busy} onClick={() => run(removeMove(id, ucis), () => {
+        window.location.hash = repertoireHref(id, ucis.slice(0, -1))
+      })}>Delete</button>
+    </div>}
+    {message !== null && <p role="alert">{message}</p>}
+  </div>
 }
 
 function PreparedMoves({ moves, disabled, onOpen }: {
@@ -666,10 +810,11 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
   onSaved: (value: Repertoire) => void
   onSessionFailure: Props['onSessionFailure']
 }) {
-  const nameId = useId()
   const targetId = useId()
   const summary = repertoire.repertoire
   const [name, setName] = useState(summary.name)
+  const [subname, setSubname] = useState(summary.subname)
+  const [note, setNote] = useState(summary.note)
   const [target, setTarget] = useState(String(summary.coverageTarget))
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -684,7 +829,7 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
       if (name.trim() === '' || !validTarget) return
       setBusy(true)
       setMessage(null)
-      updateRepertoire(summary.id, name.trim(), targetValue).then((value) => {
+      updateRepertoire(summary.id, { name: name.trim(), subname: subname.trim(), note: note.trim() }, targetValue).then((value) => {
         onSaved(value)
         setMessage('Saved.')
       }, (error: unknown) => {
@@ -692,8 +837,7 @@ function SettingsPanel({ repertoire, onSaved, onSessionFailure }: {
         if (code !== null) setMessage(failureText(code))
       }).finally(() => setBusy(false))
     }}>
-      <label htmlFor={nameId}>Name</label>
-      <input id={nameId} value={name} maxLength={NAME_MAX_LENGTH} required onChange={(event) => setName(event.target.value)} />
+      <TitleFields name={name} subname={subname} note={note} onName={setName} onSubname={setSubname} onNote={setNote} />
       <label htmlFor={targetId}>Coverage target (games)</label>
       <input id={targetId} type="number" inputMode="numeric" min={1} max={MAX_TARGET} step={1} value={target}
         aria-describedby={`${targetId}-help`} onChange={(event) => setTarget(event.target.value)} />

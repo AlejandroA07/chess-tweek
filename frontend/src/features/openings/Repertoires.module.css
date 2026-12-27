@@ -30,6 +30,8 @@
   font-weight: 600;
 }
 
+.repertoireNote { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .form {
   display: grid;
   gap: var(--space-2);
@@ -53,9 +55,11 @@
 }
 
 .form textarea {
-  font-family: var(--font-technical);
-  font-size: 0.8125rem;
   resize: vertical;
+}
+
+.newBoard {
+  margin-top: var(--space-4);
 }
 
 .form input[type='file'] {

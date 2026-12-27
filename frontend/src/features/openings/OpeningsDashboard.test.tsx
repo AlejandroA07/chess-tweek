@@ -61,7 +61,7 @@ describe('OpeningsDashboard', () => {
 
 function repertoire(id: number, moveCount: number) {
   return {
-    id, name: `Repertoire ${id}`, color: 'white' as const, startMoves: [], moveCount, coverageTarget: 1000,
+    id, name: `Repertoire ${id}`, subname: '', note: '', color: 'white' as const, startMoves: [], moveCount, coverageTarget: 1000,
     updatedAt: '2026-12-05T10:00:00Z',
   }
 }

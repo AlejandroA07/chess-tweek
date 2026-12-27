@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.openings.api.Repertoires.Color;
+import com.chesstweek.openings.api.Repertoires.Title;
 import com.chesstweek.openings.application.RepertoireStore;
 
 @Repository
@@ -31,7 +32,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     public List<StoredRepertoire> all(String accountId) {
         checkAccount(accountId);
         return jdbc.query("""
-                        SELECT id, name, color, start_moves, fixed_moves, coverage_target, updated_at_ms
+                        SELECT id, name, subname, note, color, start_moves, fixed_moves, coverage_target, updated_at_ms
                         FROM training_repertoire WHERE account_id = ? ORDER BY id
                         """,
                 JdbcRepertoireStore::repertoire,
@@ -43,7 +44,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     public Optional<StoredRepertoire> find(String accountId, long id) {
         checkAccount(accountId);
         return jdbc.query("""
-                        SELECT id, name, color, start_moves, fixed_moves, coverage_target, updated_at_ms
+                        SELECT id, name, subname, note, color, start_moves, fixed_moves, coverage_target, updated_at_ms
                         FROM training_repertoire WHERE account_id = ? AND id = ?
                         """,
                         JdbcRepertoireStore::repertoire,
@@ -64,15 +65,16 @@ public class JdbcRepertoireStore implements RepertoireStore {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean nameTaken(String accountId, String name, Long exceptId) {
+    public boolean nameTaken(String accountId, String name, String subname, Long exceptId) {
         checkAccount(accountId);
         Integer count = jdbc.queryForObject("""
                         SELECT count(*) FROM training_repertoire
-                        WHERE account_id = ? AND name = ? AND id <> ?
+                        WHERE account_id = ? AND name = ? AND subname = ? AND id <> ?
                         """,
                 Integer.class,
                 accountId,
                 name,
+                subname,
                 exceptId == null ? -1L : exceptId);
         return count != null && count > 0;
     }
@@ -80,42 +82,46 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Override
     @Transactional
     public long create(
-            String accountId, String name, Color color, String startMoves, String fixedMoves, long coverageTarget,
-            Instant now) {
+            String accountId, Title title, Color color, String startMoves, String fixedMoves, long coverageTarget,
+            List<StoredMove> moves, Instant now) {
         checkAccount(accountId);
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement("""
                     INSERT INTO training_repertoire
-                        (account_id, name, color, start_moves, fixed_moves, coverage_target, created_at_ms, updated_at_ms)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        (account_id, name, subname, note, color, start_moves, fixed_moves, coverage_target,
+                         created_at_ms, updated_at_ms)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, new String[] {"id"});
             statement.setString(1, accountId);
-            statement.setString(2, name);
-            statement.setString(3, color.value());
-            statement.setString(4, startMoves);
-            statement.setString(5, fixedMoves);
-            statement.setLong(6, coverageTarget);
-            statement.setLong(7, now.toEpochMilli());
-            statement.setLong(8, now.toEpochMilli());
+            statement.setString(2, title.name());
+            statement.setString(3, title.subname());
+            statement.setString(4, title.note());
+            statement.setString(5, color.value());
+            statement.setString(6, startMoves);
+            statement.setString(7, fixedMoves);
+            statement.setLong(8, coverageTarget);
+            statement.setLong(9, now.toEpochMilli());
+            statement.setLong(10, now.toEpochMilli());
             return statement;
         }, keys);
         Number key = keys.getKey();
         if (key == null) {
             throw new IllegalStateException("The repertoire was not created");
         }
+        insert(key.longValue(), moves);
         return key.longValue();
     }
 
     @Override
     @Transactional
-    public void update(String accountId, long id, String name, long coverageTarget, Instant now) {
+    public void update(String accountId, long id, Title title, long coverageTarget, Instant now) {
         checkAccount(accountId);
         jdbc.update("""
-                UPDATE training_repertoire SET name = ?, coverage_target = ?, updated_at_ms = ?
+                UPDATE training_repertoire SET name = ?, subname = ?, note = ?, coverage_target = ?, updated_at_ms = ?
                 WHERE account_id = ? AND id = ?
                 """,
-                name, coverageTarget, now.toEpochMilli(), accountId, id);
+                title.name(), title.subname(), title.note(), coverageTarget, now.toEpochMilli(), accountId, id);
     }
 
     @Override
@@ -192,9 +198,13 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Transactional
     public void addMoves(String accountId, long id, List<StoredMove> moves, Instant now) {
         checkAccount(accountId);
-        if (!owns(accountId, id)) {
+        if (!touch(accountId, id, now)) {
             throw new IllegalArgumentException("Unknown repertoire");
         }
+        insert(id, moves);
+    }
+
+    private void insert(long id, List<StoredMove> moves) {
         jdbc.batchUpdate("""
                         INSERT INTO training_repertoire_move
                             (repertoire_id, position_key, uci, san, child_key, child_fen, ordinal)
@@ -212,16 +222,22 @@ public class JdbcRepertoireStore implements RepertoireStore {
                     statement.setString(6, move.childFen());
                     statement.setInt(7, move.ordinal());
                 });
-        touch(accountId, id, now);
     }
 
     @Override
     @Transactional
     public void removeMoves(String accountId, long id, List<StoredMove> moves, Instant now) {
         checkAccount(accountId);
-        if (!owns(accountId, id)) {
+        if (!touch(accountId, id, now)) {
             throw new IllegalArgumentException("Unknown repertoire");
         }
+        jdbc.batchUpdate("DELETE FROM training_repertoire_progress WHERE repertoire_id = ? AND position_key = ?",
+                moves,
+                500,
+                (statement, move) -> {
+                    statement.setLong(1, id);
+                    statement.setString(2, move.positionKey());
+                });
         jdbc.batchUpdate("""
                         DELETE FROM training_repertoire_move
                         WHERE repertoire_id = ? AND position_key = ? AND uci = ?
@@ -233,28 +249,21 @@ public class JdbcRepertoireStore implements RepertoireStore {
                     statement.setString(2, move.positionKey());
                     statement.setString(3, move.uci());
                 });
-        touch(accountId, id, now);
     }
 
-    private boolean owns(String accountId, long id) {
-        Integer count = jdbc.queryForObject(
-                "SELECT count(*) FROM training_repertoire WHERE account_id = ? AND id = ?",
-                Integer.class,
-                accountId,
-                id);
-        return count != null && count == 1;
-    }
-
-    private void touch(String accountId, long id, Instant now) {
-        jdbc.update(
+    @Override
+    @Transactional
+    public boolean touch(String accountId, long id, Instant now) {
+        checkAccount(accountId);
+        return jdbc.update(
                 "UPDATE training_repertoire SET updated_at_ms = ? WHERE account_id = ? AND id = ?",
-                now.toEpochMilli(), accountId, id);
+                now.toEpochMilli(), accountId, id) == 1;
     }
 
     private static StoredRepertoire repertoire(ResultSet row, int number) throws SQLException {
         return new StoredRepertoire(
                 row.getLong("id"),
-                row.getString("name"),
+                new Title(row.getString("name"), row.getString("subname"), row.getString("note")),
                 Color.fromValue(row.getString("color"))
                         .orElseThrow(() -> new IllegalStateException("Unknown repertoire colour")),
                 row.getString("start_moves"),

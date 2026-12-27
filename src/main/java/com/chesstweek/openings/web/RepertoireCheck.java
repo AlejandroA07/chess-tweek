@@ -74,7 +74,7 @@ final class RepertoireCheck {
 
     private static Departure result(
             Repertoires.Detail repertoire, boolean lineEnded, GameReviews.Ply ply, List<Repertoires.Move> prepared) {
-        return new Departure(repertoire.summary().id(), repertoire.summary().name(), lineEnded, ply, prepared);
+        return new Departure(repertoire.summary().id(), repertoire.summary().label(), lineEnded, ply, prepared);
     }
 
     /** The position without its move counters, so another move order reaches the same one. */

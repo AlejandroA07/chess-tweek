@@ -82,7 +82,8 @@ class RepertoireTrainerServiceTest {
     private long london() {
         var store = application.getBean(RepertoireStore.class);
         Instant now = Instant.parse("2026-12-05T12:00:00Z");
-        long id = store.create("owner", "London System", Repertoires.Color.WHITE, "", "d4,Bf4", Repertoires.DEFAULT_TARGET, now);
+        long id = store.create("owner", new Repertoires.Title("London System", "", ""), Repertoires.Color.WHITE, "", "d4,Bf4",
+                Repertoires.DEFAULT_TARGET, List.of(), now);
         int ordinal = 0;
         for (List<String> move : List.of(List.of("", "d2d4"), List.of("d4", "d7d5"), List.of("d4 d5", "c1f4"),
                 List.of("d4", "g8f6"), List.of("d4 Nf6", "c1f4"))) {

@@ -396,7 +396,7 @@ public class RepertoireTrainerService implements RepertoireTrainer {
             return new Drill(
                     session.id(),
                     repertoire.id(),
-                    repertoire.name(),
+                    repertoire.label(),
                     repertoire.color(),
                     stage,
                     startLine.end().fen(),

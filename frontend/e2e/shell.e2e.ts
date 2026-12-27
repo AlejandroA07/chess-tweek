@@ -80,10 +80,10 @@ test('the old Admin address opens Settings', async ({ page }) => {
   await expect(page).toHaveURL(/#\/settings$/)
 })
 
-test('a retired Training address opens its replacement', async ({ page }) => {
+test('a removed Training address opens the Training Dashboard', async ({ page }) => {
   await stubApi(page, 'connected')
   await page.goto('/#/training/thinking/loop')
-  await expect(page.getByRole('heading', { level: 1, name: 'Openings Puzzles' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Training Dashboard' })).toBeVisible()
 })
 
 test('the Dashboard shows when the Lichess rating was last updated', async ({ page }) => {

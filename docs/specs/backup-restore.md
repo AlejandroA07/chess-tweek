@@ -15,7 +15,7 @@ A backup is a complete SQLite database with the same schema as the live one. Tab
 |---|---|---|
 | Corpus | `training_puzzle`, `training_puzzle_current`, `training_puzzle_category_member` | Only the Puzzles the owner's rows reference, plus the built-in Puzzles. A kept Puzzle's current observation loses its import, so the next corpus download takes it over. |
 | Corpus bookkeeping | `training_puzzle_corpus_import`, `training_puzzle_corpus_issue` | Empty: after a restore Settings shows no corpus. |
-| Rebuilt indexes | pattern, variation, Openings Puzzles and pattern-family members, counts, fingerprints and packages | Empty: rebuilt at the first start after a restore and after every corpus download. |
+| Rebuilt indexes | pattern, variation and pattern-family members, counts, fingerprints and packages | Empty: rebuilt at the first start after a restore and after every corpus download. |
 | Everything else | all other tables, including `flyway_schema_history` | Copied whole. |
 
 The Puzzle references are the columns listed in `BackupContents`; a test fails when a new column whose name ends in `puzzle_id` is not classified there.

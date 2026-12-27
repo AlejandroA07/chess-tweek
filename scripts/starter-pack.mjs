@@ -16,7 +16,7 @@ const SIZE = 5_000
 /** PuzzleLevel.range(1500) and PuzzleLibraryFilter.standard. */
 const LOW = 1250
 const HIGH = 1550
-/** At least this many of each theme, and this many from each of the two openings of Openings Puzzles. */
+/** At least this many of each theme, and this many from each of the two openings. */
 const PER_THEME = 40
 const PER_OPENING = 300
 

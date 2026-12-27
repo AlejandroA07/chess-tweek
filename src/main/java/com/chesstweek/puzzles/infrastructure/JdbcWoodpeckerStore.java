@@ -17,7 +17,6 @@ import com.chesstweek.openings.api.Repertoires.Color;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.Woodpecker.Kind;
 import com.chesstweek.puzzles.api.Woodpecker.ThemeResult;
-import com.chesstweek.puzzles.application.OpeningsPuzzleStore.Line;
 import com.chesstweek.puzzles.application.WoodpeckerPicker.Candidate;
 import com.chesstweek.puzzles.application.WoodpeckerPicker.Picked;
 import com.chesstweek.puzzles.application.WoodpeckerStore;
@@ -92,6 +91,9 @@ public class JdbcWoodpeckerStore implements WoodpeckerStore {
                 }, arguments.toArray());
         return picked;
     }
+
+    /** An opening or variation tag, with the side to move in its Puzzles. */
+    private record Line(String key, Color side) {}
 
     /** A name as the picked_for column can hold it. */
     private static String pickedFor(String name) {

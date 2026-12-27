@@ -3,11 +3,7 @@
 import { GUIDED_GAME } from './guidedGameRoute'
 import { tacticGroupText } from '../puzzles/tacticGroups'
 import { isTacticBandKey, isTacticFamilyKey, type TacticBandKey, type TacticFamilyKey, type TacticGroupKey } from '../puzzles/tacticPatternsApi'
-import { isVariationKey, type OpeningsPuzzleLine, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
 import { isWoodpeckerKind, type WoodpeckerKind } from '../puzzles/woodpeckerApi'
-
-/** The Openings Puzzles page, which replaced Puzzle Loop. */
-export const OPENINGS_PUZZLES = '#/training/openings-puzzles'
 
 /** The Tactic patterns page: the families of forks, pins, skewers and discovered attacks (docs/specs/pattern-families.md). */
 export const TACTIC_PATTERNS = '#/training/tactic-patterns'
@@ -24,19 +20,18 @@ export type ThinkingRoute =
   | { kind: 'home' }
   | { kind: 'guided' }
   | { kind: 'play' }
-  | { kind: 'openings'; line: OpeningsPuzzleLine | null; phase: OpeningsPuzzlePhase | null }
   | { kind: 'game'; gameId: number | null }
   | { kind: 'families'; family: TacticFamilyKey | null; group?: TacticGroupKey; band: TacticBandKey | null }
   | { kind: 'woodpecker'; set: WoodpeckerKind | null }
 
 export const THINKING_HOME = '#/training/thinking'
 export const GUIDED = '#/training/thinking/guided'
-/** Puzzle Loop's old address; Openings Puzzles replaced it (docs/specs/openings-puzzles.md). */
-export const PUZZLE_LOOP = '#/training/thinking/loop'
+/** The addresses of Openings Puzzles and of Puzzle Loop before it, both removed (docs/specs/openings-puzzles.md). */
+const OLD_OPENINGS_PUZZLES = /^#\/training\/(openings-puzzles(\/.*)?|thinking\/loop)$/
 
 /** The address a retired Training address now opens, or null when the hash is not one. */
 export function trainingRedirect(hash: string): string | null {
-  if (hash === PUZZLE_LOOP) return OPENINGS_PUZZLES
+  if (OLD_OPENINGS_PUZZLES.test(hash)) return THINKING_HOME
   const forkFamilies = OLD_FORK_FAMILIES.exec(hash)
   if (forkFamilies !== null) return `${TACTIC_PATTERNS}${forkFamilies[1] ?? ''}`
   return null
@@ -47,9 +42,6 @@ function literal(text: string) {
   return text.replace(/[.*+?^$()|[\]{}\\/]/g, '\\$&')
 }
 
-/** The page of an opening's variation, or one of its packages, below the Openings Puzzles page. */
-const OPENINGS_PUZZLE_PAGE = new RegExp(`^${literal(OPENINGS_PUZZLES)}/([^/]{1,400})/([^/]{1,400})(?:/(opening|middlegame))?$`)
-
 /** A family's page, a group inside it, or a package of either, below the Tactic patterns page. */
 const TACTIC_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z-]{1,20})(?:/([a-z.=_-]{3,400}))?(?:/([0-9]{3,4}-[0-9]{3,4}))?$`)
 
@@ -59,7 +51,6 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === THINKING_HOME) return { kind: 'home' }
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === PLAY_A_GAME) return { kind: 'play' }
-  if (hash === OPENINGS_PUZZLES) return { kind: 'openings', line: null, phase: null }
   if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
   if (hash === TACTIC_PATTERNS) return { kind: 'families', family: null, band: null }
   if (hash === WOODPECKER) return { kind: 'woodpecker', set: null }
@@ -75,17 +66,6 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
     if (group !== undefined && tacticGroupText(name, group) === null) return null
     if (band !== undefined && !isTacticBandKey(band)) return null
     return { kind: 'families', family: name, ...(group === undefined ? {} : { group }), band: band ?? null }
-  }
-  const openings = OPENINGS_PUZZLE_PAGE.exec(hash)
-  if (openings !== null) {
-    let line: OpeningsPuzzleLine
-    try {
-      line = { opening: decodeURIComponent(openings[1]), variation: decodeURIComponent(openings[2]) }
-    } catch {
-      return null
-    }
-    if (!isVariationKey(line.opening) || !isVariationKey(line.variation)) return null
-    return { kind: 'openings', line, phase: (openings[3] as OpeningsPuzzlePhase | undefined) ?? null }
   }
   const saved = /^#\/training\/thinking\/game\/([1-9][0-9]{0,14})$/.exec(hash)
   return saved === null ? null : { kind: 'game', gameId: Number(saved[1]) }

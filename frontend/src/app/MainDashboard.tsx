@@ -5,10 +5,11 @@ import { CatalogRequestError, EMPTY_CATALOG_FILTERS, requestCatalogTotal } from 
 import { gameCountText } from '../features/games/gameLists'
 import { ExplorerRequestError } from '../features/openings/explorerNotes'
 import { loadCards, savedOpeningsText } from '../features/openings/savedOpenings'
-import { completedText, openingsText } from '../features/puzzles/dashboardText'
+import { completedText } from '../features/puzzles/dashboardText'
 import { loadListCounts, PuzzleRequestError } from '../features/puzzles/puzzles'
 import type { AccountAccess } from '../shared/ui/AccountPending'
-import { loadOpeningsPuzzles } from '../features/puzzles/openingsPuzzlesApi'
+import { loadWoodpecker } from '../features/puzzles/woodpeckerApi'
+import { woodpeckerText } from '../features/puzzles/woodpeckerText'
 import { reloadPage } from '../shared/ui/reloadPage'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -40,8 +41,8 @@ export function MainDashboard({
     const controller = new AbortController()
     const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
       settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
-    // Training's status is the Openings Puzzles progress, the Training mode that keeps a percentage.
-    settle(loadOpeningsPuzzles(controller.signal), setTraining, openingsText)
+    // Training's status is Woodpecker's, the Training mode that counts through a set.
+    settle(loadWoodpecker(controller.signal), setTraining, woodpeckerText)
     settle(requestCatalogTotal(controller.signal, EMPTY_CATALOG_FILTERS), setGames,
       (total) => gameCountText(total, 'stored games'))
     settle(loadListCounts(controller.signal), setPuzzles,
@@ -62,7 +63,7 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Practice positions, games against Stockfish, Guided Reasoning, Openings Puzzles, Tactic patterns, and Woodpecker.',
+            detail: 'Practice positions, games against Stockfish, Guided Reasoning, Tactic patterns, and Woodpecker.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },

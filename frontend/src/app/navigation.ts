@@ -3,7 +3,7 @@ import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS } from '../f
 import { IMPORTED } from '../features/imported/importedRoutes'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
-import { GUIDED, OPENINGS_PUZZLES, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, WOODPECKER, type ThinkingRoute } from '../features/practice/trainingRoutes'
+import { GUIDED, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, WOODPECKER, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
 /** `href` identifies the section; `link`, when set, is where its header link leads. */
@@ -56,7 +56,6 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   game: 'Practice positions',
   play: 'Play a game',
   guided: 'Guided Reasoning',
-  openings: 'Openings Puzzles',
   families: 'Tactic patterns',
   woodpecker: 'Woodpecker',
 }
@@ -70,7 +69,6 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
   { label: 'Practice positions', href: GUIDED_GAME, kinds: ['game'] },
   { label: 'Play a game', href: PLAY_A_GAME, kinds: ['play'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
-  { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
   { label: 'Tactic patterns', href: TACTIC_PATTERNS, kinds: ['families'] },
   { label: 'Woodpecker', href: WOODPECKER, kinds: ['woodpecker'] },
 ]

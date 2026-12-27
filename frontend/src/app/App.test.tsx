@@ -1241,12 +1241,12 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
+      'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Tactic patterns',
       'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/thinking/game', '#/training/thinking/play', '#/training/thinking/guided',
-      '#/training/openings-puzzles', '#/training/tactic-patterns', '#/training/woodpecker',
+      '#/training/tactic-patterns', '#/training/woodpecker',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
@@ -1298,9 +1298,6 @@ describe('App', () => {
     ['#/training/thinking/play', 'Play a game'],
     ['#/training/thinking/game/4', 'Practice positions'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
-    ['#/training/openings-puzzles', 'Openings Puzzles'],
-    ['#/training/openings-puzzles/London_System/London_System', 'Openings Puzzles'],
-    ['#/training/openings-puzzles/London_System/London_System/opening', 'Openings Puzzles'],
     ['#/training/tactic-patterns', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight/1500-1700', 'Tactic patterns'],
@@ -1317,14 +1314,13 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(section)
   })
 
-  it("opens Openings Puzzles from Puzzle Loop's old address", () => {
-    window.location.hash = '#/training/thinking/loop'
+  it.each([
+    '#/training/thinking/loop', '#/training/openings-puzzles', '#/training/openings-puzzles/London_System/London_System/opening',
+  ])('opens the Training Dashboard from the removed address %s', (address) => {
+    window.location.hash = address
     render(<App />)
-    expect(window.location.hash).toBe('#/training/openings-puzzles')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Openings Puzzles$/)
-    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
-    expect(within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Openings Puzzles' }))
-      .toHaveAttribute('aria-current', 'page')
+    expect(window.location.hash).toBe('#/training/thinking')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Training Dashboard$/)
   })
 
   it.each([

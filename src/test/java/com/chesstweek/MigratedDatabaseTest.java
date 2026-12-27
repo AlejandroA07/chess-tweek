@@ -7,7 +7,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,10 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** A copied template is the database the application would have migrated for itself. */
 class MigratedDatabaseTest {
-
-    /** Columns that startup work fills with the current time, so two starts never agree on them. */
-    private static final Set<String> STARTUP_CLOCK_COLUMNS =
-            Set.of("training_openings_puzzle_index_state.built_at_ms");
 
     @TempDir
     Path directory;
@@ -91,9 +86,7 @@ class MigratedDatabaseTest {
                     while (rows.next()) {
                         var row = new StringBuilder("row " + table);
                         for (int column = 1; column <= columns; column++) {
-                            String name = table + "." + rows.getMetaData().getColumnName(column);
-                            row.append(' ').append(
-                                    STARTUP_CLOCK_COLUMNS.contains(name) ? "<time>" : rows.getString(column));
+                            row.append(' ').append(rows.getString(column));
                         }
                         tableRows.add(row.toString());
                     }

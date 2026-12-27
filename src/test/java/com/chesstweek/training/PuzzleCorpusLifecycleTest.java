@@ -36,12 +36,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
-import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.PuzzleLibrary;
 import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
+import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.puzzles.api.Woodpecker;
 import com.chesstweek.shared.database.MaintenanceLock;
 
@@ -450,7 +450,7 @@ class PuzzleCorpusLifecycleTest {
         lichess.publish(snapshot(
                 record("A1399", 1399, "fork short", ""),
                 record("A1400", 1400, "fork pin skewer discoveredAttack short", ""),
-                record("A1500", 1500, "fork short", ""),
+                record("A1500", 1500, "fork short", "Caro-Kann_Defense"),
                 record("A1799", 1799, "fork short", ""),
                 record("A1800", 1800, "fork short", ""),
                 // In range, but played too rarely for Standard quality.
@@ -500,9 +500,8 @@ class PuzzleCorpusLifecycleTest {
             assertThat(filtered.rejectedRecords()).isZero();
             assertThat(corpus.status().filter()).isEqualTo(range);
             assertThat(corpusIds(jdbc)).containsExactly("A1400", "A1500", "A1799");
-            OpeningsPuzzles.Overview openings = application.getBean(OpeningsPuzzles.class).overview("owner-id");
-            assertThat(openings.low()).isEqualTo(1400);
-            assertThat(openings.high()).isEqualTo(1800);
+            assertThat(application.getBean(VariationPuzzles.class).packages("owner-id", "Caro-Kann Defense").orElseThrow()
+                    .ratings()).isEqualTo(new PuzzleLibraryFilter.Range(1400, 1800));
 
             String otherFingerprints = "SELECT COUNT(*) FROM training_puzzle_family_fingerprint f "
                     + "WHERE motif <> 'fork' AND NOT EXISTS (SELECT 1 FROM training_puzzle_current c "
@@ -806,7 +805,7 @@ class PuzzleCorpusLifecycleTest {
             // The features have puzzles at once.
             assertThat(jdbc.queryForList("SELECT DISTINCT motif FROM training_puzzle_family_package", String.class))
                     .contains("fork", "pin", "skewer", "discoveredAttack", "backRankMate");
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_openings_puzzle_member", Integer.class))
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_member", Integer.class))
                     .isPositive();
             assertThat(corpus.installStarter()).isFalse();
 

@@ -62,7 +62,7 @@ export function OpeningView({ openingKey, onSessionFailure }: { openingKey: stri
   </div>
 }
 
-/** The side the owner plays, whose puzzles Training uses for this opening. */
+/** The side the owner plays, whose puzzles Woodpecker uses for this opening. */
 function Side({ card, onChoose }: { card: OpeningCard; onChoose: (side: 'white' | 'black') => void }) {
   return <fieldset className={styles.side}>
     <legend>You play</legend>

@@ -19,8 +19,8 @@ const publicFiles = {
   openings: ['savedOpenings', 'openingsRoutes', 'openingExplorer', 'studyText'],
   practice: ['guidedGameApi', 'thinkingPracticeParts', 'trainingRoutes'],
   puzzles: [
-    'TacticPatterns', 'GuidedReasoning', 'OpeningsPuzzles', 'PuzzlePlayer',
-    'VariationPuzzles', 'dashboardText', 'tacticPatternsApi', 'tacticGroups', 'openingsPuzzlesApi', 'ownPuzzleApi',
+    'TacticPatterns', 'GuidedReasoning', 'PuzzlePlayer',
+    'VariationPuzzles', 'dashboardText', 'tacticPatternsApi', 'tacticGroups', 'ownPuzzleApi',
     'puzzleCorpus', 'puzzles', 'Woodpecker', 'WoodpeckerPlayer', 'woodpeckerApi', 'woodpeckerText',
   ],
   admin: ['engine'],

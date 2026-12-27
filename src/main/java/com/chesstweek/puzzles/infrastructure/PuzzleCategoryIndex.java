@@ -28,16 +28,13 @@ class PuzzleCategoryIndex {
     static final int MAX_OPENING_CLASSIFICATIONS = 20_000;
 
     private final JdbcTemplate jdbc;
-    private final JdbcOpeningsPuzzleStore openingsPuzzles;
     private final ApplicationEventPublisher events;
     private final Map<String, Integer> themes = new ConcurrentHashMap<>();
     private final Map<String, Integer> openings = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
-    PuzzleCategoryIndex(
-            JdbcTemplate jdbc, JdbcOpeningsPuzzleStore openingsPuzzles, ApplicationEventPublisher events) {
+    PuzzleCategoryIndex(JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
-        this.openingsPuzzles = openingsPuzzles;
         this.events = events;
     }
 
@@ -96,9 +93,8 @@ class PuzzleCategoryIndex {
 
     /**
      * Recounts every category's Puzzles in one pass over the membership primary key, then rebuilds
-     * the pattern index, the variation packages, and the Openings
-     * Puzzles index, and announces the change so the pattern families, which need the chess rules
-     * and live in another package, are rebuilt in the same transaction ({@link PuzzleLibraryChanged}).
+     * the pattern index and the variation packages, and announces the change so the pattern families,
+     * which need the chess rules and live in another package, are rebuilt in the same transaction ({@link PuzzleLibraryChanged}).
      * Call once after an import changes membership, never on a request.
      */
     void refreshCounts() {
@@ -110,7 +106,6 @@ class PuzzleCategoryIndex {
                 """));
         refreshPatternIndex();
         refreshVariationPackages();
-        openingsPuzzles.rebuild();
         events.publishEvent(new PuzzleLibraryChanged());
     }
 

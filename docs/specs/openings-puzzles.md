@@ -1,6 +1,15 @@
 # Openings Puzzles: replacing Puzzle Loop
 
-Status: owner decisions recorded 2026-12-10 (see the end). Parts 1 and 2 are built; work still to do is in GitHub issues.
+Status: built. Since 2026-12-27 the page follows the owner's cards; the next section replaces what the rest of this document says about the two fixed openings and their catalogue.
+
+## The owner's openings (owner decision, 2026-12-27)
+
+- **The openings** are those on My Openings (`my-openings.md`), in the same order. Nothing is built in. Without cards the page leads to My Openings.
+- **Each opening** has a card for the whole opening, as Lichess files it, then one for every variation saved on it.
+- **The side** is the one on the opening's card. Each side keeps its own progress.
+- **The index** holds every opening and variation of the library for both sides (migration V69), so an added opening has its puzzles at once.
+- **Addresses:** `#/training/openings-puzzles/{opening}/{variation}` and `/{phase}` below it, and the same parts in the API. The whole opening has its own key in both places. Only what is on the owner's cards is answered.
+- The packages, their order, the progress and Restart are unchanged. Progress made before stays with its variation, and shows once the variation is on a card.
 
 ## What the owner asked for
 

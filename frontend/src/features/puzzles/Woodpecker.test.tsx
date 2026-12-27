@@ -189,7 +189,9 @@ describe('solving a Woodpecker set', () => {
   it('opens one puzzle and says nothing that could help', async () => {
     const requests = solving()
     open(SOLVE)
-    expect(await screen.findByRole('heading', { name: 'White to move' })).toHaveFocus()
+    const title = await screen.findByRole('heading', { name: 'White to move' })
+    // The focus follows in an effect, just after the title is shown.
+    await waitFor(() => expect(title).toHaveFocus())
     expect(screen.getByText('35 of 500')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /hint/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/moves to find|rated|Training List/)).not.toBeInTheDocument()
@@ -263,8 +265,8 @@ describe('the Woodpecker texts', () => {
     // Rounded down, so 100% means every puzzle.
     expect(accuracy({ done: 500, solved: 499 })).toBe('99%')
     expect(accuracy({ done: 0, solved: 0 })).toBe('–')
-    expect(['discoveredAttack', 'attackingF2F7', 'backRankMate', 'caro-kann', 'constructor'].map(pickedForText))
-      .toEqual(['Discovered attack', 'Attacking f2 or f7', 'Back rank mate', 'Caro-Kann Defense', 'Constructor'])
+    expect(['discoveredAttack', 'attackingF2F7', 'backRankMate', "Queen's Gambit", 'constructor'].map(pickedForText))
+      .toEqual(['Discovered attack', 'Attacking f2 or f7', 'Back rank mate', "Queen's Gambit", 'Constructor'])
   })
 
   it('sums the sets up for the Training card', () => {

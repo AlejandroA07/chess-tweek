@@ -27,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
+import com.chesstweek.openings.api.OpeningCards;
 import com.chesstweek.puzzles.api.PuzzleCorpus;
 import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
@@ -109,6 +110,7 @@ class WoodpeckerServiceTest {
             }
         };
         woodpecker = new WoodpeckerService(application.getBean(WoodpeckerStore.class),
+                application.getBean(OpeningCards.class),
                 application.getBean(PuzzleLibrary.class), corpus, level, clock);
     }
 
@@ -305,10 +307,29 @@ class WoodpeckerServiceTest {
         puzzle(TWO_MOVES, TWO_MOVES_LINE, 2760, "opening short", "Caro-Kann_Defense");
         puzzle(TWO_MOVES, TWO_MOVES_LINE, 2760, "middlegame short", "Queens_Pawn_Game_London_System");
         puzzle(BLACK_TO_MOVE, List.of("d8d1"), 2760, "opening short", "Sicilian_Defense");
+        assertThat(woodpecker.create(OWNER, Kind.OPENING)).isEqualTo(CreateOutcome.NO_PUZZLES);
+        application.getBean(OpeningCards.class).save(OWNER, List.of(
+                new OpeningCards.Card("London_System", "London System", null, List.of(new OpeningCards.Variation(
+                        "Queens_Pawn_Game_London_System", "Queen's Pawn Game London System")), List.of(), List.of()),
+                new OpeningCards.Card("Caro-Kann_Defense", "Caro-Kann Defense", null, List.of(), List.of(), List.of())));
         create(Kind.OPENING);
 
         assertThat(jdbc.queryForList("SELECT picked_for FROM training_woodpecker_puzzle ORDER BY picked_for", String.class))
-                .containsExactly("caro-kann", "london");
+                .containsExactly("Caro-Kann Defense", "London System");
+    }
+
+    @Test
+    void theOpeningSetHasAtMost500PuzzlesAndFitsALongName() {
+        for (int index = 0; index < 501; index++) {
+            puzzle(TWO_MOVES, TWO_MOVES_LINE, 2760, "opening short", "Long_Opening");
+        }
+        application.getBean(OpeningCards.class).save(OWNER, List.of(new OpeningCards.Card(
+                "Long_Opening", "L".repeat(300), null, List.of(), List.of(), List.of())));
+        create(Kind.OPENING);
+
+        assertThat(current(Kind.OPENING).size()).isEqualTo(500);
+        assertThat(jdbc.queryForList("SELECT DISTINCT picked_for FROM training_woodpecker_puzzle", String.class))
+                .containsExactly("L".repeat(40));
     }
 
     @Test

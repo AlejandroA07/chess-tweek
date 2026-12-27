@@ -11,8 +11,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.openings.api.OpeningCards;
+import com.chesstweek.openings.api.Repertoires.Color;
 
-/** My Openings in the database (migrations V65 and V68). */
+/** My Openings in the database (migrations V65, V68 and V69). */
 @Repository
 public class JdbcOpeningCards implements OpeningCards {
 
@@ -57,13 +58,17 @@ public class JdbcOpeningCards implements OpeningCards {
                 },
                 accountId);
         return jdbc.query("""
-                SELECT opening_key, name FROM training_opening_card
+                SELECT opening_key, name, side FROM training_opening_card
                 WHERE account_id = ? ORDER BY position
                 """,
-                (row, index) -> new Card(row.getString(1), row.getString(2),
-                        List.copyOf(variations.getOrDefault(row.getString(1), List.of())),
-                        List.copyOf(studies.getOrDefault(row.getString(1), List.of())),
-                        List.copyOf(repertoires.getOrDefault(row.getString(1), List.of()))),
+                (row, index) -> {
+                    String key = row.getString(1);
+                    return new Card(key, row.getString(2),
+                            Color.fromValue(row.getString(3)).orElseGet(() -> OpeningCards.usualSide(key)),
+                            List.copyOf(variations.getOrDefault(key, List.of())),
+                            List.copyOf(studies.getOrDefault(key, List.of())),
+                            List.copyOf(repertoires.getOrDefault(key, List.of())));
+                },
                 accountId);
     }
 
@@ -83,7 +88,8 @@ public class JdbcOpeningCards implements OpeningCards {
         List<Object[]> studyRows = new ArrayList<>();
         List<Object[]> repertoireRows = new ArrayList<>();
         for (Card card : cards) {
-            openingRows.add(new Object[] {accountId, card.key(), card.name(), openingRows.size()});
+            openingRows.add(new Object[] {accountId, card.key(), card.name(), openingRows.size(),
+                    card.side() == null ? null : card.side().value()});
             int position = 0;
             for (Variation variation : card.variations()) {
                 variationRows.add(new Object[] {accountId, card.key(), variation.key(), variation.name(), position++});
@@ -96,7 +102,7 @@ public class JdbcOpeningCards implements OpeningCards {
             }
         }
         jdbc.batchUpdate("""
-                INSERT INTO training_opening_card (account_id, opening_key, name, position) VALUES (?, ?, ?, ?)
+                INSERT INTO training_opening_card (account_id, opening_key, name, position, side) VALUES (?, ?, ?, ?, ?)
                 """, openingRows);
         jdbc.batchUpdate("""
                 INSERT INTO training_opening_card_variation (account_id, opening_key, variation_key, name, position)

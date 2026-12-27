@@ -13,7 +13,7 @@ export const WOODPECKER_KINDS: Record<WoodpeckerKind, { name: string; detail: st
   },
   opening: {
     name: 'Opening',
-    detail: 'Every opening puzzle from your London System as White and your Caro-Kann Defense as Black.',
+    detail: 'Up to 500 opening puzzles from the openings on My Openings, each from the side you play.',
   },
 }
 
@@ -62,12 +62,12 @@ const SPECIAL_THEMES: Record<string, string> = {
   pillsburysMate: 'Pillsbury’s mate',
   morphysMate: 'Morphy’s mate',
   mate: 'Other mates in one to four',
-  london: 'London System',
-  'caro-kann': 'Caro-Kann Defense',
 }
 
-/** What puzzles were picked for, in words: "discoveredAttack" is "Discovered attack". */
+/** What puzzles were picked for, in words: "discoveredAttack" is "Discovered attack". An opening has its name. */
 export function pickedForText(theme: string) {
+  // A theme starts with a small letter, an opening's name with a capital.
+  if (/^\p{Lu}/u.test(theme)) return theme
   const special = Object.hasOwn(SPECIAL_THEMES, theme) ? SPECIAL_THEMES[theme] : undefined
   if (special !== undefined) return special
   const words = theme.replace(/([A-Z])/g, ' $1').toLowerCase()

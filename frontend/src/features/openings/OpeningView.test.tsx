@@ -5,7 +5,7 @@ import { OpeningView } from './OpeningView'
 import type { OpeningCard } from './savedOpenings'
 
 const LONDON: OpeningCard = {
-  key: 'London_System', name: 'London System', line: ['d2d4', 'd7d5', 'c1f4'], variations: [], studies: [], repertoires: [],
+  key: 'London_System', name: 'London System', side: 'white', line: ['d2d4', 'd7d5', 'c1f4'], variations: [], studies: [], repertoires: [],
 }
 const CATEGORIES = [
   { kind: 'opening-family', key: 'London_System', name: 'London System', parentKey: null, group: 'Openings', puzzles: 30 },
@@ -69,6 +69,16 @@ describe('OpeningView', () => {
     expect(href('Study this opening on the board')).toBe('#/openings/study/line/d2d4,d7d5,c1f4')
     expect(href('New repertoire')).toBe('#/openings/repertoires/new/line/d2d4,d7d5,c1f4')
     expect(href('Find studies on Lichess')).toBe('https://lichess.org/study/search?q=London+System')
+  })
+
+  it('saves the side the owner plays', async () => {
+    const state = server()
+    open()
+    const side = within(await screen.findByRole('group', { name: 'You play' }))
+    expect(side.getByRole('radio', { name: 'White' })).toBeChecked()
+    fireEvent.click(side.getByRole('radio', { name: 'Black' }))
+    await waitFor(() => expect(side.getByRole('radio', { name: 'Black' })).toBeChecked())
+    await waitFor(() => expect(state.cards[0].side).toBe('black'))
   })
 
   it('connects and disconnects the studies and repertoires the owner chooses', async () => {

@@ -17,10 +17,10 @@ A Woodpecker training mode with the method of *The Woodpecker Method* (Axel Smit
 5. **Three sets, each with its own cycles (2026-12-26):**
    - **Mixed:** 500 puzzles from every phase of the game, balanced.
    - **Middlegame:** 500 middlegame puzzles, balanced the same way.
-   - **Opening:** opening puzzles from the owner's openings only, the London System as White and the Caro-Kann Defense as Black (`docs/specs/openings-puzzles.md`). It takes all there are and is not balanced.
+   - **Opening:** opening puzzles from the owner's openings only, not balanced. Since 2026-12-27 these are the openings and variations on My Openings, each with the side the owner plays (`my-openings.md`), and at most 500 puzzles taken at random, because a card can hold a much larger opening than the first two.
 6. **The book's cycles, with no minimum number (2026-12-26).** See "The cycles".
 
-The Opening set uses the two openings of Openings Puzzles, not the cards of My Openings (`my-openings.md`), which were saved only in the browser when this was built.
+A set keeps its puzzles when the cards change; a new set uses the new cards.
 
 ## The balance
 

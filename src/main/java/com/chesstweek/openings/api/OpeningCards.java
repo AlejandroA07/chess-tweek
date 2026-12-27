@@ -6,6 +6,12 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
+import com.chesstweek.openings.api.Repertoires.Color;
+import com.chesstweek.shared.chess.OpeningTable;
+import com.chesstweek.shared.chess.OpeningTagLines;
+
 /**
  * My Openings (docs/specs/my-openings.md): the openings the owner added, in the order they were
  * added, each with the variations saved on it and the studies and repertoires the owner connected to
@@ -22,6 +28,15 @@ public interface OpeningCards {
     Pattern KEY = Pattern.compile("[A-Za-z0-9_-]{1,120}");
 
     List<Card> cards(String accountId);
+
+    /**
+     * The side that makes the opening's last move, for an opening whose side the owner has not chosen:
+     * White in the London System, Black in the Sicilian Defense. White when no line is known.
+     */
+    static Color usualSide(String key) {
+        return OpeningTagLines.bundled().line(key).map(OpeningTable.Line::moves)
+                .filter(moves -> moves.size() % 2 == 0).map(moves -> Color.BLACK).orElse(Color.WHITE);
+    }
 
     /** Replaces all the account's cards. A study or repertoire the account does not have is left out. */
     void save(String accountId, List<Card> cards);
@@ -61,8 +76,19 @@ public interface OpeningCards {
                 && name.codePoints().noneMatch(Character::isISOControl);
     }
 
-    /** An opening, by its Lichess opening category, with the connected studies' and repertoires' ids. */
-    record Card(String key, String name, List<Variation> variations, List<String> studies, List<Long> repertoires) {}
+    /**
+     * An opening, by its Lichess opening category, with the connected studies' and repertoires' ids.
+     * {@code side} is the side the owner plays; it is null only in a save, for the usual side.
+     */
+    record Card(
+            String key, String name, @Nullable Color side, List<Variation> variations, List<String> studies,
+            List<Long> repertoires) {
+
+        /** The owner's side, or the usual one. */
+        public Color playedSide() {
+            return side == null ? usualSide(key) : side;
+        }
+    }
 
     /** A variation on a card; it can belong to another opening. */
     record Variation(String key, String name) {}

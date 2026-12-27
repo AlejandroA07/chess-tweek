@@ -110,7 +110,7 @@ describe('PuzzleTraining', () => {
     fireEvent.click(within(sicilian).getByRole('button', { name: 'Add Najdorf Variation to My Openings' }))
     expect(within(sicilian).getAllByText('In My Openings')).toHaveLength(2)
     await waitFor(() => expect(cards).toEqual([{
-      key: 'Sicilian_Defense', name: 'Sicilian Defense',
+      key: 'Sicilian_Defense', name: 'Sicilian Defense', side: null,
       variations: [{
         key: 'Sicilian_Defense_Najdorf_Variation',
         name: categories().find((entry) => entry.key === 'Sicilian_Defense_Najdorf_Variation')?.name,

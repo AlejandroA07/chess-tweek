@@ -17,7 +17,7 @@ import com.chesstweek.shared.database.MaintenanceLock;
 
 /**
  * Builds the Openings Puzzles index at startup when it was never built or was built with other
- * rules (rules version, rating range, or catalogue); see docs/specs/platform-upgrade.md, Phase 4,
+ * rules (rules version or rating range); see docs/specs/platform-upgrade.md, Phase 4,
  * Startup. Every later Puzzle import rebuilds it as well, so an unchanged library and unchanged
  * rules cost one query per start.
  *

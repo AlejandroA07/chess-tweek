@@ -950,6 +950,7 @@ export interface OpeningCardBody {
     line: string[];
     name: string;
     repertoires: number[];
+    side: PlayerColor;
     studies: string[];
     variations: CardVariationBody[];
 }
@@ -984,7 +985,7 @@ export interface OpeningsPuzzlesOpeningResponse {
     key: string;
     name: string;
     percentDone: number;
-    side: Side;
+    side: PlayerColor;
     variations: OpeningsPuzzlesVariationResponse[];
 }
 
@@ -1015,7 +1016,7 @@ export interface OpeningsPuzzlesVariationResponse {
 export interface OpeningSummary {
     key: string;
     name: string;
-    side: Side;
+    side: PlayerColor;
 }
 
 export interface Opponent {
@@ -1740,8 +1741,6 @@ export type RestoreFailure = "backup_missing" | "backup_damaged" | "backup_newer
 export type RetrievalMode = "new";
 
 export type ReviewSide = "my_moves" | "opponent_moves";
-
-export type Side = "white" | "black";
 
 export type SourceKind = "opening_family" | "opening_variation";
 

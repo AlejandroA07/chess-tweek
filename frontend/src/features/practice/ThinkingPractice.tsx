@@ -69,12 +69,10 @@ export function ThinkingPractice({
   if (route.kind === 'openings') {
     // Openings Puzzles keeps progress for the local account.
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    if (route.variation === null) return <OpeningsPuzzlesHome onSessionFailure={onSessionFailure} />
-    if (route.phase === null) {
-      return <OpeningsPuzzleVariation key={route.variation} variationKey={route.variation} onSessionFailure={onSessionFailure} />
-    }
-    return <OpeningsPuzzlePlayer key={`${route.variation}/${route.phase}`} variationKey={route.variation}
-      phase={route.phase} onSessionFailure={onSessionFailure} />
+    if (route.line === null) return <OpeningsPuzzlesHome onSessionFailure={onSessionFailure} />
+    const key = `${route.line.opening}/${route.line.variation}/${route.phase ?? ''}`
+    if (route.phase === null) return <OpeningsPuzzleVariation key={key} line={route.line} onSessionFailure={onSessionFailure} />
+    return <OpeningsPuzzlePlayer key={key} line={route.line} phase={route.phase} onSessionFailure={onSessionFailure} />
   }
   return (
     <GuidedGame
@@ -110,7 +108,7 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
   },
   {
     title: 'Openings Puzzles',
-    detail: 'Lichess puzzles from your London System and Caro-Kann Defense, by variation, in an Opening and a Middlegame package, with the variation\'s starting position beside the board.',
+    detail: 'Lichess puzzles from the openings on My Openings, by variation, in an Opening and a Middlegame package, with the variation\'s starting position beside the board.',
     href: OPENINGS_PUZZLES,
     status: 'openings',
   },

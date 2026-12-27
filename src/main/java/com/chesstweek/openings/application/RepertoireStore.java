@@ -43,7 +43,7 @@ public interface RepertoireStore {
     /** Marks a repertoire changed; false when the account has no such repertoire. */
     boolean touch(String accountId, long id, Instant now);
 
-    /** Deletes a repertoire with its moves and the results of its earlier trainer. */
+    /** Deletes a repertoire with its moves. */
     void delete(String accountId, long id);
 
     /** Moves of a repertoire the account owns; empty for any other. */
@@ -54,6 +54,6 @@ public interface RepertoireStore {
     /** Adds moves to a repertoire the account owns and marks it changed. */
     void addMoves(String accountId, long id, List<StoredMove> moves, Instant now);
 
-    /** Removes moves (position key and UCI), and the earlier trainer's results at their positions, from a repertoire the account owns. */
+    /** Removes moves (position key and UCI) from a repertoire the account owns. */
     void removeMoves(String accountId, long id, List<StoredMove> moves, Instant now);
 }

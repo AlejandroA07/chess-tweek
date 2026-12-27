@@ -13,6 +13,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import com.chesstweek.ChessTweekApplication;
 import com.chesstweek.MigratedDatabase;
 import com.chesstweek.openings.api.OpeningCards;
+import com.chesstweek.openings.api.Repertoires.Color;
 import com.chesstweek.openings.api.Repertoires;
 import com.chesstweek.openings.application.StudyStore;
 import com.chesstweek.openings.api.OpeningCards.Card;
@@ -23,9 +24,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OpeningCardsPersistenceTest {
 
-    private static final Card SICILIAN = new Card("Sicilian_Defense", "Sicilian Defense", List.of(), List.of(), List.of());
+    private static final Card SICILIAN = new Card("Sicilian_Defense", "Sicilian Defense", Color.BLACK, List.of(), List.of(), List.of());
     /** The variations keep their order, and the second one belongs to another opening. */
-    private static final Card ITALIAN = new Card("Italian_Game", "Italian Game", List.of(
+    private static final Card ITALIAN = new Card("Italian_Game", "Italian Game", Color.BLACK, List.of(
             new Variation("Italian_Game_Two_Knights_Defense", "Italian Game Two Knights Defense"),
             new Variation("Four_Knights_Game_Italian_Variation", "Four Knights Game Italian Variation")), List.of(), List.of());
 
@@ -66,7 +67,7 @@ class OpeningCardsPersistenceTest {
             save(studies, "owner", "EfGh5678");
             save(studies, "someone-else", "XyXy0000");
 
-            cards.save("owner", List.of(SICILIAN, new Card("Italian_Game", "Italian Game", List.of(),
+            cards.save("owner", List.of(SICILIAN, new Card("Italian_Game", "Italian Game", Color.BLACK, List.of(),
                     List.of("EfGh5678", "XyXy0000", "AbCd1234"), List.of(other, own, 999L))));
             Card connected = cards.cards("owner").getLast();
             assertThat(connected.studies()).containsExactly("EfGh5678", "AbCd1234");

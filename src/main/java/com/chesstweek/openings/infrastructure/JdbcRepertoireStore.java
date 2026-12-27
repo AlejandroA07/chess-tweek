@@ -127,32 +127,10 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Transactional
     public void delete(String accountId, long id) {
         checkAccount(accountId);
-        // The rows that belong to the repertoire go first, with the results of the trainer before 2026-12-27.
-        for (String statement : List.of(
-                """
-                DELETE FROM training_repertoire_session_retry WHERE session_id IN
-                    (SELECT s.id FROM training_repertoire_session s JOIN training_repertoire r ON r.id = s.repertoire_id
-                     WHERE r.account_id = ? AND r.id = ?)
-                """,
-                """
-                DELETE FROM training_repertoire_answer WHERE session_id IN
-                    (SELECT s.id FROM training_repertoire_session s JOIN training_repertoire r ON r.id = s.repertoire_id
-                     WHERE r.account_id = ? AND r.id = ?)
-                """,
-                """
-                DELETE FROM training_repertoire_session WHERE repertoire_id IN
-                    (SELECT id FROM training_repertoire WHERE account_id = ? AND id = ?)
-                """,
-                """
-                DELETE FROM training_repertoire_progress WHERE repertoire_id IN
-                    (SELECT id FROM training_repertoire WHERE account_id = ? AND id = ?)
-                """,
-                """
+        jdbc.update("""
                 DELETE FROM training_repertoire_move WHERE repertoire_id IN
                     (SELECT id FROM training_repertoire WHERE account_id = ? AND id = ?)
-                """)) {
-            jdbc.update(statement, accountId, id);
-        }
+                """, accountId, id);
         jdbc.update("DELETE FROM training_repertoire WHERE account_id = ? AND id = ?", accountId, id);
     }
 
@@ -230,13 +208,6 @@ public class JdbcRepertoireStore implements RepertoireStore {
         if (!touch(accountId, id, now)) {
             throw new IllegalArgumentException("Unknown repertoire");
         }
-        jdbc.batchUpdate("DELETE FROM training_repertoire_progress WHERE repertoire_id = ? AND position_key = ?",
-                moves,
-                500,
-                (statement, move) -> {
-                    statement.setLong(1, id);
-                    statement.setString(2, move.positionKey());
-                });
         jdbc.batchUpdate("""
                         DELETE FROM training_repertoire_move
                         WHERE repertoire_id = ? AND position_key = ? AND uci = ?

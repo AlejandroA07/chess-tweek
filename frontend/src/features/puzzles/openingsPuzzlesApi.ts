@@ -4,24 +4,20 @@ import type {
   OpeningsPuzzlesOverviewResponse,
   OpeningsPuzzlesPackageResponse,
   OpeningsPuzzlesVariationResponse,
-  Side as SideResponse,
   VariationDetailResponse,
   VariationPhase,
 } from '../../shared/api/apiTypes'
 import { PuzzleRequestError, read, send } from './puzzles'
 
 /**
- * The Openings Puzzles client (docs/specs/openings-puzzles.md): the London System and
- * Caro-Kann Defense variations, each with an Opening and a Middlegame package of library Puzzles.
+ * The Openings Puzzles client (docs/specs/openings-puzzles.md): the openings on the owner's
+ * cards and their variations, each with an Opening and a Middlegame package of library Puzzles.
  * Requests go through the Puzzle client, so a lost session is reported the same way.
  */
 
 // The response shapes are generated from the backend's records (spec 5.4).
 export type OpeningsPuzzlePhase = VariationPhase
 export const OPENINGS_PUZZLE_PHASES: readonly OpeningsPuzzlePhase[] = ['opening', 'middlegame']
-/** The side the owner plays in an opening, which is the side to move in its puzzles. */
-export type Side = SideResponse
-
 export type OpeningsPuzzlePackage = OpeningsPuzzlesPackageResponse
 
 export type OpeningsPuzzleVariation = OpeningsPuzzlesVariationResponse
@@ -40,6 +36,9 @@ export type OpeningsPuzzleVariationDetail = VariationDetailResponse
 /** `position` is the started Puzzle's place in its package, from 1. */
 export type OpeningsPuzzleStep = OpeningsPuzzlesNextResponse
 
+/** An opening of the owner's cards, and the whole opening (its own key) or one of its variations. */
+export type OpeningsPuzzleLine = { opening: string; variation: string }
+
 const BASE = '/api/training/openings-puzzles'
 
 /** A variation key as the server writes it: a Lichess opening tag. */
@@ -52,23 +51,23 @@ export async function loadOpeningsPuzzles(signal?: AbortSignal): Promise<Opening
 }
 
 export async function loadOpeningsPuzzleVariation(
-  key: string, signal?: AbortSignal,
+  line: OpeningsPuzzleLine, signal?: AbortSignal,
 ): Promise<OpeningsPuzzleVariationDetail> {
-  return read<OpeningsPuzzleVariationDetail>(`${BASE}/variations/${path(key)}`, signal)
+  return read<OpeningsPuzzleVariationDetail>(`${BASE}/${path(line)}`, signal)
 }
 
-export async function nextOpeningsPuzzle(key: string, phase: OpeningsPuzzlePhase): Promise<OpeningsPuzzleStep> {
-  const response = await send(`${BASE}/variations/${path(key)}/${checkedPhase(phase)}/attempts`)
+export async function nextOpeningsPuzzle(line: OpeningsPuzzleLine, phase: OpeningsPuzzlePhase): Promise<OpeningsPuzzleStep> {
+  const response = await send(`${BASE}/${path(line)}/${checkedPhase(phase)}/attempts`)
   return await response.json() as OpeningsPuzzleStep
 }
 
-export async function restartOpeningsPuzzlePackage(key: string, phase: OpeningsPuzzlePhase): Promise<void> {
-  await send(`${BASE}/variations/${path(key)}/${checkedPhase(phase)}/restart`)
+export async function restartOpeningsPuzzlePackage(line: OpeningsPuzzleLine, phase: OpeningsPuzzlePhase): Promise<void> {
+  await send(`${BASE}/${path(line)}/${checkedPhase(phase)}/restart`)
 }
 
-function path(key: string) {
-  if (!isVariationKey(key)) throw unavailable()
-  return encodeURIComponent(key)
+function path({ opening, variation }: OpeningsPuzzleLine) {
+  if (!isVariationKey(opening) || !isVariationKey(variation)) throw unavailable()
+  return `${encodeURIComponent(opening)}/${encodeURIComponent(variation)}`
 }
 
 function checkedPhase(phase: OpeningsPuzzlePhase) {

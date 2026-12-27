@@ -4,13 +4,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.chesstweek.openings.api.Repertoires.Color;
 import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 
 /**
- * Openings Puzzles (docs/specs/openings-puzzles.md, owner decisions 2026-12-10): Lichess
- * library Puzzles from the owner's two openings, the London System as White and the Caro-Kann
- * Defense as Black, split by variation into an Opening and a Middlegame package ({@link Phase},
- * shared with the Study this variation packages, whose rows and progress stay separate).
+ * Openings Puzzles (docs/specs/openings-puzzles.md): Lichess library Puzzles from the openings on the
+ * owner's My Openings cards, for the whole opening and for each variation saved on its card, split
+ * into an Opening and a Middlegame package ({@link Phase}, shared with the Study this variation
+ * packages, whose rows and progress stay separate).
  * A package holds the Puzzles in the library's rating range (docs/specs/puzzle-library-filter.md)
  * that have the owner's side to move, easiest first. Each Puzzle counts as
  * done once its first attempt in the package is finished, whatever the result; attempts are ordinary
@@ -19,113 +20,41 @@ import com.chesstweek.puzzles.api.VariationPuzzles.Phase;
 public interface OpeningsPuzzles {
 
     /**
-     * The version of the index rules (catalogue, gates, side to move). Raising it, like changing the
+     * The version of the index rules (gates, side to move). Raising it, like changing the
      * rating range, rebuilds the index on the next start.
      */
-    int INDEX_RULES_VERSION = 2;
+    int INDEX_RULES_VERSION = 3;
 
-    /**
-     * The five London System cards (owner decision 5), as the Lichess opening tags they hold, in the
-     * order they are shown. {@code London_System} is the family tag, so it also holds the family's
-     * {@code Other_variations} and {@code Poisoned_Pawn_Variation}.
-     */
-    List<String> LONDON_TAGS = List.of(
-            "Queens_Pawn_Game_London_System",
-            "Queens_Pawn_Game_Accelerated_London_System",
-            "Indian_Defense_London_System",
-            "Indian_Defense_Accelerated_London_System",
-            "London_System");
-
-    /** The Caro-Kann family tag; every Caro-Kann variation tag starts with it and an underscore. */
-    String CARO_KANN_FAMILY = "Caro-Kann_Defense";
-
-    /**
-     * The Lichess tag of the Caro-Kann lines without a variation of their own: the "Other Caro-Kann
-     * lines" card, listed last. Every other Caro-Kann variation tag with Puzzles is a card of its own,
-     * however few Puzzles it has (owner decision, 2026-12-10).
-     */
-    String CARO_KANN_OTHER = "Caro-Kann_Defense_Other_variations";
-
-    /** Both openings, their variations, and each package's size and progress. */
+    /** The openings on the owner's cards, their variations, and each package's size and progress. */
     Overview overview(String accountId);
 
     /** Whether the index is being rebuilt after startup, so its sizes are not yet the current ones. */
     boolean preparing();
 
-    /** One variation with its starting line, or empty when the catalogue has no such variation. */
-    Optional<VariationDetail> variation(String accountId, String key);
+    /**
+     * The whole opening, when {@code key} is the opening's own, or one variation of its card, with its
+     * starting line. Empty when the owner's cards do not have it.
+     */
+    Optional<VariationDetail> variation(String accountId, String opening, String key);
 
     /** Starts the package's first unfinished Puzzle. */
-    Next next(String accountId, String key, Phase phase);
+    Next next(String accountId, String opening, String key, Phase phase);
 
-    /** Forgets which of the package's Puzzles are done; false when there is no such variation. */
-    boolean restart(String accountId, String key, Phase phase);
+    /** Forgets which of the package's Puzzles are done; false when the cards do not have the variation. */
+    boolean restart(String accountId, String opening, String key, Phase phase);
 
-    /**
-     * The catalogue in one line, stored with the index so a change to the London tags or the
-     * Caro-Kann family rebuilds it on the next start.
-     */
-    String CATALOGUE = String.join(",", LONDON_TAGS) + "|" + CARO_KANN_FAMILY + "_*|" + CARO_KANN_OTHER;
-
-    /** Whether text can be a variation key (a Lichess opening tag); the index decides whether it is one. */
+    /** Whether text can be a variation key (a Lichess opening tag); the cards decide whether it is one. */
     static boolean validKey(String key) {
         return VariationPuzzles.Source.validKey(key);
     }
 
-    /**
-     * The opening a variation key belongs to: a London tag, or any Caro-Kann variation tag. The
-     * index rebuild applies the same rule in SQL.
-     */
-    static Optional<Opening> openingOf(String key) {
-        if (!validKey(key)) {
-            return Optional.empty();
-        }
-        if (LONDON_TAGS.contains(key)) {
-            return Optional.of(Opening.LONDON);
-        }
-        return key.startsWith(CARO_KANN_FAMILY + "_") ? Optional.of(Opening.CARO_KANN) : Optional.empty();
-    }
+    /** An opening of the owner's cards. {@code side} is the owner's, to move in every one of its Puzzles. */
+    record Opening(String key, String name, Color side) {
 
-    enum Side {
-        WHITE("white"),
-        BLACK("black");
-
-        private final String key;
-
-        Side(String key) {
-            this.key = key;
-        }
-
-        public String key() {
-            return key;
-        }
-    }
-
-    enum Opening {
-        LONDON("london", "London System", Side.WHITE),
-        CARO_KANN("caro-kann", "Caro-Kann Defense", Side.BLACK);
-
-        private final String key;
-        private final String displayName;
-        private final Side side;
-
-        Opening(String key, String displayName, Side side) {
-            this.key = key;
-            this.displayName = displayName;
-            this.side = side;
-        }
-
-        public String key() {
-            return key;
-        }
-
-        public String displayName() {
-            return displayName;
-        }
-
-        /** The side the owner plays, which is the side to move in every Puzzle of the opening. */
-        public Side side() {
-            return side;
+        public Opening {
+            Objects.requireNonNull(key);
+            Objects.requireNonNull(name);
+            Objects.requireNonNull(side);
         }
     }
 
@@ -170,6 +99,7 @@ public interface OpeningsPuzzles {
         }
     }
 
+    /** The first variation is the whole opening. */
     record OpeningEntry(Opening opening, List<Variation> variations) {
 
         public OpeningEntry {

@@ -3,7 +3,6 @@ package com.chesstweek.puzzles.web;
 import java.util.List;
 import java.util.Optional;
 
-import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.CacheControl;
@@ -21,13 +20,14 @@ import com.chesstweek.puzzles.api.OpeningsPuzzles;
 import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.web.GameJson.PlayerColor;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
 /**
- * Openings Puzzles (docs/specs/openings-puzzles.md): the London System and Caro-Kann Defense
- * variations with their Opening and Middlegame packages from the local Puzzle Library.
- * The variation key and the phase are validated before the session is checked; starting and
+ * Openings Puzzles (docs/specs/openings-puzzles.md): the openings on the owner's cards and their
+ * variations, with their Opening and Middlegame packages from the local Puzzle Library.
+ * The opening and variation keys and the phase are validated before the session is checked; starting and
  * restarting are same-origin POSTs for the connected account.
  */
 @RestController
@@ -50,21 +50,22 @@ public final class OpeningsPuzzlesController {
             OpeningsPuzzles.Overview overview = puzzles.overview(account);
             return TrainingRequests.ok(new OverviewResponse(puzzles.preparing(), overview.low(), overview.high(),
                     overview.openings().stream().map(entry -> new OpeningResponse(
-                            entry.opening().key(), entry.opening().displayName(), Side.of(entry.opening().side()),
+                            entry.opening().key(), entry.opening().name(), side(entry.opening()),
                             entry.percentDone(),
                             entry.variations().stream().map(OpeningsPuzzlesController::variation).toList()))
                             .toList()));
         });
     }
 
-    @GetMapping("/api/training/openings-puzzles/variations/{key}")
+    @GetMapping("/api/training/openings-puzzles/{opening}/{key}")
     public ResponseEntity<?> variation(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("opening") String opening,
             @PathVariable("key") String key) {
-        if (!OpeningsPuzzles.validKey(key)) {
+        if (!validKeys(opening, key)) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         }
-        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> puzzles.variation(account, key)
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> puzzles.variation(account, opening, key)
                 .<ResponseEntity<?>>map(detail -> {
                     Optional<ExplorerLine> line = ExplorerLine.play(
                             ExplorerPosition.parse(START_FEN).orElseThrow(), detail.startingLine());
@@ -72,24 +73,24 @@ public final class OpeningsPuzzlesController {
                             .map(step -> new MoveResponse(step.uci(), step.san())).toList()).orElse(List.of());
                     String fen = line.map(played -> played.end().fen()).orElse(START_FEN);
                     return TrainingRequests.ok(new VariationDetailResponse(puzzles.preparing(),
-                            new OpeningSummary(detail.opening().key(), detail.opening().displayName(),
-                                    Side.of(detail.opening().side())),
+                            new OpeningSummary(detail.opening().key(), detail.opening().name(), side(detail.opening())),
                             detail.ratings().low(), detail.ratings().high(),
                             variation(detail.variation()), moves, fen));
                 })
                 .orElseGet(() -> TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND)));
     }
 
-    @PostMapping("/api/training/openings-puzzles/variations/{key}/{phase}/attempts")
+    @PostMapping("/api/training/openings-puzzles/{opening}/{key}/{phase}/attempts")
     public ResponseEntity<?> next(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("opening") String opening,
             @PathVariable("key") String key,
             @PathVariable("phase") String phase) {
         Optional<VariationPuzzles.Phase> checked = VariationPuzzles.Phase.fromKey(phase);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
-                OpeningsPuzzles.validKey(key) && checked.isPresent(), account -> {
-                    OpeningsPuzzles.Next next = puzzles.next(account, key, checked.get());
+                validKeys(opening, key) && checked.isPresent(), account -> {
+                    OpeningsPuzzles.Next next = puzzles.next(account, opening, key, checked.get());
                     return switch (next.outcome()) {
                         case STARTED -> ResponseEntity.status(HttpStatus.CREATED)
                                 .cacheControl(CacheControl.noStore())
@@ -102,18 +103,27 @@ public final class OpeningsPuzzlesController {
                 });
     }
 
-    @PostMapping("/api/training/openings-puzzles/variations/{key}/{phase}/restart")
+    @PostMapping("/api/training/openings-puzzles/{opening}/{key}/{phase}/restart")
     public ResponseEntity<?> restart(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("opening") String opening,
             @PathVariable("key") String key,
             @PathVariable("phase") String phase) {
         Optional<VariationPuzzles.Phase> checked = VariationPuzzles.Phase.fromKey(phase);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
-                OpeningsPuzzles.validKey(key) && checked.isPresent(),
-                account -> puzzles.restart(account, key, checked.get())
+                validKeys(opening, key) && checked.isPresent(),
+                account -> puzzles.restart(account, opening, key, checked.get())
                         ? ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
                         : TrainingRequests.error(HttpStatus.NOT_FOUND, TrainingErrorCodes.PATTERN_NOT_FOUND));
+    }
+
+    private static boolean validKeys(String opening, String key) {
+        return OpeningsPuzzles.validKey(opening) && OpeningsPuzzles.validKey(key);
+    }
+
+    private static PlayerColor side(OpeningsPuzzles.Opening opening) {
+        return PlayerColor.of(opening.side().value());
     }
 
     private static VariationResponse variation(OpeningsPuzzles.Variation variation) {
@@ -133,9 +143,9 @@ public final class OpeningsPuzzlesController {
     public record VariationResponse(
             String key, String name, int puzzles, int percentDone, List<PackageResponse> packages) {}
 
-    /** {@code side} is the owner's side, white or black. */
+    /** {@code side} is the owner's side; the first variation is the whole opening. */
     public record OpeningResponse(
-            String key, String name, Side side, int percentDone, List<VariationResponse> variations) {}
+            String key, String name, PlayerColor side, int percentDone, List<VariationResponse> variations) {}
 
     /**
      * {@code preparing}: the index is being built after startup, so the sizes are not yet the
@@ -143,7 +153,7 @@ public final class OpeningsPuzzlesController {
      */
     public record OverviewResponse(boolean preparing, int low, int high, List<OpeningResponse> openings) {}
 
-    public record OpeningSummary(String key, String name, Side side) {}
+    public record OpeningSummary(String key, String name, PlayerColor side) {}
 
     public record MoveResponse(String uci, String san) {}
 
@@ -154,25 +164,4 @@ public final class OpeningsPuzzlesController {
 
     /** {@code position} is the started Puzzle's place in its package, from 1. */
     public record NextResponse(PuzzleAttemptResponses.AttemptResponse attempt, int position, PackageResponse progress) {}
-
-    /** The owner's side in an opening, written in lower case. */
-    public enum Side {
-        WHITE,
-        BLACK;
-
-        static Side of(OpeningsPuzzles.Side side) {
-            return switch (side) {
-                case WHITE -> WHITE;
-                case BLACK -> BLACK;
-            };
-        }
-
-        @JsonValue
-        String json() {
-            return switch (this) {
-                case WHITE -> OpeningsPuzzles.Side.WHITE.key();
-                case BLACK -> OpeningsPuzzles.Side.BLACK.key();
-            };
-        }
-    }
 }

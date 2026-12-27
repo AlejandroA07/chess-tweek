@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.OpeningCards;
+import com.chesstweek.openings.api.Repertoires.Color;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -44,11 +45,31 @@ class OpeningCardsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cards[0].key").value("Italian_Game"))
                 .andExpect(jsonPath("$.cards[0].line[4]").value("f1c4"))
+                .andExpect(jsonPath("$.cards[0].side").value("white"))
                 .andExpect(jsonPath("$.cards[0].variations[0].name").value("Italian Game Evans Gambit"))
                 .andExpect(jsonPath("$.cards[0].studies[0]").value("AbCd1234"))
                 .andExpect(jsonPath("$.cards[0].repertoires[0]").value(7))
                 .andExpect(jsonPath("$.cards[0].variations[0].line[6]").value("b2b4"));
         assertThat(cards.accounts).containsExactly("owner-id", "owner-id", "owner-id", "owner-id");
+    }
+
+    @Test
+    void savesTheSideTheOwnerPlays() throws Exception {
+        var cards = new FakeCards();
+        MockMvc mvc = mvc(CONNECTED, cards);
+
+        mvc.perform(put(PATH).cookie(SESSION).header("Origin", ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(ITALIAN.replace("\"variations\"", "\"side\":\"black\",\"variations\""))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[0].side").value("black"));
+        assertThat(cards.saved.getFirst().side()).isEqualTo(Color.BLACK);
+        // Not chosen: the side that makes the opening's last move.
+        mvc.perform(put(PATH).cookie(SESSION).header("Origin", ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(card("Sicilian_Defense", "Sicilian Defense", ""))))
+                .andExpect(jsonPath("$.cards[0].side").value("black"));
+        mvc.perform(put(PATH).cookie(SESSION).header("Origin", ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(card("Unknown_Opening", "Unknown Opening", ""))))
+                .andExpect(jsonPath("$.cards[0].side").value("white"));
     }
 
     @Test
@@ -71,6 +92,7 @@ class OpeningCardsControllerTest {
         for (String body : List.of(
                 "{}",
                 body("null"),
+                body(ITALIAN.replace("\"variations\"", "\"side\":\"both\",\"variations\"")),
                 body(ITALIAN + "," + ITALIAN),
                 body(card("../secret", "Bad key", "")),
                 body(card("Italian_Game", " ", "")),

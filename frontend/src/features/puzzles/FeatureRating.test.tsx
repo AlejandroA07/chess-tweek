@@ -11,7 +11,11 @@ const PREPARING: Feature = { ...APP, rating: 1350, waiting: true }
 const OWN: Feature = { ...APP, rating: 1350, low: 1100, high: 1400 }
 
 /** Answers the reads with `features` in turn, the last one again and again; a write takes the next one too. */
-function stub(features: Array<Feature | 'fails'>, library: object = { fileKept: true, stored: { importerVersion: 'v1' }, latestImport: null }) {
+function stub(
+  features: Array<Feature | 'fails'>,
+  library: object = { fileKept: true, stored: { importerVersion: 'v1' }, latestImport: null },
+  automatic = true,
+) {
   const left = [...features]
   const writes: { url: string; body: unknown }[] = []
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
@@ -19,7 +23,7 @@ function stub(features: Array<Feature | 'fails'>, library: object = { fileKept: 
     const next = left.length > 1 ? left.shift() : left[0]
     return next === 'fails'
       ? new Response(JSON.stringify({ error: 'puzzle_corpus_unavailable' }), { status: 503 })
-      : new Response(JSON.stringify({ ...library, level: { rating: 1650, features: [next] } }), { status: 200 })
+      : new Response(JSON.stringify({ ...library, level: { automatic, rating: 1650, features: [next] } }), { status: 200 })
   })))
   return writes
 }
@@ -64,6 +68,20 @@ describe('FeatureRating', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Use the app’s rating, 1650' }))
     expect(await screen.findByText(/from the app’s rating/)).toBeInTheDocument()
     expect(writes).toEqual([{ url: '/api/admin/puzzle-corpus/level/features/tactic_patterns', body: { rating: null } }])
+  })
+
+  it('names the ratings chosen in Settings while the library does not follow the rating', async () => {
+    const chosen = { fileKept: true, stored: { importerVersion: 'v1' }, latestImport: null }
+    stub([OWN, APP], chosen, false)
+    const { unmount } = render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the ratings chosen in Settings' }))
+    expect(await screen.findByText('Tactic patterns: puzzles rated 1400–1699, the ratings you chose in Settings.')).toBeInTheDocument()
+    unmount()
+
+    // Woodpecker always follows the rating.
+    stub([{ ...APP, feature: 'woodpecker', low: 1400, high: 1450 }], chosen, false)
+    render(<FeatureRating feature="woodpecker" name="Woodpecker" onReady={() => undefined} />)
+    expect(await screen.findByText('Woodpecker: puzzles rated 1400–1449, from the app’s rating.')).toBeInTheDocument()
   })
 
   it('says that the puzzles need the whole library when only the starter pack is there', async () => {

@@ -77,7 +77,7 @@ class OwnPuzzleTrainingService implements OwnPuzzleTraining {
     public Overview overview(String accountId) {
         requireAccount(accountId);
         // One read transaction, so the total and the split by site come from the same snapshot.
-        return store.inTransaction(() -> new Overview(store.countNew(accountId),
+        return store.reading(() -> new Overview(store.countNew(accountId),
                 store.countNew(accountId, source(Site.LICHESS)),
                 store.countNew(accountId, source(Site.CHESSCOM)),
                 store.countNew(accountId, source(Site.BOT)), store.countDiscarded(accountId),

@@ -13,11 +13,9 @@ const pendingDiscards = new Map<number, ReturnType<typeof setTimeout>>()
  * unfinished one is lost to a reload or a closed tab, the browser asks for confirmation.
  */
 export function useUnsavedGameDiscard(game: Game | null) {
-  const unsaved = useRef(false)
-  const unfinished = useRef(false)
+  const shown = useRef(game)
   useLayoutEffect(() => {
-    unsaved.current = game !== null && !game.saved
-    unfinished.current = game !== null && game.phase !== 'finished'
+    shown.current = game
   })
   const currentId = game?.id ?? null
   useEffect(() => {
@@ -25,11 +23,14 @@ export function useUnsavedGameDiscard(game: Game | null) {
     const scheduled = pendingDiscards.get(currentId)
     if (scheduled !== undefined) clearTimeout(scheduled)
     pendingDiscards.delete(currentId)
+    // By the time a discard runs, another game can be on the board. Its state says nothing about
+    // this one, and a game replaced on the page was already discarded there if it was unsaved.
+    const isUnsaved = () => shown.current?.id === currentId && !shown.current.saved
     const discard = () => {
-      if (unsaved.current) void deleteGame(currentId, true).catch(() => undefined)
+      if (isUnsaved()) void deleteGame(currentId, true).catch(() => undefined)
     }
     const warn = (event: BeforeUnloadEvent) => {
-      if (unsaved.current && unfinished.current) event.preventDefault()
+      if (isUnsaved() && shown.current?.phase !== 'finished') event.preventDefault()
     }
     window.addEventListener('pagehide', discard)
     window.addEventListener('beforeunload', warn)

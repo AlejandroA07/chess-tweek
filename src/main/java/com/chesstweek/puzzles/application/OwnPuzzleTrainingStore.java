@@ -20,6 +20,9 @@ public interface OwnPuzzleTrainingStore {
     /** Runs {@code work} in one transaction; nested state writes join it. */
     <T> T inTransaction(Supplier<T> work);
 
+    /** Runs {@code work}, which only reads, on one unchanging view of the data. */
+    <T> T reading(Supplier<T> work);
+
     Optional<PuzzleRow> puzzle(String accountId, long id);
 
     boolean isNew(String accountId, long id);

@@ -479,6 +479,41 @@ describe('GuidedGame', () => {
     expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
   })
 
+  it('keeps a saved game when the next game starts at once, and discards that unsaved one on leaving', async () => {
+    let started = 0
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) {
+        started += 1
+        return json(started === 1 ? game() : game({ id: 2, ownerSide: 'black', phase: 'engine_to_move' }), 201)
+      }
+      if (url === `${GAMES}/1/moves/0`) return json(afterE5({ phase: 'owner_to_move', ply: 2 }))
+      if (url === `${GAMES}/1/save`) return json(afterE5({ saved: true, title: null }))
+      if (url === `${GAMES}/2/replies/0`) {
+        return json(game({ id: 2, ownerSide: 'black', fen: AFTER_E4, ply: 1, previousFen: START, lastMove: 'e2e4', lastMoveSan: 'e4',
+          moves: [move(0, 'e2e4', 'e4', false, [], { rank: 1, listed: 3, games: 2000 })] }))
+      }
+      if (method === 'DELETE') return new Response(null, { status: 204 })
+      return undefined
+    })
+    const page = renderGame()
+    await ready()
+    play('e2', 'white pawn', 'e4')
+    fireEvent.click(await screen.findByRole('button', { name: 'Save this game' }))
+    await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)
+
+    // Black's game starts within the moment that a discard waits.
+    fireEvent.click(screen.getByRole('button', { name: 'Starting position' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+    await waitFor(() => expect(requests.some((request) => request.startsWith(`POST ${GAMES}/2/replies/0`))).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    })
+    expect(requests.filter((request) => request.startsWith('DELETE'))).toEqual([])
+
+    page.unmount()
+    await waitFor(() => expect(requests.filter((request) => request.startsWith('DELETE'))).toEqual([`DELETE ${GAMES}/2`]))
+  })
+
   it('counts a game on the link to Practice Games as soon as it is saved', async () => {
     let isSaved = false
     stub((method, url) => {

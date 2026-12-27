@@ -57,11 +57,14 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final TransactionTemplate readOnly;
     private final JdbcPerformanceState state;
 
     JdbcOwnPuzzleTrainingStore(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
+        this.readOnly = new TransactionTemplate(transactions);
+        this.readOnly.setReadOnly(true);
         this.state = new JdbcPerformanceState(jdbc, transactions, TABLES);
     }
 
@@ -73,6 +76,11 @@ public class JdbcOwnPuzzleTrainingStore implements OwnPuzzleTrainingStore {
     @Override
     public <T> T inTransaction(Supplier<T> work) {
         return transaction.execute(status -> work.get());
+    }
+
+    @Override
+    public <T> T reading(Supplier<T> work) {
+        return readOnly.execute(status -> work.get());
     }
 
     @Override

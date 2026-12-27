@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -77,6 +78,11 @@ class DatabaseConfiguration {
         pool.setIdleTimeout(30_000);
         pool.setMaxLifetime(0);
         return new HikariDataSource(pool);
+    }
+
+    @Bean
+    PlatformTransactionManager transactionManager(DataSource dataSource) {
+        return new WriteFirstTransactionManager(dataSource);
     }
 
     /** The newest migration this version of the app holds: a backup from a newer one is refused. */

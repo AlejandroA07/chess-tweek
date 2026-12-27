@@ -164,21 +164,29 @@ public class JdbcMyGamesExplorer implements MyGamesExplorer {
     /** Indexes every standard game of the account that has no index yet, in small batches. */
     private void catchUp(String accountId) {
         while (true) {
-            Integer indexed = transactions.execute(status -> indexBatch(accountId));
-            if (indexed == null || indexed < INDEX_BATCH) {
+            // Read outside the transaction, so that opening a position with nothing to index never
+            // waits for a writer. A game another request indexed meanwhile is skipped below.
+            List<UnindexedGame> games = unindexedGames(accountId);
+            if (!games.isEmpty()) {
+                transactions.executeWithoutResult(status -> index(accountId, games));
+            }
+            if (games.size() < INDEX_BATCH) {
                 return;
             }
         }
     }
 
-    private int indexBatch(String accountId) {
-        var games = namedJdbc.query(
+    private List<UnindexedGame> unindexedGames(String accountId) {
+        return namedJdbc.query(
                 UNINDEXED_GAMES,
                 new MapSqlParameterSource()
                         .addValue("accountId", accountId)
                         .addValue("limit", INDEX_BATCH),
                 (row, index) -> new UnindexedGame(
                         row.getString("source"), row.getString("game_id"), row.getString("moves_san")));
+    }
+
+    private void index(String accountId, List<UnindexedGame> games) {
         for (UnindexedGame game : games) {
             List<OpeningPositions.IndexedPosition> positions;
             try {
@@ -209,7 +217,6 @@ public class JdbcMyGamesExplorer implements MyGamesExplorer {
                     .toArray(MapSqlParameterSource[]::new);
             namedJdbc.batchUpdate(INSERT_POSITION, rows);
         }
-        return games.size();
     }
 
     private enum Winner {

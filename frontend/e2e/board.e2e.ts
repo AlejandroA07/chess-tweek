@@ -158,7 +158,15 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(back.x).toBeGreaterThanOrEqual(moves.right)
     expect(Math.abs(black.y - white.y)).toBeLessThan(1)
     expect(black.x).toBeGreaterThanOrEqual(white.right)
-    expect(verdict.y).toBeGreaterThan(white.bottom)
+    // The moves take the top half of the board's height, and the comment starts under them.
+    const middle = board.y + board.height / 2
+    expect(verdict.y).toBeGreaterThanOrEqual(middle - 1)
+    expect(verdict.y).toBeLessThan(middle + 40)
+    await page.mouse.move(board.x + 50, board.y + 50)
+    await page.mouse.wheel(0, -100)
+    await expect(page.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+    await page.mouse.wheel(0, 100)
+    await expect(page.getByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
     // The board's buttons, on one line level with the board's bottom edge.
     expect(steps.y).toBeGreaterThanOrEqual(moves.bottom)
     expect(Math.abs(flip.y - steps.y)).toBeLessThan(2)

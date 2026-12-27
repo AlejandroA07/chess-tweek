@@ -1,5 +1,5 @@
 // The moves of a Guided Game beside the board, with Stockfish's comment under them.
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { plyNumber } from './guidedGameText'
 import styles from './ThinkingPractice.module.css'
 
@@ -19,9 +19,10 @@ function moveRows(count: number, startFen: string): Row[] {
 }
 
 /**
- * The moves in two columns, White's and Black's, each one a button that shows its position; under
- * them, what there is to say about the move on the board. The box keeps its height: the moves
- * scroll inside it and follow the board, and so does a long comment (owner request, 2026-12-27).
+ * The moves in two columns, White's and Black's, each one a button that shows its position, from
+ * the top of the board to its middle; under them, what there is to say about the move on the board.
+ * Both keep their height and scroll inside, and the moves follow the board (owner requests,
+ * 2026-12-27).
  */
 export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
   startFen: string
@@ -66,19 +67,17 @@ export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
   return (
     <section className={`${styles.panel} ${styles.compact} ${styles.movesBox}`} aria-labelledby="moves-title">
       <h3 id="moves-title" className={styles.visuallyHidden}>Moves</h3>
-      {moves.length > 0 && (
-        <div className={styles.moveList} ref={listRef} style={{ '--rows': rows.length } as CSSProperties}>
-          <ol>
-            {rows.map((row) => (
-              <li key={row.number}>
-                <span className={styles.moveNumber}>{row.number}</span>
-                {cell(row.white)}
-                {row.black !== null && cell(row.black)}
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <div className={styles.moveList} ref={listRef}>
+        <ol>
+          {rows.map((row) => (
+            <li key={row.number}>
+              <span className={styles.moveNumber}>{row.number}</span>
+              {cell(row.white)}
+              {row.black !== null && cell(row.black)}
+            </li>
+          ))}
+        </ol>
+      </div>
       <div className={styles.moveComment}>{children}</div>
     </section>
   )

@@ -1,6 +1,5 @@
 import {
   GameRequestError,
-  type GameMove,
   type GuidedGame,
   type Opponent,
   type Review,
@@ -106,20 +105,6 @@ export function opponentName(opponent: Opponent, rating: number) {
   if (opponent.kind === 'stockfish') return stockfishName(rating)
   if (opponent.from !== opponent.to) return `replies ranked ${ordinal(opponent.from)} to ${ordinal(opponent.to)} most played`
   return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
-}
-
-/** How an opponent's move was chosen, for the game record; empty for owner and opening moves. */
-export function replyNote(move: GameMove, game: GuidedGame) {
-  if (move.byOwner || move.ply < game.openingPlies) return ''
-  if (move.manual) return 'your choice'
-  if (move.reply !== null) {
-    const games = move.reply.games === 1 ? '1 game' : `${move.reply.games.toLocaleString('en-US')} games`
-    const rank = move.reply.rank === 1 ? 'most played' : `${ordinal(move.reply.rank)} most played`
-    // The reply count and the game count read as two numbers, not one ("of 12, 240,528,673").
-    const listed = move.reply.listed === 1 ? '1 reply' : `${move.reply.listed} replies`
-    return `${rank} of ${listed} · ${games}`
-  }
-  return game.opponent.kind === 'common_replies' ? 'Stockfish' : ''
 }
 
 /**

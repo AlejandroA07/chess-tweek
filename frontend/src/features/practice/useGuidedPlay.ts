@@ -57,7 +57,7 @@ export function useGuidedPlay({
   const [side, setSide] = useState<Side>('white')
   const [chosen, setChosen] = useState<CatalogGame | null>(null)
   const chosenGame = useChosenGame(game === null ? chosen : null, onSessionFailure)
-  const [busy, setBusy] = useState<'starting' | 'move' | 'reply' | 'flip' | 'takeBack' | null>(null)
+  const [busy, setBusy] = useState<'starting' | 'move' | 'reply' | 'flip' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
   // A move that could not be played is taken off the board by drawing it afresh.
@@ -219,28 +219,14 @@ export function useGuidedPlay({
     void loadSaved()
   }
 
-  const takeBackTo = async (ply: number) => {
-    if (game === null || busy !== null) return
-    setBusy('takeBack')
-    setMessage(null)
-    try {
-      update(await takeBack(game, ply))
-      // The same move number and side come round again after a take-back: the opponent replies anew.
-      asked.current = null
-    } catch (failure) {
-      await fail(failure, 'The move could not be taken back.', setMessage, game)
-    } finally {
-      setBusy(null)
-    }
-  }
 
   /**
    * Plays another move at an earlier position, the one after {@code at} moves: the moves after it
    * go, and play goes on from there (owner request, 2026-12-27). An opponent's reply is replaced by
    * taking back the owner's move before it and playing that move again.
    */
-  const playFrom = async (at: number, move: string) => {
-    if (game === null || busy !== null || !canPlayFrom(game, at)) return
+  const playFrom = async (at: number, move: string, savedMayChange: boolean) => {
+    if (game === null || busy !== null || !canPlayFrom(game, at, savedMayChange)) return
     const own = game.moves[at].byOwner
     setBusy(own ? 'move' : 'reply')
     setMessage(null)
@@ -280,6 +266,6 @@ export function useGuidedPlay({
   return {
     game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey,
-    play, playFrom, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
+    play, playFrom, askReply, beginForOpponent, flip, reset, choose,
   }
 }

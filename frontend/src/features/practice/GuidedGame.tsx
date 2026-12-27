@@ -14,7 +14,6 @@ import { boardHint, canPlayFrom, evaluationAfter, lastOwnerMove, positionBefore 
 import { START_FEN } from '../openings/openingExplorer'
 import { GuidedGameMoves } from './GuidedGameMoves'
 import { SaveGame } from './GuidedGameSave'
-import { plyNumber, replyNote } from './guidedGameText'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
 import { ReplySettingsBox } from './GuidedGameSettings'
@@ -122,13 +121,11 @@ function GuidedBoard({
   const {
     game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey,
-    play, playFrom, askReply, beginForOpponent, flip, reset, takeBackTo, choose,
+    play, playFrom, askReply, beginForOpponent, flip, reset, choose,
   } = useGuidedPlay({ initialGame, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
-  // Hidden until asked for (owner request, 2026-12-09): the reply settings, and the most played moves beside Stockfish's two best before the owner's last move. Each
-  // stays as the owner left it for the rest of the visit.
+  // Hidden until asked for (owner request, 2026-12-09); it stays as the owner left it for the visit.
   const [showSettings, setShowSettings] = useState(false)
-  const [showMoveChoices, setShowMoveChoices] = useState(false)
   // The place at the bottom right of the board that holds the board's buttons.
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const settingsId = useId()
@@ -153,6 +150,9 @@ function GuidedBoard({
       : step === 'forward' ? shown + 1 : played.length),
   }
   const earlier = game !== null && shown < game.moves.length
+  // The saved game, as it stands now, whose later moves the owner agreed to replace.
+  const [mayReplace, setMayReplace] = useState<string | null>(null)
+  const branches = game !== null && earlier && canPlayFrom(game, shown, mayReplace === gameKey)
   const lastOwn = game === null ? null : lastOwnerMove(game, shown)
   // The last move's review names the better move, so it is hidden while the owner moves again where
   // a move was taken back. It goes when the owner plays their next move.
@@ -160,27 +160,23 @@ function GuidedBoard({
     && (earlier || !(turn === 'owner' && game.retriedHere.length > 0))
   const boardPlayable = busy === null && (game === null
     ? canStart && (turn === 'owner' || manual)
-    : earlier ? canPlayFrom(game, shown) || turn === 'over' : turn === 'over' || turn === 'owner' || manual)
+    : earlier ? branches || turn === 'over' : turn === 'over' || turn === 'owner' || manual)
   const locked = earlier && busy === null && !boardPlayable
-  const hint = locked
-    ? game.saved
-      ? 'This game is saved, so its moves stay. Take a move back to play on from here.'
-      : 'Go to a later move to play on.'
+  const asksToReplace = game !== null && earlier && busy === null && !branches && canPlayFrom(game, shown, true)
+  const hint = asksToReplace ? 'This game is saved. Playing on from here replaces its later moves.'
+    : locked ? 'Go to a later move to play on.'
     : earlier && busy === null ? 'An earlier position. Play a move here to go on from it.'
     : boardHint({ game, turn, manual, busy, chosen, review, tooLate })
   // Whose turn it is shows on the board, so only what the board does not show is written out.
-  const hintShows = busy === 'move' || busy === 'starting' || tooLate || locked
-  // How the opponent's move on the board was chosen.
-  const lastShown = game === null || shown === 0 ? undefined : game.moves[shown - 1]
-  const replyText = game === null || lastShown === undefined ? '' : replyNote(lastShown, game)
+  const hintShows = busy === 'move' || busy === 'starting' || tooLate || locked || asksToReplace
   const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
   const shownFen = game === null || !earlier ? fen : positionBefore(game, shown)
   /** Plays a move at the position on the board, from the board or from the list. */
   const playShown = (move: string) => {
-    if (game !== null && earlier && canPlayFrom(game, shown)) {
+    if (game !== null && branches) {
       // The move already played here steps on to it, and to the reply that followed.
       const next = game.moves[shown]
-      if (move !== next.move) void playFrom(shown, move)
+      if (move !== next.move) void playFrom(shown, move, mayReplace === gameKey)
       else show(next.byOwner && !manual && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
     } else if (turn !== 'over') void play(move)
   }
@@ -215,6 +211,7 @@ function GuidedBoard({
                 solution={null}
                 initialLastMove={shown === 0 ? null : game === null ? plies[shown - 1].uci : game.moves[shown - 1].move}
                 navigation={navigation}
+                wheelSteps
                 controlsHost={controlsHost}
                 actions={(
                   <>
@@ -257,6 +254,9 @@ function GuidedBoard({
               onShow={show}
             >
               <p className={hintShows ? undefined : styles.visuallyHidden} aria-live="polite">{hint}</p>
+              {asksToReplace && (
+                <button className={styles.secondaryButton} type="button" onClick={() => setMayReplace(gameKey)}>Play on from here</button>
+              )}
               {message !== null && <p className={styles.error} role="alert">{message}</p>}
               {game === null && turn === 'opponent' && !manual && (
                 <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
@@ -274,20 +274,7 @@ function GuidedBoard({
                 />
               )}
               {showReview && game !== null && lastOwn !== null && (
-                <LastMoveReview
-                  game={game}
-                  move={lastOwn}
-                  busy={busy !== null}
-                  showChoices={showMoveChoices}
-                  onShowChoices={setShowMoveChoices}
-                  onTakeBack={(ply) => void takeBackTo(ply)}
-                />
-              )}
-              {replyText !== '' && lastShown !== undefined && game !== null && (
-                <p className={styles.reason}>
-                  <span className={styles.move}>{plyNumber(lastShown.ply, game.startFen)}{lastShown.san}</span>{' '}
-                  <span>{replyText}</span>
-                </p>
+                <LastMoveReview game={game} move={lastOwn} />
               )}
             </GuidedGameMoves>
             <div className={styles.boardControls}>
@@ -332,7 +319,7 @@ function GuidedBoard({
               asking={busy === 'reply' && !manual}
               error={replyError}
               onManual={setManual}
-              onChoose={boardPlayable && !(turn === 'over' && !(game !== null && canPlayFrom(game, shown))) ? playShown : null}
+              onChoose={boardPlayable && (branches || turn !== 'over') ? playShown : null}
               onAskAgain={() => {
                 if (game !== null) void askReply(game)
               }}

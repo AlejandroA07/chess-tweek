@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { createPortal } from 'react-dom'
 import styles from './ChessBoard.module.css'
 import { type BoardOrientation, type Piece, type BoardStep, FILES, parsePlacement, squareName, pieceForSquare, NO_MOVES, firstShown, createHistory, isChessMovementVector, applyMove, isLegalMove, squareLabel } from './boardRules'
@@ -82,6 +82,9 @@ const SQUARE_KEYS: Record<string, readonly [number, number]> = {
 /** How far, in pixels, a pressed piece must travel before it follows the pointer as a drag. */
 const DRAG_START_DISTANCE = 4
 
+/** How far the wheel or a swipe turns, in pixels, for one step through the page's moves. */
+const WHEEL_STEP = 50
+
 /** A piece held down for a drag: where it was pressed, its size, and once it moves, where the pointer is. */
 type DragHold = { square: string; startX: number; startY: number; size: number; point: { x: number; y: number } | null }
 
@@ -105,6 +108,7 @@ export function InteractiveChessBoard({
   actions = null,
   plain = false,
   controlsHost,
+  wheelSteps = false,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -136,6 +140,8 @@ export function InteractiveChessBoard({
    * there yet. Without it they sit under the board. They work the same in either place.
    */
   controlsHost?: HTMLElement | null
+  /** The wheel or a swipe over the board steps through {@code navigation}: down or right is forward. */
+  wheelSteps?: boolean
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
@@ -166,6 +172,31 @@ export function InteractiveChessBoard({
   const onSquare = useRef(false)
   const held = useRef(false)
   const instructionsId = useId()
+
+  // Listened to directly, as React's own wheel events cannot keep the page from scrolling too. At
+  // the first or last move the page scrolls as usual.
+  const turned = useRef(0)
+  const stepByWheel = useEffectEvent((event: WheelEvent) => {
+    if (navigation === null || event.ctrlKey) return
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+    if (delta === 0 || (delta > 0 ? navigation.atEnd : navigation.atStart)) {
+      turned.current = 0
+      return
+    }
+    event.preventDefault()
+    // A trackpad sends many small turns; a wheel sends one large one for each notch.
+    turned.current = Math.sign(turned.current) === Math.sign(delta) ? turned.current + delta : delta
+    if (Math.abs(turned.current) < WHEEL_STEP) return
+    turned.current = 0
+    navigation.onStep(delta > 0 ? 'forward' : 'back')
+  })
+  useEffect(() => {
+    const frame = frameRef.current
+    if (!wheelSteps || frame === null) return
+    const listen = (event: WheelEvent) => stepByWheel(event)
+    frame.addEventListener('wheel', listen, { passive: false })
+    return () => frame.removeEventListener('wheel', listen)
+  }, [wheelSteps])
 
   // A page may draw a new board for each move, as the Explorer does once the new line has
   // loaded. A board that goes while it has focus hands it to the next board drawn soon after,
@@ -410,7 +441,7 @@ export function InteractiveChessBoard({
   }
 
   const scrollHistory = (event: ReactWheelEvent<HTMLDivElement>) => {
-    if (event.deltaY === 0) return
+    if (wheelSteps || event.deltaY === 0) return
     if (showHistory(historyIndex + (event.deltaY > 0 ? 1 : -1))) event.preventDefault()
   }
 

@@ -91,10 +91,11 @@ export function normalCastling(uci: string) {
 
 /**
  * Whether another move can be played at the position after {@code at} moves, dropping the later
- * ones. Not in a saved game, whose kept moves only go with Take back; not before the game began;
- * and an opponent's move only where the owner moved before it, as only the owner's moves are taken back.
+ * ones. In a saved game only once the owner has said its later moves may go; not before the game
+ * began; and an opponent's move only where the owner moved before it, as only the owner's moves
+ * are taken back.
  */
-export function canPlayFrom(game: Game, at: number) {
-  if (game.saved || at < game.openingPlies || at >= game.moves.length) return false
+export function canPlayFrom(game: Game, at: number, savedMayChange: boolean) {
+  if ((game.saved && !savedMayChange) || at < game.openingPlies || at >= game.moves.length) return false
   return game.moves[at].byOwner || (at > game.openingPlies && game.moves[at - 1].byOwner)
 }

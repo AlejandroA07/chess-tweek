@@ -182,7 +182,7 @@ function GuidedBoard({
   }
 
   return (
-    <div className={styles.page} data-dark-page>
+    <div className={styles.page}>
       <Link className={styles.cornerLink} to="/training/thinking" title="Back to Training dashboard" aria-label="Back to Training dashboard">
         <BoardIcon name="back" />
       </Link>

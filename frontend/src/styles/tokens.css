@@ -1,30 +1,32 @@
+/* One dark theme (docs/specs/platform-upgrade.md, decision 7), with no light version. The board and
+   its pieces keep their own colours. */
 :root {
-  --color-canvas: #fff8f5;
-  --color-pattern-square: #f5d3bd;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #fff1e9;
-  --color-surface-warm: #ffeadd;
-  --color-text: #29180a;
-  --color-text-muted: #54433a;
-  --color-primary: #6c2f00;
-  --color-primary-hover: #8b4513;
-  --color-border: #dac2b6;
-  --color-border-strong: #877369;
-  --color-success: #3e4c31;
-  --color-warning: #765b18;
-  --color-error: #ba1a1a;
+  color-scheme: dark;
+  --color-canvas: #17120f;
+  --color-pattern-square: #4a382d;
+  --color-surface: #211a16;
+  --color-surface-subtle: #2c231d;
+  --color-surface-warm: #382b23;
+  --color-text: #f3e7de;
+  --color-text-muted: #c4b0a3;
+  --color-primary: #f0b890;
+  --color-primary-hover: #f7cdaf;
+  --color-border: #43352c;
+  --color-border-strong: #8a776b;
+  --color-success: #b5c9a0;
+  --color-warning: #e3c27a;
+  --color-error: #ffb4ab;
   --color-board-light: #f3dcc6;
   --color-board-dark: #b98563;
   --color-board-last-move-from: rgb(108 47 0 / 18%);
   --color-board-last-move-to: rgb(108 47 0 / 32%);
-  /* Pieces and board letters keep their colours whatever the page's are. */
   --color-piece-white: #ffffff;
   --color-piece-black: #29180a;
   --color-board-mark: #6c2f00;
-  --color-brand-pattern: rgb(245 211 189 / 45%);
+  --color-brand-pattern: rgb(245 211 189 / 8%);
   --color-board-arrow: rgb(62 76 49 / 85%);
   --color-eval-white: #f3dcc6;
-  --color-eval-black: #54433a;
+  --color-eval-black: #43352c;
   --font-display: 'Playfair Display Variable', Georgia, 'Times New Roman', serif;
   --font-interface: 'Manrope Variable', 'Avenir Next', Avenir, ui-sans-serif, system-ui,
     sans-serif;
@@ -41,29 +43,8 @@
   --radius-control: 0.25rem;
   --radius-panel: 0.5rem;
   /* Shadows: dialogs and popovers only. */
-  --shadow-popover: 0 8px 32px rgb(44 30 26 / 8%);
+  --shadow-popover: 0 8px 32px rgb(0 0 0 / 50%);
+  --shadow-side-panel: -0.5rem 0 1.5rem rgb(0 0 0 / 50%);
   /* The app header's height; sticky content below it starts here. */
   --header-height: 4.5rem;
-}
-
-/* A dark page, tried on Practice positions first (owner request, 2026-12-27) before the one dark
-   theme of docs/specs/platform-upgrade.md. The board and its pieces keep their colours. */
-:root:has([data-dark-page]) {
-  color-scheme: dark;
-  --color-canvas: #17120f;
-  --color-pattern-square: #4a382d;
-  --color-surface: #211a16;
-  --color-surface-subtle: #2c231d;
-  --color-surface-warm: #382b23;
-  --color-text: #f3e7de;
-  --color-text-muted: #c4b0a3;
-  --color-primary: #f0b890;
-  --color-primary-hover: #f7cdaf;
-  --color-border: #43352c;
-  --color-border-strong: #8a776b;
-  --color-success: #b5c9a0;
-  --color-warning: #e3c27a;
-  --color-error: #ffb4ab;
-  --color-eval-black: #43352c;
-  --color-brand-pattern: rgb(245 211 189 / 8%);
 }

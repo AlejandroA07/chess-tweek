@@ -7,7 +7,7 @@
   padding: var(--space-5);
   border-left: 1px solid var(--color-border);
   background: var(--color-surface);
-  box-shadow: -0.5rem 0 1.5rem rgb(42 31 26 / 12%);
+  box-shadow: var(--shadow-side-panel);
 }
 
 .header {

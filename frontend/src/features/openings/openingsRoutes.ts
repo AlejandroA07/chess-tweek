@@ -16,6 +16,16 @@ export const OPENINGS_SECTIONS: { label: string; href: string }[] = [
   { label: 'Repertoires', href: REPERTOIRES },
 ]
 
+/** The page of one opening on My Openings, `#/openings/mine/{key}`. */
+export function openingCardHref(key: string) {
+  return `${MY_OPENINGS}/${key}`
+}
+
+/** The opening's key in `#/openings/mine/{key}`, or null for any other route. */
+export function parseOpeningCardRoute(hash: string): string | null {
+  return /^#\/openings\/mine\/([A-Za-z0-9_-]{1,120})$/.exec(hash)?.[1] ?? null
+}
+
 /** The Openings page of a hash that is not an explorer, study, or playthrough route, or null. */
 export function openingsPage(hash: string): 'home' | 'mine' | 'studies' | null {
   if (hash === OPENINGS_HOME) return 'home'

@@ -1214,6 +1214,7 @@ describe('App', () => {
 
   it.each([
     ['#/openings/mine', 'My Openings', 'My Openings'],
+    ['#/openings/mine/Caro-Kann_Defense', 'My Openings', 'My Openings'],
     ['#/openings/studies', 'Studies', 'Studies'],
     ['#/openings/explore/line/e2e4', 'Explorer', 'Explorer'],
     ['#/openings/repertoires', 'Repertoires', 'Repertoires'],

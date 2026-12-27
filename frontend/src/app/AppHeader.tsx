@@ -8,7 +8,7 @@ import { DASHBOARD, GAMES_SECTIONS, navigation, TRAINING_SECTIONS } from './navi
 import { reviewRoute } from './pages/GamesPage'
 import { thinkingRoute } from '../features/practice/trainingRoutes'
 import { PUZZLE_SECTIONS, puzzleRoute } from '../features/puzzles/puzzleRoutes'
-import { OPENINGS_SECTIONS } from '../features/openings/openingsRoutes'
+import { MY_OPENINGS, OPENINGS_SECTIONS, parseOpeningCardRoute } from '../features/openings/openingsRoutes'
 import { parseExplorerRoute } from '../features/openings/explorerRoutes'
 import { parseRepertoireRoute, REPERTOIRES } from '../features/openings/repertoireRoutes'
 import { routePath } from '../shared/ui/routePath'
@@ -66,7 +66,8 @@ export function AppHeader({ section, hash }: { section: string; hash: string }) 
     '#/openings': OPENINGS_SECTIONS.map((entry) => ({
       ...entry,
       current: entry.href === hash || (explorerView !== null && entry.href === '#/openings/explore') ||
-        (repertoireView !== null && entry.href === REPERTOIRES),
+        (repertoireView !== null && entry.href === REPERTOIRES) ||
+        (parseOpeningCardRoute(hash) !== null && entry.href === MY_OPENINGS),
     })),
   }
 

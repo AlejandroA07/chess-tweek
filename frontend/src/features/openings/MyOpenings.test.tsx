@@ -16,8 +16,6 @@ const CATEGORIES = [
   category('opening-variation', 'Queens_Pawn_Game_London_System', "Queen's Pawn Game London System", 200, 'Queens_Pawn_Game'),
 ]
 
-const LINES: Record<string, string[]> = { 'Caro-Kann_Defense': ['e2e4', 'c7c6'] }
-
 /** A server that keeps the cards it is given; {@code failing} refuses the next saves. */
 function server(cards: OpeningCard[] = [], categories = CATEGORIES) {
   const state = { cards, failing: false, saves: [] as OpeningCard[][] }
@@ -36,12 +34,9 @@ function server(cards: OpeningCard[] = [], categories = CATEGORIES) {
   return state
 }
 
-/** The cards as the server returns them, with the moves of the openings it knows. */
+/** The cards as the server returns them. */
 function withLines(cards: OpeningCard[]) {
-  const line = (key: string) => LINES[key] ?? []
-  return cards.map((card) => ({
-    ...card, line: line(card.key), variations: card.variations.map((entry) => ({ ...entry, line: line(entry.key) })),
-  }))
+  return cards.map((card) => ({ ...card, line: [], variations: card.variations.map((entry) => ({ ...entry, line: [] })) }))
 }
 
 function json(body: unknown, status = 200) {
@@ -68,69 +63,28 @@ describe('MyOpenings', () => {
     expect(screen.getByText('No openings match.')).toBeInTheDocument()
   })
 
-  it('adds an opening whose card opens its puzzles, and removes it', async () => {
+  it('adds an opening whose card holds only its name, which opens its page', async () => {
     const state = server()
     renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
     await screen.findByText(/No openings yet/)
 
     type('Find an opening', 'caro')
     fireEvent.click(screen.getByRole('button', { name: 'Add Caro-Kann Defense' }))
-    expect(await screen.findByRole('link', { name: 'Puzzles: Caro-Kann Defense' }))
-      .toHaveAttribute('href', '#/puzzles/category/opening-family/Caro-Kann_Defense')
+    const card = within(await screen.findByRole('list', { name: 'My openings' })).getByRole('listitem')
+    expect(within(card).getByRole('link')).toHaveAttribute('href', '#/openings/mine/Caro-Kann_Defense')
+    expect(card).toHaveTextContent(/^Caro-Kann Defense$/)
     expect(screen.getByText('Added')).toBeInTheDocument()
-    await waitFor(() => expect(state.cards).toEqual([{ key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense', variations: [] }]))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Caro-Kann Defense' }))
-    await waitFor(() => expect(cardNames()).toEqual([]))
-    await waitFor(() => expect(state.cards).toEqual([]))
-  })
-
-  it('leads from a card to the study, the explorer, a new repertoire, and Lichess studies', async () => {
-    server([
-      { key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense', line: [], variations: [] },
-      { key: 'London_System', name: 'London System', line: [], variations: [] },
-    ])
-    renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
-    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
-    await screen.findByRole('heading', { name: 'Caro-Kann Defense' })
-    expect(href('Study Caro-Kann Defense')).toBe('#/openings/study/line/e2e4,c7c6')
-    expect(href('Explorer and notes: Caro-Kann Defense')).toBe('#/openings/explore/line/e2e4,c7c6')
-    expect(href('New repertoire from Caro-Kann Defense')).toBe('#/openings/repertoires/new/line/e2e4,c7c6')
-    expect(href('Find studies on Lichess: Caro-Kann Defense')).toBe('https://lichess.org/study/search?q=Caro-Kann+Defense')
-    // Without known moves only the puzzles and the search are left.
-    expect(screen.queryByRole('link', { name: 'Study London System' })).not.toBeInTheDocument()
-    expect(href('Find studies on Lichess: London System')).toContain('q=London+System')
-  })
-
-  it('saves variations on a card, also those Lichess files under another opening', async () => {
-    const state = server([{ key: 'London_System', name: 'London System', line: [], variations: [] }])
-    renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a variation to London System' }))
-    // The opening's own variations are offered before anything is typed.
-    fireEvent.click(screen.getByRole('button', { name: 'Add London System Poisoned Pawn Variation' }))
-    type('Find a variation for London System', 'queens pawn london')
-    fireEvent.click(screen.getByRole('button', { name: "Add Queen's Pawn Game London System" }))
-
-    const saved = within(await screen.findByRole('list', { name: 'Variations on London System' }))
-    await saved.findByRole('link', { name: "Queen's Pawn Game London System" })
-    expect(saved.getAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('#/puzzles')).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Poisoned Pawn Variation', '#/puzzles/category/opening-variation/London_System_Poisoned_Pawn_Variation'],
-      ["Queen's Pawn Game London System", '#/puzzles/category/opening-variation/Queens_Pawn_Game_London_System'],
-    ])
-    fireEvent.click(saved.getByRole('button', { name: 'Remove Poisoned Pawn Variation from London System' }))
-    await waitFor(() => expect(state.saves).toHaveLength(3))
-    expect(state.cards[0].variations.map((entry) => entry.key)).toEqual(['Queens_Pawn_Game_London_System'])
+    await waitFor(() => expect(state.cards).toEqual([{ key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense', variations: [], studies: [], repertoires: [] }]))
   })
 
   it('puts a variation found on the page on its own opening\'s card', async () => {
-    server()
+    const state = server()
     renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
     await screen.findByText(/No openings yet/)
     type('Find an opening', 'poisoned')
     fireEvent.click(screen.getByRole('button', { name: 'Add London System Poisoned Pawn Variation' }))
     await waitFor(() => expect(cardNames()).toEqual(['London System']))
-    expect(screen.getByRole('link', { name: 'Poisoned Pawn Variation' })).toBeInTheDocument()
+    await waitFor(() => expect(state.cards[0]?.variations.map((entry) => entry.key)).toEqual(['London_System_Poisoned_Pawn_Variation']))
   })
 
   it('takes back a change that could not be saved and says so', async () => {
@@ -142,15 +96,6 @@ describe('MyOpenings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add Caro-Kann Defense' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     await waitFor(() => expect(cardNames()).toEqual([]))
-  })
-
-  it('keeps a card without a link when the library has no puzzles for it', async () => {
-    server([{ key: 'Bird_Opening', name: 'Bird Opening', line: [], variations: [] }], [])
-    renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('heading', { name: 'Bird Opening' })).toBeInTheDocument()
-    expect(screen.getByText('None in your library')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Puzzles/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/No openings to search yet/)).toBeInTheDocument()
   })
 
   it('offers Try again after a failed read and reports a lost session', async () => {
@@ -170,17 +115,17 @@ describe('the saved openings', () => {
   const opening = (index: number) => ({ key: `Opening_${index}`, name: `Opening ${index}`, line: [] })
 
   it('stay the same list when there is no room', () => {
-    const full = Array.from({ length: 100 }, (_, index) => ({ ...opening(index), variations: [] }))
+    const full = Array.from({ length: 100 }, (_, index) => ({ ...opening(index), variations: [], studies: [], repertoires: [] }))
     expect(withOpening(full, opening(100))).toBe(full)
     expect(withVariation(full, opening(100), { key: 'V', name: 'V' })).toBe(full)
-    const card = [{ ...opening(1), variations: Array.from({ length: 100 }, (_, index) => opening(index)) }]
+    const card = [{ ...opening(1), variations: Array.from({ length: 100 }, (_, index) => opening(index)), studies: [], repertoires: [] }]
     expect(withVariation(card, opening(1), { key: 'V', name: 'V' })).toBe(card)
   })
 
   it('are counted plainly', () => {
-    const card = { ...opening(1), variations: [] }
+    const card = { ...opening(1), variations: [], studies: [], repertoires: [] }
     expect(savedOpeningsText([])).toBe('No openings added yet')
     expect(savedOpeningsText([card])).toBe('1 opening')
-    expect(savedOpeningsText([card, { ...opening(2), variations: [] }])).toBe('2 openings')
+    expect(savedOpeningsText([card, { ...opening(2), variations: [], studies: [], repertoires: [] }])).toBe('2 openings')
   })
 })

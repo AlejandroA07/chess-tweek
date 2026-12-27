@@ -979,6 +979,8 @@ export interface OpeningCardBody {
     key: string;
     line: string[];
     name: string;
+    repertoires: number[];
+    studies: string[];
     variations: CardVariationBody[];
 }
 

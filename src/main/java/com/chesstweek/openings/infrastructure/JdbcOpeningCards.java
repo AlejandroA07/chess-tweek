@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.openings.api.OpeningCards;
 
-/** My Openings in the database (migration V65). */
+/** My Openings in the database (migrations V65 and V68). */
 @Repository
 public class JdbcOpeningCards implements OpeningCards {
 
@@ -38,12 +38,32 @@ public class JdbcOpeningCards implements OpeningCards {
                             .add(new Variation(row.getString(2), row.getString(3)));
                 },
                 accountId);
+        Map<String, List<String>> studies = new HashMap<>();
+        jdbc.query("""
+                SELECT opening_key, study_id FROM training_opening_card_study
+                WHERE account_id = ? ORDER BY opening_key, position
+                """,
+                row -> {
+                    studies.computeIfAbsent(row.getString(1), opening -> new ArrayList<>()).add(row.getString(2));
+                },
+                accountId);
+        Map<String, List<Long>> repertoires = new HashMap<>();
+        jdbc.query("""
+                SELECT opening_key, repertoire_id FROM training_opening_card_repertoire
+                WHERE account_id = ? ORDER BY opening_key, position
+                """,
+                row -> {
+                    repertoires.computeIfAbsent(row.getString(1), opening -> new ArrayList<>()).add(row.getLong(2));
+                },
+                accountId);
         return jdbc.query("""
                 SELECT opening_key, name FROM training_opening_card
                 WHERE account_id = ? ORDER BY position
                 """,
                 (row, index) -> new Card(row.getString(1), row.getString(2),
-                        List.copyOf(variations.getOrDefault(row.getString(1), List.of()))),
+                        List.copyOf(variations.getOrDefault(row.getString(1), List.of())),
+                        List.copyOf(studies.getOrDefault(row.getString(1), List.of())),
+                        List.copyOf(repertoires.getOrDefault(row.getString(1), List.of()))),
                 accountId);
     }
 
@@ -54,15 +74,25 @@ public class JdbcOpeningCards implements OpeningCards {
         if (!OpeningCards.valid(cards)) {
             throw new IllegalArgumentException("Invalid opening cards");
         }
+        jdbc.update("DELETE FROM training_opening_card_study WHERE account_id = ?", accountId);
+        jdbc.update("DELETE FROM training_opening_card_repertoire WHERE account_id = ?", accountId);
         jdbc.update("DELETE FROM training_opening_card_variation WHERE account_id = ?", accountId);
         jdbc.update("DELETE FROM training_opening_card WHERE account_id = ?", accountId);
         List<Object[]> openingRows = new ArrayList<>();
         List<Object[]> variationRows = new ArrayList<>();
+        List<Object[]> studyRows = new ArrayList<>();
+        List<Object[]> repertoireRows = new ArrayList<>();
         for (Card card : cards) {
             openingRows.add(new Object[] {accountId, card.key(), card.name(), openingRows.size()});
             int position = 0;
             for (Variation variation : card.variations()) {
                 variationRows.add(new Object[] {accountId, card.key(), variation.key(), variation.name(), position++});
+            }
+            for (String study : card.studies()) {
+                studyRows.add(new Object[] {card.key(), studyRows.size(), accountId, study});
+            }
+            for (Long repertoire : card.repertoires()) {
+                repertoireRows.add(new Object[] {card.key(), repertoireRows.size(), accountId, repertoire});
             }
         }
         jdbc.batchUpdate("""
@@ -72,6 +102,14 @@ public class JdbcOpeningCards implements OpeningCards {
                 INSERT INTO training_opening_card_variation (account_id, opening_key, variation_key, name, position)
                 VALUES (?, ?, ?, ?, ?)
                 """, variationRows);
+        jdbc.batchUpdate("""
+                INSERT INTO training_opening_card_study (account_id, opening_key, study_id, position)
+                SELECT account_id, ?, study_id, ? FROM training_study WHERE account_id = ? AND study_id = ?
+                """, studyRows);
+        jdbc.batchUpdate("""
+                INSERT INTO training_opening_card_repertoire (account_id, opening_key, repertoire_id, position)
+                SELECT account_id, ?, id, ? FROM training_repertoire WHERE account_id = ? AND id = ?
+                """, repertoireRows);
     }
 
     private static void checkAccount(String accountId) {

@@ -23,9 +23,6 @@ import {
   type StudySources,
   type WikibooksPage,
 } from './openingExplorer'
-import { studySearchUrl, useSavedOpenings } from './savedOpenings'
-import { MY_OPENINGS } from './openingsRoutes'
-import { routePath } from '../../shared/ui/routePath'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
@@ -61,6 +58,9 @@ type Busy =
   | { kind: 'removing'; id: string }
   | null
 
+/** Lichess's studies, which have their own search. */
+const LICHESS_STUDIES = 'https://lichess.org/study'
+
 /** The gap between two downloads of one batch, so Lichess is not asked too often. */
 export const STUDY_PAUSE_MS = 1_500
 /** How many times one study waits out a Lichess rate limit before the batch stops. */
@@ -71,8 +71,8 @@ function sleep(milliseconds: number) {
 }
 
 /**
- * The Studies panel: Lichess's study search for each of the owner's openings, adding a study by
- * link, and the account's saved studies with Refresh and Remove. Studies are downloaded only here.
+ * The Studies panel: finding a study on Lichess, adding it by its link, and the account's saved
+ * studies with Refresh and Remove. The app suggests none.
  */
 export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const [sources, setSources] = useState<StudySources | null>(null)
@@ -213,9 +213,10 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
       <button type="button" className={studyStyles.gameButton} onClick={() => { stopped.current = true }}>Stop adding</button>}
     {message !== null && <p role={message.alert ? 'alert' : 'status'} className={message.alert ? panelStyles.notice : panelStyles.muted}>{message.text}</p>}
     {sources !== null && <>
-      <FindStudies onSessionFailure={onSessionFailure} />
-
-      <h3>Add a study by link</h3>
+      <h3>Add a study from Lichess</h3>
+      <p className={panelStyles.muted}>
+        <a className={styles.studyLink} href={LICHESS_STUDIES} target="_blank" rel="noreferrer">Find a study on Lichess</a>, copy its link and add it here.
+      </p>
       <form className={studyStyles.linkForm} onSubmit={submit}>
         <label htmlFor={linkId}>Lichess study link</label>
         <input id={linkId} type="url" inputMode="url" value={link} maxLength={200}
@@ -223,10 +224,8 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
         <button type="submit" className={studyStyles.gameButton} disabled={busy !== null || link.trim() === ''}>Add study</button>
       </form>
 
-      <h3>Your studies</h3>
-      {sources.studies.length === 0
-        ? <p className={panelStyles.muted}>No studies yet. Find one on Lichess and paste its link.</p>
-        : <>
+      {sources.studies.length > 0 && <>
+          <h3>Your studies</h3>
           {outdated.length > 0 && <div className={panelStyles.notice}>
             <p>{outdated.length === 1 ? '1 study was' : `${outdated.length} studies were`} saved without side lines. Download {outdated.length === 1 ? 'it' : 'them'} again to add them.</p>
             <button type="button" disabled={busy !== null}
@@ -255,29 +254,10 @@ export function StudySourcesPanel({ onSessionFailure }: { onSessionFailure: (fai
               </span>}
           </li>)}
           </ul>
+          <p className={panelStyles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
         </>}
-      <p className={panelStyles.muted}>{sources.studies.length} of {sources.limit} studies.</p>
     </>}
   </section>
-}
-
-/** Links to Lichess's study search for each opening and variation on My Openings. */
-function FindStudies({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
-  const cards = useSavedOpenings(onSessionFailure).query.data
-  if (cards === undefined) return null
-  return <>
-    <h3>Find studies for your openings</h3>
-    {cards.length === 0
-      ? <p className={panelStyles.muted}>Add the openings you play to <Link to={routePath(MY_OPENINGS)}>My Openings</Link>, and each one gets a study search here.</p>
-      : <>
-        <p className={panelStyles.muted}>Each link opens the Lichess study search in your browser. Copy the link of a study you like and add it below.</p>
-        <ul className={styles.gameList}>
-          {cards.flatMap((card) => [card, ...card.variations]).map((entry, index) => <li key={`${index} ${entry.key}`}>
-            <a href={studySearchUrl(entry.name)} target="_blank" rel="noreferrer">{entry.name}</a>
-          </li>)}
-        </ul>
-      </>}
-  </>
 }
 
 type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'failed'; failure: StudyFailure }

@@ -114,7 +114,7 @@ describe('PuzzleTraining', () => {
       variations: [{
         key: 'Sicilian_Defense_Najdorf_Variation',
         name: categories().find((entry) => entry.key === 'Sicilian_Defense_Najdorf_Variation')?.name,
-      }],
+      }], studies: [], repertoires: [],
     }]))
   })
 

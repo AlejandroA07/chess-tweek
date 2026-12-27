@@ -56,7 +56,7 @@ export function OpeningsDashboard({
         },
         {
           title: 'My Openings',
-          detail: 'A card for each opening you add, with the variations you save on it. Each one opens its puzzles, a study of it, the explorer, and a new repertoire.',
+          detail: 'A card for each opening you add, with the variations you save on it. Each one opens a page with its puzzles and the studies and repertoires you connect to it.',
           href: MY_OPENINGS,
           status: connectedStatus(connectionState, openings),
         },

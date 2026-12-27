@@ -51,7 +51,7 @@ public final class OpeningCardsController {
         boolean valid = body != null && OpeningCards.valid(body.cards());
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, accountId -> {
             openingCards.save(accountId, body.cards());
-            return TrainingRequests.ok(response(body.cards()));
+            return TrainingRequests.ok(response(openingCards.cards(accountId)));
         });
     }
 
@@ -59,7 +59,7 @@ public final class OpeningCardsController {
         return new OpeningCardsResponse(cards.stream()
                 .map(card -> new OpeningCardBody(card.key(), card.name(), line(card.key()), card.variations().stream()
                         .map(variation -> new CardVariationBody(variation.key(), variation.name(), line(variation.key())))
-                        .toList()))
+                        .toList(), card.studies(), card.repertoires()))
                 .toList());
     }
 
@@ -72,7 +72,10 @@ public final class OpeningCardsController {
     /** {@code line} is the opening's moves from the start, in UCI; empty when the opening table has none. */
     public record CardVariationBody(String key, String name, List<String> line) {}
 
-    public record OpeningCardBody(String key, String name, List<String> line, List<CardVariationBody> variations) {}
+    /** {@code studies} and {@code repertoires} are the ids of those the owner connected. */
+    public record OpeningCardBody(
+            String key, String name, List<String> line, List<CardVariationBody> variations, List<String> studies,
+            List<Long> repertoires) {}
 
     public record OpeningCardsResponse(List<OpeningCardBody> cards) {}
 }

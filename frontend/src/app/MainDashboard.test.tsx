@@ -79,7 +79,7 @@ function respond(url: string, overrides: Record<string, Response>) {
   if (url === '/api/training/puzzles/repetition') {
     return json({ lists: LISTS.map((list, index) => ({ list, puzzles: [5, 4, 3, 2, 1][index] })) })
   }
-  if (url === '/api/openings/cards') return json({ cards: [{ key: 'Italian_Game', name: 'Italian Game', line: [], variations: [] }] })
+  if (url === '/api/openings/cards') return json({ cards: [{ key: 'Italian_Game', name: 'Italian Game', line: [], variations: [], studies: [], repertoires: [] }] })
   throw new Error(`Unexpected request: ${url}`)
 }
 

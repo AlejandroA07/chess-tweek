@@ -20,8 +20,6 @@
   background: var(--color-surface);
 }
 
-.cardHeader { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); }
-
 .card h3 {
   margin: 0;
   font-family: var(--font-display);
@@ -30,13 +28,32 @@
   overflow-wrap: anywhere;
 }
 
+.card a {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  color: var(--color-primary);
+}
+
+.back { justify-self: start; color: var(--color-primary); font-weight: 700; }
+
+.title { margin: 0; font-family: var(--font-display); overflow-wrap: anywhere; }
+
+.page .sectionTitle { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
+
+.section { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.section p { margin: 0; }
+.section a { color: var(--color-primary); overflow-wrap: anywhere; }
+
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.confirm p { flex-basis: 100%; margin: 0; }
+
 .puzzles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
-.puzzles a { color: var(--color-primary); overflow-wrap: anywhere; }
 
 .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; font-size: 0.875rem; }
-.links a { min-height: 1.5rem; color: var(--color-primary); }
+.links a { min-height: 1.5rem; }
 
-.puzzles .primaryLink {
+.section .puzzles .primaryLink {
   min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
@@ -48,7 +65,7 @@
   text-decoration: none;
 }
 
-.puzzles .primaryLink:hover { background: var(--color-primary-hover); }
+.section .puzzles .primaryLink:hover { background: var(--color-primary-hover); }
 
 .count { margin: 0; color: var(--color-text-muted); font-size: 0.875rem; }
 
@@ -91,7 +108,7 @@
   cursor: pointer;
 }
 
-.page .addVariation { justify-self: start; }
+.page .start { justify-self: start; }
 
 .page a:focus-visible, .page button:focus-visible, .search input:focus-visible {
   outline: 2px solid var(--color-primary);

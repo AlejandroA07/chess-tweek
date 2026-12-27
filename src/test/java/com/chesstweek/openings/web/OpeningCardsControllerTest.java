@@ -45,8 +45,10 @@ class OpeningCardsControllerTest {
                 .andExpect(jsonPath("$.cards[0].key").value("Italian_Game"))
                 .andExpect(jsonPath("$.cards[0].line[4]").value("f1c4"))
                 .andExpect(jsonPath("$.cards[0].variations[0].name").value("Italian Game Evans Gambit"))
+                .andExpect(jsonPath("$.cards[0].studies[0]").value("AbCd1234"))
+                .andExpect(jsonPath("$.cards[0].repertoires[0]").value(7))
                 .andExpect(jsonPath("$.cards[0].variations[0].line[6]").value("b2b4"));
-        assertThat(cards.accounts).containsExactly("owner-id", "owner-id", "owner-id");
+        assertThat(cards.accounts).containsExactly("owner-id", "owner-id", "owner-id", "owner-id");
     }
 
     @Test
@@ -78,6 +80,12 @@ class OpeningCardsControllerTest {
                 body(card("Italian_Game", "Italian Game", "{\"key\":\"bad key\",\"name\":\"V\"}")),
                 body(card("Italian_Game", "Italian Game", "{\"key\":\"V\",\"name\":\"V\"},{\"key\":\"V\",\"name\":\"V\"}")),
                 body(card("Italian_Game", "Italian Game", String.join(",", tooManyVariations))),
+                body(connected("null", "[]")),
+                body(connected("[]", "null")),
+                body(connected("[\"../secret\"]", "[]")),
+                body(connected("[\"AbCd1234\",\"AbCd1234\"]", "[]")),
+                body(connected("[]", "[7,7]")),
+                body(connected("[]", "[null]")),
                 body(String.join(",", tooMany)))) {
             mvc.perform(put(PATH).cookie(SESSION).header("Origin", ORIGIN)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -100,7 +108,13 @@ class OpeningCardsControllerTest {
     }
 
     private static String card(String key, String name, String variations) {
-        return "{\"key\":\"" + key + "\",\"name\":\"" + name + "\",\"variations\":[" + variations + "]}";
+        return "{\"key\":\"" + key + "\",\"name\":\"" + name + "\",\"variations\":[" + variations
+                + "],\"studies\":[\"AbCd1234\"],\"repertoires\":[7]}";
+    }
+
+    private static String connected(String studies, String repertoires) {
+        return "{\"key\":\"Italian_Game\",\"name\":\"Italian Game\",\"variations\":[],\"studies\":" + studies
+                + ",\"repertoires\":" + repertoires + "}";
     }
 
     private static String body(String cards) {

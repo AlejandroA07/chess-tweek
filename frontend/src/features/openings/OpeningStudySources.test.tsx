@@ -54,29 +54,17 @@ describe('StudySourcesPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The studies could not be loaded.')
     failing = false
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('heading', { name: 'Your studies' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add a study from Lichess' })).toBeInTheDocument()
     expect(screen.queryByText('The studies could not be loaded.')).not.toBeInTheDocument()
   })
 
-  it('suggests no study, and searches Lichess for the openings the owner added', async () => {
-    let cards: unknown[] = []
-    stub((url) => {
-      if (url === '/api/openings/cards') return response({ cards })
-      return url === '/api/study/sources' ? response({ studies: [], limit: 40 }) : undefined
-    })
-    const empty = renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('link', { name: 'My Openings' })).toHaveAttribute('href', '#/openings/mine')
-    expect(screen.getByText('No studies yet. Find one on Lichess and paste its link.')).toBeInTheDocument()
-    empty.unmount()
-
-    cards = [{
-      key: 'Bird_Opening', name: 'Bird Opening', line: ['f2f4'],
-      variations: [{ key: 'Bird_Opening_Dutch_Variation', name: 'Bird Opening Dutch Variation', line: ['f2f4', 'd7d5'] }],
-    }]
+  it('shows a new account only how to get and add a study', async () => {
+    stub((url) => url === '/api/study/sources' ? response({ studies: [], limit: 40 }) : undefined)
     renderWithRouter(<StudySourcesPanel onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('link', { name: 'Bird Opening' }))
-      .toHaveAttribute('href', 'https://lichess.org/study/search?q=Bird+Opening')
-    expect(screen.getByRole('link', { name: 'Bird Opening Dutch Variation' })).toHaveAttribute('rel', 'noreferrer')
+    expect(await screen.findByRole('link', { name: 'Find a study on Lichess' })).toHaveAttribute('href', 'https://lichess.org/study')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Add a study from Lichess'])
+    expect(screen.getByLabelText('Lichess study link')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
   it('downloads every outdated study again, one at a time', async () => {

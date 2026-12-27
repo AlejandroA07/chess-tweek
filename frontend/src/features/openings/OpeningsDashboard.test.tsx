@@ -1,4 +1,5 @@
 import { screen, waitFor, renderWithRouter } from '../../test/render'
+import { parseOpeningCardRoute } from './openingsRoutes'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OpeningsDashboard, openingsPage, repertoiresText, studiesText } from './OpeningsDashboard'
 import { requestUrl, settle } from '../../test/fetchStub'
@@ -49,6 +50,9 @@ describe('OpeningsDashboard', () => {
     expect(openingsPage('#/openings/studies')).toBe('studies')
     expect(openingsPage('#/openings/explore')).toBeNull()
     expect(openingsPage('#/openings/mine/x')).toBeNull()
+    expect(parseOpeningCardRoute('#/openings/mine/Caro-Kann_Defense')).toBe('Caro-Kann_Defense')
+    expect(parseOpeningCardRoute('#/openings/mine')).toBeNull()
+    expect(parseOpeningCardRoute('#/openings/mine/a/b')).toBeNull()
   })
 
   it('words the counts plainly', () => {
@@ -71,7 +75,7 @@ function respond(url: string, overrides: Record<string, Response>) {
   if (url === '/api/repertoires') return json({ repertoires: [repertoire(1, 5), repertoire(2, 4)], limit: 50 })
   if (url === '/api/openings/cards') {
     return json({ cards: [
-      { key: 'Italian_Game', name: 'Italian Game', line: [], variations: [] }, { key: 'Bird_Opening', name: 'Bird Opening', line: [], variations: [] },
+      { key: 'Italian_Game', name: 'Italian Game', line: [], variations: [], studies: [], repertoires: [] }, { key: 'Bird_Opening', name: 'Bird Opening', line: [], variations: [], studies: [], repertoires: [] },
     ] })
   }
   if (url === '/api/study/sources') {

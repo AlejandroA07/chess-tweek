@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '../../shared/api/queryKeys'
@@ -8,19 +8,16 @@ import panelStyles from '../../shared/ui/Panel.module.css'
 import { reportSessionFailure } from '../puzzles/PuzzlePlayer'
 import { loadCategories, type PuzzleCategory } from '../puzzles/puzzles'
 import { routePath } from '../../shared/ui/routePath'
-import { explorerHref, studyHref } from './explorerRoutes'
-import { newRepertoireHref } from './repertoireRoutes'
-import { studySearchUrl, useSavedOpenings, withOpening, withVariation, type OpeningCard, type OpeningName } from './savedOpenings'
+import { OpeningSearch } from './OpeningSearch'
+import { openingCardHref } from './openingsRoutes'
+import { useSavedOpenings, withOpening, withVariation, type OpeningCard } from './savedOpenings'
 import styles from './MyOpenings.module.css'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
-/** The most openings a search lists at once. */
-const MAX_RESULTS = 20
-
 /**
- * My Openings (docs/specs/my-openings.md): a card for each opening the owner adds, with links to
- * its puzzles and to those of the variations saved on it.
+ * My Openings (docs/specs/my-openings.md): a card for each opening the owner adds. A card holds only
+ * the name, which opens the opening's own page (OpeningView).
  */
 export function MyOpenings({ onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
@@ -71,132 +68,13 @@ function Cards({ cards, categories, error, change }: {
     {error !== null && <p role="alert">{error}</p>}
     {openings.length === 0
       ? <p className={panelStyles.muted}>No openings to search yet. They come with the Lichess puzzle library, which you can download in Settings.</p>
-      : <Search label="Find an opening" entries={openings} added={added} onAdd={add} />}
+      : <OpeningSearch label="Find an opening" entries={openings} added={added} onAdd={add} />}
     {cards.length === 0
-      ? <p className={panelStyles.muted}>No openings yet. Search for one you play and add it. Its card opens its puzzles.</p>
+      ? <p className={panelStyles.muted}>No openings yet. Search for one you play and add it. Its card opens its puzzles, studies and repertoires.</p>
       : <ul className={styles.cards} aria-label="My openings">
-        {cards.map((card) => <Card key={card.key} card={card} openings={openings} byKey={byKey}
-          onAdd={(variation) => change((saved) => withVariation(saved, card, variation))}
-          onRemoveVariation={(variation) => change((saved) => saved.map((entry) => entry.key !== card.key ? entry
-            : { ...entry, variations: entry.variations.filter((other) => other.key !== variation.key) }))}
-          onRemove={() => change((saved) => saved.filter((entry) => entry.key !== card.key))} />)}
+        {cards.map((card) => <li key={card.key} className={styles.card}>
+          <h3><Link to={routePath(openingCardHref(card.key))}>{card.name}</Link></h3>
+        </li>)}
       </ul>}
-  </div>
-}
-
-function Card({ card, openings, byKey, onAdd, onRemoveVariation, onRemove }: {
-  card: OpeningCard
-  openings: PuzzleCategory[]
-  byKey: Map<string, PuzzleCategory>
-  onAdd: (variation: OpeningName) => void
-  onRemoveVariation: (variation: OpeningName) => void
-  onRemove: () => void
-}) {
-  const [adding, setAdding] = useState(false)
-  // Any variation can go on a card: Lichess files some lines of one opening under several.
-  const variations = useMemo(() => openings.filter((entry) => entry.kind === 'opening-variation'), [openings])
-  const own = useMemo(() => variations.filter((entry) => entry.parentKey === card.key), [variations, card.key])
-
-  return <li className={styles.card}>
-    <div className={styles.cardHeader}>
-      <h3>{card.name}</h3>
-      <button type="button" aria-label={`Remove ${card.name}`} onClick={onRemove}>Remove</button>
-    </div>
-    <PuzzleLink kind="opening-family" entry={card} puzzles={byKey.get(`opening-family ${card.key}`)?.puzzles ?? 0} />
-    <OpeningLinks name={card.name} line={card.line} />
-    {card.variations.length > 0 && <ul className={styles.variations} aria-label={`Variations on ${card.name}`}>
-      {card.variations.map((variation) => {
-        const prefix = `${card.name} `
-        const name = variation.name.startsWith(prefix) ? variation.name.slice(prefix.length) : variation.name
-        return <li key={variation.key}>
-          <div>
-            <PuzzleLink kind="opening-variation" entry={{ key: variation.key, name }}
-              puzzles={byKey.get(`opening-variation ${variation.key}`)?.puzzles ?? 0} />
-            <OpeningLinks name={variation.name} line={variation.line} />
-          </div>
-          <button type="button" aria-label={`Remove ${name} from ${card.name}`}
-            onClick={() => onRemoveVariation(variation)}>
-            Remove
-          </button>
-        </li>
-      })}
-    </ul>}
-    {adding && <Search label={`Find a variation for ${card.name}`} entries={variations} suggestions={own}
-      added={(entry) => card.variations.some((saved) => saved.key === entry.key)}
-      onAdd={onAdd} />}
-    <button className={styles.addVariation} type="button" aria-expanded={adding}
-      aria-label={adding ? `Done adding variations to ${card.name}` : `Add a variation to ${card.name}`}
-      onClick={() => setAdding(!adding)}>
-      {adding ? 'Done' : 'Add a variation'}
-    </button>
-  </li>
-}
-
-/** A shortcut to an opening's page in Puzzles; plain text while the library has no puzzles for it. */
-function PuzzleLink({ kind, entry, puzzles }: {
-  kind: 'opening-family' | 'opening-variation'
-  entry: { key: string; name: string }
-  puzzles: number
-}) {
-  const family = kind === 'opening-family'
-  const label = family ? 'Puzzles' : entry.name
-  return <p className={styles.puzzles}>
-    {puzzles === 0
-      ? <span>{label}</span>
-      : <Link className={family ? styles.primaryLink : undefined} aria-label={family ? `Puzzles: ${entry.name}` : undefined}
-        to={`/puzzles/category/${kind}/${encodeURIComponent(entry.key)}`}>{label}</Link>}
-    <span className={styles.count}>{puzzles === 0 ? 'None in your library' : puzzles.toLocaleString()}</span>
-  </p>
-}
-
-/** What else the app has for an opening, from the position its moves reach; Lichess's study search opens in the browser. */
-function OpeningLinks({ name, line }: { name: string; line: string[] }) {
-  const at = { from: null, moves: line }
-  return <p className={styles.links}>
-    {line.length > 0 && <>
-      <Link to={routePath(studyHref(at))} aria-label={`Study ${name}`}>Study</Link>
-      <Link to={routePath(explorerHref(at))} aria-label={`Explorer and notes: ${name}`}>Explorer and notes</Link>
-      <Link to={routePath(newRepertoireHref(line))} aria-label={`New repertoire from ${name}`}>New repertoire</Link>
-    </>}
-    <a href={studySearchUrl(name)} target="_blank" rel="noreferrer" aria-label={`Find studies on Lichess: ${name}`}>Find studies on Lichess</a>
-  </p>
-}
-
-/** Lower case, without accents, and other signs as spaces: "caro kann" finds "Caro-Kann". */
-function searchable(text: string) {
-  return text.normalize('NFD').replace(/\p{M}|['’]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-}
-
-/** A search over openings with an Add button for each; {@code suggestions} show before anything is typed. */
-function Search({ label, entries, suggestions = [], added, onAdd }: {
-  label: string
-  entries: PuzzleCategory[]
-  suggestions?: PuzzleCategory[]
-  added: (entry: PuzzleCategory) => boolean
-  onAdd: (entry: PuzzleCategory) => void
-}) {
-  const id = useId()
-  const [query, setQuery] = useState('')
-  const words = searchable(query).split(' ').filter((word) => word !== '')
-  const found = words.length === 0 ? suggestions : entries.filter((entry) => {
-    const name = searchable(entry.name)
-    return words.every((word) => name.includes(word))
-  })
-  return <div className={styles.search}>
-    <label htmlFor={id}>{label}</label>
-    <input id={id} type="search" value={query} maxLength={80} autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
-    <p className={styles.count} aria-live="polite">
-      {words.length > 0 && found.length === 0 && 'No openings match.'}
-      {found.length > MAX_RESULTS &&
-        `Showing the ${MAX_RESULTS} with the most puzzles, of ${found.length.toLocaleString()}. Type more to find the others.`}
-    </p>
-    {found.length > 0 && <ul className={styles.results} aria-label={`${label}: results`}>
-      {found.slice(0, MAX_RESULTS).map((entry) => <li key={`${entry.kind} ${entry.key}`}>
-        <span>{entry.name} <span className={styles.count}>{entry.puzzles.toLocaleString()}</span></span>
-        {added(entry)
-          ? <span className={styles.count}>Added</span>
-          : <button type="button" aria-label={`Add ${entry.name}`} onClick={() => onAdd(entry)}>Add</button>}
-      </li>)}
-    </ul>}
   </div>
 }

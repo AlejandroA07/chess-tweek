@@ -9,7 +9,10 @@ import { ExplorerRequestError, read, requireResponse } from './explorerNotes'
 
 /** An opening or variation by its Lichess category. */
 export type OpeningName = { key: string; name: string }
-/** A saved card; `line` is its opening's moves from the start, empty while unknown. */
+/**
+ * A saved card; `line` is its opening's moves from the start, empty while unknown, and `studies` and
+ * `repertoires` are the ids of those the owner connected.
+ */
 export type OpeningCard = OpeningCardBody
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -29,7 +32,9 @@ async function saveCards(cards: OpeningCard[]): Promise<OpeningCard[]> {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cards: cards.map((card) => ({ ...named(card), variations: card.variations.map(named) })) }),
+    body: JSON.stringify({ cards: cards.map((card) => ({
+      ...named(card), variations: card.variations.map(named), studies: card.studies, repertoires: card.repertoires,
+    })) }),
   })
   await requireResponse(response)
   return (await response.json() as OpeningCardsResponse).cards
@@ -38,7 +43,7 @@ async function saveCards(cards: OpeningCard[]): Promise<OpeningCard[]> {
 /** The cards with an opening added; the same list when it is there or there is no room. */
 export function withOpening(cards: OpeningCard[], opening: OpeningName): OpeningCard[] {
   if (cards.length >= MAX_CARDS || cards.some((card) => card.key === opening.key)) return cards
-  return [...cards, { key: opening.key, name: opening.name, line: [], variations: [] }]
+  return [...cards, { key: opening.key, name: opening.name, line: [], variations: [], studies: [], repertoires: [] }]
 }
 
 /** The cards with a variation on an opening's card, which is added first when it is missing. */

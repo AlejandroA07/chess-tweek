@@ -1220,6 +1220,8 @@ describe('App', () => {
     ['#/openings/repertoires', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/new/line/e2e4', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/3/line/d2d4', 'Repertoire', 'Repertoires'],
+    ['#/openings/repertoires/3/train', 'Train Repertoires', 'Repertoires'],
+    ['#/openings/repertoires/opening/London_System/train', 'Train Repertoires', 'Repertoires'],
   ])('titles %s and marks its sub-menu entry', (hash, title, entry) => {
     window.location.hash = hash
     render(<App />)

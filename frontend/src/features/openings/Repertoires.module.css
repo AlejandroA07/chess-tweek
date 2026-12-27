@@ -1,7 +1,6 @@
-/* Repertoires: the list, the new-repertoire form, and the Build view's own parts. The panels,
+/* Repertoires: the page with its board and list, training, and the Build view's own parts. The panels,
    board column, move lists, and tables are the explorer's (Openings.module.css). */
 
-.repertoireList,
 .prepared,
 .gapList {
   display: grid;
@@ -9,25 +8,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.repertoireList li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.repertoireList a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--color-primary);
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
 }
 
 .repertoireNote { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -56,15 +36,6 @@
 
 .form textarea {
   resize: vertical;
-}
-
-.newBoard {
-  margin-top: var(--space-4);
-}
-
-.form input[type='file'] {
-  min-height: 2.75rem;
-  font: inherit;
 }
 
 .form p {
@@ -182,10 +153,129 @@
   text-decoration-thickness: 2px;
 }
 
-.summaryList {
+/* The opening on the left, the board left of the middle, and the openings on the right. */
+.studio {
+  display: grid;
+  grid-template-columns: minmax(11rem, 14rem) minmax(20rem, min(44rem, calc(100vh - 10rem))) minmax(17rem, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.studioInfo {
   display: grid;
   gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-4);
-  line-height: 1.5;
+  min-width: 0;
+}
+
+.studioBoard { min-width: 0; }
+.studio input[type='radio'] { accent-color: var(--color-primary); }
+
+.info h2 { overflow-wrap: anywhere; }
+.info p { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.gameMoves { line-height: 1.7; }
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+}
+
+.toggle input { accent-color: var(--color-primary); }
+.evaluation { margin: 0; }
+
+.library,
+.libraryRepertoires {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library > li {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.libraryRow,
+.libraryRepertoires li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Train all stays beside the opening's name, which wraps instead. */
+.libraryRow { flex-wrap: nowrap; }
+
+.libraryRepertoires { gap: var(--space-2); padding: var(--space-2) 0 var(--space-2) var(--space-4); }
+
+.libraryName {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.libraryName::before { content: '+' / ''; display: inline-block; width: 1.25rem; font-family: var(--font-technical); }
+.libraryName[aria-expanded='true']::before { content: '−' / ''; }
+
+.repertoireName { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+
+.train {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.train:hover { background: var(--color-surface-subtle); }
+
+.train[aria-current] {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.connect {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.libraryName:focus-visible,
+.train:focus-visible,
+.connect:focus-visible,
+.toggle input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+  .studio { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .studio > :first-child { grid-column: 1 / -1; }
+}
+
+/* On a phone the board comes first. */
+@media (max-width: 760px) {
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .studioBoard { order: -1; }
 }

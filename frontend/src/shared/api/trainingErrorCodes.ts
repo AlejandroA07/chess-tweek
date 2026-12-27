@@ -45,8 +45,4 @@ export const SERVER_ERROR = {
   tooManyRepertoireMoves: 'too_many_repertoire_moves',
   repertoireMoveConflict: 'repertoire_move_conflict',
   tooManyRepertoires: 'too_many_repertoires',
-  repertoireSessionNotFound: 'repertoire_session_not_found',
-  repertoireSessionFinished: 'repertoire_session_finished',
-  repertoireSessionStale: 'repertoire_session_stale',
-  noBetterMove: 'no_better_move',
 } as const

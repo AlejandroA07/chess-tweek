@@ -260,24 +260,6 @@ export interface DetailBody {
     startUci: string[];
 }
 
-export interface DrillBody {
-    answered: number;
-    color: RepertoireColor;
-    feedback: FeedbackBody | null;
-    fen: string;
-    limit: number;
-    line: string[];
-    newLine: boolean;
-    note: string | null;
-    problem: TrainerProblem | null;
-    repertoireId: number;
-    repertoireName: string;
-    retryAfterSeconds: number | null;
-    sessionId: number;
-    stage: TrainerStage;
-    startFen: string;
-}
-
 export interface EngineLineResponse {
     centipawns: number | null;
     mate: number | null;
@@ -350,18 +332,6 @@ export interface FeatureRatingResponse {
     low: number;
     rating: number | null;
     waiting: boolean;
-}
-
-export interface FeedbackBody {
-    betterMove: RepertoireTrainerMoveBody | null;
-    betterScore: ScoreBody | null;
-    expected: RepertoireTrainerMoveBody;
-    expectedScore: ScoreBody | null;
-    note: string | null;
-    played: RepertoireTrainerMoveBody;
-    playedScore: ScoreBody | null;
-    reply: RepertoireTrainerMoveBody | null;
-    right: boolean;
 }
 
 export interface FilterResponse {
@@ -1331,23 +1301,6 @@ export interface RepertoireSummaryBody {
     updatedAt: DateAsString;
 }
 
-export interface RepertoireTrainerMoveBody {
-    san: string;
-    uci: string;
-}
-
-export interface RepertoireTrainerSummaryBody {
-    answered: number;
-    finished: boolean;
-    known: number;
-    learned: number;
-    newPositions: number;
-    repertoireId: number;
-    rightFirst: number;
-    sessionId: number;
-    weakest: WeakBody[];
-}
-
 export interface RepetitionResponse {
     lists: ListCountResponse[];
 }
@@ -1393,11 +1346,6 @@ export interface SavedPlaythroughsSummaryResponse {
     savedAt: DateAsString;
     startFen: string;
     title: string | null;
-}
-
-export interface ScoreBody {
-    centipawns: number | null;
-    mate: number | null;
 }
 
 export interface ScoreResponse {
@@ -1632,13 +1580,6 @@ export interface VersionResponse {
     id: number;
 }
 
-export interface WeakBody {
-    fen: string;
-    line: string[];
-    right: number;
-    wrong: number;
-}
-
 export interface WikibooksBody {
     page: PageBody | null;
     status: WikibooksStatus;
@@ -1811,10 +1752,6 @@ export type StudyEnding = "left_theory" | "repetition" | "ply_limit" | "interrup
 export type TheoryDatabase = "lichess" | "masters";
 
 export type TheoryStatus = "in_theory" | "left_theory";
-
-export type TrainerProblem = "engine_no_profile" | "engine_profile_outdated" | "engine_busy" | "engine_unavailable" | "engine_failed" | "lichess_rate_limited" | "lichess_unavailable";
-
-export type TrainerStage = "your_move" | "replay" | "pending" | "finished";
 
 export type TrainingList = "hard_to_solve" | "wrong_moves" | "worth_repeating" | "retiring" | "mastered";
 

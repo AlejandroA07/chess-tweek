@@ -12,6 +12,17 @@ Owner decisions of 2026-12-27, for issue #233. They replace the decision of 2026
 6. **Deleting a move** asks first, and also deletes the moves that only it led to. A position that another line still reaches keeps its moves.
 7. **Existing repertoires stay** with their moves and training progress (migration V67). Moves the app added earlier cannot be told apart from the owner's.
 
-## Not decided yet
+## The page
 
-The repertoire trainer still adds moves by itself: Stockfish's best move for the owner and the most played Lichess replies. The owner wants no automatic builder. Open is whether training then drills only the saved moves or is removed.
+8. **Layout:** the opening on the board and its variation are on the left, the board is left of the middle, and My Openings are listed by name on the right. Clicking an opening shows the repertoires connected to it. A new account sees only the board.
+9. **No opening chosen:** a repertoire can be saved without an opening. It is then listed in this section until the owner connects it, in the form or in the list. When there are no openings, the page says so.
+
+## Training
+
+10. **Only saved moves.** Training replaces the earlier trainer, which added Stockfish's and Lichess's moves. It never changes a repertoire and writes nothing to the server. The earlier trainer's results stay in the database, unused.
+11. **One or all:** each repertoire has a Train button, and each opening one for all its repertoires together. A line starts at the first move of the game. When an opening has repertoires for both sides, the owner picks the side, and each side has its own round.
+12. **A wrong move** goes back, and the page names the right one. A line is finished only by following it to its last move. A move that leads only to lines finished in this round also goes back, with the next move to play.
+13. **The other side** plays only saved replies that lead to an unfinished line: the most common in Lichess games first, or at random. Without Lichess the replies are random, and the page says so.
+14. **After the last move** the owner takes the next line, plays on for both sides, or plays on against Stockfish. Stockfish's evaluation is off until asked for, and shows only a score.
+15. **Progress** is one round. It stays when the page is left or reloaded, has a Reset button, and is gone when the app's browser tab closes.
+16. **Move orders:** when two move orders reach one position, the replies after it are trained in full through the first order, and once through the others.

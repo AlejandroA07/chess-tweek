@@ -12,7 +12,7 @@ import { TrainingRequestError } from '../../shared/api/trainingRequestError'
 import { errorCode } from '../../shared/api/responseErrorCode'
 
 export {
-  REPERTOIRES, newRepertoireHref, parseRepertoireRoute, repertoireHref, type RepertoireRoute,
+  REPERTOIRES, newRepertoireHref, parseRepertoireRoute, repertoireHref, trainHref, type RepertoireRoute, type TrainTarget,
 } from './repertoireRoutes'
 
 // The response shapes are generated from the backend's records (spec 5.4).

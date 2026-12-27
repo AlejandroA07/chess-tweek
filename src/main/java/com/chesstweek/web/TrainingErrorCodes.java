@@ -52,10 +52,6 @@ public final class TrainingErrorCodes {
     public static final String TOO_MANY_REPERTOIRES = "too_many_repertoires";
     public static final String TOO_MANY_REPERTOIRE_MOVES = "too_many_repertoire_moves";
     public static final String REPERTOIRE_MOVE_CONFLICT = "repertoire_move_conflict";
-    public static final String REPERTOIRE_SESSION_NOT_FOUND = "repertoire_session_not_found";
-    public static final String REPERTOIRE_SESSION_FINISHED = "repertoire_session_finished";
-    public static final String REPERTOIRE_SESSION_STALE = "repertoire_session_stale";
-    public static final String NO_BETTER_MOVE = "no_better_move";
     public static final String PROFILE_EXISTS = "profile_exists";
     public static final String PROFILE_NOT_FOUND = "profile_not_found";
 

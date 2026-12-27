@@ -36,7 +36,7 @@ export const openingsHandle: PageHandle = {
     if (page !== null) return { section, title: OPENINGS_TITLES[page], centered: page === 'home', wide: true }
     if (card !== null) return { section, title: OPENINGS_TITLES.mine, wide: true }
     if (repertoire !== null) {
-      const title = repertoire.kind === 'list' ? 'Repertoires' : repertoire.kind === 'trainer' ? 'Repertoire Trainer' : 'Repertoire'
+      const title = repertoire.kind === 'list' ? 'Repertoires' : repertoire.kind === 'train' ? 'Train Repertoires' : 'Repertoire'
       return { section, title, wide: true }
     }
     if (explorer !== null) return { section, title: 'Explorer', wide: true }

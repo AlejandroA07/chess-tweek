@@ -16,7 +16,6 @@ public interface RepertoireStore {
             Title title,
             Color color,
             String startMoves,
-            String fixedMoves,
             long coverageTarget,
             Instant updatedAt) {
 
@@ -35,9 +34,8 @@ public interface RepertoireStore {
 
     boolean nameTaken(String accountId, String name, String subname, Long exceptId);
 
-    /** {@code fixedMoves} are the owner's fixed moves in SAN, comma-separated; empty for none. */
     long create(
-            String accountId, Title title, Color color, String startMoves, String fixedMoves, long coverageTarget,
+            String accountId, Title title, Color color, String startMoves, long coverageTarget,
             List<StoredMove> moves, Instant now);
 
     void update(String accountId, long id, Title title, long coverageTarget, Instant now);
@@ -45,7 +43,7 @@ public interface RepertoireStore {
     /** Marks a repertoire changed; false when the account has no such repertoire. */
     boolean touch(String accountId, long id, Instant now);
 
-    /** Deletes a repertoire with its moves and its trainer sessions and progress. */
+    /** Deletes a repertoire with its moves and the results of its earlier trainer. */
     void delete(String accountId, long id);
 
     /** Moves of a repertoire the account owns; empty for any other. */
@@ -56,6 +54,6 @@ public interface RepertoireStore {
     /** Adds moves to a repertoire the account owns and marks it changed. */
     void addMoves(String accountId, long id, List<StoredMove> moves, Instant now);
 
-    /** Removes moves (position key and UCI), and the training progress at their positions, from a repertoire the account owns. */
+    /** Removes moves (position key and UCI), and the earlier trainer's results at their positions, from a repertoire the account owns. */
     void removeMoves(String accountId, long id, List<StoredMove> moves, Instant now);
 }

@@ -159,7 +159,7 @@ Built first in Phase 2 (owner decision 10), alongside the Lichess check that 2.1
 | Openings | Masters explorer, studying a Masters game | needs a piece | Lichess (Lichess itself needs no login here; needs only the internet by decision 19) |
 | Openings | Lichess explorer statistics | cached | Lichess; shows saved results with their date when Lichess cannot be reached |
 | Openings | Repertoire coverage and gaps | needs a piece | Lichess |
-| Openings | Repertoire trainer | needs a piece | Lichess and Stockfish, for every move (works without Lichess by decision 21) |
+| Openings | Repertoire training | local (since 2026-12-27, [Repertoires](my-repertoires.md)) | Lichess only for the most common reply order, Stockfish only for the optional evaluation |
 | Openings | Study a variation, playthrough theory replies | needs a piece | Lichess |
 | Openings | Engine line, playthrough replies after theory | needs a piece | Stockfish |
 | Settings | Lichess game import | needs a piece | Lichess |
@@ -254,7 +254,7 @@ Ideas kept for that discussion: live board diagrams on dashboard cards (the next
 | 18 | Another Lichess account connected | Ask: Settings says which account imports into the profile and offers to import from the connected one from now on; nothing changes until the owner chooses. | 2026-12-16 |
 | 19 | Masters explorer without Lichess | It needs only the internet: Lichess answers it without a login, so the app stops asking for the Lichess session first (Part 2.5). | 2026-12-17 |
 | 20 | Lichess rating without the connection | The rating after the newest stored rated Rapid Lichess game, with its date, as Chess.com's is shown; the live rating replaces it when connected. No new storage (Part 2.5). | 2026-12-17 |
-| 21 | Repertoire trainer without Lichess | It trains the stored lines without Lichess and leaves out only the most played replies, as Guided Game does with manual replies (Part 2.5). | 2026-12-17 |
+| 21 | Repertoire trainer without Lichess | Replaced on 2026-12-27 by [Repertoires](my-repertoires.md), rules 10 to 16. It was: it trains the stored lines without Lichess and leaves out only the most played replies, as Guided Game does with manual replies (Part 2.5). | 2026-12-17 |
 | 22 | Missing pieces and their status | One line in place of a feature whose piece is missing, "Needs Lichess. Connect it in Settings." (or Chess.com, Stockfish, the Puzzle download), with Settings as a link; one status panel at the top of Settings for Lichess, Chess.com, Stockfish, and the Puzzle library (Part 2.5). | 2026-12-17 |
 | 23 | Where Stockfish is looked for | The configuration file's Stockfish path if set, else the first `stockfish` on the system PATH, else Homebrew's places on Apple silicon and Intel Macs (Part 3.2). | 2026-12-19 |
 | 24 | No file chosen in Settings | Dropped after it was built. Checking a chosen file means running it, so the field would let the app's page start any program, and the PATH search already finds Stockfish wherever a terminal can. A copy no terminal can find is named in the configuration file instead. Settings keeps showing where Stockfish was found and whether it answered (Part 3.2). | 2026-12-19 |

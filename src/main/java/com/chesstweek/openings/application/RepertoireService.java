@@ -83,7 +83,7 @@ public class RepertoireService implements Repertoires {
             throw new RepertoireException(Reason.NAME_TAKEN);
         }
         String start = String.join(",", startLine.steps().stream().map(ExplorerLine.Step::uci).toList());
-        long id = store.create(accountId, title, color, start, "", DEFAULT_TARGET, moves, clock.instant());
+        long id = store.create(accountId, title, color, start, DEFAULT_TARGET, moves, clock.instant());
         return detail(accountId, id).orElseThrow();
     }
 

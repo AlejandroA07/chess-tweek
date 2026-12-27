@@ -32,7 +32,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     public List<StoredRepertoire> all(String accountId) {
         checkAccount(accountId);
         return jdbc.query("""
-                        SELECT id, name, subname, note, color, start_moves, fixed_moves, coverage_target, updated_at_ms
+                        SELECT id, name, subname, note, color, start_moves, coverage_target, updated_at_ms
                         FROM training_repertoire WHERE account_id = ? ORDER BY id
                         """,
                 JdbcRepertoireStore::repertoire,
@@ -44,7 +44,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     public Optional<StoredRepertoire> find(String accountId, long id) {
         checkAccount(accountId);
         return jdbc.query("""
-                        SELECT id, name, subname, note, color, start_moves, fixed_moves, coverage_target, updated_at_ms
+                        SELECT id, name, subname, note, color, start_moves, coverage_target, updated_at_ms
                         FROM training_repertoire WHERE account_id = ? AND id = ?
                         """,
                         JdbcRepertoireStore::repertoire,
@@ -82,16 +82,16 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Override
     @Transactional
     public long create(
-            String accountId, Title title, Color color, String startMoves, String fixedMoves, long coverageTarget,
+            String accountId, Title title, Color color, String startMoves, long coverageTarget,
             List<StoredMove> moves, Instant now) {
         checkAccount(accountId);
         var keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement("""
                     INSERT INTO training_repertoire
-                        (account_id, name, subname, note, color, start_moves, fixed_moves, coverage_target,
+                        (account_id, name, subname, note, color, start_moves, coverage_target,
                          created_at_ms, updated_at_ms)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, new String[] {"id"});
             statement.setString(1, accountId);
             statement.setString(2, title.name());
@@ -99,10 +99,9 @@ public class JdbcRepertoireStore implements RepertoireStore {
             statement.setString(4, title.note());
             statement.setString(5, color.value());
             statement.setString(6, startMoves);
-            statement.setString(7, fixedMoves);
-            statement.setLong(8, coverageTarget);
+            statement.setLong(7, coverageTarget);
+            statement.setLong(8, now.toEpochMilli());
             statement.setLong(9, now.toEpochMilli());
-            statement.setLong(10, now.toEpochMilli());
             return statement;
         }, keys);
         Number key = keys.getKey();
@@ -128,7 +127,7 @@ public class JdbcRepertoireStore implements RepertoireStore {
     @Transactional
     public void delete(String accountId, long id) {
         checkAccount(accountId);
-        // Foreign keys are not enforced, so the rows that belong to the repertoire go first.
+        // The rows that belong to the repertoire go first, with the results of the trainer before 2026-12-27.
         for (String statement : List.of(
                 """
                 DELETE FROM training_repertoire_session_retry WHERE session_id IN
@@ -267,7 +266,6 @@ public class JdbcRepertoireStore implements RepertoireStore {
                 Color.fromValue(row.getString("color"))
                         .orElseThrow(() -> new IllegalStateException("Unknown repertoire colour")),
                 row.getString("start_moves"),
-                row.getString("fixed_moves"),
                 row.getLong("coverage_target"),
                 Instant.ofEpochMilli(row.getLong("updated_at_ms")));
     }

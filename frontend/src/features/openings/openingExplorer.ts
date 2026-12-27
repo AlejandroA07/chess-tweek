@@ -21,7 +21,6 @@ import type {
   OpenedResponse,
   OpeningExplorerOpeningResponse,
   OpeningExplorerPlayerResponse,
-  OpeningNotesStarterBody,
   PageBody,
   PlaythroughReplyResponse,
   ReplyPlayedResponse,
@@ -34,7 +33,6 @@ import type {
   SideLineAtBody,
   StudyBody,
   StudyMoveResponse,
-  StudySourcesStarterBody,
   StudyVariationResponse,
   TopGameResponse,
   WikibooksBody,
@@ -86,7 +84,6 @@ export type MyGamesStatistics = { results: Results; moves: ExplorerMove[]; recen
 export type LineStep = LineMoveResponse
 export type Line = LineResponse
 
-export type StarterNote = OpeningNotesStarterBody
 export type Note = NoteBody
 export type MyGamesFilter = { color: '' | 'white' | 'black'; speed: '' | Speed; source: '' | 'lichess' | 'chesscom' }
 
@@ -126,7 +123,7 @@ export async function saveNote(fen: string, text: string): Promise<void> {
   await write('PUT', '/api/explorer/notes', { fen, text })
 }
 
-export async function resetNote(fen: string): Promise<void> {
+export async function deleteNote(fen: string): Promise<void> {
   await write('DELETE', `/api/explorer/notes?${new URLSearchParams({ fen })}`)
 }
 
@@ -385,7 +382,6 @@ export function scoreText(line: Pick<EngineLine, 'centipawns' | 'mate'>): string
   return `${pawns > 0 ? '+' : pawns < 0 ? '−' : ''}${Math.abs(pawns).toFixed(2)}`
 }
 
-export type StarterStudy = StudySourcesStarterBody
 export type SavedStudy = StudyBody
 export type StudySources = SourcesBody
 export type StudyMatch = MatchBody
@@ -397,7 +393,6 @@ export type WikibooksPage = PageBody
 
 export async function fetchSources(signal?: AbortSignal): Promise<StudySources> {
   const value = await studyRead('/api/study/sources', signal) as StudySources
-  for (const starter of value.starters) studyLink(starter)
   value.studies.forEach(studyLink)
   return value
 }

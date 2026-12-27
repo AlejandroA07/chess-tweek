@@ -16,7 +16,6 @@ import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.openings.api.OpeningNotes;
@@ -37,20 +36,6 @@ public class RepertoireService implements Repertoires {
 
     private static final ExplorerPosition START = ExplorerPosition.parse(RepertoirePgn.START_FEN).orElseThrow();
 
-    /**
-     * The starting repertoires: a name, a colour, start moves, the owner's fixed moves in SAN (the
-     * trainer plays them whenever legal), and lines of prepared moves.
-     */
-    private record Seed(String name, Color color, List<String> start, List<String> fixed, List<List<String>> lines) {}
-
-    private static final List<Seed> SEEDS = List.of(
-            new Seed("London System", Color.WHITE, List.of(), List.of("d4", "Bf4"), List.of(
-                    List.of("d2d4", "d7d5", "c1f4"),
-                    List.of("d2d4", "g8f6", "c1f4"))),
-            new Seed("Caro-Kann Defense", Color.BLACK, List.of("e2e4"), List.of("c6", "d5"), List.of(
-                    List.of("c7c6", "d2d4", "d7d5"),
-                    List.of("c7c6", "b1c3", "d7d5"))));
-
     private final RepertoireStore store;
     private final OpeningNotes notes;
     private final OpeningExplorer explorer;
@@ -69,9 +54,7 @@ public class RepertoireService implements Repertoires {
     }
 
     @Override
-    @Transactional
     public List<Summary> list(String accountId) {
-        seed(accountId);
         return store.all(accountId).stream()
                 .map(stored -> summary(accountId, stored))
                 .toList();
@@ -269,11 +252,10 @@ public class RepertoireService implements Repertoires {
         return RepertoireGraph.of(RepertoireGraph.startLine(repertoire), store.moves(accountId, repertoire.id()));
     }
 
-    /** The note that shows at a position; a starter note the owner hid shows nothing. */
+    /** The owner's note at a position. */
     private Optional<String> visibleNote(String accountId, ExplorerPosition position) {
         return notes.note(accountId, position)
-                .map(OpeningNotes.Note::text)
-                .filter(text -> !text.isBlank());
+                .map(OpeningNotes.Note::text);
     }
 
 
@@ -325,36 +307,5 @@ public class RepertoireService implements Repertoires {
 
     private StoredRepertoire found(String accountId, long id) {
         return store.find(accountId, id).orElseThrow(() -> new RepertoireException(Reason.NOT_FOUND));
-    }
-
-    /** Creates the London System and Caro-Kann repertoires the first time the account lists them. */
-    private void seed(String accountId) {
-        Instant now = clock.instant();
-        if (!store.markSeeded(accountId, now)) {
-            return;
-        }
-        for (Seed seed : SEEDS) {
-            if (store.nameTaken(accountId, seed.name(), null)) {
-                continue;
-            }
-            ExplorerLine start = ExplorerLine.play(START, seed.start()).orElseThrow();
-            long id = store.create(accountId, seed.name(), seed.color(), String.join(",", seed.start()),
-                    String.join(",", seed.fixed()), DEFAULT_TARGET, now);
-            var moves = new ArrayList<StoredMove>();
-            var known = new HashSet<String>();
-            int ordinal = 0;
-            for (List<String> line : seed.lines()) {
-                ExplorerLine played = ExplorerLine.play(start.end(), line).orElseThrow();
-                ExplorerPosition from = start.end();
-                for (ExplorerLine.Step step : played.steps()) {
-                    if (known.add(from.key() + " " + step.uci())) {
-                        moves.add(new StoredMove(from.key(), step.uci(), step.san(),
-                                step.position().key(), step.position().fen(), ordinal++));
-                    }
-                    from = step.position();
-                }
-            }
-            store.addMoves(accountId, id, moves, now);
-        }
     }
 }

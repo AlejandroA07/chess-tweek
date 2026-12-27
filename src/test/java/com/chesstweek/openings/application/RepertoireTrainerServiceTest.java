@@ -69,13 +69,29 @@ class RepertoireTrainerServiceTest {
         repertoires = new RepertoireService(store, notes, explorer, clock);
         trainer = new RepertoireTrainerService(
                 store, application.getBean(RepertoireTrainerStore.class), notes, explorer, clock, new FirstChoice());
-        london = repertoires.list("owner").getFirst().id();
+        london = london();
         // Every reply below is played 1,000 times or more (the default target), so lines go on.
         explorer.answer("d4", 100_000, Map.of("d7d5", 50_000L, "g8f6", 30_000L, "e7e6", 20_000L));
         explorer.answer("d4 d5 Bf4", 40_000, Map.of("g8f6", 25_000L, "c7c5", 15_000L));
         explorer.answer("d4 Nf6 Bf4", 30_000, Map.of("d7d5", 20_000L, "e7e6", 10_000L));
         engine.best("d4 d5 Bf4 Nf6", "e2e3", 30);
         engine.best("d4 Nf6 Bf4 d5", "e2e3", 30);
+    }
+
+    /** The London System with its fixed moves 1.d4 and 2.Bf4, and those moves after 1...d5 and 1...Nf6. */
+    private long london() {
+        var store = application.getBean(RepertoireStore.class);
+        Instant now = Instant.parse("2026-12-05T12:00:00Z");
+        long id = store.create("owner", "London System", Repertoires.Color.WHITE, "", "d4,Bf4", Repertoires.DEFAULT_TARGET, now);
+        int ordinal = 0;
+        for (List<String> move : List.of(List.of("", "d2d4"), List.of("d4", "d7d5"), List.of("d4 d5", "c1f4"),
+                List.of("d4", "g8f6"), List.of("d4 Nf6", "c1f4"))) {
+            ExplorerPosition from = position(move.getFirst());
+            var step = com.chesstweek.shared.chess.ExplorerLine.play(from, List.of(move.getLast())).orElseThrow().steps().getFirst();
+            store.addMoves("owner", id, List.of(new RepertoireStore.StoredMove(
+                    from.key(), step.uci(), step.san(), step.position().key(), step.position().fen(), ordinal++)), now);
+        }
+        return id;
     }
 
     @AfterEach
@@ -171,6 +187,7 @@ class RepertoireTrainerServiceTest {
     void aMistakeShowsTheRightMoveAndItsScoresThenAsksForItAndComesBack() {
         engine.best("d4 d5", "c1f4", 25);
         engine.score("d4 d5 Nf3", -120);
+        application.getBean(OpeningNotes.class).save("owner", position("d4 d5 Bf4"), "The bishop comes out first.");
         Drill drill = trainer.start("owner", london, "token", engine);
         drill = trainer.answer("owner", drill.sessionId(), "d2d4", "token", engine);
 
@@ -182,7 +199,7 @@ class RepertoireTrainerServiceTest {
         assertThat(drill.feedback().played().san()).isEqualTo("Nf3");
         assertThat(drill.feedback().expectedScore().centipawns()).isEqualTo(25);
         assertThat(drill.feedback().playedScore().centipawns()).isEqualTo(-120);
-        assertThat(drill.feedback().note()).isNotBlank();
+        assertThat(drill.feedback().note()).isEqualTo("The bishop comes out first.");
         assertThat(drill.feedback().betterMove()).isNull();
         assertThat(drill.answered()).isEqualTo(2);
 

@@ -56,7 +56,7 @@ export function OpeningsDashboard({
         },
         {
           title: 'My Openings',
-          detail: 'A card for each opening you add, with the variations you save on it. Each one opens its puzzles.',
+          detail: 'A card for each opening you add, with the variations you save on it. Each one opens its puzzles, a study of it, the explorer, and a new repertoire.',
           href: MY_OPENINGS,
           status: connectedStatus(connectionState, openings),
         },
@@ -68,7 +68,7 @@ export function OpeningsDashboard({
         },
         {
           title: 'Repertoires',
-          detail: 'Your prepared moves for each opening you play, starting with the London System and the Caro-Kann Defense. See the gaps that club players at your level will test, import and export PGN.',
+          detail: 'Your prepared moves for each opening you play. See the gaps that club players at your level will test, import and export PGN.',
           href: REPERTOIRES,
           status: connectedStatus(connectionState, repertoires),
         },

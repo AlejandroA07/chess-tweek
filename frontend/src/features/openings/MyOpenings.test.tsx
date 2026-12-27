@@ -16,6 +16,8 @@ const CATEGORIES = [
   category('opening-variation', 'Queens_Pawn_Game_London_System', "Queen's Pawn Game London System", 200, 'Queens_Pawn_Game'),
 ]
 
+const LINES: Record<string, string[]> = { 'Caro-Kann_Defense': ['e2e4', 'c7c6'] }
+
 /** A server that keeps the cards it is given; {@code failing} refuses the next saves. */
 function server(cards: OpeningCard[] = [], categories = CATEGORIES) {
   const state = { cards, failing: false, saves: [] as OpeningCard[][] }
@@ -25,13 +27,21 @@ function server(cards: OpeningCard[] = [], categories = CATEGORIES) {
       if (state.failing) return json({ error: 'training_unavailable' }, 503)
       state.cards = (JSON.parse(init.body as string) as { cards: OpeningCard[] }).cards
       state.saves.push(state.cards)
-      return new Response(null, { status: 204 })
+      return json({ cards: withLines(state.cards) })
     }
-    if (url === '/api/openings/cards') return json({ cards: state.cards })
+    if (url === '/api/openings/cards') return json({ cards: withLines(state.cards) })
     if (url.endsWith('/categories')) return json({ categories })
     throw new Error(`Unexpected request: ${url}`)
   })))
   return state
+}
+
+/** The cards as the server returns them, with the moves of the openings it knows. */
+function withLines(cards: OpeningCard[]) {
+  const line = (key: string) => LINES[key] ?? []
+  return cards.map((card) => ({
+    ...card, line: line(card.key), variations: card.variations.map((entry) => ({ ...entry, line: line(entry.key) })),
+  }))
 }
 
 function json(body: unknown, status = 200) {
@@ -75,8 +85,25 @@ describe('MyOpenings', () => {
     await waitFor(() => expect(state.cards).toEqual([]))
   })
 
+  it('leads from a card to the study, the explorer, a new repertoire, and Lichess studies', async () => {
+    server([
+      { key: 'Caro-Kann_Defense', name: 'Caro-Kann Defense', line: [], variations: [] },
+      { key: 'London_System', name: 'London System', line: [], variations: [] },
+    ])
+    renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
+    await screen.findByRole('heading', { name: 'Caro-Kann Defense' })
+    expect(href('Study Caro-Kann Defense')).toBe('#/openings/study/line/e2e4,c7c6')
+    expect(href('Explorer and notes: Caro-Kann Defense')).toBe('#/openings/explore/line/e2e4,c7c6')
+    expect(href('New repertoire from Caro-Kann Defense')).toBe('#/openings/repertoires/new/line/e2e4,c7c6')
+    expect(href('Find studies on Lichess: Caro-Kann Defense')).toBe('https://lichess.org/study/search?q=Caro-Kann+Defense')
+    // Without known moves only the puzzles and the search are left.
+    expect(screen.queryByRole('link', { name: 'Study London System' })).not.toBeInTheDocument()
+    expect(href('Find studies on Lichess: London System')).toContain('q=London+System')
+  })
+
   it('saves variations on a card, also those Lichess files under another opening', async () => {
-    const state = server([{ key: 'London_System', name: 'London System', variations: [] }])
+    const state = server([{ key: 'London_System', name: 'London System', line: [], variations: [] }])
     renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add a variation to London System' }))
@@ -87,7 +114,7 @@ describe('MyOpenings', () => {
 
     const saved = within(await screen.findByRole('list', { name: 'Variations on London System' }))
     await saved.findByRole('link', { name: "Queen's Pawn Game London System" })
-    expect(saved.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    expect(saved.getAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('#/puzzles')).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Poisoned Pawn Variation', '#/puzzles/category/opening-variation/London_System_Poisoned_Pawn_Variation'],
       ["Queen's Pawn Game London System", '#/puzzles/category/opening-variation/Queens_Pawn_Game_London_System'],
     ])
@@ -118,11 +145,11 @@ describe('MyOpenings', () => {
   })
 
   it('keeps a card without a link when the library has no puzzles for it', async () => {
-    server([{ key: 'Bird_Opening', name: 'Bird Opening', variations: [] }], [])
+    server([{ key: 'Bird_Opening', name: 'Bird Opening', line: [], variations: [] }], [])
     renderWithRouter(<MyOpenings onSessionFailure={vi.fn()} />)
     expect(await screen.findByRole('heading', { name: 'Bird Opening' })).toBeInTheDocument()
     expect(screen.getByText('None in your library')).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Puzzles/ })).not.toBeInTheDocument()
     expect(screen.getByText(/No openings to search yet/)).toBeInTheDocument()
   })
 
@@ -140,7 +167,7 @@ describe('MyOpenings', () => {
 })
 
 describe('the saved openings', () => {
-  const opening = (index: number) => ({ key: `Opening_${index}`, name: `Opening ${index}` })
+  const opening = (index: number) => ({ key: `Opening_${index}`, name: `Opening ${index}`, line: [] })
 
   it('stay the same list when there is no room', () => {
     const full = Array.from({ length: 100 }, (_, index) => ({ ...opening(index), variations: [] }))

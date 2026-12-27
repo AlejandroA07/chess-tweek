@@ -463,7 +463,6 @@ public class RepertoireTrainerService implements RepertoireTrainer {
         private String note(ExplorerPosition position) {
             return notes.note(accountId, position)
                     .map(OpeningNotes.Note::text)
-                    .filter(text -> !text.isBlank())
                     .orElse(null);
         }
     }

@@ -9,9 +9,9 @@ import java.util.Set;
 /**
  * Opening repertoires (Stage 11): named sets of prepared moves for one colour from a start
  * position. In a position where the repertoire's colour is to move it holds one move; where the
- * other side is to move, any number of replies. The moves are not edited by hand: the starting
- * repertoires bring their first moves, and the repertoire trainer (Stage 12) adds Stockfish's best
- * move as it meets new positions (owner decisions, 2026-12-06). Moves are kept per position, so a
+ * other side is to move, any number of replies. The moves are not edited by hand: the
+ * repertoire trainer (Stage 12) adds Stockfish's best move as it meets new positions (owner
+ * decisions, 2026-12-06). Moves are kept per position, so a
  * different move order into a prepared position meets the same moves (a transposition). Notes are
  * the shared per-position {@link OpeningNotes}.
  *
@@ -33,7 +33,7 @@ public interface Repertoires {
     Set<OpeningExplorer.RatingGroup> COVERAGE_RATINGS =
             Set.of(OpeningExplorer.RatingGroup.R1600, OpeningExplorer.RatingGroup.R1800);
 
-    /** Every repertoire of the account; the London System and Caro-Kann ones are created once. */
+    /** Every repertoire of the account; there are none until the owner makes one. */
     List<Summary> list(String accountId);
 
     Optional<Detail> detail(String accountId, long id);

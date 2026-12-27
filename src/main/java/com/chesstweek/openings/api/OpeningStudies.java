@@ -13,8 +13,7 @@ import com.chesstweek.shared.chess.ExplorerPosition;
  * Public Lichess studies the owner adds by link (Stage 10 Part 4b). A study is downloaded only when
  * the owner adds or refreshes it, saved only in the local database for that account, and each
  * chapter's main line and side lines are attached to every position they pass through
- * (docs/specs/study-side-lines.md). The project ships only the links of an approved starter list,
- * never study content.
+ * (docs/specs/study-side-lines.md). The project ships no study and suggests none.
  */
 public interface OpeningStudies {
 
@@ -24,15 +23,12 @@ public interface OpeningStudies {
     int MAX_CHAPTERS = 64;
     /** The most chapters shown at one position. */
     int MAX_MATCHES = 20;
-    /** The most side lines one study keeps, over three times the largest starter study's 1,552. */
+    /** The most side lines one study keeps, over three times the 1,552 of the largest one measured. */
     int MAX_SIDE_LINES = 5000;
     /** The most side lines of one chapter listed at one position. */
     int MAX_SIDE_MATCHES = 50;
     /** The moves of a line shown after the position. */
     int NEXT_MOVES = 6;
-
-    /** The approved starter list, in its authored order. */
-    List<StarterStudy> starterStudies();
 
     /** The account's studies, in the order they were added. */
     List<Study> studies(String accountId);
@@ -74,8 +70,6 @@ public interface OpeningStudies {
     }
 
     Pattern LINK = Pattern.compile("(?:https?://)?(?:www\\.)?lichess\\.org/study/([A-Za-z0-9]{8})(?:/[A-Za-z0-9]{8})?/?(?:#.*)?");
-
-    record StarterStudy(String id, String opening, String name, String author) {}
 
     /**
      * {@code author} is the Lichess user named as annotator, or null when the study names none.

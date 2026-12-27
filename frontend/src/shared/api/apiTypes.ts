@@ -137,6 +137,7 @@ export interface BotRepertoireResponse {
 
 export interface CardVariationBody {
     key: string;
+    line: string[];
     name: string;
 }
 
@@ -654,20 +655,6 @@ export interface ImportSummaryResponse {
     title: string;
 }
 
-export interface IndexEntryBody {
-    excerpt: string;
-    fen: string;
-    moves: string[];
-    opening: string | null;
-    source: NoteSource;
-    title: string | null;
-    uciMoves: string[];
-}
-
-export interface IndexResponse {
-    entries: IndexEntryBody[];
-}
-
 export interface IssueResponse {
     externalId: string | null;
     kind: IssueKind;
@@ -946,12 +933,8 @@ export interface NewBySourceResponse {
 }
 
 export interface NoteBody {
-    opening: string | null;
-    source: NoteSource;
-    starter: OpeningNotesStarterBody | null;
     text: string;
-    title: string | null;
-    updatedAt: DateAsString | null;
+    updatedAt: DateAsString;
 }
 
 export interface NoteResponse {
@@ -993,6 +976,7 @@ export interface Opening {
 
 export interface OpeningCardBody {
     key: string;
+    line: string[];
     name: string;
     variations: CardVariationBody[];
 }
@@ -1010,13 +994,6 @@ export interface OpeningExplorerPlayerResponse {
     name: string;
     rating: number | null;
     title: string | null;
-}
-
-export interface OpeningNotesStarterBody {
-    moves: string[];
-    opening: string;
-    text: string;
-    title: string;
 }
 
 export interface OpeningsPuzzlesMoveResponse {
@@ -1471,7 +1448,6 @@ export interface SourceResponse {
 
 export interface SourcesBody {
     limit: number;
-    starters: StudySourcesStarterBody[];
     studies: StudyBody[];
 }
 
@@ -1545,15 +1521,6 @@ export interface StudyPlayerResponse {
     name: string;
     rating: number | null;
     title: string | null;
-}
-
-export interface StudySourcesStarterBody {
-    added: boolean;
-    author: string;
-    id: string;
-    name: string;
-    opening: string;
-    url: string;
 }
 
 export interface StudyVariationResponse {
@@ -1801,8 +1768,6 @@ export type MoveCause = "missed_tactic" | "miscalculated" | "missed_threat" | "t
 export type MoveLabel = "none" | "inaccuracy" | "mistake" | "blunder";
 
 export type MoveOutcome = "correct" | "solved" | "wrong";
-
-export type NoteSource = "starter" | "owner";
 
 export type OpponentKind = "stockfish" | "common_replies";
 

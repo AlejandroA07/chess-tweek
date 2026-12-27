@@ -48,11 +48,7 @@ function statistics(extra: Record<string, unknown> = {}) {
   }
 }
 
-const STARTER = {
-  source: 'starter', opening: 'Caro-Kann Defense', title: 'The Caro-Kann idea', text: 'Black prepares ...d5.\nSecond line.',
-  starter: { opening: 'Caro-Kann Defense', title: 'The Caro-Kann idea', moves: ['e4', 'c6'], text: 'Black prepares ...d5.\nSecond line.' },
-  updatedAt: null,
-}
+const NOTE = { text: 'Black prepares ...d5.\nSecond line.', updatedAt: '2026-11-27T10:00:00Z' }
 
 describe('Openings', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -70,13 +66,13 @@ describe('Openings', () => {
     expect(parseExplorerRoute('#/openings/explore/from/%E0%A4%A')).toBeNull()
   })
 
-  it('shows Masters statistics, the line, and the starter note, and plays a move from the table', async () => {
+  it('shows Masters statistics, the line, and the note, and plays a move from the table', async () => {
     const requests = stub((url) => {
       if (url.startsWith('/api/explorer/line')) return response(line([
         { uci: 'e2e4', san: 'e4', fen: AFTER_E4 }, { uci: 'c7c6', san: 'c6', fen: AFTER_E4_C6 },
       ]))
       if (url.startsWith('/api/explorer/masters')) return response(statistics())
-      if (url.startsWith('/api/explorer/notes?')) return response({ note: STARTER })
+      if (url.startsWith('/api/explorer/notes?')) return response({ note: NOTE })
       return undefined
     })
     window.location.hash = '#/openings/explore/line/e2e4,c7c6'
@@ -91,8 +87,7 @@ describe('Openings', () => {
       element.textContent === '100 games · White wins 50% · Draws 30% · Black wins 20%')).toBeInTheDocument()
     expect(screen.getByText('57% / 29% / 14%')).toBeInTheDocument()
     expect(screen.getByText(/GM A Very Long Grandmaster Name That Wraps \(2700\)/)).toBeInTheDocument()
-    expect(await screen.findByText('Starter note')).toBeInTheDocument()
-    expect(screen.getByText(/Black prepares \.\.\.d5\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Black prepares \.\.\.d5\./)).toBeInTheDocument()
     expect(requests).toContain(`GET /api/explorer/masters?fen=${AFTER_E4_C6}`)
 
     fireEvent.click(screen.getByRole('button', { name: 'Play d4' }))
@@ -111,7 +106,7 @@ describe('Openings', () => {
       if (url.startsWith('/api/explorer/masters')) return response(statistics())
       if (url.startsWith('/api/explorer/notes?')) {
         noteReads += 1
-        return noteReads === 1 ? response({ error: 'notes_unavailable' }, 503) : response({ note: STARTER })
+        return noteReads === 1 ? response({ error: 'notes_unavailable' }, 503) : response({ note: NOTE })
       }
       return undefined
     })
@@ -120,7 +115,7 @@ describe('Openings', () => {
     const failure = await screen.findByText('The note could not be loaded.')
     fireEvent.click(within(failure.parentElement!).getByRole('button', { name: 'Try again' }))
 
-    expect(await screen.findByText('Starter note')).toBeInTheDocument()
+    expect(await screen.findByText(/Black prepares \.\.\.d5\./)).toBeInTheDocument()
     expect(screen.queryByText('The note could not be loaded.')).not.toBeInTheDocument()
   })
 
@@ -214,19 +209,14 @@ describe('Openings', () => {
     expect(await screen.findByText(/Lichess could not be reached, so these are the results saved on/)).toBeInTheDocument()
   })
 
-  it('edits, hides, and restores a starter note', async () => {
-    let note: unknown = STARTER
+  it('edits the note, removes it with empty text, and offers to add one', async () => {
+    let note: unknown = NOTE
     const requests = stub((url, init) => {
       if (url.startsWith('/api/explorer/line')) return response(line([]))
       if (url.startsWith('/api/explorer/masters')) return response(statistics())
       if (url.startsWith('/api/explorer/notes') && init?.method === 'PUT') {
         const body = JSON.parse(requestBody(init)) as { text: string }
-        // The server stores blank text as empty, which hides the starter note.
-        note = { ...STARTER, source: 'owner', text: body.text.trim() === '' ? '' : body.text, updatedAt: '2026-11-27T11:00:00Z' }
-        return new Response(null, { status: 204 })
-      }
-      if (url.startsWith('/api/explorer/notes') && init?.method === 'DELETE') {
-        note = STARTER
+        note = body.text.trim() === '' ? null : { ...NOTE, text: body.text }
         return new Response(null, { status: 204 })
       }
       if (url.startsWith('/api/explorer/notes?')) return response({ note })
@@ -244,24 +234,12 @@ describe('Openings', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your note was saved.')
     expect(requests.some((request) => request.startsWith('PUT /api/explorer/notes'))).toBe(true)
 
-    // Restoring over the owner's own text confirms first.
-    fireEvent.click(screen.getByRole('button', { name: 'Restore starter note' }))
-    const confirm = screen.getByRole('group', { name: 'Restore the starter note' })
-    expect(confirm).toHaveTextContent('Restore the starter note “The Caro-Kann idea”? Your text at this position will be deleted.')
-    expect(within(confirm).getByRole('button', { name: 'Keep my note' })).toHaveFocus()
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Keep my note' }))
-    expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
-
     fireEvent.click(screen.getByRole('button', { name: 'Edit note' }))
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
-    expect(await screen.findByText(/You hid the starter note “The Caro-Kann idea” here./)).toBeInTheDocument()
-    // A hidden starter note can still get the owner's own text.
+    expect(await screen.findByText('No note for this position.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('The note was removed.')
     expect(screen.getByRole('button', { name: 'Add note' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Restore starter note' }))
-    expect(await screen.findByText('Starter note')).toBeInTheDocument()
-    expect(requests.some((request) => request.startsWith(`DELETE /api/explorer/notes?fen=${START_FEN}`))).toBe(true)
   })
 
   it('locks moving while a note is being edited, so a draft is never lost', async () => {
@@ -309,7 +287,7 @@ describe('Openings', () => {
         return fail ? response({ error: 'training_unavailable' }, 503) : new Response(null, { status: 204 })
       }
       if (url.startsWith('/api/explorer/notes?')) return response({ note: {
-        source: 'owner', opening: null, title: null, text: 'Mine', starter: null, updatedAt: '2026-11-27T11:00:00Z',
+        text: 'Mine', updatedAt: '2026-11-27T11:00:00Z',
       } })
       return undefined
     })

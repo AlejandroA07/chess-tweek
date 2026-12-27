@@ -11,13 +11,19 @@ const CATEGORIES = [
 ]
 
 test('My Openings starts empty, keeps what the owner adds, and opens its puzzles', async ({ page }) => {
-  let cards: unknown = []
+  type Card = { key: string; variations: { key: string }[] }
+  let cards: Card[] = []
+  const answer = () => ({
+    cards: cards.map((card) => ({
+      ...card, line: ['d2d4', 'd7d5', 'c1f4'],
+      variations: card.variations.map((entry) => ({ ...entry, line: ['d2d4', 'd7d5', 'c1f4'] })),
+    })),
+  })
   await stubApi(page, 'disconnected')
   await page.route('**/api/training/puzzles/categories', (route) => route.fulfill({ json: { categories: CATEGORIES } }))
   await page.route('**/api/openings/cards', (route) => {
-    if (route.request().method() !== 'PUT') return route.fulfill({ json: { cards } })
-    cards = (route.request().postDataJSON() as { cards: unknown }).cards
-    return route.fulfill({ status: 204 })
+    if (route.request().method() === 'PUT') cards = (route.request().postDataJSON() as { cards: Card[] }).cards
+    return route.fulfill({ json: answer() })
   })
 
   // The address My Openings had in Puzzles leads to it.
@@ -41,13 +47,15 @@ test('My Openings starts empty, keeps what the owner adds, and opens its puzzles
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['London System', 'Caro-Kann Defense'])
-  await expect(page.getByRole('link', { name: "Queen's Pawn Game London System" })).toBeVisible()
+  await expect(page.getByRole('link', { name: "Queen's Pawn Game London System", exact: true })).toBeVisible()
   // No sideways scrolling at any width.
   for (const width of [1280, 560]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   }
 
+  await expect(page.getByRole('link', { name: 'New repertoire from London System' }))
+    .toHaveAttribute('href', '#/openings/repertoires/new/line/d2d4,d7d5,c1f4')
   await page.getByRole('link', { name: 'Puzzles: London System' }).click()
   await expect(page).toHaveURL(/#\/puzzles\/category\/opening-family\/London_System$/)
 })

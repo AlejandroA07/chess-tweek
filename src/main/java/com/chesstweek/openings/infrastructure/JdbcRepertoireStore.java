@@ -236,17 +236,6 @@ public class JdbcRepertoireStore implements RepertoireStore {
         touch(accountId, id, now);
     }
 
-    @Override
-    @Transactional
-    public boolean markSeeded(String accountId, Instant now) {
-        checkAccount(accountId);
-        return jdbc.update("""
-                INSERT INTO training_repertoire_seeded (account_id, seeded_at_ms) VALUES (?, ?)
-                ON CONFLICT (account_id) DO NOTHING
-                """,
-                accountId, now.toEpochMilli()) == 1;
-    }
-
     private boolean owns(String accountId, long id) {
         Integer count = jdbc.queryForObject(
                 "SELECT count(*) FROM training_repertoire WHERE account_id = ? AND id = ?",

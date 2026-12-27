@@ -71,12 +71,11 @@ function respond(url: string, overrides: Record<string, Response>) {
   if (url === '/api/repertoires') return json({ repertoires: [repertoire(1, 5), repertoire(2, 4)], limit: 50 })
   if (url === '/api/openings/cards') {
     return json({ cards: [
-      { key: 'Italian_Game', name: 'Italian Game', variations: [] }, { key: 'Bird_Opening', name: 'Bird Opening', variations: [] },
+      { key: 'Italian_Game', name: 'Italian Game', line: [], variations: [] }, { key: 'Bird_Opening', name: 'Bird Opening', line: [], variations: [] },
     ] })
   }
   if (url === '/api/study/sources') {
     return json({
-      starters: [],
       studies: [{
         id: 'AbCdEfGh', name: 'London basics', author: 'someone', chapters: 4,
         fetchedAt: '2026-12-01T10:00:00Z', url: 'https://lichess.org/study/AbCdEfGh',

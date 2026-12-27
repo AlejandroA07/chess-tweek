@@ -38,11 +38,14 @@ class OpeningCardsControllerTest {
         mvc.perform(get(PATH).cookie(SESSION)).andExpect(status().isOk()).andExpect(jsonPath("$.cards").isEmpty());
         mvc.perform(put(PATH).cookie(SESSION).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON).content(body(ITALIAN)))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[0].line.length()").value(5));
         mvc.perform(get(PATH).cookie(SESSION))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cards[0].key").value("Italian_Game"))
-                .andExpect(jsonPath("$.cards[0].variations[0].name").value("Italian Game Evans Gambit"));
+                .andExpect(jsonPath("$.cards[0].line[4]").value("f1c4"))
+                .andExpect(jsonPath("$.cards[0].variations[0].name").value("Italian Game Evans Gambit"))
+                .andExpect(jsonPath("$.cards[0].variations[0].line[6]").value("b2b4"));
         assertThat(cards.accounts).containsExactly("owner-id", "owner-id", "owner-id");
     }
 

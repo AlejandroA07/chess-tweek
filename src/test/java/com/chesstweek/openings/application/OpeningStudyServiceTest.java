@@ -237,15 +237,6 @@ class OpeningStudyServiceTest {
         }
     }
 
-    @Test
-    void shipsTheApprovedStarterList(@TempDir Path directory) {
-        try (var application = start(directory)) {
-            assertThat(service(application).starterStudies()).extracting(OpeningStudies.StarterStudy::id).containsExactly(
-                    "KjivNw7F", "HM0m7zRB", "NboFy7hm", "K4oR74Te", "xIlJj2fw",
-                    "8isfzJc8", "PDVt7Kbh", "JgYRYH3Q", "8Uztu7Xx");
-        }
-    }
-
     private OpeningStudyService service(ConfigurableApplicationContext application) {
         return new OpeningStudyService(sources, application.getBean(StudyStore.class), Clock.fixed(NOW, ZoneOffset.UTC));
     }

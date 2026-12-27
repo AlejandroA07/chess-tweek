@@ -7,7 +7,10 @@ import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { reportSessionFailure } from '../puzzles/PuzzlePlayer'
 import { loadCategories, type PuzzleCategory } from '../puzzles/puzzles'
-import { useSavedOpenings, withOpening, withVariation, type OpeningCard, type SavedVariation } from './savedOpenings'
+import { routePath } from '../../shared/ui/routePath'
+import { explorerHref, studyHref } from './explorerRoutes'
+import { newRepertoireHref } from './repertoireRoutes'
+import { studySearchUrl, useSavedOpenings, withOpening, withVariation, type OpeningCard, type OpeningName } from './savedOpenings'
 import styles from './MyOpenings.module.css'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -85,8 +88,8 @@ function Card({ card, openings, byKey, onAdd, onRemoveVariation, onRemove }: {
   card: OpeningCard
   openings: PuzzleCategory[]
   byKey: Map<string, PuzzleCategory>
-  onAdd: (variation: SavedVariation) => void
-  onRemoveVariation: (variation: SavedVariation) => void
+  onAdd: (variation: OpeningName) => void
+  onRemoveVariation: (variation: OpeningName) => void
   onRemove: () => void
 }) {
   const [adding, setAdding] = useState(false)
@@ -100,13 +103,17 @@ function Card({ card, openings, byKey, onAdd, onRemoveVariation, onRemove }: {
       <button type="button" aria-label={`Remove ${card.name}`} onClick={onRemove}>Remove</button>
     </div>
     <PuzzleLink kind="opening-family" entry={card} puzzles={byKey.get(`opening-family ${card.key}`)?.puzzles ?? 0} />
+    <OpeningLinks name={card.name} line={card.line} />
     {card.variations.length > 0 && <ul className={styles.variations} aria-label={`Variations on ${card.name}`}>
       {card.variations.map((variation) => {
         const prefix = `${card.name} `
         const name = variation.name.startsWith(prefix) ? variation.name.slice(prefix.length) : variation.name
         return <li key={variation.key}>
-          <PuzzleLink kind="opening-variation" entry={{ key: variation.key, name }}
-            puzzles={byKey.get(`opening-variation ${variation.key}`)?.puzzles ?? 0} />
+          <div>
+            <PuzzleLink kind="opening-variation" entry={{ key: variation.key, name }}
+              puzzles={byKey.get(`opening-variation ${variation.key}`)?.puzzles ?? 0} />
+            <OpeningLinks name={variation.name} line={variation.line} />
+          </div>
           <button type="button" aria-label={`Remove ${name} from ${card.name}`}
             onClick={() => onRemoveVariation(variation)}>
             Remove
@@ -139,6 +146,19 @@ function PuzzleLink({ kind, entry, puzzles }: {
       : <Link className={family ? styles.primaryLink : undefined} aria-label={family ? `Puzzles: ${entry.name}` : undefined}
         to={`/puzzles/category/${kind}/${encodeURIComponent(entry.key)}`}>{label}</Link>}
     <span className={styles.count}>{puzzles === 0 ? 'None in your library' : puzzles.toLocaleString()}</span>
+  </p>
+}
+
+/** What else the app has for an opening, from the position its moves reach; Lichess's study search opens in the browser. */
+function OpeningLinks({ name, line }: { name: string; line: string[] }) {
+  const at = { from: null, moves: line }
+  return <p className={styles.links}>
+    {line.length > 0 && <>
+      <Link to={routePath(studyHref(at))} aria-label={`Study ${name}`}>Study</Link>
+      <Link to={routePath(explorerHref(at))} aria-label={`Explorer and notes: ${name}`}>Explorer and notes</Link>
+      <Link to={routePath(newRepertoireHref(line))} aria-label={`New repertoire from ${name}`}>New repertoire</Link>
+    </>}
+    <a href={studySearchUrl(name)} target="_blank" rel="noreferrer" aria-label={`Find studies on Lichess: ${name}`}>Find studies on Lichess</a>
   </p>
 }
 

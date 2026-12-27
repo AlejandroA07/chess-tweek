@@ -46,7 +46,4 @@ public interface RepertoireStore {
 
     /** Removes moves (position key and UCI) from a repertoire the account owns. */
     void removeMoves(String accountId, long id, List<StoredMove> moves, Instant now);
-
-    /** Records that the account's starting repertoires were created; false when already recorded. */
-    boolean markSeeded(String accountId, Instant now);
 }

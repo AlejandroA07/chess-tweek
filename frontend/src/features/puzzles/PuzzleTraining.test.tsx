@@ -95,12 +95,12 @@ describe('PuzzleTraining', () => {
   })
 
   it('adds an opening and a variation to My Openings from the list', async () => {
-    let cards: unknown[] = []
+    let cards: { variations: object[] }[] = []
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
       if (requestUrl(input) !== '/api/openings/cards') return response({ categories: categories() })
       if (init?.method !== 'PUT') return response({ cards })
-      cards = (JSON.parse(init.body as string) as { cards: unknown[] }).cards
-      return new Response(null, { status: 204 })
+      cards = (JSON.parse(init.body as string) as { cards: typeof cards }).cards
+      return response({ cards: cards.map((card) => ({ ...card, line: [], variations: card.variations.map((entry) => ({ ...entry, line: [] })) })) })
     })))
     renderWithRouter(<PuzzleTraining connectionState="connected" route={{ kind: 'openings' }} onSessionFailure={vi.fn()} />)
 

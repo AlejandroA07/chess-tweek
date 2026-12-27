@@ -356,14 +356,6 @@
   background: var(--color-surface-subtle);
 }
 
-.noteMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  align-items: baseline;
-  margin: 0 0 var(--space-2);
-}
-
 .noteText {
   margin: 0;
   line-height: 1.6;

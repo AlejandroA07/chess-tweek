@@ -5,7 +5,6 @@ import com.chesstweek.openings.application.OpeningNoteStore;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -62,19 +61,6 @@ public class JdbcOpeningNoteStore implements OpeningNoteStore {
                 "DELETE FROM training_opening_note WHERE account_id = ? AND position_key = ?",
                 accountId,
                 positionKey);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<StoredNote> all(String accountId) {
-        checkAccount(accountId);
-        return jdbc.query("""
-                        SELECT position_key, fen, note_text, updated_at_ms FROM training_opening_note
-                        WHERE account_id = ?
-                        ORDER BY updated_at_ms, position_key
-                        """,
-                        JdbcOpeningNoteStore::note,
-                        accountId);
     }
 
     private static StoredNote note(ResultSet row, int index) throws SQLException {

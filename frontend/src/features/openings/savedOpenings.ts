@@ -2,12 +2,14 @@
 // the page, so Puzzles and the dashboards read them without loading its screen.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CardVariationBody, OpeningCardBody, OpeningCardsResponse } from '../../shared/api/apiTypes'
+import type { OpeningCardBody, OpeningCardsResponse } from '../../shared/api/apiTypes'
 import { queryKeys } from '../../shared/api/queryKeys'
 import { useReadFailure } from '../../shared/api/useReadFailure'
 import { ExplorerRequestError, read, requireResponse } from './explorerNotes'
 
-export type SavedVariation = CardVariationBody
+/** An opening or variation by its Lichess category. */
+export type OpeningName = { key: string; name: string }
+/** A saved card; `line` is its opening's moves from the start, empty while unknown. */
 export type OpeningCard = OpeningCardBody
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
@@ -21,29 +23,32 @@ export async function loadCards(signal?: AbortSignal): Promise<OpeningCard[]> {
   return (await read(CARDS_URL, signal) as OpeningCardsResponse).cards
 }
 
-async function saveCards(cards: OpeningCard[]) {
-  await requireResponse(await fetch(CARDS_URL, {
+async function saveCards(cards: OpeningCard[]): Promise<OpeningCard[]> {
+  const named = ({ key, name }: OpeningName) => ({ key, name })
+  const response = await fetch(CARDS_URL, {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cards }),
-  }))
+    body: JSON.stringify({ cards: cards.map((card) => ({ ...named(card), variations: card.variations.map(named) })) }),
+  })
+  await requireResponse(response)
+  return (await response.json() as OpeningCardsResponse).cards
 }
 
 /** The cards with an opening added; the same list when it is there or there is no room. */
-export function withOpening(cards: OpeningCard[], opening: SavedVariation): OpeningCard[] {
+export function withOpening(cards: OpeningCard[], opening: OpeningName): OpeningCard[] {
   if (cards.length >= MAX_CARDS || cards.some((card) => card.key === opening.key)) return cards
-  return [...cards, { key: opening.key, name: opening.name, variations: [] }]
+  return [...cards, { key: opening.key, name: opening.name, line: [], variations: [] }]
 }
 
 /** The cards with a variation on an opening's card, which is added first when it is missing. */
-export function withVariation(cards: OpeningCard[], opening: SavedVariation, variation: SavedVariation): OpeningCard[] {
+export function withVariation(cards: OpeningCard[], opening: OpeningName, variation: OpeningName): OpeningCard[] {
   const next = withOpening(cards, opening)
   const card = next.find((entry) => entry.key === opening.key)
   if (card === undefined || card.variations.length >= MAX_VARIATIONS || card.variations.some((entry) => entry.key === variation.key)) {
     return cards
   }
-  const variations = [...card.variations, { key: variation.key, name: variation.name }]
+  const variations = [...card.variations, { key: variation.key, name: variation.name, line: [] }]
   return next.map((entry) => entry === card ? { ...card, variations } : entry)
 }
 
@@ -65,8 +70,15 @@ export function useSavedOpenings(onSessionFailure: (failure: SessionFailure) => 
   useReadFailure(query, reportLostSession, onSessionFailure, ignoreFailure)
   const [error, setError] = useState<string | null>(null)
   const { mutate } = useMutation({
+    mutationKey: queryKeys.openingCards,
     mutationFn: saveCards,
     scope: { id: 'opening-cards' },
+    onSuccess: (saved) => {
+      // An answer older than the newest change would take that change off the page.
+      if (queryClient.isMutating({ mutationKey: queryKeys.openingCards }) === 1) {
+        queryClient.setQueryData(queryKeys.openingCards, saved)
+      }
+    },
     onError: (failure) => {
       setError('Your change could not be saved. Try again.')
       reportLostSession(failure, onSessionFailure)
@@ -88,6 +100,14 @@ export function useSavedOpenings(onSessionFailure: (failure: SessionFailure) => 
     mutate(next)
   }
   return { query, error, change }
+}
+
+/**
+ * Lichess's own study search for an opening, for the owner to open: Lichess has no search that an
+ * app may use (docs/specs/my-openings.md).
+ */
+export function studySearchUrl(name: string) {
+  return `https://lichess.org/study/search?${new URLSearchParams({ q: name })}`
 }
 
 /** The My Openings status line of the dashboards. */

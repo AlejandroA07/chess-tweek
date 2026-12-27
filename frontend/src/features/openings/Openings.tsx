@@ -24,7 +24,7 @@ import {
   NOTE_LIMIT,
   percent,
   RATING_GROUPS,
-  resetNote,
+  deleteNote,
   saveNote,
   SPEED_LABELS,
   SPEEDS,
@@ -397,7 +397,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
     ? { kind: 'ready', note: noteView.data }
     : noteView.kind === 'failed' ? { kind: 'failed' } : noteView
   const [editing, setEditing] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<'delete' | 'restore' | null>(null)
+  const [confirming, setConfirming] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -417,7 +417,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
     setShownFor(fen)
     setMessage(null)
     setEditing(null)
-    setConfirming(null)
+    setConfirming(false)
   }
 
   const run = async (action: () => Promise<void>, success: string, failure: string) => {
@@ -426,7 +426,7 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
     try {
       await action()
       setEditing(null)
-      setConfirming(null)
+      setConfirming(false)
       setMessage(success)
       void queryClient.invalidateQueries({ queryKey: NOTES_QUERY })
       headingRef.current?.focus()
@@ -438,7 +438,6 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
   }
 
   const note = state.kind === 'ready' ? state.note : null
-  const hidden = note !== null && note.source === 'owner' && note.text === '' && note.starter !== null
 
   return <section className={panelStyles.panel} aria-labelledby="note-title">
     <h2 id="note-title" ref={headingRef} tabIndex={-1}>Note for this position</h2>
@@ -450,46 +449,30 @@ export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
     </div>}
     {state.kind === 'ready' && editing === null && <>
       {note === null && <p className={panelStyles.muted}>No note for this position.</p>}
-      {hidden && <p className={panelStyles.muted}>You hid the starter note “{note.starter!.title}” here.</p>}
-      {note !== null && !hidden && <article className={styles.note}>
-        <p className={styles.noteMeta}>
-          <span className={styles.sourceLabel}>{note.source === 'starter' ? 'Starter note' : 'Your note'}</span>
-          {note.title !== null && <strong>{note.title}</strong>}
-        </p>
+      {note !== null && <article className={styles.note}>
         <p className={styles.noteText}>{note.text}</p>
       </article>}
       <div className={styles.noteActions}>
-        <button type="button" onClick={() => setEditing(hidden ? '' : note?.text ?? '')}>{note === null || hidden ? 'Add note' : 'Edit note'}</button>
-        {note !== null && note.source === 'owner' && note.starter !== null && confirming === null && (hidden
-          ? <button type="button" disabled={busy} onClick={() => void run(() => resetNote(fen!), 'The starter note is back.', 'The starter note was not restored. Nothing has changed.')}>Restore starter note</button>
-          : <button type="button" onClick={() => setConfirming('restore')}>Restore starter note</button>)}
-        {note !== null && note.source === 'owner' && note.starter === null && confirming === null &&
-          <button type="button" className={styles.textButton} onClick={() => setConfirming('delete')}>Delete note</button>}
+        <button type="button" onClick={() => setEditing(note?.text ?? '')}>{note === null ? 'Add note' : 'Edit note'}</button>
+        {note !== null && !confirming &&
+          <button type="button" className={styles.textButton} onClick={() => setConfirming(true)}>Delete note</button>}
       </div>
-      {confirming === 'restore' && <div className={styles.confirm} role="group" aria-label="Restore the starter note">
-        <p>Restore the starter note “{note!.starter!.title}”? Your text at this position will be deleted.</p>
-        <button type="button" autoFocus onClick={() => setConfirming(null)}>Keep my note</button>
-        <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void run(() => resetNote(fen!), 'The starter note is back.', 'The starter note was not restored. Nothing has changed.')}>Restore starter note</button>
-      </div>}
-      {confirming === 'delete' && <div className={styles.confirm} role="group" aria-label="Delete your note">
+      {confirming && <div className={styles.confirm} role="group" aria-label="Delete your note">
         <p>Delete your note at this position? It cannot be brought back.</p>
-        <button type="button" autoFocus onClick={() => setConfirming(null)}>Keep note</button>
-        <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void run(() => resetNote(fen!), 'Your note was deleted.', 'The note was not deleted. Nothing has changed.')}>Delete note</button>
+        <button type="button" autoFocus onClick={() => setConfirming(false)}>Keep note</button>
+        <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void run(() => deleteNote(fen!), 'Your note was deleted.', 'The note was not deleted. Nothing has changed.')}>Delete note</button>
       </div>}
     </>}
     {editing !== null && <form className={styles.editor} onSubmit={(event) => {
       event.preventDefault()
       const text = editing
-      void run(() => saveNote(fen!, text), text.trim() === ''
-        ? note?.starter ? 'The starter note is hidden here.' : 'The note was removed.'
-        : 'Your note was saved.', 'The note was not saved. Nothing has changed.')
+      void run(() => saveNote(fen!, text), text.trim() === '' ? 'The note was removed.' : 'Your note was saved.', 'The note was not saved. Nothing has changed.')
     }}>
       <label htmlFor={textId}>Your note</label>
       <textarea id={textId} ref={editRef} value={editing} maxLength={NOTE_LIMIT} rows={8}
         aria-describedby={`${textId}-help`} onChange={(event) => setEditing(event.target.value)} />
       <p id={`${textId}-help`} className={panelStyles.muted}>
         Up to {NOTE_LIMIT.toLocaleString()} characters ({editing.length.toLocaleString()} used). Line breaks are kept.
-        {note?.starter ? ' Saving empty text hides the starter note here.' : ''}
       </p>
       <div className={styles.noteActions}>
         <button type="submit" className={styles.primaryButton} disabled={busy}>{busy ? 'Saving…' : 'Save note'}</button>

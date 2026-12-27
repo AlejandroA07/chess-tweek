@@ -127,3 +127,23 @@ test('the header keeps every destination in one row at every width that shows th
     expect(new Set(tops).size, `rows at ${width}px`).toBe(1)
   }
 })
+
+test('every page has the one dark theme, with links that stand out on it', async ({ page }) => {
+  await stubApi(page, 'connected')
+  for (const address of ['dashboard', 'training/thinking', 'games', 'puzzles', 'openings', 'imported', 'settings']) {
+    await page.goto(`/#/${address}`)
+    await expect(page.getByRole('banner')).toHaveCSS('background-color', 'rgb(56, 43, 35)')
+    await expect(page.getByRole('main')).toBeVisible()
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(23, 18, 15)')
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+    // A link no page styles must not fall back to the browser's blue.
+    const plain = await page.evaluate(() => {
+      const link = document.body.appendChild(document.createElement('a'))
+      link.href = '#'
+      const { color } = getComputedStyle(link)
+      link.remove()
+      return color
+    })
+    expect(plain).toBe('rgb(240, 184, 144)')
+  }
+})

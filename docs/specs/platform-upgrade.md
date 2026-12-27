@@ -224,7 +224,7 @@ Windows is not supported (owner decision 16): the earlier Parts 3.1 (a cross-pla
 
 The owner will explore designs in other tools and return with reference images; the visual rework is planned then, and its result is written down as a new, short design document in `docs/design/` (the earlier `DESIGN.md` was removed on 2026-12-14; until then the tokens in `frontend/src/styles/tokens.css` are the visual source). Constraints already decided (2026-12-13):
 
-- **One dark theme.** A dark background; no light theme and no theme switch.
+- **One dark theme.** A dark background; no light theme and no theme switch. *As built (2026-12-27):* the colors in `tokens.css` are the dark ones, for every page. The chess board and its pieces keep their colors.
 - **No animation on the board while playing:** no sliding pieces, no shake on a Wrong Move.
 - **Animation is welcome off the board:** cards, dashboards, panels, and other places outside the board.
 

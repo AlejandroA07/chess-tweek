@@ -366,6 +366,39 @@ describe('GuidedGame', () => {
     expect(screen.queryByText('1. d4 d5')).not.toBeInTheDocument()
   })
 
+  it('looks back through the moves without changing the game, and plays on only from its last position', async () => {
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterE5())
+      return undefined
+    })
+    renderGame()
+    await ready()
+    expect(screen.getByRole('button', { name: 'Previous move' })).toBeDisabled()
+    play('e2', 'white pawn', 'e4')
+
+    const moves = await screen.findByRole('region', { name: 'Moves' })
+    expect(await within(moves).findByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
+    expect(within(moves).getByRole('heading', { name: /^1\. e4 is/ })).toBeInTheDocument()
+    const sent = requests.length
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    expect(within(moves).getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+    expect(within(moves).getByText('An earlier position. Go to the last move to play on.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'e7, black pawn' })).toBeDisabled()
+
+    // Before the first move there is nothing to comment on, and no evaluation.
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    expect(screen.getByRole('button', { name: 'e2, white pawn' })).toBeDisabled()
+    expect(within(moves).queryByRole('heading', { name: /^1\. e4 is/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
+
+    fireEvent.click(within(moves).getByRole('button', { name: 'Show 1… e5' }))
+    expect(screen.getByRole('button', { name: 'Last position' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'g1, white knight' })).toBeEnabled()
+    expect(requests).toHaveLength(sent)
+  })
+
   it('names only errors and OK moves that were not the best, never a move with no error', async () => {
     const clean = (bestLine: string[], bestLineSan: string[]) => ({
       ...attempt('kept'),

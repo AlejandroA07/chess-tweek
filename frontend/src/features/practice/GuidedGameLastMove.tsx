@@ -40,8 +40,6 @@ export function LastMoveReview({
   const detail = verdictDetail(review)
   return (
     <section className={`${styles.panel} ${styles.compact}`} data-state="feedback" aria-labelledby="last-move-title">
-      {/* The buttons come first on screen and the verdict beside them when it fits (owner request,
-          2026-12-10); in the document the verdict comes first, so its heading leads the panel. */}
       <div className={styles.verdictRow}>
         <div className={styles.verdict} aria-live="polite">
           {heading === null

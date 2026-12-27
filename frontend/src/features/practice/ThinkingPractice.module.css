@@ -473,20 +473,23 @@
 }
 
 /* Guided Game on one screen: the board in the middle, as tall as the window under the header; the
-   verdict and the board's buttons to its left; the opponent's replies and the game record to its
-   right. Each side is as tall as the board and scrolls inside (owner requests, 2026-12-09,
-   2026-12-10 and 2026-12-27). The board is smaller only where the sides would lose their room. */
+   opponent's replies and the game record to its left; the moves, Stockfish's comment and the
+   board's buttons to its right. Each side is as tall as the board and scrolls inside (owner
+   requests, 2026-12-09 to 2026-12-27). The board is smaller only where the sides would lose
+   their room. */
 .playArea {
-  --side-min: 15rem;
+  --left-min: 15rem;
+  /* Six buttons of 40px in one row. */
+  --right-min: 15rem;
   --bar-room: calc(1.75rem + var(--space-2));
   --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-2));
   --board-size: min(
     var(--board-height),
-    calc(100vw - 2 * var(--page-gutter) - 2 * var(--side-min) - 2 * var(--space-3) - var(--bar-room))
+    calc(100vw - 2 * var(--page-gutter) - var(--left-min) - var(--right-min) - 2 * var(--space-3) - var(--bar-room))
   );
 
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(var(--board-size) + var(--bar-room)) minmax(0, 1fr);
+  grid-template-columns: minmax(var(--left-min), 1fr) calc(var(--board-size) + var(--bar-room)) minmax(var(--right-min), 1fr);
   grid-template-areas: 'left board right';
   gap: var(--space-3);
   align-items: stretch;
@@ -531,13 +534,122 @@
   margin: 0;
 }
 
-/* The board's buttons in the box to its left, under what to do next. */
-.boardControls {
-  display: grid;
+/* Right of the board: the moves box fills the height above the board's buttons, which stay level
+   with the board's bottom edge (owner request, 2026-12-27). */
+.sideBox[data-area='right'] > .sideBoxInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow: hidden;
+  padding-right: 0;
 }
 
-.boardControls p {
+.movesBox {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The moves give way to the comment first, down to about three rows; then both scroll. */
+.moveList {
+  position: relative;
+  flex: 0 100 auto;
+  min-height: min(6.5rem, var(--rows) * 2rem);
+  overflow-y: auto;
+}
+
+.moveList ol {
+  display: grid;
+  gap: 1px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moveList li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.moveNumber {
+  color: var(--color-text-muted);
+  font: 500 0.875rem / 1.25rem var(--font-technical);
+}
+
+.moveCell {
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: none;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moveCell:hover {
+  background: var(--color-surface-subtle);
+}
+
+.moveCell[aria-current] {
+  background: var(--color-surface-warm);
+  font-weight: 700;
+}
+
+.moveCell:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.moveComment {
+  display: grid;
+  flex: 0 1 auto;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.moveComment > p {
+  margin: 0;
+}
+
+/* The comment is part of the box, without a box of its own. */
+.moveComment .panel {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.boardControls {
+  flex: none;
+}
+
+.iconButton {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-primary);
+  background: none;
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.iconButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .commonMovesBlock {
@@ -631,7 +743,7 @@
   padding: var(--space-1) var(--space-2);
 }
 
-/* The verdict panel: the buttons first, the verdict beside them when it fits. */
+/* The verdict, then its buttons, beside it when they fit. */
 .verdictRow {
   display: flex;
   flex-wrap: wrap;
@@ -639,12 +751,7 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.verdictRow > .actions {
-  order: 1;
-}
-
 .verdict {
-  order: 2;
   display: grid;
   gap: var(--space-1);
   min-width: 10rem;
@@ -733,8 +840,8 @@
     grid-template-columns: calc(var(--board-size) + var(--bar-room)) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     grid-template-areas:
-      'board left'
-      'board right';
+      'board right'
+      'board left';
     align-items: start;
   }
 
@@ -746,9 +853,19 @@
     position: static;
     overflow: visible;
   }
+
+  .movesBox {
+    flex: none;
+    height: 24rem;
+  }
 }
 
 @media (max-width: 900px) {
+  /* Right under the board. */
+  .boardControls {
+    order: -1;
+  }
+
   .playArea {
     --board-size: min(var(--board-height), calc(100vw - 2 * var(--page-gutter) - var(--bar-room)));
 
@@ -756,8 +873,8 @@
     grid-template-rows: none;
     grid-template-areas:
       'board'
-      'left'
-      'right';
+      'right'
+      'left';
   }
 }
 

@@ -210,10 +210,41 @@
   background: var(--color-surface);
 }
 
-/* Shown elsewhere on the page, in a box of the page's own. */
+/* Shown elsewhere on the page: one row of plain buttons on the page's own background. */
 .annotationControls[data-detached='true'] {
+  flex-wrap: nowrap;
+  gap: 0;
   padding: 0;
   border-top: 0;
+  background: none;
+}
+
+.annotationControls[data-detached='true'] .steps {
+  flex: 4 1 0;
+  gap: 0;
+}
+
+.annotationControls[data-detached='true'] .steps button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1rem;
+}
+
+.annotationControls[data-detached='true'] .steps button:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+/* The status is still read by screen readers. */
+.annotationControls[data-detached='true'] .annotationStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* First, previous, next, and last: the same steps as the arrow keys, Home, and End. */

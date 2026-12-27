@@ -10,7 +10,9 @@ import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { boardHint, evaluationAfter, lastOwnerMove } from './guidedGamePosition'
+import { boardHint, evaluationAfter, lastOwnerMove, positionBefore } from './guidedGamePosition'
+import { START_FEN } from '../openings/openingExplorer'
+import { GuidedGameMoves } from './GuidedGameMoves'
 import { GameRecord } from './GuidedGameRecord'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
@@ -89,10 +91,10 @@ export function GuidedGame({
 
 /**
  * Practice positions on one screen (owner request, 2026-12-09): a board ready to play from the starting
- * position, as tall as the window. To its left, the verdict on the owner's last move, then the
- * board's buttons with Starting position and Flip board; to its right, the evaluation bar, the
+ * position, as tall as the window. To its right, the evaluation bar, then the moves with
+ * Stockfish's verdict on the owner's last one, and at the foot the board's buttons; to its left, the
  * opponent's replies (Auto, by rank, or Manual, chosen from the Lichess list), then the game record
- * (owner request, 2026-12-27); the owner's games under it. A game begins
+ * (owner requests, 2026-12-27); the owner's games under it. A game begins
  * with the first move made, the owner's or, in Manual, the opponent's. Flipping the board hands
  * the owner the other side, before or during a game.
  */
@@ -127,23 +129,40 @@ function GuidedBoard({
   const [showSettings, setShowSettings] = useState(false)
   const [showReplyList, setShowReplyList] = useState(false)
   const [showMoveChoices, setShowMoveChoices] = useState(false)
-  // The box to the left of the board that holds the board's buttons.
+  // The place at the bottom right of the board that holds the board's buttons.
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
 
-  const navigation = review === null ? null : {
-    atStart: index === 0,
-    atEnd: index >= plies.length,
-    onStep: (step: StepTo) => chosenGame.setIndex(step === 'start' ? 0 : step === 'back' ? Math.max(0, index - 1)
-      : step === 'forward' ? Math.min(plies.length, index + 1) : plies.length),
+  // An earlier position of the game, looked at with the arrows; any change of the game returns to
+  // its last position.
+  const [lookedAt, setLookedAt] = useState<{ game: string; shown: number } | null>(null)
+  const gameKey = game === null ? '' : `${game.id} ${game.moves.length} ${game.fen}`
+  const played = game?.moves ?? plies
+  const shown = game === null ? index : lookedAt?.game === gameKey ? lookedAt.shown : played.length
+  const show = (next: number) => {
+    const within = Math.min(Math.max(next, 0), played.length)
+    if (game === null) chosenGame.setIndex(within)
+    else setLookedAt({ game: gameKey, shown: within })
   }
-  const lastOwn = game === null ? null : lastOwnerMove(game)
+  const navigation = {
+    atStart: shown === 0,
+    atEnd: shown >= played.length,
+    onStep: (step: StepTo) => show(step === 'start' ? 0 : step === 'back' ? shown - 1
+      : step === 'forward' ? shown + 1 : played.length),
+  }
+  const earlier = game !== null && shown < game.moves.length
+  const lastOwn = game === null ? null : lastOwnerMove(game, shown)
   // The last move's review names the better move, so it is hidden while the owner moves again where
-  // a move was taken back.
-  const showReview = game !== null && lastOwn !== null && !(turn === 'owner' && game.retriedHere.length > 0)
+  // a move was taken back. It goes when the owner plays their next move.
+  const showReview = game !== null && lastOwn !== null && busy !== 'move'
+    && (earlier || !(turn === 'owner' && game.retriedHere.length > 0))
   const boardPlayable = busy === null && (game === null
     ? canStart && (turn === 'owner' || manual)
-    : turn === 'owner' || turn === 'over' || (turn === 'opponent' && manual))
-  const hint = boardHint({ game, turn, manual, busy, chosen, review, tooLate })
+    : turn === 'over' || (!earlier && (turn === 'owner' || manual)))
+  const hint = earlier && busy === null && turn !== 'over'
+    ? 'An earlier position. Go to the last move to play on.'
+    : boardHint({ game, turn, manual, busy, chosen, review, tooLate })
+  // Whose turn it is shows on the board, so only what the board does not show is written out.
+  const hintShows = busy === 'move' || busy === 'starting' || tooLate || (earlier && turn !== 'over')
   const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
   const replies = (
     <RepliesPanel
@@ -184,37 +203,32 @@ function GuidedBoard({
             <div
               className={styles.boardFocus}
               role="group"
-              aria-label={navigation === null ? 'The board' : 'Board navigation. Use the arrow keys, Home, and End to move through your game.'}
+              aria-label={played.length === 0 ? 'The board' : 'Board navigation. Use the arrow keys, Home, and End to move through your game.'}
               onKeyDown={(event) => {
                 const step = boardStepForKey(event.key)
-                if (navigation === null || step === null || event.altKey || event.ctrlKey || event.metaKey) return
+                if (step === null || event.altKey || event.ctrlKey || event.metaKey) return
                 event.preventDefault()
                 navigation.onStep(step)
               }}
             >
               <InteractiveChessBoard
                 key={boardKey}
-                fen={fen}
+                fen={game === null || !earlier ? fen : positionBefore(game, shown)}
                 orientation={orientation}
                 label={`Practice positions: you play ${orientation}. ${hint}`}
                 disabled={!boardPlayable}
                 solution={null}
-                initialLastMove={game?.lastMove ?? (review === null || index === 0 ? null : plies[index - 1].uci)}
+                initialLastMove={shown === 0 ? null : game === null ? plies[shown - 1].uci : game.moves[shown - 1].move}
                 navigation={navigation}
                 controlsHost={controlsHost}
                 actions={(
                   <>
-                    <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={reset}>
-                      Starting position
+                    <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position" disabled={busy !== null} onClick={reset}>
+                      <BoardIcon name="restart" />
                     </button>
-                    <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void flip()}>
-                      Flip board
+                    <button className={styles.iconButton} type="button" title="Flip board" aria-label="Flip board" disabled={busy !== null} onClick={() => void flip()}>
+                      <BoardIcon name="flip" />
                     </button>
-                    {game === null && turn === 'opponent' && !manual && (
-                      <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
-                        Let your opponent move
-                      </button>
-                    )}
                   </>
                 )}
                 onMove={(move) => {
@@ -227,36 +241,48 @@ function GuidedBoard({
             {evaluation !== null && <EvaluationBar evaluation={evaluation} orientation={orientation} />}
           </div>
         </div>
-        {/* Left of the board: what happened, the verdict on the owner's last move, and the board's buttons. */}
-        <div className={styles.sideBox} data-area="left">
+        {/* Right of the board: the moves with Stockfish's comment, and the board's buttons at its foot. */}
+        <div className={styles.sideBox} data-area="right">
           <div className={styles.sideBoxInner}>
-            <GameStatus
-              game={game}
-              turn={turn}
-              chosen={game === null ? chosen : null}
-              review={review}
-              index={index}
-              onChooseAnother={reset}
-            />
-            {showReview && game !== null && lastOwn !== null && (
-              <LastMoveReview
-                game={game}
-                move={lastOwn}
-                busy={busy !== null}
-                showChoices={showMoveChoices}
-                onShowChoices={setShowMoveChoices}
-                onTakeBack={(ply) => void takeBackTo(ply)}
-              />
-            )}
-            <div className={`${styles.panel} ${styles.compact} ${styles.boardControls}`}>
-              <p aria-live="polite">{hint}</p>
+            <GuidedGameMoves
+              startFen={game?.startFen ?? review?.initialFen ?? START_FEN}
+              moves={played}
+              shown={shown}
+              onShow={show}
+            >
+              <p className={hintShows ? undefined : styles.visuallyHidden} aria-live="polite">{hint}</p>
               {message !== null && <p className={styles.error} role="alert">{message}</p>}
-              <div ref={setControlsHost} />
-            </div>
+              {game === null && turn === 'opponent' && !manual && (
+                <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
+                  Let your opponent move
+                </button>
+              )}
+              {!earlier && (
+                <GameStatus
+                  game={game}
+                  turn={turn}
+                  chosen={game === null ? chosen : null}
+                  review={review}
+                  index={index}
+                  onChooseAnother={reset}
+                />
+              )}
+              {showReview && game !== null && lastOwn !== null && (
+                <LastMoveReview
+                  game={game}
+                  move={lastOwn}
+                  busy={busy !== null}
+                  showChoices={showMoveChoices}
+                  onShowChoices={setShowMoveChoices}
+                  onTakeBack={(ply) => void takeBackTo(ply)}
+                />
+              )}
+            </GuidedGameMoves>
+            <div className={styles.boardControls} ref={setControlsHost} />
           </div>
         </div>
-        {/* Right of the board: the opponent's replies, then the game's record. */}
-        <div className={styles.sideBox} data-area="right">
+        {/* Left of the board: the opponent's replies, then the game's record. */}
+        <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             {replies}
             {game !== null && (
@@ -320,5 +346,17 @@ function GuidedBoard({
           : `Open your saved games in Games, under Practice Games (${savedGames.games.length})`}
       </Link>
     </div>
+  )
+}
+
+/** The pictures on the board's two buttons, which name themselves: back to the start, and turn round. */
+function BoardIcon({ name }: { name: 'restart' | 'flip' }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {name === 'restart'
+        ? <path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5" />
+        : <path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />}
+    </svg>
   )
 }

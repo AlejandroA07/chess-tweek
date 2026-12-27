@@ -10,7 +10,7 @@ export const MAX_START_PLY = 200
 /** Whose turn it is on the board, or over when the game has finished. */
 export type Turn = 'owner' | 'opponent' | 'over'
 
-/** What to do now, in one line under the board. */
+/** What to do now, in one line. */
 export function boardHint({
   game,
   turn,
@@ -67,9 +67,12 @@ export function evaluationAfter(move: GameMove): BarEvaluation | null {
   return { whiteExpected: review.whiteExpectedAfter, whiteCp: review.whiteCpAfter, whiteMate: review.whiteMateAfter }
 }
 
-/** The owner's last move of the game itself, not one played before it began; null before the first. */
-export function lastOwnerMove(game: Game): GameMove | null {
-  return [...game.moves].reverse().find((move) => move.byOwner && move.ply >= game.openingPlies) ?? null
+/**
+ * The owner's last move among the first {@code shown} of the game, not one played before it began;
+ * null before the first.
+ */
+export function lastOwnerMove(game: Game, shown = game.moves.length): GameMove | null {
+  return game.moves.slice(0, shown).reverse().find((move) => move.byOwner && move.ply >= game.openingPlies) ?? null
 }
 
 /**

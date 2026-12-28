@@ -188,7 +188,15 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(settings.y).toBeGreaterThan(header.bottom)
     expect(settings.bottom).toBeLessThanOrEqual(flip.y + 1)
     expect(settings.right).toBeLessThanOrEqual(width)
-    expect(await dialog.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([0, 0])
+    const overflow = () => dialog.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])
+    expect(await overflow()).toEqual([0, 0])
+    // Also where the system draws wider letters and arrows, as Linux does.
+    await page.evaluate(() => {
+      const wider = new CSSStyleSheet()
+      wider.replaceSync('* { font-family: Verdana, sans-serif !important } select { padding-right: 34px !important }')
+      document.adoptedStyleSheets = [wider]
+    })
+    expect(await overflow()).toEqual([0, 0])
   })
 }
 

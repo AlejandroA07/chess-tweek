@@ -353,11 +353,6 @@ class PlaythroughControllerTest {
                     Set<RatingGroup> ratings) {
                 throw new AssertionError("Only Masters is asked");
             }
-
-            @Override
-            public GameAnswer mastersGame(String gameId) {
-                throw new AssertionError("No Masters game is downloaded");
-            }
         };
         MoveJudge judge = (before, uci, depth, previous) -> {
             calls.add("judge " + depth + " " + uci + " " + before.fen()

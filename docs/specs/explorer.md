@@ -1,6 +1,6 @@
 # Explorer
 
-Status: **draft, waiting for the owner's approval.** Nothing here is built. It is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
+Status: **the owner started part 1 on 2026-12-28; parts 2 to 4 are not built.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
 
 Practice positions becomes the **Explorer**: one board to move pieces freely, play against replies, ask Stockfish, and read studies and notes. It takes over what is worth keeping from the openings Explorer and from "Study this variation", which both go.
 
@@ -49,6 +49,9 @@ Four switches in the settings box. The Autoreplay switch moves there from the le
 - **Verdicts with Autoreplay off** judge the moves of both sides, each after it is played. As today, a verdict on a weaker move names the better one. Nothing is shown about the next move.
 - **Turning verdicts on during a game** judges the move on the board. An earlier move without a verdict is judged when the owner goes back to it. A verdict is calculated once and kept with the game.
 - **Stockfish replies** matters only with Autoreplay on, and is greyed out otherwise. When it is off and Lichess has no games left, or is not connected, the page says so and the owner moves both sides from there. Its strength stays in the settings box, named "Opponent's strength".
+- **When Stockfish cannot give a verdict** with Autoreplay off, the move stays, the page says why, and the owner can play on or ask again. With Autoreplay on, the move is not kept, as before.
+- **What Stockfish would answer** to a weak move is left out with Autoreplay off, because it would be the owner's next move.
+- **The list of saved games** counts the errors of the owner's own side only.
 - **With all of them off** the board is for playing moves quickly, without waiting for anything.
 
 ## The page
@@ -107,11 +110,11 @@ What stays because something else uses it:
 
 ## What must change underneath
 
-- **Moves without a verdict.** Every owner move is stored with Stockfish's verdict today, and cannot be stored without one. The verdict becomes optional and can be added later, for either side. Old games keep theirs.
+- **Moves without a verdict** (part 1). Every owner move was stored with Stockfish's verdict. The verdict is now optional and can be added later, for either side. The tables already allowed this, so there is no migration, and old games keep theirs.
 - **Starting from any line.** The game rules can already start from a position and moves, but the address the page calls accepts only the normal start or one of the owner's games. It will also take a position and at most 200 half-moves, checked as legal.
-- **Replacing any move.** Today an opponent's move can be replaced only right after an owner's move. With both sides played by the owner, any move can be. A saved game still asks first.
+- **Replacing any move** (part 1). Either side's move can be replaced, from where the game began. A saved game still asks first.
 - **A list of notes** for the account, which the server does not offer now.
-- **Migrations** for the optional verdict, and to remove the playthroughs, the variation puzzles' tables and their rating.
+- **A migration** to remove the playthroughs, the variation puzzles' tables and their rating.
 
 Every new or changed address checks the session, the app's own origin for changes, and its input, and has tests for refused access.
 

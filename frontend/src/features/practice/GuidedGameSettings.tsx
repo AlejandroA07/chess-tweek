@@ -82,10 +82,10 @@ export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limi
   return (
     <section id={id} ref={boxRef} className={`${styles.compact} ${styles.settingsBox}`} role="dialog" aria-label="Settings" tabIndex={-1}>
       <div className={styles.switches}>
-        <Switch label="Stockfish verdicts" on={switches.verdicts} onTurn={switches.setVerdicts} />
         <Switch label="Autoreplay" on={switches.autoreplay} onTurn={switches.setAutoreplay} />
         {/* It says who replies, so it waits for Autoreplay. */}
         <Switch label="Stockfish replies" on={switches.stockfishReplies} disabled={!switches.autoreplay} onTurn={switches.setStockfishReplies} />
+        <Switch label="Stockfish verdicts" on={switches.verdicts} onTurn={switches.setVerdicts} />
       </div>
       <fieldset>
         <legend>Autoreplay plays the most played move</legend>

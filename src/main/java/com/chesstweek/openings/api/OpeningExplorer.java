@@ -11,7 +11,8 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 /**
  * Move statistics from the Lichess opening explorer, asked server-side and cached. The Lichess
  * games database needs the owner's token, which is used only for the upstream request and never
- * stored or returned; the Masters database answers without a login, so it is asked without one (docs/specs/platform-upgrade.md, owner decision 19).
+ * stored or returned; the Masters database answers without a login, so it is asked without one
+ * (docs/specs/platform-upgrade.md, owner decision 19).
  */
 public interface OpeningExplorer {
 

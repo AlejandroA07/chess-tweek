@@ -1219,7 +1219,6 @@ describe('App', () => {
       .toHaveAttribute('aria-current', 'page')
   })
 
-
   it('opens a header sub-menu from the keyboard and closes it with Escape', () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })

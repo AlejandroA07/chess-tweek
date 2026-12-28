@@ -37,12 +37,12 @@ import com.chesstweek.web.LoopbackRequestPolicy;
 /**
  * Playing on against Stockfish from the end of a repertoire line ({@code docs/specs/my-repertoires.md}),
  * and checking a move from an imported position: the owner's move judged with the Game Review rules,
- * and the other side's reply. While the line is in theory the reply is the
- * most played Lichess Masters move, when at least two Masters games went that way; after
- * that it is Stockfish's best move. When Lichess cannot answer, Stockfish replies and the line
- * stays in theory, so the next move asks Lichess again. Each request runs the engine or asks
- * Lichess, so each is a same-origin POST; the request is validated before the session is checked,
- * and the Lichess token stays on the server. Nothing is stored.
+ * and the other side's reply. While the line is in theory the reply is the most played Lichess
+ * Masters move, when at least two Masters games went that way; after that it is Stockfish's best
+ * move. When Lichess cannot answer, Stockfish replies and the line stays in theory, so the next
+ * move asks Lichess again. Each request runs the engine or asks Lichess, so each is a same-origin
+ * POST; the request is validated before the session is checked, and the Lichess token stays on the
+ * server. Nothing is stored.
  */
 @RestController
 public final class PlaythroughController {

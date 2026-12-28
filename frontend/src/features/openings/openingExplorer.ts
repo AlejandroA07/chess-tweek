@@ -6,7 +6,6 @@ import type {
   GameSpeed,
   JudgementResponse,
   LichessExplorerResponse,
-  LineMoveResponse,
   LineResponse,
   MatchBody,
   MatchesBody,
@@ -26,7 +25,6 @@ import type {
   SideLineAtBody,
   StudyBody,
   StudyMoveResponse,
-  TopGameResponse,
   WikibooksBody,
 } from '../../shared/api/apiTypes'
 import type { JudgedMove } from '../games/reviewData'
@@ -47,11 +45,6 @@ export const NOTE_LIMIT = 4000
 export const NOTES_QUERY = ['notes'] as const
 
 export type Speed = GameSpeed
-export const SPEEDS: readonly Speed[] = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence']
-export const SPEED_LABELS: Record<Speed, string> = {
-  ultraBullet: 'UltraBullet', bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid',
-  classical: 'Classical', correspondence: 'Correspondence',
-}
 /** The Lichess explorer's rating groups; each runs from its value to the next one. */
 export const RATING_GROUPS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500] as const
 export type RatingGroup = (typeof RATING_GROUPS)[number]
@@ -60,9 +53,7 @@ export type Results = ResultsResponse
 export type Opening = OpeningExplorerOpeningResponse
 export type ExplorerMove = LichessStatistics['moves'][number]
 export type Player = OpeningExplorerPlayerResponse
-export type TopGame = TopGameResponse
 export type LichessStatistics = LichessExplorerResponse
-export type LineStep = LineMoveResponse
 export type Line = LineResponse
 
 export type Note = NoteBody

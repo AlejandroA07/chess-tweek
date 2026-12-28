@@ -19,7 +19,11 @@ import { PuzzlesPage, puzzlesHandle } from './pages/PuzzlesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TrainingPage, trainingHandle } from './pages/TrainingPage'
 
-/** The current address for a retired one: Admin became Settings, Puzzle Loop's moved, Practice positions, the openings Explorer and Study this variation became the Explorer, Fork families became Tactic patterns, and My Openings left Puzzles. */
+/**
+ * The current address for a retired one: Admin became Settings, Puzzle Loop's moved, Practice
+ * positions, the openings Explorer and Study this variation became the Explorer, Fork families
+ * became Tactic patterns, and My Openings left Puzzles.
+ */
 function retiredAddressTarget(hash: string): string | null {
   if (hash === '#/puzzles/openings/mine') return MY_OPENINGS
   return hash === '#/admin' ? SETTINGS : trainingRedirect(hash)

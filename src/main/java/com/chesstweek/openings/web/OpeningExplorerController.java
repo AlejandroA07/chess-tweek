@@ -170,7 +170,6 @@ public final class OpeningExplorerController {
         return ApiError.of(status, error);
     }
 
-
     public record LineMoveResponse(String uci, String san, String fen) {}
 
     /** {@code openings} are the positions the bundled opening table names; {@code opening} is the last one's name. */

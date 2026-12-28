@@ -1,4 +1,4 @@
-// What Guided Game says above the replies. Moved from GuidedGame.tsx.
+// What Guided Game says about the game under the moves. Moved from GuidedGame.tsx.
 import type { CatalogGame } from '../games/gameCatalog'
 import type { GameReview } from '../games/reviewData'
 import type { GuidedGame as Game } from './guidedGameApi'
@@ -7,7 +7,7 @@ import { firstMistake, type Turn } from './guidedGamePosition'
 import styles from './ThinkingPractice.module.css'
 
 /**
- * What the box says above the replies, only when there is something to say: the result of a
+ * What is said under the move on the board, only when there is something to say: the result of a
  * finished game, the owner's game opened on the board, or a move taken back here.
  */
 export function GameStatus({

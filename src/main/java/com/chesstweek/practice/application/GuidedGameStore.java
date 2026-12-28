@@ -35,12 +35,12 @@ public interface GuidedGameStore {
             Map<GuidedGames.Step, GuidedGames.Answer> answers, long timestamp);
 
     /**
-     * Takes the game back to the position before the owner's move at {@code ply}, when the game is
-     * in {@code phase} with exactly {@code plies} moves: the kept attempt there becomes retried,
-     * later moves and attempts are deleted, and the owner is to move in an unfinished game. False,
-     * changing nothing, when the game has moved on.
+     * Takes the game back to the position before the move at {@code ply}, when the game is in
+     * {@code phase} with exactly {@code plies} moves: an owner's judged move there becomes retried,
+     * an opponent's review and later moves and attempts are deleted, and the unfinished game waits
+     * in {@code next}. False, changing nothing, when the game has moved on.
      */
-    boolean takeBack(String accountId, long gameId, int ply, GuidedGames.Phase phase, int plies);
+    boolean takeBack(String accountId, long gameId, int ply, GuidedGames.Phase phase, int plies, GuidedGames.Phase next);
 
     void insertMove(long gameId, int ply, String move, boolean byOwner);
 

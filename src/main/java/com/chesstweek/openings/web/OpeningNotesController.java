@@ -1,6 +1,7 @@
 package com.chesstweek.openings.web;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,7 @@ import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.OpeningNotes;
 import com.chesstweek.shared.chess.ExplorerPosition;
+import com.chesstweek.shared.chess.OpeningTable;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
@@ -30,6 +32,9 @@ import com.chesstweek.web.TrainingRequests;
  */
 @RestController
 public final class OpeningNotesController {
+
+    /** How much of each note the list shows. */
+    private static final int EXCERPT_LENGTH = 160;
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final OpeningNotes openingNotes;
@@ -50,6 +55,15 @@ public final class OpeningNotesController {
         }
         return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> TrainingRequests.ok(
                 new NoteResponse(openingNotes.note(accountId, position.get()).map(note -> new NoteBody(note.text(), note.updatedAt())).orElse(null))));
+    }
+
+    /** Every note, the last changed first, with the start of its text (docs/specs/explorer.md, "Notes"). */
+    @GetMapping("/api/explorer/notes/list")
+    public ResponseEntity<?> list(
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
+                    String sealedSession) {
+        return TrainingRequests.read(sessionAuthorizer, sealedSession, accountId -> TrainingRequests.ok(
+                new NotesResponse(openingNotes.notes(accountId).stream().map(NoteSummary::from).toList())));
     }
 
     @PutMapping("/api/explorer/notes")
@@ -86,4 +100,30 @@ public final class OpeningNotesController {
     public record NoteBody(String text, Instant updatedAt) {}
 
     public record NoteResponse(@Nullable NoteBody note) {}
+
+    public record NotesResponse(List<NoteSummary> notes) {}
+
+    /** {@code opening} is null when the bundled opening table does not name the position. */
+    public record NoteSummary(String fen, @Nullable NoteOpening opening, String excerpt, Instant updatedAt) {
+
+        static NoteSummary from(OpeningNotes.PositionNote own) {
+            return new NoteSummary(
+                    own.position().fen(),
+                    OpeningTable.bundled().at(own.position())
+                            .map(opening -> new NoteOpening(opening.eco(), opening.name()))
+                            .orElse(null),
+                    excerpt(own.note().text()),
+                    own.note().updatedAt());
+        }
+
+        /** The start of the text on one line, never cut inside a character. */
+        private static String excerpt(String text) {
+            String line = text.strip().replaceAll("\\s+", " ");
+            return line.codePointCount(0, line.length()) <= EXCERPT_LENGTH
+                    ? line
+                    : line.substring(0, line.offsetByCodePoints(0, EXCERPT_LENGTH)).stripTrailing() + "…";
+        }
+    }
+
+    public record NoteOpening(String eco, String name) {}
 }

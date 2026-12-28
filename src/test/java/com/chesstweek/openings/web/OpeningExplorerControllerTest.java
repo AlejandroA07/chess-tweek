@@ -222,6 +222,12 @@ class OpeningExplorerControllerTest {
                 .andExpect(jsonPath("$.start").value(START))
                 .andExpect(jsonPath("$.moves[0].san").value("e4"))
                 .andExpect(jsonPath("$.moves[1].uci").value("c7c6"))
+                // Every named position on the way, for the name at the position on the board.
+                .andExpect(jsonPath("$.openings[0].ply").value(1))
+                .andExpect(jsonPath("$.openings[0].name").value("King's Pawn Game"))
+                .andExpect(jsonPath("$.openings[1].ply").value(2))
+                .andExpect(jsonPath("$.openings[1].eco").value("B10"))
+                .andExpect(jsonPath("$.openings[1].name").value("Caro-Kann Defense"))
                 .andExpect(jsonPath("$.fen").value("rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"));
         mvc.perform(get("/api/explorer/line").param("from", START).cookie(SESSION))
                 .andExpect(status().isOk())

@@ -1,6 +1,7 @@
 package com.chesstweek.openings.application;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -30,6 +31,16 @@ public class OpeningNoteService implements OpeningNotes {
     public Optional<Note> note(String accountId, ExplorerPosition position) {
         Objects.requireNonNull(position);
         return store.find(accountId, position.key()).map(own -> new Note(own.text(), own.updatedAt()));
+    }
+
+    @Override
+    public List<PositionNote> notes(String accountId) {
+        return store.all(accountId).stream()
+                .map(own -> new PositionNote(
+                        ExplorerPosition.parse(own.fen())
+                                .orElseThrow(() -> new IllegalStateException("Stored note position does not parse")),
+                        new Note(own.text(), own.updatedAt())))
+                .toList();
     }
 
     @Override

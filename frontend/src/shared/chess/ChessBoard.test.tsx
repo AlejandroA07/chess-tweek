@@ -221,6 +221,30 @@ describe('InteractiveChessBoard', () => {
     expect(screen.getByRole('button', { name: 'd8, black king' })).toBeInTheDocument()
   })
 
+  it('steps through the page’s moves with the wheel or a swipe where the page asks for it', () => {
+    const onStep = vi.fn()
+    const board = (atEnd: boolean) => (
+      <InteractiveChessBoard fen={fen} orientation="white" label="Training position" disabled={false} solution={null}
+        navigation={{ atStart: false, atEnd, onStep }} wheelSteps onMove={vi.fn()} />
+    )
+    const { rerender } = render(board(false))
+    const frame = screen.getByRole('group', { name: 'Training position' })
+    // Not prevented means that the page scrolls as well; fireEvent answers false when it is prevented.
+    expect(fireEvent.wheel(frame, { deltaY: -100 })).toBe(false)
+    expect(onStep.mock.calls).toEqual([['back']])
+    fireEvent.wheel(frame, { deltaX: 100 })
+    expect(onStep.mock.calls).toEqual([['back'], ['forward']])
+    // A trackpad's small turns add up to one step.
+    fireEvent.wheel(frame, { deltaY: 30 })
+    expect(onStep).toHaveBeenCalledTimes(2)
+    fireEvent.wheel(frame, { deltaY: 30 })
+    expect(onStep).toHaveBeenCalledTimes(3)
+    // After the last move the page scrolls as usual.
+    rerender(board(true))
+    expect(fireEvent.wheel(frame, { deltaY: 100 })).toBe(true)
+    expect(onStep).toHaveBeenCalledTimes(3)
+  })
+
   it('steps through its moves with the arrow buttons and, once clicked, the arrow keys', () => {
     render(
       <InteractiveChessBoard

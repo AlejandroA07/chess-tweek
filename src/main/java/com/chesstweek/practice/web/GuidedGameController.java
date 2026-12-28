@@ -40,6 +40,7 @@ import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.practice.api.GuidedGames;
 import com.chesstweek.practice.application.GuidedGamePlay;
 import com.chesstweek.puzzles.api.PuzzleLevel;
+import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.web.GameJson;
 import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
@@ -102,12 +103,24 @@ public final class GuidedGameController {
             Optional<GameRef> game = GameRef.parse(body.game().source(), body.game().id());
             int ply = body.ply() == null ? -1 : body.ply();
             return TrainingRequests.write(request, sessionAuthorizer, sealedSession,
-                    rated && game.isPresent() && ply >= 0 && ply <= GuidedGames.MAX_OPENING_PLIES && body.side() == null,
+                    rated && game.isPresent() && ply >= 0 && ply <= GuidedGames.MAX_OPENING_PLIES && body.side() == null
+                            && body.from() == null && body.moves() == null,
                     account -> play.startFromGame(account, game.get(), ply, body.rating(), opponent)
                             .<ResponseEntity<?>>map(started -> created(toResponse(started)))
                             .orElseGet(() -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.GAME_NOT_FOUND)));
         }
         GuidedGames.Side side = body == null ? null : ThinkingRequests.parse(GuidedGames.Side.class, body.side());
+        if (body != null && (body.from() != null || body.moves() != null)) {
+            // After a line, from an exact position or the normal start (docs/specs/explorer.md, "Addresses").
+            List<String> moves = body.moves() == null ? List.of() : body.moves();
+            boolean line = moves.size() <= GuidedGames.MAX_OPENING_PLIES
+                    && moves.stream().allMatch(move -> move != null && UCI.matcher(move).matches())
+                    && (body.from() == null || ExplorerPosition.parse(body.from()).isPresent());
+            return TrainingRequests.write(request, sessionAuthorizer, sealedSession, rated && side != null && line,
+                    account -> games.startLine(account, side, body.rating(), body.from(), moves, opponent)
+                            .<ResponseEntity<?>>map(started -> created(toResponse(started)))
+                            .orElseGet(() -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST)));
+        }
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, rated && side != null,
                 account -> created(toResponse(
                         games.start(account, side, body.rating(), null, List.of(), opponent))));
@@ -168,6 +181,7 @@ public final class GuidedGameController {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> current(account, gameId));
     }
 
+    /** Keeps the owner's move at {@code ply}, with Stockfish's verdict unless {@code verdict} is false. */
     @PostMapping("/games/{gameId}/moves/{ply}")
     public ResponseEntity<?> commit(
             HttpServletRequest request,
@@ -175,6 +189,12 @@ public final class GuidedGameController {
             @PathVariable("gameId") long gameId,
             @PathVariable("ply") int ply,
             @RequestBody(required = false) CommitRequest body) {
+        if (body != null && Boolean.FALSE.equals(body.verdict())) {
+            boolean unjudged = gameId > 0 && validPly(ply) && body.helpLevel() == null && body.answers() == null
+                    && body.move() != null && UCI.matcher(body.move()).matches();
+            return TrainingRequests.write(request, sessionAuthorizer, sealedSession, unjudged,
+                    account -> outcome(account, gameId, games.playUnjudged(account, gameId, ply, body.move())));
+        }
         GuidedGames.HelpLevel helpLevel = body == null
                 ? null : ThinkingRequests.parse(GuidedGames.HelpLevel.class, body.helpLevel());
         GuidedGames.Response response = body == null
@@ -184,8 +204,18 @@ public final class GuidedGameController {
                 account -> played(account, gameId, play.commit(account, gameId, ply, helpLevel, response)));
     }
 
+    /** Stockfish's verdict on the move already played at {@code ply}, by either side, kept with the game. */
+    @PostMapping("/games/{gameId}/moves/{ply}/verdict")
+    public ResponseEntity<?> verdict(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @PathVariable("ply") int ply) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0 && validPly(ply),
+                account -> played(account, gameId, play.judgePlayed(account, gameId, ply)));
+    }
 
-    /** Takes back the owner's move at {@code ply} and every move after it. */
+    /** Takes back the move at {@code ply}, by either side, and every move after it. */
     @PostMapping("/games/{gameId}/moves/{ply}/take-back")
     public ResponseEntity<?> takeBack(
             HttpServletRequest request,
@@ -199,7 +229,7 @@ public final class GuidedGameController {
     /**
      * The opponent's move at {@code ply}: with {@code move}, the reply the owner chose (Manual);
      * otherwise chosen with the owner's current {@code opponent} and {@code rating}, or the game's
-     * own when none are sent.
+     * own when none are sent. With {@code stockfish} false, only a Lichess move is played.
      */
     @PostMapping("/games/{gameId}/replies/{ply}")
     public ResponseEntity<?> reply(
@@ -210,20 +240,22 @@ public final class GuidedGameController {
             @RequestBody(required = false) ReplyRequest body) {
         boolean valid = gameId > 0 && validPly(ply);
         if (body != null && body.move() != null) {
-            boolean manual = valid && body.opponent() == null && body.rating() == null && UCI.matcher(body.move()).matches();
+            boolean manual = valid && body.opponent() == null && body.rating() == null
+                    && body.stockfish() == null && UCI.matcher(body.move()).matches();
             return TrainingRequests.write(request, sessionAuthorizer, sealedSession, manual,
                     account -> outcome(account, gameId, games.chooseReply(account, gameId, ply, body.move())));
         }
         GuidedGames.Opponent opponent = body == null || body.opponent() == null ? null : opponent(body.opponent());
         int rating = body == null || body.rating() == null ? 0 : body.rating();
+        boolean stockfish = body == null || !Boolean.FALSE.equals(body.stockfish());
         boolean settings = body == null || (body.opponent() == null && body.rating() == null)
                 || (opponent != null && EnginePlayer.isStep(rating));
         return TrainingRequests.writeLichessIfConnected(request, sessionAuthorizer, sealedSession, valid && settings,
                 authorization -> played(authorization.accountId(), gameId,
                         authorization.type() == LichessSessionAuthorization.Type.CONNECTED
                         ? authorization.useAccessToken(
-                                token -> play.reply(authorization.accountId(), gameId, ply, token, opponent, rating))
-                        : play.reply(authorization.accountId(), gameId, ply, null, opponent, rating)));
+                                token -> play.reply(authorization.accountId(), gameId, ply, token, opponent, rating, stockfish))
+                        : play.reply(authorization.accountId(), gameId, ply, null, opponent, rating, stockfish)));
     }
 
     /** Gives the owner the other side from the position at {@code ply}. */
@@ -284,6 +316,7 @@ public final class GuidedGameController {
                 case FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
                 case LICHESS_RATE_LIMITED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.LICHESS_RATE_LIMITED);
                 case LICHESS_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.LICHESS_UNAVAILABLE);
+                case NO_REPLIES_LEFT -> error(HttpStatus.CONFLICT, TrainingErrorCodes.NO_REPLIES_LEFT);
             };
         }
         return outcome(account, gameId, played.outcome());
@@ -334,7 +367,9 @@ public final class GuidedGameController {
                                 move.reply().rank(), move.reply().listed(), move.reply().games()),
                         move.manual(),
                         move.fen())).toList(),
-                game.retriedHere().stream().map(GuidedGameController::attempt).toList());
+                game.retriedHere().stream().map(GuidedGameController::attempt).toList(),
+                GameJson.NamedOpening.along(Stream.concat(
+                        Stream.of(game.startFen()), game.moves().stream().map(GuidedGames.Move::fen)).toList()));
     }
 
     private static OpponentResponse opponent(GuidedGames.Opponent opponent) {
@@ -385,6 +420,7 @@ public final class GuidedGameController {
                 summary.plies(),
                 GuidedPhase.from(summary.phase()),
                 summary.result() == null ? null : GuidedResult.from(summary.result()),
+                summary.judged(),
                 summary.inaccuracies(),
                 summary.mistakes(),
                 summary.blunders(),
@@ -394,10 +430,13 @@ public final class GuidedGameController {
 
     /**
      * A game from the standard starting position as {@code side}, or, with {@code game} and no
-     * side, in one of the owner's games after its first {@code ply} moves. Without an
+     * side, in one of the owner's games after its first {@code ply} moves. With {@code moves},
+     * UCI, or {@code from}, a FEN, it begins with that line already played. Without an
      * {@code opponent}, the most played reply is played.
      */
-    public record StartRequest(String side, Integer rating, GameRequest game, Integer ply, OpponentRequest opponent) {}
+    public record StartRequest(
+            String side, Integer rating, GameRequest game, Integer ply, OpponentRequest opponent,
+            String from, List<String> moves) {}
 
     /** {@code kind} is {@code common_replies}, with the ranks {@code from} to {@code to}. */
     public record OpponentRequest(String kind, Integer from, Integer to) {}
@@ -407,8 +446,11 @@ public final class GuidedGameController {
 
     public record ReplyResponse(int rank, int listed, long games) {}
 
-    /** Either the reply the owner chose, {@code move}, or the current {@code opponent} with Stockfish's {@code rating}. */
-    public record ReplyRequest(String move, OpponentRequest opponent, Integer rating) {}
+    /**
+     * Either the reply the owner chose, {@code move}, or the current {@code opponent} with
+     * Stockfish's {@code rating}; {@code stockfish} false keeps Stockfish from replying.
+     */
+    public record ReplyRequest(String move, OpponentRequest opponent, Integer rating, Boolean stockfish) {}
 
     public record GameRequest(String source, String id) {}
 
@@ -416,8 +458,9 @@ public final class GuidedGameController {
 
     public record StartGamesResponse(List<StartGameResponse> recent, List<StartGameResponse> favorites) {}
 
+    /** With {@code verdict} false only the {@code move} is sent, and Stockfish does not judge it. */
     public record CommitRequest(
-            String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move) {}
+            String helpLevel, Map<String, ThinkingRequests.AnswerRequest> answers, String move, Boolean verdict) {}
 
     public record SaveRequest(String title) {}
 
@@ -434,6 +477,7 @@ public final class GuidedGameController {
             int plies,
             GuidedPhase phase,
             @Nullable GuidedResult result,
+            int judged,
             int inaccuracies,
             int mistakes,
             int blunders,
@@ -458,7 +502,8 @@ public final class GuidedGameController {
             @Nullable String lastMoveSan,
             int ply,
             List<MoveResponse> moves,
-            List<AttemptResponse> retriedHere) {}
+            List<AttemptResponse> retriedHere,
+            List<GameJson.NamedOpening> openings) {}
 
     /**
      * {@code reply} says how a common reply was chosen, null for any other move; {@code manual}

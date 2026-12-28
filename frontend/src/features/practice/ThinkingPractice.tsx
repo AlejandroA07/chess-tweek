@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { GUIDED_GAME, GuidedGame } from './GuidedGame'
+import { boardLineHref, EXPLORER } from './explorerRoute'
+import { GuidedGame } from './GuidedGame'
 import { PlayGame } from './PlayGame'
 import { GuidedReasoning } from '../puzzles/GuidedReasoning'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
@@ -28,7 +29,7 @@ export function ThinkingPractice({
   onSessionFailure,
 }: {
   connectionState: AccountAccess
-  /** Lichess is known not to be connected: Practice positions says what that changes. */
+  /** Lichess is known not to be connected: the Explorer says what that changes. */
   lichessMissing?: boolean
   route: ThinkingRoute
   onSessionFailure: SessionFailure
@@ -65,11 +66,12 @@ export function ThinkingPractice({
   }
   return (
     <GuidedGame
-      // A different saved game starts fresh.
-      key={route.gameId ?? 'new'}
+      // A different saved game or line starts fresh.
+      key={route.gameId ?? (route.line === undefined ? 'new' : boardLineHref(route.line))}
       connectionState={connectionState}
       lichessMissing={lichessMissing}
       gameId={route.gameId}
+      line={route.line}
       onSessionFailure={onSessionFailure}
     />
   )
@@ -78,13 +80,13 @@ export function ThinkingPractice({
 /** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
 const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: keyof DashboardStatus }[] = [
   {
-    title: 'Practice positions',
-    detail: 'An untimed game from a position in your own games or from the start, with a review of each of your moves that you can keep or retry.',
-    href: GUIDED_GAME,
+    title: 'Explorer',
+    detail: 'One board for any position: from the start, an opening or your own games, for both sides or against replies, with Stockfish\'s verdict on each move when you want it.',
+    href: EXPLORER,
     status: 'game',
   },
   {
-    title: 'Play a game',
+    title: 'Play Stockfish',
     detail: 'A clean game against Stockfish at any rating from 400 to full strength: only the board and the clocks, with the openings you choose for it.',
     href: PLAY_A_GAME,
     status: 'play',

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import type { SavedGames } from './guidedGameApi'
-import { savedGameHref } from './guidedGameRoute'
+import { savedGameHref } from './explorerRoute'
 import { opponentName, savedSummary, sideName } from './guidedGameText'
 import styles from './ThinkingPractice.module.css'
 
@@ -41,7 +41,7 @@ export function SavedGuidedGames({
           <button className={styles.textButton} type="button" onClick={onRetry}>Try again</button>
         </div>
       )}
-      {state === 'ready' && games !== null && games.games.length === 0 && <p>No saved games yet. Save one in Practice positions, under the board.</p>}
+      {state === 'ready' && games !== null && games.games.length === 0 && <p>No saved games yet. Save one in the Explorer, with the Save button beside the board.</p>}
       {state === 'ready' && games !== null && games.games.length > 0 && (
         <ul className={styles.positionList}>
           {games.games.map((entry) => (

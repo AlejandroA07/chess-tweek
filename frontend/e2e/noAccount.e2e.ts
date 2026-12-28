@@ -66,10 +66,10 @@ async function expectNoAccountAsked(page: Page) {
 
 // Features that work whole: what proves each is ready to use.
 const WHOLE: [feature: string, address: string, ready: (page: Page) => ReturnType<Page['getByText']>][] = [
-  ['Play a game', 'training/thinking/play', (page) => page.getByRole('button', { name: /^Start/ })],
+  ['Play Stockfish', 'training/thinking/play', (page) => page.getByRole('button', { name: /^Start/ })],
   ['Guided Reasoning', 'training/thinking/guided', (page) => page.getByRole('heading', { level: 1, name: 'Guided Reasoning' })],
-  ['All Games', 'games/all', (page) => page.getByText('or finish one in Play a game', { exact: false })],
-  ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play a game.')],
+  ['All Games', 'games/all', (page) => page.getByText('or finish one in Play Stockfish', { exact: false })],
+  ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play Stockfish.')],
   ['Practice Games', 'games/practice', (page) => page.getByRole('heading', { level: 1, name: 'Practice Games' })],
   ['Own Puzzles', 'puzzles/own', (page) => page.getByText(/becomes an Own Puzzle/)],
   ['Repetition', 'puzzles/repetition', (page) => page.getByText('Hard to Solve').first()],
@@ -101,9 +101,12 @@ test('a repertoire opens, and only its coverage and Lichess games need Lichess',
   await expect(page.getByText('Checking coverage needs Lichess. Connect it in Settings.')).toBeVisible()
 })
 
-test('Practice positions says that Stockfish replies without Lichess', async ({ page }) => {
-  await openWithoutAccounts(page, 'training/thinking/game')
-  await expect(page.getByText('Auto: Stockfish 1500 replies. The most played replies need Lichess.')).toBeVisible()
+test('The Explorer says that Stockfish replies without Lichess', async ({ page }) => {
+  await openWithoutAccounts(page, 'training/explorer')
+  await expect(page.getByText('Needs Lichess. Connect it in Settings.')).toBeVisible()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('switch', { name: 'Autoreplay' }).click()
+  await expect(page.getByText('Stockfish plays every reply until Lichess is connected.')).toBeVisible()
   await expect(page.getByText('Play your first move on the board to start.')).toBeVisible()
 })
 

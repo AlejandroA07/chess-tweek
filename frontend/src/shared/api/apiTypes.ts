@@ -383,6 +383,7 @@ export interface GameResponse {
     lastMoveSan: string | null;
     moves: GuidedGameMoveResponse[];
     openingPlies: number;
+    openings: NamedOpening[];
     opponent: OpponentResponse;
     ownerSide: PlayerColor;
     phase: GuidedPhase;
@@ -513,6 +514,7 @@ export interface GuidedGameSummaryResponse {
     blunders: number;
     id: number;
     inaccuracies: number;
+    judged: number;
     mistakes: number;
     opponent: OpponentResponse;
     ownerSide: PlayerColor;
@@ -790,6 +792,7 @@ export interface LineResponse {
     fen: string;
     moves: LineMoveResponse[];
     opening: string | null;
+    openings: NamedOpening[];
     start: string;
 }
 
@@ -897,6 +900,12 @@ export interface MyGamesResponse {
     results: ResultsResponse;
 }
 
+export interface NamedOpening {
+    eco: string;
+    name: string;
+    ply: number;
+}
+
 export interface NewBySourceResponse {
     bot: number;
     chesscom: number;
@@ -908,8 +917,24 @@ export interface NoteBody {
     updatedAt: DateAsString;
 }
 
+export interface NoteOpening {
+    eco: string;
+    name: string;
+}
+
 export interface NoteResponse {
     note: NoteBody | null;
+}
+
+export interface NotesResponse {
+    notes: NoteSummary[];
+}
+
+export interface NoteSummary {
+    excerpt: string;
+    fen: string;
+    opening: NoteOpening | null;
+    updatedAt: DateAsString;
 }
 
 export interface Observation {

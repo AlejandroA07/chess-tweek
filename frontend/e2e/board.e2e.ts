@@ -1,7 +1,15 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stubApi } from './api'
 
-/** Practice positions with no saved games, ready for White's first move; the start request is recorded. */
+/** The Explorer as left with Autoreplay and the verdicts on; the first visit has both off. */
+async function switchOn(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('chess-tweek.explorer.autoreplay', 'on')
+    localStorage.setItem('chess-tweek.explorer.stockfish-verdicts', 'on')
+  })
+}
+
+/** The Explorer with no saved games, ready for White's first move; the start request is recorded. */
 async function openGuidedGame(page: Page) {
   await stubApi(page, 'connected')
   await page.route('**/api/training/guided-game/games', async (route) => {
@@ -14,7 +22,7 @@ async function openGuidedGame(page: Page) {
   })
   await page.route('**/api/training/guided-game/start-games', (route) =>
     route.fulfill({ json: { recent: [], favorites: [] } }))
-  await page.goto('/#/training/thinking/game')
+  await page.goto('/#/training/explorer')
   await expect(page.getByText('Play your first move on the board to start.').first()).toBeVisible()
 }
 
@@ -64,66 +72,330 @@ test('a piece let go off the board plays nothing', async ({ page }) => {
   expect(starts).toBe(0)
 })
 
-test('Play a game fits the window and plays a move, the reply, and a resignation', async ({ page }) => {
-  await stubApi(page, 'connected')
-  const start = {
-    id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
-    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', lastMove: null, ownerMs: 600_000,
-    botMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
-  }
-  const afterMove = {
-    ...start, phase: 'bot_to_move', ply: 1, lastMove: 'e2e4',
-    fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
-  }
-  const afterReply = {
-    ...start, ply: 2, lastMove: 'e7e5', clockRunning: true,
-    fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
-  }
-  const over = {
-    ...afterReply, phase: 'finished', clockRunning: false, ending: 'resignation', result: 'loss',
-    storedGameId: 'abcdefgh01234567',
-  }
-  let current: object | null = null
-  await page.route('**/api/training/bot-games**', async (route) => {
-    if (route.request().method() === 'POST') {
-      current = start
-      await route.fulfill({ status: 201, json: start })
-      return
-    }
-    await route.fulfill({ json: {
-      game: current, ratings: [], repertoires: [],
-      choices: {
-        lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
-        minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
-      },
-    } })
+/** A saved game opened on the board: 1. e4 e5, then the knights go out and back until {@code count} moves. */
+async function openSavedGame(page: Page, count: number) {
+  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+  const pawns = 'pppp1ppp/8/4p3/4P3'
+  const cycle = [
+    { move: 'g1f3', san: 'Nf3', placement: `rnbqkbnr/${pawns}/5N2/PPPP1PPP/RNBQKB1R b` },
+    { move: 'g8f6', san: 'Nf6', placement: 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w' },
+    { move: 'f3g1', san: 'Ng1', placement: 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR b' },
+    { move: 'f6g8', san: 'Ng8', placement: `rnbqkbnr/${pawns}/8/PPPP1PPP/RNBQKBNR w` },
+  ]
+  const line = Array.from({ length: count }, (_, ply) => {
+    const played = ply === 0 ? { move: 'e2e4', san: 'e4', placement: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b' }
+      : ply === 1 ? { move: 'e7e5', san: 'e5', placement: `rnbqkbnr/${pawns}/8/PPPP1PPP/RNBQKBNR w` } : cycle[(ply - 2) % 4]
+    return { ply, move: played.move, san: played.san, fen: `${played.placement} KQkq - 0 ${Math.floor((ply + 1) / 2) + 1}` }
   })
-  for (const [path, answer] of [['7/moves/0', afterMove], ['7/replies/1', afterReply], ['7/resign', over]] as const) {
-    await page.route(`**/api/training/bot-games/${path}`, async (route) => {
-      current = answer
-      await route.fulfill({ json: answer })
-    })
+  const review = {
+    label: 'inaccuracy', mateEvent: 'none', lossPercentagePoints: 8, whiteExpectedAfter: 840, whiteCpAfter: -40,
+    whiteMateAfter: null, bestLine: ['d2d4', 'd7d5'], bestLineSan: ['d4', 'd5'], answerLine: ['e7e5', 'g1f3'],
+    answerLineSan: ['e5', 'Nf3'], secondLine: ['c2c4'], secondLineSan: ['c4'],
   }
+  const last = line[count - 1]
+  await stubApi(page, 'connected')
+  await switchOn(page)
+  await page.route('**/api/training/guided-game/games', (route) =>
+    route.fulfill({ json: { games: [], ratings: { lowest: 400, highest: 3200, standard: 1500 } } }))
+  await page.route('**/api/training/guided-game/start-games', (route) =>
+    route.fulfill({ json: { recent: [], favorites: [] } }))
+  await page.route('**/api/training/guided-game/games/4', (route) => route.fulfill({ json: {
+    id: 4, ownerSide: 'white', rating: 1500, opponent: { kind: 'common_replies', from: 1, to: 1 }, saved: true,
+    title: 'Morning game', phase: 'owner_to_move', result: null, ending: null, startFen: start, openingPlies: 0,
+    fen: last.fen, previousFen: line[count - 2].fen, lastMove: last.move, lastMoveSan: last.san, ply: count, retriedHere: [],
+    openings: [{ ply: 1, eco: 'B00', name: 'King\'s Pawn Game' }, { ply: 2, eco: 'C20', name: 'King\'s Pawn Game: a name long enough for two lines beside the board' }],
+    moves: line.map((played) => played.ply % 2 === 0
+      ? { ...played, byOwner: true, manual: false, reply: null, attempts: [
+        { attemptNumber: 0, move: played.move, moveSan: played.san, helpLevel: 'full', state: 'kept', answers: {}, review },
+      ] }
+      : { ...played, byOwner: false, manual: false, reply: { rank: 1, listed: 3, games: 2000 }, attempts: [] }),
+  } }))
+  const played = [['e2e4', 'e4', 90_000_000], ['d2d4', 'd4', 41_000_000], ['g1f3', 'Nf3', 6_000_000], ['c2c4', 'c4', 5_000_000],
+    ['e2e3', 'e3', 4_000_000], ['b2b3', 'b3', 2_000_000], ['g2g3', 'g3', 1_500_000], ['f2f4', 'f4', 1_200_000],
+    ['b1c3', 'Nc3', 900_000], ['d2d3', 'd3', 800_000], ['c2c3', 'c3', 500_000], ['b2b4', 'b4', 400_000]] as const
+  await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
+    opening: null, results: { white: 80_000_000, draws: 3_300_000, black: 70_000_000 }, topGames: [], fetchedAt: '2026-12-27T10:00:00Z', stale: false,
+    moves: played.map(([uci, san, white]) => ({ uci, san, averageRating: 1700, results: { white, draws: 0, black: 0 } })),
+  } }))
+  await page.route('**/api/explorer/notes?**', (route) => route.fulfill({ json: { note: { text: 'My plan here.', updatedAt: '2026-12-28T10:00:00Z' } } }))
+  await page.route('**/api/explorer/notes/list', (route) => route.fulfill({ json: { notes: [] } }))
+  const study = { id: 'AbCd1234', name: 'Open games', author: 'Teacher', chapters: 1, sideLines: 0, sideLinesLeftOut: 0,
+    fetchedAt: '2026-12-26T10:00:00Z', url: 'https://lichess.org/study/AbCd1234' }
+  await page.route('**/api/study/sources/at?**', (route) => route.fulfill({ json: { chapterCount: 8, matches: Array.from({ length: 8 }, (_, chapterIndex) => ({
+    study, chapterIndex, chapterName: `Chapter ${chapterIndex + 1}`, chapterUrl: `${study.url}/AbCdEfGh`, start,
+    main: { ply: 2, comment: 'A comment by the author, long enough to take more than one line beside the board.', next: ['Nf3', 'Nc6'] },
+    sideLines: [], sideLineCount: 0,
+  })) } }))
+  await page.goto('/#/training/explorer/game/4')
+  await expect(page.getByRole('region', { name: 'Moves' }).getByRole('button', { name: 'Show 1. e4' })).toBeAttached()
+}
 
-  await page.goto('/#/training/thinking/play')
-  await page.getByRole('button', { name: 'Start the game' }).click()
-  const game = page.getByRole('region', { name: 'The game' })
-  await game.scrollIntoViewIfNeeded()
-  const box = await game.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box!.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('Not on screen')
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height }
+}
 
-  const from = await centre(page, 'e2')
-  const to = await centre(page, 'e4')
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(to.x, to.y, { steps: 8 })
-  await page.mouse.up()
-  await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
-  await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
+for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
+  test(`the board fills the window between its two sides at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await openSavedGame(page, 2)
+    const header = await boxOf(page.getByRole('banner'))
+    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Explorer' }))
+    const back = await boxOf(page.getByRole('link', { name: 'Back to Training dashboard' }))
+    const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
+    const bar = await boxOf(page.getByTestId('evaluation-bar'))
+    const moves = await boxOf(page.getByRole('region', { name: 'Moves' }))
+    const white = await boxOf(page.getByRole('button', { name: 'Show 1. e4' }))
+    const black = await boxOf(page.getByRole('button', { name: 'Show 1… e5' }))
+    const verdict = await boxOf(page.getByRole('heading', { name: /^1\. e4 is/ }))
+    const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
+    const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
+    await expect(page.getByRole('button', { name: 'Play e4' })).toBeVisible()
+    const replies = await boxOf(page.getByRole('region', { name: 'Your opponent’s replies' }))
 
-  await page.getByRole('button', { name: 'Resign' }).click()
-  await page.getByRole('button', { name: 'Resign the game' }).click()
-  await expect(page.getByText('You resigned.')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '#/games/bot/abcdefgh01234567')
+    // One top line, close under the header: the title, the board, the way back.
+    expect(title.y - header.bottom).toBeLessThan(12)
+    expect(Math.abs(board.y - title.y)).toBeLessThan(2)
+    expect(Math.abs(back.y - board.y)).toBeLessThan(2)
+    expect(back.right).toBeLessThanOrEqual(width)
+    // The board is square and reaches the bottom of the window without a scroll.
+    expect(Math.abs(board.width - board.height)).toBeLessThan(2)
+    expect(board.bottom).toBeLessThanOrEqual(height)
+    expect(height - board.bottom).toBeLessThan(12)
+    // Left: the most played moves, down to the board's bottom edge.
+    expect(replies.y).toBeGreaterThan(title.bottom)
+    expect(replies.right).toBeLessThan(board.x)
+    expect(Math.abs(replies.bottom - board.bottom)).toBeLessThan(2)
+    // The least played move is reached by scrolling the list, not the page.
+    await page.getByRole('button', { name: 'Play b4' }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    expect((await boxOf(page.getByRole('table', { name: /^Most played in Lichess/ }))).right).toBeLessThanOrEqual(replies.right + 1)
+    // Right: the bar, then the moves in two columns with the comment under them.
+    expect(bar.x).toBeGreaterThan(board.right)
+    expect(moves.x).toBeGreaterThan(bar.right)
+    expect(Math.abs(moves.y - board.y)).toBeLessThan(2)
+    expect(back.x).toBeGreaterThanOrEqual(moves.right)
+    expect(Math.abs(black.y - white.y)).toBeLessThan(1)
+    expect(black.x).toBeGreaterThanOrEqual(white.right)
+    // The box takes the top half of the board's height, with the comment in it, right under its move.
+    expect(Math.abs(moves.bottom - (board.y + board.height / 2))).toBeLessThan(2)
+    expect(verdict.y - white.bottom).toBeLessThan(20)
+    expect(verdict.bottom).toBeLessThan(moves.bottom)
+    await page.mouse.move(board.x + 50, board.y + 50)
+    await page.mouse.wheel(0, -100)
+    await expect(page.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+    await page.mouse.wheel(0, 100)
+    await expect(page.getByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
+    // The studies and notes, between the moves and the board's buttons.
+    const read = await boxOf(page.getByRole('region', { name: 'Studies and notes' }))
+    expect(read.x).toBeGreaterThan(bar.right)
+    expect(read.y).toBeGreaterThanOrEqual(moves.bottom)
+    expect(read.bottom).toBeLessThanOrEqual(steps.y)
+    // The board's buttons, on one line level with the board's bottom edge.
+    expect(steps.y).toBeGreaterThanOrEqual(moves.bottom)
+    expect(Math.abs(flip.y - steps.y)).toBeLessThan(2)
+    expect(Math.abs(flip.bottom - board.bottom)).toBeLessThan(2)
+    expect(flip.right).toBeLessThanOrEqual(width)
+    // The opening's name, above the moves.
+    const opening = await boxOf(page.getByText('King\'s Pawn Game: a name long enough'))
+    expect(opening.y).toBeGreaterThanOrEqual(moves.y)
+    expect(opening.bottom).toBeLessThanOrEqual(white.y)
+    // Saving opens in the same place and fits too.
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const save = page.getByRole('dialog', { name: 'Save' })
+    expect((await boxOf(save)).y).toBeGreaterThan(header.bottom)
+    expect(await save.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([0, 0])
+    // The settings open upwards from their button and fit in the window without a scroll.
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
+    const settings = await boxOf(dialog)
+    expect(settings.y).toBeGreaterThan(header.bottom)
+    expect(settings.bottom).toBeLessThanOrEqual(flip.y + 1)
+    expect(settings.right).toBeLessThanOrEqual(width)
+    const overflow = () => dialog.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])
+    expect(await overflow()).toEqual([0, 0])
+    // Also where the system draws wider letters and arrows, as Linux does.
+    await page.evaluate(() => {
+      const wider = new CSSStyleSheet()
+      wider.replaceSync('* { font-family: Verdana, sans-serif !important } select { padding-right: 34px !important }')
+      document.adoptedStyleSheets = [wider]
+    })
+    expect(await overflow()).toEqual([0, 0])
+  })
+}
+
+test('the studies and notes open and scroll inside the right column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openSavedGame(page, 2)
+  const reading = page.getByRole('region', { name: 'Studies and notes' })
+  const folded = await boxOf(reading)
+  const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
+  const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
+  expect(folded.x).toBeGreaterThan(board.right)
+  expect(folded.y).toBeGreaterThanOrEqual((await boxOf(page.getByRole('region', { name: 'Moves' }))).bottom)
+  expect(folded.bottom).toBeLessThanOrEqual(flip.y)
+  // The most played moves then have the whole left column, and all show without a scroll.
+  await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
+  // Folded, all three lines show.
+  await expect(reading.getByRole('button', { name: 'You have a note here' })).toBeInViewport()
+  await reading.getByRole('button', { name: '1 study covers this position' }).click()
+  await expect(reading.getByRole('link', { name: 'Chapter 1' })).toBeInViewport()
+  const opened = await boxOf(reading)
+  expect([opened.y, opened.height]).toEqual([folded.y, folded.height])
+  expect(await reading.evaluate((box) => [box.scrollHeight > box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([true, 0])
+  await reading.getByRole('button', { name: 'You have a note here' }).click()
+  await reading.getByRole('button', { name: 'Edit note' }).click()
+  await expect(reading.getByLabel('Your note')).toHaveValue('My plan here.')
+  expect(await reading.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('a long game scrolls inside its box, and the arrows look back through it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openSavedGame(page, 2)
+  const short = await boxOf(page.getByRole('region', { name: 'Moves' }))
+  await openSavedGame(page, 80)
+  await page.reload()
+  const moves = page.getByRole('region', { name: 'Moves' })
+  const last = page.getByRole('button', { name: 'Show 40… Nf6' })
+  await expect(last).toBeInViewport()
+  const long = await boxOf(moves)
+  expect(long.height).toBe(short.height)
+  await expect(page.getByRole('heading', { name: /^40\. Nf3 is/ })).toBeInViewport()
+
+  // A click on the board, then the keys: the board, the marked move and the comment go back together.
+  await page.getByRole('button', { name: 'a2, white pawn' }).click()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('button', { name: 'Show 40. Nf3' })).toHaveAttribute('aria-current', 'step')
+  await expect(page.getByRole('button', { name: 'g8, black knight' })).toBeVisible()
+  // In the middle of the game the comment comes along, under its own move and above the next one.
+  await page.getByRole('button', { name: 'First position' }).click()
+  for (let step = 0; step < 21; step += 1) await page.getByRole('button', { name: 'Next move' }).click()
+  const comment = page.getByRole('heading', { name: /^11\. Ng1 is|^11\. Nf3 is/ })
+  await expect(comment).toBeInViewport()
+  expect((await boxOf(comment)).y).toBeLessThan((await boxOf(page.getByRole('button', { name: /^Show 12\. / }))).y)
+  await page.getByRole('button', { name: 'First position' }).click()
+  await expect(page.getByRole('button', { name: 'Show 1. e4' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'e2, white pawn' })).toBeVisible()
+  await page.getByRole('button', { name: 'Last position' }).click()
+  await expect(last).toBeInViewport()
+})
+
+test('the board shows no line around it after a click and the keys, only when Tab reaches it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openSavedGame(page, 4)
+  const board = page.getByRole('group', { name: /^Explorer: you play white/ })
+  await page.getByRole('button', { name: 'a2, white pawn' }).click()
+  // Looking back in a saved game disables the squares, and the board keeps the focus.
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('button', { name: 'a2, white pawn' })).toBeDisabled()
+  await expect(board).toBeFocused()
+  await expect(board).toHaveCSS('outline-style', 'none')
+  await expect(board).toHaveCSS('border-top-width', '0px')
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(board).not.toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(board).toBeFocused()
+  await expect(board).toHaveCSS('outline-style', 'solid')
+})
+
+for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+  test(`Play Stockfish keeps its board in place from the options to the result at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await stubApi(page, 'connected')
+    const start = {
+      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', lastMove: null, ownerMs: 600_000,
+      botMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
+    }
+    const afterMove = {
+      ...start, phase: 'bot_to_move', ply: 1, lastMove: 'e2e4',
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    }
+    const afterReply = {
+      ...start, ply: 2, lastMove: 'e7e5', clockRunning: true,
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+    }
+    const over = {
+      ...afterReply, phase: 'finished', clockRunning: false, ending: 'resignation', result: 'loss',
+      storedGameId: 'abcdefgh01234567',
+    }
+    let current: object | null = null
+    await page.route('**/api/training/bot-games**', async (route) => {
+      if (route.request().method() === 'POST') {
+        current = start
+        await route.fulfill({ status: 201, json: start })
+        return
+      }
+      await route.fulfill({ json: {
+        game: current,
+        ratings: [
+          { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
+          { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, beaten: false },
+        ],
+        repertoires: [{ id: 3, name: 'My London', botSide: 'white' }, { id: 4, name: 'Caro-Kann Defense for blitz', botSide: 'black' }],
+        choices: {
+          lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
+          minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+        },
+      } })
+    })
+    for (const [path, answer] of [['7/moves/0', afterMove], ['7/replies/1', afterReply], ['7/resign', over]] as const) {
+      await page.route(`**/api/training/bot-games/${path}`, async (route) => {
+        current = answer
+        await route.fulfill({ json: answer })
+      })
+    }
+
+    await page.goto('/#/training/thinking/play')
+    const startButton = page.getByRole('button', { name: 'Start the game' })
+    await expect(startButton).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+    // The options: on one line with the title, the board as tall as the window, a column on each side.
+    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play Stockfish' }))
+    const setup = await boxOf(page.getByRole('img', { name: 'The starting position' }))
+    const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
+    const search = await boxOf(page.getByLabel('Add from the opening list'))
+    expect(Math.abs(setup.y - title.y)).toBeLessThan(2)
+    expect(Math.abs(setup.width - setup.height)).toBeLessThan(2)
+    expect(height - setup.bottom).toBeGreaterThanOrEqual(0)
+    expect(height - setup.bottom).toBeLessThan(12)
+    expect(rating.y).toBeGreaterThan(title.bottom)
+    expect(rating.right).toBeLessThan(setup.x)
+    expect(search.x).toBeGreaterThan(setup.right)
+    expect(search.right).toBeLessThanOrEqual(width)
+    await startButton.click()
+
+    // In the game the board has not moved, with a clock level with each end of it.
+    const board = await boxOf(page.getByRole('group', { name: /^Play Stockfish: you play white/ }))
+    for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(board[side] - setup[side])).toBeLessThan(2)
+    const theirs = await boxOf(page.getByRole('timer', { name: 'Stockfish\'s clock' }))
+    const mine = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
+    const resign = await boxOf(page.getByRole('button', { name: 'Resign' }))
+    expect(Math.abs(theirs.y - board.y)).toBeLessThan(2)
+    expect(theirs.x).toBeGreaterThan(board.right)
+    expect(mine.y).toBeGreaterThan(theirs.bottom)
+    expect(resign.y).toBeGreaterThanOrEqual(mine.bottom)
+    expect(Math.abs(resign.bottom - board.bottom)).toBeLessThan(2)
+
+    const from = await centre(page, 'e2')
+    const to = await centre(page, 'e4')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
+    await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
+
+    await page.getByRole('button', { name: 'Resign' }).click()
+    expect((await boxOf(page.getByRole('button', { name: 'Keep playing' }))).right).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: 'Resign the game' }).click()
+    await expect(page.getByText('You resigned.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '#/games/bot/abcdefgh01234567')
+    const last = await boxOf(page.getByRole('img', { name: /^The last position/ }))
+    expect(Math.abs(last.x - setup.x) + Math.abs(last.y - setup.y) + Math.abs(last.width - setup.width)).toBeLessThan(2)
+  })
+}

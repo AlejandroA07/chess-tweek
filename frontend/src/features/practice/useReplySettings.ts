@@ -1,16 +1,21 @@
-// The opponent's reply settings in Practice positions and their checks. Moved from GuidedGame.tsx.
+// The opponent's reply settings in the Explorer and their checks. Moved from GuidedGame.tsx.
 import { useState } from 'react'
 import type { GuidedGame as Game, Opponent, SavedGames } from './guidedGameApi'
 import { nearestRating } from './botRatings'
-import type { ReplySettings } from './GuidedGameReplies'
+import type { ReplySettings } from './GuidedGameSettings'
+import { useStoredSwitch } from './useStoredSwitch'
 
 /**
- * How the opponent replies: Auto by rank or range, or Manual; and Stockfish's rating where no
- * games are left, checked against the limits the saved games report.
+ * The switches, remembered on this computer, and how the opponent replies while Autoreplay
+ * is on: by rank or range, and Stockfish's rating where no games are left, checked against the
+ * limits the saved games report (docs/specs/explorer.md, "The switches").
  */
 export function useReplySettings(initialGame: Game | null, savedGames: SavedGames | null) {
-  // The opponent's replies: the most played at 1400-1999 by rank (Auto), or chosen by the owner (Manual).
-  const [manual, setManual] = useState(false)
+  // On the first visit nothing replies and nothing is judged (owner decision, 2026-12-28).
+  const [autoreplay, setAutoreplay] = useStoredSwitch('chess-tweek.explorer.autoreplay', false)
+  const [stockfishReplies, setStockfishReplies] = useStoredSwitch('chess-tweek.explorer.stockfish-replies', true)
+  const [verdicts, setVerdicts] = useStoredSwitch('chess-tweek.explorer.stockfish-verdicts', false)
+  const [studies, setStudies] = useStoredSwitch('chess-tweek.explorer.studies', true)
   const [reply, setReply] = useState<ReplySettings>(() => {
     const opponent = initialGame?.opponent
     if (opponent?.kind !== 'common_replies') return { mode: 'rank', rank: 1, from: 1, to: 2 }
@@ -26,5 +31,6 @@ export function useReplySettings(initialGame: Game | null, savedGames: SavedGame
   const opponent: Opponent = reply.mode === 'rank'
     ? { kind: 'common_replies', from: reply.rank, to: reply.rank }
     : { kind: 'common_replies', from: reply.from, to: reply.to }
-  return { manual, setManual, reply, setReply, rating, setRating, limits, ratingValue, rangeError, settingsReady, opponent }
+  const switches = { autoreplay, setAutoreplay, stockfishReplies, setStockfishReplies, verdicts, setVerdicts, studies, setStudies }
+  return { ...switches, reply, setReply, rating, setRating, limits, ratingValue, rangeError, settingsReady, opponent }
 }

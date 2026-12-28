@@ -5,6 +5,7 @@
 html {
   color: var(--color-text);
   background: var(--color-canvas);
+  accent-color: var(--color-primary);
   font-family: var(--font-interface);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -16,13 +17,19 @@ body {
   margin: 0;
 }
 
+/* Links and controls a page does not colour itself: the browser's own blue is hard to read here. */
+a {
+  color: var(--color-primary);
+}
+
 a,
 button {
   -webkit-tap-highlight-color: transparent;
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }

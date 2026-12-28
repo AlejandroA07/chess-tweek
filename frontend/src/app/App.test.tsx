@@ -1207,7 +1207,7 @@ describe('App', () => {
     fireEvent.mouseEnter(openings.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Openings' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Openings Dashboard', 'Explorer', 'My Openings', 'Studies', 'Repertoires',
+      'Openings Dashboard', 'My Openings', 'Studies', 'Repertoires',
     ])
     expect(within(sections).getByRole('link', { name: 'Openings Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
@@ -1216,7 +1216,6 @@ describe('App', () => {
     ['#/openings/mine', 'My Openings', 'My Openings'],
     ['#/openings/mine/Caro-Kann_Defense', 'My Openings', 'My Openings'],
     ['#/openings/studies', 'Studies', 'Studies'],
-    ['#/openings/explore/line/e2e4', 'Explorer', 'Explorer'],
     ['#/openings/repertoires', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/new/line/e2e4', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/3/line/d2d4', 'Repertoire', 'Repertoires'],
@@ -1233,6 +1232,18 @@ describe('App', () => {
       .toHaveAttribute('aria-current', 'page')
   })
 
+  it('still opens the old explorer by its address, without a sub-menu entry', () => {
+    window.location.hash = '#/openings/explore/line/e2e4'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Old Explorer$/)
+    const openings = screen.getByRole('link', { name: 'Openings' })
+    expect(openings).toHaveAttribute('aria-current', 'true')
+    fireEvent.mouseEnter(openings.closest('li')!)
+    for (const link of within(screen.getByRole('list', { name: 'Openings' })).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current')
+    }
+  })
+
   it('opens a header sub-menu from the keyboard and closes it with Escape', () => {
     render(<App />)
     const training = screen.getByRole('link', { name: 'Training' })
@@ -1241,11 +1252,11 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Tactic patterns',
+      'Training Dashboard', 'Explorer', 'Play Stockfish', 'Guided Reasoning', 'Tactic patterns',
       'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '#/training/thinking', '#/training/thinking/game', '#/training/thinking/play', '#/training/thinking/guided',
+      '#/training/thinking', '#/training/explorer', '#/training/thinking/play', '#/training/thinking/guided',
       '#/training/tactic-patterns', '#/training/woodpecker',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
@@ -1294,9 +1305,9 @@ describe('App', () => {
   })
 
   it.each([
-    ['#/training/thinking/game', 'Practice positions'],
-    ['#/training/thinking/play', 'Play a game'],
-    ['#/training/thinking/game/4', 'Practice positions'],
+    ['#/training/explorer', 'Explorer'],
+    ['#/training/thinking/play', 'Play Stockfish'],
+    ['#/training/explorer/game/4', 'Explorer'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
     ['#/training/tactic-patterns', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight', 'Tactic patterns'],
@@ -1331,6 +1342,16 @@ describe('App', () => {
     render(<App />)
     expect(window.location.hash).toBe(current)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Tactic patterns$/)
+  })
+
+  it.each([
+    ['#/training/thinking/game', '#/training/explorer'],
+    ['#/training/thinking/game/4', '#/training/explorer/game/4'],
+  ])('opens the Explorer from its old Practice positions address %s', (hash, current) => {
+    window.location.hash = hash
+    render(<App />)
+    expect(window.location.hash).toBe(current)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Explorer$/)
   })
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {

@@ -4,7 +4,8 @@ import { routePath } from '../../shared/ui/routePath'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { BoardSteps, boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
-import { moveLabel, NotePanel } from './Openings'
+import { NotePanel } from './NotePanel'
+import { moveLabel } from './Openings'
 import { StudiesAtPosition, WikibooksPanel } from './OpeningStudySources'
 import { engineFailureText, failureText, numberedLabel, sideLineLabel } from './studyText'
 import { VariationPuzzlePlayer, VariationPuzzlesPanel } from '../puzzles/VariationPuzzles'
@@ -12,11 +13,11 @@ import { Playthrough } from './Playthrough'
 import { positionKey } from '../../shared/chess/boardPosition'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
+import { boardLineHref } from '../practice/explorerRoute'
 import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import studyStyles from './OpeningStudy.module.css'
 import {
-  explorerHref,
   fetchChapter,
   fetchEngineLine,
   fetchMastersGame,
@@ -183,7 +184,7 @@ function StudyPage({ route, onSessionFailure }: {
   ].join(': ')
 
   return <div className={styles.explorer}>
-    <Link className={styles.backLink} to={routePath(explorerHref(route))}>Back to the explorer</Link>
+    <Link className={styles.backLink} to={routePath(boardLineHref(route))}>Back to the Explorer</Link>
     <section className={styles.intro} aria-labelledby="study-title">
       <p className={styles.eyebrow}>Study this variation</p>
       <h2 id="study-title">{data?.opening?.name ?? 'This variation'}</h2>

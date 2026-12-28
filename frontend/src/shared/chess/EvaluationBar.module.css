@@ -5,7 +5,8 @@
   flex-direction: column;
   justify-content: flex-end;
   overflow: hidden;
-  border: 1px solid var(--color-border-strong);
+  border: var(--board-line, 1px solid var(--color-border-strong));
+  border-radius: var(--board-radius, 0);
   background: var(--color-eval-black);
 }
 
@@ -39,11 +40,11 @@
 }
 
 .evalScore[data-side='white'] {
-  color: var(--color-text);
+  color: var(--color-piece-black);
 }
 
 .evalScore[data-side='black'] {
-  color: var(--color-surface);
+  color: var(--color-piece-white);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -63,7 +63,7 @@ export function MainDashboard({
         cards={[
           {
             title: 'Training',
-            detail: 'Practice positions, games against Stockfish, Guided Reasoning, Tactic patterns, and Woodpecker.',
+            detail: 'The Explorer, games against Stockfish, Guided Reasoning, Tactic patterns, and Woodpecker.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),
           },
@@ -81,7 +81,7 @@ export function MainDashboard({
           },
           {
             title: 'Openings',
-            detail: 'The opening explorer, the openings you add with their puzzles, and your Lichess studies.',
+            detail: 'The openings you add with their puzzles, your Lichess studies, and your repertoires.',
             href: '#/openings',
             status: connectedStatus(connectionState, openings),
           },

@@ -2,11 +2,16 @@ package com.chesstweek.practice.application;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
+import io.github.wolfraam.chessgame.ChessGame;
+import io.github.wolfraam.chessgame.move.Move;
+import io.github.wolfraam.chessgame.notation.NotationType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.WebApplicationType;
@@ -29,6 +34,7 @@ import com.chesstweek.practice.api.GuidedGames.Review;
 import com.chesstweek.practice.api.GuidedGames.Side;
 import com.chesstweek.practice.api.GuidedGames.Step;
 import com.chesstweek.practice.api.GuidedGames;
+import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -117,8 +123,7 @@ class GuidedGamePersistenceTest {
             games.reply(OWNER, id, 1, "e7e5");
             play(games, id, 2, "g2g4", List.of("d8h4"));
 
-            // Only an owner move can be taken back, and only while it is still in the game.
-            assertThat(games.takeBack(OWNER, id, 1)).isEqualTo(Outcome.INVALID);
+            // A move can be taken back only while it is still in the game.
             assertThat(games.takeBack(OWNER, id, 3)).isEqualTo(Outcome.STALE);
             assertThat(games.takeBack(OTHER, id, 0)).isEqualTo(Outcome.NOT_FOUND);
             // Taking back the first move removes every move after it.
@@ -276,6 +281,76 @@ class GuidedGamePersistenceTest {
     }
 
     @Test
+    void aMoveKeptWithoutAVerdictCanBeJudgedLaterForEitherSide() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of(), MOST_PLAYED).id();
+            assertThat(games.playUnjudged(OTHER, id, 0, "e2e4")).isEqualTo(Outcome.NOT_FOUND);
+            assertThat(games.playUnjudged(OWNER, id, 0, "e2e5")).isEqualTo(Outcome.ILLEGAL_MOVE);
+            assertThat(games.playUnjudged(OWNER, id, 0, "e2e4")).isEqualTo(Outcome.DONE);
+            assertThat(games.playUnjudged(OWNER, id, 0, "e2e4")).isEqualTo(Outcome.STALE);
+            assertThat(games.chooseReply(OWNER, id, 1, "e7e5")).isEqualTo(Outcome.DONE);
+            Game game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(game.moves()).allSatisfy(move -> assertThat(move.attempts()).isEmpty());
+
+            // A saved game says that nothing in it was judged.
+            games.save(OWNER, id, null);
+            assertThat(games.saved(OWNER)).singleElement().satisfies(saved -> assertThat(saved.judged()).isZero());
+
+            Review first = review("inaccuracy", List.of("d2d4"), List.of("e7e5"));
+            Review reply = review("mistake", List.of("c7c5"), List.of("g1f3"));
+            String afterE4 = game.moves().getFirst().fen();
+            assertThat(games.keepReview(OTHER, id, 0, game.startFen(), "e2e4", first)).isEqualTo(Outcome.NOT_FOUND);
+            // A verdict is kept only on the move and position it was worked out for.
+            assertThat(games.keepReview(OWNER, id, 0, game.startFen(), "d2d4", first)).isEqualTo(Outcome.STALE);
+            assertThat(games.keepReview(OWNER, id, 1, game.startFen(), "e7e5", reply)).isEqualTo(Outcome.STALE);
+            assertThat(games.keepReview(OWNER, id, 2, game.fen(), "g1f3", first)).isEqualTo(Outcome.STALE);
+            assertThat(games.keepReview(OWNER, id, 0, game.startFen(), "e2e4", null)).isEqualTo(Outcome.INVALID);
+            assertThat(games.keepReview(OWNER, id, 0, game.startFen(), "e2e4", first)).isEqualTo(Outcome.DONE);
+            assertThat(games.keepReview(OWNER, id, 1, afterE4, "e7e5", reply)).isEqualTo(Outcome.DONE);
+            // The first verdict stays.
+            assertThat(games.keepReview(OWNER, id, 1, afterE4, "e7e5",
+                    review("none", List.of("e7e5"), List.of("g1f3")))).isEqualTo(Outcome.DONE);
+            game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.moves()).extracting(move -> move.attempts().getLast().review().review().label())
+                    .containsExactly("inaccuracy", "mistake");
+
+            // The list of saved games counts the errors of the owner's side only.
+            assertThat(games.saved(OWNER)).singleElement().satisfies(saved -> {
+                assertThat(saved.judged()).isEqualTo(1);
+                assertThat(saved.inaccuracies()).isEqualTo(1);
+                assertThat(saved.mistakes()).isZero();
+            });
+        }
+    }
+
+    @Test
+    void anOpponentsMoveIsTakenBackAndPlayedAgain() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            long id = games.start(OWNER, Side.WHITE, 1500, null, List.of("e2e4"), MOST_PLAYED).id();
+            games.chooseReply(OWNER, id, 1, "e7e5");
+            Game game = games.game(OWNER, id).orElseThrow();
+            games.keepReview(OWNER, id, 1, game.moves().getFirst().fen(), "e7e5",
+                    review("mistake", List.of("c7c5"), List.of("g1f3")));
+            games.playUnjudged(OWNER, id, 2, "g1f3");
+
+            // Not a move from before the game began.
+            assertThat(games.takeBack(OWNER, id, 0)).isEqualTo(Outcome.INVALID);
+            assertThat(games.keepReview(OWNER, id, 0, game.startFen(), "e2e4",
+                    review("none", List.of("e2e4"), List.of("e7e5")))).isEqualTo(Outcome.INVALID);
+            assertThat(games.takeBack(OWNER, id, 1)).isEqualTo(Outcome.DONE);
+            game = games.game(OWNER, id).orElseThrow();
+            assertThat(game.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
+            assertThat(game.ply()).isEqualTo(1);
+            // The other reply does not carry the verdict of the one it replaced.
+            assertThat(games.chooseReply(OWNER, id, 1, "c7c5")).isEqualTo(Outcome.DONE);
+            assertThat(games.game(OWNER, id).orElseThrow().moves().get(1).attempts()).isEmpty();
+        }
+    }
+
+    @Test
     void theOwnerChoosesRepliesSwitchesSidesAndChangesTheOpponentMidGame() {
         try (var application = start()) {
             GuidedGames games = games(application);
@@ -414,6 +489,50 @@ class GuidedGamePersistenceTest {
     }
 
     @Test
+    void aGameStartsWithALineWhoseMovesAreItsOwn() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            List<String> line = List.of("e2e4", "e7e5", "g1f3");
+            Game white = games.startLine(OWNER, Side.WHITE, 1600, null, line, MOST_PLAYED).orElseThrow();
+            assertThat(white.openingPlies()).isZero();
+            assertThat(white.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
+            assertThat(white.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(true, false, true);
+            // Its first move can be taken back and replaced, like any other.
+            assertThat(games.takeBack(OWNER, white.id(), 0)).isEqualTo(Outcome.DONE);
+            assertThat(games.playUnjudged(OWNER, white.id(), 0, "d2d4")).isEqualTo(Outcome.DONE);
+
+            Game black = games.startLine(OWNER, Side.BLACK, 1600, null, line, MOST_PLAYED).orElseThrow();
+            assertThat(black.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(black.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(false, true, false);
+
+            // From a position with Black to move.
+            String fen = "6k1/5ppp/8/8/8/8/5PPP/3Q2K1 b - - 0 1";
+            Game placed = games.startLine(OWNER, Side.WHITE, 1500, fen, List.of("g8f8"), MOST_PLAYED).orElseThrow();
+            assertThat(placed.startFen()).isEqualTo(fen);
+            assertThat(placed.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(placed.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(false);
+
+            // A refused line leaves the game that was there.
+            assertThat(games.startLine(OWNER, Side.WHITE, 1500, null, List.of("e2e5"), MOST_PLAYED)).isEmpty();
+            assertThat(games.startLine(OWNER, Side.WHITE, 1500, fen, List.of("g8f8", "d1d8"), MOST_PLAYED)).isEmpty();
+            assertThat(games.game(OWNER, placed.id())).isPresent();
+        }
+    }
+
+    @Test
+    void aGameGoesOnAfterTheLongestLineItCanStartWith() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            List<String> line = longLine();
+            assertThat(line).hasSize(GuidedGames.MAX_OPENING_PLIES);
+            Game game = games.startLine(OWNER, Side.WHITE, 1500, null, line, MOST_PLAYED).orElseThrow();
+            String next = ExplorerPosition.parse(game.fen()).orElseThrow().legalMoves().getFirst();
+            assertThat(games.playUnjudged(OWNER, game.id(), line.size(), next)).isEqualTo(Outcome.DONE);
+            assertThat(games.game(OWNER, game.id()).orElseThrow().ply()).isEqualTo(line.size() + 1);
+        }
+    }
+
+    @Test
     void aGameStartsFromAPositionAndEndsOnItsBoard() {
         try (var application = start()) {
             GuidedGames games = games(application);
@@ -474,6 +593,26 @@ class GuidedGamePersistenceTest {
 
             assertThat(counts(jdbc, untouched)).isEqualTo(before);
         }
+    }
+
+    /** As many legal moves as a game can start with, without a mate or a draw on the way. */
+    private static List<String> longLine() {
+        for (long seed = 0; seed < 100; seed++) {
+            var random = new Random(seed);
+            var game = new ChessGame();
+            var line = new ArrayList<String>();
+            while (line.size() < GuidedGames.MAX_OPENING_PLIES && game.getGameResult() == null) {
+                List<Move> legal = new ArrayList<>(game.getLegalMoves());
+                legal.sort(Comparator.comparing(move -> game.getNotation(NotationType.UCI, move)));
+                Move move = legal.get(random.nextInt(legal.size()));
+                line.add(game.getNotation(NotationType.UCI, move));
+                game.playMove(move);
+            }
+            if (game.getGameResult() == null) {
+                return line;
+            }
+        }
+        throw new IllegalStateException("No line is long enough");
     }
 
     /** Plays a move without an error, which is kept at once. */

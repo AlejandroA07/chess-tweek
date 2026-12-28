@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import styles from './GameReviewOpening.module.css'
 import { moveLabel, moverText } from './reviewText'
-import { explorerHref, START_FEN, studyHref } from '../openings/openingExplorer'
+import { START_FEN, studyHref } from '../openings/openingExplorer'
+import { boardLineHref } from '../practice/explorerRoute'
 import {
   LeftTheoryRequestError,
   openingAt,
@@ -120,7 +121,7 @@ export function GameReviewOpening({
             review={review}
             label={label}
             onShowOnBoard={onShowOnBoard}
-            explorerLink={explorerHref(theoryRoute(review, search.result.move.ply))}
+            explorerLink={boardLineHref(theoryRoute(review, search.result.move.ply))}
             studyLink={studyHref(theoryRoute(review, search.result.move.ply))}
           />
         )

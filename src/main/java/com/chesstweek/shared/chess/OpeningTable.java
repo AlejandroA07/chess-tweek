@@ -33,6 +33,8 @@ public final class OpeningTable {
     private static final Pattern MOVE_NUMBER = Pattern.compile("[0-9]{1,3}\\.(?:\\.\\.)?");
     private static final int MAX_NAME_LENGTH = 160;
     private static final int MAX_PLIES = 60;
+    /** A line can reach a named position a little later than the table does, by losing moves. */
+    private static final int PLY_MARGIN = 10;
 
     private final Map<String, Opening> byPosition;
     private final List<Line> lines;
@@ -103,6 +105,23 @@ public final class OpeningTable {
     /** The name of this exact position, if the table names it. */
     public Optional<Opening> at(ExplorerPosition position) {
         return Optional.ofNullable(byPosition.get(position.key()));
+    }
+
+    /** A named position of a line: how many moves it takes to reach it, and its opening. */
+    public record Named(int ply, Opening opening) {}
+
+    /**
+     * The named positions among a line's, given as FEN with its start first. Only the first ones are
+     * looked up: a line cannot reach a named position much later than the table's deepest one.
+     */
+    public List<Named> along(List<String> positions) {
+        var found = new ArrayList<Named>();
+        int last = Math.min(positions.size() - 1, deepestPly + PLY_MARGIN);
+        for (int ply = 0; ply <= last; ply++) {
+            int reached = ply;
+            ExplorerPosition.parse(positions.get(ply)).flatMap(this::at).ifPresent(opening -> found.add(new Named(reached, opening)));
+        }
+        return List.copyOf(found);
     }
 
     /** Every named line, in the order of the bundled files. */

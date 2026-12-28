@@ -40,11 +40,21 @@ public class JdbcGuidedGameStore implements GuidedGameStore {
                    g.opponent, g.reply_rank_from, g.reply_rank_to,
                    (SELECT COUNT(*) FROM training_guided_game_move m WHERE m.game_id = g.id) AS plies,
                    (SELECT COUNT(*) FROM training_guided_game_attempt a
-                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'inaccuracy') AS inaccuracies,
+                    WHERE a.game_id = g.id AND a.state = 'kept'
+                      AND (SELECT m.by_owner FROM training_guided_game_move m
+                           WHERE m.game_id = a.game_id AND m.ply = a.ply) = 1) AS judged,
                    (SELECT COUNT(*) FROM training_guided_game_attempt a
-                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'mistake') AS mistakes,
+                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'inaccuracy'
+                      AND (SELECT m.by_owner FROM training_guided_game_move m
+                           WHERE m.game_id = a.game_id AND m.ply = a.ply) = 1) AS inaccuracies,
                    (SELECT COUNT(*) FROM training_guided_game_attempt a
-                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'blunder') AS blunders,
+                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'mistake'
+                      AND (SELECT m.by_owner FROM training_guided_game_move m
+                           WHERE m.game_id = a.game_id AND m.ply = a.ply) = 1) AS mistakes,
+                   (SELECT COUNT(*) FROM training_guided_game_attempt a
+                    WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'blunder'
+                      AND (SELECT m.by_owner FROM training_guided_game_move m
+                           WHERE m.game_id = a.game_id AND m.ply = a.ply) = 1) AS blunders,
                    (SELECT COUNT(*) FROM training_guided_game_attempt a
                     WHERE a.game_id = g.id AND a.state = 'retried') AS retries
             FROM training_guided_game g
@@ -229,27 +239,36 @@ public class JdbcGuidedGameStore implements GuidedGameStore {
     }
 
     /**
-     * Takes the game back to the position before the owner's move at {@code ply}, when the game is
-     * in {@code phase} with exactly {@code plies} moves: the kept attempt there becomes retried,
-     * later moves and attempts are deleted, and the owner is to move in an unfinished game. False,
-     * changing nothing, when the game has moved on.
+     * Takes the game back to the position before the move at {@code ply}, when the game is in
+     * {@code phase} with exactly {@code plies} moves: an owner's judged move there becomes retried,
+     * an opponent's review and later moves and attempts are deleted, and the unfinished game waits
+     * in {@code next}. False, changing nothing, when the game has moved on.
      */
     @Override
-    public boolean takeBack(String accountId, long gameId, int ply, GuidedGames.Phase phase, int plies) {
+    public boolean takeBack(
+            String accountId, long gameId, int ply, GuidedGames.Phase phase, int plies, GuidedGames.Phase next) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
                 .addValue("accountId", accountId)
                 .addValue("gameId", gameId)
                 .addValue("ply", ply)
                 .addValue("plies", plies)
-                .addValue("phase", lower(phase));
+                .addValue("phase", lower(phase))
+                .addValue("next", lower(next));
         int changed = jdbc.update("""
-                UPDATE training_guided_game SET phase = 'owner_to_move', result = NULL, ending = NULL
+                UPDATE training_guided_game SET phase = :next, result = NULL, ending = NULL
                 WHERE id = :gameId AND account_id = :accountId AND phase = :phase
                   AND (SELECT COUNT(*) FROM training_guided_game_move m WHERE m.game_id = :gameId) = :plies
                 """, parameters);
         if (changed != 1) {
             return false;
         }
+        // Its answers go with it: they reference the attempt with ON DELETE CASCADE.
+        jdbc.update("""
+                DELETE FROM training_guided_game_attempt
+                WHERE game_id = :gameId AND ply = :ply AND state = 'kept'
+                  AND (SELECT m.by_owner FROM training_guided_game_move m
+                       WHERE m.game_id = :gameId AND m.ply = :ply) = 0
+                """, parameters);
         jdbc.update("""
                 UPDATE training_guided_game_attempt SET state = 'retried'
                 WHERE game_id = :gameId AND ply = :ply AND state = 'kept'
@@ -392,6 +411,7 @@ public class JdbcGuidedGameStore implements GuidedGameStore {
                         result.getInt("plies"),
                         GuidedGames.Phase.valueOf(upper(result.getString("phase"))),
                         gameResult(result.getString("result")),
+                        result.getInt("judged"),
                         result.getInt("inaccuracies"),
                         result.getInt("mistakes"),
                         result.getInt("blunders"),

@@ -3,14 +3,12 @@
 import { REPERTOIRES } from './repertoireRoutes'
 
 export const OPENINGS_HOME = '#/openings'
-export const EXPLORER = '#/openings/explore'
 export const MY_OPENINGS = '#/openings/mine'
 export const STUDIES = '#/openings/studies'
 
 /** The Openings sub-menu, in the dashboard's card order. */
 export const OPENINGS_SECTIONS: { label: string; href: string }[] = [
   { label: 'Openings Dashboard', href: OPENINGS_HOME },
-  { label: 'Explorer', href: EXPLORER },
   { label: 'My Openings', href: MY_OPENINGS },
   { label: 'Studies', href: STUDIES },
   { label: 'Repertoires', href: REPERTOIRES },

@@ -118,7 +118,7 @@ describe('OpeningStudy', () => {
     expect(screen.getByRole('img', { name: 'Study board, main line: after 3… c5: White to move' })).toBeInTheDocument()
     fireEvent.keyDown(board, { key: 'ArrowLeft' })
     expect(screen.getByRole('img', { name: 'Study board, main line: after 3. e3: Black to move' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to the explorer' })).toHaveAttribute('href', '#/openings/explore/line/d2d4,d7d5,c1f4')
+    expect(screen.getByRole('link', { name: 'Back to the Explorer' })).toHaveAttribute('href', '#/training/explorer/line/d2d4,d7d5,c1f4')
   })
 
   it('names the chosen position in the title and the main line’s deeper opening apart', async () => {

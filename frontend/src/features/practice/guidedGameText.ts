@@ -1,7 +1,5 @@
 import {
   GameRequestError,
-  type Attempt,
-  type GameMove,
   type GuidedGame,
   type Opponent,
   type Review,
@@ -12,16 +10,12 @@ import type { CatalogGame } from '../games/gameCatalog'
 import { stockfishName } from './botRatings'
 import { movesText } from '../../shared/chess/moveCount'
 
-/** How each review label reads: on its own, and in a sentence about a move. */
-const LABELS: Record<Review['label'], { word: string; phrase: string }> = {
-  none: { word: 'no error', phrase: '' },
-  inaccuracy: { word: 'inaccuracy', phrase: 'an inaccuracy' },
-  mistake: { word: 'mistake', phrase: 'a mistake' },
-  blunder: { word: 'blunder', phrase: 'a blunder' },
-}
-
-function labelWord(review: Review) {
-  return LABELS[review.label].word
+/** How each review label reads in a sentence about a move. */
+const LABELS: Record<Review['label'], string> = {
+  none: '',
+  inaccuracy: 'an inaccuracy',
+  mistake: 'a mistake',
+  blunder: 'a blunder',
 }
 
 /**
@@ -30,34 +24,19 @@ function labelWord(review: Review) {
  * 2026-12-09). {@code move} is the numbered move, "5. h3".
  */
 export function verdictHeading(move: string, review: Review, playedBest: boolean) {
-  if (review.label !== 'none') return `${move} is ${LABELS[review.label].phrase}`
+  if (review.label !== 'none') return `${move} is ${LABELS[review.label]}`
   if (review.mateEvent === 'missed_mate') return `${move} missed a forced mate`
   if (review.mateEvent === 'allowed_mate') return `${move} allows a forced mate`
   return playedBest ? null : `${move} is OK`
 }
 
-/** What an error cost, under its heading; empty for a move with no label. */
-export function verdictDetail(review: Review) {
+/** What an error cost {@code whose} side, under its heading; empty for a move with no label. */
+export function verdictDetail(review: Review, whose = 'Your') {
   if (review.label === 'none') return ''
   const mate = review.mateEvent === 'missed_mate'
     ? ' It missed a forced mate.'
     : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
-  return `Your expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
-}
-
-/**
- * A kept owner move's error, if any, and retries, for the game record: a move with no error is not
- * labelled, and a missed or allowed mate is named even without a label.
- */
-export function ownerMoveNote(attempts: Attempt[]) {
-  const kept = attempts.find((attempt) => attempt.state === 'kept')
-  const retries = attempts.filter((attempt) => attempt.state === 'retried').length
-  const review = kept?.review ?? null
-  const label = review === null ? ''
-    : review.label !== 'none' ? ` ${labelWord(review)}`
-      : review.mateEvent === 'missed_mate' ? ' missed mate'
-        : review.mateEvent === 'allowed_mate' ? ' allowed mate' : ''
-  return `${label}${retries === 0 ? '' : retries === 1 ? ' (retried once)' : ` (retried ${retries} times)`}`
+  return `${whose} expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
 }
 
 export function resultSentence(game: GuidedGame) {
@@ -105,7 +84,7 @@ export function savedSummary(entry: SavedGame) {
     : 'in progress'
   const errors = entry.inaccuracies + entry.mistakes + entry.blunders
   const marks = errors === 0
-    ? 'no errors among kept moves'
+    ? entry.judged === 0 ? 'no moves judged' : 'no errors among judged moves'
     : [count(entry.inaccuracies, 'inaccuracy', 'inaccuracies'), count(entry.mistakes, 'mistake'), count(entry.blunders, 'blunder')].join(', ')
   const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
   return `${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}; ${moves}, ${status}; ${marks}${retries}`
@@ -126,20 +105,6 @@ export function opponentName(opponent: Opponent, rating: number) {
   if (opponent.kind === 'stockfish') return stockfishName(rating)
   if (opponent.from !== opponent.to) return `replies ranked ${ordinal(opponent.from)} to ${ordinal(opponent.to)} most played`
   return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
-}
-
-/** How an opponent's move was chosen, for the game record; empty for owner and opening moves. */
-export function replyNote(move: GameMove, game: GuidedGame) {
-  if (move.byOwner || move.ply < game.openingPlies) return ''
-  if (move.manual) return 'your choice'
-  if (move.reply !== null) {
-    const games = move.reply.games === 1 ? '1 game' : `${move.reply.games.toLocaleString('en-US')} games`
-    const rank = move.reply.rank === 1 ? 'most played' : `${ordinal(move.reply.rank)} most played`
-    // The reply count and the game count read as two numbers, not one ("of 12, 240,528,673").
-    const listed = move.reply.listed === 1 ? '1 reply' : `${move.reply.listed} replies`
-    return `${rank} of ${listed} · ${games}`
-  }
-  return game.opponent.kind === 'common_replies' ? 'Stockfish' : ''
 }
 
 /**

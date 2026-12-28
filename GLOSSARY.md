@@ -37,8 +37,8 @@ A variation in brackets in a saved Lichess study: another move at some point of 
 _Avoid_: Branch, sub-variation
 
 **Practice positions**:
-An untimed game against Stockfish from the start or from a position in the owner's games, with a verdict on each move and take-backs. Called Guided Game until 2026-12-24; the code keeps that name.
-_Avoid_: Guided Game (in the interface), Play Stockfish
+An untimed game from the start or from a position in the owner's games, in which the owner moves both sides or plays against Lichess and Stockfish replies, with Stockfish's verdict on each move when it is switched on. Called Guided Game until 2026-12-24; the code keeps that name.
+_Avoid_: Guided Game (in the interface), Play a game
 
 **Play Stockfish**:
 A clean game against Stockfish at a chosen rating, with only the board and the clocks. Called Play a game until 2026-12-28.

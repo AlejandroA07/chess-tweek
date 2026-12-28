@@ -1,4 +1,4 @@
-// The Practice Games page under Games: the games saved in Practice positions, each reopening on
+// The Practice Games page under Games: the games saved in the Explorer, each reopening on
 // its board (docs/specs/bot-games.md, decision 14).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'

@@ -5,7 +5,7 @@ import java.util.Objects;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * Stockfish playing one move at a target rating, for games against the owner: Practice positions
+ * Stockfish playing one move at a target rating, for games against the owner: the Explorer
  * and Play a game (docs/specs/bot-games.md, decisions 7 and 8). It shares the single engine with game analysis,
  * so it answers {@link Status#ENGINE_BUSY} while another engine operation runs. Nothing is stored.
  */

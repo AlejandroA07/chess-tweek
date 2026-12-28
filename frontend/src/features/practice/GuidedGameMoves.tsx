@@ -24,8 +24,10 @@ function moveRows(count: number, startFen: string): Row[] {
  * the board to its middle; the moves and the comment scroll in it together and follow the board
  * (owner requests, 2026-12-27).
  */
-export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
+export function GuidedGameMoves({ startFen, opening, moves, shown, onShow, children }: {
   startFen: string
+  /** The last named opening on the way to the position on the board, or null before one. */
+  opening: { eco: string; name: string } | null
   moves: readonly { san: string }[]
   /** How many moves have been played in the position on the board. */
   shown: number
@@ -80,8 +82,12 @@ export function GuidedGameMoves({ startFen, moves, shown, onShow, children }: {
   // read out.
   items.splice(at + 1, 0, <li key="comment" ref={commentRef} className={styles.moveComment}>{children}</li>)
   return (
-    <section className={`${styles.panel} ${styles.compact}`} aria-labelledby="moves-title">
+    <section className={`${styles.panel} ${styles.compact} ${styles.movesBox}`} aria-labelledby="moves-title">
       <h3 id="moves-title" className={styles.visuallyHidden}>Moves</h3>
+      <p className={styles.openingName}>
+        {opening !== null ? <><span>{opening.eco}</span> {opening.name}</>
+          : shown === 0 ? 'Starting position' : 'No named opening'}
+      </p>
       <div className={styles.moveList} ref={listRef}>
         <ol>{items}</ol>
       </div>

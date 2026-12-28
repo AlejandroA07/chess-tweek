@@ -676,7 +676,7 @@ describe('Game review', () => {
     expect(result).toHaveTextContent("Your reply 2… Nc6: Stockfish's best move.")
     expect(within(result).getByText('Main Masters moves instead of 2. Bc4')).toBeInTheDocument()
     expect(within(result).getByRole('link', { name: 'Open in the explorer' }))
-      .toHaveAttribute('href', '#/openings/explore/line/e2e4,e7e5')
+      .toHaveAttribute('href', '#/training/explorer/line/e2e4,e7e5')
     expect(within(result).getByRole('link', { name: 'Study this variation' }))
       .toHaveAttribute('href', '#/openings/study/line/e2e4,e7e5')
 
@@ -792,7 +792,7 @@ describe('Game review', () => {
     expect(result).toHaveTextContent("Analyze this game to see Stockfish's verdict on your reply 1… e5.")
     expect(result).toHaveTextContent('Some answers are saved copies, because Lichess could not be reached.')
     expect(within(result).queryByText(/Main Masters moves/)).not.toBeInTheDocument()
-    expect(within(result).getByRole('link', { name: 'Open in the explorer' })).toHaveAttribute('href', '#/openings/explore')
+    expect(within(result).getByRole('link', { name: 'Open in the explorer' })).toHaveAttribute('href', '#/training/explorer')
   })
 
   it('names the Lichess wait after a rate limit, and retries on request', async () => {

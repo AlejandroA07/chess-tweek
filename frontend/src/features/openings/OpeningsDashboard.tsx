@@ -49,8 +49,8 @@ export function OpeningsDashboard({
       heading="Openings areas"
       cards={[
         {
-          title: 'Explorer',
-          detail: 'What masters, Lichess players, and you have played from any position, with your notes, Study this variation, and a playthrough against Stockfish.',
+          title: 'Old Explorer',
+          detail: 'Replaced by the Explorer in Training, and kept for its notes and studies until they move there. What masters, Lichess players, and you have played from any position, with your notes, Study this variation, and a playthrough against Stockfish.',
           href: EXPLORER,
           status: connectedStatus(connectionState, { kind: 'ready', text: 'Masters, Lichess, and your own games' }),
         },

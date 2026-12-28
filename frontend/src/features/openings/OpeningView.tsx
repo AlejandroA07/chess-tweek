@@ -8,6 +8,7 @@ import panelStyles from '../../shared/ui/Panel.module.css'
 import { routePath } from '../../shared/ui/routePath'
 import { reportSessionFailure } from '../puzzles/PuzzlePlayer'
 import { loadCategories, type PuzzleCategory } from '../puzzles/puzzles'
+import { boardLineHref } from '../practice/explorerRoute'
 import { explorerHref, studyHref } from './explorerRoutes'
 import { addStudy, fetchSources, studyFailure } from './openingExplorer'
 import { OpeningSearch } from './OpeningSearch'
@@ -47,7 +48,11 @@ export function OpeningView({ openingKey, onSessionFailure }: { openingKey: stri
     <Studies card={card} change={change} onSessionFailure={onSessionFailure} />
     <Repertoires card={card} change={change} onSessionFailure={onSessionFailure} />
     {card.line.length > 0 && <Section title="Explorer and notes">
-      <p><Link to={routePath(explorerHref({ from: null, moves: card.line }))}>Open {card.name} in the Explorer</Link></p>
+      <p className={styles.links}>
+        <Link to={routePath(boardLineHref({ from: null, moves: card.line }))}>Open {card.name} in the Explorer</Link>
+        {/* Notes move to the Explorer in part 3 of docs/specs/explorer.md. */}
+        <Link to={routePath(explorerHref({ from: null, moves: card.line }))}>Notes on {card.name}</Link>
+      </p>
     </Section>}
     {confirming
       ? <div className={styles.confirm} role="group" aria-label={`Remove ${card.name}`}>

@@ -1,6 +1,6 @@
 // The Training addresses and how a hash reads as a Training screen. Kept apart from the screens,
 // so the shell can read routes without loading the screens' code.
-import { GUIDED_GAME } from './guidedGameRoute'
+import { movedBoardAddress, parseBoardRoute, type BoardLine } from './explorerRoute'
 import { tacticGroupText } from '../puzzles/tacticGroups'
 import { isTacticBandKey, isTacticFamilyKey, type TacticBandKey, type TacticFamilyKey, type TacticGroupKey } from '../puzzles/tacticPatternsApi'
 import { isVariationKey, type OpeningsPuzzleLine, type OpeningsPuzzlePhase } from '../puzzles/openingsPuzzlesApi'
@@ -25,7 +25,7 @@ export type ThinkingRoute =
   | { kind: 'guided' }
   | { kind: 'play' }
   | { kind: 'openings'; line: OpeningsPuzzleLine | null; phase: OpeningsPuzzlePhase | null }
-  | { kind: 'game'; gameId: number | null }
+  | { kind: 'game'; gameId: number | null; line?: BoardLine }
   | { kind: 'families'; family: TacticFamilyKey | null; group?: TacticGroupKey; band: TacticBandKey | null }
   | { kind: 'woodpecker'; set: WoodpeckerKind | null }
 
@@ -37,6 +37,8 @@ export const PUZZLE_LOOP = '#/training/thinking/loop'
 /** The address a retired Training address now opens, or null when the hash is not one. */
 export function trainingRedirect(hash: string): string | null {
   if (hash === PUZZLE_LOOP) return OPENINGS_PUZZLES
+  const board = movedBoardAddress(hash)
+  if (board !== null) return board
   const forkFamilies = OLD_FORK_FAMILIES.exec(hash)
   if (forkFamilies !== null) return `${TACTIC_PATTERNS}${forkFamilies[1] ?? ''}`
   return null
@@ -60,7 +62,8 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
   if (hash === GUIDED) return { kind: 'guided' }
   if (hash === PLAY_A_GAME) return { kind: 'play' }
   if (hash === OPENINGS_PUZZLES) return { kind: 'openings', line: null, phase: null }
-  if (hash === GUIDED_GAME) return { kind: 'game', gameId: null }
+  const board = parseBoardRoute(hash)
+  if (board !== null) return { kind: 'game', ...board }
   if (hash === TACTIC_PATTERNS) return { kind: 'families', family: null, band: null }
   if (hash === WOODPECKER) return { kind: 'woodpecker', set: null }
   if (hash.startsWith(`${WOODPECKER}/`)) {
@@ -87,6 +90,5 @@ export function thinkingRoute(address: string): ThinkingRoute | null {
     if (!isVariationKey(line.opening) || !isVariationKey(line.variation)) return null
     return { kind: 'openings', line, phase: (openings[3] as OpeningsPuzzlePhase | undefined) ?? null }
   }
-  const saved = /^#\/training\/thinking\/game\/([1-9][0-9]{0,14})$/.exec(hash)
-  return saved === null ? null : { kind: 'game', gameId: Number(saved[1]) }
+  return null
 }

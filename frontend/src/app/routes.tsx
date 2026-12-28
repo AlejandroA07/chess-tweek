@@ -19,7 +19,7 @@ import { PuzzlesPage, puzzlesHandle } from './pages/PuzzlesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TrainingPage, trainingHandle } from './pages/TrainingPage'
 
-/** The current address for a retired one: Admin became Settings, Puzzle Loop's moved, Fork families became Tactic patterns, and My Openings left Puzzles. */
+/** The current address for a retired one: Admin became Settings, Puzzle Loop's moved, Practice positions became the Explorer, Fork families became Tactic patterns, and My Openings left Puzzles. */
 function retiredAddressTarget(hash: string): string | null {
   if (hash === '#/puzzles/openings/mine') return MY_OPENINGS
   return hash === '#/admin' ? SETTINGS : trainingRedirect(hash)
@@ -52,6 +52,7 @@ export const appRoutes: RouteObject[] = [
       { index: true, Component: DashboardPage, handle: dashboard },
       { path: DASHBOARD.slice(2), Component: DashboardPage, handle: dashboard },
       { path: 'training/thinking/loop', Component: RetiredAddress },
+      { path: 'training/thinking/game/*', Component: RetiredAddress },
       { path: 'training/fork-families/*', Component: RetiredAddress },
       { path: 'training/*', Component: TrainingPage, handle: trainingHandle },
       { path: 'games/*', Component: GamesPage, handle: gamesHandle },

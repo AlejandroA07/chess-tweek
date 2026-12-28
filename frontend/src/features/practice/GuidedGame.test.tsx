@@ -3,7 +3,8 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestReview, type GameReview } from '../games/reviewData'
 import { PracticeGamesPanel } from './PracticeGames'
-import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+import { boardLineHref } from './explorerRoute'
+import { ThinkingPractice, thinkingRoute, trainingRedirect } from './ThinkingPractice'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 
 vi.mock('../games/reviewData', async (original) => ({
@@ -50,9 +51,14 @@ function turned(switches: { autoreplay?: 'on' | 'off'; 'stockfish-replies'?: 'on
   for (const [name, value] of Object.entries(switches)) window.localStorage.setItem(`chess-tweek.explorer.${name}`, value)
 }
 
-/** Opens the box behind the settings button, where a game is saved or stopped. */
+/** Opens the box behind the settings button. */
 async function openSettings() {
   fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+}
+
+/** Opens the box behind the Save button, where a game is saved or stopped. */
+async function openSave() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
 }
 
 describe('GuidedGame', () => {
@@ -70,10 +76,19 @@ describe('GuidedGame', () => {
   })
 
   it('has its own routes', () => {
-    expect(thinkingRoute('#/training/thinking/game')).toEqual({ kind: 'game', gameId: null })
-    expect(thinkingRoute('#/training/thinking/game/12')).toEqual({ kind: 'game', gameId: 12 })
-    expect(thinkingRoute('#/training/thinking/game/0')).toBeNull()
-    expect(thinkingRoute('#/training/thinking/game/x')).toBeNull()
+    expect(thinkingRoute('#/training/explorer')).toEqual({ kind: 'game', gameId: null })
+    expect(thinkingRoute('#/training/explorer/game/12')).toEqual({ kind: 'game', gameId: 12 })
+    expect(thinkingRoute('#/training/explorer/line/e2e4,c7c6'))
+      .toEqual({ kind: 'game', gameId: null, line: { from: null, moves: ['e2e4', 'c7c6'] } })
+    const from = boardLineHref({ from: AFTER_E4, moves: ['e7e5'] })
+    expect(thinkingRoute(from)).toEqual({ kind: 'game', gameId: null, line: { from: AFTER_E4, moves: ['e7e5'] } })
+    for (const wrong of ['game/0', 'game/x', 'line/', 'line/e2e9', 'from/bad', 'games']) {
+      expect(thinkingRoute(`#/training/explorer/${wrong}`)).toBeNull()
+    }
+    expect(thinkingRoute('#/training/explorers')).toBeNull()
+    // The addresses it had as Practice positions.
+    expect(trainingRedirect('#/training/thinking/game')).toBe('#/training/explorer')
+    expect(trainingRedirect('#/training/thinking/game/12')).toBe('#/training/explorer/game/12')
   })
 
   it('opens on a board ready to play, with the choices beside it and the owner’s games under it', async () => {
@@ -230,7 +245,7 @@ describe('GuidedGame', () => {
     await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/0 {"opponent":${COMMON_1},"rating":1500}`))
     expect(requests).toContain(`POST ${GAMES} {"side":"black","rating":1500,"opponent":${COMMON_1}}`)
     expect(await screen.findByText('Your move: play it on the board.')).toBeInTheDocument()
-    expect(screen.getByLabelText(/^Practice positions: you play black/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Explorer: you play black/)).toBeInTheDocument()
   })
 
   it('plays on with Stockfish’s own reply when the server had no Lichess connection', async () => {
@@ -267,7 +282,7 @@ describe('GuidedGame', () => {
     // In Auto, the opponent, now White, replies at once; a busy Stockfish can be asked again.
     expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish is busy with another task')
     expect(screen.getByRole('button', { name: 'Ask again' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/^Practice positions: you play black/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Explorer: you play black/)).toBeInTheDocument()
   })
 
   it('opens one of the owner’s games under the board just before the first mistake, and plays on from there', async () => {
@@ -711,7 +726,7 @@ describe('GuidedGame', () => {
     await ready()
     play('e2', 'white pawn', 'e4')
     await screen.findByRole('button', { name: 'Show 1… e5' })
-    await openSettings()
+    await openSave()
     fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: ' Morning game ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)).toBeInTheDocument()
@@ -747,7 +762,7 @@ describe('GuidedGame', () => {
     await ready()
     play('e2', 'white pawn', 'e4')
     await screen.findByRole('button', { name: 'Show 1… e5' })
-    await openSettings()
+    await openSave()
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     await screen.findByText(/It stays in Games, under Practice Games, until you delete it\./)
 
@@ -784,7 +799,7 @@ describe('GuidedGame', () => {
     expect(await screen.findByRole('link', { name: 'Saved games are kept in Games, under Practice Games' })).toBeInTheDocument()
     play('e2', 'white pawn', 'e4')
     await screen.findByRole('button', { name: 'Show 1… e5' })
-    await openSettings()
+    await openSave()
     fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: 'Morning game' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
     expect(await screen.findByRole('link', { name: 'Open your saved games in Games, under Practice Games (1)' })).toBeInTheDocument()
@@ -798,7 +813,7 @@ describe('GuidedGame', () => {
     })
     renderGame(4)
 
-    await openSettings()
+    await openSave()
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stop the game' }))
     expect(await screen.findByRole('heading', { name: 'Game over' })).toBeInTheDocument()
@@ -816,7 +831,7 @@ describe('GuidedGame', () => {
     const first = renderGame(4)
     expect(await screen.findByRole('heading', { name: 'Game over: Italian try' })).toBeInTheDocument()
     expect(screen.getByText('Stockfish won by checkmate.')).toBeInTheDocument()
-    await openSettings()
+    await openSave()
     expect(screen.getByText(/This game is saved\./)).toBeInTheDocument()
     first.unmount()
 
@@ -845,7 +860,7 @@ describe('GuidedGame', () => {
     stub(() => undefined, [saved()])
     renderWithRouter(<PracticeGamesPanel onSessionFailure={vi.fn()} />)
 
-    expect(await screen.findByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/thinking/game/4')
+    expect(await screen.findByRole('link', { name: 'Italian try' })).toHaveAttribute('href', '#/training/explorer/game/4')
     expect(screen.getByText('White against Stockfish 1700; 6 moves, in progress; 1 inaccuracy, 0 mistakes, 0 blunders; 1 retry'))
       .toBeInTheDocument()
   })
@@ -884,6 +899,124 @@ describe('GuidedGame', () => {
     expect(deletes).toBe(1)
   })
 
+  it('opens a line from its address with the opening named, and goes on from any of its moves', async () => {
+    turned({ autoreplay: 'off', 'stockfish-verdicts': 'off' })
+    const requests = stub((method, url, body) => {
+      if (url.startsWith('/api/explorer/line?')) return json(LINE)
+      if (method === 'POST' && url === GAMES) {
+        expect(body).toMatchObject({ side: 'white', moves: ['e2e4'] })
+        return json(game({ ...afterOwnerE4(), openings: LINE.openings.slice(0, 1) }), 201)
+      }
+      if (method === 'POST' && url === `${GAMES}/1/replies/1`) return json(afterE5({ openings: LINE.openings.slice(0, 1) }))
+      if (method === 'DELETE') return new Response(null, { status: 204 })
+      return undefined
+    })
+    renderLine(['e2e4', 'e7e5', 'g1f3'])
+    expect(await screen.findByText('Loading the moves…')).toBeInTheDocument()
+    await ready()
+    expect(requests).toContain('GET /api/explorer/line?moves=e2e4%2Ce7e5%2Cg1f3')
+    expect(screen.getByRole('button', { name: 'Show 2. Nf3' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByText('King\'s Knight Opening')).toBeInTheDocument()
+
+    // The name goes with the position on the board.
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1… e5' }))
+    expect(screen.getByText('King\'s Pawn Game')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    expect(screen.getByText('Starting position')).toBeInTheDocument()
+    // The line's own move steps on through it, and nothing is stored for looking.
+    play('e2', 'white pawn', 'e4')
+    expect(screen.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByRole('button', { name: 'Show 2. Nf3' })).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
+
+    // Another move there begins the game, without the line's later moves.
+    play('c7', 'black pawn', 'c5')
+    await waitFor(() => expect(requests).toContain(`POST ${GAMES}/1/replies/1 {"move":"c7c5"}`))
+    expect(screen.queryByRole('button', { name: 'Show 2. Nf3' })).not.toBeInTheDocument()
+  })
+
+  it('opens a line from an exact position, and says when one cannot be opened', async () => {
+    turned({ autoreplay: 'off', 'stockfish-verdicts': 'off' })
+    const requests = stub((method, url) => {
+      if (url.startsWith('/api/explorer/line?')) {
+        return json({ start: AFTER_E4, fen: AFTER_E5, opening: null, openings: [], moves: [{ uci: 'e7e5', san: 'e5', fen: AFTER_E5 }] })
+      }
+      if (method === 'POST' && url === GAMES) return json(game({ startFen: AFTER_E4, fen: AFTER_E5 }), 201)
+      if (method === 'POST' && url === `${GAMES}/1/save`) return json(game({ startFen: AFTER_E4, fen: AFTER_E5, saved: true }))
+      return undefined
+    })
+    const first = renderLine(['e7e5'], AFTER_E4)
+    await ready()
+    expect(screen.getByText('No named opening')).toBeInTheDocument()
+    await openSave()
+    // A repertoire is only for moves from the normal start.
+    expect(screen.getByText('A repertoire needs moves from the normal starting position.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
+    expect(await screen.findByText(/It stays in Games/)).toBeInTheDocument()
+    expect(requests.find((request) => request.startsWith(`POST ${GAMES} `))).toContain(`"from":"${AFTER_E4}","moves":["e7e5"]`)
+    first.unmount()
+
+    stub((_method, url) => url.startsWith('/api/explorer/line?') ? json({ error: 'invalid_explorer_request' }, 400) : undefined)
+    renderLine(['e2e5'])
+    expect(await screen.findByRole('heading', { name: 'These moves could not be opened' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start from the beginning' })).toHaveAttribute('href', '#/training/explorer')
+  })
+
+  it('saves a line that was only looked at, whole, as a game or as a repertoire', async () => {
+    turned({ autoreplay: 'off', 'stockfish-verdicts': 'off' })
+    let refused = true
+    const lineGame = { fen: AFTER_NF3, ply: 3, phase: 'engine_to_move', openings: LINE.openings,
+      moves: [move(0, 'e2e4', 'e4', true, []), move(1, 'e7e5', 'e5', false, []), move(2, 'g1f3', 'Nf3', true, [])] }
+    const requests = stub((method, url) => {
+      if (url.startsWith('/api/explorer/line?')) return json(LINE)
+      if (method === 'POST' && url === GAMES) return json(game(lineGame), 201)
+      if (method === 'POST' && url === `${GAMES}/1/save`) {
+        if (refused) return json({ error: 'too_many_guided_games' }, 409)
+        return json(game({ ...lineGame, saved: true, title: 'Main line' }))
+      }
+      return undefined
+    })
+    renderLine(['e2e4', 'e7e5', 'g1f3'])
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1… e5' }))
+    await openSave()
+    expect(screen.getByRole('dialog', { name: 'Save' })).toHaveFocus()
+    // The repertoire begins at the position on the board.
+    expect(screen.getByRole('link', { name: 'New repertoire' }))
+      .toHaveAttribute('href', '#/openings/repertoires/new/line/e2e4,e7e5')
+    fireEvent.change(screen.getByLabelText('Title (optional)'), { target: { value: 'Main line' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
+    // A refused save says why and keeps the game, so trying again does not start another one.
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    refused = false
+    fireEvent.click(screen.getByRole('button', { name: 'Save this game' }))
+    expect(await screen.findByText(/It stays in Games, under Practice Games/)).toBeInTheDocument()
+    const starts = requests.filter((request) => request.startsWith(`POST ${GAMES} `))
+    expect(starts).toHaveLength(1)
+    expect(starts[0]).toContain('"moves":["e2e4","e7e5","g1f3"]')
+    expect(requests).toContain(`POST ${GAMES}/1/save {"title":"Main line"}`)
+    // Escape closes the box and goes back to its own button.
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
+  })
+
+  it('shows one box at a time, and has nothing to save before a move', async () => {
+    stub((method, url) => url === `${GAMES}/4` ? json(afterE5({ id: 4, saved: true })) : undefined)
+    const first = renderGame()
+    await ready()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    first.unmount()
+    renderGame(4)
+    await openSettings()
+    await openSave()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: 'Save' })).toBeInTheDocument()
+    await openSettings()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
+  })
+
   it('says without Lichess who replies, and that the list needs it, while the board stays playable', async () => {
     stub((method, url) => url.startsWith('/api/explorer/lichess') ? json({ error: 'not_connected' }, 401)
       : method === 'POST' && url === GAMES ? json(game({}), 201)
@@ -913,6 +1046,19 @@ describe('GuidedGame', () => {
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })
+
+/** The board opened at a line's address. */
+function renderLine(moves: string[], from: string | null = null) {
+  return renderWithRouter(<ThinkingPractice connectionState="connected"
+    route={{ kind: 'game', gameId: null, line: { from, moves } }} onSessionFailure={vi.fn()} />)
+}
+
+/** 1. e4 e5 2. Nf3 as the server plays it for an address. */
+const LINE = {
+  start: START, fen: AFTER_NF3, opening: 'King\'s Knight Opening',
+  moves: [{ uci: 'e2e4', san: 'e4', fen: AFTER_E4 }, { uci: 'e7e5', san: 'e5', fen: AFTER_E5 }, { uci: 'g1f3', san: 'Nf3', fen: AFTER_NF3 }],
+  openings: [{ ply: 1, eco: 'B00', name: 'King\'s Pawn Game' }, { ply: 3, eco: 'C40', name: 'King\'s Knight Opening' }],
+}
 
 function renderGame(gameId: number | null = null) {
   return renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'game', gameId }} onSessionFailure={vi.fn()} />)
@@ -958,6 +1104,7 @@ function game(overrides: object = {}) {
     ply: 0,
     moves: [],
     retriedHere: [],
+    openings: [],
     ...overrides,
   }
 }
@@ -1038,6 +1185,7 @@ function review(): GameReview {
     'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3']
   return {
     initialFen: START,
+    openings: [{ ply: 1, eco: 'B00', name: 'King\'s Pawn Game' }],
     plies: sans.map((san, index) => ({
       ply: index + 1, color: index % 2 === 0 ? 'white' : 'black', san, uci: ucis[index], fen: fens[index],
     })),

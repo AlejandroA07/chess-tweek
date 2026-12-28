@@ -631,7 +631,7 @@
   max-width: 40rem;
 }
 
-/* Practice positions: the title close under the header and, in a wide window, on one line with the
+/* The Explorer in Training: the title close under the header and, in a wide window, on one line with the
    top of the board, over the column to its left (owner request, 2026-12-27). */
 .mainFrame:has([data-title-beside]) .pageTitle {
   padding-block: var(--space-1) 0;

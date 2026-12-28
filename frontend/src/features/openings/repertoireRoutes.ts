@@ -12,6 +12,9 @@ export type TrainTarget = { kind: 'repertoire'; id: number } | { kind: 'opening'
 
 export const REPERTOIRES = '#/openings/repertoires'
 
+/** The most moves a repertoire can start after, as the server checks it. */
+export const MAX_START_MOVES = 40
+
 export function repertoireHref(id: number, moves: readonly string[] = []) {
   return `${REPERTOIRES}/${id}${moves.length > 0 ? `/line/${moves.join(',')}` : ''}`
 }
@@ -32,7 +35,7 @@ export function parseRepertoireRoute(hash: string): RepertoireRoute | null {
   const created = /^#\/openings\/repertoires\/new\/line\/([a-h1-8qrbn,]+)$/.exec(hash)
   if (created !== null) {
     const start = created[1].split(',')
-    return start.length <= 40 && start.every(isUci) ? { kind: 'list', start } : null
+    return start.length <= MAX_START_MOVES && start.every(isUci) ? { kind: 'list', start } : null
   }
   const all = /^#\/openings\/repertoires\/opening\/([A-Za-z0-9_-]{1,120})\/train$/.exec(hash)
   if (all !== null) return { kind: 'train', target: { kind: 'opening', key: all[1] } }

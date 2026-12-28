@@ -116,6 +116,13 @@ export async function startGame(side: Side, rating: number, opponent: Opponent):
   return readGame(await send('POST', `${base}/games`, { side, rating, opponent }))
 }
 
+/** Starts a game that already has a line's moves, from {@code from} or, when null, the normal start. */
+export async function startLine(
+  side: Side, from: string | null, moves: readonly string[], rating: number, opponent: Opponent,
+): Promise<GuidedGame> {
+  return readGame(await send('POST', `${base}/games`, { side, rating, opponent, ...(from === null ? {} : { from }), moves }))
+}
+
 /** Starts a game in one of the owner's games after its first {@code ply} moves, as their own colour. */
 export async function startFromGame(game: GameRef, ply: number, rating: number, opponent: Opponent): Promise<GuidedGame> {
   return readGame(await send('POST', `${base}/games`, {

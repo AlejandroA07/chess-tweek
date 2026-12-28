@@ -2,7 +2,7 @@
 import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
 import { IMPORTED } from '../features/imported/importedRoutes'
 import { SETTINGS } from '../shared/ui/settingsRoute'
-import { GUIDED_GAME } from '../features/practice/guidedGameRoute'
+import { EXPLORER } from '../features/practice/explorerRoute'
 import { GUIDED, OPENINGS_PUZZLES, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, WOODPECKER, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
@@ -53,7 +53,7 @@ export const navigation: Destination[] = [
 /** Each Training screen's page title: the dashboard or the mode's own name. */
 export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   home: 'Training Dashboard',
-  game: 'Practice positions',
+  game: 'Explorer',
   play: 'Play a game',
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
@@ -67,7 +67,7 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
  */
 export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
   { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
-  { label: 'Practice positions', href: GUIDED_GAME, kinds: ['game'] },
+  { label: 'Explorer', href: EXPLORER, kinds: ['game'] },
   { label: 'Play a game', href: PLAY_A_GAME, kinds: ['play'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
@@ -75,7 +75,7 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
   { label: 'Woodpecker', href: WOODPECKER, kinds: ['woodpecker'] },
 ]
 
-/** Each Openings page's title; explorer positions are titled "Explorer". */
+/** Each Openings page's title; the old explorer's positions are titled "Old Explorer". */
 export const OPENINGS_TITLES = { home: 'Openings Dashboard', mine: 'My Openings', studies: 'Studies' } as const
 
 /** The Games sub-menu: the Games Dashboard, each games list, then Practice Games and Saved Playthroughs. */

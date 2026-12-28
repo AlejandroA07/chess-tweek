@@ -1,4 +1,4 @@
-// The opponent's reply settings in Practice positions and their checks. Moved from GuidedGame.tsx.
+// The opponent's reply settings in the Explorer and their checks. Moved from GuidedGame.tsx.
 import { useState } from 'react'
 import type { GuidedGame as Game, Opponent, SavedGames } from './guidedGameApi'
 import { nearestRating } from './botRatings'

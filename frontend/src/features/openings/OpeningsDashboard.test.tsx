@@ -7,13 +7,13 @@ import { requestUrl, settle } from '../../test/fetchStub'
 describe('OpeningsDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows Explorer, My Openings, Studies, and Repertoires cards with their status lines', async () => {
+  it('shows Old Explorer, My Openings, Studies, and Repertoires cards with their status lines', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
     renderWithRouter(<OpeningsDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
-      .toEqual(['Explorer', 'My Openings', 'Studies', 'Repertoires'])
-    expect(screen.getByRole('link', { name: 'Open Explorer' })).toHaveAttribute('href', '#/openings/explore')
+      .toEqual(['Old Explorer', 'My Openings', 'Studies', 'Repertoires'])
+    expect(screen.getByRole('link', { name: 'Open Old Explorer' })).toHaveAttribute('href', '#/openings/explore')
     expect(screen.getByRole('link', { name: 'Open My Openings' })).toHaveAttribute('href', '#/openings/mine')
     expect(screen.getByRole('link', { name: 'Open Studies' })).toHaveAttribute('href', '#/openings/studies')
     expect(screen.getByRole('link', { name: 'Open Repertoires' })).toHaveAttribute('href', '#/openings/repertoires')

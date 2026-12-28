@@ -1207,7 +1207,7 @@ describe('App', () => {
     fireEvent.mouseEnter(openings.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Openings' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Openings Dashboard', 'Explorer', 'My Openings', 'Studies', 'Repertoires',
+      'Openings Dashboard', 'Old Explorer', 'My Openings', 'Studies', 'Repertoires',
     ])
     expect(within(sections).getByRole('link', { name: 'Openings Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
@@ -1216,7 +1216,7 @@ describe('App', () => {
     ['#/openings/mine', 'My Openings', 'My Openings'],
     ['#/openings/mine/Caro-Kann_Defense', 'My Openings', 'My Openings'],
     ['#/openings/studies', 'Studies', 'Studies'],
-    ['#/openings/explore/line/e2e4', 'Explorer', 'Explorer'],
+    ['#/openings/explore/line/e2e4', 'Old Explorer', 'Old Explorer'],
     ['#/openings/repertoires', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/new/line/e2e4', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/3/line/d2d4', 'Repertoire', 'Repertoires'],
@@ -1241,11 +1241,11 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
+      'Training Dashboard', 'Explorer', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
       'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '#/training/thinking', '#/training/thinking/game', '#/training/thinking/play', '#/training/thinking/guided',
+      '#/training/thinking', '#/training/explorer', '#/training/thinking/play', '#/training/thinking/guided',
       '#/training/openings-puzzles', '#/training/tactic-patterns', '#/training/woodpecker',
     ])
     const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
@@ -1294,9 +1294,9 @@ describe('App', () => {
   })
 
   it.each([
-    ['#/training/thinking/game', 'Practice positions'],
+    ['#/training/explorer', 'Explorer'],
     ['#/training/thinking/play', 'Play a game'],
-    ['#/training/thinking/game/4', 'Practice positions'],
+    ['#/training/explorer/game/4', 'Explorer'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
     ['#/training/openings-puzzles', 'Openings Puzzles'],
     ['#/training/openings-puzzles/London_System/London_System', 'Openings Puzzles'],
@@ -1335,6 +1335,16 @@ describe('App', () => {
     render(<App />)
     expect(window.location.hash).toBe(current)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Tactic patterns$/)
+  })
+
+  it.each([
+    ['#/training/thinking/game', '#/training/explorer'],
+    ['#/training/thinking/game/4', '#/training/explorer/game/4'],
+  ])('opens the Explorer from its old Practice positions address %s', (hash, current) => {
+    window.location.hash = hash
+    render(<App />)
+    expect(window.location.hash).toBe(current)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Explorer$/)
   })
 
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {

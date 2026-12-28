@@ -1,6 +1,6 @@
 # Explorer
 
-Status: **the owner started part 1 on 2026-12-28; parts 2 to 4 are not built.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
+Status: **part 1 is merged (#274) and part 2 is built; parts 3 and 4 are not.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
 
 Practice positions becomes the **Explorer**: one board to move pieces freely, play against replies, ask Stockfish, and read studies and notes. It takes over what is worth keeping from the openings Explorer and from "Study this variation", which both go.
 
@@ -84,17 +84,18 @@ At 1280 by 720 the board and both columns fit without scrolling the page.
 **Save** offers two choices:
 
 - **As a game,** with an optional title. It is kept in Games → Practice Games.
-- **As a repertoire,** which opens the new repertoire with these moves. It needs moves from the normal starting position.
+- **As a repertoire,** which opens a new repertoire that begins at the position on the board. It needs moves from the normal starting position, at most 40 half-moves.
 
 An unsaved game is still discarded when the owner leaves. Its notes stay.
 
 ## Addresses
 
 - `#/training/explorer`, with `/from/{fen}` and `/line/{moves}` for an exact position, and `/game/{id}` for a saved game.
-- An address with a line opens the board after those moves. Going back into them and playing another move is allowed.
+- An address with a line opens the board after those moves. Going back into them and playing another move is allowed. Nothing is stored until the first other move or Save.
 - My Openings and Game Review link to it. Their separate links to "Study this variation" go.
 - The old addresses keep working: `#/openings/explore…` and `#/openings/study…` open the same line here, and `#/training/thinking/game…` opens the Explorer or the saved game.
-- "Explorer" leaves the Openings menu and dashboard, and replaces "Practice positions" in Training.
+- "Explorer" replaces "Practice positions" in Training. The one under Openings leaves its menu and dashboard after part 3.
+- Until then it is named **Old Explorer** and keeps its address, because notes can only be read and written there (owner decision, 2026-12-28). My Openings links to it for notes, and the links to "Study this variation" stay as well.
 
 ## What goes
 
@@ -111,7 +112,7 @@ What stays because something else uses it:
 ## What must change underneath
 
 - **Moves without a verdict** (part 1). Every owner move was stored with Stockfish's verdict. The verdict is now optional and can be added later, for either side. The tables already allowed this, so there is no migration, and old games keep theirs.
-- **Starting from any line.** The game rules can already start from a position and moves, but the address the page calls accepts only the normal start or one of the owner's games. It will also take a position and at most 200 half-moves, checked as legal.
+- **Starting from any line** (part 2). A game can start with a position and at most 200 half-moves, checked as legal. They are moves of the game: they can be judged and replaced.
 - **Replacing any move** (part 1). Either side's move can be replaced, from where the game began. A saved game still asks first.
 - **A list of notes** for the account, which the server does not offer now.
 - **A migration** to remove the playthroughs, the variation puzzles' tables and their rating.

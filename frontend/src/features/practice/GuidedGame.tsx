@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { boardStepForKey, type StepTo } from '../../shared/chess/boardSteps'
 import { EvaluationBar } from '../../shared/chess/EvaluationBar'
@@ -9,11 +9,12 @@ import { PRACTICE_GAMES } from '../games/gameLists'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
-import { GUIDED_GAME } from './guidedGameRoute'
+import { boardLineHref, EXPLORER, type BoardLine } from './explorerRoute'
 import { boardHint, canPlayFrom, evaluationAfter, lastMove, lastOwnerMove, positionBefore } from './guidedGamePosition'
-import { START_FEN } from '../openings/openingExplorer'
+import { ExplorerRequestError, fetchLine, START_FEN, type Line } from '../openings/openingExplorer'
+import { openingAt } from '../games/reviewData'
 import { GuidedGameMoves } from './GuidedGameMoves'
-import { SaveGame } from './GuidedGameSave'
+import { SaveBox } from './SaveBox'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
 import { ReplySettingsBox } from './GuidedGameSettings'
@@ -26,18 +27,19 @@ import styles from './ThinkingPractice.module.css'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 
-export { GUIDED_GAME, savedGameHref } from './guidedGameRoute'
-
 export function GuidedGame({
   connectionState,
   lichessMissing,
   gameId,
+  line = null,
   onSessionFailure,
 }: {
   connectionState: AccountAccess
   lichessMissing: boolean
   /** A saved game to reopen, or null for a new game. */
   gameId: number | null
+  /** A line to open on the board, or null. */
+  line?: BoardLine | null
   onSessionFailure: SessionFailure
 }) {
   const connected = connectionState === 'connected'
@@ -62,22 +64,39 @@ export function GuidedGame({
     }
   }, [gameId, connected, onSessionFailure])
 
+  const lineQuery = useQuery({
+    queryKey: ['explorer', 'line', line === null ? null : boardLineHref(line)],
+    queryFn: line === null || !connected ? skipToken : ({ signal }) => fetchLine(line.from, line.moves, signal),
+  })
+  const lineLost = useReadFailure(lineQuery, lineSessionFailure, onSessionFailure, ignoreFailure)
+  const lineView = queryView(lineQuery, lineLost === true)
+
   if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-  if (loadState === 'loading') {
+  if (loadState === 'loading' || (line !== null && lineView.kind === 'loading')) {
     return (
       <section className={styles.panel} aria-live="polite">
-        <p className={styles.eyebrow}>Practice positions</p>
-        <h2>Loading the game…</h2>
+        <p className={styles.eyebrow}>Explorer</p>
+        <h2>{line === null ? 'Loading the game…' : 'Loading the moves…'}</h2>
+      </section>
+    )
+  }
+  if (line !== null && lineView.kind === 'error') {
+    return (
+      <section className={styles.panel}>
+        <p className={styles.eyebrow}>Explorer</p>
+        <h2>These moves could not be opened</h2>
+        <p>The link may hold a move that is not legal. If the app has stopped, start it and try again.</p>
+        <Link className={styles.secondaryLink} to={routePath(EXPLORER)}>Start from the beginning</Link>
       </section>
     )
   }
   if (loadState === 'missing' || loadState === 'failed') {
     return (
       <section className={styles.panel}>
-        <p className={styles.eyebrow}>Practice positions</p>
+        <p className={styles.eyebrow}>Explorer</p>
         <h2>{loadState === 'missing' ? 'That game is not available' : 'The game could not be loaded'}</h2>
         <p>{loadState === 'missing' ? 'It may have been deleted, or it was never saved.' : 'Nothing has changed; try again later.'}</p>
-        <Link className={styles.secondaryLink} to={routePath(GUIDED_GAME)}>Return to Practice positions</Link>
+        <Link className={styles.secondaryLink} to={routePath(EXPLORER)}>Return to the Explorer</Link>
       </section>
     )
   }
@@ -85,27 +104,40 @@ export function GuidedGame({
     <GuidedBoard
       key={saved?.id ?? 'new'}
       initialGame={saved}
+      initialLine={line !== null && lineView.kind === 'ready' ? lineView.data : null}
       lichessMissing={lichessMissing}
       onSessionFailure={onSessionFailure}
     />
   )
 }
 
+/** Hands a lost session to the shell; true when the error was one. */
+function lineSessionFailure(error: unknown, onSessionFailure: SessionFailure) {
+  if (!(error instanceof ExplorerRequestError)) return false
+  const { kind } = error.failure
+  if (kind !== 'not_connected' && kind !== 'session_unavailable') return false
+  onSessionFailure(kind)
+  return true
+}
+
 /**
- * Practice positions on one screen (owner request, 2026-12-09): a board ready to play from the starting
+ * The Explorer on one screen, named Practice positions until 2026-12-28 (owner request, 2026-12-09): a board ready to play from the starting
  * position, as tall as the window. To its right, the evaluation bar, then the moves with
  * Stockfish's verdict on the last one, and at the foot the board's buttons; to its left, the most
  * played moves (owner requests, 2026-12-27); the owner's games under it. The switches are in the
  * settings box: with Autoreplay off the owner moves both sides, and Stockfish judges moves only
  * with its verdicts on (docs/specs/explorer.md, "The switches"). A game begins with the first move
- * made. Flipping the board hands the owner the other side, before or during a game.
+ * made. Flipping the board hands the owner the other side, before or during a game. An address with
+ * a line opens the board after its moves, which can be gone back into and replaced.
  */
 function GuidedBoard({
   initialGame,
+  initialLine,
   lichessMissing,
   onSessionFailure,
 }: {
   initialGame: Game | null
+  initialLine: Line | null
   lichessMissing: boolean
   onSessionFailure: SessionFailure
 }) {
@@ -120,18 +152,20 @@ function GuidedBoard({
   const replySettings = useReplySettings(initialGame, savedGames)
   const { verdicts, reply, setReply, rating, setRating, limits, rangeError } = replySettings
   const {
-    game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
+    game, update, side, chosen, review, preview, line, index, setIndex, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey, bothSides, repliesOver,
-    play, playFrom, judge, askReply, beginForOpponent, flip, reset, choose,
-  } = useGuidedPlay({ initialGame, settings: replySettings, loadSaved, onSessionFailure })
+    play, playFrom, judge, askReply, beginForOpponent, beginLine, flip, reset, choose,
+  } = useGuidedPlay({ initialGame, initialLine, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
-  // Hidden until asked for (owner request, 2026-12-09); it stays as the owner left it for the visit.
-  const [showSettings, setShowSettings] = useState(false)
+  // Hidden until asked for (owner request, 2026-12-09); one box at a time.
+  const [openBox, setOpenBox] = useState<'settings' | 'save' | null>(null)
   // The place at the bottom right of the board that holds the board's buttons.
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const settingsId = useId()
+  const saveId = useId()
   // A setting that needs fixing is never hidden.
-  const settingsOpen = showSettings || rangeError !== null
+  const settingsOpen = openBox === 'settings' || rangeError !== null
+  const saveOpen = openBox === 'save' && !settingsOpen
 
   // An earlier position of the game, looked at with the arrows; any change of the game returns to
   // its last position.
@@ -141,7 +175,7 @@ function GuidedBoard({
   const shown = game === null ? index : lookedAt?.game === gameKey ? lookedAt.shown : played.length
   const show = (next: number) => {
     const within = Math.min(Math.max(next, 0), played.length)
-    if (game === null) chosenGame.setIndex(within)
+    if (game === null) setIndex(within)
     else setLookedAt({ game: gameKey, shown: within })
   }
   const navigation = {
@@ -173,6 +207,9 @@ function GuidedBoard({
   // Whose turn it is shows on the board, so only what the board does not show is written out.
   const hintShows = busy === 'move' || busy === 'verdict' || busy === 'starting' || tooLate || locked || asksToReplace
   const evaluation = !verdicts || judged === null ? null : evaluationAfter(judged)
+  const startFen = game?.startFen ?? preview?.start ?? START_FEN
+  const opening = openingAt(game?.openings ?? preview?.openings ?? [], shown)
+  const ucis = game?.moves.map((move) => move.move) ?? plies.map((move) => move.uci)
   const shownFen = game === null || !earlier ? fen : positionBefore(game, shown)
   /** Plays a move at the position on the board, from the board or from the list. */
   const playShown = (move: string) => {
@@ -209,7 +246,7 @@ function GuidedBoard({
                 key={boardKey}
                 fen={shownFen}
                 orientation={orientation}
-                label={`Practice positions: you play ${orientation}. ${hint}`}
+                label={`Explorer: you play ${orientation}. ${hint}`}
                 disabled={!boardPlayable}
                 solution={null}
                 initialLastMove={shown === 0 ? null : game === null ? plies[shown - 1].uci : game.moves[shown - 1].move}
@@ -218,11 +255,24 @@ function GuidedBoard({
                 controlsHost={controlsHost}
                 actions={(
                   <>
-                    <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position" disabled={busy !== null} onClick={reset}>
+                    <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position" disabled={busy !== null} onClick={() => { setOpenBox(null); reset() }}>
                       <BoardIcon name="restart" />
                     </button>
                     <button className={styles.iconButton} type="button" title="Flip board" aria-label="Flip board" disabled={busy !== null} onClick={() => void flip()}>
                       <BoardIcon name="flip" />
+                    </button>
+                    <button
+                      className={styles.iconButton}
+                      type="button"
+                      title="Save"
+                      aria-label="Save"
+                      aria-haspopup="dialog"
+                      aria-expanded={saveOpen}
+                      aria-controls={saveOpen ? saveId : undefined}
+                      disabled={game === null && played.length === 0}
+                      onClick={() => setOpenBox(saveOpen ? null : 'save')}
+                    >
+                      <BoardIcon name="save" />
                     </button>
                     <button
                       className={styles.iconButton}
@@ -232,7 +282,7 @@ function GuidedBoard({
                       aria-haspopup="dialog"
                       aria-expanded={settingsOpen}
                       aria-controls={settingsOpen ? settingsId : undefined}
-                      onClick={() => setShowSettings(!showSettings)}
+                      onClick={() => setOpenBox(openBox === 'settings' ? null : 'settings')}
                     >
                       <BoardIcon name="settings" />
                     </button>
@@ -251,7 +301,8 @@ function GuidedBoard({
         <div className={styles.sideBox} data-area="right">
           <div className={styles.sideBoxInner}>
             <GuidedGameMoves
-              startFen={game?.startFen ?? review?.initialFen ?? START_FEN}
+              startFen={startFen}
+              opening={opening}
               moves={played}
               shown={shown}
               onShow={show}
@@ -299,21 +350,24 @@ function GuidedBoard({
                   within={controlsHost?.parentElement ?? null}
                   onReply={setReply}
                   onRating={setRating}
-                  onClose={() => setShowSettings(false)}
-                >
-                  {game !== null && (
-                    <SaveGame
-                      key={game.id}
-                      game={game}
-                      // Saving or stopping a saved game changes the Saved games list below.
-                      onGame={(next) => {
-                        update(next)
-                        if (next.saved) void loadSaved()
-                      }}
-                      onSessionFailure={onSessionFailure}
-                    />
-                  )}
-                </ReplySettingsBox>
+                  onClose={() => setOpenBox(null)}
+                />
+              )}
+              {saveOpen && (
+                <SaveBox
+                  id={saveId}
+                  within={controlsHost?.parentElement ?? null}
+                  game={game}
+                  onStart={line === null || line.moves.length === 0 ? null : beginLine}
+                  line={startFen === START_FEN ? ucis.slice(0, shown) : null}
+                  onClose={() => setOpenBox(null)}
+                  // Saving or stopping a saved game changes how many saved games are linked below.
+                  onGame={(next) => {
+                    update(next)
+                    if (next.saved) void loadSaved()
+                  }}
+                  onSessionFailure={onSessionFailure}
+                />
               )}
               <div ref={setControlsHost} />
             </div>
@@ -324,7 +378,7 @@ function GuidedBoard({
           <div className={styles.sideBoxInner}>
             <RepliesPanel
               fen={shownFen}
-              played={game?.moves[shown]?.move ?? null}
+              played={ucis[shown] ?? null}
               asking={busy === 'reply' && !bothSides}
               repliesOver={repliesOver}
               lichessMissing={lichessMissing}
@@ -388,6 +442,7 @@ const ICONS = {
   back: 'M19 12H5M12 5l-7 7 7 7',
   restart: 'M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5',
   flip: 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
+  save: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   settings: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
 }
 

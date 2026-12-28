@@ -57,7 +57,7 @@ export function GamesDashboard({
         })),
         {
           title: 'Practice Games',
-          detail: 'Games you saved in Practice positions, to look through or to continue. They keep Stockfish\'s verdicts and count in no statistics.',
+          detail: 'Games you saved in the Explorer, to look through or to continue. They keep Stockfish\'s verdicts and count in no statistics.',
           href: PRACTICE_GAMES,
           status: connectedStatus(connectionState, practice),
         },

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stubApi } from './api'
 
-/** Practice positions as left with Autoreplay and the verdicts on; the first visit has both off. */
+/** The Explorer as left with Autoreplay and the verdicts on; the first visit has both off. */
 async function switchOn(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem('chess-tweek.explorer.autoreplay', 'on')
@@ -9,7 +9,7 @@ async function switchOn(page: Page) {
   })
 }
 
-/** Practice positions with no saved games, ready for White's first move; the start request is recorded. */
+/** The Explorer with no saved games, ready for White's first move; the start request is recorded. */
 async function openGuidedGame(page: Page) {
   await stubApi(page, 'connected')
   await page.route('**/api/training/guided-game/games', async (route) => {
@@ -22,7 +22,7 @@ async function openGuidedGame(page: Page) {
   })
   await page.route('**/api/training/guided-game/start-games', (route) =>
     route.fulfill({ json: { recent: [], favorites: [] } }))
-  await page.goto('/#/training/thinking/game')
+  await page.goto('/#/training/explorer')
   await expect(page.getByText('Play your first move on the board to start.').first()).toBeVisible()
 }
 
@@ -103,6 +103,7 @@ async function openSavedGame(page: Page, count: number) {
     id: 4, ownerSide: 'white', rating: 1500, opponent: { kind: 'common_replies', from: 1, to: 1 }, saved: true,
     title: 'Morning game', phase: 'owner_to_move', result: null, ending: null, startFen: start, openingPlies: 0,
     fen: last.fen, previousFen: line[count - 2].fen, lastMove: last.move, lastMoveSan: last.san, ply: count, retriedHere: [],
+    openings: [{ ply: 1, eco: 'B00', name: 'King\'s Pawn Game' }, { ply: 2, eco: 'C20', name: 'King\'s Pawn Game: a name long enough for two lines beside the board' }],
     moves: line.map((played) => played.ply % 2 === 0
       ? { ...played, byOwner: true, manual: false, reply: null, attempts: [
         { attemptNumber: 0, move: played.move, moveSan: played.san, helpLevel: 'full', state: 'kept', answers: {}, review },
@@ -116,7 +117,7 @@ async function openSavedGame(page: Page, count: number) {
     opening: null, results: { white: 80_000_000, draws: 3_300_000, black: 70_000_000 }, topGames: [], fetchedAt: '2026-12-27T10:00:00Z', stale: false,
     moves: played.map(([uci, san, white]) => ({ uci, san, averageRating: 1700, results: { white, draws: 0, black: 0 } })),
   } }))
-  await page.goto('/#/training/thinking/game/4')
+  await page.goto('/#/training/explorer/game/4')
   await expect(page.getByRole('region', { name: 'Moves' }).getByRole('button', { name: 'Show 1. e4' })).toBeAttached()
 }
 
@@ -131,9 +132,9 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     await page.setViewportSize({ width, height })
     await openSavedGame(page, 2)
     const header = await boxOf(page.getByRole('banner'))
-    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Practice positions' }))
+    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Explorer' }))
     const back = await boxOf(page.getByRole('link', { name: 'Back to Training dashboard' }))
-    const board = await boxOf(page.getByRole('group', { name: /^Practice positions: you play white/ }))
+    const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
     const bar = await boxOf(page.getByTestId('evaluation-bar'))
     const moves = await boxOf(page.getByRole('region', { name: 'Moves' }))
     const white = await boxOf(page.getByRole('button', { name: 'Show 1. e4' }))
@@ -181,6 +182,15 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(Math.abs(flip.y - steps.y)).toBeLessThan(2)
     expect(Math.abs(flip.bottom - board.bottom)).toBeLessThan(2)
     expect(flip.right).toBeLessThanOrEqual(width)
+    // The opening's name, above the moves.
+    const opening = await boxOf(page.getByText('King\'s Pawn Game: a name long enough'))
+    expect(opening.y).toBeGreaterThanOrEqual(moves.y)
+    expect(opening.bottom).toBeLessThanOrEqual(white.y)
+    // Saving opens in the same place and fits too.
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const save = page.getByRole('dialog', { name: 'Save' })
+    expect((await boxOf(save)).y).toBeGreaterThan(header.bottom)
+    expect(await save.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([0, 0])
     // The settings open upwards from their button and fit in the window without a scroll.
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Settings' })
@@ -234,7 +244,7 @@ test('a long game scrolls inside its box, and the arrows look back through it', 
 test('the board shows no line around it after a click and the keys, only when Tab reaches it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openSavedGame(page, 4)
-  const board = page.getByRole('group', { name: /^Practice positions: you play white/ })
+  const board = page.getByRole('group', { name: /^Explorer: you play white/ })
   await page.getByRole('button', { name: 'a2, white pawn' }).click()
   // Looking back in a saved game disables the squares, and the board keeps the focus.
   await page.keyboard.press('ArrowLeft')

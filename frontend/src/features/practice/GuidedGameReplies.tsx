@@ -1,4 +1,4 @@
-// Left of the board in Practice positions: the most played moves, and what there is to say about
+// Left of the board in the Explorer: the most played moves, and what there is to say about
 // the opponent's replies. Moved from GuidedGame.tsx.
 import { COMMON_REPLY_RANGE } from './guidedGameText'
 import { CommonMoves } from './GuidedGameCommonMoves'

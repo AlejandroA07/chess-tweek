@@ -8,7 +8,7 @@ Practice positions becomes the **Explorer**: one board to move pieces freely, pl
 
 1. Practice positions and the openings Explorer become one page in **Training**, named **Explorer**.
 2. Stockfish and the most played Lichess moves are enough. Masters games, My games and the speed and rating filters go.
-3. Stockfish has two jobs, playing replies and giving verdicts. Each has its own switch, not combined with Autoreplay.
+3. Autoreplay governs every automatic reply, from Lichess and from Stockfish. When it is off, nothing is played for the owner. Stockfish's two jobs, playing replies and giving verdicts, each have a switch too.
 4. The owner's Lichess **studies** show at the position on the board.
 5. **Wikibooks** has no switch. Its page loads when the owner clicks.
 6. With Autoreplay off, the owner moves both sides and a verdict only says how accurate the move just played was. Stockfish never shows a best move before the owner moves.
@@ -16,15 +16,18 @@ Practice positions becomes the **Explorer**: one board to move pieces freely, pl
 8. Save has its own button.
 9. Playing another move earlier in a game replaces the moves after it. Repertoires are for keeping several lines.
 
+10. All switches are in the settings box.
+11. The upper half of the left column is the most played Lichess moves. The lower half is for studies, notes and Wikibooks. The right column has room too, so the owner tries both places in the running app before one is kept.
+
 ## Proposed from the discussion
 
 The owner has seen these and asked for the spec, but has not confirmed each one.
 
-10. "Study this variation" goes, with its main line, Masters games and puzzles. Puzzles of an opening are in Puzzles, linked from My Openings.
-11. Studies have a switch.
-12. Notes stay saved by themselves, one for each position, and get a list so the owner can find them again.
-13. Any line can be saved as a game, also one played with every switch off.
-14. The saved playthroughs are deleted with their page.
+12. "Study this variation" goes, with its main line, Masters games and puzzles. Puzzles of an opening are in Puzzles, linked from My Openings.
+13. Studies have a switch.
+14. Notes stay saved by themselves, one for each position, and get a list so the owner can find them again.
+15. Any line can be saved as a game, also one played with every switch off.
+16. The saved playthroughs are deleted with their page.
 
 ## What stays from the new layout
 
@@ -32,15 +35,16 @@ The board as tall as the window with the evaluation bar beside it; the moves wit
 
 ## The switches
 
-Four switches at the top of the left column. The page remembers each choice on this computer.
+Four switches in the settings box. The Autoreplay switch moves there from the left column. The page remembers each choice on this computer.
 
 | Switch | On | Off | First visit |
 |---|---|---|---|
-| **Autoreplay** | The opponent replies, as today | The owner moves both sides | Off |
+| **Autoreplay** | The opponent replies, as today | No automatic reply of any kind; the owner moves both sides | Off |
 | **Stockfish replies** | Stockfish replies where Lichess has no games left, as today | Only Lichess moves are played as replies | On |
 | **Stockfish verdicts** | Verdicts and the evaluation bar | No verdict, no bar and no calculation for them | Off |
 | **Studies** | The studies at this position are looked up and shown | The panel is hidden | On |
 
+- **The Lichess list** stays visible with Autoreplay off, only to look at. A move from it is played only when the owner clicks it.
 - **Verdicts with Autoreplay on** work as today: Stockfish judges the owner's move after it is played.
 - **Verdicts with Autoreplay off** judge the moves of both sides, each after it is played. As today, a verdict on a weaker move names the better one. Nothing is shown about the next move.
 - **Turning verdicts on during a game** judges the move on the board. An earlier move without a verdict is judged when the owner goes back to it. A verdict is calculated once and kept with the game.
@@ -49,9 +53,10 @@ Four switches at the top of the left column. The page remembers each choice on t
 
 ## The page
 
-- **Left:** the switches, then the most played Lichess moves.
+- **Left, upper half:** the most played Lichess moves.
+- **Left, lower half:** Studies, Note and Wikibooks, each folded to one line, such as "2 studies cover this position" and "You have a note here". Opening one shows it there, and it scrolls inside its box.
 - **Right, upper half:** the opening's name and code, then the moves with the verdict. The name comes from the bundled opening table: the last named position on the way, so it needs no internet.
-- **Right, lower half,** empty today: Studies and Note, each folded to one line, such as "2 studies cover this position" and "You have a note here". Opening one shows it there, and it scrolls inside its box.
+- **Right, lower half:** free, as today. It is the other place to try for Studies, Note and Wikibooks. They are built to fit either column, and the owner chooses after trying both.
 - **At the foot:** Starting position, Flip board, Save and Settings.
 - **Under the board:** the owner's games, as today, and **Your notes**.
 
@@ -62,8 +67,8 @@ At 1280 by 720 the board and both columns fit without scrolling the page.
 - The panel lists the chapters that reach this position, by any order of moves, with the author's comment and next moves. Side lines are folded under their chapter, as in `study-side-lines.md`.
 - With Autoreplay on, the line says only how many studies there are. The rest shows when it is opened, because it gives the answer away.
 - **Step through this chapter** shows the chapter's moves and comments on the same board. **Back to your game** returns to where the owner was. **Go on from here** starts a new game at that position, and asks first when the current one is not saved.
-- At the foot of the panel: **Read about this opening on Wikibooks**, which loads the page when clicked, and **Add a study**. Without a study here, only these two show. The Wikibooks text keeps its source, licence and link. It needs moves from the normal starting position, so it is left out elsewhere.
-- With the Studies switch off, the Wikibooks link stays on a line of its own.
+- At the foot of the panel: **Add a study**. Without a study here, only this shows.
+- **Read about this opening on Wikibooks** has its own line below Studies and loads the page when clicked, also with the Studies switch off. The text keeps its source, licence and link. It needs moves from the normal starting position, so it is left out elsewhere.
 
 ### Notes
 
@@ -122,7 +127,7 @@ Each part leaves the app working. Removing comes last, so nothing is missing in 
 
 1. **The switches:** moves without a verdict, the two Stockfish switches, verdicts for both sides, and replacing any move.
 2. **The Explorer:** the new name and address, starting from any line, the opening's name, Save, and the links from My Openings and Game Review.
-3. **Studies and notes:** the two panels, stepping through a chapter, Wikibooks and Your notes.
+3. **Studies and notes:** the panels, stepping through a chapter, Wikibooks and Your notes. The owner tries them in both columns before it is finished.
 4. **Removal:** the old Explorer, "Study this variation" with its puzzles, and the playthroughs. The other specs and the glossary are updated to match.
 
 Removing Openings Puzzles from Training (`feature/remove-openings-puzzles`) comes before part 4, because both change the puzzle tables.

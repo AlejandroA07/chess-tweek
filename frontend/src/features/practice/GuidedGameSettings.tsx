@@ -20,8 +20,6 @@ export type PlaySwitches = {
   setVerdicts: (on: boolean) => void
   studies: boolean
   setStudies: (on: boolean) => void
-  readingRight: boolean
-  setReadingRight: (on: boolean) => void
 }
 
 function Switch({ label, on, disabled = false, onTurn }: {
@@ -72,7 +70,6 @@ export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limi
         <Switch label="Stockfish replies" on={switches.stockfishReplies} disabled={!switches.autoreplay} onTurn={switches.setStockfishReplies} />
         <Switch label="Stockfish verdicts" on={switches.verdicts} onTurn={switches.setVerdicts} />
         <Switch label="Studies" on={switches.studies} onTurn={switches.setStudies} />
-        <Switch label="Studies and notes on the right" on={switches.readingRight} onTurn={switches.setReadingRight} />
       </div>
       <fieldset>
         <legend>Autoreplay plays the most played move</legend>

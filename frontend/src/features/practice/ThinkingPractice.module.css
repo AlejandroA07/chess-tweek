@@ -504,8 +504,8 @@
   padding: 0;
 }
 
-/* The studies and notes: the lower half of the left column, or what the right one has left between
-   the moves and the board's buttons. They scroll inside. */
+/* The studies and notes: what the right column has left between the moves and the board's buttons.
+   They scroll inside. */
 .sideBoxInner > [data-reading] {
   flex: 1 1 0;
   min-height: 0;

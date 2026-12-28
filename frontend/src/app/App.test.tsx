@@ -1207,7 +1207,7 @@ describe('App', () => {
     fireEvent.mouseEnter(openings.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Openings' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Openings Dashboard', 'Old Explorer', 'My Openings', 'Studies', 'Repertoires',
+      'Openings Dashboard', 'My Openings', 'Studies', 'Repertoires',
     ])
     expect(within(sections).getByRole('link', { name: 'Openings Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
@@ -1216,7 +1216,6 @@ describe('App', () => {
     ['#/openings/mine', 'My Openings', 'My Openings'],
     ['#/openings/mine/Caro-Kann_Defense', 'My Openings', 'My Openings'],
     ['#/openings/studies', 'Studies', 'Studies'],
-    ['#/openings/explore/line/e2e4', 'Old Explorer', 'Old Explorer'],
     ['#/openings/repertoires', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/new/line/e2e4', 'Repertoires', 'Repertoires'],
     ['#/openings/repertoires/3/line/d2d4', 'Repertoire', 'Repertoires'],
@@ -1231,6 +1230,18 @@ describe('App', () => {
     fireEvent.mouseEnter(openings.closest('li')!)
     expect(within(screen.getByRole('list', { name: 'Openings' })).getByRole('link', { name: entry }))
       .toHaveAttribute('aria-current', 'page')
+  })
+
+  it('still opens the old explorer by its address, without a sub-menu entry', () => {
+    window.location.hash = '#/openings/explore/line/e2e4'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Old Explorer$/)
+    const openings = screen.getByRole('link', { name: 'Openings' })
+    expect(openings).toHaveAttribute('aria-current', 'true')
+    fireEvent.mouseEnter(openings.closest('li')!)
+    for (const link of within(screen.getByRole('list', { name: 'Openings' })).getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('aria-current')
+    }
   })
 
   it('opens a header sub-menu from the keyboard and closes it with Escape', () => {

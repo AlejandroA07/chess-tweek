@@ -106,7 +106,7 @@ describe('The Explorer\'s studies and notes', () => {
     expect(await within(reading).findByRole('button', { name: 'Add a study' })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('looks nothing up with the Studies switch off, and moves to the other column', async () => {
+  it('looks nothing up with the Studies switch off, and stands under the moves', async () => {
     const requests = stub()
     const reading = await open({ studies: 'off' })
     await within(reading).findByRole('button', { name: 'Add a note to this position' })
@@ -114,10 +114,7 @@ describe('The Explorer\'s studies and notes', () => {
     expect(requests.some((request) => request.includes('/api/study/'))).toBe(false)
     expect(within(reading).getByRole('button', { name: /Wikibooks/ })).toBeInTheDocument()
 
-    expect(reading.closest('[data-area]')).toHaveAttribute('data-area', 'left')
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Studies and notes on the right' }))
-    expect(screen.getByRole('region', { name: 'Studies and notes' }).closest('[data-area]')).toHaveAttribute('data-area', 'right')
+    expect(reading.closest('[data-area]')).toHaveAttribute('data-area', 'right')
   })
 
   it('steps through a chapter on the same board and goes back to the game', async () => {

@@ -163,15 +163,10 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
     expect(board.bottom).toBeLessThanOrEqual(height)
     expect(height - board.bottom).toBeLessThan(12)
-    // Left: the most played moves in the upper half, the studies and notes in the lower half.
-    const reading = page.getByRole('region', { name: 'Studies and notes' })
-    const read = await boxOf(reading)
+    // Left: the most played moves, down to the board's bottom edge.
     expect(replies.y).toBeGreaterThan(title.bottom)
     expect(replies.right).toBeLessThan(board.x)
-    expect(Math.abs(replies.height - read.height)).toBeLessThan(2)
-    expect(read.y).toBeGreaterThanOrEqual(replies.bottom)
-    expect(read.right).toBeLessThan(board.x)
-    expect(Math.abs(read.bottom - board.bottom)).toBeLessThan(2)
+    expect(Math.abs(replies.bottom - board.bottom)).toBeLessThan(2)
     // The least played move is reached by scrolling the list, not the page.
     await page.getByRole('button', { name: 'Play b4' }).scrollIntoViewIfNeeded()
     await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
@@ -193,6 +188,11 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     await expect(page.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
     await page.mouse.wheel(0, 100)
     await expect(page.getByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
+    // The studies and notes, between the moves and the board's buttons.
+    const read = await boxOf(page.getByRole('region', { name: 'Studies and notes' }))
+    expect(read.x).toBeGreaterThan(bar.right)
+    expect(read.y).toBeGreaterThanOrEqual(moves.bottom)
+    expect(read.bottom).toBeLessThanOrEqual(steps.y)
     // The board's buttons, on one line level with the board's bottom edge.
     expect(steps.y).toBeGreaterThanOrEqual(moves.bottom)
     expect(Math.abs(flip.y - steps.y)).toBeLessThan(2)
@@ -226,37 +226,31 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
   })
 }
 
-for (const side of ['left', 'right']) {
-  test(`the studies and notes open and scroll inside the ${side} column`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
-    if (side === 'right') await page.addInitScript(() => localStorage.setItem('chess-tweek.explorer.reading-right', 'on'))
-    await openSavedGame(page, 2)
-    const reading = page.getByRole('region', { name: 'Studies and notes' })
-    const folded = await boxOf(reading)
-    const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
-    const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
-    if (side === 'left') expect(folded.right).toBeLessThan(board.x)
-    else {
-      expect(folded.x).toBeGreaterThan(board.right)
-      expect(folded.y).toBeGreaterThanOrEqual((await boxOf(page.getByRole('region', { name: 'Moves' }))).bottom)
-      expect(folded.bottom).toBeLessThanOrEqual(flip.y)
-      // The most played moves then have the whole left column, and all show without a scroll.
-      await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
-    }
-    // Folded, all three lines show.
-    await expect(reading.getByRole('button', { name: 'You have a note here' })).toBeInViewport()
-    await reading.getByRole('button', { name: '1 study covers this position' }).click()
-    await expect(reading.getByRole('link', { name: 'Chapter 1' })).toBeInViewport()
-    const opened = await boxOf(reading)
-    expect([opened.y, opened.height]).toEqual([folded.y, folded.height])
-    expect(await reading.evaluate((box) => [box.scrollHeight > box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([true, 0])
-    await reading.getByRole('button', { name: 'You have a note here' }).click()
-    await reading.getByRole('button', { name: 'Edit note' }).click()
-    await expect(reading.getByLabel('Your note')).toHaveValue('My plan here.')
-    expect(await reading.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  })
-}
+test('the studies and notes open and scroll inside the right column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openSavedGame(page, 2)
+  const reading = page.getByRole('region', { name: 'Studies and notes' })
+  const folded = await boxOf(reading)
+  const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
+  const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
+  expect(folded.x).toBeGreaterThan(board.right)
+  expect(folded.y).toBeGreaterThanOrEqual((await boxOf(page.getByRole('region', { name: 'Moves' }))).bottom)
+  expect(folded.bottom).toBeLessThanOrEqual(flip.y)
+  // The most played moves then have the whole left column, and all show without a scroll.
+  await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
+  // Folded, all three lines show.
+  await expect(reading.getByRole('button', { name: 'You have a note here' })).toBeInViewport()
+  await reading.getByRole('button', { name: '1 study covers this position' }).click()
+  await expect(reading.getByRole('link', { name: 'Chapter 1' })).toBeInViewport()
+  const opened = await boxOf(reading)
+  expect([opened.y, opened.height]).toEqual([folded.y, folded.height])
+  expect(await reading.evaluate((box) => [box.scrollHeight > box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([true, 0])
+  await reading.getByRole('button', { name: 'You have a note here' }).click()
+  await reading.getByRole('button', { name: 'Edit note' }).click()
+  await expect(reading.getByLabel('Your note')).toHaveValue('My plan here.')
+  expect(await reading.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
 
 test('a long game scrolls inside its box, and the arrows look back through it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })

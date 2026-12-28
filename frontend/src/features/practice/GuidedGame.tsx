@@ -422,7 +422,7 @@ function GuidedBoard({
               )}
               </>}
             </GuidedGameMoves>
-            {replySettings.readingRight && reading}
+            {reading}
             <div className={styles.boardControls}>
               {settingsOpen && (
                 <ReplySettingsBox
@@ -474,7 +474,6 @@ function GuidedBoard({
                 if (game !== null) void askReply(game)
               }}
             />
-            {!replySettings.readingRight && reading}
           </div>
         </div>
       </div>

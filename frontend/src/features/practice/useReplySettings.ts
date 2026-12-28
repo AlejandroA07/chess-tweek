@@ -16,8 +16,6 @@ export function useReplySettings(initialGame: Game | null, savedGames: SavedGame
   const [stockfishReplies, setStockfishReplies] = useStoredSwitch('chess-tweek.explorer.stockfish-replies', true)
   const [verdicts, setVerdicts] = useStoredSwitch('chess-tweek.explorer.stockfish-verdicts', false)
   const [studies, setStudies] = useStoredSwitch('chess-tweek.explorer.studies', true)
-  // Only until the owner has tried both columns and keeps one (docs/specs/explorer.md, decision 11).
-  const [readingRight, setReadingRight] = useStoredSwitch('chess-tweek.explorer.reading-right', false)
   const [reply, setReply] = useState<ReplySettings>(() => {
     const opponent = initialGame?.opponent
     if (opponent?.kind !== 'common_replies') return { mode: 'rank', rank: 1, from: 1, to: 2 }
@@ -33,6 +31,6 @@ export function useReplySettings(initialGame: Game | null, savedGames: SavedGame
   const opponent: Opponent = reply.mode === 'rank'
     ? { kind: 'common_replies', from: reply.rank, to: reply.rank }
     : { kind: 'common_replies', from: reply.from, to: reply.to }
-  const switches = { autoreplay, setAutoreplay, stockfishReplies, setStockfishReplies, verdicts, setVerdicts, studies, setStudies, readingRight, setReadingRight }
+  const switches = { autoreplay, setAutoreplay, stockfishReplies, setStockfishReplies, verdicts, setVerdicts, studies, setStudies }
   return { ...switches, reply, setReply, rating, setRating, limits, ratingValue, rangeError, settingsReady, opponent }
 }

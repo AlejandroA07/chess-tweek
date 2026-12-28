@@ -9,7 +9,6 @@ import { reviewRoute } from './pages/GamesPage'
 import { thinkingRoute } from '../features/practice/trainingRoutes'
 import { PUZZLE_SECTIONS, puzzleRoute } from '../features/puzzles/puzzleRoutes'
 import { MY_OPENINGS, OPENINGS_SECTIONS, parseOpeningCardRoute } from '../features/openings/openingsRoutes'
-import { parseExplorerRoute } from '../features/openings/explorerRoutes'
 import { parseRepertoireRoute, REPERTOIRES } from '../features/openings/repertoireRoutes'
 import { routePath } from '../shared/ui/routePath'
 
@@ -45,7 +44,6 @@ export function AppHeader({ section, hash }: { section: string; hash: string }) 
   const reviewGame = reviewRoute(hash)
   const thinkingView = thinkingRoute(hash)
   const puzzleView = puzzleRoute(hash)
-  const explorerView = parseExplorerRoute(hash)
   const repertoireView = parseRepertoireRoute(hash)
   const submenus: Record<string, { label: string; href: string | null; current: boolean }[]> = {
     '#/training': TRAINING_SECTIONS.map(({ label, href, kinds }) => ({
@@ -62,10 +60,9 @@ export function AppHeader({ section, hash }: { section: string; hash: string }) 
       ...entry,
       current: puzzleView !== null && entry.href === hash,
     })),
-    // Every explorer position is the Explorer page.
     '#/openings': OPENINGS_SECTIONS.map((entry) => ({
       ...entry,
-      current: entry.href === hash || (explorerView !== null && entry.href === '#/openings/explore') ||
+      current: entry.href === hash ||
         (repertoireView !== null && entry.href === REPERTOIRES) ||
         (parseOpeningCardRoute(hash) !== null && entry.href === MY_OPENINGS),
     })),

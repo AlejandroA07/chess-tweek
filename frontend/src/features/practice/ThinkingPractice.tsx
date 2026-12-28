@@ -90,7 +90,7 @@ export function ThinkingPractice({
 const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: keyof DashboardStatus }[] = [
   {
     title: 'Practice positions',
-    detail: 'An untimed game from a position in your own games or from the start, with a review of each of your moves that you can keep or retry.',
+    detail: 'An untimed game from a position in your own games or from the start, for both sides or against replies, with Stockfish\'s verdict on each move when you want it.',
     href: GUIDED_GAME,
     status: 'game',
   },

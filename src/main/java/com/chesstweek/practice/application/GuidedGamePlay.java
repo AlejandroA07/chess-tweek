@@ -91,7 +91,9 @@ public class GuidedGamePlay {
         /** Lichess asked for a pause before the common replies could be read. */
         LICHESS_RATE_LIMITED,
         /** Lichess refused the owner's connection, or could not be reached and nothing was cached. */
-        LICHESS_UNAVAILABLE;
+        LICHESS_UNAVAILABLE,
+        /** Lichess has no games left here, or is not connected, and Stockfish may not reply instead. */
+        NO_REPLIES_LEFT;
 
         public static Failure of(Enum<?> status) {
             return valueOf(status.name());
@@ -135,18 +137,55 @@ public class GuidedGamePlay {
         if (played == null) {
             return Played.game(GuidedGames.Outcome.ILLEGAL_MOVE);
         }
-        MoveJudge.Previous previous = game.previousFen() == null ? null
-                : new MoveJudge.Previous(ExplorerPosition.parse(game.previousFen()).orElseThrow(), game.lastMove());
+        Reviewed reviewed = reviewed(game, ply, before, played);
+        return reviewed.failure() != null ? Played.failed(reviewed.failure())
+                : Played.game(games.propose(accountId, gameId, ply, helpLevel, response, reviewed.review()));
+    }
+
+    /**
+     * Judges the move already played at {@code ply}, by either side, and keeps the judgement with
+     * it (docs/specs/explorer.md, "The switches"). A move that has one is not judged again.
+     */
+    public Played judgePlayed(String accountId, long gameId, int ply) {
+        GuidedGames.Game game = games.game(accountId, gameId).orElse(null);
+        if (game == null) {
+            return Played.game(GuidedGames.Outcome.NOT_FOUND);
+        }
+        if (ply < game.openingPlies()) {
+            return Played.game(GuidedGames.Outcome.INVALID);
+        }
+        if (ply >= game.moves().size()) {
+            return Played.game(GuidedGames.Outcome.STALE);
+        }
+        GuidedGames.Move move = game.moves().get(ply);
+        if (move.attempts().stream().anyMatch(attempt -> attempt.state() == GuidedGames.AttemptState.KEPT)) {
+            return Played.game(GuidedGames.Outcome.DONE);
+        }
+        ExplorerPosition before = ExplorerPosition.parse(fenBefore(game, ply)).orElseThrow();
+        ExplorerLine played = ExplorerLine.play(before, List.of(move.move())).orElseThrow();
+        Reviewed reviewed = reviewed(game, ply, before, played);
+        return reviewed.failure() != null ? Played.failed(reviewed.failure())
+                : Played.game(games.keepReview(accountId, gameId, ply, before.fen(), move.move(), reviewed.review()));
+    }
+
+    /** Exactly one of a move's review, or why the engine gave none. */
+    private record Reviewed(GuidedGames.Review review, Failure failure) {}
+
+    /** Stockfish's review of the one move of {@code played}, at {@code ply} of the game, from {@code before}. */
+    private Reviewed reviewed(GuidedGames.Game game, int ply, ExplorerPosition before, ExplorerLine played) {
+        MoveJudge.Previous previous = ply == 0 ? null : new MoveJudge.Previous(
+                ExplorerPosition.parse(fenBefore(game, ply - 1)).orElseThrow(), game.moves().get(ply - 1).move());
         MoveJudge.Result result = judge.judge(
                 before, played.steps().getFirst().uci(), MoveJudge.Depth.QUICK, previous);
         if (result.status() != MoveJudge.Status.READY) {
-            return Played.failed(Failure.of(result.status()));
+            return new Reviewed(null, Failure.of(result.status()));
         }
         GuidedGames.Review review = review(result.judgement(), before, played.end());
-        if (review == null) {
-            return Played.failed(Failure.FAILED);
-        }
-        return Played.game(games.propose(accountId, gameId, ply, helpLevel, response, review));
+        return review == null ? new Reviewed(null, Failure.FAILED) : new Reviewed(review, null);
+    }
+
+    private static String fenBefore(GuidedGames.Game game, int ply) {
+        return ply == 0 ? game.startFen() : game.moves().get(ply - 1).fen();
     }
 
     /**
@@ -155,10 +194,11 @@ public class GuidedGamePlay {
      * {@code accessToken}; otherwise, where no such games were played, or without a token because
      * Lichess is not connected, Stockfish's move at the game's rating (docs/specs/bot-games.md).
      * The owner's current {@code opponent} and Stockfish's {@code rating} are kept for the rest of
-     * the game first; a null {@code opponent} keeps the game's own.
+     * the game first; a null {@code opponent} keeps the game's own. Without {@code stockfish}, the
+     * owner switched its replies off, and where it would reply nothing is played.
      */
-    public Played reply(
-            String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent, int rating) {
+    public Played reply(String accountId, long gameId, int ply, String accessToken, GuidedGames.Opponent opponent,
+            int rating, boolean stockfish) {
         GuidedGames.Game game = games.game(accountId, gameId).orElse(null);
         if (game == null) {
             return Played.game(GuidedGames.Outcome.NOT_FOUND);
@@ -192,6 +232,9 @@ public class GuidedGamePlay {
                 return Played.game(games.reply(accountId, gameId, ply, reply.uci(),
                         new GuidedGames.ReplyChoice(rank, replies.size(), games(reply))));
             }
+        }
+        if (!stockfish) {
+            return Played.failed(Failure.NO_REPLIES_LEFT);
         }
         EnginePlayer.Result result = player.move(position, game.rating());
         if (result.status() != EnginePlayer.Status.READY) {

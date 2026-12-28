@@ -1,4 +1,4 @@
-// The box that opens above the board's buttons: the reply settings, then saving the game.
+// The box that opens above the board's buttons: the switches, the reply settings, then saving the game.
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { MAX_REPLY_RANK, type SavedGames } from './guidedGameApi'
 import { ordinal } from './guidedGameText'
@@ -10,13 +10,38 @@ export type ReplySettings = { mode: 'rank' | 'range'; rank: number; from: number
 
 const RANKS = Array.from({ length: MAX_REPLY_RANK }, (_, index) => index + 1)
 
+/** The page's switches and how to turn them (docs/specs/explorer.md, "The switches"). */
+export type PlaySwitches = {
+  autoreplay: boolean
+  setAutoreplay: (on: boolean) => void
+  stockfishReplies: boolean
+  setStockfishReplies: (on: boolean) => void
+  verdicts: boolean
+  setVerdicts: (on: boolean) => void
+}
+
+function Switch({ label, on, disabled = false, onTurn }: {
+  label: string
+  on: boolean
+  disabled?: boolean
+  onTurn: (on: boolean) => void
+}) {
+  return (
+    <button className={styles.switch} type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onTurn(!on)}>
+      <span>{label}</span>
+      <span className={styles.switchTrack} aria-hidden="true" />
+    </button>
+  )
+}
+
 /**
- * Autoreplay's settings, compact enough for the window: the reply at one rank or at random within
- * a range, and Stockfish's rating where no games are left (owner request, 2026-12-27). Escape or a
- * press outside {@code within} closes it.
+ * The switches, then Autoreplay's settings, compact enough for the window: the reply at one rank or
+ * at random within a range, and Stockfish's rating where no games are left (owner requests,
+ * 2026-12-27 and 2026-12-28). Escape or a press outside {@code within} closes it.
  */
-export function ReplySettingsBox({ id, reply, rating, rangeError, limits, lichessMissing, within, onReply, onRating, onClose, children }: {
+export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limits, lichessMissing, within, onReply, onRating, onClose, children }: {
   id: string
+  switches: PlaySwitches
   reply: ReplySettings
   rating: string
   rangeError: string | null
@@ -55,7 +80,13 @@ export function ReplySettingsBox({ id, reply, rating, rangeError, limits, liches
     </select>
   )
   return (
-    <section id={id} ref={boxRef} className={`${styles.compact} ${styles.settingsBox}`} role="dialog" aria-label="Reply settings" tabIndex={-1}>
+    <section id={id} ref={boxRef} className={`${styles.compact} ${styles.settingsBox}`} role="dialog" aria-label="Settings" tabIndex={-1}>
+      <div className={styles.switches}>
+        <Switch label="Autoreplay" on={switches.autoreplay} onTurn={switches.setAutoreplay} />
+        {/* It says who replies, so it waits for Autoreplay. */}
+        <Switch label="Stockfish replies" on={switches.stockfishReplies} disabled={!switches.autoreplay} onTurn={switches.setStockfishReplies} />
+        <Switch label="Stockfish verdicts" on={switches.verdicts} onTurn={switches.setVerdicts} />
+      </div>
       <fieldset>
         <legend>Autoreplay plays the most played move</legend>
         <div className={styles.settingsRow}>
@@ -77,9 +108,9 @@ export function ReplySettingsBox({ id, reply, rating, rangeError, limits, liches
       </fieldset>
       {rangeError !== null && <p className={styles.error} role="alert">{rangeError}</p>}
       <label className={styles.settingsRow}>
-        <span>Stockfish</span>
+        <span>Opponent&rsquo;s strength</span>
         <select
-          aria-label="Stockfish rating where no games are left"
+          aria-label="Opponent’s strength where no games are left"
           value={rating}
           disabled={limits === null}
           onChange={(event) => onRating(event.target.value)}
@@ -88,7 +119,9 @@ export function ReplySettingsBox({ id, reply, rating, rangeError, limits, liches
         </select>
       </label>
       <p className={styles.reason}>
-        {lichessMissing ? 'Stockfish plays every reply until Lichess is connected.' : 'Stockfish replies where no games are left.'}
+        {!switches.autoreplay ? 'Autoreplay is off: you move both sides.'
+          : !switches.stockfishReplies ? 'Only Lichess moves are played as replies.'
+          : lichessMissing ? 'Stockfish plays every reply until Lichess is connected.' : 'Stockfish replies where no games are left.'}
       </p>
       {children}
     </section>

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
+import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestReview, type GameReview } from '../games/reviewData'
 import { PracticeGamesPanel } from './PracticeGames'
@@ -40,8 +41,13 @@ function play(from: string, piece: string, to: string) {
 /** The board is ready once the rating range has loaded, which the settings box shows. */
 async function ready() {
   fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
-  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' })).toBeEnabled())
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Opponent’s strength where no games are left' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+}
+
+/** The page as it was left with these switches; without them it is a first visit. */
+function turned(switches: { autoreplay?: 'on' | 'off'; 'stockfish-replies'?: 'on' | 'off'; 'stockfish-verdicts'?: 'on' | 'off' }) {
+  for (const [name, value] of Object.entries(switches)) window.localStorage.setItem(`chess-tweek.explorer.${name}`, value)
 }
 
 /** Opens the box behind the settings button, where a game is saved or stopped. */
@@ -53,9 +59,13 @@ describe('GuidedGame', () => {
   beforeEach(() => {
     window.localStorage.clear()
     window.sessionStorage.clear()
+    turned({ autoreplay: 'on', 'stockfish-verdicts': 'on' })
   })
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers()
+    // An unsaved game is discarded 100 ms after its page is left: here, not in the next test.
+    cleanup()
+    await new Promise((resolve) => setTimeout(resolve, 120))
     vi.unstubAllGlobals()
   })
 
@@ -90,17 +100,17 @@ describe('GuidedGame', () => {
     expect(screen.queryByText('Your opponent', { selector: 'legend' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Black')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Start game/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Autoreplay' })).toBeChecked()
     // The settings open from a button beside the board's own (owner request, 2026-12-27).
     expect(screen.queryByLabelText('Rank')).not.toBeInTheDocument()
     const settings = screen.getByRole('button', { name: 'Settings' })
     expect(settings).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(settings)
     expect(settings).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('dialog', { name: 'Reply settings' })).toHaveFocus()
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toHaveFocus()
+    expect(screen.getByRole('switch', { name: 'Autoreplay' })).toBeChecked()
     expect(screen.getByLabelText('Rank')).toHaveValue('1')
-    expect(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' })).toHaveValue('1500')
-    const ratings = within(screen.getByRole('combobox', { name: 'Stockfish rating where no games are left' }))
+    expect(screen.getByRole('combobox', { name: 'Opponent’s strength where no games are left' })).toHaveValue('1500')
+    const ratings = within(screen.getByRole('combobox', { name: 'Opponent’s strength where no games are left' }))
       .getAllByRole('option').map((option) => option.textContent)
     // Steps of 50 from 400, then full strength (docs/specs/bot-games.md, decisions 7 and 8).
     expect(ratings).toHaveLength(57)
@@ -125,7 +135,8 @@ describe('GuidedGame', () => {
     expect(screen.queryByRole('link', { name: 'Italian try' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open your saved games in Games, under Practice Games (1)' }))
       .toHaveAttribute('href', '#/games/practice')
-    expect(window.localStorage.length).toBe(0)
+    // Opening the page stores nothing beyond the two switches set before.
+    expect(window.localStorage.length).toBe(2)
   })
 
   it('starts the game with the first move, judges it at once, and the opponent replies (Auto)', async () => {
@@ -186,8 +197,10 @@ describe('GuidedGame', () => {
     })
     renderGame()
     await ready()
+    await openSettings()
     fireEvent.click(screen.getByRole('switch', { name: 'Autoreplay' }))
     expect(screen.getByRole('switch', { name: 'Autoreplay' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('switch', { name: 'Stockfish verdicts' }))
     play('e2', 'white pawn', 'e4')
 
     // The opponent waits: the most played replies are listed to choose from.
@@ -433,18 +446,153 @@ describe('GuidedGame', () => {
       .toEqual([`POST ${GAMES}/1/moves/0/take-back`, `POST ${GAMES}/1/moves/0`])
   })
 
+  it('on the first visit plays both sides at once, with nothing judged and nothing replying', async () => {
+    window.localStorage.clear()
+    const unjudged = [move(0, 'e2e4', 'e4', true, []), { ...move(1, 'e7e5', 'e5', false, []), manual: true }]
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4({ moves: unjudged.slice(0, 1) }))
+      if (url === `${GAMES}/1/replies/1`) return json(afterE5({ moves: unjudged }))
+      return undefined
+    })
+    renderGame()
+    await ready()
+    await openSettings()
+    expect(screen.getByRole('switch', { name: 'Autoreplay' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Stockfish verdicts' })).not.toBeChecked()
+    // It says who replies, so it waits for Autoreplay.
+    expect(screen.getByRole('switch', { name: 'Stockfish replies' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Stockfish replies' })).toBeDisabled()
+    expect(screen.getByText('Autoreplay is off: you move both sides.')).toBeInTheDocument()
+
+    play('e2', 'white pawn', 'e4')
+    await screen.findByRole('button', { name: 'Show 1. e4' })
+    play('e7', 'black pawn', 'e5')
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    expect(requests.filter((request) => request.startsWith('POST')).slice(1)).toEqual([
+      `POST ${GAMES}/1/moves/0 {"move":"e2e4","verdict":false}`,
+      `POST ${GAMES}/1/replies/1 {"move":"e7e5"}`,
+    ])
+    expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
+  })
+
+  it('judges both sides’ moves with autoreplay off, without giving the next move away', async () => {
+    turned({ autoreplay: 'off' })
+    const first = move(0, 'e2e4', 'e4', true, [])
+    const second = move(1, 'e7e5', 'e5', false, [])
+    const requests = stub((method, url) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4({ moves: [first] }))
+      if (url === `${GAMES}/1/moves/0/verdict`) return json(afterOwnerE4())
+      if (url === `${GAMES}/1/replies/1`) return json(afterE5({ moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), second] }))
+      if (url === `${GAMES}/1/moves/1/verdict`) {
+        const reply = { ...attempt('kept'), move: 'e7e5', moveSan: 'e5' }
+        reply.review = { ...reply.review, label: 'mistake', bestLine: ['c7c5', 'g1f3'], bestLineSan: ['c5', 'Nf3'], answerLineSan: ['Nf3'] }
+        return json(afterE5({ moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), move(1, 'e7e5', 'e5', false, [reply])] }))
+      }
+      return undefined
+    })
+    renderGame()
+    await ready()
+    play('e2', 'white pawn', 'e4')
+    expect(await screen.findByRole('heading', { name: '1. e4 is an inaccuracy' })).toBeInTheDocument()
+    expect(screen.getByText('White’s expected score fell by 8.0 percentage points.')).toBeInTheDocument()
+    expect(screen.getByText('Better was')).toBeInTheDocument()
+    // Stockfish's answer would be the owner's own next move here.
+    expect(screen.queryByText(/Stockfish’s answer/)).not.toBeInTheDocument()
+
+    play('e7', 'black pawn', 'e5')
+    expect(await screen.findByRole('heading', { name: '1… e5 is a mistake' })).toBeInTheDocument()
+    expect(screen.getByText('Black’s expected score fell by 8.0 percentage points.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.endsWith('/verdict'))).toEqual([
+      `POST ${GAMES}/1/moves/0/verdict`, `POST ${GAMES}/1/moves/1/verdict`,
+    ])
+  })
+
+  it('judges a move when the verdicts are turned on, hides them when off, and keeps the move when Stockfish fails', async () => {
+    turned({ autoreplay: 'off', 'stockfish-verdicts': 'off' })
+    const plain = [move(0, 'e2e4', 'e4', true, []), move(1, 'e7e5', 'e5', false, [])]
+    let working = false
+    const requests = stub((method, url) => {
+      if (url === `${GAMES}/4`) return json(afterE5({ id: 4, saved: true, moves: plain }))
+      if (url === `${GAMES}/4/moves/1/verdict`) {
+        return working ? json(afterE5({ id: 4, saved: true, moves: [plain[0], move(1, 'e7e5', 'e5', false, [attempt('kept')])] }))
+          : json({ error: 'engine_unavailable' }, 503)
+      }
+      if (url === `${GAMES}/4/moves/0/verdict`) return json(afterE5({ id: 4, saved: true, moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), plain[1]] }))
+      return undefined
+    })
+    const verdicts = () => requests.filter((request) => request.endsWith('/verdict'))
+    renderGame(4)
+    await ready()
+    expect(verdicts()).toEqual([])
+    await openSettings()
+    fireEvent.click(screen.getByRole('switch', { name: 'Stockfish verdicts' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stockfish could not be started')
+    // Said once, not asked over and over; the move stays, and the board can be played on.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    expect(verdicts()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'g1, white knight' })).toBeEnabled()
+
+    working = true
+    fireEvent.click(screen.getByRole('button', { name: 'Judge the move again' }))
+    expect(await screen.findByRole('heading', { name: '1… e5 is an inaccuracy' })).toBeInTheDocument()
+    // An earlier move is judged when the owner goes back to it, and the board stays there.
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    expect(await screen.findByRole('heading', { name: '1. e4 is an inaccuracy' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Stockfish verdicts' }))
+    expect(screen.queryByRole('heading', { name: '1. e4 is an inaccuracy' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('chess-tweek.explorer.stockfish-verdicts')).toBe('off')
+  })
+
+  it('with Stockfish’s replies off, hands both sides to the owner where Lichess has no games', async () => {
+    turned({ 'stockfish-replies': 'off', 'stockfish-verdicts': 'off' })
+    const plain = [move(0, 'e2e4', 'e4', true, []), move(1, 'e7e5', 'e5', false, []), move(2, 'g1f3', 'Nf3', true, [])]
+    const requests = stub((method, url, body) => {
+      if (method === 'POST' && url === GAMES) return json(game(), 201)
+      if (url === `${GAMES}/1/moves/0`) return json(afterOwnerE4({ moves: plain.slice(0, 1) }))
+      if (url === `${GAMES}/1/replies/1`) {
+        return (body as { move?: string }).move === undefined ? json({ error: 'no_replies_left' }, 409) : json(afterE5({ moves: plain.slice(0, 2) }))
+      }
+      if (url === `${GAMES}/1/moves/2`) {
+        return json(afterE5({ phase: 'engine_to_move', fen: AFTER_NF3, ply: 3, lastMove: 'g1f3', lastMoveSan: 'Nf3', moves: plain }))
+      }
+      if (url === `${GAMES}/1/replies/3`) return json({ error: 'engine_busy' }, 503)
+      return undefined
+    })
+    const replies = () => requests.filter((request) => request.includes('/replies/'))
+    renderGame()
+    await ready()
+    play('e2', 'white pawn', 'e4')
+    expect(await screen.findByText(/^Lichess has no more games here, so you move both sides\./)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    play('e7', 'black pawn', 'e5')
+    await screen.findByRole('button', { name: 'Show 1… e5' })
+    play('g1', 'white knight', 'f3')
+    await screen.findByRole('button', { name: 'Show 2. Nf3' })
+    // From there on nothing is asked for: one request without Stockfish, then the owner's own reply.
+    expect(replies()).toEqual([
+      `POST ${GAMES}/1/replies/1 {"opponent":${COMMON_1},"rating":1500,"stockfish":false}`,
+      `POST ${GAMES}/1/replies/1 {"move":"e7e5"}`,
+    ])
+    // Turning Stockfish's replies on goes on against it.
+    await openSettings()
+    fireEvent.click(screen.getByRole('switch', { name: 'Stockfish replies' }))
+    await waitFor(() => expect(replies().at(-1)).toBe(`POST ${GAMES}/1/replies/3 {"opponent":${COMMON_1},"rating":1500}`))
+    expect(screen.queryByText(/so you move both sides\./)).not.toBeInTheDocument()
+  })
+
   it('gives the opponent another reply at an earlier position', async () => {
     const afterC5 = afterE5({ fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', lastMove: 'c7c5', lastMoveSan: 'c5',
       moves: [move(0, 'e2e4', 'e4', true, [attempt('kept')]), move(1, 'c7c5', 'c5', false, [])] })
-    let first = true
     const requests = stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json(game(), 201)
-      if (url === `${GAMES}/1/moves/0`) {
-        const answer = first ? afterE5() : afterOwnerE4()
-        first = false
-        return json(answer)
-      }
-      if (url === `${GAMES}/1/moves/0/take-back`) return json(game())
+      if (url === `${GAMES}/1/moves/0`) return json(afterE5())
+      if (url === `${GAMES}/1/moves/1/take-back`) return json(afterOwnerE4())
       if (url === `${GAMES}/1/replies/1`) return json(afterC5)
       return undefined
     })
@@ -456,13 +604,12 @@ describe('GuidedGame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     play('c7', 'black pawn', 'c5')
     expect(await screen.findByRole('button', { name: 'Show 1… c5' })).toHaveAttribute('aria-current', 'step')
-    // The owner's move is taken back and played again, then the chosen reply; none is asked for.
+    // Only the reply is taken back, and the chosen one played; none is asked for.
     const posts = requests.slice(sent).filter((request) => request.startsWith('POST'))
     expect(posts.map((request) => request.split(' {')[0])).toEqual([
-      `POST ${GAMES}/1/moves/0/take-back`, `POST ${GAMES}/1/moves/0`, `POST ${GAMES}/1/replies/1`,
+      `POST ${GAMES}/1/moves/1/take-back`, `POST ${GAMES}/1/replies/1`,
     ])
-    expect(posts[1]).toContain('"move":"e2e4"')
-    expect(posts[2]).toContain('{"move":"c7c5"}')
+    expect(posts[1]).toContain('{"move":"c7c5"}')
   })
 
   it('names only errors and OK moves that were not the best, never a move with no error', async () => {
@@ -908,7 +1055,7 @@ function saved() {
   return {
     id: 4, title: 'Italian try', ownerSide: 'white', rating: 1700, opponent: { kind: 'stockfish', from: null, to: null },
     plies: 12, phase: 'owner_to_move',
-    result: null, inaccuracies: 1, mistakes: 0, blunders: 0, retries: 1, savedAtMs: 1_765_000_000_000,
+    result: null, judged: 6, inaccuracies: 1, mistakes: 0, blunders: 0, retries: 1, savedAtMs: 1_765_000_000_000,
   }
 }
 

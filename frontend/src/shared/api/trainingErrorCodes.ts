@@ -23,6 +23,7 @@ export const SERVER_ERROR = {
   guidedGameNotFound: 'guided_game_not_found',
   guidedGameStale: 'guided_game_stale',
   tooManyGuidedGames: 'too_many_guided_games',
+  noRepliesLeft: 'no_replies_left',
   botGameNotFound: 'bot_game_not_found',
   botGameStale: 'bot_game_stale',
   botGameInProgress: 'bot_game_in_progress',

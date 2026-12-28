@@ -132,6 +132,7 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.title").value("Sicilian"));
             mvc.perform(get(BASE + "/games").cookie(SESSION))
                     .andExpect(jsonPath("$.games[0].id").value(id))
+                    .andExpect(jsonPath("$.games[0].judged").value(1))
                     .andExpect(jsonPath("$.games[0].inaccuracies").value(1))
                     .andExpect(jsonPath("$.games[0].plies").value(2));
             mvc.perform(write(post(BASE + "/games/" + id + "/stop"), null))
@@ -397,10 +398,11 @@ class GuidedGameControllerTest {
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0"), E4)).andExpect(status().isOk());
             mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), null)).andExpect(status().isOk());
 
-            // Stockfish's reply cannot be taken back on its own.
+            // A reply can be taken back on its own: the other side moves again there.
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/1/take-back"), null))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.error").value("invalid_training_request"));
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
+                    .andExpect(jsonPath("$.ply").value(1));
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/take-back"), null))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
@@ -414,6 +416,88 @@ class GuidedGameControllerTest {
             mvc.perform(write(post(BASE + "/games/" + id + "/moves/0/take-back"), null))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error").value("guided_game_stale"));
+        }
+    }
+
+    @Test
+    void keepsMovesWithoutAVerdictAndJudgesEitherSideOnRequest() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1500}")).andReturn());
+            String moves = BASE + "/games/" + id + "/moves/";
+
+            // With the verdicts off, Stockfish is not asked at all.
+            mvc.perform(write(post(moves + 0), "{\"move\":\"e2e4\",\"verdict\":false}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
+                    .andExpect(jsonPath("$.moves[0].attempts").isEmpty());
+            mvc.perform(write(post(BASE + "/games/" + id + "/replies/1"), "{\"move\":\"c7c5\"}")).andExpect(status().isOk());
+            assertThat(engine.calls).hasValue(0);
+
+            engine.judgeStatus = MoveJudge.Status.ENGINE_BUSY;
+            mvc.perform(write(post(moves + "1/verdict"), null))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.error").value("engine_busy"));
+            engine.judgeStatus = MoveJudge.Status.READY;
+            mvc.perform(write(post(moves + "1/verdict"), null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.moves[0].attempts").isEmpty())
+                    .andExpect(jsonPath("$.moves[1].attempts[0].state").value("kept"))
+                    .andExpect(jsonPath("$.moves[1].attempts[0].review.bestLineSan[0]").value("e5"));
+            mvc.perform(write(post(moves + "0/verdict"), null))
+                    .andExpect(jsonPath("$.moves[0].attempts[0].review.bestLineSan[0]").value("d4"));
+            // A verdict is worked out once.
+            mvc.perform(write(post(moves + "0/verdict"), null)).andExpect(status().isOk());
+            assertThat(engine.judged).containsExactly("c7c5", "e2e4");
+
+            mvc.perform(write(post(moves + "2/verdict"), null)).andExpect(status().isConflict());
+            mvc.perform(write(post(moves + "600/verdict"), null)).andExpect(status().isBadRequest());
+            for (String body : List.of("{\"verdict\":false}", "{\"move\":\"g1f9\",\"verdict\":false}",
+                    "{\"move\":\"g1f3\",\"verdict\":false,\"helpLevel\":\"cues\"}", "{\"move\":\"g1f3\"}")) {
+                mvc.perform(write(post(moves + 2), body))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            }
+
+            MockMvc other = mvc(application, sealed -> connected("other-id"));
+            other.perform(write(post(moves + "0/verdict"), null)).andExpect(status().isNotFound());
+            other.perform(write(post(moves + 2), "{\"move\":\"g1f3\",\"verdict\":false}")).andExpect(status().isNotFound());
+            MockMvc disconnected = mvc(application, sealed -> LichessSessionAuthorization.disconnected(false));
+            disconnected.perform(write(post(moves + "0/verdict"), null)).andExpect(status().isUnauthorized());
+            disconnected.perform(write(post(moves + 2), "{\"move\":\"g1f3\",\"verdict\":false}"))
+                    .andExpect(status().isUnauthorized());
+            for (String path : List.of("0/verdict", "2")) {
+                mvc.perform(post(moves + path).cookie(SESSION).header("Origin", "https://evil.example")
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"move\":\"g1f3\",\"verdict\":false}"))
+                        .andExpect(status().isForbidden());
+            }
+            assertThat(engine.judged).hasSize(2);
+        }
+    }
+
+    @Test
+    void withStockfishsRepliesOffOnlyLichessMovesArePlayed() throws Exception {
+        String settings = "{\"opponent\":{\"kind\":\"common_replies\",\"from\":1,\"to\":1},\"rating\":1500,\"stockfish\":false}";
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            long id = id(mvc.perform(write(post(BASE + "/games"), "{\"side\":\"black\",\"rating\":1500}")).andReturn());
+            String replies = BASE + "/games/" + id + "/replies/";
+
+            // No games left, or no connection: nothing is played, and the owner can move for the opponent.
+            mvc.perform(write(post(replies + 0), settings))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("no_replies_left"));
+            mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"))
+                    .perform(write(post(replies + 0), settings))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("no_replies_left"));
+            assertThat(engine.ratings).isEmpty();
+            mvc.perform(write(post(replies + 0), "{\"move\":\"d2d4\",\"stockfish\":false}")).andExpect(status().isBadRequest());
+
+            explorer.moves = List.of(move("d2d4", 3000));
+            mvc.perform(write(post(replies + 0), settings))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.lastMoveSan").value("d4"));
         }
     }
 

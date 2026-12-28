@@ -30,13 +30,13 @@ export function verdictHeading(move: string, review: Review, playedBest: boolean
   return playedBest ? null : `${move} is OK`
 }
 
-/** What an error cost, under its heading; empty for a move with no label. */
-export function verdictDetail(review: Review) {
+/** What an error cost {@code whose} side, under its heading; empty for a move with no label. */
+export function verdictDetail(review: Review, whose = 'Your') {
   if (review.label === 'none') return ''
   const mate = review.mateEvent === 'missed_mate'
     ? ' It missed a forced mate.'
     : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
-  return `Your expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
+  return `${whose} expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
 }
 
 export function resultSentence(game: GuidedGame) {
@@ -84,7 +84,7 @@ export function savedSummary(entry: SavedGame) {
     : 'in progress'
   const errors = entry.inaccuracies + entry.mistakes + entry.blunders
   const marks = errors === 0
-    ? 'no errors among kept moves'
+    ? entry.judged === 0 ? 'no moves judged' : 'no errors among judged moves'
     : [count(entry.inaccuracies, 'inaccuracy', 'inaccuracies'), count(entry.mistakes, 'mistake'), count(entry.blunders, 'blunder')].join(', ')
   const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
   return `${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}; ${moves}, ${status}; ${marks}${retries}`

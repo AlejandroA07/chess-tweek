@@ -1,6 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stubApi } from './api'
 
+/** Practice positions as left with Autoreplay and the verdicts on; the first visit has both off. */
+async function switchOn(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('chess-tweek.explorer.autoreplay', 'on')
+    localStorage.setItem('chess-tweek.explorer.stockfish-verdicts', 'on')
+  })
+}
+
 /** Practice positions with no saved games, ready for White's first move; the start request is recorded. */
 async function openGuidedGame(page: Page) {
   await stubApi(page, 'connected')
@@ -86,6 +94,7 @@ async function openSavedGame(page: Page, count: number) {
   }
   const last = line[count - 1]
   await stubApi(page, 'connected')
+  await switchOn(page)
   await page.route('**/api/training/guided-game/games', (route) =>
     route.fulfill({ json: { games: [], ratings: { lowest: 400, highest: 3200, standard: 1500 } } }))
   await page.route('**/api/training/guided-game/start-games', (route) =>
@@ -144,7 +153,7 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
     expect(board.bottom).toBeLessThanOrEqual(height)
     expect(height - board.bottom).toBeLessThan(12)
-    // Left: the switch and the most played moves, from the title down to the board's bottom edge.
+    // Left: the most played moves, from the title down to the board's bottom edge.
     expect(replies.y).toBeGreaterThan(title.bottom)
     expect(replies.right).toBeLessThan(board.x)
     expect(Math.abs(replies.bottom - board.bottom)).toBeLessThan(2)
@@ -174,12 +183,20 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(flip.right).toBeLessThanOrEqual(width)
     // The settings open upwards from their button and fit in the window without a scroll.
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Reply settings' })
+    const dialog = page.getByRole('dialog', { name: 'Settings' })
     const settings = await boxOf(dialog)
     expect(settings.y).toBeGreaterThan(header.bottom)
     expect(settings.bottom).toBeLessThanOrEqual(flip.y + 1)
     expect(settings.right).toBeLessThanOrEqual(width)
-    expect(await dialog.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([0, 0])
+    const overflow = () => dialog.evaluate((box) => [box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth])
+    expect(await overflow()).toEqual([0, 0])
+    // Also where the system draws wider letters and arrows, as Linux does.
+    await page.evaluate(() => {
+      const wider = new CSSStyleSheet()
+      wider.replaceSync('* { font-family: Verdana, sans-serif !important } select { padding-right: 34px !important }')
+      document.adoptedStyleSheets = [wider]
+    })
+    expect(await overflow()).toEqual([0, 0])
   })
 }
 

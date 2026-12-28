@@ -19,10 +19,11 @@ import com.chesstweek.openings.api.OpeningExplorer;
  * the chosen replies are supplied by the caller, which reaches the engine and Lichess. Every
  * action is scoped to an authorized account ID.
  *
- * <p>Each owner move is a committed attempt with its routine answers and Stockfish's review, and is
- * kept at once (owner decision, 2026-12-09). Any owner move can be taken back: the game returns to
- * the position before it, where the taken-back attempt stays recorded as retried, so a game with
- * retries is never presented as untouched. A game is discarded by default: starting a new game
+ * <p>A move is kept at once (owner decision, 2026-12-09). One Stockfish judged has an attempt with
+ * its review; with the verdicts off it has none, and either side's move can be judged later
+ * (docs/specs/explorer.md, "The switches"). Any move can be taken back: the game returns to the
+ * position before it, where an owner's judged move stays recorded as retried, so a game with
+ * judged retries is never presented as untouched. A game is discarded by default: starting a new game
  * deletes the account's unsaved ones. A saved game is kept to continue later. Guided Games count
  * in no game statistics and create no Own Puzzles.
  */
@@ -95,9 +96,22 @@ public interface GuidedGames {
             String accountId, long gameId, int ply, HelpLevel helpLevel, Response response, Review review);
 
     /**
-     * Takes back the owner's move at {@code ply} and every move after it: the owner moves again
-     * from the position before it, and the taken-back attempt stays recorded as retried. A
-     * finished game, stopped or ended on the board, is unfinished again.
+     * Keeps the owner's move at {@code ply} without a review, as with the verdicts switched off;
+     * the game ends or waits for the opponent.
+     */
+    Outcome playUnjudged(String accountId, long gameId, int ply, String move);
+
+    /**
+     * Keeps Stockfish's review of a move already played at {@code ply}, by either side:
+     * {@code move}, from the position {@code fenBefore}. Stale when the game no longer has that
+     * move there; a move that has a review keeps the one it has.
+     */
+    Outcome keepReview(String accountId, long gameId, int ply, String fenBefore, String move, Review review);
+
+    /**
+     * Takes back the move at {@code ply}, by either side but not one played before the game began,
+     * and every move after it: whoever is to move there moves again. An owner's judged move stays
+     * recorded as retried. A finished game, stopped or ended on the board, is unfinished again.
      */
     Outcome takeBack(String accountId, long gameId, int ply);
 
@@ -184,7 +198,7 @@ public interface GuidedGames {
         ILLEGAL_MOVE,
         /**
          * Missing or misshapen answers, review, help level, or reply choice; the attempt limit is
-         * reached; or a take-back of a move that is not the owner's.
+         * reached; or a move from before the game began.
          */
         INVALID
     }
@@ -310,8 +324,9 @@ public interface GuidedGames {
             AttemptState state) {}
 
     /**
-     * One move of the game. An owner move lists every attempt at it, the kept one last; an
-     * opponent move has none. {@code reply} says how a common reply was chosen; it is null for
+     * One move of the game. An owner move lists every judged attempt at it, the kept one last, or
+     * none kept while it has no review; an opponent move lists only its review, if it has one, as
+     * a kept attempt. {@code reply} says how a common reply was chosen; it is null for
      * owner, opening, Stockfish, and manual moves. {@code manual} marks an opponent move the owner
      * chose. {@code fen} is the position after the move, with its castling rights, en passant
      * square, and move counters, so it can be looked up exactly.
@@ -347,7 +362,10 @@ public interface GuidedGames {
             List<Attempt> retriedHere,
             Instant startedAt) {}
 
-    /** A saved game in the list; the counts are of kept owner moves and of retried attempts. */
+    /**
+     * A saved game in the list; the counts are of kept owner moves and of retried attempts.
+     * {@code judged} is how many of those moves have Stockfish's review: without any, no errors says nothing.
+     */
     record Summary(
             long id,
             String title,
@@ -357,6 +375,7 @@ public interface GuidedGames {
             int plies,
             Phase phase,
             Result result,
+            int judged,
             int inaccuracies,
             int mistakes,
             int blunders,

@@ -12,7 +12,7 @@ Owner decisions of 2026-12-25 for issue #244: Chess Tweek works fully with only 
 
 1. **Pages wait for the local account, never for Lichess.** While it opens, a page says "Opening your data…". When it cannot be read, the page says "Your data could not be opened" and offers Try again, which loads the page again. Connecting an account is never the answer to either.
 2. **The note** is the shared line of `platform-upgrade.md` decision 22, "Needs Lichess. Connect it in Settings." It stands only where the missing part would be; the rest of the page works.
-3. **Fallbacks.** Stockfish replies in Practice positions, and the page says so. Repertoire training plays the saved replies in random order; the most common order needs Lichess. The Masters explorer, studying a variation, playthroughs and "Left theory" ask Lichess without a login. Repertoire coverage has no fallback: its target counts games of Lichess Rapid players, and Masters numbers would mean something else.
+3. **Fallbacks.** With Autoreplay on, Stockfish replies in Practice positions, and the page says so (`explorer.md`, "The switches"). Repertoire training plays the saved replies in random order; the most common order needs Lichess. The Masters explorer, studying a variation, playthroughs and "Left theory" ask Lichess without a login. Repertoire coverage has no fallback: its target counts games of Lichess Rapid players, and Masters numbers would mean something else.
 4. **Settings** shows Your account first, then Your rating (`player-rating.md`), then Lichess and Chess.com, each marked as an optional linked account.
 
 ## Features without a linked account

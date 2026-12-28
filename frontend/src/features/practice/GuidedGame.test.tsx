@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
+import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestReview, type GameReview } from '../games/reviewData'
 import { PracticeGamesPanel } from './PracticeGames'
@@ -60,8 +61,11 @@ describe('GuidedGame', () => {
     window.sessionStorage.clear()
     turned({ autoreplay: 'on', 'stockfish-verdicts': 'on' })
   })
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers()
+    // An unsaved game is discarded 100 ms after its page is left: here, not in the next test.
+    cleanup()
+    await new Promise((resolve) => setTimeout(resolve, 120))
     vi.unstubAllGlobals()
   })
 

@@ -165,51 +165,32 @@
             <typeName>com.chesstweek.puzzles.web.OwnPuzzleTrainingController$CompletionResponse:OwnPuzzleTrainingCompletionResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PuzzleAttemptResponses$CompletionResponse:PuzzleAttemptCompletionResponse</typeName>
             <typeName>com.chesstweek.openings.web.RepertoireController$ListResponse:RepertoireListResponse</typeName>
-            <typeName>com.chesstweek.openings.web.SavedPlaythroughsController$ListResponse:SavedPlaythroughsListResponse</typeName>
             <typeName>com.chesstweek.openings.web.PlaythroughController$MoveResponse:PlaythroughMoveResponse</typeName>
             <typeName>com.chesstweek.openings.web.StudyController$MoveResponse:StudyMoveResponse</typeName>
             <typeName>com.chesstweek.practice.web.GuidedGameController$MoveResponse:GuidedGameMoveResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$MoveResponse:OpeningsPuzzlesMoveResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PuzzleAttemptResponses$MoveResponse:PuzzleAttemptMoveResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$NextResponse:OpeningsPuzzlesNextResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PatternFamilyController$NextResponse:PatternFamilyNextResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.VariationPuzzlesController$NextResponse:VariationPuzzlesNextResponse</typeName>
             <typeName>com.chesstweek.games.web.GameReviewController$OpeningResponse:GameReviewOpeningResponse</typeName>
             <typeName>com.chesstweek.openings.web.OpeningExplorerController$OpeningResponse:OpeningExplorerOpeningResponse</typeName>
-            <typeName>com.chesstweek.openings.web.StudyController$OpeningResponse:StudyOpeningResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$OpeningResponse:OpeningsPuzzlesOpeningResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$OverviewResponse:OpeningsPuzzlesOverviewResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.OwnPuzzleTrainingController$OverviewResponse:OwnPuzzleTrainingOverviewResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$PackageResponse:OpeningsPuzzlesPackageResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PatternFamilyController$PackageResponse:PatternFamilyPackageResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.VariationPuzzlesController$PackageResponse:VariationPuzzlesPackageResponse</typeName>
             <typeName>com.chesstweek.games.web.ChessComController$PlayerResponse:ChessComPlayerResponse</typeName>
             <typeName>com.chesstweek.openings.web.OpeningExplorerController$PlayerResponse:OpeningExplorerPlayerResponse</typeName>
-            <typeName>com.chesstweek.openings.web.StudyController$PlayerResponse:StudyPlayerResponse</typeName>
             <typeName>com.chesstweek.accounts.web.ProfileController$ProfileResponse:ProfileProfileResponse</typeName>
             <typeName>com.chesstweek.games.web.EngineController$ProfileResponse:EngineProfileResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PatternFamilyController$ProgressResponse:PatternFamilyProgressResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.VariationPuzzlesController$ProgressResponse:VariationPuzzlesProgressResponse</typeName>
             <typeName>com.chesstweek.openings.web.PlaythroughController$ReplyResponse:PlaythroughReplyResponse</typeName>
             <typeName>com.chesstweek.practice.web.GuidedGameController$ReplyResponse:GuidedGameReplyResponse</typeName>
             <typeName>com.chesstweek.games.web.ChessComController$RetrievalResponse:ChessComRetrievalResponse</typeName>
             <typeName>com.chesstweek.games.web.LichessGameRetrievalController$RetrievalResponse:LichessGameRetrievalRetrievalResponse</typeName>
             <typeName>com.chesstweek.games.web.GameReviewController$ReviewResponse:GameReviewReviewResponse</typeName>
             <typeName>com.chesstweek.practice.web.GuidedGameController$ReviewResponse:GuidedGameReviewResponse</typeName>
-            <typeName>com.chesstweek.openings.web.SavedPlaythroughsController$SavedResponse:SavedPlaythroughsSavedResponse</typeName>
             <typeName>com.chesstweek.practice.web.GuidedGameController$SavedResponse:GuidedGameSavedResponse</typeName>
             <typeName>com.chesstweek.composition.web.LichessSessionController$SessionResponse:LichessSessionSessionResponse</typeName>
             <typeName>com.chesstweek.puzzles.web.PuzzleAttemptResponses$SessionResponse:PuzzleAttemptSessionResponse</typeName>
-            <typeName>com.chesstweek.openings.web.SavedPlaythroughsController$SummaryResponse:SavedPlaythroughsSummaryResponse</typeName>
             <typeName>com.chesstweek.practice.web.GuidedGameController$SummaryResponse:GuidedGameSummaryResponse</typeName>
-            <typeName>com.chesstweek.openings.web.StudyController$VariationResponse:StudyVariationResponse</typeName>
-            <typeName>com.chesstweek.puzzles.web.OpeningsPuzzlesController$VariationResponse:OpeningsPuzzlesVariationResponse</typeName>
-            <typeName>com.chesstweek.openings.web.RepertoireTrainerController$MoveBody:RepertoireTrainerMoveBody</typeName>
             <typeName>com.chesstweek.openings.web.RepertoireController$MoveBody:RepertoireMoveBody</typeName>
-            <typeName>com.chesstweek.openings.web.RepertoireTrainerController$SummaryBody:RepertoireTrainerSummaryBody</typeName>
             <typeName>com.chesstweek.openings.web.RepertoireController$SummaryBody:RepertoireSummaryBody</typeName>
-            <typeName>com.chesstweek.openings.web.OpeningNotesController$StarterBody:OpeningNotesStarterBody</typeName>
-            <typeName>com.chesstweek.openings.web.StudySourcesController$StarterBody:StudySourcesStarterBody</typeName>
           </customTypeNaming>
           <noFileComment>true</noFileComment>
           <noEslintDisable>true</noEslintDisable>

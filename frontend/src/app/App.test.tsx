@@ -242,7 +242,7 @@ describe('App', () => {
     expect((await screen.findAllByRole('link', { name: /^Open / })).map((link) => link.getAttribute('aria-label')))
       .toEqual([
         'Open All Games', 'Open Lichess Games', 'Open Chess.com Games', 'Open Bot Games', 'Open Reviewed Games',
-        'Open Favorite Games', 'Open Practice Games', 'Open Saved Playthroughs',
+        'Open Favorite Games', 'Open Practice Games',
       ])
   })
 
@@ -644,9 +644,6 @@ describe('App', () => {
       if (url === '/api/lichess/session') {
         return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
       }
-      if (url === '/api/playthroughs') {
-        return { ok: true, json: () => Promise.resolve({ playthroughs: [] }) } as Response
-      }
       if (url === '/api/games?offset=0&limit=50') {
         return {
           ok: true,
@@ -747,7 +744,7 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: 'Site' })).toBeInTheDocument()
   })
 
-  it('lists only starred games under Favorite Games, and saved playthroughs on their own page', async () => {
+  it('lists only starred games under Favorite Games', async () => {
     const catalogUrls: string[] = []
     vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => settle(() => {
       const url = requestUrl(input)
@@ -757,9 +754,6 @@ describe('App', () => {
         return { ok: true, json: () => Promise.resolve({ games: [{ source: 'lichess', id: 'game0001' }] }) } as Response
       }
       if (url === '/api/games/lichess/game0001/favorite') return { ok: true, status: 204 } as Response
-      if (url === '/api/playthroughs') {
-        return { ok: true, status: 200, json: () => Promise.resolve({ playthroughs: [] }) } as Response
-      }
       if (url.startsWith('/api/games?')) {
         catalogUrls.push(url)
         return {
@@ -785,11 +779,6 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'No favorite games yet' })).toBeInTheDocument()
     expect(screen.getByText('Star a game on its card to keep it here.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open All Games' })).toHaveAttribute('href', '#/games/all')
-
-    window.history.replaceState(null, '', '/#/games/playthroughs')
-    fireEvent(window, new PopStateEvent('popstate'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Saved Playthroughs' })).toBeInTheDocument()
-    expect(await screen.findByText(/No saved playthroughs yet/)).toBeInTheDocument()
   })
 
   it('shows each list\'s count on the Games Dashboard and its sections in the sub-menu', async () => {
@@ -805,7 +794,6 @@ describe('App', () => {
       const url = requestUrl(input)
       if (url === '/api/health') return { ok: true, json: () => Promise.resolve({ status: 'ok' }) } as Response
       if (url === '/api/lichess/session') return { ok: true, json: () => Promise.resolve(connectedSession()) } as Response
-      if (url === '/api/playthroughs') return { ok: true, status: 200, json: () => Promise.resolve({ playthroughs: [] }) } as Response
       if (url === '/api/training/guided-game/games') {
         return { ok: true, status: 200, json: () => Promise.resolve({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: [] }) } as Response
       }
@@ -824,8 +812,7 @@ describe('App', () => {
     expect(await screen.findByText('3 favorite games')).toBeInTheDocument()
     expect(await screen.findByText('2 bot games')).toBeInTheDocument()
     expect(await screen.findByText('No practice games yet')).toBeInTheDocument()
-    expect(await screen.findByText('No saved playthroughs yet')).toBeInTheDocument()
-    // Eight cards sit two by two.
+    // Seven cards sit two by two.
     expect(screen.getByRole('list', { name: 'Games lists' })).toHaveAttribute('data-columns', '2')
     expect(screen.getByRole('link', { name: 'Open Chess.com Games' })).toHaveAttribute('href', '#/games/chesscom')
     expect(screen.getByRole('heading', { level: 1, name: 'Games Dashboard' }).parentElement)
@@ -835,7 +822,7 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Games' })
     expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Games Dashboard', 'All Games', 'Lichess Games', 'Chess.com Games', 'Bot Games', 'Reviewed Games',
-      'Favorite Games', 'Practice Games', 'Saved Playthroughs',
+      'Favorite Games', 'Practice Games',
     ])
     expect(within(sections).getByRole('link', { name: 'Games Dashboard' })).toHaveAttribute('aria-current', 'page')
   })
@@ -1232,17 +1219,6 @@ describe('App', () => {
       .toHaveAttribute('aria-current', 'page')
   })
 
-  it('still opens the old explorer by its address, without a sub-menu entry', () => {
-    window.location.hash = '#/openings/explore/line/e2e4'
-    render(<App />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Old Explorer$/)
-    const openings = screen.getByRole('link', { name: 'Openings' })
-    expect(openings).toHaveAttribute('aria-current', 'true')
-    fireEvent.mouseEnter(openings.closest('li')!)
-    for (const link of within(screen.getByRole('list', { name: 'Openings' })).getAllByRole('link')) {
-      expect(link).not.toHaveAttribute('aria-current')
-    }
-  })
 
   it('opens a header sub-menu from the keyboard and closes it with Escape', () => {
     render(<App />)
@@ -1347,7 +1323,10 @@ describe('App', () => {
   it.each([
     ['#/training/thinking/game', '#/training/explorer'],
     ['#/training/thinking/game/4', '#/training/explorer/game/4'],
-  ])('opens the Explorer from its old Practice positions address %s', (hash, current) => {
+    ['#/openings/explore', '#/training/explorer'],
+    ['#/openings/explore/line/e2e4', '#/training/explorer/line/e2e4'],
+    ['#/openings/study/line/e2e4,c7c6/puzzles/opening', '#/training/explorer/line/e2e4,c7c6'],
+  ])('opens the Explorer from its old address %s', (hash, current) => {
     window.location.hash = hash
     render(<App />)
     expect(window.location.hash).toBe(current)

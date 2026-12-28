@@ -163,8 +163,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
     public long placesReset(PuzzleLibraryFilter filter) {
         Map<PuzzleFeature, Range> before = FeatureRanges.all(jdbc);
         Map<PuzzleFeature, Range> after = FeatureRanges.after(jdbc, filter);
-        long places = same(before, after, PuzzleFeature.VARIATION_PUZZLES) ? 0
-                : jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_progress", Long.class);
+        long places = 0;
         for (PatternFamilies.Band band : lostBands(before.get(PuzzleFeature.TACTIC_PATTERNS),
                 after.get(PuzzleFeature.TACTIC_PATTERNS))) {
             places += jdbc.queryForObject(
@@ -424,9 +423,6 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         StoredLibraryFilter.save(jdbc, filter);
         FeatureRanges.apply(jdbc, filter);
         Map<PuzzleFeature, Range> after = FeatureRanges.all(jdbc);
-        if (!same(before, after, PuzzleFeature.VARIATION_PUZZLES)) {
-            jdbc.update("DELETE FROM training_puzzle_variation_progress");
-        }
         Range from = before.get(PuzzleFeature.TACTIC_PATTERNS);
         Range to = after.get(PuzzleFeature.TACTIC_PATTERNS);
         for (PatternFamilies.Band band : lostBands(from, to)) {
@@ -451,10 +447,6 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                 + FAMILY_COVERED + ")");
         jdbc.update("UPDATE training_puzzle_family_progress AS p SET presented = (SELECT COUNT(*) "
                 + FAMILY_COVERED + ")");
-        jdbc.update("DELETE FROM training_puzzle_variation_progress AS p WHERE NOT EXISTS (SELECT 1 "
-                + VARIATION_COVERED + ")");
-        jdbc.update("UPDATE training_puzzle_variation_progress AS p SET presented = (SELECT COUNT(*) "
-                + VARIATION_COVERED + ")");
     }
 
     private static final String FAMILY_COVERED = """
@@ -462,13 +454,6 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
             WHERE m.motif = p.motif AND m.family_key = p.family_key AND m.band = p.band
               AND (m.pieces, m.plies, m.rating, m.puzzle_id)
                   <= (p.last_pieces, p.last_plies, p.last_rating, p.last_puzzle_id)
-            """;
-
-    /** Variation packages run from the highest rating down. */
-    private static final String VARIATION_COVERED = """
-            FROM training_puzzle_variation_member m
-            WHERE m.category_id = p.category_id AND m.phase = p.phase
-              AND (m.rating, m.puzzle_id) >= (p.last_rating, p.last_puzzle_id)
             """;
 
     // Mapping -------------------------------------------------------------------------------

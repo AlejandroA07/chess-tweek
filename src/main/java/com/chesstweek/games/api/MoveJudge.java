@@ -6,7 +6,7 @@ import java.util.Objects;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
- * Judges one move of a playthrough (Stage 10 Part 5) with the Game Review rules: Stockfish searches
+ * Judges one played move with the Game Review rules: Stockfish searches
  * the position before the move and the position after it with the benchmarked profile, and the
  * move gets the same label a game analysis would give it from those two searches. It shares the
  * single engine with game analysis, so it answers {@link Status#ENGINE_BUSY} while one runs.

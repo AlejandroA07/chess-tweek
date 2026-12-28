@@ -334,11 +334,6 @@ class OpeningContextControllerTest {
                         + speeds.stream().map(Speed::value).sorted().toList());
                 return masters(position);
             }
-
-            @Override
-            public GameAnswer mastersGame(String gameId) {
-                throw new AssertionError("No game is downloaded");
-            }
         };
         return MockMvcBuilders.standaloneSetup(new OpeningContextController(
                 authorizer, reviewsFake, explorer, repertoiresFake())).build();

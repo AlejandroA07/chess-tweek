@@ -1,7 +1,7 @@
-// Games: the dashboard, the game lists, practice games, saved playthroughs, and a game's review.
+// Games: the dashboard, the game lists, practice games, and a game's review.
 import { lazy } from 'react'
 import { gameKey, parseGameKey } from '../../features/games/gameRef'
-import { GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS, gameList, gameListRoute } from '../../features/games/gameLists'
+import { GAMES_HOME, PRACTICE_GAMES, gameList, gameListRoute } from '../../features/games/gameLists'
 import { IMPORTED } from '../../features/imported/importedRoutes'
 import { useHashAddress, useShell, type PageHandle } from '../shell'
 import { DashboardPage } from './DashboardPage'
@@ -10,7 +10,6 @@ const GameReview = lazy(() => import('../../features/games/GameReview').then((m)
 const GamesDashboard = lazy(() => import('../../features/games/GamesDashboard').then((m) => ({ default: m.GamesDashboard })))
 const GamesLibrary = lazy(() => import('../../features/games/GamesLibrary').then((m) => ({ default: m.GamesLibrary })))
 const PracticeGamesPanel = lazy(() => import('../../features/practice/PracticeGames').then((m) => ({ default: m.PracticeGamesPanel })))
-const SavedPlaythroughsPanel = lazy(() => import('../../features/openings/SavedPlaythroughs').then((m) => ({ default: m.SavedPlaythroughsPanel })))
 
 /**
  * The game of a `#/games/{source}/{id}` review link, optionally at `/ply/{n}`, or null for any
@@ -35,7 +34,6 @@ export const gamesHandle: PageHandle = {
     }
     if (list !== null) return { section: GAMES_HOME, title: gameList(list).title }
     if (hash === PRACTICE_GAMES) return { section: GAMES_HOME, title: 'Practice Games' }
-    if (hash === SAVED_PLAYTHROUGHS) return { section: GAMES_HOME, title: 'Saved Playthroughs' }
     if (hash === GAMES_HOME) return { section: GAMES_HOME, title: 'Games Dashboard', centered: true }
     return null
   },
@@ -46,7 +44,6 @@ export function GamesPage() {
   const hash = useHashAddress()
   const review = reviewRoute(hash)
   const list = gameListRoute(hash)
-  const playthroughs = hash === SAVED_PLAYTHROUGHS
   const practice = hash === PRACTICE_GAMES
   if (review !== null && access === 'connected') {
     return (
@@ -58,11 +55,8 @@ export function GamesPage() {
       />
     )
   }
-  if (playthroughs && access === 'connected') {
-    return <SavedPlaythroughsPanel key={accountKey} onSessionFailure={onSessionFailure} />
-  }
   if (practice && access === 'connected') return <PracticeGamesPanel key={accountKey} onSessionFailure={onSessionFailure} />
-  if (list !== null || review !== null || playthroughs || practice) {
+  if (list !== null || review !== null || practice) {
     // Until the local account is open, these show the library's waiting panel.
     return (
       <GamesLibrary

@@ -6,6 +6,13 @@ export function numberedLabel(index: number, san: string, whiteFirst: boolean, f
   return ply % 2 === 0 ? `${firstMove + ply / 2}. ${san}` : `${firstMove + (ply - 1) / 2}… ${san}`
 }
 
+/** A move with its number when White plays it, or when it opens a line with Black to move. */
+export function moveLabel(index: number, san: string, whiteFirst: boolean, firstMove = 1) {
+  const ply = whiteFirst ? index : index + 1
+  if (ply % 2 === 0) return `${firstMove + ply / 2}. ${san}`
+  return index === 0 ? `${firstMove + (ply - 1) / 2}… ${san}` : san
+}
+
 /** The text for a failed Lichess or study request. */
 export function failureText(failure: StudyFailure, fallback: string) {
   switch (failure.kind) {
@@ -13,8 +20,6 @@ export function failureText(failure: StudyFailure, fallback: string) {
       return `Lichess asked Chess Tweek to slow down. Try again in ${failure.retryAfterSeconds} seconds.`
     case 'lichess_unavailable':
       return 'Lichess could not be reached.'
-    case 'game_not_found':
-      return 'Lichess no longer has this game.'
     case 'invalid':
       return 'This variation could not be opened.'
     default:

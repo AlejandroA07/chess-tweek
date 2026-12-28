@@ -66,9 +66,9 @@ describe('OpeningView', () => {
     expect(await screen.findByText('No repertoires connected yet.')).toBeInTheDocument()
     const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
     expect(href('Open London System in the Explorer')).toBe('#/training/explorer/line/d2d4,d7d5,c1f4')
-    // The notes are in the Explorer, so no link leads to the old one.
     expect(screen.queryByRole('link', { name: /^Notes on/ })).not.toBeInTheDocument()
-    expect(href('Study this opening on the board')).toBe('#/openings/study/line/d2d4,d7d5,c1f4')
+    // The studies and notes are in the Explorer, so nothing leads to the pages that went.
+    expect(screen.queryByRole('link', { name: /^Study this/ })).not.toBeInTheDocument()
     expect(href('New repertoire')).toBe('#/openings/repertoires/new/line/d2d4,d7d5,c1f4')
     expect(href('Find studies on Lichess')).toBe('https://lichess.org/study/search?q=London+System')
   })

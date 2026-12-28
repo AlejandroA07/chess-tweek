@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import panelStyles from '../../shared/ui/Panel.module.css'
-import { moveLabel } from './Openings'
+import { moveLabel } from './studyText'
 import styles from './Openings.module.css'
 import own from './Repertoires.module.css'
 import type { Line } from './openingExplorer'

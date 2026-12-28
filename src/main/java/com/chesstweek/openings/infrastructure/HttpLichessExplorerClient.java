@@ -44,9 +44,6 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
 
     static final URI MASTERS_ENDPOINT = URI.create("https://explorer.lichess.org/masters");
     static final URI LICHESS_ENDPOINT = URI.create("https://explorer.lichess.org/lichess");
-    static final String MASTERS_PGN_ENDPOINT = "https://explorer.lichess.org/masters/pgn/";
-    private static final MediaType PGN = MediaType.parseMediaType("application/x-chess-pgn");
-    private static final int MAX_PGN_BYTES = 64 * 1024;
     private static final int MOVES = OpeningExplorer.LISTED_MOVES;
     private static final int MASTERS_TOP_GAMES = 15;
     private static final int LICHESS_TOP_GAMES = 4;
@@ -82,7 +79,7 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
                 .build()
                 .encode()
                 .toUri();
-        return fetch(null, uri);
+        return request(null, uri);
     }
 
     @Override
@@ -109,34 +106,15 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
                     .map(group -> Integer.toString(group.lowest()))
                     .collect(Collectors.joining(",")));
         }
-        return fetch(accessToken, builder.build().encode().toUri());
-    }
-
-    @Override
-    public String mastersPgn(String gameId) {
-        if (!OpeningExplorer.validGameId(gameId)) {
-            throw new IllegalArgumentException("Invalid Masters game id");
-        }
-        URI uri = URI.create(MASTERS_PGN_ENDPOINT + gameId);
-        return request(null, uri, PGN, MAX_PGN_BYTES, body -> body);
-    }
-
-    private ExplorerAnswer fetch(String accessToken, URI uri) {
-        return request(accessToken, uri, MediaType.APPLICATION_JSON, MAX_RESPONSE_BYTES,
-                body -> parse(objectMapper.readTree(body)));
+        return request(accessToken, builder.build().encode().toUri());
     }
 
     /**
-     * Sends one GET and hands the bounded UTF-8 body to {@code parse}. Status codes, the media
+     * Sends one GET and reads the bounded UTF-8 body. Status codes, the media
      * type, the size, and the encoding are checked first; any failure becomes a typed reason.
      * {@code accessToken} is null for the Masters requests, which are sent without a login.
      */
-    private <T> T request(
-            String accessToken,
-            URI uri,
-            MediaType expected,
-            int maxBytes,
-            java.util.function.Function<String, T> parse) {
+    private ExplorerAnswer request(String accessToken, URI uri) {
         try {
             return restClient.get()
                     .uri(uri)
@@ -144,15 +122,12 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
                         if (accessToken != null) {
                             headers.setBearerAuth(accessToken);
                         }
-                        headers.setAccept(List.of(expected));
+                        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
                     })
                     .exchange((request, response) -> {
                         int status = response.getStatusCode().value();
                         if (status == 401 || status == 403) {
                             throw failure(ExplorerClientException.Reason.UNAUTHORIZED, null, null);
-                        }
-                        if (status == 404) {
-                            throw failure(ExplorerClientException.Reason.NOT_FOUND, null, null);
                         }
                         if (status == 429) {
                             throw failure(
@@ -166,12 +141,12 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
                             throw failure(ExplorerClientException.Reason.UNAVAILABLE, null, null);
                         }
                         MediaType contentType = response.getHeaders().getContentType();
-                        if (contentType == null || !acceptable(expected, contentType)) {
+                        if (contentType == null || !MediaType.APPLICATION_JSON.isCompatibleWith(contentType)) {
                             throw failure(ExplorerClientException.Reason.INVALID_RESPONSE, null, null);
                         }
                         String body;
                         try {
-                            body = readBounded(response.getBody(), maxBytes);
+                            body = readBounded(response.getBody());
                         } catch (InvalidAnswerException exception) {
                             throw failure(
                                     ExplorerClientException.Reason.INVALID_RESPONSE, null, exception);
@@ -179,7 +154,7 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
                             throw failure(ExplorerClientException.Reason.UNAVAILABLE, null, exception);
                         }
                         try {
-                            return parse.apply(body);
+                            return parse(objectMapper.readTree(body));
                         } catch (RuntimeException exception) {
                             throw failure(
                                     ExplorerClientException.Reason.INVALID_RESPONSE, null, exception);
@@ -192,15 +167,9 @@ final class HttpLichessExplorerClient implements LichessExplorerClient {
         }
     }
 
-    /** A PGN may also be served as plain text. */
-    private static boolean acceptable(MediaType expected, MediaType actual) {
-        return expected.isCompatibleWith(actual)
-                || (expected.equals(PGN) && MediaType.TEXT_PLAIN.isCompatibleWith(actual));
-    }
-
-    private static String readBounded(InputStream input, int maxBytes) throws IOException {
-        byte[] bytes = input.readNBytes(maxBytes + 1);
-        if (bytes.length > maxBytes) {
+    private static String readBounded(InputStream input) throws IOException {
+        byte[] bytes = input.readNBytes(MAX_RESPONSE_BYTES + 1);
+        if (bytes.length > MAX_RESPONSE_BYTES) {
             throw new InvalidAnswerException("Explorer answer is too large");
         }
         try {

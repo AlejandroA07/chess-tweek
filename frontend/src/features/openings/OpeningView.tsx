@@ -9,7 +9,6 @@ import { routePath } from '../../shared/ui/routePath'
 import { reportSessionFailure } from '../puzzles/PuzzlePlayer'
 import { loadCategories, type PuzzleCategory } from '../puzzles/puzzles'
 import { boardLineHref } from '../practice/explorerRoute'
-import { studyHref } from './explorerRoutes'
 import { addStudy, fetchSources, studyFailure } from './openingExplorer'
 import { OpeningSearch } from './OpeningSearch'
 import { MY_OPENINGS } from './openingsRoutes'
@@ -203,7 +202,6 @@ function Studies({ card, change, onSessionFailure }: { card: OpeningCard; change
     {message !== null && <p role="alert">{message}</p>}
     <p className={styles.links}>
       <a href={studySearchUrl(card.name)} target="_blank" rel="noreferrer">Find studies on Lichess</a>
-      {card.line.length > 0 && <Link to={routePath(studyHref({ from: null, moves: card.line }))}>Study this opening on the board</Link>}
     </p>
   </Section>
 }

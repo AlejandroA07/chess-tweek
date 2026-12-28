@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import com.chesstweek.openings.api.OpeningExplorer.Answer;
 import com.chesstweek.openings.api.OpeningExplorer;
 import com.chesstweek.openings.application.ExplorerCacheStore;
-import com.chesstweek.openings.application.MastersGameStore;
 import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +31,7 @@ class OpeningExplorerServiceTest {
         var client = new FakeClient();
         var cache = new MemoryCache();
         var clock = new MutableClock(NOW);
-        var service = new OpeningExplorerService(client, cache, new MemoryGames(), clock);
+        var service = new OpeningExplorerService(client, cache, clock);
 
         Answer first = service.masters(START);
         clock.advance(Duration.ofDays(29));
@@ -49,7 +48,7 @@ class OpeningExplorerServiceTest {
     void refreshesAnExpiredAnswer() {
         var client = new FakeClient();
         var clock = new MutableClock(NOW);
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), clock);
+        var service = new OpeningExplorerService(client, new MemoryCache(), clock);
 
         service.lichess("token", START, Set.of(), Set.of());
         clock.advance(Duration.ofDays(7));
@@ -62,7 +61,7 @@ class OpeningExplorerServiceTest {
     @Test
     void cachesEachDatabaseAndFilterSeparately() {
         var client = new FakeClient();
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), new MutableClock(NOW));
+        var service = new OpeningExplorerService(client, new MemoryCache(), new MutableClock(NOW));
 
         service.masters(START);
         service.lichess("token", START, Set.of(), Set.of());
@@ -85,7 +84,7 @@ class OpeningExplorerServiceTest {
     void showsAnExpiredAnswerAsStaleWhenLichessCannotBeReached() {
         var client = new FakeClient();
         var clock = new MutableClock(NOW);
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), clock);
+        var service = new OpeningExplorerService(client, new MemoryCache(), clock);
         service.masters(START);
         clock.advance(Duration.ofDays(31));
         client.failure = ExplorerClientException.Reason.UNAVAILABLE;
@@ -101,7 +100,7 @@ class OpeningExplorerServiceTest {
     void reportsAFailureWhenNothingIsCached() {
         var client = new FakeClient();
         client.failure = ExplorerClientException.Reason.INVALID_RESPONSE;
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), new MutableClock(NOW));
+        var service = new OpeningExplorerService(client, new MemoryCache(), new MutableClock(NOW));
 
         assertThat(service.masters(START).status()).isEqualTo(Answer.Status.INVALID_RESPONSE);
         client.failure = ExplorerClientException.Reason.UNAVAILABLE;
@@ -112,7 +111,7 @@ class OpeningExplorerServiceTest {
     void sendsNothingUntilTheRateLimitWaitIsOver() {
         var client = new FakeClient();
         var clock = new MutableClock(NOW);
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), clock);
+        var service = new OpeningExplorerService(client, new MemoryCache(), clock);
         client.failure = ExplorerClientException.Reason.RATE_LIMITED;
         client.retryAfter = 90L;
 
@@ -135,7 +134,7 @@ class OpeningExplorerServiceTest {
     void waitsAtLeastAMinuteAfterARateLimitWithoutRetryAfter() {
         var client = new FakeClient();
         var clock = new MutableClock(NOW);
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), clock);
+        var service = new OpeningExplorerService(client, new MemoryCache(), clock);
         client.failure = ExplorerClientException.Reason.RATE_LIMITED;
         client.retryAfter = 5L;
 
@@ -151,7 +150,7 @@ class OpeningExplorerServiceTest {
         var client = new FakeClient();
         client.failure = ExplorerClientException.Reason.UNAUTHORIZED;
         var cache = new MemoryCache();
-        var service = new OpeningExplorerService(client, cache, new MemoryGames(), new MutableClock(NOW));
+        var service = new OpeningExplorerService(client, cache, new MutableClock(NOW));
 
         assertThat(service.masters(START).status()).isEqualTo(Answer.Status.UNAUTHORIZED);
         assertThat(cache.entries).isEmpty();
@@ -161,7 +160,7 @@ class OpeningExplorerServiceTest {
     void treatsAnUnreadableCacheEntryAsMissingAndStoresNoToken() {
         var client = new FakeClient();
         var cache = new MemoryCache();
-        var service = new OpeningExplorerService(client, cache, new MemoryGames(), new MutableClock(NOW));
+        var service = new OpeningExplorerService(client, cache, new MutableClock(NOW));
         service.masters(START);
         cache.entries.replaceAll((key, entry) -> new ExplorerCacheStore.Entry("{broken", entry.fetchedAt()));
 
@@ -190,7 +189,7 @@ class OpeningExplorerServiceTest {
             }
         };
         var service = new OpeningExplorerService(
-                slow, new MemoryCache(), new MemoryGames(), new MutableClock(NOW), Duration.ofMillis(50));
+                slow, new MemoryCache(), new MutableClock(NOW), Duration.ofMillis(50));
         var first = new Thread(() -> service.masters(START));
         first.start();
         entered.await();
@@ -201,65 +200,6 @@ class OpeningExplorerServiceTest {
         first.join();
         assertThat(waiting.status()).isEqualTo(Answer.Status.UNAVAILABLE);
         assertThat(slow.calls).containsExactly("masters");
-    }
-
-    @Test
-    void downloadsAMastersGameOnceAndServesItFromTheSavedCopyAfterwards() {
-        var client = new FakeClient();
-        var games = new MemoryGames();
-        var service = new OpeningExplorerService(client, new MemoryCache(), games, new MutableClock(NOW));
-
-        OpeningExplorer.GameAnswer first = service.mastersGame("AbCd1234");
-        OpeningExplorer.GameAnswer second = service.mastersGame("AbCd1234");
-
-        assertThat(first.status()).isEqualTo(OpeningExplorer.GameAnswer.Status.SUCCESS);
-        assertThat(first.game().movesUci()).containsExactly("e2e4", "c7c6", "d2d4", "d7d5", "e4e5", "c8f5");
-        assertThat(first.game().white()).isEqualTo(new OpeningExplorer.Player("Caruana, Fabiano", 2815, null));
-        assertThat(first.game().year()).isEqualTo(2021);
-        assertThat(first.game().result()).isEqualTo("1-0");
-        assertThat(second.game()).isEqualTo(first.game());
-        assertThat(client.calls).containsExactly("game AbCd1234");
-        assertThat(games.games).containsKey("AbCd1234");
-    }
-
-    @Test
-    void aMastersGameFailureIsTypedAndNothingIsSaved() {
-        var client = new FakeClient();
-        var games = new MemoryGames();
-        var service = new OpeningExplorerService(client, new MemoryCache(), games, new MutableClock(NOW));
-
-        client.failure = ExplorerClientException.Reason.NOT_FOUND;
-        assertThat(service.mastersGame("AbCd1234").status())
-                .isEqualTo(OpeningExplorer.GameAnswer.Status.NOT_FOUND);
-        client.failure = ExplorerClientException.Reason.UNAVAILABLE;
-        assertThat(service.mastersGame("AbCd1234").status())
-                .isEqualTo(OpeningExplorer.GameAnswer.Status.UNAVAILABLE);
-        client.failure = null;
-        client.pgn = "1. e4 e5 2. Ke3 1-0";
-        assertThat(service.mastersGame("AbCd1234").status())
-                .isEqualTo(OpeningExplorer.GameAnswer.Status.INVALID_RESPONSE);
-        assertThat(games.games).isEmpty();
-        assertThat(service.mastersGame("../etc").status())
-                .isEqualTo(OpeningExplorer.GameAnswer.Status.NOT_FOUND);
-        assertThat(client.calls).containsExactly("game AbCd1234", "game AbCd1234", "game AbCd1234");
-    }
-
-    @Test
-    void aRateLimitOnAGameAlsoHoldsBackExplorerRequests() {
-        var client = new FakeClient();
-        var clock = new MutableClock(NOW);
-        var service = new OpeningExplorerService(client, new MemoryCache(), new MemoryGames(), clock);
-        client.failure = ExplorerClientException.Reason.RATE_LIMITED;
-        client.retryAfter = 90L;
-
-        OpeningExplorer.GameAnswer limited = service.mastersGame("AbCd1234");
-        client.failure = null;
-        Answer masters = service.masters(START);
-
-        assertThat(limited.status()).isEqualTo(OpeningExplorer.GameAnswer.Status.RATE_LIMITED);
-        assertThat(limited.retryAfterSeconds()).isEqualTo(90L);
-        assertThat(masters.status()).isEqualTo(Answer.Status.RATE_LIMITED);
-        assertThat(client.calls).containsExactly("game AbCd1234");
     }
 
     private static class FakeClient implements LichessExplorerClient {
@@ -284,27 +224,6 @@ class OpeningExplorerServiceTest {
             return answer();
         }
 
-        @Override
-        public String mastersPgn(String gameId) {
-            calls.add("game " + gameId);
-            if (failure != null) {
-                throw new ExplorerClientException(failure, retryAfter, null);
-            }
-            return pgn;
-        }
-
-        String pgn = """
-                [Event "Candidates"]
-                [Date "2021.04.20"]
-                [White "Caruana, Fabiano"]
-                [Black "Grischuk, Alexander"]
-                [WhiteElo "2815"]
-                [BlackElo "2777"]
-                [Result "1-0"]
-
-                1. e4 c6 2. d4 d5 3. e5 Bf5 1-0
-                """;
-
         private ExplorerAnswer answer() {
             if (failure != null) {
                 throw new ExplorerClientException(failure, retryAfter, null);
@@ -325,21 +244,6 @@ class OpeningExplorerServiceTest {
                             new OpeningExplorer.Player("Black Player", 2650, null),
                             null,
                             2020)));
-        }
-    }
-
-    private static final class MemoryGames implements MastersGameStore {
-
-        final Map<String, String> games = new HashMap<>();
-
-        @Override
-        public Optional<String> find(String gameId) {
-            return Optional.ofNullable(games.get(gameId));
-        }
-
-        @Override
-        public void put(String gameId, String gameJson, Instant fetchedAt, int maxGames) {
-            games.put(gameId, gameJson);
         }
     }
 

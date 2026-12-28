@@ -579,7 +579,6 @@ class GuidedGamePersistenceTest {
             String[] untouched = {
                     "game_review_game",
                     "game_review_analysis_version",
-                    "game_saved_playthrough",
                     "training_puzzle_attempt",
                     "training_own_puzzle",
                     "training_own_puzzle_attempt"};

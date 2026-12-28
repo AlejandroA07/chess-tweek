@@ -31,6 +31,9 @@ class BotGameMigrationTest {
               AND m.sql LIKE '%''chesscom''%'
             """;
 
+    /** The My games index of the old Explorer, which V71 removes. */
+    private static final List<String> REMOVED = List.of("game_review_position_index_game", "game_review_game_position");
+
     @Test
     void storedGamesKeepTheirRowsAndEverySourceTableTakesBotGames(@TempDir Path directory) {
         var dataSource = dataSource(directory);
@@ -47,7 +50,8 @@ class BotGameMigrationTest {
 
         migrate(dataSource, null);
 
-        assertThat(before).hasSize(10);
+        assertThat(before).hasSize(10).containsAll(REMOVED);
+        before.removeAll(REMOVED);
         assertThat(jdbc.queryForList(SOURCE_TABLES + " AND m.sql LIKE '%''bot''%'", String.class))
                 .containsExactlyInAnyOrderElementsOf(before);
         assertThat(jdbc.queryForObject("PRAGMA integrity_check", String.class)).isEqualTo("ok");
@@ -74,7 +78,7 @@ class BotGameMigrationTest {
 
         migrate(dataSource, null);
 
-        assertThat(jdbc.queryForList(SOURCE_TABLES + " AND m.sql LIKE '%''import''%'", String.class)).hasSize(10);
+        assertThat(jdbc.queryForList(SOURCE_TABLES + " AND m.sql LIKE '%''import''%'", String.class)).hasSize(8);
         assertThat(jdbc.queryForObject("PRAGMA integrity_check", String.class)).isEqualTo("ok");
         jdbc.update(GAME, "import", "a1b2c3d4e5f6g7h8");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM game_review_game", Integer.class)).isEqualTo(2);

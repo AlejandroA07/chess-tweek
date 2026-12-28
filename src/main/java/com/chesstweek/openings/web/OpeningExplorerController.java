@@ -10,7 +10,6 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,9 +19,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.chesstweek.games.api.CatalogGame;
-import com.chesstweek.games.api.GameRef;
-import com.chesstweek.games.api.MyGamesExplorer;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
@@ -35,9 +31,8 @@ import com.chesstweek.web.GameJson;
 import com.chesstweek.web.LichessSessionCookies;
 
 /**
- * Opening explorer statistics for one position: Lichess Masters, Lichess games by speed and rating
- * group, and the owner's own stored games. The Lichess token stays on the server; failures of the
- * Lichess explorer never affect My games.
+ * What the Explorer's board needs: a line of moves with their positions and openings, and the most
+ * played Lichess moves by speed and rating group. The Lichess token stays on the server.
  */
 @RestController
 public final class OpeningExplorerController {
@@ -48,15 +43,12 @@ public final class OpeningExplorerController {
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final OpeningExplorer openingExplorer;
-    private final MyGamesExplorer myGamesExplorer;
 
     OpeningExplorerController(
             LichessSessionAuthorizer sessionAuthorizer,
-            OpeningExplorer openingExplorer,
-            MyGamesExplorer myGamesExplorer) {
+            OpeningExplorer openingExplorer) {
         this.sessionAuthorizer = sessionAuthorizer;
         this.openingExplorer = openingExplorer;
-        this.myGamesExplorer = myGamesExplorer;
     }
 
     /**
@@ -83,19 +75,6 @@ public final class OpeningExplorerController {
                 .body(LineResponse.from(line.get())));
     }
 
-    @GetMapping("/api/explorer/masters")
-    public ResponseEntity<?> masters(
-            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
-                    String sealedSession,
-            @RequestParam(name = "fen", defaultValue = "") String fen) {
-        Optional<ExplorerPosition> position = ExplorerPosition.parse(fen);
-        if (position.isEmpty()) {
-            return invalidRequest();
-        }
-        // The Masters explorer answers without a login (owner decision 19).
-        return withAccount(sealedSession, authorization -> lichessAnswer(openingExplorer.masters(position.get())));
-    }
-
     @GetMapping("/api/explorer/lichess")
     public ResponseEntity<?> lichess(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
@@ -113,37 +92,6 @@ public final class OpeningExplorerController {
         }
         return withSession(sealedSession, authorization -> lichessAnswer(authorization.useAccessToken(
                 token -> openingExplorer.lichess(token, position.get(), speeds.get(), ratings.get()))));
-    }
-
-    @GetMapping("/api/explorer/my-games")
-    public ResponseEntity<?> myGames(
-            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false)
-                    String sealedSession,
-            @RequestParam(name = "fen", defaultValue = "") String fen,
-            @RequestParam(name = "color", defaultValue = "") String color,
-            @RequestParam(name = "speed", defaultValue = "") String speed,
-            @RequestParam(name = "source", defaultValue = "") String source) {
-        Optional<ExplorerPosition> position = ExplorerPosition.parse(fen);
-        Optional<Optional<CatalogGame.Color>> ownerColor = optionalValue(color, CatalogGame.Color::fromValue);
-        Optional<Optional<CatalogGame.Speed>> gameSpeed = optionalValue(speed, CatalogGame.Speed::fromValue);
-        Optional<Optional<GameRef.Source>> gameSource = optionalValue(
-                source, value -> GameRef.Source.fromValue(value).orElseThrow(IllegalArgumentException::new));
-        if (position.isEmpty() || ownerColor.isEmpty() || gameSpeed.isEmpty() || gameSource.isEmpty()) {
-            return invalidRequest();
-        }
-        var filter = new MyGamesExplorer.Filter(
-                ownerColor.get().orElse(null), gameSpeed.get().orElse(null), gameSource.get().orElse(null));
-        return withAccount(sealedSession, authorization -> {
-            try {
-                var statistics = myGamesExplorer.statistics(
-                        authorization.accountId(), position.get(), filter);
-                return ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(MyGamesResponse.from(statistics));
-            } catch (DataAccessException exception) {
-                return error(HttpStatus.SERVICE_UNAVAILABLE, "my_games_unavailable");
-            }
-        });
     }
 
     /** For a request that uses Lichess itself, such as its token. */
@@ -184,18 +132,6 @@ public final class OpeningExplorerController {
             case INVALID_RESPONSE -> error(HttpStatus.BAD_GATEWAY, "invalid_lichess_response");
             case UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, "lichess_unavailable");
         };
-    }
-
-    /** Empty text means any (an empty inner value); an unknown value is invalid (empty). */
-    private static <T> Optional<Optional<T>> optionalValue(String text, Function<String, T> parse) {
-        if (text.isEmpty()) {
-            return Optional.of(Optional.empty());
-        }
-        try {
-            return Optional.of(Optional.of(parse.apply(text)));
-        } catch (IllegalArgumentException exception) {
-            return Optional.empty();
-        }
     }
 
     /** A comma-separated list of distinct known values; empty text means none. */
@@ -331,50 +267,6 @@ public final class OpeningExplorerController {
 
         private static PlayerResponse player(OpeningExplorer.Player player) {
             return new PlayerResponse(player.name(), player.rating(), player.title());
-        }
-    }
-
-    public record MyGamesMoveResponse(String uci, String san, ResultsResponse results) {}
-
-    public record MyGamesGameResponse(
-            GameJson.GameSite source,
-            String id,
-            Instant playedAt,
-            GameJson.PlayerColor ownerColor,
-            GameJson.GameOutcome ownerResult,
-            String opponentName,
-            @Nullable Integer opponentRating,
-            GameJson.GameSpeed speed,
-            @Nullable String nextSan) {}
-
-    public record MyGamesResponse(
-            ResultsResponse results,
-            List<MyGamesMoveResponse> moves,
-            List<MyGamesGameResponse> recentGames) {
-
-        static MyGamesResponse from(MyGamesExplorer.PositionStatistics statistics) {
-            return new MyGamesResponse(
-                    results(statistics.results()),
-                    statistics.moves().stream()
-                            .map(move -> new MyGamesMoveResponse(
-                                    move.uci(), move.san(), results(move.results())))
-                            .toList(),
-                    statistics.recentGames().stream()
-                            .map(game -> new MyGamesGameResponse(
-                                    GameJson.GameSite.of(game.ref().source().value()),
-                                    game.ref().id(),
-                                    game.playedAt(),
-                                    GameJson.PlayerColor.of(game.ownerColor().value()),
-                                    GameJson.GameOutcome.of(game.ownerResult().value()),
-                                    game.opponentName(),
-                                    game.opponentRating(),
-                                    GameJson.GameSpeed.of(game.speed().value()),
-                                    game.nextSan()))
-                            .toList());
-        }
-
-        private static ResultsResponse results(MyGamesExplorer.Results results) {
-            return new ResultsResponse(results.white(), results.draws(), results.black());
         }
     }
 }

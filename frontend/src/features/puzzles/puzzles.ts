@@ -5,7 +5,6 @@ import type {
   HintResponse,
   ListCountResponse,
   MasteredResponse,
-  PackagesResponse,
   PuzzleAttemptAttemptResponse,
   PuzzleAttemptCompletionResponse,
   PuzzleAttemptMoveResponse,
@@ -13,11 +12,7 @@ import type {
   RepetitionResponse,
   RevealResponse,
   SessionAttemptResponse,
-  SourceResponse,
   TrainingList as TrainingListResponse,
-  VariationPhase as VariationPhaseResponse,
-  VariationPuzzlesNextResponse,
-  VariationPuzzlesPackageResponse,
 } from '../../shared/api/apiTypes'
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
 import { errorCode } from '../../shared/api/responseErrorCode'
@@ -221,33 +216,4 @@ function isCategoryKey(value: unknown): value is string {
 
 export function isInteger(value: unknown, minimum: number, maximum: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && value <= maximum
-}
-
-/** The two puzzle packages of a variation on the study page (Stage 10 Part 4c). */
-export type VariationPhase = VariationPhaseResponse
-export const VARIATION_PHASES: readonly VariationPhase[] = ['opening', 'middlegame']
-export type VariationSource = SourceResponse
-export type VariationPackage = VariationPuzzlesPackageResponse
-export type VariationPackages = PackagesResponse
-
-export async function loadVariationPackages(
-  route: { from: string | null; moves: readonly string[] }, signal?: AbortSignal,
-): Promise<VariationPackages> {
-  const query = new URLSearchParams()
-  if (route.from !== null) query.set('from', route.from)
-  if (route.moves.length > 0) query.set('moves', route.moves.join(','))
-  return read<PackagesResponse>(`/api/study/puzzles?${query}`, signal)
-}
-
-function variationPath(source: VariationSource, phase: VariationPhase) {
-  if (!isCategoryKey(source.key) || !VARIATION_PHASES.includes(phase)) throw new PuzzleRequestError('unavailable')
-  return `/api/study/puzzles/${source.kind}/${encodeURIComponent(source.key)}/${phase}`
-}
-
-export async function nextVariationPuzzle(source: VariationSource, phase: VariationPhase): Promise<VariationPuzzlesNextResponse> {
-  return json<VariationPuzzlesNextResponse>(await send(`${variationPath(source, phase)}/attempts`))
-}
-
-export async function restartVariationPackage(source: VariationSource, phase: VariationPhase): Promise<void> {
-  await send(`${variationPath(source, phase)}/restart`)
 }

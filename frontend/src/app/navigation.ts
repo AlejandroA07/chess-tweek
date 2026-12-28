@@ -1,5 +1,5 @@
 // The header's destinations and their sub-menus. Moved from App.tsx.
-import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES, SAVED_PLAYTHROUGHS } from '../features/games/gameLists'
+import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES } from '../features/games/gameLists'
 import { IMPORTED } from '../features/imported/importedRoutes'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { EXPLORER } from '../features/practice/explorerRoute'
@@ -73,15 +73,14 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
   { label: 'Woodpecker', href: WOODPECKER, kinds: ['woodpecker'] },
 ]
 
-/** Each Openings page's title; the old explorer's positions are titled "Old Explorer". */
+/** Each Openings page's title. */
 export const OPENINGS_TITLES = { home: 'Openings Dashboard', mine: 'My Openings', studies: 'Studies' } as const
 
-/** The Games sub-menu: the Games Dashboard, each games list, then Practice Games and Saved Playthroughs. */
+/** The Games sub-menu: the Games Dashboard, each games list, then Practice Games. */
 export const GAMES_SECTIONS: { label: string; href: string }[] = [
   { label: 'Games Dashboard', href: GAMES_HOME },
   ...GAME_LISTS.map((list) => ({ label: list.title, href: list.href })),
   { label: 'Practice Games', href: PRACTICE_GAMES },
-  { label: 'Saved Playthroughs', href: SAVED_PLAYTHROUGHS },
 ]
 
 /** The destination whose address is `href`; every page belongs to one. */

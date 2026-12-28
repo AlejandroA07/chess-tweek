@@ -432,14 +432,6 @@ export interface GameRunStepResponse {
     total: number;
 }
 
-export interface GameSummaryResponse {
-    black: StudyPlayerResponse;
-    id: string;
-    white: StudyPlayerResponse;
-    winner: PlayerColor | null;
-    year: number | null;
-}
-
 export interface GapBody {
     afterSan: string | null;
     fen: string;
@@ -806,13 +798,6 @@ export interface LowClock {
     secondsLeft: number;
 }
 
-export interface MainLineMoveResponse {
-    fen: string;
-    games: number;
-    san: string;
-    uci: string;
-}
-
 export interface MainMoveResponse {
     games: number;
     san: string;
@@ -822,17 +807,6 @@ export interface MainMoveResponse {
 export interface MasteredResponse {
     categories: CategoryResponse[];
     total: number;
-}
-
-export interface MastersGameResponse {
-    black: StudyPlayerResponse;
-    event: string | null;
-    id: string;
-    moves: StudyMoveResponse[];
-    result: MastersResult;
-    totalPlies: number;
-    white: StudyPlayerResponse;
-    year: number | null;
 }
 
 export interface MatchBody {
@@ -874,30 +848,6 @@ export interface MovePlayedResponse {
     move: PlaythroughMoveResponse;
     reply: PlaythroughReplyResponse | null;
     theory: boolean;
-}
-
-export interface MyGamesGameResponse {
-    id: string;
-    nextSan: string | null;
-    opponentName: string;
-    opponentRating: number | null;
-    ownerColor: PlayerColor;
-    ownerResult: GameOutcome;
-    playedAt: DateAsString;
-    source: GameSite;
-    speed: GameSpeed;
-}
-
-export interface MyGamesMoveResponse {
-    results: ResultsResponse;
-    san: string;
-    uci: string;
-}
-
-export interface MyGamesResponse {
-    moves: MyGamesMoveResponse[];
-    recentGames: MyGamesGameResponse[];
-    results: ResultsResponse;
 }
 
 export interface NamedOpening {
@@ -949,20 +899,6 @@ export interface OnlyMove {
     gap: number;
     nextBestMove: string;
     nextBestSan: string;
-}
-
-export interface OpenedMove {
-    by: MoveBy;
-    judgement: JudgementResponse | null;
-    lichessFailed: boolean;
-    move: PlaythroughMoveResponse;
-    reply: PlaythroughReplyResponse | null;
-    theory: boolean;
-}
-
-export interface OpenedResponse {
-    moves: OpenedMove[];
-    playthrough: SavedPlaythroughsSummaryResponse;
 }
 
 export interface Opening {
@@ -1037,12 +973,6 @@ export interface OwnPuzzleTrainingOverviewResponse {
     lists: ListCountResponse[];
     newBySource: NewBySourceResponse;
     newPuzzles: number;
-}
-
-export interface PackagesResponse {
-    opening: string | null;
-    packages: VariationPuzzlesPackageResponse[];
-    source: SourceResponse | null;
 }
 
 export interface PageBody {
@@ -1305,26 +1235,6 @@ export interface RevealResponse<C> {
     remainingMoves: string[];
 }
 
-export interface SavedPlaythroughsListResponse {
-    playthroughs: SavedPlaythroughsSummaryResponse[];
-}
-
-export interface SavedPlaythroughsSavedResponse {
-    id: number;
-}
-
-export interface SavedPlaythroughsSummaryResponse {
-    blunders: number;
-    id: number;
-    inaccuracies: number;
-    mistakes: number;
-    ownerSide: PlayerColor;
-    plies: number;
-    savedAt: DateAsString;
-    startFen: string;
-    title: string | null;
-}
-
 export interface ScoreResponse {
     centipawns: number | null;
     mate: number | null;
@@ -1368,12 +1278,6 @@ export interface SourceGameResponse {
     gameId: string;
     ply: number;
     source: OwnGameSource;
-}
-
-export interface SourceResponse {
-    key: string;
-    kind: SourceKind;
-    name: string;
 }
 
 export interface SourcesBody {
@@ -1442,30 +1346,6 @@ export interface StudyMoveResponse {
     uci: string;
 }
 
-export interface StudyOpeningResponse {
-    eco: string;
-    name: string;
-}
-
-export interface StudyPlayerResponse {
-    name: string;
-    rating: number | null;
-    title: string | null;
-}
-
-export interface StudyVariationResponse {
-    ending: StudyEnding;
-    fen: string;
-    games: GameSummaryResponse[];
-    mainLine: MainLineMoveResponse[];
-    mainLineOpening: StudyOpeningResponse | null;
-    opening: StudyOpeningResponse | null;
-    positionGames: number;
-    stale: boolean;
-    start: string;
-    variation: StudyMoveResponse[];
-}
-
 export interface Tactic {
     kind: string;
     lineIndex: number | null;
@@ -1510,24 +1390,6 @@ export interface TopGameResponse {
 export interface UnusedResponse {
     bytes: number;
     puzzles: number;
-}
-
-export interface VariationPuzzlesNextResponse {
-    attempt: PuzzleAttemptAttemptResponse;
-    progress: VariationPuzzlesProgressResponse;
-}
-
-export interface VariationPuzzlesPackageResponse {
-    high: number;
-    low: number;
-    phase: VariationPhase;
-    progress: VariationPuzzlesProgressResponse | null;
-    puzzles: number;
-}
-
-export interface VariationPuzzlesProgressResponse {
-    lastRating: number;
-    presented: number;
 }
 
 export interface Version {
@@ -1630,7 +1492,7 @@ export type DateAsString = string;
 
 export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
 
-export type FeatureKey = "tactic_patterns" | "variation_puzzles" | "puzzles" | "woodpecker";
+export type FeatureKey = "tactic_patterns" | "puzzles" | "woodpecker";
 
 export type GameOutcome = "win" | "draw" | "loss";
 
@@ -1670,11 +1532,7 @@ export type JobState = "running" | "completed" | "failed" | "canceled";
 
 export type LevelSource = "owner" | "lichess" | "default";
 
-export type MastersResult = "1-0" | "0-1" | "1/2-1/2" | "*";
-
 export type MateEvent = "none" | "missed_mate" | "allowed_mate";
-
-export type MoveBy = "owner" | "other";
 
 export type MoveCause = "missed_tactic" | "miscalculated" | "missed_threat" | "time_pressure" | "wrong_plan";
 
@@ -1708,19 +1566,13 @@ export type RetrievalMode = "new";
 
 export type ReviewSide = "my_moves" | "opponent_moves";
 
-export type SourceKind = "opening_family" | "opening_variation";
-
 export type Step = "READ" | "CHOOSE" | "TEST" | "VERIFY";
-
-export type StudyEnding = "left_theory" | "repetition" | "ply_limit" | "interrupted";
 
 export type TheoryDatabase = "lichess" | "masters";
 
 export type TheoryStatus = "in_theory" | "left_theory";
 
 export type TrainingList = "hard_to_solve" | "wrong_moves" | "worth_repeating" | "retiring" | "mastered";
-
-export type VariationPhase = "opening" | "middlegame";
 
 export type WikibooksStatus = "found" | "none";
 

@@ -117,7 +117,7 @@ public class GameReviewService implements GameReviews {
 
     /**
      * The review of one judged move: its lines with SAN, proven tactic labels, measured positional
-     * observations, and only-move signal. A game review and a playthrough move share it.
+     * observations, and only-move signal. A game review and a move of the Explorer share it.
      */
     public static JudgedMove judgedMove(StoredMove move, TacticDetector.Previous previous) {
         List<String> bestPv = move.before().isEmpty() ? List.of() : move.before().getFirst().pv();

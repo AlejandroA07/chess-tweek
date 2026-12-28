@@ -425,7 +425,7 @@
 }
 
 /* Guided Game on one screen: the board in the middle, as tall as the window under the header; the
-   autoreplay switch and the most played moves to its left; the moves with Stockfish's comment and
+   most played moves to its left; the moves with Stockfish's comment and
    the board's buttons to its right. Each side is as tall as the board and scrolls inside (owner
    requests, 2026-12-09 to 2026-12-27). The board is smaller only where the sides would lose
    their room. */
@@ -482,8 +482,7 @@
   background: none;
 }
 
-/* Left of the board: the autoreplay switch, then the most played moves down to the board's bottom
-   edge, scrolling inside. */
+/* Left of the board: the most played moves down to the board's bottom edge, scrolling inside. */
 .sideBox[data-area='left'] > .sideBoxInner {
   display: block;
   overflow: hidden;
@@ -529,18 +528,31 @@
   background: var(--color-surface-subtle);
 }
 
+.switches {
+  display: grid;
+}
+
 .switch {
   display: flex;
   align-items: center;
-  align-self: start;
+  justify-content: space-between;
   gap: var(--space-3);
-  min-height: 44px;
+  min-height: 2.25rem;
   padding: 0;
   border: 0;
   color: var(--color-text);
   background: none;
   font-weight: 700;
   cursor: pointer;
+}
+
+.switch:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.switch:disabled .switchTrack {
+  opacity: 0.5;
 }
 
 .switchTrack {

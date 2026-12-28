@@ -96,6 +96,7 @@ export class GameRequestError extends TrainingRequestError<
   | 'game_not_found'
   | 'lichess_rate_limited'
   | 'lichess_unavailable'
+  | 'no_replies_left'
 > {}
 
 /** The longest title a saved game may have, as the server checks it. */
@@ -153,17 +154,31 @@ export async function commitMove(
   return readGame(await send('POST', `${base}/games/${game.id}/moves/${game.ply}`, body))
 }
 
-/** Takes back the owner's move at {@code ply} and every move after it. */
+/** Keeps the owner's move without a verdict: Stockfish is not asked. */
+export async function playMove(game: GuidedGame, move: string): Promise<GuidedGame> {
+  return readGame(await send('POST', `${base}/games/${game.id}/moves/${game.ply}`, { move, verdict: false }))
+}
+
+/** Stockfish's verdict on the move already played at {@code ply}, by either side, kept with the game. */
+export async function requestVerdict(game: GuidedGame, ply: number): Promise<GuidedGame> {
+  return readGame(await send('POST', `${base}/games/${game.id}/moves/${ply}/verdict`))
+}
+
+/** Takes back the move at {@code ply}, by either side, and every move after it. */
 export async function takeBack(game: GuidedGame, ply: number): Promise<GuidedGame> {
   return readGame(await send('POST', `${base}/games/${game.id}/moves/${ply}/take-back`))
 }
 
 /**
  * Asks for the opponent's move: a common reply, or Stockfish's at {@code rating} where none was
- * played. The opponent and rating are kept for the rest of the game.
+ * played. The opponent and rating are kept for the rest of the game. Without {@code stockfish}
+ * only a common reply is played, and `no_replies_left` says there is none.
  */
-export async function requestReply(game: GuidedGame, opponent: Opponent, rating: number): Promise<GuidedGame> {
-  return readGame(await send('POST', `${base}/games/${game.id}/replies/${game.ply}`, { opponent, rating }))
+export async function requestReply(
+  game: GuidedGame, opponent: Opponent, rating: number, stockfish: boolean,
+): Promise<GuidedGame> {
+  return readGame(await send('POST', `${base}/games/${game.id}/replies/${game.ply}`,
+    stockfish ? { opponent, rating } : { opponent, rating, stockfish }))
 }
 
 /** Plays the opponent's move the owner chose (Manual). */
@@ -217,6 +232,7 @@ const ERRORS: Record<string, GameRequestError['code']> = {
   [SERVER_ERROR.gameNotFound]: 'game_not_found',
   [SERVER_ERROR.lichessRateLimited]: 'lichess_rate_limited',
   [SERVER_ERROR.lichessUnavailable]: 'lichess_unavailable',
+  [SERVER_ERROR.noRepliesLeft]: 'no_replies_left',
 }
 
 async function requireResponse(response: Response) {

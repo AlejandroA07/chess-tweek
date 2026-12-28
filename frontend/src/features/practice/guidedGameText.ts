@@ -30,13 +30,13 @@ export function verdictHeading(move: string, review: Review, playedBest: boolean
   return playedBest ? null : `${move} is OK`
 }
 
-/** What an error cost, under its heading; empty for a move with no label. */
-export function verdictDetail(review: Review) {
+/** What an error cost {@code whose} side, under its heading; empty for a move with no label. */
+export function verdictDetail(review: Review, whose = 'Your') {
   if (review.label === 'none') return ''
   const mate = review.mateEvent === 'missed_mate'
     ? ' It missed a forced mate.'
     : review.mateEvent === 'allowed_mate' ? ' It allows a forced mate.' : ''
-  return `Your expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
+  return `${whose} expected score fell by ${review.lossPercentagePoints.toFixed(1)} percentage points.${mate}`
 }
 
 export function resultSentence(game: GuidedGame) {

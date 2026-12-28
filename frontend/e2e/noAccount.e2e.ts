@@ -105,6 +105,7 @@ test('Practice positions says that Stockfish replies without Lichess', async ({ 
   await openWithoutAccounts(page, 'training/thinking/game')
   await expect(page.getByText('Needs Lichess. Connect it in Settings.')).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('switch', { name: 'Autoreplay' }).click()
   await expect(page.getByText('Stockfish plays every reply until Lichess is connected.')).toBeVisible()
   await expect(page.getByText('Play your first move on the board to start.')).toBeVisible()
 })

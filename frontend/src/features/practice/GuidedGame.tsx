@@ -10,7 +10,7 @@ import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, type SavedGames } from './guidedGameApi'
 import { GUIDED_GAME } from './guidedGameRoute'
-import { boardHint, canPlayFrom, evaluationAfter, lastOwnerMove, positionBefore } from './guidedGamePosition'
+import { boardHint, canPlayFrom, evaluationAfter, lastMove, lastOwnerMove, positionBefore } from './guidedGamePosition'
 import { START_FEN } from '../openings/openingExplorer'
 import { GuidedGameMoves } from './GuidedGameMoves'
 import { SaveGame } from './GuidedGameSave'
@@ -20,6 +20,7 @@ import { ReplySettingsBox } from './GuidedGameSettings'
 import { StartGameGrid, useStartGames } from './GuidedGameStart'
 import { GameStatus } from './GuidedGameStatus'
 import { useGuidedPlay } from './useGuidedPlay'
+import { useMoveVerdict } from './useMoveVerdict'
 import { useReplySettings } from './useReplySettings'
 import styles from './ThinkingPractice.module.css'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
@@ -93,11 +94,11 @@ export function GuidedGame({
 /**
  * Practice positions on one screen (owner request, 2026-12-09): a board ready to play from the starting
  * position, as tall as the window. To its right, the evaluation bar, then the moves with
- * Stockfish's verdict on the owner's last one, and at the foot the board's buttons; to its left, the
- * opponent's replies (Auto, by rank, or Manual, chosen from the Lichess list), then saving the game
- * (owner requests, 2026-12-27); the owner's games under it. A game begins
- * with the first move made, the owner's or, in Manual, the opponent's. Flipping the board hands
- * the owner the other side, before or during a game.
+ * Stockfish's verdict on the last one, and at the foot the board's buttons; to its left, the most
+ * played moves (owner requests, 2026-12-27); the owner's games under it. The switches are in the
+ * settings box: with Autoreplay off the owner moves both sides, and Stockfish judges moves only
+ * with its verdicts on (docs/specs/explorer.md, "The switches"). A game begins with the first move
+ * made. Flipping the board hands the owner the other side, before or during a game.
  */
 function GuidedBoard({
   initialGame,
@@ -117,11 +118,11 @@ function GuidedBoard({
     await refetchSaved()
   }, [refetchSaved])
   const replySettings = useReplySettings(initialGame, savedGames)
-  const { manual, setManual, reply, setReply, rating, setRating, limits, rangeError } = replySettings
+  const { verdicts, reply, setReply, rating, setRating, limits, rangeError } = replySettings
   const {
     game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
-    busy, message, setMessage, replyError, boardKey,
-    play, playFrom, askReply, beginForOpponent, flip, reset, choose,
+    busy, message, setMessage, replyError, boardKey, bothSides, repliesOver,
+    play, playFrom, judge, askReply, beginForOpponent, flip, reset, choose,
   } = useGuidedPlay({ initialGame, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
   // Hidden until asked for (owner request, 2026-12-09); it stays as the owner left it for the visit.
@@ -153,23 +154,25 @@ function GuidedBoard({
   // The saved game, as it stands now, whose later moves the owner agreed to replace.
   const [mayReplace, setMayReplace] = useState<string | null>(null)
   const branches = game !== null && earlier && canPlayFrom(game, shown, mayReplace === gameKey)
-  const lastOwn = game === null ? null : lastOwnerMove(game, shown)
+  // The move Stockfish judges: the owner's last one, or either side's when the owner moves both.
+  const judged = game === null ? null : bothSides ? lastMove(game, shown) : lastOwnerMove(game, shown)
+  const { verdictError, retryVerdict } = useMoveVerdict({ game, move: judged, on: verdicts, earlier, busy: busy !== null, judge })
   // The last move's review names the better move, so it is hidden while the owner moves again where
   // a move was taken back. It goes when the owner plays their next move.
-  const showReview = game !== null && lastOwn !== null && busy !== 'move'
+  const showReview = verdicts && game !== null && judged !== null && busy !== 'move'
     && (earlier || !(turn === 'owner' && game.retriedHere.length > 0))
   const boardPlayable = busy === null && (game === null
-    ? canStart && (turn === 'owner' || manual)
-    : earlier ? branches || turn === 'over' : turn === 'over' || turn === 'owner' || manual)
+    ? canStart && (turn === 'owner' || bothSides)
+    : earlier ? branches || turn === 'over' : turn === 'over' || turn === 'owner' || bothSides)
   const locked = earlier && busy === null && !boardPlayable
   const asksToReplace = game !== null && earlier && busy === null && !branches && canPlayFrom(game, shown, true)
   const hint = asksToReplace ? 'This game is saved. Playing on from here replaces its later moves.'
     : locked ? 'Go to a later move to play on.'
     : earlier && busy === null ? 'An earlier position. Play a move here to go on from it.'
-    : boardHint({ game, turn, manual, busy, chosen, review, tooLate })
+    : boardHint({ game, turn, bothSides, busy, chosen, review, tooLate })
   // Whose turn it is shows on the board, so only what the board does not show is written out.
-  const hintShows = busy === 'move' || busy === 'starting' || tooLate || locked || asksToReplace
-  const evaluation = lastOwn === null ? null : evaluationAfter(lastOwn)
+  const hintShows = busy === 'move' || busy === 'verdict' || busy === 'starting' || tooLate || locked || asksToReplace
+  const evaluation = !verdicts || judged === null ? null : evaluationAfter(judged)
   const shownFen = game === null || !earlier ? fen : positionBefore(game, shown)
   /** Plays a move at the position on the board, from the board or from the list. */
   const playShown = (move: string) => {
@@ -177,7 +180,7 @@ function GuidedBoard({
       // The move already played here steps on to it, and to the reply that followed.
       const next = game.moves[shown]
       if (move !== next.move) void playFrom(shown, move, mayReplace === gameKey)
-      else show(next.byOwner && !manual && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
+      else show(next.byOwner && !bothSides && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
     } else if (turn !== 'over') void play(move)
   }
 
@@ -258,7 +261,13 @@ function GuidedBoard({
                 <button className={styles.secondaryButton} type="button" onClick={() => setMayReplace(gameKey)}>Play on from here</button>
               )}
               {message !== null && <p className={styles.error} role="alert">{message}</p>}
-              {game === null && turn === 'opponent' && !manual && (
+              {verdictError !== null && verdictError !== '' && (
+                <div>
+                  <p className={styles.error} role="alert">{verdictError}</p>
+                  <button className={styles.textButton} type="button" onClick={retryVerdict}>Judge the move again</button>
+                </div>
+              )}
+              {game === null && turn === 'opponent' && !bothSides && (
                 <button className={styles.primaryButton} type="button" disabled={!canStart} onClick={() => void beginForOpponent(side)}>
                   Let your opponent move
                 </button>
@@ -273,14 +282,15 @@ function GuidedBoard({
                   onChooseAnother={reset}
                 />
               )}
-              {showReview && game !== null && lastOwn !== null && (
-                <LastMoveReview game={game} move={lastOwn} />
+              {showReview && game !== null && judged !== null && (
+                <LastMoveReview game={game} move={judged} bothSides={bothSides} />
               )}
             </GuidedGameMoves>
             <div className={styles.boardControls}>
               {settingsOpen && (
                 <ReplySettingsBox
                   id={settingsId}
+                  switches={replySettings}
                   reply={reply}
                   rating={rating}
                   rangeError={rangeError}
@@ -309,16 +319,16 @@ function GuidedBoard({
             </div>
           </div>
         </div>
-        {/* Left of the board: the autoreplay switch, then the most played moves. */}
+        {/* Left of the board: the most played moves. */}
         <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             <RepliesPanel
               fen={shownFen}
               played={game?.moves[shown]?.move ?? null}
-              manual={manual}
-              asking={busy === 'reply' && !manual}
+              asking={busy === 'reply' && !bothSides}
+              repliesOver={repliesOver}
+              lichessMissing={lichessMissing}
               error={replyError}
-              onManual={setManual}
               onChoose={boardPlayable && (branches || turn !== 'over') ? playShown : null}
               onAskAgain={() => {
                 if (game !== null) void askReply(game)

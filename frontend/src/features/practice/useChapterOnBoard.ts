@@ -29,9 +29,11 @@ export function useChapterOnBoard(onSessionFailure: SessionFailure, say: (messag
       if (failure !== null) say(failure.kind === 'study_not_found' ? 'This study is no longer saved.' : 'The chapter could not be opened.')
     }
   }
+  /** Drops a chapter that is still on its way, so it cannot take the board later. */
+  const cancel = () => request.current?.abort()
   const close = () => {
-    request.current?.abort()
+    cancel()
     setChapter(null)
   }
-  return { chapter, shown, setShown, flipped, flip: () => setFlipped(!flipped), open, close }
+  return { chapter, shown, setShown, flipped, flip: () => setFlipped(!flipped), open, cancel, close }
 }

@@ -136,6 +136,27 @@ describe('The Explorer\'s studies and notes', () => {
     expect(requests.some((request) => request.startsWith('DELETE'))).toBe(false)
   })
 
+  it('keeps the note being written when a chapter was still on its way', async () => {
+    stub()
+    const answer = globalThis.fetch
+    let arrive = () => {}
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => requestUrl(input).includes('/chapters/')
+      ? new Promise<Response>((resolve) => { arrive = () => resolve(json(CHAPTER)) })
+      : answer(input, init)))
+    const reading = await open()
+    fireEvent.click(await within(reading).findByRole('button', { name: '1 study covers this position' }))
+    fireEvent.click(await within(reading).findByRole('button', { name: 'Add a note to this position' }))
+    fireEvent.click(within(reading).getByRole('button', { name: 'Step through this chapter' }))
+    fireEvent.click(within(reading).getByRole('button', { name: 'Add note' }))
+    fireEvent.change(within(reading).getByLabelText('Your note'), { target: { value: 'My plan.' } })
+    await act(async () => {
+      arrive()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(within(reading).getByLabelText('Your note')).toHaveValue('My plan.')
+    expect(screen.queryByText('First moves (Open games)')).not.toBeInTheDocument()
+  })
+
   it('goes on from a chapter, and asks first when that discards a game', async () => {
     const requests = stub((method, url) => {
       if (method === 'POST' && url === GAMES) return json({ ...unsavedGame(), phase: 'engine_to_move', fen: AFTER_E4, ply: 1, moves: unsavedGame().moves.slice(0, 1) }, 201)

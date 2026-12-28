@@ -169,7 +169,7 @@ function GuidedBoard({
     play, playFrom, judge, askReply, beginForOpponent, beginLine, openLine, flip, reset, choose,
   } = useGuidedPlay({ initialGame, initialLine, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
-  const { chapter, shown: chapterShown, setShown: setChapterShown, flipped, flip: flipChapter, open: openChapter, close: closeChapter } =
+  const { chapter, shown: chapterShown, setShown: setChapterShown, flipped, flip: flipChapter, open: openChapter, cancel: cancelChapter, close: closeChapter } =
     useChapterOnBoard(onSessionFailure, setMessage)
   // While a note is written, the board keeps the position it is about.
   const [noteEditing, setNoteEditing] = useState(false)
@@ -282,7 +282,11 @@ function GuidedBoard({
       steppable={!noteEditing && !goingOn}
       locked={busy !== null || goingOn}
       onOpenChapter={(match, chapterLine, ply) => void openChapter(match, chapterLine, ply)}
-      onEditingChange={setNoteEditing}
+      onEditingChange={(editing) => {
+        // A chapter still on its way would take the board from the note.
+        if (editing) cancelChapter()
+        setNoteEditing(editing)
+      }}
       onSessionFailure={onSessionFailure}
     />
   )

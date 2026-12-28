@@ -50,6 +50,31 @@ class OpeningNotesControllerTest {
     }
 
     @Test
+    void listsEveryNoteWithItsOpeningAndTheStartOfItsText() throws Exception {
+        var notes = new FakeNotes();
+        Instant changed = Instant.parse("2026-12-28T10:00:00Z");
+        String sicilian = "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+        String unnamed = "4k3/8/8/8/8/8/8/4K2R w - - 0 1";
+        notes.all = List.of(
+                new OpeningNotes.PositionNote(ExplorerPosition.parse(sicilian).orElseThrow(),
+                        new OpeningNotes.Note("Plan\n\n  one", changed)),
+                new OpeningNotes.PositionNote(ExplorerPosition.parse(unnamed).orElseThrow(),
+                        new OpeningNotes.Note("\u265e".repeat(159) + "\ud83d\ude00" + "tail", changed)));
+
+        mvc(CONNECTED, notes).perform(get("/api/explorer/notes/list").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notes.length()").value(2))
+                .andExpect(jsonPath("$.notes[0].fen").value(sicilian))
+                .andExpect(jsonPath("$.notes[0].opening.name").value("Sicilian Defense"))
+                .andExpect(jsonPath("$.notes[0].excerpt").value("Plan one"))
+                .andExpect(jsonPath("$.notes[0].updatedAt").value("2026-12-28T10:00:00Z"))
+                .andExpect(jsonPath("$.notes[1].opening").isEmpty())
+                .andExpect(jsonPath("$.notes[1].excerpt")
+                        .value("\u265e".repeat(159) + "\ud83d\ude00" + "…"));
+        assertThat(notes.calls).containsExactly("notes owner-id");
+    }
+
+    @Test
     void savesAndDeletesOnlyFromTheAppWithValidInput() throws Exception {
         var notes = new FakeNotes();
         MockMvc mvc = mvc(CONNECTED, notes);
@@ -87,6 +112,7 @@ class OpeningNotesControllerTest {
         MockMvc mvc = mvc(disconnected, notes);
 
         mvc.perform(get("/api/explorer/notes").param("fen", START)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/explorer/notes/list")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/explorer/notes").param("fen", START).header("Origin", ORIGIN))
                 .andExpect(status().isUnauthorized());
         mvc.perform(put("/api/explorer/notes").header("Origin", ORIGIN)
@@ -104,6 +130,13 @@ class OpeningNotesControllerTest {
 
         private final List<String> calls = new ArrayList<>();
         private Note current;
+        private List<PositionNote> all = List.of();
+
+        @Override
+        public List<PositionNote> notes(String accountId) {
+            calls.add("notes " + accountId);
+            return all;
+        }
 
         @Override
         public Optional<Note> note(String accountId, ExplorerPosition position) {

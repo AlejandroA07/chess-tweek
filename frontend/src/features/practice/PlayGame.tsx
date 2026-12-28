@@ -1,4 +1,4 @@
-// Play a game: a clean game against Stockfish at a chosen rating (docs/specs/bot-games.md).
+// Play Stockfish: a clean game against Stockfish at a chosen rating (docs/specs/bot-games.md).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -7,6 +7,8 @@ import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { routePath } from '../../shared/ui/routePath'
 import { gameReviewHref } from '../games/gameRef'
 import { loadBotGames, playFailureText, startBotGame, type BotGame, type BotHome, type GameSettings } from './playApi'
+import { BoardIcon } from './GuidedGame'
+import { PlayArea, StillBoard } from './PlayArea'
 import { PlayBoard } from './PlayBoard'
 import { PlaySetup } from './PlaySetup'
 import { resultText, streakText } from './playText'
@@ -24,13 +26,17 @@ export function PlayGame({ onSessionFailure }: { onSessionFailure: SessionFailur
   const view = queryView(query, lost === true)
   return (
     <div className={styles.page}>
-      <Link className={styles.backLink} to={routePath(THINKING_HOME)}>Back to Training dashboard</Link>
-      {view.kind === 'loading' && <p role="status">Loading your games…</p>}
+      <Link className={styles.cornerLink} to={routePath(THINKING_HOME)} title="Back to Training dashboard" aria-label="Back to Training dashboard">
+        <BoardIcon name="back" />
+      </Link>
+      {view.kind === 'loading' && <PlayArea label="Play Stockfish" left={<p role="status">Loading your games…</p>} />}
       {view.kind === 'error' && (
-        <div className={styles.notice} role="alert">
-          <p>Your games could not be loaded.</p>
-          <button className={styles.textButton} type="button" onClick={() => void query.refetch()}>Try again</button>
-        </div>
+        <PlayArea label="Play Stockfish" left={(
+          <div role="alert">
+            <p>Your games could not be loaded.</p>
+            <button className={styles.textButton} type="button" onClick={() => void query.refetch()}>Try again</button>
+          </div>
+        )} />
       )}
       {view.kind === 'ready' && (
         <PlayScreen home={view.data} reload={() => query.refetch()} onSessionFailure={onSessionFailure} />
@@ -80,28 +86,37 @@ function PlayScreen({ home, reload, onSessionFailure }: {
   if (game !== null) {
     const rating = home.ratings.find((entry) => entry.rating === game.rating)
     return (
-      <section className={styles.panel} aria-labelledby="play-result-title">
-        <h2 id="play-result-title">Game over</h2>
-        <p className={styles.result} role="status">{resultText(game)}</p>
-        {/* The results are read again once the game has ended. */}
-        {home.game?.id === game.id && home.game.phase === 'finished' && (
-          <p>{ratingText(game.rating)}: {streakText(rating, home.choices.winsToBeat)}.</p>
+      <PlayArea
+        label="The finished game"
+        board={(
+          <StillBoard label={`The last position. You played ${game.ownerSide}.`} fen={game.fen}
+            orientation={game.ownerSide} lastMove={game.lastMove} />
         )}
-        <div className={styles.actions}>
-          {game.storedGameId !== null && (
-            <Link className={styles.primaryButton} to={routePath(gameReviewHref({ source: 'bot', id: game.storedGameId }))}>
-              Open the game
-            </Link>
-          )}
-          <button className={styles.secondaryButton} type="button" disabled={starting} onClick={() => void start(game)}>
-            {starting ? 'Starting…' : 'Play again'}
-          </button>
-          <button className={styles.textButton} type="button" disabled={starting} onClick={() => { setGame(null); setError(null) }}>
-            Change the settings
-          </button>
-        </div>
-        {error !== null && <p className={styles.error} role="alert">{error}</p>}
-      </section>
+        right={(
+          <section className={styles.panel} aria-labelledby="play-result-title">
+            <h2 id="play-result-title">Game over</h2>
+            <p className={styles.result} role="status">{resultText(game)}</p>
+            {/* The results are read again once the game has ended. */}
+            {home.game?.id === game.id && home.game.phase === 'finished' && (
+              <p>{ratingText(game.rating)}: {streakText(rating, home.choices.winsToBeat)}.</p>
+            )}
+            <div className={styles.actions}>
+              {game.storedGameId !== null && (
+                <Link className={styles.primaryButton} to={routePath(gameReviewHref({ source: 'bot', id: game.storedGameId }))}>
+                  Open the game
+                </Link>
+              )}
+              <button className={styles.secondaryButton} type="button" disabled={starting} onClick={() => void start(game)}>
+                {starting ? 'Starting…' : 'Play again'}
+              </button>
+              <button className={styles.textButton} type="button" disabled={starting} onClick={() => { setGame(null); setError(null) }}>
+                Change the settings
+              </button>
+            </div>
+            {error !== null && <p className={styles.error} role="alert">{error}</p>}
+          </section>
+        )}
+      />
     )
   }
   return <PlaySetup home={home} starting={starting} error={error} onStart={(settings) => void start(settings)} />

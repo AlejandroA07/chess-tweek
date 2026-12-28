@@ -22,7 +22,7 @@ Every page was opened on 2026-12-25 in the running app with an empty database, a
 | Area | Feature | Without Lichess and Chess.com |
 |---|---|---|
 | Dashboard | Summary and cards | Works; ratings show "Not rated" until rated games are stored |
-| Training | Play a game | Works |
+| Training | Play Stockfish | Works |
 | Training | Practice positions | Works; Stockfish replies, and the list of most played moves needs Lichess |
 | Training | Guided Reasoning, Openings Puzzles, Tactic patterns | Works, from Own Puzzles and the Puzzle download |
 | Games | Lists, review, analysis, Test mode, saved playthroughs | Works for every stored game, such as Bot Games |

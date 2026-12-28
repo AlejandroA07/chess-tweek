@@ -382,7 +382,7 @@ const ICONS = {
 }
 
 /** The pictures on the way back and the board's buttons, which name themselves. */
-function BoardIcon({ name }: { name: keyof typeof ICONS }) {
+export function BoardIcon({ name }: { name: keyof typeof ICONS }) {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

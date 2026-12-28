@@ -3,6 +3,7 @@ import { useDeferredValue, useId, useState } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { BOT_RATINGS, ratingText } from './botRatings'
 import { MAX_SEARCH, MIN_SEARCH, searchOpenings, type BotHome, type ChosenOpening, type GameSettings } from './playApi'
+import { PlayArea } from './PlayArea'
 import { highestBeatenText, streakText } from './playText'
 import styles from './ThinkingPractice.module.css'
 
@@ -13,6 +14,8 @@ export function PlaySetup({ home, starting, error, onStart }: {
   onStart: (settings: GameSettings) => void
 }) {
   const { choices, repertoires, ratings } = home
+  const streakId = useId()
+  const clockId = useId()
   // The last game's settings, so a streak goes on without choosing everything again.
   const [rating, setRating] = useState(home.game?.rating ?? choices.standardRating)
   const [minutes, setMinutes] = useState(home.game?.minutes ?? choices.standardMinutes)
@@ -24,32 +27,61 @@ export function PlaySetup({ home, starting, error, onStart }: {
   const names = openings.flatMap((opening) => opening.name === null ? [] : [opening.name])
 
   return (
-    <>
-      <section className={styles.panel} aria-labelledby="play-setup-title">
-        <h2 id="play-setup-title">New game</h2>
-        <p>
-          Only the board and the clocks: no hints and no evaluation. The clock starts with your first move and
-          keeps running if you leave the page. The finished game is stored in Games.
-        </p>
-        <div className={styles.replyOption}>
-          <label className={styles.field}>
-            <span>Stockfish&rsquo;s rating</span>
-            <select value={rating} onChange={(event) => setRating(Number(event.target.value))}>
-              {BOT_RATINGS.map((value) => (
-                <option key={value} value={value}>
-                  {ratingText(value)}{ratings.some((entry) => entry.rating === value && entry.beaten) ? ' · beaten' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.field}>
-            <span>Minutes each</span>
-            <select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
-              {choices.minutes.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-        </div>
-        <p>{streakText(record, choices.winsToBeat)}.</p>
+    <PlayArea
+      label="Play Stockfish"
+      left={(
+        <>
+          <section className={styles.panel} aria-labelledby="play-setup-title">
+            <h2 id="play-setup-title" className={styles.visuallyHidden}>New game</h2>
+            <label className={styles.field}>
+              <span>Stockfish&rsquo;s rating</span>
+              <select value={rating} aria-describedby={streakId} onChange={(event) => setRating(Number(event.target.value))}>
+                {BOT_RATINGS.map((value) => (
+                  <option key={value} value={value}>
+                    {ratingText(value)}{ratings.some((entry) => entry.rating === value && entry.beaten) ? ' · beaten' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p id={streakId}>{streakText(record, choices.winsToBeat)}.</p>
+            <label className={styles.field}>
+              <span>Minutes each</span>
+              <select value={minutes} aria-describedby={clockId} onChange={(event) => setMinutes(Number(event.target.value))}>
+                {choices.minutes.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <p id={clockId}>The clock starts with your first move and keeps running if you leave the page.</p>
+            <button className={styles.primaryButton} type="button" disabled={starting}
+              onClick={() => onStart({ rating, minutes, openings })}>
+              {starting ? 'Starting…' : 'Start the game'}
+            </button>
+            {error !== null && <p className={styles.error} role="alert">{error}</p>}
+          </section>
+          <section className={styles.panel} aria-labelledby="play-ratings-title">
+            <h2 id="play-ratings-title">Your ratings</h2>
+            <p>{highestBeatenText(ratings)}. {choices.winsToBeat} wins in a row beat a rating; a loss or a draw starts the count again.</p>
+            {ratings.length > 0 && (
+              <table className={styles.commonMovesTable}>
+                <thead>
+                  <tr><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Drawn</th><th scope="col">Lost</th><th scope="col">Streak</th></tr>
+                </thead>
+                <tbody>
+                  {[...ratings].reverse().map((entry) => (
+                    <tr key={entry.rating}>
+                      <th scope="row">{ratingText(entry.rating)}{entry.beaten && <small>Beaten</small>}</th>
+                      <td>{entry.wins}</td>
+                      <td>{entry.draws}</td>
+                      <td>{entry.losses}</td>
+                      <td>{entry.streak}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      )}
+      right={(
         <fieldset className={styles.openings}>
           <legend>Openings Stockfish plays</legend>
           <p>
@@ -97,37 +129,8 @@ export function PlaySetup({ home, starting, error, onStart }: {
           <OpeningSearch chosen={names} full={full}
             onChoose={(name) => setOpenings([...openings, { repertoireId: null, name }])} />
         </fieldset>
-        <div className={styles.actions}>
-          <button className={styles.primaryButton} type="button" disabled={starting}
-            onClick={() => onStart({ rating, minutes, openings })}>
-            {starting ? 'Starting…' : 'Start the game'}
-          </button>
-        </div>
-        {error !== null && <p className={styles.error} role="alert">{error}</p>}
-      </section>
-      <section className={styles.panel} aria-labelledby="play-ratings-title">
-        <h2 id="play-ratings-title">Your ratings</h2>
-        <p>{highestBeatenText(ratings)}. {choices.winsToBeat} wins in a row beat a rating; a loss or a draw starts the count again.</p>
-        {ratings.length > 0 && (
-          <table className={styles.commonMovesTable}>
-            <thead>
-              <tr><th scope="col">Rating</th><th scope="col">Wins</th><th scope="col">Draws</th><th scope="col">Losses</th><th scope="col">Streak</th></tr>
-            </thead>
-            <tbody>
-              {[...ratings].reverse().map((entry) => (
-                <tr key={entry.rating}>
-                  <th scope="row">{ratingText(entry.rating)}</th>
-                  <td>{entry.wins}</td>
-                  <td>{entry.draws}</td>
-                  <td>{entry.losses}</td>
-                  <td>{streakText(entry, choices.winsToBeat)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </>
+      )}
+    />
   )
 }
 

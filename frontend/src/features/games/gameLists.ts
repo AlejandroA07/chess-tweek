@@ -36,12 +36,12 @@ export const GAME_LISTS: GameList[] = [
     key: 'all',
     title: 'All Games',
     href: '#/games/all',
-    detail: 'Every stored game from Lichess, Chess.com, and Play a game, newest first, with filters, favorites, and analysis.',
+    detail: 'Every stored game from Lichess, Chess.com, and Play Stockfish, newest first, with filters, favorites, and analysis.',
     baseline: EMPTY_CATALOG_FILTERS,
     noun: 'stored games',
     empty: {
       ...GET_GAMES,
-      text: 'Games are stored on this Mac when you get them from Lichess or Chess.com in Settings, or finish one in Play a game.',
+      text: 'Games are stored on this Mac when you get them from Lichess or Chess.com in Settings, or finish one in Play Stockfish.',
     },
   },
   {
@@ -70,9 +70,9 @@ export const GAME_LISTS: GameList[] = [
     baseline: { ...EMPTY_CATALOG_FILTERS, source: 'bot' },
     noun: 'bot games',
     empty: {
-      text: 'A game appears here once you finish it in Play a game.',
+      text: 'A game appears here once you finish it in Play Stockfish.',
       href: '#/training/thinking/play',
-      action: 'Play a game',
+      action: 'Play Stockfish',
     },
   },
   {

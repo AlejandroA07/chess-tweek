@@ -126,7 +126,7 @@ describe('ThinkingPractice', () => {
 
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
     expect(await within(card('Practice positions')).findByText('No saved games yet')).toBeInTheDocument()
-    expect(await within(card('Play a game')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
+    expect(await within(card('Play Stockfish')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
       .toBeInTheDocument()
@@ -185,7 +185,7 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns', 'Woodpecker'])
+      .toEqual(['Practice positions', 'Play Stockfish', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns', 'Woodpecker'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
@@ -198,7 +198,7 @@ describe('ThinkingPractice', () => {
       .toHaveAttribute('href', '#/training/woodpecker')
     expect(screen.getByRole('link', { name: 'Open Practice positions' }))
       .toHaveAttribute('href', '#/training/thinking/game')
-    expect(screen.getByRole('link', { name: 'Open Play a game' }))
+    expect(screen.getByRole('link', { name: 'Open Play Stockfish' }))
       .toHaveAttribute('href', '#/training/thinking/play')
     expect(screen.queryByText('Planned')).not.toBeInTheDocument()
   })

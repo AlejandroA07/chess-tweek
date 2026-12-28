@@ -18,6 +18,8 @@ import type {
   MyGamesResponse,
   NoteBody,
   NoteResponse,
+  NotesResponse,
+  NoteSummary,
   OpenedResponse,
   OpeningExplorerOpeningResponse,
   OpeningExplorerPlayerResponse,
@@ -54,6 +56,8 @@ export {
  */
 
 export const NOTE_LIMIT = 4000
+/** Every read of the owner's notes starts with this key, so saving a note refreshes them all. */
+export const NOTES_QUERY = ['notes'] as const
 
 export type Database = 'masters' | 'lichess' | 'mine'
 export type Speed = GameSpeed
@@ -117,6 +121,11 @@ export async function fetchMyGames(fen: string, filter: MyGamesFilter, signal?: 
 
 export async function fetchNote(fen: string, signal?: AbortSignal): Promise<Note | null> {
   return (await read(`/api/explorer/notes?${new URLSearchParams({ fen })}`, signal) as NoteResponse).note
+}
+
+/** Every note, the last changed first, with the start of its text. */
+export async function fetchNotes(signal?: AbortSignal): Promise<NoteSummary[]> {
+  return (await read('/api/explorer/notes/list', signal) as NotesResponse).notes
 }
 
 export async function saveNote(fen: string, text: string): Promise<void> {

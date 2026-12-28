@@ -117,6 +117,15 @@ async function openSavedGame(page: Page, count: number) {
     opening: null, results: { white: 80_000_000, draws: 3_300_000, black: 70_000_000 }, topGames: [], fetchedAt: '2026-12-27T10:00:00Z', stale: false,
     moves: played.map(([uci, san, white]) => ({ uci, san, averageRating: 1700, results: { white, draws: 0, black: 0 } })),
   } }))
+  await page.route('**/api/explorer/notes?**', (route) => route.fulfill({ json: { note: { text: 'My plan here.', updatedAt: '2026-12-28T10:00:00Z' } } }))
+  await page.route('**/api/explorer/notes/list', (route) => route.fulfill({ json: { notes: [] } }))
+  const study = { id: 'AbCd1234', name: 'Open games', author: 'Teacher', chapters: 1, sideLines: 0, sideLinesLeftOut: 0,
+    fetchedAt: '2026-12-26T10:00:00Z', url: 'https://lichess.org/study/AbCd1234' }
+  await page.route('**/api/study/sources/at?**', (route) => route.fulfill({ json: { chapterCount: 8, matches: Array.from({ length: 8 }, (_, chapterIndex) => ({
+    study, chapterIndex, chapterName: `Chapter ${chapterIndex + 1}`, chapterUrl: `${study.url}/AbCdEfGh`, start,
+    main: { ply: 2, comment: 'A comment by the author, long enough to take more than one line beside the board.', next: ['Nf3', 'Nc6'] },
+    sideLines: [], sideLineCount: 0,
+  })) } }))
   await page.goto('/#/training/explorer/game/4')
   await expect(page.getByRole('region', { name: 'Moves' }).getByRole('button', { name: 'Show 1. e4' })).toBeAttached()
 }
@@ -154,12 +163,19 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
     expect(board.bottom).toBeLessThanOrEqual(height)
     expect(height - board.bottom).toBeLessThan(12)
-    // Left: the most played moves, from the title down to the board's bottom edge.
+    // Left: the most played moves in the upper half, the studies and notes in the lower half.
+    const reading = page.getByRole('region', { name: 'Studies and notes' })
+    const read = await boxOf(reading)
     expect(replies.y).toBeGreaterThan(title.bottom)
     expect(replies.right).toBeLessThan(board.x)
-    expect(Math.abs(replies.bottom - board.bottom)).toBeLessThan(2)
-    // Every move Lichess lists shows without a scroll.
+    expect(Math.abs(replies.height - read.height)).toBeLessThan(2)
+    expect(read.y).toBeGreaterThanOrEqual(replies.bottom)
+    expect(read.right).toBeLessThan(board.x)
+    expect(Math.abs(read.bottom - board.bottom)).toBeLessThan(2)
+    // The least played move is reached by scrolling the list, not the page.
+    await page.getByRole('button', { name: 'Play b4' }).scrollIntoViewIfNeeded()
     await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
     expect((await boxOf(page.getByRole('table', { name: /^Most played in Lichess/ }))).right).toBeLessThanOrEqual(replies.right + 1)
     // Right: the bar, then the moves in two columns with the comment under them.
     expect(bar.x).toBeGreaterThan(board.right)
@@ -207,6 +223,38 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
       document.adoptedStyleSheets = [wider]
     })
     expect(await overflow()).toEqual([0, 0])
+  })
+}
+
+for (const side of ['left', 'right']) {
+  test(`the studies and notes open and scroll inside the ${side} column`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    if (side === 'right') await page.addInitScript(() => localStorage.setItem('chess-tweek.explorer.reading-right', 'on'))
+    await openSavedGame(page, 2)
+    const reading = page.getByRole('region', { name: 'Studies and notes' })
+    const folded = await boxOf(reading)
+    const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
+    const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
+    if (side === 'left') expect(folded.right).toBeLessThan(board.x)
+    else {
+      expect(folded.x).toBeGreaterThan(board.right)
+      expect(folded.y).toBeGreaterThanOrEqual((await boxOf(page.getByRole('region', { name: 'Moves' }))).bottom)
+      expect(folded.bottom).toBeLessThanOrEqual(flip.y)
+      // The most played moves then have the whole left column, and all show without a scroll.
+      await expect(page.getByRole('button', { name: 'Play b4' })).toBeInViewport()
+    }
+    // Folded, all three lines show.
+    await expect(reading.getByRole('button', { name: 'You have a note here' })).toBeInViewport()
+    await reading.getByRole('button', { name: '1 study covers this position' }).click()
+    await expect(reading.getByRole('link', { name: 'Chapter 1' })).toBeInViewport()
+    const opened = await boxOf(reading)
+    expect([opened.y, opened.height]).toEqual([folded.y, folded.height])
+    expect(await reading.evaluate((box) => [box.scrollHeight > box.clientHeight, box.scrollWidth - box.clientWidth])).toEqual([true, 0])
+    await reading.getByRole('button', { name: 'You have a note here' }).click()
+    await reading.getByRole('button', { name: 'Edit note' }).click()
+    await expect(reading.getByLabel('Your note')).toHaveValue('My plan here.')
+    expect(await reading.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
 

@@ -59,7 +59,7 @@ type Busy =
   | null
 
 /** Lichess's studies, which have their own search. */
-const LICHESS_STUDIES = 'https://lichess.org/study'
+export const LICHESS_STUDIES = 'https://lichess.org/study'
 
 /** The gap between two downloads of one batch, so Lichess is not asked too often. */
 export const STUDY_PAUSE_MS = 1_500
@@ -296,19 +296,25 @@ export function FoldedStudiesAtPosition(props: AtPosition) {
   </section>
 }
 
-function StudyChapters({ fen, stepping, onSessionFailure }: AtPosition) {
+/** The saved chapters at a position; every reader of the same position shares one request. */
+export function useStudiesAt(fen: string | null, onSessionFailure: (failure: SessionFailure) => void) {
   const matches = useQuery({
     queryKey: ['studies', 'at', fen],
     queryFn: fen === null ? skipToken : ({ signal }) => fetchStudiesAt(fen, signal),
   })
   const failure = useReadFailure(matches, studyFailure, onSessionFailure, ignoreFailure)
   const state: Load<StudyMatches> = failureView(matches, failure)
+  return { state, retry: () => void matches.refetch() }
+}
+
+export function StudyChapters({ fen, stepping, onSessionFailure }: AtPosition) {
+  const { state, retry } = useStudiesAt(fen, onSessionFailure)
 
   if (fen === null) return <p className={panelStyles.muted}>Studies are shown once the board shows a position.</p>
   if (state.kind === 'loading') return <p role="status">Looking in your studies…</p>
   if (state.kind === 'failed') return <div className={panelStyles.notice} role="alert">
     <p>Your studies could not be searched.</p>
-    <button type="button" onClick={() => void matches.refetch()}>Try again</button>
+    <button type="button" onClick={retry}>Try again</button>
   </div>
   const { matches: chapters, chapterCount } = state.data
   if (chapters.length === 0) return <p className={panelStyles.muted}>
@@ -401,18 +407,23 @@ export function WikibooksPanel({ route, onSessionFailure }: {
       <button type="button" onClick={load}>Try again</button>
     </div>}
     {state?.kind === 'ready' && state.data === null && <p className={panelStyles.muted}>Wikibooks has no page for this line.</p>}
-    {state?.kind === 'ready' && state.data !== null && <article>
-      <p className={studyStyles.matchTitle}><a href={state.data.url} target="_blank" rel="noreferrer">{state.data.title.replace('Chess Opening Theory/', '')}</a></p>
-      {state.data.plies < route.moves.length && <p className={panelStyles.muted}>The nearest page covers the first {state.data.plies} of the line's {route.moves.length} moves.</p>}
-      {state.data.stale && <p className={panelStyles.notice} role="status">Wikibooks could not be reached, so this is the copy saved on {new Date(state.data.fetchedAt).toLocaleDateString()}.</p>}
-      <div className={studyStyles.pageText}>{state.data.text === '' ? 'This page has no text yet.' : state.data.text}</div>
-      <p className={panelStyles.muted}>
-        From Wikibooks, "Chess Opening Theory", by its contributors, under{' '}
-        {state.data.license === 'CC BY-SA 4.0'
-          ? <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">{state.data.license}</a>
-          : state.data.license}
-        . <a href={state.data.url} target="_blank" rel="noreferrer">Open on Wikibooks</a>.
-      </p>
-    </article>}
+    {state?.kind === 'ready' && state.data !== null && <WikibooksArticle page={state.data} moves={route.moves.length} />}
   </section>
+}
+
+/** A Wikibooks page with its source and licence. {@code moves} is how long the line on the board is. */
+export function WikibooksArticle({ page, moves }: { page: WikibooksPage; moves: number }) {
+  return <article>
+    <p className={studyStyles.matchTitle}><a href={page.url} target="_blank" rel="noreferrer">{page.title.replace('Chess Opening Theory/', '')}</a></p>
+    {page.plies < moves && <p className={panelStyles.muted}>The nearest page covers the first {page.plies} of the line's {moves} moves.</p>}
+    {page.stale && <p className={panelStyles.notice} role="status">Wikibooks could not be reached, so this is the copy saved on {new Date(page.fetchedAt).toLocaleDateString()}.</p>}
+    <div className={studyStyles.pageText}>{page.text === '' ? 'This page has no text yet.' : page.text}</div>
+    <p className={panelStyles.muted}>
+      From Wikibooks, "Chess Opening Theory", by its contributors, under{' '}
+      {page.license === 'CC BY-SA 4.0'
+        ? <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">{page.license}</a>
+        : page.license}
+      . <a href={page.url} target="_blank" rel="noreferrer">Open on Wikibooks</a>.
+    </p>
+  </article>
 }

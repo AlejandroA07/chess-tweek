@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { skipToken, useQuery } from '@tanstack/react-query'
@@ -12,6 +12,8 @@ import { GameRequestError, loadGame, loadSavedGames, type GuidedGame as Game, ty
 import { boardLineHref, EXPLORER, type BoardLine } from './explorerRoute'
 import { boardHint, canPlayFrom, evaluationAfter, lastMove, lastOwnerMove, positionBefore } from './guidedGamePosition'
 import { ExplorerRequestError, fetchLine, START_FEN, type Line } from '../openings/openingExplorer'
+import { PositionReading } from '../openings/PositionReading'
+import { YourNotes } from '../openings/YourNotes'
 import { openingAt } from '../games/reviewData'
 import { GuidedGameMoves } from './GuidedGameMoves'
 import { SaveBox } from './SaveBox'
@@ -20,6 +22,8 @@ import { RepliesPanel } from './GuidedGameReplies'
 import { ReplySettingsBox } from './GuidedGameSettings'
 import { StartGameGrid, useStartGames } from './GuidedGameStart'
 import { GameStatus } from './GuidedGameStatus'
+import { ChapterComment } from './ChapterComment'
+import { useChapterOnBoard } from './useChapterOnBoard'
 import { useGuidedPlay } from './useGuidedPlay'
 import { useMoveVerdict } from './useMoveVerdict'
 import { useReplySettings } from './useReplySettings'
@@ -112,6 +116,13 @@ export function GuidedGame({
   )
 }
 
+/** The longest line an address and the server take. */
+const MAX_LINE_MOVES = 200
+
+function otherSide(side: 'white' | 'black') {
+  return side === 'white' ? 'black' : 'white'
+}
+
 /** Hands a lost session to the shell; true when the error was one. */
 function lineSessionFailure(error: unknown, onSessionFailure: SessionFailure) {
   if (!(error instanceof ExplorerRequestError)) return false
@@ -155,9 +166,15 @@ function GuidedBoard({
   const {
     game, update, side, chosen, review, preview, line, index, setIndex, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey, bothSides, repliesOver,
-    play, playFrom, judge, askReply, beginForOpponent, beginLine, flip, reset, choose,
+    play, playFrom, judge, askReply, beginForOpponent, beginLine, openLine, flip, reset, choose,
   } = useGuidedPlay({ initialGame, initialLine, settings: replySettings, loadSaved, onSessionFailure })
   const { startGames, starring, toggleFavorite, retryStartGames } = useStartGames(onSessionFailure, setMessage)
+  const { chapter, shown: chapterShown, setShown: setChapterShown, flipped, flip: flipChapter, open: openChapter, close: closeChapter } =
+    useChapterOnBoard(onSessionFailure, setMessage)
+  // While a note is written, the board keeps the position it is about.
+  const [noteEditing, setNoteEditing] = useState(false)
+  const [goingOn, setGoingOn] = useState(false)
+  const readingRef = useRef<HTMLElement>(null)
   // Hidden until asked for (owner request, 2026-12-09); one box at a time.
   const [openBox, setOpenBox] = useState<'settings' | 'save' | null>(null)
   // The place at the bottom right of the board that holds the board's buttons.
@@ -179,12 +196,6 @@ function GuidedBoard({
     if (game === null) setIndex(within)
     else setLookedAt({ game: gameKey, shown: within })
   }
-  const navigation = {
-    atStart: shown === 0,
-    atEnd: shown >= played.length,
-    onStep: (step: StepTo) => show(step === 'start' ? 0 : step === 'back' ? shown - 1
-      : step === 'forward' ? shown + 1 : played.length),
-  }
   const earlier = game !== null && shown < game.moves.length
   // The saved game, as it stands now, whose later moves the owner agreed to replace.
   const [mayReplace, setMayReplace] = useState<string | null>(null)
@@ -196,10 +207,10 @@ function GuidedBoard({
   // a move was taken back. It goes when the owner plays their next move.
   const showReview = verdicts && game !== null && judged !== null && busy !== 'move'
     && (earlier || !(turn === 'owner' && game.retriedHere.length > 0))
-  const boardPlayable = busy === null && (game === null
+  const boardPlayable = busy === null && chapter === null && !noteEditing && (game === null
     ? canStart && (turn === 'owner' || bothSides)
     : earlier ? branches || turn === 'over' : turn === 'over' || turn === 'owner' || bothSides)
-  const locked = earlier && busy === null && !boardPlayable
+  const locked = earlier && busy === null && !noteEditing && !boardPlayable
   const asksToReplace = game !== null && earlier && busy === null && !branches && canPlayFrom(game, shown, true)
   const hint = asksToReplace ? 'This game is saved. Playing on from here replaces its later moves.'
     : locked ? 'Go to a later move to play on.'
@@ -207,11 +218,46 @@ function GuidedBoard({
     : boardHint({ game, turn, bothSides, busy, chosen, review, tooLate })
   // Whose turn it is shows on the board, so only what the board does not show is written out.
   const hintShows = busy === 'move' || busy === 'verdict' || busy === 'starting' || tooLate || locked || asksToReplace
-  const evaluation = !verdicts || judged === null ? null : evaluationAfter(judged)
+  const evaluation = chapter !== null || !verdicts || judged === null ? null : evaluationAfter(judged)
   const startFen = game?.startFen ?? preview?.start ?? START_FEN
   const opening = openingAt(game?.openings ?? preview?.openings ?? [], shown)
   const ucis = game?.moves.map((move) => move.move) ?? plies.map((move) => move.uci)
-  const shownFen = game === null || !earlier ? fen : positionBefore(game, shown)
+  // What the board shows: the game, or a study chapter in front of it.
+  const onBoard = chapter !== null
+    ? {
+        start: chapter.start, moves: chapter.moves, ucis: chapter.moves.map((move) => move.uci), shown: chapterShown,
+        fen: chapterShown === 0 ? chapter.start : chapter.moves[chapterShown - 1].fen,
+        orientation: flipped ? otherSide(orientation) : orientation,
+        show: (next: number) => setChapterShown(Math.min(Math.max(next, 0), chapter.moves.length)),
+      }
+    : {
+        start: startFen, moves: played, ucis, shown, show, orientation,
+        fen: game === null || !earlier ? fen : positionBefore(game, shown),
+      }
+  const step = (next: number) => {
+    if (!noteEditing) onBoard.show(next)
+  }
+  const navigation = {
+    atStart: noteEditing || onBoard.shown === 0,
+    atEnd: noteEditing || onBoard.shown >= onBoard.moves.length,
+    onStep: (to: StepTo) => step(to === 'start' ? 0 : to === 'back' ? onBoard.shown - 1
+      : to === 'forward' ? onBoard.shown + 1 : onBoard.moves.length),
+  }
+  /** Leaves the chapter for a new game that begins at its position on the board. */
+  const goOnFromChapter = async () => {
+    setGoingOn(true)
+    setMessage(null)
+    try {
+      // The server plays the moves again, which also names their openings.
+      const next = await fetchLine(onBoard.start === START_FEN ? null : onBoard.start, onBoard.ucis.slice(0, onBoard.shown))
+      openLine(next, onBoard.orientation)
+      closeChapter()
+    } catch (error: unknown) {
+      if (!lineSessionFailure(error, onSessionFailure)) setMessage('The board could not go on from here. Try again.')
+    } finally {
+      setGoingOn(false)
+    }
+  }
   /** Plays a move at the position on the board, from the board or from the list. */
   const playShown = (move: string) => {
     if (game !== null && branches) {
@@ -221,6 +267,25 @@ function GuidedBoard({
       else show(next.byOwner && !bothSides && game.moves[shown + 1]?.byOwner === false ? shown + 2 : shown + 1)
     } else if (turn !== 'over') void play(move)
   }
+
+  const chooseGame = (entry: Parameters<typeof choose>[0]) => {
+    closeChapter()
+    choose(entry)
+  }
+  const reading = (
+    <PositionReading
+      ref={readingRef}
+      fen={onBoard.fen}
+      moves={onBoard.start === START_FEN && onBoard.shown <= MAX_LINE_MOVES ? onBoard.ucis.slice(0, onBoard.shown) : null}
+      studies={replySettings.studies}
+      givesAway={replySettings.autoreplay && chapter === null}
+      steppable={!noteEditing && !goingOn}
+      locked={busy !== null || goingOn}
+      onOpenChapter={(match, chapterLine, ply) => void openChapter(match, chapterLine, ply)}
+      onEditingChange={setNoteEditing}
+      onSessionFailure={onSessionFailure}
+    />
+  )
 
   return (
     <div className={styles.page}>
@@ -244,22 +309,22 @@ function GuidedBoard({
               }}
             >
               <InteractiveChessBoard
-                key={boardKey}
-                fen={shownFen}
-                orientation={orientation}
-                label={`Explorer: you play ${orientation}. ${hint}`}
+                key={chapter === null ? boardKey : 'chapter'}
+                fen={onBoard.fen}
+                orientation={onBoard.orientation}
+                label={chapter === null ? `Explorer: you play ${orientation}. ${hint}` : `Study chapter: ${chapter.name}`}
                 disabled={!boardPlayable}
                 solution={null}
-                initialLastMove={shown === 0 ? null : game === null ? plies[shown - 1].uci : game.moves[shown - 1].move}
+                initialLastMove={onBoard.shown === 0 ? null : onBoard.ucis[onBoard.shown - 1]}
                 navigation={navigation}
                 wheelSteps
                 controlsHost={controlsHost}
                 actions={(
                   <>
-                    <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position" disabled={busy !== null} onClick={() => { setOpenBox(null); reset() }}>
+                    <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position" disabled={busy !== null || chapter !== null || noteEditing} onClick={() => { setOpenBox(null); reset() }}>
                       <BoardIcon name="restart" />
                     </button>
-                    <button className={styles.iconButton} type="button" title="Flip board" aria-label="Flip board" disabled={busy !== null} onClick={() => void flip()}>
+                    <button className={styles.iconButton} type="button" title="Flip board" aria-label="Flip board" disabled={chapter === null && (busy !== null || noteEditing)} onClick={() => chapter === null ? void flip() : flipChapter()}>
                       <BoardIcon name="flip" />
                     </button>
                     <button
@@ -270,7 +335,7 @@ function GuidedBoard({
                       aria-haspopup="dialog"
                       aria-expanded={saveOpen}
                       aria-controls={saveOpen ? saveId : undefined}
-                      disabled={game === null && played.length === 0}
+                      disabled={(game === null && played.length === 0) || chapter !== null || noteEditing}
                       onClick={() => setOpenBox(saveOpen ? null : 'save')}
                     >
                       <BoardIcon name="save" />
@@ -283,6 +348,7 @@ function GuidedBoard({
                       aria-haspopup="dialog"
                       aria-expanded={settingsOpen}
                       aria-controls={settingsOpen ? settingsId : undefined}
+                      disabled={noteEditing}
                       onClick={() => setOpenBox(openBox === 'settings' ? null : 'settings')}
                     >
                       <BoardIcon name="settings" />
@@ -302,12 +368,29 @@ function GuidedBoard({
         <div className={styles.sideBox} data-area="right">
           <div className={styles.sideBoxInner}>
             <GuidedGameMoves
-              startFen={startFen}
+              startFen={onBoard.start}
+              title={chapter === null ? undefined : `${chapter.name} (${chapter.study.name})`}
               opening={opening}
-              moves={played}
-              shown={shown}
-              onShow={show}
+              moves={onBoard.moves}
+              shown={onBoard.shown}
+              onShow={step}
             >
+              {chapter !== null ? (
+                <ChapterComment
+                  chapter={chapter}
+                  shown={chapterShown}
+                  unsaved={game !== null && !game.saved && game.moves.length > 0}
+                  disabled={goingOn || noteEditing}
+                  busy={busy !== null}
+                  message={message}
+                  onBack={() => {
+                    closeChapter()
+                    setMessage(null)
+                    readingRef.current?.focus()
+                  }}
+                  onGoOn={() => void goOnFromChapter()}
+                />
+              ) : <>
               <p className={hintShows ? undefined : styles.visuallyHidden} aria-live="polite">{hint}</p>
               {asksToReplace && (
                 <button className={styles.secondaryButton} type="button" onClick={() => setMayReplace(gameKey)}>Play on from here</button>
@@ -337,7 +420,9 @@ function GuidedBoard({
               {showReview && game !== null && judged !== null && (
                 <LastMoveReview game={game} move={judged} bothSides={bothSides} />
               )}
+              </>}
             </GuidedGameMoves>
+            {replySettings.readingRight && reading}
             <div className={styles.boardControls}>
               {settingsOpen && (
                 <ReplySettingsBox
@@ -378,8 +463,8 @@ function GuidedBoard({
         <div className={styles.sideBox} data-area="left">
           <div className={styles.sideBoxInner}>
             <RepliesPanel
-              fen={shownFen}
-              played={ucis[shown] ?? null}
+              fen={onBoard.fen}
+              played={onBoard.ucis[onBoard.shown] ?? null}
               asking={busy === 'reply' && !bothSides}
               repliesOver={repliesOver}
               lichessMissing={lichessMissing}
@@ -389,9 +474,12 @@ function GuidedBoard({
                 if (game !== null) void askReply(game)
               }}
             />
+            {!replySettings.readingRight && reading}
           </div>
         </div>
       </div>
+      {/* Another game or note would take the board from the note being written. */}
+      <div className={styles.under} inert={noteEditing}>
       {typeof startGames === 'object' && (startGames.recent.length > 0 || startGames.favorites.length > 0) && (
         <>
           <StartGameGrid
@@ -399,7 +487,7 @@ function GuidedBoard({
             empty="No analyzed games yet. Open a game under Games and choose Analyze to see it here."
             games={startGames.recent}
             chosen={game === null ? chosen : null}
-            onChoose={choose}
+            onChoose={chooseGame}
             starring={starring}
             onFavorite={(entry) => void toggleFavorite(entry)}
           />
@@ -408,7 +496,7 @@ function GuidedBoard({
             empty="No favorites yet. Star a game here or under Games to keep it here."
             games={startGames.favorites}
             chosen={game === null ? chosen : null}
-            onChoose={choose}
+            onChoose={chooseGame}
             starring={starring}
             onFavorite={(entry) => void toggleFavorite(entry)}
           />
@@ -431,10 +519,12 @@ function GuidedBoard({
           <button className={styles.textButton} type="button" onClick={() => void loadSaved()}>Try again</button>
         </div>
       )}
+      <YourNotes hrefAt={(at) => routePath(boardLineHref({ from: at, moves: [] }))} onSessionFailure={onSessionFailure} />
       <Link className={styles.backLink} to={routePath(PRACTICE_GAMES)}>
         {savedGames === null || savedGames.games.length === 0 ? 'Saved games are kept in Games, under Practice Games'
           : `Open your saved games in Games, under Practice Games (${savedGames.games.length})`}
       </Link>
+      </div>
     </div>
   )
 }

@@ -1,0 +1,185 @@
+/* Beside the Explorer's board: one line each, small enough for either column. */
+.reading {
+  min-width: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.reading:focus {
+  outline: none;
+}
+
+.fold {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.fold h3 {
+  margin: 0;
+  font: inherit;
+}
+
+.fold h3 button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold h3 button:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+/* The column cuts off what reaches past it, so the focus line stays inside. */
+.fold h3 button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.arrow {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-inline: 0.125rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+[aria-expanded='true'] > .arrow {
+  transform: rotate(45deg);
+}
+
+.content {
+  padding: 0 var(--space-1) var(--space-3);
+}
+
+/* The panels it shares with wider pages, in this column's size. */
+.content :is(p, li, label, summary, textarea, input, article) {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.content p {
+  margin-block: 0 var(--space-2);
+}
+
+.content :is(button, input) {
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.8125rem;
+}
+
+.content summary {
+  min-height: 2rem;
+  padding-block: var(--space-1);
+}
+
+.content textarea {
+  width: 100%;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.form label {
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.row input {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.row button,
+.content [role='alert'] button,
+.notes button {
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.row button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.content a,
+.notes a {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.notes h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.0625rem;
+}
+
+.notes ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.notes li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+}
+
+.notes li span,
+.notes li p {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.notes li p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.notes button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+}

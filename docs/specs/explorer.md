@@ -1,6 +1,6 @@
 # Explorer
 
-Status: **part 1 is merged (#274) and part 2 is built; parts 3 and 4 are not.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
+Status: **parts 1 (#274) and 2 (#276) are merged. Part 3 is built and waits for the owner to choose the column. Part 4 is not built.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
 
 Practice positions becomes the **Explorer**: one board to move pieces freely, play against replies, ask Stockfish, and read studies and notes. It takes over what is worth keeping from the openings Explorer and from "Study this variation", which both go.
 
@@ -59,7 +59,7 @@ Four switches in the settings box. The Autoreplay switch moves there from the le
 - **Left, upper half:** the most played Lichess moves.
 - **Left, lower half:** Studies, Note and Wikibooks, each folded to one line, such as "2 studies cover this position" and "You have a note here". Opening one shows it there, and it scrolls inside its box.
 - **Right, upper half:** the opening's name and code, then the moves with the verdict. The name comes from the bundled opening table: the last named position on the way, so it needs no internet.
-- **Right, lower half:** free, as today. It is the other place to try for Studies, Note and Wikibooks. They are built to fit either column, and the owner chooses after trying both.
+- **Right, lower half:** free, as today. It is the other place to try for Studies, Note and Wikibooks. They are built to fit either column, and the owner chooses after trying both. Until then the settings box has a fifth switch, **Studies and notes on the right**, off at first. It goes once one column is kept.
 - **At the foot:** Starting position, Flip board, Save and Settings.
 - **Under the board:** the owner's games, as today, and **Your notes**.
 
@@ -70,14 +70,14 @@ At 1280 by 720 the board and both columns fit without scrolling the page.
 - The panel lists the chapters that reach this position, by any order of moves, with the author's comment and next moves. Side lines are folded under their chapter, as in `study-side-lines.md`.
 - With Autoreplay on, the line says only how many studies there are. The rest shows when it is opened, because it gives the answer away.
 - **Step through this chapter** shows the chapter's moves and comments on the same board. **Back to your game** returns to where the owner was. **Go on from here** starts a new game at that position, and asks first when the current one is not saved.
-- At the foot of the panel: **Add a study**. Without a study here, only this shows.
+- At the foot of the panel: **Add a study**. Without a study here, only this shows. Refreshing and removing studies stays on the Studies page.
 - **Read about this opening on Wikibooks** has its own line below Studies and loads the page when clicked, also with the Studies switch off. The text keeps its source, licence and link. It needs moves from the normal starting position, so it is left out elsewhere.
 
 ### Notes
 
 - One note for each position, saved with its own button. It does not depend on saving the game, and shows whenever the position is reached, also in a reopened game.
-- **Your notes** lists every note, newest first, with the opening's name and the start of its text. A click opens the board at that position.
-- While a note is being written, the board does not move, as in the openings Explorer today.
+- **Your notes** lists every note, newest first, with the opening's name and the start of its text. A click opens the board at that position. The bundled opening table names only some positions, so a note elsewhere is listed by its move number and the side to move. The list shows only when there is a note.
+- While a note is being written, the board does not move and the page's other buttons wait, as in the openings Explorer today.
 
 ### Saving
 

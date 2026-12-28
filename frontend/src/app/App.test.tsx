@@ -1241,7 +1241,7 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Training' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Practice positions', 'Play a game', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
+      'Training Dashboard', 'Practice positions', 'Play Stockfish', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns',
       'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -1295,7 +1295,7 @@ describe('App', () => {
 
   it.each([
     ['#/training/thinking/game', 'Practice positions'],
-    ['#/training/thinking/play', 'Play a game'],
+    ['#/training/thinking/play', 'Play Stockfish'],
     ['#/training/thinking/game/4', 'Practice positions'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
     ['#/training/openings-puzzles', 'Openings Puzzles'],

@@ -1,6 +1,7 @@
 // A game being played: the board and the clocks, and nothing else (docs/specs/bot-games.md, decision 3).
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { PlayArea } from './PlayArea'
 import { checkClock, loadBotGames, playFailureText, playMove, PlayRequestError, requestBotMove, resign, type BotGame } from './playApi'
 import { clockText } from './playText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
@@ -25,6 +26,8 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
   const [confirming, setConfirming] = useState(false)
   // A move that could not be played is taken off the board by drawing it afresh.
   const [boardKey, setBoardKey] = useState(0)
+  // The place under the owner's clock that holds the Resign button.
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const ownerTurn = game.phase === 'owner_to_move'
 
   const fail = async (failure: unknown, fallback: string) => {
@@ -107,18 +110,19 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
   }
 
   return (
-    <section className={styles.cleanGame} aria-label="The game">
-      <Clock label="Stockfish's clock" ms={game.botMs} running={false} />
-      <div data-active-board>
+    <PlayArea
+      label="The game"
+      board={(
         <InteractiveChessBoard
           key={boardKey}
           fen={game.fen}
           orientation={game.ownerSide}
-          label={`Play a game: you play ${game.ownerSide}. ${ownerTurn ? 'It is your move.' : 'Stockfish is to move.'}`}
+          label={`Play Stockfish: you play ${game.ownerSide}. ${ownerTurn ? 'It is your move.' : 'Stockfish is to move.'}`}
           disabled={!ownerTurn || busy !== null || expired}
           solution={null}
           initialLastMove={game.lastMove}
           plain
+          controlsHost={controlsHost}
           actions={confirming ? (
             <>
               <button className={styles.primaryButton} type="button" disabled={busy !== null} onClick={() => void giveUp()}>
@@ -138,13 +142,21 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
             return true
           }}
         />
-      </div>
-      <Clock label="Your clock" ms={ownerMs} running={game.clockRunning && busy === null} />
-      {message !== null && <p className={styles.error} role="alert">{message}</p>}
-      {replyFailed && !ownerTurn && (
-        <button className={styles.textButton} type="button" onClick={() => void reply()}>Ask Stockfish again</button>
       )}
-    </section>
+      right={(
+        <div className={styles.gameSide}>
+          <Clock label="Stockfish's clock" ms={game.botMs} running={false} />
+          <div className={styles.gameMessage}>
+            {message !== null && <p className={styles.error} role="alert">{message}</p>}
+            {replyFailed && !ownerTurn && (
+              <button className={styles.textButton} type="button" onClick={() => void reply()}>Ask Stockfish again</button>
+            )}
+          </div>
+          <Clock label="Your clock" ms={ownerMs} running={game.clockRunning && busy === null} />
+          <div className={styles.gameActions} ref={setControlsHost} />
+        </div>
+      )}
+    />
   )
 }
 

@@ -1,5 +1,7 @@
 # Bot games
 
+**Play a game** has been called **Play Stockfish** in the app since 2026-12-28. Its options stand left and right of a board in the style of Practice positions; during a game only the clocks and Resign are beside it.
+
 Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice positions**, and **Play a game** is a clean game against Stockfish at a chosen rating.
 
 ## Owner decisions

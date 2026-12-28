@@ -250,66 +250,100 @@ test('the board shows no line around it after a click and the keys, only when Ta
   await expect(board).toHaveCSS('outline-style', 'solid')
 })
 
-test('Play a game fits the window and plays a move, the reply, and a resignation', async ({ page }) => {
-  await stubApi(page, 'connected')
-  const start = {
-    id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
-    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', lastMove: null, ownerMs: 600_000,
-    botMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
-  }
-  const afterMove = {
-    ...start, phase: 'bot_to_move', ply: 1, lastMove: 'e2e4',
-    fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
-  }
-  const afterReply = {
-    ...start, ply: 2, lastMove: 'e7e5', clockRunning: true,
-    fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
-  }
-  const over = {
-    ...afterReply, phase: 'finished', clockRunning: false, ending: 'resignation', result: 'loss',
-    storedGameId: 'abcdefgh01234567',
-  }
-  let current: object | null = null
-  await page.route('**/api/training/bot-games**', async (route) => {
-    if (route.request().method() === 'POST') {
-      current = start
-      await route.fulfill({ status: 201, json: start })
-      return
+for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+  test(`Play Stockfish keeps its board in place from the options to the result at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await stubApi(page, 'connected')
+    const start = {
+      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', lastMove: null, ownerMs: 600_000,
+      botMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
     }
-    await route.fulfill({ json: {
-      game: current, ratings: [], repertoires: [],
-      choices: {
-        lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
-        minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
-      },
-    } })
-  })
-  for (const [path, answer] of [['7/moves/0', afterMove], ['7/replies/1', afterReply], ['7/resign', over]] as const) {
-    await page.route(`**/api/training/bot-games/${path}`, async (route) => {
-      current = answer
-      await route.fulfill({ json: answer })
+    const afterMove = {
+      ...start, phase: 'bot_to_move', ply: 1, lastMove: 'e2e4',
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    }
+    const afterReply = {
+      ...start, ply: 2, lastMove: 'e7e5', clockRunning: true,
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+    }
+    const over = {
+      ...afterReply, phase: 'finished', clockRunning: false, ending: 'resignation', result: 'loss',
+      storedGameId: 'abcdefgh01234567',
+    }
+    let current: object | null = null
+    await page.route('**/api/training/bot-games**', async (route) => {
+      if (route.request().method() === 'POST') {
+        current = start
+        await route.fulfill({ status: 201, json: start })
+        return
+      }
+      await route.fulfill({ json: {
+        game: current,
+        ratings: [
+          { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
+          { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, beaten: false },
+        ],
+        repertoires: [{ id: 3, name: 'My London', botSide: 'white' }, { id: 4, name: 'Caro-Kann Defense for blitz', botSide: 'black' }],
+        choices: {
+          lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
+          minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+        },
+      } })
     })
-  }
+    for (const [path, answer] of [['7/moves/0', afterMove], ['7/replies/1', afterReply], ['7/resign', over]] as const) {
+      await page.route(`**/api/training/bot-games/${path}`, async (route) => {
+        current = answer
+        await route.fulfill({ json: answer })
+      })
+    }
 
-  await page.goto('/#/training/thinking/play')
-  await page.getByRole('button', { name: 'Start the game' }).click()
-  const game = page.getByRole('region', { name: 'The game' })
-  await game.scrollIntoViewIfNeeded()
-  const box = await game.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box!.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+    await page.goto('/#/training/thinking/play')
+    const startButton = page.getByRole('button', { name: 'Start the game' })
+    await expect(startButton).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+    // The options: on one line with the title, the board as tall as the window, a column on each side.
+    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play Stockfish' }))
+    const setup = await boxOf(page.getByRole('img', { name: 'The starting position' }))
+    const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
+    const search = await boxOf(page.getByLabel('Add from the opening list'))
+    expect(Math.abs(setup.y - title.y)).toBeLessThan(2)
+    expect(Math.abs(setup.width - setup.height)).toBeLessThan(2)
+    expect(height - setup.bottom).toBeGreaterThanOrEqual(0)
+    expect(height - setup.bottom).toBeLessThan(12)
+    expect(rating.y).toBeGreaterThan(title.bottom)
+    expect(rating.right).toBeLessThan(setup.x)
+    expect(search.x).toBeGreaterThan(setup.right)
+    expect(search.right).toBeLessThanOrEqual(width)
+    await startButton.click()
 
-  const from = await centre(page, 'e2')
-  const to = await centre(page, 'e4')
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(to.x, to.y, { steps: 8 })
-  await page.mouse.up()
-  await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
-  await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
+    // In the game the board has not moved, with a clock level with each end of it.
+    const board = await boxOf(page.getByRole('group', { name: /^Play Stockfish: you play white/ }))
+    for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(board[side] - setup[side])).toBeLessThan(2)
+    const theirs = await boxOf(page.getByRole('timer', { name: 'Stockfish\'s clock' }))
+    const mine = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
+    const resign = await boxOf(page.getByRole('button', { name: 'Resign' }))
+    expect(Math.abs(theirs.y - board.y)).toBeLessThan(2)
+    expect(theirs.x).toBeGreaterThan(board.right)
+    expect(mine.y).toBeGreaterThan(theirs.bottom)
+    expect(resign.y).toBeGreaterThanOrEqual(mine.bottom)
+    expect(Math.abs(resign.bottom - board.bottom)).toBeLessThan(2)
 
-  await page.getByRole('button', { name: 'Resign' }).click()
-  await page.getByRole('button', { name: 'Resign the game' }).click()
-  await expect(page.getByText('You resigned.')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '#/games/bot/abcdefgh01234567')
-})
+    const from = await centre(page, 'e2')
+    const to = await centre(page, 'e4')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
+    await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
+
+    await page.getByRole('button', { name: 'Resign' }).click()
+    expect((await boxOf(page.getByRole('button', { name: 'Keep playing' }))).right).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: 'Resign the game' }).click()
+    await expect(page.getByText('You resigned.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '#/games/bot/abcdefgh01234567')
+    const last = await boxOf(page.getByRole('img', { name: /^The last position/ }))
+    expect(Math.abs(last.x - setup.x) + Math.abs(last.y - setup.y) + Math.abs(last.width - setup.width)).toBeLessThan(2)
+  })
+}

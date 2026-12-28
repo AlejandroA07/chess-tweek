@@ -1021,17 +1021,121 @@
   }
 }
 
-/* Play a game: the board between the two clocks, sized to fit the window. */
-.cleanGame {
+/* Play Stockfish: the board of Practice positions without an evaluation bar, between two columns of
+   options or, in a game, with the clocks to its right (owner request, 2026-12-28). */
+.playArea[data-no-bar] {
+  --bar-room: 0rem;
+}
+
+.sideBox[data-area] > .sideBoxInner[data-scrolls] {
   display: grid;
+  align-content: start;
+  gap: var(--space-5);
+}
+
+.playArea[data-no-bar] .panel > h2 {
+  font-size: 1.125rem;
+}
+
+.playArea[data-no-bar] :is(.panel, .openings) p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.playArea[data-no-bar] .openings legend {
+  padding: 0 0 var(--space-1);
+}
+
+/* A long name wraps beside its checkbox and does not squeeze it. */
+.playArea[data-no-bar] .check input {
+  flex: none;
+  margin: 0;
+}
+
+.playArea[data-no-bar] .openings > .textButton {
+  padding-inline: 0;
+}
+
+.playArea[data-no-bar] .openingList {
+  max-height: none;
+  font-size: 0.875rem;
+}
+
+.playArea[data-no-bar] .openingList li {
+  padding-block: var(--space-1);
+}
+
+/* The columns cut off what reaches past them, so the focus line stays inside the field. */
+.playArea[data-no-bar] .field :is(select, input):focus-visible {
+  outline-offset: -2px;
+}
+
+.playArea[data-no-bar] .commonMovesTable {
+  font-size: 0.75rem;
+}
+
+.playArea[data-no-bar] .commonMovesTable th,
+.playArea[data-no-bar] .commonMovesTable td {
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+}
+
+.playArea[data-no-bar] .commonMovesTable small {
+  display: block;
+  color: var(--color-success);
+}
+
+/* Stockfish's clock level with the top of the board, the owner's over Resign at its foot. */
+.gameSide {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
-  /* No wider than the board draws itself, so the clocks line up with its edge. */
-  width: min(100%, 34rem, max(20rem, calc(100vh - var(--header-height) - 14rem)));
-  margin-inline: auto;
+}
+
+.gameMessage {
+  flex: 1 1 auto;
+}
+
+.gameActions button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+.gameActions button + button {
+  margin-left: var(--space-2);
+}
+
+/* In a narrower window the rating, the time, and Start come before the openings. */
+@media (max-width: 1199px) {
+  .playArea[data-no-bar] {
+    grid-template-areas:
+      'board left'
+      'board right';
+  }
+}
+
+@media (max-width: 900px) {
+  .playArea[data-no-bar] {
+    grid-template-areas:
+      'board'
+      'left'
+      'right';
+  }
+}
+
+@media (min-width: 1200px) {
+  .sideBox[data-area] > .sideBoxInner[data-scrolls] {
+    overflow-y: auto;
+  }
+
+  .gameSide {
+    height: var(--board-size);
+  }
 }
 
 .clock {
-  justify-self: end;
+  align-self: start;
   min-width: 6rem;
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border);

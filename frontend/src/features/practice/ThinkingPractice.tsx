@@ -95,7 +95,7 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     status: 'game',
   },
   {
-    title: 'Play a game',
+    title: 'Play Stockfish',
     detail: 'A clean game against Stockfish at any rating from 400 to full strength: only the board and the clocks, with the openings you choose for it.',
     href: PLAY_A_GAME,
     status: 'play',

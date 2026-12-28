@@ -25,9 +25,6 @@ final class BackupContents {
             "training_puzzle_ladder_member",
             "training_puzzle_variation_member",
             "training_puzzle_variation_count",
-            "training_openings_puzzle_member",
-            "training_openings_puzzle_count",
-            "training_openings_puzzle_index_state",
             "training_puzzle_family_member",
             "training_puzzle_family_fingerprint",
             "training_puzzle_family_package");
@@ -35,7 +32,6 @@ final class BackupContents {
     /** The owner's columns that name a corpus Puzzle: each one keeps its Puzzle in a backup. */
     static final List<Column> PUZZLE_REFERENCES = List.of(
             new Column("training_method_exercise_puzzle", "puzzle_id"),
-            new Column("training_openings_puzzle_attempt", "puzzle_id"),
             new Column("training_puzzle_attempt", "puzzle_id"),
             new Column("training_puzzle_collection_member", "puzzle_id"),
             new Column("training_puzzle_observation", "puzzle_id"),

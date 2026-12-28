@@ -8,11 +8,11 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 2. **Rating and quality only.** The library is whole, or a rating range. Quality is All, Standard (rating deviation 90 or less, popularity 80 or more, at least 200 plays) or Strict (see "Filter"), with Advanced to set the three values directly. There is no theme filter.
 3. **Preview.** Before the library changes, the app shows how many puzzles the filter keeps and about how big the database will be.
 4. **New snapshots are checked for by hand.** There is no automatic check. A new import uses the saved filter.
-5. **Every feature follows the library's rating range.** Tactic patterns, Openings Puzzles and Study this variation lose their fixed ranges. Tactic patterns splits the library's range into 200-point bands from its lower end; the last band may be narrower. A Woodpecker set is the exception: once made it does not change, and its puzzles are kept (`docs/specs/woodpecker-method.md`, decision 2).
+5. **Every feature follows the library's rating range.** Tactic patterns and Study this variation lose their fixed ranges. Tactic patterns splits the library's range into 200-point bands from its lower end; the last band may be narrower. A Woodpecker set is the exception: once made it does not change, and its puzzles are kept (`docs/specs/woodpecker-method.md`, decision 2).
 6. **Changing the library warns first.** Before a narrower filter is applied, the app says how many puzzles will be removed and which package progress and places will be reset. Then every feature's index is rebuilt.
 7. **History is never lost.** A puzzle with the owner's attempts or Training List state is kept, even outside the filter.
 8. **The library follows the app's rating (2026-12-26).** This is the recommended setting and is on until the owner chooses a range. See "Automatic level", and `player-rating.md` for which rating that is.
-9. **One filter (2026-12-26).** Tactic patterns, Openings Puzzles and Study this variation have no quality limits of their own, and use the library's range unless the owner gave the feature its own rating (`player-rating.md`, "A rating for one feature"). They use every fitting puzzle in that range that passes the library's filter. A puzzle kept only for its history (decision 7) is not in their packages. No range is fixed in the code.
+9. **One filter (2026-12-26).** Tactic patterns and Study this variation have no quality limits of their own, and use the library's range unless the owner gave the feature its own rating (`player-rating.md`, "A rating for one feature"). They use every fitting puzzle in that range that passes the library's filter. A puzzle kept only for its history (decision 7) is not in their packages. No range is fixed in the code.
 
 ## Automatic level
 
@@ -49,4 +49,4 @@ Owner decisions of 2026-12-25 for issue #238: keep the whole Lichess puzzle snap
 
 1. **Storage.** Sizes, and Check and compact.
 2. **Filtered import.** The saved filter, the preview, the kept file, and removal with its warning.
-3. **Ranges.** Tactic patterns, Openings Puzzles and Study this variation use the library's range.
+3. **Ranges.** Tactic patterns and Study this variation use the library's range.

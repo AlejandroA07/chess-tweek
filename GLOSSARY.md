@@ -13,7 +13,7 @@ An immutable chess position and validated solution line with provenance, rating,
 _Avoid_: Exercise, lesson position
 
 **Normal Puzzle**:
-A Puzzle imported from the canonical Lichess Puzzle Library and trained through Random, By Category, families, Openings Puzzles, or the Normal Puzzles repetition dashboard.
+A Puzzle imported from the canonical Lichess Puzzle Library and trained through Random, By Category, families, or the Normal Puzzles repetition dashboard.
 _Avoid_: Course puzzle, copied puzzle
 
 **Own Puzzle**:

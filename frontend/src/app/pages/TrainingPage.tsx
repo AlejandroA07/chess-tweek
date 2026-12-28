@@ -1,4 +1,4 @@
-// Training: the Explorer, Play Stockfish, Guided Reasoning, Openings Puzzles, Tactic patterns, and Woodpecker.
+// Training: the Explorer, Play Stockfish, Guided Reasoning, Tactic patterns, and Woodpecker.
 import { lazy } from 'react'
 import { thinkingRoute } from '../../features/practice/trainingRoutes'
 import { THINKING_TITLES } from '../navigation'
@@ -14,7 +14,7 @@ export const trainingHandle: PageHandle = {
     return {
       section: '#/training',
       title: THINKING_TITLES[view.kind],
-      centered: view.kind === 'home' || (view.kind === 'openings' && view.line === null),
+      centered: view.kind === 'home',
       wide: true,
     }
   },

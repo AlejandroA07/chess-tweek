@@ -4,7 +4,6 @@ import { GuidedGame } from './GuidedGame'
 import { PlayGame } from './PlayGame'
 import { GuidedReasoning } from '../puzzles/GuidedReasoning'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
-import { OPENINGS_PUZZLES, OpeningsPuzzlePlayer, OpeningsPuzzlesHome, OpeningsPuzzleVariation } from '../puzzles/OpeningsPuzzles'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import { TacticPatternsHome, TacticFamilyPage, TacticFamilyPlayer } from '../puzzles/TacticPatterns'
 import { WoodpeckerHome } from '../puzzles/Woodpecker'
@@ -15,8 +14,6 @@ import { reloadPage } from '../../shared/ui/reloadPage'
 
 export {
   GUIDED,
-  OPENINGS_PUZZLES,
-  PUZZLE_LOOP,
   TACTIC_PATTERNS,
   THINKING_HOME,
   thinkingRoute,
@@ -67,14 +64,6 @@ export function ThinkingPractice({
     if (route.set === null) return <WoodpeckerHome onSessionFailure={onSessionFailure} />
     return <WoodpeckerPlayer key={route.set} kind={route.set} onSessionFailure={onSessionFailure} />
   }
-  if (route.kind === 'openings') {
-    // Openings Puzzles keeps progress for the local account.
-    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    if (route.line === null) return <OpeningsPuzzlesHome onSessionFailure={onSessionFailure} />
-    const key = `${route.line.opening}/${route.line.variation}/${route.phase ?? ''}`
-    if (route.phase === null) return <OpeningsPuzzleVariation key={key} line={route.line} onSessionFailure={onSessionFailure} />
-    return <OpeningsPuzzlePlayer key={key} line={route.line} phase={route.phase} onSessionFailure={onSessionFailure} />
-  }
   return (
     <GuidedGame
       // A different saved game or line starts fresh.
@@ -107,12 +96,6 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     detail: 'Your hardest Own Puzzles, the ones you missed more than once or needed a hint for, with every question to ask before a move beside the board.',
     href: GUIDED,
     status: 'reasoning',
-  },
-  {
-    title: 'Openings Puzzles',
-    detail: 'Lichess puzzles from the openings on My Openings, by variation, in an Opening and a Middlegame package, with the variation\'s starting position beside the board.',
-    href: OPENINGS_PUZZLES,
-    status: 'openings',
   },
   {
     title: 'Tactic patterns',

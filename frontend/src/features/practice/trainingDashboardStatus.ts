@@ -6,21 +6,16 @@ import { highestBeatenText } from './playText'
 import { loadOwnListCounts } from '../puzzles/ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
 import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
-import { loadOpeningsPuzzles } from '../puzzles/openingsPuzzlesApi'
 import { loadTacticPatterns, TACTIC_SECTIONS, type TacticSection } from '../puzzles/tacticPatternsApi'
 import { loadWoodpecker } from '../puzzles/woodpeckerApi'
 import { woodpeckerText } from '../puzzles/woodpeckerText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
-import { openingsText } from '../puzzles/dashboardText'
-
-export { openingsText } from '../puzzles/dashboardText'
 
 export type DashboardStatus = {
   game: CardStatus
   play: CardStatus
   reasoning: CardStatus
-  openings: CardStatus
   families: CardStatus
   woodpecker: CardStatus
 }
@@ -46,7 +41,6 @@ export function useDashboardStatus({
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [play, setPlay] = useState<CardStatus>(LOADING)
   const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
-  const [openings, setOpenings] = useState<CardStatus>(LOADING)
   const [families, setFamilies] = useState<CardStatus>(LOADING)
   const [woodpecker, setWoodpecker] = useState<CardStatus>(LOADING)
 
@@ -70,14 +64,13 @@ export function useDashboardStatus({
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadBotGames(controller.signal), setPlay, (home) => highestBeatenText(home.ratings))
     settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
-    settle(loadOpeningsPuzzles(controller.signal), setOpenings, openingsText)
     settle(loadTacticPatterns(controller.signal), setFamilies, familiesText)
     settle(loadWoodpecker(controller.signal), setWoodpecker, woodpeckerText)
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
   if (!connected) return null
-  return { game, play, reasoning, openings, families, woodpecker }
+  return { game, play, reasoning, families, woodpecker }
 }
 
 /** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */

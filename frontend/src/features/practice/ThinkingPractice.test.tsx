@@ -26,16 +26,11 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/thinking-guide/opening-readiness')).toBeNull()
     expect(thinkingRoute('#/training')).toBeNull()
     expect(thinkingRoute('#/training/lessons/read-the-last-move')).toBeNull()
-    // Openings Puzzles: the page, a variation, and a package; Puzzle Loop's old address opens the page.
-    expect(thinkingRoute('#/training/openings-puzzles')).toEqual({ kind: 'openings', line: null, phase: null })
-    expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'openings', line: null, phase: null })
-    expect(thinkingRoute('#/training/openings-puzzles/Caro-Kann_Defense/Caro-Kann_Defense_Advance_Variation'))
-      .toEqual({ kind: 'openings', line: { opening: 'Caro-Kann_Defense', variation: 'Caro-Kann_Defense_Advance_Variation' }, phase: null })
-    expect(thinkingRoute('#/training/openings-puzzles/London_System/London_System/middlegame'))
-      .toEqual({ kind: 'openings', line: { opening: 'London_System', variation: 'London_System' }, phase: 'middlegame' })
-    expect(thinkingRoute('#/training/openings-puzzles/London_System/London_System/endgame')).toBeNull()
-    expect(thinkingRoute('#/training/openings-puzzles/London_System/bad%20key')).toBeNull()
-    expect(thinkingRoute('#/training/openings-puzzles/London_System/%E0%A4%A')).toBeNull()
+    // Openings Puzzles and Puzzle Loop were removed: their addresses open the Training Dashboard.
+    expect(thinkingRoute('#/training/openings-puzzles')).toEqual({ kind: 'home' })
+    expect(thinkingRoute('#/training/openings-puzzles/London_System/London_System/middlegame')).toEqual({ kind: 'home' })
+    expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'home' })
+    expect(thinkingRoute('#/training/openings-puzzlesx')).toBeNull()
     // Tactic patterns: the page, a family, and one of its packages.
     expect(thinkingRoute('#/training/tactic-patterns')).toEqual({ kind: 'families', family: null, band: null })
     expect(thinkingRoute('#/training/tactic-patterns/knight')).toEqual({ kind: 'families', family: 'knight', band: null })
@@ -88,22 +83,6 @@ describe('ThinkingPractice', () => {
         return response({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: [] })
       }
       if (url === '/api/training/bot-games') return response(botHome())
-      if (url === '/api/training/openings-puzzles') {
-        return response({
-          preparing: false, low: 1600, high: 2000, openings: [
-            { key: 'london', name: 'London System', side: 'white', percentDone: 12, variations: [] },
-            {
-              key: 'caro-kann', name: 'Caro-Kann Defense', side: 'black', percentDone: 3, variations: [{
-                key: 'Caro-Kann_Defense_Advance_Variation', name: 'Caro-Kann Defense: Advance Variation',
-                puzzles: 10, percentDone: 3, packages: [
-                  { phase: 'opening', puzzles: 4, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
-                  { phase: 'middlegame', puzzles: 6, done: 0, solvedClean: 0, percentDone: 0, percentSolvedClean: 0 },
-                ],
-              }],
-            },
-          ],
-        })
-      }
       if (url === '/api/training/puzzles/families') {
         const motif = (name: string, keys: string[]) => ({ motif: name, families: keys.map((key) => ({
           key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
@@ -128,8 +107,6 @@ describe('ThinkingPractice', () => {
     expect(await within(card('Explorer')).findByText('No saved games yet')).toBeInTheDocument()
     expect(await within(card('Play Stockfish')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
     expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
-    expect(await within(card('Openings Puzzles')).findByText('London System 12% · Caro-Kann Defense 3% done'))
-      .toBeInTheDocument()
     expect(await within(card('Tactic patterns')).findByText('13 families of forks, pins, skewers, discovered attacks, other motifs, advanced themes and named mates')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
@@ -142,7 +119,7 @@ describe('ThinkingPractice', () => {
     })))
     renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getAllByText('Could not be loaded')).toHaveLength(6)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(5)
     expect(screen.queryByText(/Connect Lichess/)).not.toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
@@ -153,22 +130,22 @@ describe('ThinkingPractice', () => {
     renderWithRouter(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Could not be loaded')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Loading…')).toHaveLength(6)
+    expect(screen.getAllByText('Loading…')).toHaveLength(5)
   })
 
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
     const onSessionFailure = vi.fn()
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
       const url = requestUrl(input)
-      if (url === '/api/training/openings-puzzles') {
+      if (url === '/api/training/woodpecker') {
         return response({ code: 'not_connected' }, 401)
       }
       return response({}, 500)
     })))
     renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={onSessionFailure} />)
 
-    const openings = screen.getByRole('heading', { name: 'Openings Puzzles' }).closest('li')!
-    expect(await within(openings).findByText('Could not be loaded')).toBeInTheDocument()
+    const woodpecker = screen.getByRole('heading', { name: 'Woodpecker' }).closest('li')!
+    expect(await within(woodpecker).findByText('Could not be loaded')).toBeInTheDocument()
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
 
@@ -181,17 +158,15 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
-    // Six cards sit two by two.
+    // The cards sit two by two.
     expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Explorer', 'Play Stockfish', 'Guided Reasoning', 'Openings Puzzles', 'Tactic patterns', 'Woodpecker'])
+      .toEqual(['Explorer', 'Play Stockfish', 'Guided Reasoning', 'Tactic patterns', 'Woodpecker'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
       .toHaveAttribute('href', '#/training/thinking/guided')
-    expect(screen.getByRole('link', { name: 'Open Openings Puzzles' }))
-      .toHaveAttribute('href', '#/training/openings-puzzles')
     expect(screen.getByRole('link', { name: 'Open Tactic patterns' }))
       .toHaveAttribute('href', '#/training/tactic-patterns')
     expect(screen.getByRole('link', { name: 'Open Woodpecker' }))

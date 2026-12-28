@@ -995,55 +995,6 @@ export interface OpeningExplorerPlayerResponse {
     title: string | null;
 }
 
-export interface OpeningsPuzzlesMoveResponse {
-    san: string;
-    uci: string;
-}
-
-export interface OpeningsPuzzlesNextResponse {
-    attempt: PuzzleAttemptAttemptResponse;
-    position: number;
-    progress: OpeningsPuzzlesPackageResponse;
-}
-
-export interface OpeningsPuzzlesOpeningResponse {
-    key: string;
-    name: string;
-    percentDone: number;
-    side: PlayerColor;
-    variations: OpeningsPuzzlesVariationResponse[];
-}
-
-export interface OpeningsPuzzlesOverviewResponse {
-    high: number;
-    low: number;
-    openings: OpeningsPuzzlesOpeningResponse[];
-    preparing: boolean;
-}
-
-export interface OpeningsPuzzlesPackageResponse {
-    done: number;
-    percentDone: number;
-    percentSolvedClean: number;
-    phase: VariationPhase;
-    puzzles: number;
-    solvedClean: number;
-}
-
-export interface OpeningsPuzzlesVariationResponse {
-    key: string;
-    name: string;
-    packages: OpeningsPuzzlesPackageResponse[];
-    percentDone: number;
-    puzzles: number;
-}
-
-export interface OpeningSummary {
-    key: string;
-    name: string;
-    side: PlayerColor;
-}
-
 export interface Opponent {
     aiLevel: number | null;
     name: string;
@@ -1561,16 +1512,6 @@ export interface UnusedResponse {
     puzzles: number;
 }
 
-export interface VariationDetailResponse {
-    high: number;
-    low: number;
-    opening: OpeningSummary;
-    preparing: boolean;
-    startingFen: string;
-    startingLine: OpeningsPuzzlesMoveResponse[];
-    variation: OpeningsPuzzlesVariationResponse;
-}
-
 export interface VariationPuzzlesNextResponse {
     attempt: PuzzleAttemptAttemptResponse;
     progress: VariationPuzzlesProgressResponse;
@@ -1689,7 +1630,7 @@ export type DateAsString = string;
 
 export type EngineState = "not_checked" | "ready" | "not_installed" | "not_executable" | "unsupported_engine" | "not_responding" | "busy";
 
-export type FeatureKey = "tactic_patterns" | "openings_puzzles" | "variation_puzzles" | "puzzles" | "woodpecker";
+export type FeatureKey = "tactic_patterns" | "variation_puzzles" | "puzzles" | "woodpecker";
 
 export type GameOutcome = "win" | "draw" | "loss";
 

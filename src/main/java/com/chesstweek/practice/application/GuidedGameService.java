@@ -73,6 +73,31 @@ public class GuidedGameService implements GuidedGames {
     }
 
     @Override
+    @Transactional
+    public Optional<Game> startLine(
+            String accountId, Side ownerSide, int rating, String startFen, List<String> moves, Opponent opponent) {
+        ExplorerLine line = ExplorerPosition.parse(startFen == null ? START_FEN : startFen)
+                .flatMap(start -> ExplorerLine.play(start, moves))
+                .orElse(null);
+        if (line == null || moves.size() > MAX_OPENING_PLIES || !line.end().hasLegalMove()) {
+            return Optional.empty();
+        }
+        // Started where the line ends, so its first moves are not kept apart as an opening.
+        boolean ownerFirst = line.start().whiteToMove() == (ownerSide == Side.WHITE);
+        Game started = start(accountId, ownerSide, rating, line.start().fen(), List.of(), opponent);
+        for (int ply = 0; ply < line.steps().size(); ply++) {
+            store.insertMove(started.id(), ply, line.steps().get(ply).uci(), (ply % 2 == 0) == ownerFirst);
+        }
+        Phase begun = started.phase();
+        Phase now = line.steps().size() % 2 == 0 ? begun
+                : begun == Phase.OWNER_TO_MOVE ? Phase.ENGINE_TO_MOVE : Phase.OWNER_TO_MOVE;
+        if (now != begun && !store.movePhase(accountId, started.id(), line.steps().size(), begun, now)) {
+            throw new IllegalStateException("Game was not stored");
+        }
+        return game(accountId, started.id());
+    }
+
+    @Override
     public Optional<Game> game(String accountId, long gameId) {
         requireAccount(accountId);
         return store.game(accountId, gameId).map(row -> view(row, store.moves(row.id()), store.attempts(row.id())));
@@ -421,8 +446,17 @@ public class GuidedGameService implements GuidedGames {
     private static ExplorerLine replay(GameRow row, List<MoveRow> moves) {
         ExplorerPosition start = ExplorerPosition.parse(row.startFen())
                 .orElseThrow(() -> new IllegalStateException("Stored start position does not parse"));
-        return ExplorerLine.play(start, moves.stream().map(MoveRow::move).toList())
-                .orElseThrow(() -> new IllegalStateException("Stored game does not replay"));
+        // A game can be longer than one explorer line, so it is replayed a line at a time.
+        List<ExplorerLine.Step> steps = new ArrayList<>(moves.size());
+        ExplorerPosition position = start;
+        for (int from = 0; from < moves.size(); from += ExplorerLine.MAX_MOVES) {
+            List<MoveRow> part = moves.subList(from, Math.min(moves.size(), from + ExplorerLine.MAX_MOVES));
+            ExplorerLine line = ExplorerLine.play(position, part.stream().map(MoveRow::move).toList())
+                    .orElseThrow(() -> new IllegalStateException("Stored game does not replay"));
+            steps.addAll(line.steps());
+            position = line.end();
+        }
+        return new ExplorerLine(start, steps);
     }
 
     /** All four steps, each text or Not sure, and a move: a game move cannot be Not sure. */

@@ -2,11 +2,16 @@ package com.chesstweek.practice.application;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
+import io.github.wolfraam.chessgame.ChessGame;
+import io.github.wolfraam.chessgame.move.Move;
+import io.github.wolfraam.chessgame.notation.NotationType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.WebApplicationType;
@@ -29,6 +34,7 @@ import com.chesstweek.practice.api.GuidedGames.Review;
 import com.chesstweek.practice.api.GuidedGames.Side;
 import com.chesstweek.practice.api.GuidedGames.Step;
 import com.chesstweek.practice.api.GuidedGames;
+import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -483,6 +489,50 @@ class GuidedGamePersistenceTest {
     }
 
     @Test
+    void aGameStartsWithALineWhoseMovesAreItsOwn() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            List<String> line = List.of("e2e4", "e7e5", "g1f3");
+            Game white = games.startLine(OWNER, Side.WHITE, 1600, null, line, MOST_PLAYED).orElseThrow();
+            assertThat(white.openingPlies()).isZero();
+            assertThat(white.phase()).isEqualTo(Phase.ENGINE_TO_MOVE);
+            assertThat(white.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(true, false, true);
+            // Its first move can be taken back and replaced, like any other.
+            assertThat(games.takeBack(OWNER, white.id(), 0)).isEqualTo(Outcome.DONE);
+            assertThat(games.playUnjudged(OWNER, white.id(), 0, "d2d4")).isEqualTo(Outcome.DONE);
+
+            Game black = games.startLine(OWNER, Side.BLACK, 1600, null, line, MOST_PLAYED).orElseThrow();
+            assertThat(black.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(black.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(false, true, false);
+
+            // From a position with Black to move.
+            String fen = "6k1/5ppp/8/8/8/8/5PPP/3Q2K1 b - - 0 1";
+            Game placed = games.startLine(OWNER, Side.WHITE, 1500, fen, List.of("g8f8"), MOST_PLAYED).orElseThrow();
+            assertThat(placed.startFen()).isEqualTo(fen);
+            assertThat(placed.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
+            assertThat(placed.moves()).extracting(GuidedGames.Move::byOwner).containsExactly(false);
+
+            // A refused line leaves the game that was there.
+            assertThat(games.startLine(OWNER, Side.WHITE, 1500, null, List.of("e2e5"), MOST_PLAYED)).isEmpty();
+            assertThat(games.startLine(OWNER, Side.WHITE, 1500, fen, List.of("g8f8", "d1d8"), MOST_PLAYED)).isEmpty();
+            assertThat(games.game(OWNER, placed.id())).isPresent();
+        }
+    }
+
+    @Test
+    void aGameGoesOnAfterTheLongestLineItCanStartWith() {
+        try (var application = start()) {
+            GuidedGames games = games(application);
+            List<String> line = longLine();
+            assertThat(line).hasSize(GuidedGames.MAX_OPENING_PLIES);
+            Game game = games.startLine(OWNER, Side.WHITE, 1500, null, line, MOST_PLAYED).orElseThrow();
+            String next = ExplorerPosition.parse(game.fen()).orElseThrow().legalMoves().getFirst();
+            assertThat(games.playUnjudged(OWNER, game.id(), line.size(), next)).isEqualTo(Outcome.DONE);
+            assertThat(games.game(OWNER, game.id()).orElseThrow().ply()).isEqualTo(line.size() + 1);
+        }
+    }
+
+    @Test
     void aGameStartsFromAPositionAndEndsOnItsBoard() {
         try (var application = start()) {
             GuidedGames games = games(application);
@@ -543,6 +593,26 @@ class GuidedGamePersistenceTest {
 
             assertThat(counts(jdbc, untouched)).isEqualTo(before);
         }
+    }
+
+    /** As many legal moves as a game can start with, without a mate or a draw on the way. */
+    private static List<String> longLine() {
+        for (long seed = 0; seed < 100; seed++) {
+            var random = new Random(seed);
+            var game = new ChessGame();
+            var line = new ArrayList<String>();
+            while (line.size() < GuidedGames.MAX_OPENING_PLIES && game.getGameResult() == null) {
+                List<Move> legal = new ArrayList<>(game.getLegalMoves());
+                legal.sort(Comparator.comparing(move -> game.getNotation(NotationType.UCI, move)));
+                Move move = legal.get(random.nextInt(legal.size()));
+                line.add(game.getNotation(NotationType.UCI, move));
+                game.playMove(move);
+            }
+            if (game.getGameResult() == null) {
+                return line;
+            }
+        }
+        throw new IllegalStateException("No line is long enough");
     }
 
     /** Plays a move without an error, which is kept at once. */

@@ -83,6 +83,16 @@ public interface GuidedGames {
     Game start(
             String accountId, Side ownerSide, int rating, String startFen, List<String> openingMoves, Opponent opponent);
 
+    /**
+     * Starts a game that already has these moves, UCI from {@code startFen} (null for the standard
+     * starting position), deleting the account's unsaved games. They are moves of the game: the
+     * owner's side played its own, and each can be judged and replaced. Empty, changing nothing,
+     * when the position or a move is not legal, there are more than {@value #MAX_OPENING_PLIES}
+     * moves, or the game has ended after them.
+     */
+    Optional<Game> startLine(
+            String accountId, Side ownerSide, int rating, String startFen, List<String> moves, Opponent opponent);
+
     Optional<Game> game(String accountId, long gameId);
 
     /** The account's saved games, the most recently saved first. */

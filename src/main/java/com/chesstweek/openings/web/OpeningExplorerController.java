@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -236,8 +237,10 @@ public final class OpeningExplorerController {
 
     public record LineMoveResponse(String uci, String san, String fen) {}
 
-    /** {@code opening} is the name of the last position of the line that the bundled opening table names. */
-    public record LineResponse(String start, List<LineMoveResponse> moves, String fen, @Nullable String opening) {
+    /** {@code openings} are the positions the bundled opening table names; {@code opening} is the last one's name. */
+    public record LineResponse(
+            String start, List<LineMoveResponse> moves, String fen, @Nullable String opening,
+            List<GameJson.NamedOpening> openings) {
 
         static LineResponse from(ExplorerLine line) {
             return new LineResponse(
@@ -246,7 +249,10 @@ public final class OpeningExplorerController {
                             .map(step -> new LineMoveResponse(step.uci(), step.san(), step.position().fen()))
                             .toList(),
                     line.end().fen(),
-                    opening(line));
+                    opening(line),
+                    GameJson.NamedOpening.along(Stream.concat(
+                            Stream.of(line.start()), line.steps().stream().map(ExplorerLine.Step::position))
+                            .map(ExplorerPosition::fen).toList()));
         }
 
         private static @Nullable String opening(ExplorerLine line) {

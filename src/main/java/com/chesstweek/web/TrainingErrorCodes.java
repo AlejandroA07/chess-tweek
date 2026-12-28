@@ -30,6 +30,7 @@ public final class TrainingErrorCodes {
     public static final String GUIDED_GAME_NOT_FOUND = "guided_game_not_found";
     public static final String GUIDED_GAME_STALE = "guided_game_stale";
     public static final String TOO_MANY_GUIDED_GAMES = "too_many_guided_games";
+    public static final String NO_REPLIES_LEFT = "no_replies_left";
     public static final String BOT_GAME_NOT_FOUND = "bot_game_not_found";
     public static final String BOT_GAME_STALE = "bot_game_stale";
     public static final String BOT_GAME_IN_PROGRESS = "bot_game_in_progress";

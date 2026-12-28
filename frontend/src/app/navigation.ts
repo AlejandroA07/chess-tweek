@@ -54,7 +54,7 @@ export const navigation: Destination[] = [
 export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   home: 'Training Dashboard',
   game: 'Explorer',
-  play: 'Play a game',
+  play: 'Play Stockfish',
   guided: 'Guided Reasoning',
   openings: 'Openings Puzzles',
   families: 'Tactic patterns',
@@ -68,7 +68,7 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
 export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
   { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Explorer', href: EXPLORER, kinds: ['game'] },
-  { label: 'Play a game', href: PLAY_A_GAME, kinds: ['play'] },
+  { label: 'Play Stockfish', href: PLAY_A_GAME, kinds: ['play'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Openings Puzzles', href: OPENINGS_PUZZLES, kinds: ['openings'] },
   { label: 'Tactic patterns', href: TACTIC_PATTERNS, kinds: ['families'] },

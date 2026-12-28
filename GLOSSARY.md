@@ -40,12 +40,12 @@ _Avoid_: Branch, sub-variation
 The board in Training for any position: from the start, an opening or the owner's games. It holds an untimed game, in which the owner moves both sides or plays against Lichess and Stockfish replies, with Stockfish's verdict on each move when it is switched on. Called Guided Game until 2026-12-24, a name the code keeps, and Practice positions until 2026-12-28. The page with that name under Openings is the Old Explorer until its notes and studies have moved.
 _Avoid_: Guided Game, Practice positions (in the interface), Play a game
 
-**Play a game**:
-A clean game against Stockfish at a chosen rating, with only the board and the clocks.
+**Play Stockfish**:
+A clean game against Stockfish at a chosen rating, with only the board and the clocks. Called Play a game until 2026-12-28.
 _Avoid_: Guided Game, live game
 
 **Bot Game**:
-A finished Play a game stored in Games under its own source. It counts in no Lichess or Chess.com statistic.
+A finished Play Stockfish game stored in Games under its own source. It counts in no Lichess or Chess.com statistic.
 _Avoid_: Practice Game, engine game
 
 **Practice Game**:

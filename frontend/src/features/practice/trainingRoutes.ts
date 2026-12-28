@@ -17,7 +17,7 @@ const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/
 /** The Woodpecker page; a set is solved at its kind below it (docs/specs/woodpecker-method.md). */
 export const WOODPECKER = '#/training/woodpecker'
 
-/** Play a game against the bot (docs/specs/bot-games.md). */
+/** Play Stockfish, a game against the bot (docs/specs/bot-games.md). */
 export const PLAY_A_GAME = '#/training/thinking/play'
 
 export type ThinkingRoute =

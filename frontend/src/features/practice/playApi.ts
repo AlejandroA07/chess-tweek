@@ -11,7 +11,7 @@ import { errorCode } from '../../shared/api/responseErrorCode'
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
 import { TrainingRequestError } from '../../shared/api/trainingRequestError'
 
-// Play a game against the bot (docs/specs/bot-games.md). The shapes are generated from the backend.
+// Play Stockfish, a game against the bot (docs/specs/bot-games.md). The shapes are generated from the backend.
 export type BotGame = BotGameResponse
 export type BotHome = BotGameHomeResponse
 export type BotRating = BotRatingResponse

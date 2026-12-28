@@ -66,10 +66,10 @@ async function expectNoAccountAsked(page: Page) {
 
 // Features that work whole: what proves each is ready to use.
 const WHOLE: [feature: string, address: string, ready: (page: Page) => ReturnType<Page['getByText']>][] = [
-  ['Play a game', 'training/thinking/play', (page) => page.getByRole('button', { name: /^Start/ })],
+  ['Play Stockfish', 'training/thinking/play', (page) => page.getByRole('button', { name: /^Start/ })],
   ['Guided Reasoning', 'training/thinking/guided', (page) => page.getByRole('heading', { level: 1, name: 'Guided Reasoning' })],
-  ['All Games', 'games/all', (page) => page.getByText('or finish one in Play a game', { exact: false })],
-  ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play a game.')],
+  ['All Games', 'games/all', (page) => page.getByText('or finish one in Play Stockfish', { exact: false })],
+  ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play Stockfish.')],
   ['Practice Games', 'games/practice', (page) => page.getByRole('heading', { level: 1, name: 'Practice Games' })],
   ['Own Puzzles', 'puzzles/own', (page) => page.getByText(/becomes an Own Puzzle/)],
   ['Repetition', 'puzzles/repetition', (page) => page.getByText('Hard to Solve').first()],

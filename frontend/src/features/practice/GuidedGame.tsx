@@ -69,7 +69,8 @@ export function GuidedGame({
     queryFn: line === null || !connected ? skipToken : ({ signal }) => fetchLine(line.from, line.moves, signal),
   })
   const lineLost = useReadFailure(lineQuery, lineSessionFailure, onSessionFailure, ignoreFailure)
-  const lineView = queryView(lineQuery, lineLost === true)
+  // Once it is on the board, a later read that fails must not take the board and its game away.
+  const lineView = queryView(lineQuery, lineLost === true, { keepDataOnError: true })
 
   if (connectionState !== 'connected') return <AccountPending access={connectionState} />
   if (loadState === 'loading' || (line !== null && lineView.kind === 'loading')) {
@@ -121,8 +122,8 @@ function lineSessionFailure(error: unknown, onSessionFailure: SessionFailure) {
 }
 
 /**
- * The Explorer on one screen, named Practice positions until 2026-12-28 (owner request, 2026-12-09): a board ready to play from the starting
- * position, as tall as the window. To its right, the evaluation bar, then the moves with
+ * The Explorer on one screen (owner request, 2026-12-09), named Practice positions until
+ * 2026-12-28: a board ready to play from the starting position, as tall as the window. To its right, the evaluation bar, then the moves with
  * Stockfish's verdict on the last one, and at the foot the board's buttons; to its left, the most
  * played moves (owner requests, 2026-12-27); the owner's games under it. The switches are in the
  * settings box: with Autoreplay off the owner moves both sides, and Stockfish judges moves only

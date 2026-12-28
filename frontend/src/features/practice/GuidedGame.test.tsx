@@ -935,6 +935,28 @@ describe('GuidedGame', () => {
     expect(screen.queryByRole('button', { name: 'Show 2. Nf3' })).not.toBeInTheDocument()
   })
 
+  it('keeps the board when its line cannot be read again', async () => {
+    turned({ autoreplay: 'off', 'stockfish-verdicts': 'off' })
+    let reads = 0
+    stub((_method, url) => {
+      if (!url.startsWith('/api/explorer/line?')) return undefined
+      reads += 1
+      return reads === 1 ? json(LINE) : json({ error: 'unavailable' }, 500)
+    })
+    const page = (key: string) => <ThinkingPractice key={key} connectionState="connected"
+      route={{ kind: 'game', gameId: null, line: { from: null, moves: ['e2e4', 'e7e5', 'g1f3'] } }} onSessionFailure={vi.fn()} />
+    const { rerender } = renderWithRouter(page('first'))
+    await ready()
+    // Coming back to the line shows it at once and reads it again, which fails here.
+    rerender(page('again'))
+    await waitFor(() => expect(reads).toBe(2))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(screen.getByRole('button', { name: 'Show 2. Nf3' })).toHaveAttribute('aria-current', 'step')
+    expect(screen.queryByRole('heading', { name: 'These moves could not be opened' })).not.toBeInTheDocument()
+  })
+
   it('opens a line from an exact position, and says when one cannot be opened', async () => {
     turned({ autoreplay: 'off', 'stockfish-verdicts': 'off' })
     const requests = stub((method, url) => {

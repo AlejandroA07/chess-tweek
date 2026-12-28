@@ -1,10 +1,13 @@
 package com.chesstweek.web;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Function;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import org.jspecify.annotations.Nullable;
+
+import com.chesstweek.shared.chess.OpeningTable;
 
 /**
  * Chess values that several modules' responses carry, each written as its fixed JSON text, so the
@@ -14,6 +17,17 @@ import org.jspecify.annotations.Nullable;
 public final class GameJson {
 
     private GameJson() {}
+
+    /** An opening the bundled table names, and how many moves of the line reach it. */
+    public record NamedOpening(int ply, String eco, String name) {
+
+        /** The named positions among a line's, given as FEN with its start first. */
+        public static List<NamedOpening> along(List<String> positions) {
+            return OpeningTable.bundled().along(positions).stream()
+                    .map(named -> new NamedOpening(named.ply(), named.opening().eco(), named.opening().name()))
+                    .toList();
+        }
+    }
 
     /** A side of the board. */
     public enum PlayerColor {

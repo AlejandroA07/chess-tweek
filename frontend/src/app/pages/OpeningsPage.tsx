@@ -39,7 +39,7 @@ export const openingsHandle: PageHandle = {
       const title = repertoire.kind === 'list' ? 'Repertoires' : repertoire.kind === 'train' ? 'Train Repertoires' : 'Repertoire'
       return { section, title, wide: true }
     }
-    if (explorer !== null) return { section, title: 'Explorer', wide: true }
+    if (explorer !== null) return { section, title: 'Old Explorer', wide: true }
     if (study !== null) return { section, title: 'Openings', wide: true }
     if (playthrough !== null) return { section, title: 'Openings' }
     return null

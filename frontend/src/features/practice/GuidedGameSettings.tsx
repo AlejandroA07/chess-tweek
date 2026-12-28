@@ -1,8 +1,8 @@
-// The box that opens above the board's buttons: the switches, the reply settings, then saving the game.
-import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
+// The box behind the settings button: the switches, then the reply settings.
 import { MAX_REPLY_RANK, type SavedGames } from './guidedGameApi'
 import { ordinal } from './guidedGameText'
 import { BOT_RATINGS, ratingText } from './botRatings'
+import { useBoardPopover } from './useBoardPopover'
 import styles from './ThinkingPractice.module.css'
 
 /** How the opponent's replies are chosen while autoreplay is on. */
@@ -39,7 +39,7 @@ function Switch({ label, on, disabled = false, onTurn }: {
  * at random within a range, and Stockfish's rating where no games are left (owner requests,
  * 2026-12-27 and 2026-12-28). Escape or a press outside {@code within} closes it.
  */
-export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limits, lichessMissing, within, onReply, onRating, onClose, children }: {
+export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limits, lichessMissing, within, onReply, onRating, onClose }: {
   id: string
   switches: PlaySwitches
   reply: ReplySettings
@@ -53,27 +53,8 @@ export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limi
   onReply: (reply: ReplySettings) => void
   onRating: (rating: string) => void
   onClose: () => void
-  children: ReactNode
 }) {
-  const boxRef = useRef<HTMLElement>(null)
-  const close = useEffectEvent(onClose)
-  useEffect(() => {
-    boxRef.current?.focus({ preventScroll: true })
-    const pressed = (event: PointerEvent) => {
-      if (event.target instanceof Node && within?.contains(event.target) !== true) close()
-    }
-    const typed = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      close()
-      within?.querySelector<HTMLElement>('[aria-haspopup="dialog"]')?.focus()
-    }
-    document.addEventListener('pointerdown', pressed)
-    document.addEventListener('keydown', typed)
-    return () => {
-      document.removeEventListener('pointerdown', pressed)
-      document.removeEventListener('keydown', typed)
-    }
-  }, [within])
+  const boxRef = useBoardPopover(id, within, onClose)
   const rankSelect = (label: string, value: number, onChange: (rank: number) => void, disabled: boolean) => (
     <select aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))}>
       {RANKS.map((option) => <option key={option} value={option}>{ordinal(option)}</option>)}
@@ -123,7 +104,6 @@ export function ReplySettingsBox({ id, switches, reply, rating, rangeError, limi
           : !switches.stockfishReplies ? 'Only Lichess moves are played as replies.'
           : lichessMissing ? 'Stockfish plays every reply until Lichess is connected.' : 'Stockfish replies where no games are left.'}
       </p>
-      {children}
     </section>
   )
 }

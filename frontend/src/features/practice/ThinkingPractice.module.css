@@ -597,10 +597,19 @@
   padding-right: 0;
 }
 
-/* From the top of the board to its middle, with the comment inside (owner requests, 2026-12-27). */
+/* The opening's name, then the moves, from the top of the board to its middle, with the comment
+   inside (owner requests, 2026-12-27). */
+.panel.movesBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: calc(var(--board-size) / 2);
+}
+
 .moveList {
   position: relative;
-  height: calc(var(--board-size) / 2);
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -638,6 +647,17 @@
 /* Moves after the position on the board: played over by the next move made here. */
 .moveCell[data-later='true'] {
   opacity: 0.55;
+}
+
+.openingName {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.openingName span {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .moveCell:hover {
@@ -758,6 +778,11 @@
   gap: var(--space-1);
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border-strong);
+}
+
+.saveGame:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .saveGame .field {
@@ -959,14 +984,18 @@
     flex: none;
   }
 
-  .moveList {
+  .panel.movesBox {
     height: 24rem;
   }
 }
 
 @media (max-width: 900px) {
-  .moveList {
+  .panel.movesBox {
     height: auto;
+  }
+
+  .moveList {
+    flex: none;
     max-height: 24rem;
   }
 

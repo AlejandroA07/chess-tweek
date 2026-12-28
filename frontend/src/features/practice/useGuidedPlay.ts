@@ -2,7 +2,7 @@
 // Moved from GuidedGame.tsx.
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CatalogGame } from '../games/gameCatalog'
-import { START_FEN } from '../openings/openingExplorer'
+import { START_FEN, type Line } from '../openings/openingExplorer'
 import {
   chooseReply,
   commitMove,
@@ -14,6 +14,7 @@ import {
   requestVerdict,
   startFromGame,
   startGame,
+  startLine,
   switchSide,
   takeBack,
   type GuidedGame as Game,
@@ -45,16 +46,19 @@ export type PlaySettings = {
 
 /**
  * The game on the board, a new one or a reopened one, and the owner's actions on it. Before a
- * game, the board shows the standard start or one of the owner's games at a chosen move; the
- * first move made starts the game there.
+ * game, the board shows the standard start, a line, or one of the owner's games at a chosen move;
+ * the first move made starts the game there.
  */
 export function useGuidedPlay({
   initialGame,
+  initialLine,
   settings,
   loadSaved,
   onSessionFailure,
 }: {
   initialGame: Game | null
+  /** The line the address opens on the board, or null. */
+  initialLine: Line | null
   settings: PlaySettings
   /** Reads the saved games again, after going back to the starting position. */
   loadSaved: () => Promise<void>
@@ -65,6 +69,9 @@ export function useGuidedPlay({
   // Before a game: the side the owner plays, and one of their games to start in.
   const [side, setSide] = useState<Side>('white')
   const [chosen, setChosen] = useState<CatalogGame | null>(null)
+  // The line opened on the board, and how many of its moves are shown.
+  const [line, setLine] = useState(initialLine)
+  const [lineIndex, setLineIndex] = useState(initialLine?.moves.length ?? 0)
   const chosenGame = useChosenGame(game === null ? chosen : null, onSessionFailure)
   const [busy, setBusy] = useState<'starting' | 'move' | 'reply' | 'verdict' | 'flip' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -82,13 +89,17 @@ export function useGuidedPlay({
 
   useUnsavedGameDiscard(game)
 
-  // The position on the board: the game's, or before a game the standard start or the chosen game
-  // at the move it is stepped to.
+  // The position on the board: the game's, or before a game the standard start, or the line or the
+  // chosen game at the move it is stepped to.
   const review = game === null && chosen !== null && typeof chosenGame.review === 'object' ? chosenGame.review : null
-  const index = chosenGame.index
-  const plies = review?.plies ?? []
+  const preview = game !== null ? null
+    : line !== null ? { start: line.start, plies: line.moves, openings: line.openings }
+    : review !== null ? { start: review.initialFen, plies: review.plies, openings: review.openings } : null
+  const index = line === null ? chosenGame.index : lineIndex
+  const setIndex = line === null ? chosenGame.setIndex : setLineIndex
+  const plies: readonly { uci: string; san: string; fen: string }[] = preview?.plies ?? []
   const tooLate = review !== null && index > MAX_START_PLY
-  const previewFen = review === null ? START_FEN : index === 0 ? review.initialFen : plies[index - 1].fen
+  const previewFen = preview === null ? START_FEN : index === 0 ? preview.start : plies[index - 1].fen
   const fen = game?.fen ?? previewFen
   const orientation: Side = game?.ownerSide ?? side
   const whiteToMove = fen.split(' ')[1] === 'w'
@@ -115,13 +126,16 @@ export function useGuidedPlay({
     show(failureText(failure, fallback))
   }, [onSessionFailure, update])
 
-  /** Starts a game at the position on the board, with the owner playing {@code owner}. */
-  const begin = async (owner: Side): Promise<Game | null> => {
+  /** Starts a game after the first {@code at} moves on the board, with the owner playing {@code owner}. */
+  const begin = async (owner: Side, at = index): Promise<Game | null> => {
     let started: Game | null = null
     try {
       started = review !== null && chosen !== null
-        ? await startFromGame(chosen, index, ratingValue, opponent)
-        : await startGame(owner, ratingValue, opponent)
+        ? await startFromGame(chosen, at, ratingValue, opponent)
+        : line !== null
+          ? await startLine(owner, line.start === START_FEN ? null : line.start,
+            line.moves.slice(0, at).map((move) => move.uci), ratingValue, opponent)
+          : await startGame(owner, ratingValue, opponent)
       return started.ownerSide === owner ? started : await switchSide(started)
     } catch (error) {
       // A game started but not handed the owner's side is not shown, so it is discarded here.
@@ -151,12 +165,28 @@ export function useGuidedPlay({
     setBusy(null)
   }
 
+  /** A game with the whole line on the board, to be saved before any move of its own. */
+  const beginLine = async () => {
+    if (!canStart) return null
+    setBusy('starting')
+    try {
+      return await begin(side, line?.moves.length)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   /** Plays a move on the board, the owner's or, moving both sides, the other's; the first one starts the game. */
   const play = async (move: string) => {
     if (busy !== null) return
     setMessage(null)
     setReplyError(null)
     let current = game
+    if (current === null && line !== null && line.moves[index]?.uci === move) {
+      // The line's own next move steps on through it.
+      setLineIndex(index + 1)
+      return
+    }
     if (current === null) {
       if (!canStart) return
       setBusy('starting')
@@ -259,6 +289,7 @@ export function useGuidedPlay({
   const reset = () => {
     if (game !== null && !game.saved) void deleteGame(game.id).catch(() => undefined)
     setGame(null)
+    setLine(null)
     setChosen(null)
     setSide('white')
     setMessage(null)
@@ -299,6 +330,7 @@ export function useGuidedPlay({
   const choose = (entry: CatalogGame) => {
     if (game !== null && !game.saved) void deleteGame(game.id).catch(() => undefined)
     setGame(null)
+    setLine(null)
     setChosen(entry)
     setSide(entry.ownerColor)
     setMessage(null)
@@ -306,8 +338,8 @@ export function useGuidedPlay({
   }
 
   return {
-    game, update, side, chosen, chosenGame, review, index, plies, tooLate, fen, orientation, turn, canStart,
+    game, update, side, chosen, review, preview, line, index, setIndex, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey, bothSides, repliesOver,
-    play, playFrom, judge, askReply, beginForOpponent, flip, reset, choose,
+    play, playFrom, judge, askReply, beginForOpponent, beginLine, flip, reset, choose,
   }
 }

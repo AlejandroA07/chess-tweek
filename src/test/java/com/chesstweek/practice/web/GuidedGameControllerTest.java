@@ -359,6 +359,57 @@ class GuidedGameControllerTest {
     }
 
     @Test
+    void startsAGameWithALineAlreadyPlayedAndNamesItsOpening() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            mvc.perform(write(post(BASE + "/games"),
+                            "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"e2e4\",\"c7c6\",\"d2d4\"]}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.openingPlies").value(0))
+                    .andExpect(jsonPath("$.phase").value("engine_to_move"))
+                    .andExpect(jsonPath("$.moves[0].byOwner").value(true))
+                    .andExpect(jsonPath("$.moves[1].byOwner").value(false))
+                    .andExpect(jsonPath("$.openings[0].ply").value(1))
+                    .andExpect(jsonPath("$.openings[1].eco").value("B10"))
+                    .andExpect(jsonPath("$.openings[1].name").value("Caro-Kann Defense"));
+            String fen = "6k1/5ppp/8/8/8/8/5PPP/3Q2K1 b - - 0 1";
+            mvc.perform(write(post(BASE + "/games"), "{\"side\":\"black\",\"rating\":1500,\"from\":\"" + fen + "\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.startFen").value(fen))
+                    .andExpect(jsonPath("$.phase").value("owner_to_move"))
+                    .andExpect(jsonPath("$.openings").isEmpty());
+            assertThat(engine.calls).hasValue(0);
+        }
+    }
+
+    @Test
+    void refusesALineThatIsNotLegalOrTooLong() throws Exception {
+        try (var application = start()) {
+            MockMvc mvc = mvc(application, sealed -> connected("owner-id"));
+            String mated = "R5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1";
+            for (String line : List.of("\"moves\":[\"e2e5\"]", "\"moves\":[\"e4\"]", "\"moves\":[null]", "\"moves\":[\"\"]",
+                    "\"from\":\"bad\"", "\"from\":\"\"", "\"from\":\"" + mated + "\"",
+                    "\"moves\":[\"f2f3\",\"e7e5\",\"g2g4\",\"d8h4\"]",
+                    "\"moves\":[" + "\"e2e4\",".repeat(200) + "\"e2e4\"]",
+                    "\"moves\":[\"e2e4\"],\"game\":{\"source\":\"lichess\",\"id\":\"game0001\"},\"ply\":2")) {
+                mvc.perform(write(post(BASE + "/games"), "{\"side\":\"white\",\"rating\":1500," + line + "}"))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            }
+            mvc.perform(write(post(BASE + "/games"), "{\"rating\":1500,\"moves\":[\"e2e4\"]}"))
+                    .andExpect(status().isBadRequest());
+
+            String body = "{\"side\":\"white\",\"rating\":1500,\"moves\":[\"e2e4\"]}";
+            mvc.perform(post(BASE + "/games").cookie(SESSION).header("Origin", "https://evil.example")
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden());
+            mvc(application, sealed -> LichessSessionAuthorization.disconnected(false))
+                    .perform(write(post(BASE + "/games"), body)).andExpect(status().isUnauthorized());
+            mvc.perform(get(BASE + "/games").cookie(SESSION)).andExpect(jsonPath("$.games").isEmpty());
+        }
+    }
+
+    @Test
     void refusesAGameThatIsNotTheOwnersOrAMovePastItsEnd() throws Exception {
         try (var application = start()) {
             MockMvc owner = mvc(application, sealed -> connected("owner-id"));

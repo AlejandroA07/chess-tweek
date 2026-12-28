@@ -383,6 +383,7 @@ export interface GameResponse {
     lastMoveSan: string | null;
     moves: GuidedGameMoveResponse[];
     openingPlies: number;
+    openings: NamedOpening[];
     opponent: OpponentResponse;
     ownerSide: PlayerColor;
     phase: GuidedPhase;
@@ -791,6 +792,7 @@ export interface LineResponse {
     fen: string;
     moves: LineMoveResponse[];
     opening: string | null;
+    openings: NamedOpening[];
     start: string;
 }
 
@@ -896,6 +898,12 @@ export interface MyGamesResponse {
     moves: MyGamesMoveResponse[];
     recentGames: MyGamesGameResponse[];
     results: ResultsResponse;
+}
+
+export interface NamedOpening {
+    eco: string;
+    name: string;
+    ply: number;
 }
 
 export interface NewBySourceResponse {

@@ -6,7 +6,7 @@ Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice
 
 ## Owner decisions
 
-1. **Practice positions** is the earlier Guided Game, kept with its helpers and renamed.
+1. **Practice positions** is the earlier Guided Game, kept with its helpers and renamed. It became the **Explorer** on 2026-12-28 (`explorer.md`).
 2. **Play a game** is a clean game against the bot, without hints or evaluation.
 3. Play a game shows only the board and the clocks. The default time is 10 minutes.
 4. **Resign** ends the game, as checkmate and running out of time do.
@@ -35,7 +35,7 @@ The owner can change these.
 - **Results (9).** Results at each rating stay when a stored game is deleted, and a beaten rating stays beaten.
 - **Stored game (5).** The opponent is "Stockfish" with the title BOT and the chosen rating (none at full strength), and the game is unrated. Bot games are in All Games and in Own Puzzles, and left out of the openings explorer's My games.
 - **Dashboard (6).** "Games stored" and "Games analyzed" count Lichess and Chess.com games only.
-- **Saved Guided Games (14).** They have their own page under Games, **Practice Games**, and each opens on the Practice positions board. They are not turned into stored games: many were stopped or never finished, so they have no result to store.
+- **Saved Guided Games (14).** They have their own page under Games, **Practice Games**, and each opens on the Explorer's board. They are not turned into stored games: many were stopped or never finished, so they have no result to store.
 - **Earlier ratings (7).** A saved game with a rating between the steps keeps it until the owner plays on, which uses the nearest step.
 
 ## Limits

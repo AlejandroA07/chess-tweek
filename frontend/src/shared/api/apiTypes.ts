@@ -513,6 +513,7 @@ export interface GuidedGameSummaryResponse {
     blunders: number;
     id: number;
     inaccuracies: number;
+    judged: number;
     mistakes: number;
     opponent: OpponentResponse;
     ownerSide: PlayerColor;

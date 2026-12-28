@@ -84,7 +84,7 @@ export function savedSummary(entry: SavedGame) {
     : 'in progress'
   const errors = entry.inaccuracies + entry.mistakes + entry.blunders
   const marks = errors === 0
-    ? 'no errors among kept moves'
+    ? entry.judged === 0 ? 'no moves judged' : 'no errors among judged moves'
     : [count(entry.inaccuracies, 'inaccuracy', 'inaccuracies'), count(entry.mistakes, 'mistake'), count(entry.blunders, 'blunder')].join(', ')
   const retries = entry.retries === 0 ? '' : entry.retries === 1 ? '; 1 retry' : `; ${entry.retries} retries`
   return `${sideName(entry.ownerSide)} against ${opponentName(entry.opponent, entry.rating)}; ${moves}, ${status}; ${marks}${retries}`

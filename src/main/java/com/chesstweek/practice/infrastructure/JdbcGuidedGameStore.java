@@ -40,6 +40,10 @@ public class JdbcGuidedGameStore implements GuidedGameStore {
                    g.opponent, g.reply_rank_from, g.reply_rank_to,
                    (SELECT COUNT(*) FROM training_guided_game_move m WHERE m.game_id = g.id) AS plies,
                    (SELECT COUNT(*) FROM training_guided_game_attempt a
+                    WHERE a.game_id = g.id AND a.state = 'kept'
+                      AND (SELECT m.by_owner FROM training_guided_game_move m
+                           WHERE m.game_id = a.game_id AND m.ply = a.ply) = 1) AS judged,
+                   (SELECT COUNT(*) FROM training_guided_game_attempt a
                     WHERE a.game_id = g.id AND a.state = 'kept' AND a.label = 'inaccuracy'
                       AND (SELECT m.by_owner FROM training_guided_game_move m
                            WHERE m.game_id = a.game_id AND m.ply = a.ply) = 1) AS inaccuracies,
@@ -407,6 +411,7 @@ public class JdbcGuidedGameStore implements GuidedGameStore {
                         result.getInt("plies"),
                         GuidedGames.Phase.valueOf(upper(result.getString("phase"))),
                         gameResult(result.getString("result")),
+                        result.getInt("judged"),
                         result.getInt("inaccuracies"),
                         result.getInt("mistakes"),
                         result.getInt("blunders"),

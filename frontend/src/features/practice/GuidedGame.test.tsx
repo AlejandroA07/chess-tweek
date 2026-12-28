@@ -1051,7 +1051,7 @@ function saved() {
   return {
     id: 4, title: 'Italian try', ownerSide: 'white', rating: 1700, opponent: { kind: 'stockfish', from: null, to: null },
     plies: 12, phase: 'owner_to_move',
-    result: null, inaccuracies: 1, mistakes: 0, blunders: 0, retries: 1, savedAtMs: 1_765_000_000_000,
+    result: null, judged: 6, inaccuracies: 1, mistakes: 0, blunders: 0, retries: 1, savedAtMs: 1_765_000_000_000,
   }
 }
 

@@ -288,6 +288,10 @@ class GuidedGamePersistenceTest {
             assertThat(game.phase()).isEqualTo(Phase.OWNER_TO_MOVE);
             assertThat(game.moves()).allSatisfy(move -> assertThat(move.attempts()).isEmpty());
 
+            // A saved game says that nothing in it was judged.
+            games.save(OWNER, id, null);
+            assertThat(games.saved(OWNER)).singleElement().satisfies(saved -> assertThat(saved.judged()).isZero());
+
             Review first = review("inaccuracy", List.of("d2d4"), List.of("e7e5"));
             Review reply = review("mistake", List.of("c7c5"), List.of("g1f3"));
             String afterE4 = game.moves().getFirst().fen();
@@ -307,8 +311,8 @@ class GuidedGamePersistenceTest {
                     .containsExactly("inaccuracy", "mistake");
 
             // The list of saved games counts the errors of the owner's side only.
-            games.save(OWNER, id, null);
             assertThat(games.saved(OWNER)).singleElement().satisfies(saved -> {
+                assertThat(saved.judged()).isEqualTo(1);
                 assertThat(saved.inaccuracies()).isEqualTo(1);
                 assertThat(saved.mistakes()).isZero();
             });

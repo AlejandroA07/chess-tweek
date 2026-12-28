@@ -362,7 +362,10 @@ public interface GuidedGames {
             List<Attempt> retriedHere,
             Instant startedAt) {}
 
-    /** A saved game in the list; the counts are of kept owner moves and of retried attempts. */
+    /**
+     * A saved game in the list; the counts are of kept owner moves and of retried attempts.
+     * {@code judged} is how many of those moves have Stockfish's review: without any, no errors says nothing.
+     */
     record Summary(
             long id,
             String title,
@@ -372,6 +375,7 @@ public interface GuidedGames {
             int plies,
             Phase phase,
             Result result,
+            int judged,
             int inaccuracies,
             int mistakes,
             int blunders,

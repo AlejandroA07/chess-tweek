@@ -132,6 +132,7 @@ class GuidedGameControllerTest {
                     .andExpect(jsonPath("$.title").value("Sicilian"));
             mvc.perform(get(BASE + "/games").cookie(SESSION))
                     .andExpect(jsonPath("$.games[0].id").value(id))
+                    .andExpect(jsonPath("$.games[0].judged").value(1))
                     .andExpect(jsonPath("$.games[0].inaccuracies").value(1))
                     .andExpect(jsonPath("$.games[0].plies").value(2));
             mvc.perform(write(post(BASE + "/games/" + id + "/stop"), null))

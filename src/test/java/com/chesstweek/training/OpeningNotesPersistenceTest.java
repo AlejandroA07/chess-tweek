@@ -32,6 +32,9 @@ class OpeningNotesPersistenceTest {
             notes.save("owner", london, "My plan: Ne5 and f4.");
             notes.save("owner", sicilian, "Line one\nLine two");
             assertThat(notes.note("someone-else", london)).isEmpty();
+            assertThat(notes.notes("someone-else")).isEmpty();
+            assertThat(notes.notes("owner")).extracting(own -> own.position().fen())
+                    .containsExactlyInAnyOrder(london.fen(), sicilian.fen());
 
             assertThatThrownBy(() -> notes.save("owner", sicilian, "x".repeat(4001)))
                     .isInstanceOf(IllegalArgumentException.class);
@@ -42,6 +45,11 @@ class OpeningNotesPersistenceTest {
             var notes = restarted.getBean(OpeningNotes.class);
             assertThat(notes.note("owner", london).orElseThrow().text()).isEqualTo("My plan: Ne5 and f4.");
             assertThat(notes.note("owner", sicilian).orElseThrow().text()).isEqualTo("Line one\nLine two");
+
+            // The last changed note comes first.
+            notes.save("owner", london, "Changed.");
+            assertThat(notes.notes("owner")).extracting(own -> own.note().text())
+                    .containsExactly("Changed.", "Line one\nLine two");
 
             notes.save("owner", london, "  ");
             notes.delete("owner", sicilian);

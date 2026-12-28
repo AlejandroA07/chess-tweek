@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { gameReviewHref } from '../games/gameRef'
 import { newRepertoireHref } from './repertoireApi'
+import { failureOf, otherFailure } from './explorerNotes'
+import { NotePanel } from './NotePanel'
 import { StudiesAtPosition } from './OpeningStudySources'
 import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
@@ -13,19 +15,14 @@ import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
 import { NeedsPiece } from '../../shared/ui/NeedsPiece'
 import {
   explorerHref,
-  ExplorerRequestError,
   studyHref,
   fetchLichess,
   fetchLine,
   fetchMasters,
   fetchMyGames,
-  fetchNote,
   games,
-  NOTE_LIMIT,
   percent,
   RATING_GROUPS,
-  deleteNote,
-  saveNote,
   SPEED_LABELS,
   SPEEDS,
   type Database,
@@ -36,7 +33,6 @@ import {
   type Line,
   type MyGamesFilter,
   type MyGamesStatistics,
-  type Note,
   type RatingGroup,
   type Results,
   type Speed,
@@ -60,24 +56,6 @@ function ratingLabel(group: RatingGroup) {
   const next = RATING_GROUPS[index + 1]
   if (group === 0) return 'Below 1000'
   return next === undefined ? `${group} and above` : `${group}–${next - 1}`
-}
-
-function failureOf(error: unknown): ExplorerFailure | null {
-  if (error instanceof DOMException && error.name === 'AbortError') return null
-  return error instanceof ExplorerRequestError ? error.failure : { kind: 'unavailable' }
-}
-
-/**
- * Hands a lost session to the app and returns null; returns any other failure, or null for a
- * cancelled request.
- */
-function otherFailure(error: unknown, onSessionFailure: (failure: SessionFailure) => void): ExplorerFailure | null {
-  const failure = failureOf(error)
-  if (failure !== null && (failure.kind === 'not_connected' || failure.kind === 'session_unavailable')) {
-    onSessionFailure(failure.kind)
-    return null
-  }
-  return failure
 }
 
 /**
@@ -105,9 +83,6 @@ type ReadyStats =
   | { kind: 'mine'; data: MyGamesStatistics }
 
 type StatsState = { kind: 'loading' } | ReadyStats | { kind: 'failed'; failure: ExplorerFailure }
-
-/** Every read of the owner's notes starts with this key, so saving a note refreshes them all. */
-const NOTES_QUERY = ['notes'] as const
 
 function Explorer({ route, onSessionFailure }: { route: ExplorerRoute; onSessionFailure: (failure: SessionFailure) => void }) {
   const [line, setLine] = useState<Line | null>(null)
@@ -374,110 +349,4 @@ function ResultBar({ results }: { results: Results }) {
       <span className={styles.barBlack} style={{ flexGrow: results.black }} />
     </span>
   </span>
-}
-
-type NoteState =
-  | { kind: 'loading' }
-  | { kind: 'ready'; note: Note | null }
-  | { kind: 'failed' }
-
-export function NotePanel({ fen, onEditingChange, onSessionFailure }: {
-  fen: string | null
-  onEditingChange: (editing: boolean) => void
-  onSessionFailure: (failure: SessionFailure) => void
-}) {
-  const queryClient = useQueryClient()
-  const noteQuery = useQuery({
-    queryKey: [...NOTES_QUERY, 'at', fen],
-    queryFn: fen === null ? skipToken : ({ signal }) => fetchNote(fen, signal),
-  })
-  const noteFailure = useReadFailure(noteQuery, otherFailure, onSessionFailure, ignoreFailure)
-  const noteView = failureView(noteQuery, noteFailure)
-  const state: NoteState = noteView.kind === 'ready'
-    ? { kind: 'ready', note: noteView.data }
-    : noteView.kind === 'failed' ? { kind: 'failed' } : noteView
-  const [editing, setEditing] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const textId = useId()
-  const editRef = useRef<HTMLTextAreaElement>(null)
-
-  const isEditing = editing !== null
-  useEffect(() => {
-    if (isEditing) editRef.current?.focus()
-    onEditingChange(isEditing)
-  }, [isEditing, onEditingChange])
-
-  const [shownFor, setShownFor] = useState(fen)
-  if (shownFor !== fen) {
-    // A status line, an open editor, and a pending confirmation belong to the position they
-    // were opened for.
-    setShownFor(fen)
-    setMessage(null)
-    setEditing(null)
-    setConfirming(false)
-  }
-
-  const run = async (action: () => Promise<void>, success: string, failure: string) => {
-    setBusy(true)
-    setMessage(null)
-    try {
-      await action()
-      setEditing(null)
-      setConfirming(false)
-      setMessage(success)
-      void queryClient.invalidateQueries({ queryKey: NOTES_QUERY })
-      headingRef.current?.focus()
-    } catch (error: unknown) {
-      if (otherFailure(error, onSessionFailure) !== null) setMessage(failure)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const note = state.kind === 'ready' ? state.note : null
-
-  return <section className={panelStyles.panel} aria-labelledby="note-title">
-    <h2 id="note-title" ref={headingRef} tabIndex={-1}>Note for this position</h2>
-    {message && <p role="status" className={panelStyles.muted}>{message}</p>}
-    {state.kind === 'loading' && <p role="status">Loading the note…</p>}
-    {state.kind === 'failed' && <div className={panelStyles.notice} role="alert">
-      <p>The note could not be loaded.</p>
-      <button type="button" onClick={() => void noteQuery.refetch()}>Try again</button>
-    </div>}
-    {state.kind === 'ready' && editing === null && <>
-      {note === null && <p className={panelStyles.muted}>No note for this position.</p>}
-      {note !== null && <article className={styles.note}>
-        <p className={styles.noteText}>{note.text}</p>
-      </article>}
-      <div className={styles.noteActions}>
-        <button type="button" onClick={() => setEditing(note?.text ?? '')}>{note === null ? 'Add note' : 'Edit note'}</button>
-        {note !== null && !confirming &&
-          <button type="button" className={styles.textButton} onClick={() => setConfirming(true)}>Delete note</button>}
-      </div>
-      {confirming && <div className={styles.confirm} role="group" aria-label="Delete your note">
-        <p>Delete your note at this position? It cannot be brought back.</p>
-        <button type="button" autoFocus onClick={() => setConfirming(false)}>Keep note</button>
-        <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void run(() => deleteNote(fen!), 'Your note was deleted.', 'The note was not deleted. Nothing has changed.')}>Delete note</button>
-      </div>}
-    </>}
-    {editing !== null && <form className={styles.editor} onSubmit={(event) => {
-      event.preventDefault()
-      const text = editing
-      void run(() => saveNote(fen!, text), text.trim() === '' ? 'The note was removed.' : 'Your note was saved.', 'The note was not saved. Nothing has changed.')
-    }}>
-      <label htmlFor={textId}>Your note</label>
-      <textarea id={textId} ref={editRef} value={editing} maxLength={NOTE_LIMIT} rows={8}
-        aria-describedby={`${textId}-help`} onChange={(event) => setEditing(event.target.value)} />
-      <p id={`${textId}-help`} className={panelStyles.muted}>
-        Up to {NOTE_LIMIT.toLocaleString()} characters ({editing.length.toLocaleString()} used). Line breaks are kept.
-      </p>
-      <div className={styles.noteActions}>
-        <button type="submit" className={styles.primaryButton} disabled={busy}>{busy ? 'Saving…' : 'Save note'}</button>
-        <button type="button" onClick={() => setEditing(null)} disabled={busy}>Cancel</button>
-      </div>
-    </form>}
-  </section>
 }

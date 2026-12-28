@@ -1,6 +1,6 @@
 # Explorer
 
-Status: **part 1 is merged (#274) and part 2 is built; parts 3 and 4 are not.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
+Status: **parts 1 (#274) and 2 (#276) are merged. Part 3 is built, with the studies and notes in the right column. Part 4 is not built.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
 
 Practice positions becomes the **Explorer**: one board to move pieces freely, play against replies, ask Stockfish, and read studies and notes. It takes over what is worth keeping from the openings Explorer and from "Study this variation", which both go.
 
@@ -17,7 +17,7 @@ Practice positions becomes the **Explorer**: one board to move pieces freely, pl
 9. Playing another move earlier in a game replaces the moves after it. Repertoires are for keeping several lines.
 
 10. All switches are in the settings box.
-11. The upper half of the left column is the most played Lichess moves. The lower half is for studies, notes and Wikibooks. The right column has room too, so the owner tries both places in the running app before one is kept.
+11. The upper half of the left column is the most played Lichess moves. The lower half was for studies, notes and Wikibooks, or the free half of the right column, once both were tried. On 2026-12-28 the owner left the choice open to whoever builds it, and the right column was kept: the Lichess moves then have the whole left column and show without scrolling.
 
 ## Proposed from the discussion
 
@@ -56,10 +56,9 @@ Four switches in the settings box. The Autoreplay switch moves there from the le
 
 ## The page
 
-- **Left, upper half:** the most played Lichess moves.
-- **Left, lower half:** Studies, Note and Wikibooks, each folded to one line, such as "2 studies cover this position" and "You have a note here". Opening one shows it there, and it scrolls inside its box.
+- **Left:** the most played Lichess moves, down to the board's bottom edge.
 - **Right, upper half:** the opening's name and code, then the moves with the verdict. The name comes from the bundled opening table: the last named position on the way, so it needs no internet.
-- **Right, lower half:** free, as today. It is the other place to try for Studies, Note and Wikibooks. They are built to fit either column, and the owner chooses after trying both.
+- **Right, lower half:** Studies, Note and Wikibooks, each folded to one line, such as "2 studies cover this position" and "You have a note here". Opening one shows it there, and it scrolls inside its box.
 - **At the foot:** Starting position, Flip board, Save and Settings.
 - **Under the board:** the owner's games, as today, and **Your notes**.
 
@@ -70,14 +69,14 @@ At 1280 by 720 the board and both columns fit without scrolling the page.
 - The panel lists the chapters that reach this position, by any order of moves, with the author's comment and next moves. Side lines are folded under their chapter, as in `study-side-lines.md`.
 - With Autoreplay on, the line says only how many studies there are. The rest shows when it is opened, because it gives the answer away.
 - **Step through this chapter** shows the chapter's moves and comments on the same board. **Back to your game** returns to where the owner was. **Go on from here** starts a new game at that position, and asks first when the current one is not saved.
-- At the foot of the panel: **Add a study**. Without a study here, only this shows.
+- At the foot of the panel: **Add a study**. Without a study here, only this shows. Refreshing and removing studies stays on the Studies page.
 - **Read about this opening on Wikibooks** has its own line below Studies and loads the page when clicked, also with the Studies switch off. The text keeps its source, licence and link. It needs moves from the normal starting position, so it is left out elsewhere.
 
 ### Notes
 
 - One note for each position, saved with its own button. It does not depend on saving the game, and shows whenever the position is reached, also in a reopened game.
-- **Your notes** lists every note, newest first, with the opening's name and the start of its text. A click opens the board at that position.
-- While a note is being written, the board does not move, as in the openings Explorer today.
+- **Your notes** lists every note, newest first, with the opening's name and the start of its text. A click opens the board at that position. The bundled opening table names only some positions, so a note elsewhere is listed by its move number and the side to move. The list shows only when there is a note.
+- While a note is being written, the board does not move and the page's other buttons wait, as in the openings Explorer today.
 
 ### Saving
 
@@ -94,8 +93,8 @@ An unsaved game is still discarded when the owner leaves. Its notes stay.
 - An address with a line opens the board after those moves. Going back into them and playing another move is allowed. Nothing is stored until the first other move or Save.
 - My Openings and Game Review link to it. Their separate links to "Study this variation" go.
 - The old addresses keep working: `#/openings/explore…` and `#/openings/study…` open the same line here, and `#/training/thinking/game…` opens the Explorer or the saved game.
-- "Explorer" replaces "Practice positions" in Training. The one under Openings leaves its menu and dashboard after part 3.
-- Until then it is named **Old Explorer** and keeps its address, because notes can only be read and written there (owner decision, 2026-12-28). My Openings links to it for notes, and the links to "Study this variation" stay as well.
+- "Explorer" replaces "Practice positions" in Training. The one under Openings left its menu and dashboard with part 3.
+- It is titled **Old Explorer** and its address still opens it until part 4. My Openings links to the Explorer for notes, and "Study this variation" leads back to it. The links to "Study this variation" stay until part 4 as well.
 
 ## What goes
 
@@ -131,7 +130,7 @@ Each part leaves the app working. Removing comes last, so nothing is missing in 
 
 1. **The switches:** moves without a verdict, the two Stockfish switches, verdicts for both sides, and replacing any move.
 2. **The Explorer:** the new name and address, starting from any line, the opening's name, Save, and the links from My Openings and Game Review.
-3. **Studies and notes:** the panels, stepping through a chapter, Wikibooks and Your notes. The owner tries them in both columns before it is finished.
+3. **Studies and notes:** the panels, stepping through a chapter, Wikibooks and Your notes.
 4. **Removal:** the old Explorer, "Study this variation" with its puzzles, and the playthroughs. The other specs and the glossary are updated to match.
 
 Removing Openings Puzzles from Training (`feature/remove-openings-puzzles`) comes before part 4, because both change the puzzle tables.

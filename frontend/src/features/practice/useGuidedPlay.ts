@@ -326,6 +326,20 @@ export function useGuidedPlay({
     }
   }
 
+  /** Opens another line on the board, seen from {@code owner}'s side; an unsaved game is discarded. */
+  const openLine = (next: Line, owner: Side) => {
+    if (game !== null && !game.saved) void deleteGame(game.id).catch(() => undefined)
+    setGame(null)
+    setChosen(null)
+    setLine(next)
+    setLineIndex(next.moves.length)
+    setSide(owner)
+    setMessage(null)
+    setReplyError(null)
+    setBoardKey((key) => key + 1)
+    asked.current = null
+  }
+
   /** Opens one of the owner's games on the board, just before their first mistake. */
   const choose = (entry: CatalogGame) => {
     if (game !== null && !game.saved) void deleteGame(game.id).catch(() => undefined)
@@ -340,6 +354,6 @@ export function useGuidedPlay({
   return {
     game, update, side, chosen, review, preview, line, index, setIndex, plies, tooLate, fen, orientation, turn, canStart,
     busy, message, setMessage, replyError, boardKey, bothSides, repliesOver,
-    play, playFrom, judge, askReply, beginForOpponent, beginLine, flip, reset, choose,
+    play, playFrom, judge, askReply, beginForOpponent, beginLine, openLine, flip, reset, choose,
   }
 }

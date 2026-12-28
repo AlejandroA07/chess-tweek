@@ -7,20 +7,18 @@ import { requestUrl, settle } from '../../test/fetchStub'
 describe('OpeningsDashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows Old Explorer, My Openings, Studies, and Repertoires cards with their status lines', async () => {
+  it('shows My Openings, Studies, and Repertoires cards with their status lines', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => respond(requestUrl(input), {}))))
     renderWithRouter(<OpeningsDashboard connectionState="connected" onSessionFailure={vi.fn()} />)
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent))
-      .toEqual(['Old Explorer', 'My Openings', 'Studies', 'Repertoires'])
-    expect(screen.getByRole('link', { name: 'Open Old Explorer' })).toHaveAttribute('href', '#/openings/explore')
+      .toEqual(['My Openings', 'Studies', 'Repertoires'])
     expect(screen.getByRole('link', { name: 'Open My Openings' })).toHaveAttribute('href', '#/openings/mine')
     expect(screen.getByRole('link', { name: 'Open Studies' })).toHaveAttribute('href', '#/openings/studies')
     expect(screen.getByRole('link', { name: 'Open Repertoires' })).toHaveAttribute('href', '#/openings/repertoires')
-    // Four cards fill two rows of two.
-    expect(screen.getByRole('list', { name: 'Openings areas' })).toHaveAttribute('data-columns', '2')
+    // Three cards fill one row. The old explorer is no longer offered.
+    expect(screen.getByRole('list', { name: 'Openings areas' })).toHaveAttribute('data-columns', '3')
 
-    expect(screen.getByText('Masters, Lichess, and your own games')).toBeInTheDocument()
     expect(await screen.findByText('2 openings')).toBeInTheDocument()
     expect(await screen.findByText('1 of 20 studies saved')).toBeInTheDocument()
     expect(await screen.findByText('2 repertoires with 9 prepared moves')).toBeInTheDocument()
@@ -29,7 +27,7 @@ describe('OpeningsDashboard', () => {
   it('says so and requests nothing while the account cannot be read', () => {
     vi.stubGlobal('fetch', vi.fn())
     renderWithRouter(<OpeningsDashboard connectionState="unavailable" onSessionFailure={vi.fn()} />)
-    expect(screen.getAllByText('Could not be loaded')).toHaveLength(4)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(3)
     expect(fetch).not.toHaveBeenCalled()
   })
 

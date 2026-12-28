@@ -6,7 +6,7 @@ import type { ReplySettings } from './GuidedGameSettings'
 import { useStoredSwitch } from './useStoredSwitch'
 
 /**
- * The three switches, remembered on this computer, and how the opponent replies while Autoreplay
+ * The switches, remembered on this computer, and how the opponent replies while Autoreplay
  * is on: by rank or range, and Stockfish's rating where no games are left, checked against the
  * limits the saved games report (docs/specs/explorer.md, "The switches").
  */
@@ -15,6 +15,7 @@ export function useReplySettings(initialGame: Game | null, savedGames: SavedGame
   const [autoreplay, setAutoreplay] = useStoredSwitch('chess-tweek.explorer.autoreplay', false)
   const [stockfishReplies, setStockfishReplies] = useStoredSwitch('chess-tweek.explorer.stockfish-replies', true)
   const [verdicts, setVerdicts] = useStoredSwitch('chess-tweek.explorer.stockfish-verdicts', false)
+  const [studies, setStudies] = useStoredSwitch('chess-tweek.explorer.studies', true)
   const [reply, setReply] = useState<ReplySettings>(() => {
     const opponent = initialGame?.opponent
     if (opponent?.kind !== 'common_replies') return { mode: 'rank', rank: 1, from: 1, to: 2 }
@@ -30,6 +31,6 @@ export function useReplySettings(initialGame: Game | null, savedGames: SavedGame
   const opponent: Opponent = reply.mode === 'rank'
     ? { kind: 'common_replies', from: reply.rank, to: reply.rank }
     : { kind: 'common_replies', from: reply.from, to: reply.to }
-  const switches = { autoreplay, setAutoreplay, stockfishReplies, setStockfishReplies, verdicts, setVerdicts }
+  const switches = { autoreplay, setAutoreplay, stockfishReplies, setStockfishReplies, verdicts, setVerdicts, studies, setStudies }
   return { ...switches, reply, setReply, rating, setRating, limits, ratingValue, rangeError, settingsReady, opponent }
 }

@@ -917,8 +917,24 @@ export interface NoteBody {
     updatedAt: DateAsString;
 }
 
+export interface NoteOpening {
+    eco: string;
+    name: string;
+}
+
 export interface NoteResponse {
     note: NoteBody | null;
+}
+
+export interface NotesResponse {
+    notes: NoteSummary[];
+}
+
+export interface NoteSummary {
+    excerpt: string;
+    fen: string;
+    opening: NoteOpening | null;
+    updatedAt: DateAsString;
 }
 
 export interface Observation {

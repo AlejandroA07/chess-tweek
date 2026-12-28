@@ -1,6 +1,7 @@
 package com.chesstweek.openings.api;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -14,6 +15,9 @@ public interface OpeningNotes {
 
     /** The note at a position, if any. */
     Optional<Note> note(String accountId, ExplorerPosition position);
+
+    /** Every note of the account with its position, the last changed first. */
+    List<PositionNote> notes(String accountId);
 
     /**
      * Saves the owner's text for a position; blank text removes the note.
@@ -29,6 +33,15 @@ public interface OpeningNotes {
         public Note {
             Objects.requireNonNull(text);
             Objects.requireNonNull(updatedAt);
+        }
+    }
+
+    /** A note and the position it belongs to. */
+    record PositionNote(ExplorerPosition position, Note note) {
+
+        public PositionNote {
+            Objects.requireNonNull(position);
+            Objects.requireNonNull(note);
         }
     }
 

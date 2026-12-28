@@ -444,6 +444,9 @@ describe('GuidedGame', () => {
     await ready()
     play('e2', 'white pawn', 'e4')
     await screen.findByRole('button', { name: 'Show 1… e5' })
+    // The notes and studies of a position are looked up as the board shows it.
+    const played = () => requests.filter((request) => !/^GET \/api\/(explorer\/notes|study\/sources\/at)\?/.test(request))
+    const before = played()
     const sent = requests.length
 
     // The same move again changes nothing: the board steps on to the reply that followed it.
@@ -451,7 +454,7 @@ describe('GuidedGame', () => {
     expect(screen.getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('data-later', 'true')
     play('e2', 'white pawn', 'e4')
     expect(screen.getByRole('button', { name: 'Show 1… e5' })).toHaveAttribute('aria-current', 'step')
-    expect(requests).toHaveLength(sent)
+    expect(played()).toEqual(before)
 
     fireEvent.click(screen.getByRole('button', { name: 'First position' }))
     play('d2', 'white pawn', 'd4')
@@ -1098,6 +1101,9 @@ function stub(handler: Handler, savedGames: unknown[] = [], startGames: unknown 
     if (method === 'GET' && url.startsWith('/api/explorer/lichess?')) {
       return json(explorer(decodeURIComponent(url.slice(url.indexOf('fen=') + 4).split('&')[0]).replace(/\+/g, ' ')))
     }
+    if (method === 'GET' && url.startsWith('/api/explorer/notes?')) return json({ note: null })
+    if (method === 'GET' && url === '/api/explorer/notes/list') return json({ notes: [] })
+    if (method === 'GET' && url.startsWith('/api/study/sources/at?')) return json({ matches: [], chapterCount: 0 })
     if (method === 'GET' && url === GAMES) {
       return json({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: savedGames })
     }

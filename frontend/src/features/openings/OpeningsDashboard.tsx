@@ -3,18 +3,18 @@ import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } fr
 import { ExplorerRequestError, StudyRequestError, fetchSources } from './openingExplorer'
 import { loadRepertoires, REPERTOIRES, RepertoireRequestError, type RepertoireList } from './repertoireApi'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
-import { EXPLORER, MY_OPENINGS, STUDIES } from './openingsRoutes'
+import { MY_OPENINGS, STUDIES } from './openingsRoutes'
 import { reloadPage } from '../../shared/ui/reloadPage'
 import { loadCards, savedOpeningsText } from './savedOpenings'
 
-export { EXPLORER, MY_OPENINGS, OPENINGS_HOME, OPENINGS_SECTIONS, openingsPage, STUDIES } from './openingsRoutes'
+export { MY_OPENINGS, OPENINGS_HOME, OPENINGS_SECTIONS, openingsPage, STUDIES } from './openingsRoutes'
 
 type SessionFailure = 'not_connected' | 'session_unavailable'
 
 const LOADING: CardStatus = { kind: 'loading' }
 
 /**
- * The Openings Dashboard: the explorer, the owner's openings, and the saved Lichess studies.
+ * The Openings Dashboard: the owner's openings, the saved Lichess studies, and the repertoires.
  * Nothing is requested until the local account is open.
  */
 export function OpeningsDashboard({
@@ -48,12 +48,6 @@ export function OpeningsDashboard({
       label="Openings areas"
       heading="Openings areas"
       cards={[
-        {
-          title: 'Old Explorer',
-          detail: 'Replaced by the Explorer in Training, and kept for its notes and studies until they move there. What masters, Lichess players, and you have played from any position, with your notes, Study this variation, and a playthrough against Stockfish.',
-          href: EXPLORER,
-          status: connectedStatus(connectionState, { kind: 'ready', text: 'Masters, Lichess, and your own games' }),
-        },
         {
           title: 'My Openings',
           detail: 'A card for each opening you add, with the variations you save on it. Each one opens a page with its puzzles and the studies and repertoires you connect to it.',

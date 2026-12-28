@@ -1,6 +1,6 @@
 # Openings Puzzles: replacing Puzzle Loop
 
-Status: removed on 2026-12-27 by the owner, with its pages, API, index and progress (migration V70). The attempts stay in the Training Lists. Its old addresses open the Training Dashboard. An opening's page in My Openings leads to its puzzles in Puzzles and, over the board, to Study this variation (`my-openings.md`); Woodpecker's Opening set uses the same openings. The rest of this document describes the feature as it was. The next section replaced what the later ones say about two fixed openings.
+Status: removed on 2026-12-27 by the owner, with its pages, API, index and progress (migration V70). The attempts stay in the Training Lists. Its old addresses open the Training Dashboard. An opening's page in My Openings leads to its puzzles in Puzzles and to the Explorer (`my-openings.md`); Woodpecker's Opening set uses the same openings. The rest of this document describes the feature as it was. The next section replaced what the later ones say about two fixed openings.
 
 ## The owner's openings (owner decision, 2026-12-27)
 

@@ -5,7 +5,7 @@ Owner decision of 2026-12-26 for issue #226: the built-in Stockfish is a **fallb
 ## Rules
 
 1. The Mac's Stockfish is always preferred. While it works, the built-in one is never started.
-2. When the Mac's Stockfish is not found, cannot be started, or does not answer as Stockfish, an open page of the app does the task instead. This covers every engine feature: Play Stockfish, Practice positions, playthroughs, repertoire training, studies and game analysis. With no page open, the feature says that Stockfish is unavailable, as before.
+2. When the Mac's Stockfish is not found, cannot be started, or does not answer as Stockfish, an open page of the app does the task instead. This covers every engine feature: Play Stockfish, the Explorer, repertoire training, studies and game analysis. With no page open, the feature says that Stockfish is unavailable, as before.
 3. The built-in engine needs no setup. It measures its own speed the first time it is used, in about a second, and keeps that profile apart from the Mac's benchmark.
 4. Settings shows the state of the Mac's Stockfish and says when the built-in one stands in. **Test Engine** always tests the Mac's.
 5. A review records which engine made it. One made by the built-in engine says so, and can be made again once the Mac's Stockfish works. A review by the Mac's Stockfish is never replaced.

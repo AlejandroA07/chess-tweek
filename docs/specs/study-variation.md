@@ -1,5 +1,7 @@
 # Study this variation: its name
 
+Status: removed on 2026-12-28 with the page it describes (`explorer.md`, part 4). The Explorer names its position by the same rule: the last position on the way that the bundled opening table names.
+
 The owner's decision of 2026-12-24, after the owner checks of #154 showed 1. d4 d5 titled "Semi-Slav Defense: Anti-Moscow Gambit".
 
 ## The rule

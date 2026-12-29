@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { boardLineHref, EXPLORER } from './explorerRoute'
 import { GuidedGame } from './GuidedGame'
 import { PlayGame } from './PlayGame'
-import { GuidedReasoning } from '../puzzles/GuidedReasoning'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import { TacticPatternsHome, TacticFamilyPage, TacticFamilyPlayer } from '../puzzles/TacticPatterns'
@@ -13,14 +12,13 @@ import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPendi
 import { reloadPage } from '../../shared/ui/reloadPage'
 
 export {
-  GUIDED,
   TACTIC_PATTERNS,
   THINKING_HOME,
   thinkingRoute,
   trainingRedirect,
   type ThinkingRoute,
 } from './trainingRoutes'
-import { GUIDED, PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, WOODPECKER, type ThinkingRoute } from './trainingRoutes'
+import { PLAY_A_GAME, TACTIC_PATTERNS, WOODPECKER, type ThinkingRoute } from './trainingRoutes'
 
 export function ThinkingPractice({
   connectionState,
@@ -36,11 +34,6 @@ export function ThinkingPractice({
 }) {
   if (route.kind === 'home') {
     return <PracticeHome connectionState={connectionState} onSessionFailure={onSessionFailure} />
-  }
-  if (route.kind === 'guided') {
-    // Guided Reasoning practises the account's own Hard to Solve puzzles, so it needs the local account.
-    if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    return <GuidedReasoning backHref={THINKING_HOME} onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'play') {
     // The games and the results at each rating are kept for the account.
@@ -90,12 +83,6 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     detail: 'A clean game against Stockfish at any rating from 400 to full strength: only the board and your clock, with the openings you choose for it.',
     href: PLAY_A_GAME,
     status: 'play',
-  },
-  {
-    title: 'Guided Reasoning',
-    detail: 'Your hardest Own Puzzles, the ones you missed more than once or needed a hint for, with every question to ask before a move beside the board.',
-    href: GUIDED,
-    status: 'reasoning',
   },
   {
     title: 'Tactic patterns',

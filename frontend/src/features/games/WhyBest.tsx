@@ -1,5 +1,6 @@
 // "Show me why", in the review and in Test mode: the two lines play themselves on the board.
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { BoardSteps } from '../../shared/chess/boardSteps'
 import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'
 import { EvaluationBar } from '../../shared/chess/EvaluationBar'
@@ -10,10 +11,12 @@ import styles from './WhyBest.module.css'
 export const FRAME_MS = 1600
 export const IDEA_MS = 3600
 
-export function WhyBest({ story, orientation, closeLabel, onClose }: {
+export function WhyBest({ story, orientation, closeLabel, wordsHost = null, onClose }: {
   story: WhyStory
   orientation: BoardOrientation
   closeLabel: string
+  /** Where the words and buttons go when only the board has room here, as in Test mode's layout. */
+  wordsHost?: HTMLElement | null
   onClose: () => void
 }) {
   const { frames, readMore } = story
@@ -39,25 +42,28 @@ export function WhyBest({ story, orientation, closeLabel, onClose }: {
     setPlaying(false)
     setIndex(Math.min(last, Math.max(0, next)))
   }
-  return (
+  const board = (
+    <div className={styles.boardRow}>
+      <EvaluationBar evaluation={frame.evaluation} orientation={orientation} />
+      <ChessBoard
+        fen={frame.fen}
+        orientation={orientation}
+        label={`${frame.caption} ${idea ?? ''}`.trim()}
+        highlight={frame.highlight}
+        arrow={frame.arrow}
+        pointers={frame.pointers}
+        spots={frame.spots}
+      />
+    </div>
+  )
+  const words = (
     <section className={styles.why} aria-label="Show me why">
       <h3 ref={headingRef} tabIndex={-1}>{frame.part === 'played' ? 'After the move played' : 'With the best move'}</h3>
       <p className={styles.caption} aria-live="polite">
         <span>{frame.caption}</span>
         {idea !== null && <strong>{idea}</strong>}
       </p>
-      <div className={styles.boardRow}>
-        <EvaluationBar evaluation={frame.evaluation} orientation={orientation} />
-        <ChessBoard
-          fen={frame.fen}
-          orientation={orientation}
-          label={`${frame.caption} ${idea ?? ''}`.trim()}
-          highlight={frame.highlight}
-          arrow={frame.arrow}
-          pointers={frame.pointers}
-          spots={frame.spots}
-        />
-      </div>
+      {wordsHost === null && board}
       <div className={styles.controls}>
         <button type="button" className={styles.play} onClick={() => {
           if (atEnd) setIndex(0)
@@ -82,4 +88,5 @@ export function WhyBest({ story, orientation, closeLabel, onClose }: {
       )}
     </section>
   )
+  return wordsHost === null ? words : <>{board}{createPortal(words, wordsHost)}</>
 }

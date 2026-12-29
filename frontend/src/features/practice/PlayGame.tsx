@@ -13,7 +13,7 @@ import { PlayBoard } from './PlayBoard'
 import { PlayOpenings, PlayStanding } from './PlaySetup'
 import { resultText } from './playText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
-import { useStoredSwitch } from './useStoredSwitch'
+import { useStoredSwitch } from '../../shared/ui/useStoredSwitch'
 import { THINKING_HOME } from './trainingRoutes'
 import styles from './ThinkingPractice.module.css'
 

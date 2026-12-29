@@ -1,12 +1,12 @@
 /**
- * The questions Guided Reasoning shows beside the board: what to ask before a move, in the order a
- * careful player asks them. They extend the Read, Choose, Test, Verify routine with the checks a
- * hard position needs, so they still help when the move will not come. Guided Reasoning shows them;
- * six come from the lessons of the retired Grandmaster Thinking Method course.
+ * The questions to ask before a move, in the order a careful player asks them
+ * (docs/specs/puzzle-questions.md). They extend the Read, Choose, Test, Verify routine with the
+ * checks a hard position needs, so they still help when the move will not come. Six come from the
+ * lessons of the retired Grandmaster Thinking Method course.
  */
 export type QuestionGroup = { key: string; title: string; questions: string[] }
 
-export const REASONING_QUESTIONS: QuestionGroup[] = [
+export const QUESTION_GROUPS: QuestionGroup[] = [
   {
     key: 'changed',
     title: 'What changed?',
@@ -77,4 +77,4 @@ export const REASONING_QUESTIONS: QuestionGroup[] = [
   },
 ]
 
-export const QUESTION_COUNT = REASONING_QUESTIONS.reduce((total, group) => total + group.questions.length, 0)
+export const QUESTION_COUNT = QUESTION_GROUPS.reduce((total, group) => total + group.questions.length, 0)

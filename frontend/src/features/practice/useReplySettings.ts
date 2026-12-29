@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { GuidedGame as Game, Opponent, SavedGames } from './guidedGameApi'
 import { nearestRating } from './botRatings'
 import type { ReplySettings } from './GuidedGameSettings'
-import { useStoredSwitch } from './useStoredSwitch'
+import { useStoredSwitch } from '../../shared/ui/useStoredSwitch'
 
 /**
  * The switches, remembered on this computer, and how the opponent replies while Autoreplay

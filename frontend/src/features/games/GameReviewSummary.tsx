@@ -28,16 +28,18 @@ export function BackLink({ source, imported = null }: { source: GameSource; impo
   return <Link className={styles.backLink} to={to} state={state}>Back to {title}</Link>
 }
 
-export function ReviewHeader({ review, imported }: {
+export function ReviewHeader({ review, imported, compact = false }: {
   review: Review
   /** What an imported game's PGN said; null for any other game, and until it is read. */
   imported: ImportedGameDetail | null
+  /** In a column beside the board instead of across the page. */
+  compact?: boolean
 }) {
   const { game } = review
-  if (game.source === 'import') return <ImportedHeader review={review} imported={imported} />
+  if (game.source === 'import') return <ImportedHeader review={review} imported={imported} compact={compact} />
   const opponent = game.opponent.title ? `${game.opponent.title} ${game.opponent.name}` : game.opponent.name
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-compact={compact}>
       <BackLink source={game.source} />
       <p className={styles.result} data-result={game.result}>{titleCase(game.result)}</p>
       {game.analysis.puzzlesSolved && <p className={styles.solved}>Puzzles solved</p>}
@@ -57,13 +59,13 @@ export function ReviewHeader({ review, imported }: {
 }
 
 /** An imported game by its two players: neither is the owner. */
-function ImportedHeader({ review, imported }: { review: Review; imported: ImportedGameDetail | null }) {
+function ImportedHeader({ review, imported, compact }: { review: Review; imported: ImportedGameDetail | null; compact: boolean }) {
   const { game } = review
   const facts = imported === null ? [] : [imported.game.playedOn, imported.game.event].filter((fact) => fact !== null)
   // The catalog names no opening for an import; the moves do.
   const opening = game.opening ?? review.openings.at(-1) ?? null
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-compact={compact}>
       <BackLink source={game.source} imported={imported} />
       {imported !== null && imported.game.result !== '*' && <p className={styles.result}>{imported.game.result}</p>}
       {game.analysis.puzzlesSolved && <p className={styles.solved}>Puzzles solved</p>}

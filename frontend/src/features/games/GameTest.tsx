@@ -1,8 +1,9 @@
 // Test mode: the game plays itself and stops at each of its puzzles
 // (docs/specs/game-test-mode.md, decision 5).
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import styles from './GameTest.module.css'
 import { ChessBoard, InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { BoardLayout } from '../../shared/ui/BoardLayout'
 import {
   nextGameRunStep,
   requestOwnHint,
@@ -34,6 +35,7 @@ type Phase =
 
 export function GameTest({
   review,
+  header,
   puzzles,
   judged,
   onFinished,
@@ -41,6 +43,8 @@ export function GameTest({
   onSessionFailure,
 }: {
   review: GameReview
+  /** Names the game, above what the test says. */
+  header?: ReactNode
   /** The game's puzzles in move order; at least one. */
   puzzles: GamePuzzle[]
   /** The analyzed moves, which explain the puzzles made from them. */
@@ -64,7 +68,10 @@ export function GameTest({
   const [result, setResult] = useState<{ result: GameRunResult; total: number } | null>(null)
   /** The done puzzle's explanation is on the board. */
   const [explaining, setExplaining] = useState(false)
+  /** Where the explanation puts its words and buttons, in the left column. */
+  const [whyHost, setWhyHost] = useState<HTMLDivElement | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
 
   const failed = (error: unknown) => {
     const code = error instanceof PuzzleRequestError ? error.code : null
@@ -235,103 +242,119 @@ export function GameTest({
   const solved = phase.kind === 'done' ? judged.find((move) => move.ply === phase.attempt.puzzle.sourceGame.ply) : undefined
   const why = solved === undefined ? null : whyStory(solved, plies, imported ? side : 'You')
   return (
-    <section className={styles.test} aria-label="Test mode">
-      <div className={styles.board} data-active-board>
-        {why !== null && explaining ? (
-          <WhyBest story={why} orientation={orientation} closeLabel="Back to the puzzle" onClose={() => setExplaining(false)} />
-        ) : attempt === null ? (
-          <ChessBoard
-            fen={last === null ? review.initialFen : last.fen}
-            orientation={orientation}
-            label={last === null ? 'Starting position.' : `Position after ${moveLabel(last.ply, last.san)}.`}
-            highlight={last?.uci ?? null}
-            arrow={null}
-          />
-        ) : (
-          <InteractiveChessBoard
-            key={attempt.attemptId}
-            fen={attempt.positionFen}
-            orientation={orientation}
-            label={`Puzzle ${progress.position}: ${side} to move`}
-            disabled={busy || phase.kind === 'done'}
-            solution={null}
-            line={line}
-            initialLastMove={attempt.previousMove}
-            hintSquare={hintSquare}
-            onMove={move}
-          />
-        )}
-      </div>
-      <div className={styles.panel}>
-        <p className={styles.progress}>
-          Test mode · puzzle {Math.min(progress.position, progress.total)} of {progress.total}
-        </p>
-        <h2 ref={headingRef} tabIndex={-1}>{title(phase, side)}</h2>
-        {phase.kind === 'moving' && (
-          <>
-            <p>The game plays on to the next puzzle.</p>
-            <button type="button" className={styles.secondary} onClick={() => setIndex(phase.target)}>Skip to the puzzle</button>
-          </>
-        )}
-        {phase.kind === 'solving' && (
-          <>
-            <p>
-              In the game {imported ? side : 'you'} played {moveLabel(index + 1, plies[index].san)}. Find the better move.
-              {' '}You can try as often as you like.
-            </p>
-            <p className={styles.feedback} role="status">
-              {hintSquare !== null && <>Hint: move the piece on {hintSquare}. </>}
-              {feedback}
-            </p>
-            <div className={styles.actions}>
-              <button type="button" className={styles.secondary} disabled={busy || hintSquare !== null} onClick={() => void hint()}>
-                {hintSquare === null ? 'Hint' : 'Hint shown on the board'}
-              </button>
-              <button type="button" className={styles.secondary} disabled={busy} onClick={() => void reveal()}>Show solution</button>
-            </div>
-          </>
-        )}
-        {phase.kind === 'done' && (
-          <>
+    <BoardLayout
+      label="Test mode"
+      board={why !== null && explaining ? (
+        <WhyBest
+          story={why}
+          orientation={orientation}
+          closeLabel="Back to the puzzle"
+          wordsHost={whyHost}
+          onClose={() => setExplaining(false)}
+        />
+      ) : attempt === null ? (
+        <ChessBoard
+          fen={last === null ? review.initialFen : last.fen}
+          orientation={orientation}
+          label={last === null ? 'Starting position.' : `Position after ${moveLabel(last.ply, last.san)}.`}
+          highlight={last?.uci ?? null}
+          arrow={null}
+        />
+      ) : (
+        <InteractiveChessBoard
+          key={attempt.attemptId}
+          fen={attempt.positionFen}
+          orientation={orientation}
+          label={`Puzzle ${progress.position}: ${side} to move`}
+          disabled={busy || phase.kind === 'done'}
+          solution={null}
+          line={line}
+          initialLastMove={attempt.previousMove}
+          hintSquare={hintSquare}
+          controlsHost={controlsHost}
+          onMove={move}
+        />
+      )}
+      info={(
+        <div className={styles.panel}>
+          {/* The explanation needs the room in a low window. */}
+          {!explaining && header}
+          <p className={styles.progress}>
+            Test mode · puzzle {Math.min(progress.position, progress.total)} of {progress.total}
+          </p>
+          <h2 ref={headingRef} tabIndex={-1}>{title(phase, side)}</h2>
+          {phase.kind === 'moving' && <p>The game plays on to the next puzzle.</p>}
+          {phase.kind === 'solving' && (
+            <>
+              <p>
+                In the game {imported ? side : 'you'} played {moveLabel(index + 1, plies[index].san)}. Find the better move.
+                {' '}You can try as often as you like.
+              </p>
+              <p className={styles.feedback} role="status">
+                {hintSquare !== null && <>Hint: move the piece on {hintSquare}. </>}
+                {feedback}
+              </p>
+            </>
+          )}
+          {phase.kind === 'done' && (
             <p role="status">
               {phase.revealed && 'This puzzle does not count as solved in this run. '}
               {!imported && `Training List: ${LIST_LABELS[phase.list]}.`}
             </p>
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} disabled={busy} onClick={proceed}>Continue</button>
-              {why !== null && !explaining && (
-                <button type="button" className={styles.secondary} onClick={() => setExplaining(true)}>Show me why</button>
-              )}
-            </div>
-          </>
-        )}
-        {phase.kind === 'finished' && (
-          <>
+          )}
+          {phase.kind === 'finished' && (
             <p role="status">
               {phase.result.passed
                 ? 'You solved every puzzle in one run. The game now carries the Puzzles solved tag.'
                 : `You solved ${phase.result.solved} of ${phase.total}. Solve all of them in one run, without Show solution, to earn the Puzzles solved tag.`}
             </p>
-            <button type="button" className={styles.secondary} onClick={() => void startRun()}>Run again</button>
-          </>
-        )}
-        {phase.kind === 'failed' && (
-          <>
-            <p role="alert">{phase.text}</p>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={() => void (runId === null ? startRun() : openNext(runId))}
-            >
-              {runId === null ? 'Start again' : 'Try again'}
+          )}
+          {phase.kind === 'done' && <div ref={setWhyHost} className={styles.whyWords} />}
+          {phase.kind === 'failed' && <p role="alert">{phase.text}</p>}
+        </div>
+      )}
+      controls={(
+        <>
+          <div className={styles.actions}>
+            {phase.kind === 'moving' && (
+              <button type="button" className={styles.secondary} onClick={() => setIndex(phase.target)}>Skip to the puzzle</button>
+            )}
+            {phase.kind === 'solving' && (
+              <>
+                <button type="button" className={styles.secondary} disabled={busy || hintSquare !== null} onClick={() => void hint()}>
+                  {hintSquare === null ? 'Hint' : 'Hint shown on the board'}
+                </button>
+                <button type="button" className={styles.secondary} disabled={busy} onClick={() => void reveal()}>Show solution</button>
+              </>
+            )}
+            {phase.kind === 'done' && (
+              <>
+                <button type="button" className={styles.primary} disabled={busy} onClick={proceed}>Continue</button>
+                {why !== null && !explaining && (
+                  <button type="button" className={styles.secondary} onClick={() => setExplaining(true)}>Show me why</button>
+                )}
+              </>
+            )}
+            {phase.kind === 'finished' && (
+              <button type="button" className={styles.secondary} onClick={() => void startRun()}>Run again</button>
+            )}
+            {phase.kind === 'failed' && (
+              <button
+                type="button"
+                className={styles.secondary}
+                onClick={() => void (runId === null ? startRun() : openNext(runId))}
+              >
+                {runId === null ? 'Start again' : 'Try again'}
+              </button>
+            )}
+            <button type="button" className={phase.kind === 'finished' ? styles.primary : styles.secondary} onClick={onExit}>
+              {phase.kind === 'finished' ? 'Back to the review' : 'Leave Test mode'}
             </button>
-          </>
-        )}
-        <button type="button" className={phase.kind === 'finished' ? styles.primary : styles.secondary} onClick={onExit}>
-          {phase.kind === 'finished' ? 'Back to the review' : 'Leave Test mode'}
-        </button>
-      </div>
-    </section>
+          </div>
+          <div ref={setControlsHost} />
+        </>
+      )}
+    />
   )
 }
 

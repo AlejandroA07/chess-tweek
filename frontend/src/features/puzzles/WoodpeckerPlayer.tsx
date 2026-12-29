@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { BoardLayout } from '../../shared/ui/BoardLayout'
 import { routePath } from '../../shared/ui/routePath'
 import { WOODPECKER } from '../practice/trainingRoutes'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
@@ -42,6 +43,7 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const setId = useRef<number | null>(null)
   const { name } = WOODPECKER_KINDS[kind]
 
@@ -156,78 +158,92 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
   const attempt = 'attempt' in phase ? phase.attempt : null
   const side = attempt?.positionFen.split(' ')[1] === 'b' ? 'black' : 'white'
 
-  return <article className={puzzleStyles.playerPage}>
+  const back = <>
     <Link className={puzzleStyles.backLink} to={routePath(WOODPECKER)}>← Back to Woodpecker</Link>
     <h2 className={puzzleStyles.visuallyHidden}>{name}</h2>
-    {attempt === null && <section className={puzzleStyles.startPanel}>
-      {phase.kind === 'loading' && <p role="status">Loading the puzzle…</p>}
-      {phase.kind === 'over' && <>
-        <p role="status">There is no puzzle to solve in this set now. The Woodpecker page shows what comes next.</p>
-        <Link ref={overRef} className={puzzleStyles.primaryLink} to={routePath(WOODPECKER)}>Go to Woodpecker</Link>
+  </>
+
+  // The layout stays while the next puzzle loads, so nothing around the board jumps.
+  if (attempt === null) {
+    return <BoardLayout
+      label={name}
+      board={null}
+      info={<>
+        {back}
+        {phase.kind === 'loading' && <p role="status">Loading the puzzle…</p>}
+        {phase.kind === 'over' &&
+          <p role="status">There is no puzzle to solve in this set now. The Woodpecker page shows what comes next.</p>}
+        {phase.kind === 'failed' && <p className={puzzleStyles.error} role="alert">{phase.text}</p>}
       </>}
-      {phase.kind === 'failed' && <>
-        <p className={puzzleStyles.error} role="alert">{phase.text}</p>
-        <button className={puzzleStyles.primaryButton} type="button" onClick={() => void openNext()}>
+      controls={<div className={puzzleStyles.playerActions}>
+        {phase.kind === 'over' &&
+          <Link ref={overRef} className={puzzleStyles.primaryLink} to={routePath(WOODPECKER)}>Go to Woodpecker</Link>}
+        {phase.kind === 'failed' && <button className={puzzleStyles.primaryButton} type="button" onClick={() => void openNext()}>
           Open the puzzle again
-        </button>
-      </>}
-    </section>}
-    {attempt !== null && <section className={puzzleStyles.puzzleCard} aria-labelledby="woodpecker-puzzle">
-      <div className={puzzleStyles.board} data-active-board>
-        {phase.kind === 'paused'
-          ? <div className={styles.paused}><p>The board is hidden while you pause.</p></div>
-          : <InteractiveChessBoard
-              key={attempt.attemptId}
-              fen={attempt.positionFen}
-              orientation={side}
-              label={`Puzzle ${attempt.position}: ${side === 'black' ? 'Black' : 'White'} to move`}
-              disabled={busy}
-              solution={null}
-              line={line}
-              initialLastMove={attempt.setupMove}
-              onMove={move}
-            />}
-      </div>
-      <div className={puzzleStyles.panel}>
-        <p className={puzzleStyles.eyebrow}>{name} · Cycle {attempt.cycle}</p>
-        <h3 id="woodpecker-puzzle" ref={titleRef} tabIndex={-1}>{side === 'black' ? 'Black' : 'White'} to move</h3>
-        <dl className={puzzleStyles.facts}>
-          <div><dt>Puzzle</dt><dd>{attempt.position} of {attempt.size}</dd></div>
-          <div>
-            <dt>Solving time</dt>
-            <dd>{phase.kind === 'done'
-              ? solvingTime(phase.result.elapsedMillis)
-              : <SolvingClock key={attempt.attemptId} running={phase.kind === 'playing'} />}</dd>
-          </div>
-        </dl>
-        <div ref={statusRef} tabIndex={-1} className={puzzleStyles.status} aria-live="polite">
-          {phase.kind === 'paused' && <p>Paused. The clock is stopped.</p>}
-          {feedback !== null && phase.kind === 'playing' &&
-            <p className={puzzleStyles.feedback} data-outcome="correct">{feedback}</p>}
-          {phase.kind === 'done' && <Outcome solved={phase.solved} result={phase.result} />}
+        </button>}
+      </div>}
+    />
+  }
+
+  return <BoardLayout
+    labelledBy="woodpecker-puzzle"
+    board={phase.kind === 'paused'
+      ? <div className={styles.paused}><p>The board is hidden while you pause.</p></div>
+      : <InteractiveChessBoard
+          key={attempt.attemptId}
+          fen={attempt.positionFen}
+          orientation={side}
+          label={`Puzzle ${attempt.position}: ${side === 'black' ? 'Black' : 'White'} to move`}
+          disabled={busy}
+          solution={null}
+          line={line}
+          initialLastMove={attempt.setupMove}
+          controlsHost={controlsHost}
+          onMove={move}
+        />}
+    info={<>
+      {back}
+      <p className={puzzleStyles.eyebrow}>{name} · Cycle {attempt.cycle}</p>
+      <h3 id="woodpecker-puzzle" className={puzzleStyles.puzzleTitle} ref={titleRef} tabIndex={-1}>{side === 'black' ? 'Black' : 'White'} to move</h3>
+      <dl className={puzzleStyles.facts}>
+        <div><dt>Puzzle</dt><dd>{attempt.position} of {attempt.size}</dd></div>
+        <div>
+          <dt>Solving time</dt>
+          <dd>{phase.kind === 'done'
+            ? solvingTime(phase.result.elapsedMillis)
+            : <SolvingClock key={attempt.attemptId} running={phase.kind === 'playing'} />}</dd>
         </div>
-        {error !== null && <p className={puzzleStyles.error} role="alert">{error}</p>}
-        <div className={puzzleStyles.actions}>
-          {phase.kind === 'playing' && <>
-            <button className={puzzleStyles.secondaryButton} type="button" disabled={busy}
-              onClick={() => void pause(attempt, true)}>Pause</button>
-            <button className={puzzleStyles.textButton} type="button" disabled={busy}
-              onClick={() => void giveUp(attempt)}>Show solution</button>
-          </>}
-          {phase.kind === 'paused' && <button ref={resumeRef} className={puzzleStyles.primaryButton} type="button"
-            disabled={busy} onClick={() => void pause(attempt, false)}>Continue</button>}
-          {phase.kind === 'done' && (phase.result.cycleOver
-            ? <Link className={puzzleStyles.primaryLink} to={routePath(WOODPECKER)}>See your results</Link>
-            : <button className={puzzleStyles.primaryButton} type="button" onClick={() => void openNext()}>
-                Next puzzle
-              </button>)}
-        </div>
-        {phase.kind === 'playing' && <p className={puzzleStyles.muted}>
-          A wrong move or Show solution counts as missed. If you leave, this puzzle starts again.
-        </p>}
+      </dl>
+      <div ref={statusRef} tabIndex={-1} className={puzzleStyles.status} aria-live="polite">
+        {phase.kind === 'paused' && <p>Paused. The clock is stopped.</p>}
+        {feedback !== null && phase.kind === 'playing' &&
+          <p className={puzzleStyles.feedback} data-outcome="correct">{feedback}</p>}
+        {phase.kind === 'done' && <Outcome solved={phase.solved} result={phase.result} />}
       </div>
-    </section>}
-  </article>
+    </>}
+    controls={<>
+      {error !== null && <p className={puzzleStyles.error} role="alert">{error}</p>}
+      <div className={puzzleStyles.playerActions}>
+        {phase.kind === 'playing' && <>
+          <button className={puzzleStyles.secondaryButton} type="button" disabled={busy}
+            onClick={() => void pause(attempt, true)}>Pause</button>
+          <button className={puzzleStyles.textButton} type="button" disabled={busy}
+            onClick={() => void giveUp(attempt)}>Show solution</button>
+        </>}
+        {phase.kind === 'paused' && <button ref={resumeRef} className={puzzleStyles.primaryButton} type="button"
+          disabled={busy} onClick={() => void pause(attempt, false)}>Continue</button>}
+        {phase.kind === 'done' && (phase.result.cycleOver
+          ? <Link className={puzzleStyles.primaryLink} to={routePath(WOODPECKER)}>See your results</Link>
+          : <button className={puzzleStyles.primaryButton} type="button" onClick={() => void openNext()}>
+              Next puzzle
+            </button>)}
+      </div>
+      {phase.kind === 'playing' && <p className={puzzleStyles.muted}>
+        A wrong move or Show solution counts as missed. If you leave, this puzzle starts again.
+      </p>}
+      <div ref={setControlsHost} />
+    </>}
+  />
 }
 
 function Outcome({ solved, result }: { solved: boolean; result: WoodpeckerResult }) {

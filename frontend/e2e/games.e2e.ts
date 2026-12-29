@@ -130,10 +130,16 @@ test('Test mode plays the game to its puzzle and passes once it is solved', asyn
   await why.getByRole('button', { name: 'Last position' }).click()
   await expect(why.getByRole('heading', { name: 'With the best move' })).toBeVisible()
   await expect(why.getByText(/The analysis found no tactic here/)).toBeVisible()
-  const [bar, board] = [await why.getByTestId('evaluation-bar').boundingBox(), await why.getByRole('img', { name: /Bb5/ }).boundingBox()]
+  const [bar, board] = [await page.getByTestId('evaluation-bar').boundingBox(), await page.getByRole('img', { name: /Bb5/ }).boundingBox()]
   expect(Math.abs(bar!.height - board!.height)).toBeLessThan(4)
   expect(bar!.width).toBeGreaterThan(20)
   expect(bar!.x + bar!.width).toBeLessThanOrEqual(board!.x)
+  // Its words are left of the board, which stays whole in the window.
+  const words = await why.boundingBox()
+  expect(words!.x + words!.width).toBeLessThanOrEqual(bar!.x)
+  const [close, next] = [await why.getByRole('button', { name: 'Back to the puzzle' }).boundingBox(), await page.getByRole('button', { name: 'Continue' }).boundingBox()]
+  expect(close!.y + close!.height).toBeLessThanOrEqual(next!.y)
+  expect(board!.y + board!.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible()
   await page.getByRole('button', { name: 'Back to the review' }).click()

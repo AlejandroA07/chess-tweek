@@ -208,6 +208,7 @@ describe('solving a Woodpecker set', () => {
     open(SOLVE)
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
     expect(await screen.findByText('The board is hidden while you pause.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
     expect(document.querySelector('[data-square]')).toBeNull()
     const resume = screen.getByRole('button', { name: 'Continue' })
     expect(resume).toHaveFocus()

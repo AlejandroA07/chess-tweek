@@ -183,6 +183,7 @@ describe('the Imported page', () => {
   it('checks a move against the solution, and goes on to the next position', async () => {
     renderWithRouter(<ImportView importId={7} number={1} onSessionFailure={onSessionFailure} />)
     expect(await screen.findByRole('heading', { name: 'Exercise 1' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
     expect(screen.getByText('White to play and win')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^d1, / }))
     fireEvent.click(screen.getByRole('button', { name: /^d2, / }))

@@ -3,9 +3,8 @@ import type { CardStatus } from '../../shared/ui/DashboardCards'
 import { loadSavedGames } from './guidedGameApi'
 import { loadBotGames } from './playApi'
 import { highestBeatenText } from './playText'
-import { loadOwnListCounts } from '../puzzles/ownPuzzleApi'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
-import { PuzzleRequestError, type ListCount } from '../puzzles/puzzles'
+import { PuzzleRequestError } from '../puzzles/puzzles'
 import { loadTacticPatterns, TACTIC_SECTIONS, type TacticSection } from '../puzzles/tacticPatternsApi'
 import { loadWoodpecker } from '../puzzles/woodpeckerApi'
 import { woodpeckerText } from '../puzzles/woodpeckerText'
@@ -15,7 +14,6 @@ import type { AccountAccess } from '../../shared/ui/AccountPending'
 export type DashboardStatus = {
   game: CardStatus
   play: CardStatus
-  reasoning: CardStatus
   families: CardStatus
   woodpecker: CardStatus
 }
@@ -25,7 +23,7 @@ const FAILED: CardStatus = { kind: 'failed' }
 
 /**
  * The Practice dashboard's status lines. Nothing is requested until the local account
- * is open. Guided Reasoning counts the Own Puzzles in Hard to Solve, which it practises.
+ * is open.
  */
 export function useDashboardStatus({
   connectionState,
@@ -40,7 +38,6 @@ export function useDashboardStatus({
   const connected = connectionState === 'connected'
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [play, setPlay] = useState<CardStatus>(LOADING)
-  const [reasoning, setReasoning] = useState<CardStatus>(LOADING)
   const [families, setFamilies] = useState<CardStatus>(LOADING)
   const [woodpecker, setWoodpecker] = useState<CardStatus>(LOADING)
 
@@ -63,21 +60,13 @@ export function useDashboardStatus({
     }
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadBotGames(controller.signal), setPlay, (home) => highestBeatenText(home.ratings))
-    settle(loadOwnListCounts(controller.signal), setReasoning, hardToSolveText)
     settle(loadTacticPatterns(controller.signal), setFamilies, familiesText)
     settle(loadWoodpecker(controller.signal), setWoodpecker, woodpeckerText)
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
   if (!connected) return null
-  return { game, play, reasoning, families, woodpecker }
-}
-
-/** The Guided Reasoning status: how many Own Puzzles are in Hard to Solve. */
-function hardToSolveText(counts: ListCount[]) {
-  const count = counts.find((entry) => entry.list === 'hard_to_solve')?.puzzles ?? 0
-  if (count === 0) return 'No Own Puzzles in Hard to Solve yet'
-  return count === 1 ? '1 Own Puzzle in Hard to Solve' : `${count} Own Puzzles in Hard to Solve`
+  return { game, play, families, woodpecker }
 }
 
 /** The Tactic patterns status: how many families there are to play. */

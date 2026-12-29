@@ -53,6 +53,26 @@
   border-top: 3px solid var(--color-primary);
 }
 
+/* Beside the board in Test mode: a few small lines, without the box. */
+.header[data-compact='true'] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.header[data-compact='true'] > * {
+  margin: 0;
+}
+
+.header[data-compact='true'] .title {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+
+.header[data-compact='true'] .meta {
+  font-size: 0.8125rem;
+}
+
 .title {
   display: flex;
   flex-wrap: wrap;

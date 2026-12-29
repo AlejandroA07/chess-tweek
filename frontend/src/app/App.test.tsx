@@ -1227,11 +1227,10 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Practice' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Practice Dashboard', 'Explorer', 'Play against Stockfish', 'Guided Reasoning', 'Tactic patterns',
-      'Woodpecker',
+      'Practice Dashboard', 'Explorer', 'Play against Stockfish', 'Tactic patterns', 'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '#/training/thinking', '#/training/explorer', '#/training/thinking/play', '#/training/thinking/guided',
+      '#/training/thinking', '#/training/explorer', '#/training/thinking/play',
       '#/training/tactic-patterns', '#/training/woodpecker',
     ])
     const practice = within(sections).getByRole('link', { name: 'Practice Dashboard' })
@@ -1283,7 +1282,6 @@ describe('App', () => {
     ['#/training/explorer', 'Explorer'],
     ['#/training/thinking/play', 'Play against Stockfish'],
     ['#/training/explorer/game/4', 'Explorer'],
-    ['#/training/thinking/guided', 'Guided Reasoning'],
     ['#/training/tactic-patterns', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight', 'Tactic patterns'],
     ['#/training/tactic-patterns/knight/1500-1700', 'Tactic patterns'],
@@ -1332,6 +1330,13 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Explorer$/)
   })
 
+  it('opens Hard to Solve of the Own Puzzles from the old Guided Reasoning address', () => {
+    window.location.hash = '#/training/thinking/guided'
+    render(<App />)
+    expect(window.location.hash).toBe('#/puzzles/own/repetition/hard-to-solve')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Puzzles$/)
+  })
+
   it('opens the sections on the first tap of a touch screen and follows the link on the second', async () => {
     render(<App />)
     // Pages start fresh when the session check ends; wait for it so the page found below stays.
@@ -1355,7 +1360,7 @@ describe('App', () => {
     fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
-    expect(await screen.findByRole('link', { name: 'Open Guided Reasoning' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open Tactic patterns' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
 
     // A second tap on an item whose sections are open follows the item's own link.

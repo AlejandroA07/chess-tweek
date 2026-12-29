@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { storeResult } from '../../shared/api/queryClient'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { BoardLayout } from '../../shared/ui/BoardLayout'
 import { sideFromFen } from '../../shared/chess/boardRules'
 import { routePath } from '../../shared/ui/routePath'
 import { importKey, ImportRequestError, markPositionSeen, playImportMove, showImportSolution, type ImportDetail, type ImportedPosition, type ImportProgress } from './importApi'
@@ -67,13 +68,13 @@ export function PositionPlayer({ detail, number, onSessionFailure }: {
   const side = sideFromFen(position.fen) === 'white' ? 'White' : 'Black'
   return (
     <div className={styles.page}>
-      {back}
       <PositionBoard
         key={number}
         importId={detail.id}
         position={position}
         side={side}
         last={number === total}
+        back={back}
         heading={(
           <>
             <p className={styles.progress}>Position {number} of {total}</p>
@@ -93,11 +94,12 @@ export function PositionPlayer({ detail, number, onSessionFailure }: {
   )
 }
 
-function PositionBoard({ importId, position, side, last, heading, onRecorded, onNext, onPrevious, onSessionFailure }: {
+function PositionBoard({ importId, position, side, last, back, heading, onRecorded, onNext, onPrevious, onSessionFailure }: {
   importId: number
   position: ImportedPosition
   side: 'White' | 'Black'
   last: boolean
+  back: React.ReactNode
   heading: React.ReactNode
   onRecorded: (progress: ImportProgress) => Promise<void>
   onNext: () => void
@@ -110,6 +112,7 @@ function PositionBoard({ importId, position, side, last, heading, onRecorded, on
   const [feedback, setFeedback] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const playable = position.solverMoves > 0
   const orientation = sideFromFen(position.fen)
 
@@ -194,26 +197,33 @@ function PositionBoard({ importId, position, side, last, heading, onRecorded, on
   )
   if (!playable) {
     return (
-      <FreePosition fen={position.fen} orientation={orientation} label={label} name={name} heading={intro}
-        onSessionFailure={onSessionFailure}>
-        {actions}
-      </FreePosition>
+      <>
+        {back}
+        <FreePosition fen={position.fen} orientation={orientation} label={label} name={name} heading={intro}
+          onSessionFailure={onSessionFailure}>
+          {actions}
+        </FreePosition>
+      </>
     )
   }
   return (
-    <section className={styles.player} aria-label={name}>
-      <div className={styles.board} data-active-board>
+    <BoardLayout
+      label={name}
+      board={(
         <InteractiveChessBoard fen={position.fen} orientation={orientation} label={label}
-          disabled={busy || outcome !== null} solution={null} line={line} onMove={move} />
-      </div>
-      <div className={styles.side}>
-        {intro}
-        {outcome === null && position.progress === 'solved' && <p>You have solved this one before.</p>}
-        <p className={styles.feedback} role="status">
-          {outcome === 'solved' ? 'Solved.' : outcome === 'shown' ? 'This is the solution. Step through it with the buttons under the board.' : feedback}
-        </p>
-        {actions}
-      </div>
-    </section>
+          disabled={busy || outcome !== null} solution={null} line={line} controlsHost={controlsHost} onMove={move} />
+      )}
+      info={(
+        <div className={styles.puzzleInfo}>
+          {back}
+          {intro}
+          {outcome === null && position.progress === 'solved' && <p>You have solved this one before.</p>}
+          <p className={styles.feedback} role="status">
+            {outcome === 'solved' ? 'Solved.' : outcome === 'shown' ? 'This is the solution. Step through it with the arrow buttons.' : feedback}
+          </p>
+        </div>
+      )}
+      controls={<>{actions}<div ref={setControlsHost} /></>}
+    />
   )
 }

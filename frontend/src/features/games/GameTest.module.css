@@ -1,20 +1,4 @@
-/* Test mode in the game's view: the board with its panel beside it, or below on a narrow page. */
-.test {
-  display: grid;
-  grid-template-columns: minmax(18rem, min(55%, calc(100vh - 12rem))) minmax(18rem, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.board,
-.panel {
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-
+/* Test mode in the game's view: what stands in the columns of BoardLayout. */
 .panel {
   display: grid;
   justify-items: start;
@@ -36,6 +20,11 @@
   color: var(--color-text-muted);
   font-family: var(--font-technical);
   font-size: 0.8125rem;
+}
+
+/* Before the explanation opens, no gap for it. */
+.whyWords:empty {
+  display: none;
 }
 
 .feedback {
@@ -74,19 +63,13 @@
   background: var(--color-surface-subtle);
 }
 
-.panel button:disabled {
+.actions button:disabled {
   cursor: progress;
   opacity: 0.65;
 }
 
 .panel h2:focus-visible,
-.panel button:focus-visible {
+.actions button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-@media (max-width: 1023px) {
-  .test {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

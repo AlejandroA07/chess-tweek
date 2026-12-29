@@ -16,7 +16,7 @@ Owner decisions of 2026-12-24 and 2026-12-25 for issue #228: analyze one game at
 
 ## Owner decisions
 
-1. **Storage.** A game's puzzles stay Own Puzzles, listed per game in move order. Guided Reasoning and the Training Lists keep working. The Own Puzzles screens stay, with one confirmed "Delete all Own Puzzles".
+1. **Storage.** A game's puzzles stay Own Puzzles, listed per game in move order. The Training Lists keep working. The Own Puzzles screens stay, with one confirmed "Delete all Own Puzzles".
 2. **Which moves.** Every My Moves inaccuracy, mistake and blunder becomes a puzzle.
 3. **Side.** Puzzles come from the owner's moves only. The move-by-move view shows Stockfish's evaluation and best move for every move, the opponent's included.
 4. **Speed.** The two-pass analysis stays: a quick pass on every position and a deeper pass on suspected errors. It uses all of the profile's threads. The target is about 20 to 30 seconds per game, with a progress bar.
@@ -37,7 +37,7 @@ All twelve decisions are built (issue #228). The later summary of causes across 
 
 - **Analyze (3, 4).** One **Analyze** button analyzes both sides; a game with one side analyzed earlier is offered the other. A game's passes get a quarter of the engine profile's node budgets, and each analysis stores the budgets it ran with. Other features keep the profile's own budgets.
 - **Puzzles of a game (1, 8).** Opening an analyzed game makes its puzzles when it has none, so they come back as New after "Delete all Own Puzzles". Discarded puzzles stay out of Test mode.
-- **Test mode (5).** Each move of the game stays 0.9 seconds on the board. A puzzle's Solve Time starts when the board reaches it. A run is kept until the next one starts. Show solution finishes the puzzle but not the test. The tag stays when puzzles are deleted and goes with the game. A game without errors has no Test mode and no tag.
+- **Test mode (5).** Its board, panel and questions follow `puzzle-questions.md`. Each move of the game stays 0.9 seconds on the board. A puzzle's Solve Time starts when the board reaches it. A run is kept until the next one starts. Show solution finishes the puzzle but not the test. The tag stays when puzzles are deleted and goes with the game. A game without errors has no Test mode and no tag.
 - **Delete (6).** A game cannot be deleted while it is being analyzed. Restoring brings back the game only, not its analysis, notes, puzzles, star or tag.
 - **Questions and causes (7, 10).** They appear at the owner's own labelled moves. A cause saves when tapped and an answer when its field is left; an answer holds up to 2,000 characters.
 - **Time pressure (11).** A labelled move is flagged when its turn began with at most a tenth of the starting time left, counted as at least 10 seconds and at most two minutes. Correspondence games and games without clock times have no flags.

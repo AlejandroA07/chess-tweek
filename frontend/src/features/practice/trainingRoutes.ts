@@ -18,20 +18,22 @@ export const PLAY_A_GAME = '#/training/thinking/play'
 
 export type ThinkingRoute =
   | { kind: 'home' }
-  | { kind: 'guided' }
   | { kind: 'play' }
   | { kind: 'game'; gameId: number | null; line?: BoardLine }
   | { kind: 'families'; family: TacticFamilyKey | null; group?: TacticGroupKey; band: TacticBandKey | null }
   | { kind: 'woodpecker'; set: WoodpeckerKind | null }
 
 export const THINKING_HOME = '#/training/thinking'
-export const GUIDED = '#/training/thinking/guided'
+/** Guided Reasoning, removed (docs/specs/puzzle-questions.md): it practised the Own Puzzles in Hard to Solve. */
+const OLD_GUIDED = '#/training/thinking/guided'
+const OWN_HARD_TO_SOLVE = '#/puzzles/own/repetition/hard-to-solve'
 /** The addresses of Openings Puzzles and of Puzzle Loop before it, both removed (docs/specs/openings-puzzles.md). */
 const OLD_OPENINGS_PUZZLES = /^#\/training\/(openings-puzzles(\/.*)?|thinking\/loop)$/
 
 /** The address a retired Practice address now opens, or null when the hash is not one. */
 export function trainingRedirect(hash: string): string | null {
   if (OLD_OPENINGS_PUZZLES.test(hash)) return THINKING_HOME
+  if (hash === OLD_GUIDED) return OWN_HARD_TO_SOLVE
   const board = movedBoardAddress(hash)
   if (board !== null) return board
   const forkFamilies = OLD_FORK_FAMILIES.exec(hash)
@@ -51,7 +53,6 @@ const TACTIC_FAMILY_PAGE = new RegExp(`^${literal(TACTIC_PATTERNS)}/([a-z-]{1,20
 export function thinkingRoute(address: string): ThinkingRoute | null {
   const hash = trainingRedirect(address) ?? address
   if (hash === THINKING_HOME) return { kind: 'home' }
-  if (hash === GUIDED) return { kind: 'guided' }
   if (hash === PLAY_A_GAME) return { kind: 'play' }
   const board = parseBoardRoute(hash)
   if (board !== null) return { kind: 'game', ...board }

@@ -2,7 +2,7 @@
 
 Researched on 2026-11-29 for Stage 10 Part 4, "Study this variation": a starter list of public Lichess studies for the owner's London System (White) and Caro-Kann Defense (Black), at about 1300 rapid.
 
-**Status:** The starter list was removed from the app on 2026-12-27 ([My Openings](my-openings.md), rule 8). The rest of this document records how it was chosen. It was approved by the owner on 2026-11-30 (see "Owner decision" below) and built. Since 2026-12-26 a saved study keeps its side lines too (`docs/specs/study-side-lines.md`).
+**Status:** The starter list was removed from the app on 2026-12-27 ([My Openings](my-openings.md), rule 8). The rest of this document records how it was chosen. It was approved by the owner on 2026-11-30 (see "Owner decision" below) and built. The "Study this variation" page was removed on 2026-12-28; studies show in the Explorer (`docs/specs/explorer.md`). Since 2026-12-26 a saved study keeps its side lines too (`docs/specs/study-side-lines.md`).
 
 ## Owner decision (2026-11-30)
 

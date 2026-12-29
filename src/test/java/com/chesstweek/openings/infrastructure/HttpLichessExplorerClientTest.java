@@ -152,6 +152,7 @@ class HttpLichessExplorerClientTest {
     void reportsRefusalsAndUpstreamFailuresWithoutTheToken() {
         assertFailure(withStatus(HttpStatus.UNAUTHORIZED), ExplorerClientException.Reason.UNAUTHORIZED);
         assertFailure(withStatus(HttpStatus.BAD_GATEWAY), ExplorerClientException.Reason.UNAVAILABLE);
+        assertFailure(withStatus(HttpStatus.NOT_FOUND), ExplorerClientException.Reason.UNAVAILABLE);
         assertFailure(
                 withSuccess("<html></html>", MediaType.TEXT_HTML),
                 ExplorerClientException.Reason.INVALID_RESPONSE);
@@ -177,46 +178,6 @@ class HttpLichessExplorerClientTest {
                     withSuccess(body, MediaType.APPLICATION_JSON),
                     ExplorerClientException.Reason.INVALID_RESPONSE);
         }
-    }
-
-    @Test
-    void downloadsAMastersGamePgnWithoutALogin() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
-        upstream.expect(requestTo("https://explorer.lichess.org/masters/pgn/AbCd1234"))
-                .andExpect(method(HttpMethod.GET))
-                .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
-                .andRespond(withSuccess("[White \"A\"]\n\n1. e4 *\n",
-                        MediaType.parseMediaType("application/x-chess-pgn")));
-
-        assertThat(client(builder).mastersPgn("AbCd1234")).contains("1. e4");
-        upstream.verify();
-    }
-
-    @Test
-    void reportsAMissingOversizedOrMistypedGameAndRefusesInvalidIds() {
-        assertGameFailure(withStatus(HttpStatus.NOT_FOUND), ExplorerClientException.Reason.NOT_FOUND);
-        assertGameFailure(withStatus(HttpStatus.TOO_MANY_REQUESTS), ExplorerClientException.Reason.RATE_LIMITED);
-        assertGameFailure(
-                withSuccess("<html></html>", MediaType.TEXT_HTML), ExplorerClientException.Reason.INVALID_RESPONSE);
-        assertGameFailure(
-                withSuccess("x".repeat(65 * 1024), MediaType.TEXT_PLAIN),
-                ExplorerClientException.Reason.INVALID_RESPONSE);
-        assertThatThrownBy(() -> client(RestClient.builder()).mastersPgn("../../x"))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    private static void assertGameFailure(
-            org.springframework.test.web.client.ResponseCreator response,
-            ExplorerClientException.Reason reason) {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer upstream = MockRestServiceServer.bindTo(builder).build();
-        upstream.expect(requestTo("https://explorer.lichess.org/masters/pgn/AbCd1234")).andRespond(response);
-        assertThatThrownBy(() -> client(builder).mastersPgn("AbCd1234"))
-                .isInstanceOfSatisfying(ExplorerClientException.class, exception -> {
-                    assertThat(exception.reason()).isEqualTo(reason);
-                    assertThat(exception.getMessage()).doesNotContain("liu_private_token_123");
-                });
     }
 
     private static void assertFailure(

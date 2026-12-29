@@ -24,23 +24,10 @@ export function parseOpeningCardRoute(hash: string): string | null {
   return /^#\/openings\/mine\/([A-Za-z0-9_-]{1,120})$/.exec(hash)?.[1] ?? null
 }
 
-/** The Openings page of a hash that is not an explorer, study, or playthrough route, or null. */
+/** The Openings page of a hash that is not an opening's or a repertoire's own page, or null. */
 export function openingsPage(hash: string): 'home' | 'mine' | 'studies' | null {
   if (hash === OPENINGS_HOME) return 'home'
   if (hash === MY_OPENINGS) return 'mine'
   if (hash === STUDIES) return 'studies'
   return null
-}
-
-/** The route of a saved playthrough, `#/openings/playthrough/{id}`. */
-export function savedPlaythroughHref(id: number) {
-  return `#/openings/playthrough/${id}`
-}
-
-/** The saved playthrough's id in `#/openings/playthrough/{id}`, or null for any other route. */
-export function parseSavedPlaythroughRoute(hash: string): number | null {
-  const match = /^#\/openings\/playthrough\/([1-9][0-9]{0,15})$/.exec(hash)
-  if (match === null) return null
-  const id = Number(match[1])
-  return Number.isSafeInteger(id) ? id : null
 }

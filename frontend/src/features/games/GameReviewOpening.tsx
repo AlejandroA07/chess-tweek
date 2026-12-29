@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import styles from './GameReviewOpening.module.css'
 import { moveLabel, moverText } from './reviewText'
-import { START_FEN, studyHref } from '../openings/openingExplorer'
+import { START_FEN } from '../openings/openingExplorer'
 import { boardLineHref } from '../practice/explorerRoute'
 import {
   LeftTheoryRequestError,
@@ -122,7 +122,6 @@ export function GameReviewOpening({
             label={label}
             onShowOnBoard={onShowOnBoard}
             explorerLink={boardLineHref(theoryRoute(review, search.result.move.ply))}
-            studyLink={studyHref(theoryRoute(review, search.result.move.ply))}
           />
         )
       ) : (
@@ -156,14 +155,12 @@ function LeftTheoryResult({
   label,
   onShowOnBoard,
   explorerLink,
-  studyLink,
 }: {
   result: LeftResult
   review: GameReview
   label: (ply: number) => string
   onShowOnBoard: (mark: BoardMark) => void
   explorerLink: string
-  studyLink: string
 }) {
   const { move } = result
   const lichess = result.database === 'lichess'
@@ -270,14 +267,13 @@ function LeftTheoryResult({
             Show Stockfish's reply
           </button>
         )}
-        <Link className={styles.link} to={routePath(studyLink)}>Study this variation</Link>
         <Link className={styles.link} to={routePath(explorerLink)}>Open in the explorer</Link>
       </div>
     </div>
   )
 }
 
-/** The game's position before the move that left theory, as an explorer or study route. */
+/** The game's position before the move that left theory, as a line for the Explorer. */
 function theoryRoute(review: GameReview, ply: number) {
   return {
     from: review.initialFen === START_FEN ? null : review.initialFen,

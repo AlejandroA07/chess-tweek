@@ -35,11 +35,6 @@ const EMPTY_COPY: Record<string, unknown> = {
   '/api/explorer/line': { start: START, moves: [], fen: START },
   '/api/explorer/notes': { note: null },
   '/api/study/sources/at': { matches: [], chapterCount: 0 },
-  '/api/explorer/masters': {
-    opening: null, results: { white: 6, draws: 3, black: 1 }, topGames: [], fetchedAt: '2026-12-25T13:36:03Z', stale: false,
-    moves: [{ uci: 'e2e4', san: 'e4', averageRating: 2400, results: { white: 6, draws: 3, black: 1 } }],
-  },
-  '/api/explorer/my-games': { results: { white: 0, draws: 0, black: 0 }, moves: [], recentGames: [] },
   '/api/openings/cards': { cards: [] },
   '/api/repertoires': { repertoires: [LONDON], limit: 50 },
   '/api/repertoires/1': {
@@ -73,7 +68,6 @@ const WHOLE: [feature: string, address: string, ready: (page: Page) => ReturnTyp
   ['Practice Games', 'games/practice', (page) => page.getByRole('heading', { level: 1, name: 'Practice Games' })],
   ['Own Puzzles', 'puzzles/own', (page) => page.getByText(/becomes an Own Puzzle/)],
   ['Repetition', 'puzzles/repetition', (page) => page.getByText('Hard to Solve').first()],
-  ['Masters explorer', 'openings/explore', (page) => page.getByRole('button', { name: 'Play e4' })],
   ['Repertoires', 'openings/repertoires', (page) => page.getByRole('button', { name: 'No opening chosen' })],
 ]
 for (const [feature, address, ready] of WHOLE) {
@@ -84,13 +78,14 @@ for (const [feature, address, ready] of WHOLE) {
   })
 }
 
-test('the explorer keeps Masters and my games, and says that Lichess games need Lichess', async ({ page }) => {
-  await openWithoutAccounts(page, 'openings/explore')
-  await page.getByText('Lichess', { exact: true }).click()
+test('the Explorer keeps studies and notes, and says that the most played moves need Lichess', async ({ page }) => {
+  await openWithoutAccounts(page, 'training/explorer')
   await expect(page.getByText('Needs Lichess. Connect it in Settings.')).toBeVisible()
-  await page.getByText('My games', { exact: true }).click()
-  await expect(page.getByText('None of your stored games reached this position.')).toBeVisible()
-  await expect(page.getByText('Needs Lichess.')).toHaveCount(0)
+  const reading = page.getByRole('region', { name: 'Studies and notes' })
+  await expect(reading.getByRole('button', { name: 'Add a study' })).toBeVisible()
+  await reading.getByRole('button', { name: 'Add a note to this position' }).click()
+  await reading.getByRole('button', { name: 'Add note' }).click()
+  await expect(reading.getByLabel('Your note')).toBeVisible()
 })
 
 test('a repertoire opens, and only its coverage and Lichess games need Lichess', async ({ page }) => {

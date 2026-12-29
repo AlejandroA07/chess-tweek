@@ -23,8 +23,6 @@ final class BackupContents {
             "training_puzzle_corpus_import",
             "training_puzzle_corpus_issue",
             "training_puzzle_ladder_member",
-            "training_puzzle_variation_member",
-            "training_puzzle_variation_count",
             "training_puzzle_family_member",
             "training_puzzle_family_fingerprint",
             "training_puzzle_family_package");
@@ -38,8 +36,7 @@ final class BackupContents {
             new Column("training_puzzle_performance", "puzzle_id"),
             new Column("training_puzzle_session_item", "puzzle_id"),
             new Column("training_woodpecker_puzzle", "puzzle_id"),
-            new Column("training_puzzle_family_progress", "last_puzzle_id"),
-            new Column("training_puzzle_variation_progress", "last_puzzle_id"));
+            new Column("training_puzzle_family_progress", "last_puzzle_id"));
 
     /**
      * Columns named like a Puzzle reference that point elsewhere: an Own Puzzle, or an observation

@@ -5,16 +5,14 @@ import styles from './Openings.module.css'
 import panelStyles from '../../shared/ui/Panel.module.css'
 import { failureView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
-import studyStyles from './OpeningStudy.module.css'
+import studyStyles from './OpeningStudySources.module.css'
 import { sideLineLabel } from './studyText'
 import {
   addStudy,
   fetchSources,
   fetchStudiesAt,
-  fetchWikibooks,
   removeStudy,
   studyFailure,
-  type ExplorerRoute,
   type SavedStudy,
   type StudyFailure,
   type StudyMatch,
@@ -276,15 +274,7 @@ type AtPosition = {
   stepping?: { disabled: boolean; onOpen: OpenChapter }
 }
 
-/** The saved chapters with a line through the shown position; no network. */
-export function StudiesAtPosition(props: AtPosition) {
-  return <section className={panelStyles.panel} aria-labelledby="study-sources-title">
-    <h2 id="study-sources-title">Studies at this position</h2>
-    <StudyChapters {...props} />
-  </section>
-}
-
-/** The same, folded and not looked up until opened: in a playthrough the author's next moves give the answer away. */
+/** The saved chapters with a line through the shown position, folded and not looked up until opened: in a playthrough the author's next moves give the answer away. */
 export function FoldedStudiesAtPosition(props: AtPosition) {
   const [open, setOpen] = useState(false)
   return <section className={panelStyles.panel} aria-labelledby="study-sources-title">
@@ -373,42 +363,6 @@ function SideLineHere({ match, side, stepping }: { match: StudyMatch; side: Stud
       Step through side line {first}
     </button>}
   </li>
-}
-
-/** The nearest Wikibooks page for the variation, fetched only when the owner asks. */
-export function WikibooksPanel({ route, onSessionFailure }: {
-  route: ExplorerRoute
-  onSessionFailure: (failure: SessionFailure) => void
-}) {
-  const [state, setState] = useState<Load<WikibooksPage | null> | null>(null)
-  const failed = useFailure(onSessionFailure)
-  const fromStart = route.from === null
-
-  const load = () => {
-    setState({ kind: 'loading' })
-    fetchWikibooks(route).then((data) => setState({ kind: 'ready', data }), (error: unknown) => {
-      const failure = failed(error)
-      if (failure !== null) setState({ kind: 'failed', failure })
-    })
-  }
-
-  return <section className={panelStyles.panel} aria-labelledby="wikibooks-title">
-    <h2 id="wikibooks-title">Wikibooks</h2>
-    {!fromStart && <p className={panelStyles.muted}>Wikibooks pages follow lines from the starting position, so there is none for a saved position.</p>}
-    {fromStart && state === null && <>
-      <p className={panelStyles.muted}>The "Chess Opening Theory" page for this line, or the nearest one before it. It is fetched from Wikibooks when you ask and saved for 30 days.</p>
-      <button type="button" className={studyStyles.gameButton} onClick={load}>Load the Wikibooks page</button>
-    </>}
-    {state?.kind === 'loading' && <p role="status">Looking for the Wikibooks page…</p>}
-    {state?.kind === 'failed' && <div className={panelStyles.notice} role="alert">
-      <p>{state.failure.kind === 'rate_limited'
-        ? `Wikibooks asked Chess Tweek to slow down. Try again in ${state.failure.retryAfterSeconds} seconds.`
-        : 'Wikibooks could not be reached.'}</p>
-      <button type="button" onClick={load}>Try again</button>
-    </div>}
-    {state?.kind === 'ready' && state.data === null && <p className={panelStyles.muted}>Wikibooks has no page for this line.</p>}
-    {state?.kind === 'ready' && state.data !== null && <WikibooksArticle page={state.data} moves={route.moves.length} />}
-  </section>
 }
 
 /** A Wikibooks page with its source and licence. {@code moves} is how long the line on the board is. */

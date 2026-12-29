@@ -41,7 +41,6 @@ import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLevel;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleTraining;
-import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.puzzles.api.Woodpecker;
 import com.chesstweek.shared.database.MaintenanceLock;
 
@@ -500,8 +499,6 @@ class PuzzleCorpusLifecycleTest {
             assertThat(filtered.rejectedRecords()).isZero();
             assertThat(corpus.status().filter()).isEqualTo(range);
             assertThat(corpusIds(jdbc)).containsExactly("A1400", "A1500", "A1799");
-            assertThat(application.getBean(VariationPuzzles.class).packages("owner-id", "Caro-Kann Defense").orElseThrow()
-                    .ratings()).isEqualTo(new PuzzleLibraryFilter.Range(1400, 1800));
 
             String otherFingerprints = "SELECT COUNT(*) FROM training_puzzle_family_fingerprint f "
                     + "WHERE motif <> 'fork' AND NOT EXISTS (SELECT 1 FROM training_puzzle_current c "
@@ -521,8 +518,8 @@ class PuzzleCorpusLifecycleTest {
             assertThat(narrowing.puzzles()).isEqualTo(1);
             assertThat(narrowing.removedPuzzles()).isEqualTo(1);
             assertThat(narrowing.keptForHistory()).isEqualTo(1);
-            // The variation place and the one in the 1400-1599 band; the 1600-1799 band stays.
-            assertThat(narrowing.placesReset()).isEqualTo(2);
+            // The place in the 1400-1599 band; the 1600-1799 band stays.
+            assertThat(narrowing.placesReset()).isEqualTo(1);
 
             assertThat(corpus.startImport(narrower)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
             PuzzleCorpus.ImportProgress narrowed = awaitStopped(corpus);
@@ -531,7 +528,6 @@ class PuzzleCorpusLifecycleTest {
             assertThat(corpusIds(jdbc)).containsExactly("A1500", "A1799");
             // A removed Puzzle takes its fingerprints of every motif with it.
             assertThat(count(jdbc, otherFingerprints)).isZero();
-            assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_variation_progress")).isZero();
             assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_attempt WHERE puzzle_id = " + tried)).isOne();
             assertThat(corpusFiles()).hasSize(1);
 
@@ -692,8 +688,8 @@ class PuzzleCorpusLifecycleTest {
     void aFeatureWithItsOwnRatingGetsItsPuzzlesAndNoOtherFeatureDoes() throws Exception {
         List<String> records = new ArrayList<>();
         for (int number = 0; number < 12; number++) {
-            records.add(record("L11" + (10 + number), 1110 + number, "fork opening short", "London_System"));
-            records.add(record("L15" + (10 + number), 1510 + number, "fork opening short", "London_System"));
+            records.add(knightFork("L11" + (10 + number), 1110 + number));
+            records.add(knightFork("L15" + (10 + number), 1510 + number));
         }
         lichess.publish(snapshot(records.toArray(String[]::new)), "\"g1\"", "2026-11-01T07:57:40Z");
         try (var application = start(database(), List.of())) {
@@ -706,20 +702,20 @@ class PuzzleCorpusLifecycleTest {
             level.prepare();
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpusIds(jdbc)).hasSize(12);
-            assertThat(variationRatings(jdbc)).containsExactly(1510, 1521);
+            assertThat(patternRatings(jdbc)).containsExactly(1510, 1521);
 
-            level.chooseFeatureRating(PuzzleFeature.VARIATION_PUZZLES, 1350);
+            level.chooseFeatureRating(PuzzleFeature.TACTIC_PATTERNS, 1350);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpusIds(jdbc)).hasSize(24);
             assertThat(lichess.gets).hasValue(1);
             // Only the ratings the library lacked.
             assertThat(corpus.status().filter().extra()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1250));
             assertThat(level.features()).contains(
-                    new PuzzleLevel.FeatureRating(PuzzleFeature.VARIATION_PUZZLES, 1350,
+                    new PuzzleLevel.FeatureRating(PuzzleFeature.TACTIC_PATTERNS, 1350,
                             new PuzzleLibraryFilter.Range(1100, 1400), false),
                     new PuzzleLevel.FeatureRating(PuzzleFeature.PUZZLES, null,
                             new PuzzleLibraryFilter.Range(1250, 1550), false));
-            assertThat(variationRatings(jdbc)).containsExactly(1110, 1121);
+            assertThat(patternRatings(jdbc)).containsExactly(1110, 1121);
 
             // The Puzzles pages neither count nor serve the easier ones, nor a built-in one outside their range.
             assertThat(forkCount(jdbc)).isEqualTo(12);
@@ -738,11 +734,11 @@ class PuzzleCorpusLifecycleTest {
 
             level.chooseFeatureRating(PuzzleFeature.PUZZLES, null);
             awaitReady(level);
-            level.chooseFeatureRating(PuzzleFeature.VARIATION_PUZZLES, null);
+            level.chooseFeatureRating(PuzzleFeature.TACTIC_PATTERNS, null);
             awaitReady(level);
             assertThat(corpusIds(jdbc)).hasSize(24);
             assertThat(level.unused()).containsExactly(new PuzzleLibraryFilter.Range(1100, 1250));
-            assertThat(variationRatings(jdbc)).containsExactly(1510, 1521);
+            assertThat(patternRatings(jdbc)).containsExactly(1510, 1521);
         }
     }
 
@@ -754,9 +750,9 @@ class PuzzleCorpusLifecycleTest {
         }
     }
 
-    /** The lowest and the highest rating in the packages of Study this variation. */
-    private static List<Integer> variationRatings(JdbcTemplate jdbc) {
-        return jdbc.queryForObject("SELECT MIN(rating), MAX(rating) FROM training_puzzle_variation_member",
+    /** The lowest and the highest rating in the packages of Tactic patterns. */
+    private static List<Integer> patternRatings(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("SELECT MIN(rating), MAX(rating) FROM training_puzzle_family_member",
                 (row, number) -> List.of(row.getInt(1), row.getInt(2)));
     }
 
@@ -805,8 +801,6 @@ class PuzzleCorpusLifecycleTest {
             // The features have puzzles at once.
             assertThat(jdbc.queryForList("SELECT DISTINCT motif FROM training_puzzle_family_package", String.class))
                     .contains("fork", "pin", "skewer", "discoveredAttack", "backRankMate");
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_variation_member", Integer.class))
-                    .isPositive();
             assertThat(corpus.installStarter()).isFalse();
 
             // A puzzle the owner attempted stays when the full library does not hold it.
@@ -881,13 +875,8 @@ class PuzzleCorpusLifecycleTest {
         }
     }
 
-    /** One variation place, and one in each of the 1400-1599 and 1600-1799 bands. */
+    /** One place in each of the 1400-1599 and 1600-1799 bands. */
     private static void insertPlaces(JdbcTemplate jdbc) {
-        jdbc.update("""
-                INSERT INTO training_puzzle_variation_progress (
-                    account_id, category_id, phase, last_rating, last_puzzle_id, presented, updated_at_ms)
-                SELECT 'owner-id', id, 'opening', 1500, 1, 1, 0 FROM training_puzzle_category LIMIT 1
-                """);
         for (int band : new int[] {1400, 1600}) {
             insertForkPlace(jdbc, band);
         }
@@ -1029,6 +1018,12 @@ class PuzzleCorpusLifecycleTest {
                 JOIN training_puzzle_current p ON p.puzzle_id = m.puzzle_id
                 WHERE c.kind = 'theme' AND c.classification_key = ? AND p.corpus_import_id IS NULL
                 """, Integer.class, theme);
+    }
+
+    /** Lichess Puzzle 4p7AO, a real knight fork, so it also belongs to a Tactic patterns family. */
+    private static String knightFork(String id, int rating) {
+        return "%s,2N3k1/p5pp/1p3p2/4pP2/8/8/PP4PP/1b4K1 b - - 3 29,b1f5 c8e7 g8f7 e7f5,%d,70,95,500,fork short,https://lichess.org/game%s,,"
+                .formatted(id, rating, id);
     }
 
     private static String record(String id, int rating, String themes, String openings) {

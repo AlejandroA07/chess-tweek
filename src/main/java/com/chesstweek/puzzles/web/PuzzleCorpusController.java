@@ -488,7 +488,6 @@ public final class PuzzleCorpusController {
     /** {@link PuzzleFeature}, written as its key. */
     public enum FeatureKey {
         TACTIC_PATTERNS,
-        VARIATION_PUZZLES,
         PUZZLES,
         WOODPECKER;
 

@@ -19,7 +19,6 @@ import com.chesstweek.games.api.GameDeletion;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
 import com.chesstweek.games.api.GameShortlists;
-import com.chesstweek.games.api.MyGamesExplorer;
 import com.chesstweek.practice.api.Imports;
 import com.chesstweek.practice.api.Imports.CreateOutcome;
 import com.chesstweek.practice.api.Imports.DeleteOutcome;
@@ -30,7 +29,6 @@ import com.chesstweek.puzzles.api.GamePuzzles;
 import com.chesstweek.puzzles.api.OwnPuzzleTraining;
 import com.chesstweek.puzzles.api.OwnPuzzles;
 import com.chesstweek.puzzles.api.PuzzleTraining.TrainingList;
-import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -82,9 +80,6 @@ class ImportServiceTest {
             GameRef game = ref(imports.detail(OWNER, create(imports, "Games", GAME)).orElseThrow().games().getFirst());
 
             assertThat(application.getBean(GameCatalog.class).games(OWNER, everyGame()).total()).isZero();
-            assertThat(application.getBean(MyGamesExplorer.class).statistics(OWNER,
-                    ExplorerPosition.parse(START).orElseThrow(), new MyGamesExplorer.Filter(null, null, null))
-                    .results().games()).isZero();
             GameShortlists shortlists = application.getBean(GameShortlists.class);
             assertThat(shortlists.star(OWNER, game)).isEqualTo(GameShortlists.StarOutcome.NOT_FOUND);
             assertThat(shortlists.favorites(OWNER)).isEmpty();

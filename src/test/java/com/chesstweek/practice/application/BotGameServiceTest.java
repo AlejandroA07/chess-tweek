@@ -24,7 +24,6 @@ import com.chesstweek.games.api.GameCatalogQuery;
 import com.chesstweek.games.api.GameRatingContext;
 import com.chesstweek.games.api.GameRef;
 import com.chesstweek.games.api.GameReviews;
-import com.chesstweek.games.api.MyGamesExplorer;
 import com.chesstweek.practice.api.BotGames;
 import com.chesstweek.practice.api.BotGames.Ending;
 import com.chesstweek.practice.api.BotGames.Game;
@@ -33,7 +32,6 @@ import com.chesstweek.practice.api.BotGames.Outcome;
 import com.chesstweek.practice.api.BotGames.Result;
 import com.chesstweek.practice.api.BotGames.Side;
 import com.chesstweek.practice.api.BotGames.StartOutcome;
-import com.chesstweek.shared.chess.ExplorerPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -88,7 +86,7 @@ class BotGameServiceTest {
     }
 
     @Test
-    void botGamesCountInNoRatingAndNotInMyGames() {
+    void botGamesCountInNoRatingAndNotInTheCatalog() {
         try (var application = start()) {
             BotGames games = games(application);
             play(games, games.start(OWNER, 1200, 10, List.of(LONDON)).game(), FOOLS_MATE);
@@ -99,9 +97,6 @@ class BotGameServiceTest {
                 assertThat(context.botRecord().total().games()).isZero();
                 assertThat(application.getBean(GameCatalog.class).games(OWNER, query(site)).total()).isZero();
             }
-            assertThat(application.getBean(MyGamesExplorer.class).statistics(OWNER,
-                    ExplorerPosition.parse("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").orElseThrow(),
-                    new MyGamesExplorer.Filter(null, null, null)).results().games()).isZero();
         }
     }
 

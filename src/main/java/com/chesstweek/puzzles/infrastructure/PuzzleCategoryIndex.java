@@ -11,9 +11,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
-import com.chesstweek.puzzles.api.VariationPuzzles;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleImportBatch;
 import com.chesstweek.puzzles.application.PuzzleLibraryChanged;
@@ -93,8 +91,8 @@ class PuzzleCategoryIndex {
 
     /**
      * Recounts every category's Puzzles in one pass over the membership primary key, then rebuilds
-     * the pattern index and the variation packages, and announces the change so the pattern families,
-     * which need the chess rules and live in another package, are rebuilt in the same transaction ({@link PuzzleLibraryChanged}).
+     * the pattern index, and announces the change so the pattern families, which need the chess rules
+     * and live in another package, are rebuilt in the same transaction ({@link PuzzleLibraryChanged}).
      * Call once after an import changes membership, never on a request.
      */
     void refreshCounts() {
@@ -105,7 +103,6 @@ class PuzzleCategoryIndex {
                     WHERE m.category_id = training_puzzle_category.id)
                 """));
         refreshPatternIndex();
-        refreshVariationPackages();
         events.publishEvent(new PuzzleLibraryChanged());
     }
 
@@ -122,77 +119,6 @@ class PuzzleCategoryIndex {
                 WHERE counted.category_id = training_puzzle_category.id
                 """, ratings.low(), ratings.high());
     }
-
-    /**
-     * Rebuilds the Opening and Middlegame packages of every opening family and variation: the
-     * members in the feature's rating range (migration V24 holds the first definition, with
-     * a fixed range and quality limits).
-     */
-    private void refreshVariationPackages() {
-        PuzzleLibraryFilter filter = StoredLibraryFilter.current(jdbc);
-        PuzzleLibraryFilter.Range ratings = FeatureRanges.current(jdbc, PuzzleFeature.VARIATION_PUZZLES);
-        jdbc.update("DELETE FROM training_puzzle_variation_count");
-        jdbc.update("DELETE FROM training_puzzle_variation_member");
-        // Driven from the Puzzles in range, whose opening tags are split from the current observation;
-        // see migration V24 for why.
-        jdbc.update("""
-                WITH RECURSIVE
-                gated (puzzle_id, rating, tags) AS (
-                    SELECT puzzle_id, rating, source_opening_tags FROM training_puzzle_current
-                    WHERE rating >= ? AND rating < ?
-                      AND rating_deviation <= ? AND popularity >= ? AND play_count >= ?
-                      AND source_opening_tags <> ''
-                ),
-                phased (puzzle_id, rating, phase, tags) AS (
-                    SELECT g.puzzle_id, g.rating, phase.classification_key, g.tags
-                    FROM gated g
-                    JOIN training_puzzle_category phase
-                      ON phase.kind = 'theme' AND phase.classification_key IN ('opening', 'middlegame')
-                    JOIN training_puzzle_category_member pm ON pm.category_id = phase.id AND pm.puzzle_id = g.puzzle_id
-                ),
-                split (puzzle_id, rating, phase, tag, rest) AS (
-                    SELECT puzzle_id, rating, phase, '', tags || ' ' FROM phased
-                    UNION ALL
-                    SELECT puzzle_id, rating, phase, substr(rest, 1, instr(rest, ' ') - 1), substr(rest, instr(rest, ' ') + 1)
-                    FROM split WHERE rest <> ''
-                )
-                INSERT OR IGNORE INTO training_puzzle_variation_member (category_id, phase, rating, puzzle_id)
-                SELECT opening.id, s.phase, s.rating, s.puzzle_id
-                FROM split s
-                JOIN training_puzzle_category opening
-                  ON opening.kind IN ('opening_family', 'opening_variation') AND opening.classification_key = s.tag
-                WHERE s.tag <> ''
-                """,
-                ratings.low(), ratings.high(), filter.maxDeviation(), filter.minPopularity(), filter.minPlays());
-        trimVariationPackages(VARIATION_CAP);
-        jdbc.update("""
-                INSERT INTO training_puzzle_variation_count (category_id, phase, puzzle_count)
-                SELECT category_id, phase, COUNT(*)
-                FROM training_puzzle_variation_member
-                GROUP BY category_id, phase
-                """);
-    }
-
-    /**
-     * Keeps only the {@code cap} hardest members of every package (highest rating, then the higher
-     * Puzzle ID, the order the packages are played in). Migration V25 holds the same statement.
-     */
-    void trimVariationPackages(int cap) {
-        jdbc.update("""
-                DELETE FROM training_puzzle_variation_member
-                WHERE (category_id, phase, rating, puzzle_id) IN (
-                    SELECT category_id, phase, rating, puzzle_id FROM (
-                        SELECT category_id, phase, rating, puzzle_id,
-                               ROW_NUMBER() OVER (
-                                   PARTITION BY category_id, phase
-                                   ORDER BY rating DESC, puzzle_id DESC) AS position
-                        FROM training_puzzle_variation_member)
-                    WHERE position > ?)
-                """, cap);
-    }
-
-    /** The most Puzzles one variation package holds (owner decision, 2026-11-30). */
-    static final int VARIATION_CAP = VariationPuzzles.MAX_PUZZLES;
 
     /**
      * Rebuilds the pattern index: the rating-ordered members of every pattern Theme that

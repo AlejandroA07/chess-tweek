@@ -33,7 +33,7 @@ The owner can change these.
 - **One game at a time.** A game whose time ran out while the page was closed is settled when Play a game is next opened or started.
 - **Length.** A game of 600 half-moves ends as a draw.
 - **Results (9).** Results at each rating stay when a stored game is deleted, and a beaten rating stays beaten.
-- **Stored game (5).** The opponent is "Stockfish" with the title BOT and the chosen rating (none at full strength), and the game is unrated. Bot games are in All Games and in Own Puzzles, and left out of the openings explorer's My games.
+- **Stored game (5).** The opponent is "Stockfish" with the title BOT and the chosen rating (none at full strength), and the game is unrated. Bot games are in All Games and in Own Puzzles, and count in no rating.
 - **Dashboard (6).** "Games stored" and "Games analyzed" count Lichess and Chess.com games only.
 - **Saved Guided Games (14).** They have their own page under Games, **Practice Games**, and each opens on the Explorer's board. They are not turned into stored games: many were stopped or never finished, so they have no result to store.
 - **Earlier ratings (7).** A saved game with a rating between the steps keeps it until the owner plays on, which uses the nearest step.

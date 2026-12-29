@@ -25,8 +25,6 @@ public final class TrainingErrorCodes {
     public static final String PATTERN_NOT_FOUND = "pattern_not_found";
     public static final String LADDER_COMPLETE = "ladder_complete";
     public static final String WOODPECKER_LIBRARY_NOT_READY = "woodpecker_library_not_ready";
-    public static final String PLAYTHROUGH_NOT_FOUND = "playthrough_not_found";
-    public static final String TOO_MANY_PLAYTHROUGHS = "too_many_playthroughs";
     public static final String GUIDED_GAME_NOT_FOUND = "guided_game_not_found";
     public static final String GUIDED_GAME_STALE = "guided_game_stale";
     public static final String TOO_MANY_GUIDED_GAMES = "too_many_guided_games";

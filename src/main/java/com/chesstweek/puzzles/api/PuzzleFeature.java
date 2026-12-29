@@ -6,8 +6,6 @@ import java.util.Optional;
 /** The features that can have a rating of their own (docs/specs/player-rating.md, decision 1). */
 public enum PuzzleFeature {
     TACTIC_PATTERNS("tactic_patterns"),
-    /** Study this variation. */
-    VARIATION_PUZZLES("variation_puzzles"),
     /** New Puzzles of the Puzzles pages: random, by theme, and by opening. */
     PUZZLES("puzzles"),
     /** The Woodpecker mode; its sets use only a part of the level (docs/specs/woodpecker-method.md). */

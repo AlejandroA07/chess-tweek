@@ -34,7 +34,7 @@ import com.chesstweek.web.TrainingErrorCodes;
 import com.chesstweek.web.TrainingRequests;
 
 /**
- * Study sources for "Study this variation" (Stage 10 Part 4b): the owner's Lichess studies, added
+ * Study sources for the Explorer and My Openings: the owner's Lichess studies, added
  * by link and attached to the positions they cover, and the nearest Wikibooks page for a line.
  * Anything that reaches Lichess or Wikibooks is a same-origin POST made only on an owner action;
  * input is validated before the session is checked.
@@ -138,7 +138,7 @@ public final class StudySourcesController {
     public ResponseEntity<?> wikibooks(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
-            @RequestBody(required = false) StudyController.VariationRequest body) {
+            @RequestBody(required = false) LineRequest body) {
         Optional<ExplorerLine> line = Optional.empty();
         if (body != null && body.moves() != null && body.moves().size() <= ExplorerLine.MAX_MOVES) {
             Optional<ExplorerPosition> start = ExplorerPosition.parse(body.from() == null ? START_FEN : body.from());
@@ -168,6 +168,9 @@ public final class StudySourcesController {
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds == null ? 60 : retryAfterSeconds))
                 .body(new ApiError(code));
     }
+
+    /** The moves from {@code from}, or from the standard start when it is null. */
+    public record LineRequest(@Nullable String from, List<String> moves) {}
 
     public record AddRequest(String link) {}
 

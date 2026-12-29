@@ -333,10 +333,5 @@ class RepertoireServiceTest {
                     ? Answer.success(new Statistics(null, new Results(0, 0, 0), List.of(), List.of(), Instant.EPOCH, false))
                     : Answer.success(statistics);
         }
-
-        @Override
-        public GameAnswer mastersGame(String gameId) {
-            throw new UnsupportedOperationException();
-        }
     }
 }

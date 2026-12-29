@@ -27,8 +27,6 @@ const GET_GAMES = {
 export const GAMES_HOME = '#/games'
 /** Games saved in the Explorer, after the lists (docs/specs/bot-games.md, decision 14). */
 export const PRACTICE_GAMES = '#/games/practice'
-/** Saved playthroughs have their own Games page, after the lists. */
-export const SAVED_PLAYTHROUGHS = '#/games/playthroughs'
 
 /** The Games lists, in the dashboard's and the sub-menu's order. */
 export const GAME_LISTS: GameList[] = [

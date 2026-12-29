@@ -1,8 +1,8 @@
 # Explorer
 
-Status: **parts 1 (#274) and 2 (#276) are merged. Part 3 is built, with the studies and notes in the right column. Part 4 is not built.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
+Status: **parts 1 (#274) and 2 (#276) are merged. Part 3 (#277) is merged, with the studies and notes in the right column. Part 4, the removal, is built.** The spec is written against `main` after #272 (the Practice positions layout) and #273 (the dark theme).
 
-Practice positions becomes the **Explorer**: one board to move pieces freely, play against replies, ask Stockfish, and read studies and notes. It takes over what is worth keeping from the openings Explorer and from "Study this variation", which both go.
+Practice positions becomes the **Explorer**: one board to move pieces freely, play against replies, ask Stockfish, and read studies and notes. It takes over what is worth keeping from the openings Explorer and from "Study this variation", which are both gone.
 
 ## Owner decisions (2026-12-27 and 2026-12-28)
 
@@ -93,19 +93,21 @@ An unsaved game is still discarded when the owner leaves. Its notes stay.
 - An address with a line opens the board after those moves. Going back into them and playing another move is allowed. Nothing is stored until the first other move or Save.
 - My Openings and Game Review link to it. Their separate links to "Study this variation" go.
 - The old addresses keep working: `#/openings/explore…` and `#/openings/study…` open the same line here, and `#/training/thinking/game…` opens the Explorer or the saved game.
-- "Explorer" replaces "Practice positions" in Training. The one under Openings left its menu and dashboard with part 3.
-- It is titled **Old Explorer** and its address still opens it until part 4. My Openings links to the Explorer for notes, and "Study this variation" leads back to it. The links to "Study this variation" stay until part 4 as well.
+- "Explorer" replaces "Practice positions" in Training. The one under Openings left its menu and dashboard with part 3 and went with part 4.
+- The addresses of saved playthroughs and their page open the Dashboard, because nothing replaces them.
 
 ## What goes
 
 - The openings Explorer page, with its Masters and My games lists and its filters.
 - The "Study this variation" page, its Masters main line and games, and its puzzles with their saved places and their own rating.
 - "Play from here" and **Saved Playthroughs** in Games. **The saved playthroughs are deleted.** The owner said that the data so far is only for testing.
+- On the server, what only these pages used: the index of the owner's games by position, and the saved copies of Masters games. The games themselves stay.
 
 What stays because something else uses it:
 
 - The Masters lookup on the server. Game Review uses it to find where a game left theory when Lichess is not connected.
 - Stockfish's best line for one position, which repertoire training also uses.
+- Playing on against Stockfish after a repertoire line (`my-repertoires.md`, 14). It is the board "Play from here" opened, now without saving to Games.
 - Notes, studies and saved Wikibooks pages, all unchanged.
 
 ## What must change underneath
@@ -114,7 +116,7 @@ What stays because something else uses it:
 - **Starting from any line** (part 2). A game can start with a position and at most 200 half-moves, checked as legal. They are moves of the game: they can be judged and replaced.
 - **Replacing any move** (part 1). Either side's move can be replaced, from where the game began. A saved game still asks first.
 - **A list of notes** for the account, which the server does not offer now.
-- **A migration** to remove the playthroughs, the variation puzzles' tables and their rating.
+- **A migration** (V71) removes the playthroughs, the variation puzzles' tables and their rating, the position index and the saved Masters games.
 
 Every new or changed address checks the session, the app's own origin for changes, and its input, and has tests for refused access.
 

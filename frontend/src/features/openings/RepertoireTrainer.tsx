@@ -191,7 +191,7 @@ function Round({ name, target, title, color, lines, side, choice, onSessionFailu
   }, [ownTurn, next, order, lines, round, name, fen, queryClient, onSessionFailure])
 
   if (stockfish !== null) {
-    return <Playthrough startFen={stockfish} ownerSide={color} title={game.line?.opening ?? null}
+    return <Playthrough startFen={stockfish} ownerSide={color}
       onExit={() => setStockfish(null)} onSessionFailure={onSessionFailure} />
   }
 

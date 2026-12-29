@@ -22,7 +22,7 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 
 /**
  * Plays a Guided Game with the engine and the Lichess explorer: each committed owner move is
- * judged with the playthrough's quick judgement before the game records it. The opponent plays
+ * judged with the quick judgement before the game records it. The opponent plays
  * Stockfish's move at the game's rating, or, in a game against common replies, the move Lichess
  * Rapid players rated 1400-1999 played at the chosen rank, with Stockfish where none was played.
  * The engine is reached only through the game-review module's public interfaces, so the

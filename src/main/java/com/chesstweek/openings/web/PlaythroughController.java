@@ -35,16 +35,20 @@ import com.chesstweek.web.LichessSessionCookies;
 import com.chesstweek.web.LoopbackRequestPolicy;
 
 /**
- * The interactive playthrough with Stockfish (Stage 10 Part 5): the owner's move judged with the
- * Game Review rules, and the other side's reply. While the line is in theory the reply is the
- * most played Lichess Masters move, by the main-line rule of at least two Masters games; after
- * that it is Stockfish's best move. When Lichess cannot answer, Stockfish replies and the line
- * stays in theory, so the next move asks Lichess again. Each request runs the engine or asks
- * Lichess, so each is a same-origin POST; the request is validated before the session is checked,
- * and the Lichess token stays on the server. Nothing is stored.
+ * Playing on against Stockfish from the end of a repertoire line ({@code docs/specs/my-repertoires.md}),
+ * and checking a move from an imported position: the owner's move judged with the Game Review rules,
+ * and the other side's reply. While the line is in theory the reply is the most played Lichess
+ * Masters move, when at least two Masters games went that way; after that it is Stockfish's best
+ * move. When Lichess cannot answer, Stockfish replies and the line stays in theory, so the next
+ * move asks Lichess again. Each request runs the engine or asks Lichess, so each is a same-origin
+ * POST; the request is validated before the session is checked, and the Lichess token stays on the
+ * server. Nothing is stored.
  */
 @RestController
 public final class PlaythroughController {
+
+    /** Fewer Masters games than this are not theory. */
+    private static final int MIN_GAMES = 2;
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final OpeningExplorer openingExplorer;
@@ -182,7 +186,7 @@ public final class PlaythroughController {
             return Masters.FAILED;
         }
         Optional<OpeningExplorer.NextMove> main = answer.statistics().moves().stream()
-                .filter(move -> games(move) >= StudyMainLine.MIN_GAMES)
+                .filter(move -> games(move) >= MIN_GAMES)
                 .max(Comparator.comparingLong(PlaythroughController::games));
         Optional<ExplorerLine> played = main.flatMap(move -> ExplorerLine.play(position, List.of(move.uci())));
         if (played.isEmpty()) {
@@ -408,15 +412,6 @@ public final class PlaythroughController {
         MASTERS,
         STOCKFISH;
 
-        /** {@code json} as written; an unknown value is refused. */
-        static ReplySource of(String json) {
-            ReplySource value = valueOf(json.toUpperCase(Locale.ROOT));
-            if (!value.json().equals(json)) {
-                throw new IllegalArgumentException("Not written as " + json);
-            }
-            return value;
-        }
-
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -440,15 +435,6 @@ public final class PlaythroughController {
             };
         }
 
-        /** {@code json} as written; an unknown value is refused. */
-        static MoveLabel of(String json) {
-            MoveLabel value = valueOf(json.toUpperCase(Locale.ROOT));
-            if (!value.json().equals(json)) {
-                throw new IllegalArgumentException("Not written as " + json);
-            }
-            return value;
-        }
-
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -470,15 +456,6 @@ public final class PlaythroughController {
             };
         }
 
-        /** {@code json} as written; an unknown value is refused. */
-        static MateEvent of(String json) {
-            MateEvent value = valueOf(json.toUpperCase(Locale.ROOT));
-            if (!value.json().equals(json)) {
-                throw new IllegalArgumentException("Not written as " + json);
-            }
-            return value;
-        }
-
         @JsonValue
         String json() {
             return name().toLowerCase(Locale.ROOT);
@@ -498,15 +475,6 @@ public final class PlaythroughController {
                 case CHECKMATE -> CHECKMATE;
                 case STALEMATE -> STALEMATE;
             };
-        }
-
-        /** {@code json} as written; an unknown value is refused. */
-        static PlaythroughEnding of(String json) {
-            PlaythroughEnding value = valueOf(json.toUpperCase(Locale.ROOT));
-            if (!value.json().equals(json)) {
-                throw new IllegalArgumentException("Not written as " + json);
-            }
-            return value;
         }
 
         @JsonValue

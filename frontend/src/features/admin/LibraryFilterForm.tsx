@@ -150,7 +150,7 @@ export function LibraryFilterForm({ status, disabled, onApply, onSessionFailure 
     <section className={styles.section} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`} className={styles.subheading}>Which Puzzles to keep</h3>
       <p className={styles.muted}>
-        {status.filter === null ? 'Not chosen yet.' : `Now: ${describe(status.filter)}.`} Tactic patterns and Study this variation use the ratings you keep, or a rating of their own. Puzzles you have
+        {status.filter === null ? 'Not chosen yet.' : `Now: ${describe(status.filter)}.`} Tactic patterns uses the ratings you keep, or a rating of its own. Puzzles you have
         attempted or that are in your Training Lists always stay.
       </p>
       <div className={styles.fields}>

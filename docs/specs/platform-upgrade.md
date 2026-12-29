@@ -1,6 +1,6 @@
 # Platform upgrade plan: a desktop app anyone can clone, offline-capable, well structured
 
-Status: owner decisions recorded 2026-12-12 and 2026-12-13 (see "Owner decisions"). The visual rework is deliberately deferred until the owner brings reference images. Each part becomes its own `feature/<topic>` branch and PR, in the order given, and every part keeps `node scripts/verify.mjs` green.
+Status: owner decisions recorded 2026-12-12 and 2026-12-13 (see "Owner decisions"). Where this plan names the Masters explorer, My games in the explorer, studying a variation, saved playthroughs or Openings Puzzles, those were removed later (`explorer.md`, `openings-puzzles.md`). The visual rework is deliberately deferred until the owner brings reference images. Each part becomes its own `feature/<topic>` branch and PR, in the order given, and every part keeps `node scripts/verify.mjs` green.
 
 ## Where the app stands today (measured on `main`, 2026-12-11)
 

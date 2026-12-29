@@ -177,9 +177,7 @@ class MultiSourceCatalogMigrationTest {
                         "game_review_analysis_version_profile",
                         "game_review_deleted_game_newest",
                         "game_review_favorite_newest",
-                        "game_review_game_account_date",
-                        "game_review_game_position_key",
-                        "game_review_position_index_stale");
+                        "game_review_game_account_date");
     }
 
     private static List<String> columns(JdbcTemplate jdbc, String table) {

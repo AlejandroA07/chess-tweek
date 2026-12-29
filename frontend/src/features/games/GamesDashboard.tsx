@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DashboardCards, connectedStatus, settleCardStatus, type CardStatus } from '../../shared/ui/DashboardCards'
 import { CatalogRequestError, requestCatalogTotal } from './gameCatalog'
-import { GAME_LISTS, PRACTICE_GAMES, SAVED_PLAYTHROUGHS, gameCountText, type GameListKey } from './gameLists'
-import { StudyRequestError, listPlaythroughs } from '../openings/openingExplorer'
+import { GAME_LISTS, PRACTICE_GAMES, gameCountText, type GameListKey } from './gameLists'
 import { GameRequestError, loadSavedGames } from '../practice/guidedGameApi'
 import type { AccountAccess } from '../../shared/ui/AccountPending'
 import { reloadPage } from '../../shared/ui/reloadPage'
@@ -22,7 +21,6 @@ export function GamesDashboard({
   const connected = connectionState === 'connected'
   const [counts, setCounts] = useState<Partial<Record<GameListKey, CardStatus>>>({})
   const [practice, setPractice] = useState<CardStatus>({ kind: 'loading' })
-  const [playthroughs, setPlaythroughs] = useState<CardStatus>({ kind: 'loading' })
 
   // Raised by Try again: every status is read once more.
   const [attempt, setAttempt] = useState(0)
@@ -39,7 +37,6 @@ export function GamesDashboard({
       )
     }
     settle(loadSavedGames(controller.signal), setPractice, (saved) => practiceCountText(saved.games.length))
-    settle(listPlaythroughs(controller.signal), setPlaythroughs, (saved) => playthroughCountText(saved.length))
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
@@ -61,12 +58,6 @@ export function GamesDashboard({
           href: PRACTICE_GAMES,
           status: connectedStatus(connectionState, practice),
         },
-        {
-          title: 'Saved Playthroughs',
-          detail: 'Lines you played against Stockfish from a study position and saved. They keep Stockfish\'s verdicts, are not analyzed again, and do not count in your game statistics.',
-          href: SAVED_PLAYTHROUGHS,
-          status: connectedStatus(connectionState, playthroughs),
-        },
       ]}
     />
   )
@@ -76,8 +67,6 @@ export function GamesDashboard({
 function sessionFailure(error: unknown): 'not_connected' | 'session_unavailable' | null {
   if (error instanceof CatalogRequestError &&
       (error.failure === 'not_connected' || error.failure === 'session_unavailable')) return error.failure
-  if (error instanceof StudyRequestError &&
-      (error.failure.kind === 'not_connected' || error.failure.kind === 'session_unavailable')) return error.failure.kind
   if (error instanceof GameRequestError &&
       (error.code === 'not_connected' || error.code === 'session_unavailable')) return error.code
   return null
@@ -86,9 +75,4 @@ function sessionFailure(error: unknown): 'not_connected' | 'session_unavailable'
 function practiceCountText(count: number) {
   if (count === 0) return 'No practice games yet'
   return count === 1 ? '1 practice game' : `${count} practice games`
-}
-
-function playthroughCountText(count: number) {
-  if (count === 0) return 'No saved playthroughs yet'
-  return count === 1 ? '1 saved playthrough' : `${count} saved playthroughs`
 }

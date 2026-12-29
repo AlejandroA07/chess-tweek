@@ -69,7 +69,7 @@ export function MainDashboard({
           },
           {
             title: 'Games',
-            detail: 'Your Lichess, Chess.com and bot games, reviewed games, favorites, and saved playthroughs.',
+            detail: 'Your Lichess, Chess.com and bot games, reviewed games, favorites, and practice games.',
             href: '#/games',
             status: connectedStatus(connectionState, games),
           },

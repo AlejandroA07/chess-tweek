@@ -677,8 +677,7 @@ describe('Game review', () => {
     expect(within(result).getByText('Main Masters moves instead of 2. Bc4')).toBeInTheDocument()
     expect(within(result).getByRole('link', { name: 'Open in the explorer' }))
       .toHaveAttribute('href', '#/training/explorer/line/e2e4,e7e5')
-    expect(within(result).getByRole('link', { name: 'Study this variation' }))
-      .toHaveAttribute('href', '#/openings/study/line/e2e4,e7e5')
+    expect(within(result).queryByRole('link', { name: 'Study this variation' })).not.toBeInTheDocument()
 
     // The move list marks the move that left theory.
     expect(screen.getByRole('button', { name: '2. Bc4, left theory' })).toBeInTheDocument()

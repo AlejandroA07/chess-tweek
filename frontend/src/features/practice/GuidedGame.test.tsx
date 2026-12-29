@@ -82,13 +82,24 @@ describe('GuidedGame', () => {
       .toEqual({ kind: 'game', gameId: null, line: { from: null, moves: ['e2e4', 'c7c6'] } })
     const from = boardLineHref({ from: AFTER_E4, moves: ['e7e5'] })
     expect(thinkingRoute(from)).toEqual({ kind: 'game', gameId: null, line: { from: AFTER_E4, moves: ['e7e5'] } })
-    for (const wrong of ['game/0', 'game/x', 'line/', 'line/e2e9', 'from/bad', 'games']) {
+    expect(boardLineHref({ from: START, moves: [] })).toBe('#/training/explorer')
+    for (const wrong of ['game/0', 'game/x', 'line/', 'line/e2e9', 'line/e2e4,,c7c6', 'from/bad', 'from/%E0%A4%A', 'games']) {
       expect(thinkingRoute(`#/training/explorer/${wrong}`)).toBeNull()
     }
     expect(thinkingRoute('#/training/explorers')).toBeNull()
     // The addresses it had as Practice positions.
     expect(trainingRedirect('#/training/thinking/game')).toBe('#/training/explorer')
     expect(trainingRedirect('#/training/thinking/game/12')).toBe('#/training/explorer/game/12')
+    // The openings Explorer and Study this variation open the same line here.
+    for (const old of ['explore', 'study']) {
+      expect(trainingRedirect(`#/openings/${old}`)).toBe('#/training/explorer')
+      expect(trainingRedirect(`#/openings/${old}/line/e2e4,c7c6`)).toBe('#/training/explorer/line/e2e4,c7c6')
+      expect(trainingRedirect(`#/openings/${old}/from/${encodeURIComponent(AFTER_E4)}/line/e7e5`)).toBe(from)
+      expect(trainingRedirect(`#/openings/${old}/line/e2e9`)).toBeNull()
+      expect(trainingRedirect(`#/openings/${old}s`)).toBeNull()
+    }
+    expect(trainingRedirect('#/openings/study/line/e2e4,c7c6/puzzles/opening')).toBe('#/training/explorer/line/e2e4,c7c6')
+    expect(trainingRedirect('#/openings/study/puzzles/middlegame')).toBe('#/training/explorer')
   })
 
   it('opens on a board ready to play, with the choices beside it and the owner’s games under it', async () => {

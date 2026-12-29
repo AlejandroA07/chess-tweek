@@ -6,7 +6,7 @@ Owner decisions of 2026-12-25 for issue #250: one page, **Imported**, takes game
 
 1. An import is text and a **title** the owner types. The text is pasted or, by the owner's decision of 2026-12-26, read from a file with **Choose file**. The title is only a label; the app reads nothing from it.
 2. What was pasted decides what it becomes. A PGN game from the usual starting position is a **game**. A PGN entry with its own starting position is a **position** with its moves as the solution. A FEN is a position without a solution. One import can hold all three.
-3. Everything imported appears only on the Imported page: not in Games, favorites, the Dashboard, My games in the openings explorer, Own Puzzles or Training Lists.
+3. Everything imported appears only on the Imported page: not in Games, favorites, the Dashboard, Own Puzzles or Training Lists.
 4. The positions of an import are a **package**, played one after the other in the order they were pasted.
 5. A FEN has no solution, and Stockfish adds none. By the owner's decision of 2026-12-26 the pieces of both sides can be moved freely, and **Check my moves** has Stockfish name each move's error and the better move. Before that a FEN was only shown.
 6. The formats are PGN and FEN. Pictures are not read.

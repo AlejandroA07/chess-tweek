@@ -1002,6 +1002,9 @@
     overflow: visible;
   }
 
+  /* The columns have no fixed height here, so each box is as tall as what it holds. */
+  .repliesBox.compact,
+  .sideBoxInner > [data-reading],
   .repliesList {
     flex: none;
   }

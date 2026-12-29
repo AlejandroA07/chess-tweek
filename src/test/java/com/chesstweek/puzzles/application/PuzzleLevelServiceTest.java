@@ -283,7 +283,7 @@ class PuzzleLevelServiceTest {
     void aFeaturesRangeThatIsStoredAlreadyOnlyRebuildsThePackages() {
         corpus.filter = PuzzleLibraryFilter.WHOLE;
         store.automatic = false;
-        level.chooseFeatureRating(PuzzleFeature.VARIATION_PUZZLES, 1350);
+        level.chooseFeatureRating(PuzzleFeature.TACTIC_PATTERNS, 1350);
         assertThat(corpus.started).isEmpty();
         assertThat(corpus.switched).containsExactly(PuzzleLibraryFilter.WHOLE);
     }

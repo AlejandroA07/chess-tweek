@@ -809,11 +809,6 @@ class GuidedGameControllerTest {
             }
             return Answer.success(new Statistics(null, new Results(1, 0, 0), moves, List.of(), Instant.EPOCH, false));
         }
-
-        @Override
-        public GameAnswer mastersGame(String gameId) {
-            throw new UnsupportedOperationException();
-        }
     }
 
     /**

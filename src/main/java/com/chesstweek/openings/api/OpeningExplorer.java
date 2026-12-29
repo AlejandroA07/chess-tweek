@@ -11,8 +11,8 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 /**
  * Move statistics from the Lichess opening explorer, asked server-side and cached. The Lichess
  * games database needs the owner's token, which is used only for the upstream request and never
- * stored or returned; the Masters database and its games answer without a login, so they are
- * asked without one (docs/specs/platform-upgrade.md, owner decision 19).
+ * stored or returned; the Masters database answers without a login, so it is asked without one
+ * (docs/specs/platform-upgrade.md, owner decision 19).
  */
 public interface OpeningExplorer {
 
@@ -28,18 +28,6 @@ public interface OpeningExplorer {
             ExplorerPosition position,
             Set<Speed> speeds,
             Set<RatingGroup> ratings);
-
-    /**
-     * The full moves of one Lichess Masters game, downloaded the first time and saved after that,
-     * since a Masters game never changes. It shares the explorer's single upstream request and
-     * rate-limit wait.
-     */
-    GameAnswer mastersGame(String gameId);
-
-    /** Whether text can be a Lichess Masters game id. */
-    static boolean validGameId(String gameId) {
-        return gameId != null && gameId.matches("[A-Za-z0-9]{8,12}");
-    }
 
     enum Speed {
         ULTRA_BULLET("ultraBullet"),
@@ -181,61 +169,6 @@ public interface OpeningExplorer {
 
         public Player {
             Objects.requireNonNull(name);
-        }
-    }
-
-    record GameAnswer(Status status, MastersGame game, Long retryAfterSeconds) {
-
-        public enum Status {
-            SUCCESS,
-            NOT_FOUND,
-            UNAUTHORIZED,
-            RATE_LIMITED,
-            INVALID_RESPONSE,
-            UNAVAILABLE
-        }
-
-        public GameAnswer {
-            Objects.requireNonNull(status);
-            if ((status == Status.SUCCESS) != (game != null)) {
-                throw new IllegalArgumentException("Only a successful answer has a game");
-            }
-        }
-
-        public static GameAnswer success(MastersGame game) {
-            return new GameAnswer(Status.SUCCESS, game, null);
-        }
-
-        public static GameAnswer failed(Status status, Long retryAfterSeconds) {
-            return new GameAnswer(status, null, retryAfterSeconds);
-        }
-    }
-
-    /**
-     * A Masters game read from its PGN. {@code result} is "1-0", "0-1", "1/2-1/2", or "*";
-     * {@code movesUci} are its legal moves from the standard start, validated by replay.
-     */
-    record MastersGame(
-            String id,
-            Player white,
-            Player black,
-            String result,
-            Integer year,
-            String event,
-            List<String> movesUci) {
-
-        /** The longest game that is kept. */
-        public static final int MAX_PLIES = 600;
-
-        public MastersGame {
-            Objects.requireNonNull(id);
-            Objects.requireNonNull(white);
-            Objects.requireNonNull(black);
-            Objects.requireNonNull(result);
-            movesUci = List.copyOf(movesUci);
-            if (movesUci.size() > MAX_PLIES) {
-                throw new IllegalArgumentException("Game is too long");
-            }
         }
     }
 

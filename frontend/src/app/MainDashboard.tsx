@@ -41,7 +41,7 @@ export function MainDashboard({
     const controller = new AbortController()
     const settle = <T,>(request: Promise<T>, set: (status: CardStatus) => void, text: (value: T) => string) =>
       settleCardStatus(request, set, text, sessionFailure, onSessionFailure)
-    // Training's status is Woodpecker's, the Training mode that counts through a set.
+    // Practice's status is Woodpecker's, the Practice mode that counts through a set.
     settle(loadWoodpecker(controller.signal), setTraining, woodpeckerText)
     settle(requestCatalogTotal(controller.signal, EMPTY_CATALOG_FILTERS), setGames,
       (total) => gameCountText(total, 'stored games'))
@@ -62,7 +62,7 @@ export function MainDashboard({
         compact
         cards={[
           {
-            title: 'Training',
+            title: 'Practice',
             detail: 'The Explorer, games against Stockfish, Tactic patterns, and Woodpecker.',
             href: '#/training/thinking',
             status: connectedStatus(connectionState, training),

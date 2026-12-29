@@ -445,6 +445,27 @@ describe('Game review', () => {
     expect(screen.getByRole('img', { name: /Position after 1\. e4\./ })).toBeInTheDocument()
   })
 
+  it('plays both lines of a mistake with Show me why, and leaves them for a move of the game', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'View mistake 3… Nf6' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show me why' }))
+    const why = screen.getByRole('region', { name: 'Show me why' })
+    expect(within(why).getByRole('heading', { name: 'After the move played' })).toHaveFocus()
+    expect(why).toHaveTextContent('You played 3… Nf6.')
+    expect(within(why).getByRole('link', { name: 'Read about checkmate on Wikipedia' }))
+      .toHaveAttribute('href', 'https://en.wikipedia.org/wiki/Checkmate')
+    fireEvent.click(within(why).getByRole('button', { name: 'Next move' }))
+    fireEvent.click(within(why).getByRole('button', { name: 'Next move' }))
+    expect(within(why).getByRole('img', { name: '4. Qxf7#. Forced checkmate' })).toBeInTheDocument()
+    fireEvent.click(within(why).getByRole('button', { name: 'Back to the game' }))
+    expect(screen.getByRole('img', { name: /Position after your blunder 3… Nf6\./ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show me why' }))
+    fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
+    expect(screen.queryByRole('region', { name: 'Show me why' })).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Position after 1\. e4\./ })).toBeInTheDocument()
+  })
+
   it('labels proven tactics and answers the three coach questions for the shown mistake', async () => {
     render(<App />)
     const card = (await screen.findByRole('button', { name: 'View mistake 3… Nf6' })).closest('li') as HTMLElement

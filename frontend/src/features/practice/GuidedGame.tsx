@@ -293,7 +293,7 @@ function GuidedBoard({
 
   return (
     <div className={styles.page}>
-      <Link className={styles.cornerLink} to="/training/thinking" title="Back to Training dashboard" aria-label="Back to Training dashboard">
+      <Link className={styles.cornerLink} to="/training/thinking" title="Back to Practice dashboard" aria-label="Back to Practice dashboard">
         <BoardIcon name="back" />
       </Link>
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}

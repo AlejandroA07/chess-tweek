@@ -1,4 +1,4 @@
-// The Training addresses and how a hash reads as a Training screen. Kept apart from the screens,
+// The Practice addresses and how a hash reads as a Practice screen. Kept apart from the screens,
 // so the shell can read routes without loading the screens' code.
 import { movedBoardAddress, parseBoardRoute, type BoardLine } from './explorerRoute'
 import { tacticGroupText } from '../puzzles/tacticGroups'
@@ -13,7 +13,7 @@ const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/
 /** The Woodpecker page; a set is solved at its kind below it (docs/specs/woodpecker-method.md). */
 export const WOODPECKER = '#/training/woodpecker'
 
-/** Play Stockfish, a game against the bot (docs/specs/bot-games.md). */
+/** Play against Stockfish, a game against the bot (docs/specs/bot-games.md). */
 export const PLAY_A_GAME = '#/training/thinking/play'
 
 export type ThinkingRoute =
@@ -30,7 +30,7 @@ const OWN_HARD_TO_SOLVE = '#/puzzles/own/repetition/hard-to-solve'
 /** The addresses of Openings Puzzles and of Puzzle Loop before it, both removed (docs/specs/openings-puzzles.md). */
 const OLD_OPENINGS_PUZZLES = /^#\/training\/(openings-puzzles(\/.*)?|thinking\/loop)$/
 
-/** The address a retired Training address now opens, or null when the hash is not one. */
+/** The address a retired Practice address now opens, or null when the hash is not one. */
 export function trainingRedirect(hash: string): string | null {
   if (OLD_OPENINGS_PUZZLES.test(hash)) return THINKING_HOME
   if (hash === OLD_GUIDED) return OWN_HARD_TO_SOLVE

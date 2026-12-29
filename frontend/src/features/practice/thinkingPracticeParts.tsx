@@ -1,6 +1,6 @@
 import { isTrainingRequestError } from '../../shared/api/trainingRequestError'
 
-/** Shared parts of the Training pages: session failures, and move text. */
+/** Shared parts of the Practice pages: session failures, and move text. */
 
 export type SessionFailure = (failure: 'not_connected' | 'session_unavailable') => void
 

@@ -17,12 +17,12 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/thinking/guided')).toBeNull()
     expect(thinkingRoute('#/training/thinking/guided/threat-full-routine')).toBeNull()
     // The Thinking Guide was removed (issue #231): its addresses, and the old course's that led to
-    // it, are no Training screen now.
+    // it, are no Practice screen now.
     expect(thinkingRoute('#/training/thinking-guide')).toBeNull()
     expect(thinkingRoute('#/training/thinking-guide/opening-readiness')).toBeNull()
     expect(thinkingRoute('#/training')).toBeNull()
     expect(thinkingRoute('#/training/lessons/read-the-last-move')).toBeNull()
-    // Openings Puzzles and Puzzle Loop were removed: their addresses open the Training Dashboard.
+    // Openings Puzzles and Puzzle Loop were removed: their addresses open the Practice Dashboard.
     expect(thinkingRoute('#/training/openings-puzzles')).toEqual({ kind: 'home' })
     expect(thinkingRoute('#/training/openings-puzzles/London_System/London_System/middlegame')).toEqual({ kind: 'home' })
     expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'home' })
@@ -100,7 +100,7 @@ describe('ThinkingPractice', () => {
 
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
     expect(await within(card('Explorer')).findByText('No saved games yet')).toBeInTheDocument()
-    expect(await within(card('Play Stockfish')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
+    expect(await within(card('Play against Stockfish')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
     expect(await within(card('Tactic patterns')).findByText('13 families of forks, pins, skewers, discovered attacks, other motifs, advanced themes and named mates')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
@@ -143,20 +143,20 @@ describe('ThinkingPractice', () => {
     expect(onSessionFailure).toHaveBeenCalledWith('not_connected')
   })
 
-  it('is the Training dashboard: one card per destination, with no heading or introduction', () => {
+  it('is the Practice dashboard: one card per destination, with no heading or introduction', () => {
     vi.stubGlobal('fetch', vi.fn(() => settle(() => response({}))))
     renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    // The page title, "Training Dashboard", is the only visible heading above the cards; the one
+    // The page title, "Practice Dashboard", is the only visible heading above the cards; the one
     // second-level heading is hidden, for screen readers, so the outline does not skip a level.
     expect(screen.getByRole('heading', { level: 2 })).toHaveClass(/visuallyHidden/)
     expect(screen.queryByRole('heading', { name: 'Thinking Practice' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing here is timed/)).not.toBeInTheDocument()
     // The cards sit two by two.
-    expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
-    const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
+    expect(screen.getByRole('list', { name: 'Practice destinations' })).toHaveAttribute('data-columns', '2')
+    const cards = within(screen.getByRole('list', { name: 'Practice destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Explorer', 'Play Stockfish', 'Tactic patterns', 'Woodpecker'])
+      .toEqual(['Explorer', 'Play against Stockfish', 'Tactic patterns', 'Woodpecker'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
     expect(screen.getByRole('link', { name: 'Open Tactic patterns' }))
@@ -165,7 +165,7 @@ describe('ThinkingPractice', () => {
       .toHaveAttribute('href', '#/training/woodpecker')
     expect(screen.getByRole('link', { name: 'Open Explorer' }))
       .toHaveAttribute('href', '#/training/explorer')
-    expect(screen.getByRole('link', { name: 'Open Play Stockfish' }))
+    expect(screen.getByRole('link', { name: 'Open Play against Stockfish' }))
       .toHaveAttribute('href', '#/training/thinking/play')
     expect(screen.queryByText('Planned')).not.toBeInTheDocument()
   })

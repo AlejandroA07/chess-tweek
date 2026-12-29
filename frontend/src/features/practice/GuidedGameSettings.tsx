@@ -22,7 +22,7 @@ export type PlaySwitches = {
   setStudies: (on: boolean) => void
 }
 
-function Switch({ label, on, disabled = false, onTurn }: {
+export function Switch({ label, on, disabled = false, onTurn }: {
   label: string
   on: boolean
   disabled?: boolean

@@ -47,6 +47,14 @@ test('a click anywhere on a game card opens the game, except on its star and Del
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
+/** 2. Ke2 instead of 2. Nf3, as the analysis stores it. */
+const JUDGED = {
+  ply: 3, san: 'Ke2', uci: 'e1e2', fenBefore: AFTER_E5, phase: 'opening', pass: 'deep', label: 'mistake', mateEvent: 'none',
+  playedBest: false, bestMove: 'g1f3', bestMoveSan: 'Nf3', expectedBefore: 1100, expectedAfter: 700, loss: 400, afterTerminal: 'none',
+  before: [{ move: 'g1f3', moveSan: 'Nf3', cp: 30, mate: null, win: 200, draw: 700, loss: 100, pv: ['g1f3', 'b8c6', 'f1b5'], pvSan: ['Nf3', 'Nc6', 'Bb5'] }],
+  after: [{ move: 'g8f6', moveSan: 'Nf6', cp: 90, mate: null, win: 400, draw: 500, loss: 100, pv: ['g8f6', 'b1c3', 'b8c6'], pvSan: ['Nf6', 'Nc3', 'Nc6'] }],
+  tactics: [], positional: null,
+}
 const VERSION = { id: 12, completedAt: '2026-11-14T12:02:00Z', currentProfile: true }
 
 test('Test mode plays the game to its puzzle and passes once it is solved', async ({ page }) => {
@@ -69,7 +77,7 @@ test('Test mode plays the game to its puzzle and passes once it is solved', asyn
         openings: [], phases: null, lowClocks: [], myMoves: VERSION, opponentMoves: null,
         selected: {
           side: 'my_moves', versionId: 12, analyzedColor: 'white', engineName: 'Stockfish', quickNodes: 1, deepNodes: 2,
-          completedAt: VERSION.completedAt, currentProfile: true, evaluations: [], moves: [],
+          completedAt: VERSION.completedAt, currentProfile: true, evaluations: [], moves: [JUDGED],
           statistics: { ...counts, byPhase: { opening: counts, middlegame: counts, endgame: counts } },
         },
       },
@@ -114,6 +122,24 @@ test('Test mode plays the game to its puzzle and passes once it is solved', asyn
   await expect(page.getByRole('heading', { name: 'White to move' })).toBeVisible()
   await page.getByRole('button', { name: /^g1, white/ }).click()
   await page.getByRole('button', { name: /^f3,/ }).click()
+  await page.getByRole('button', { name: 'Show me why' }).click()
+  await expect(page.getByText('You played 2. Ke2.')).toBeVisible()
+  // It plays by itself, on a board that fits beside its bar.
+  await expect(page.getByText('After 2. Ke2:')).toBeVisible()
+  const why = page.getByRole('region', { name: 'Show me why' })
+  await why.getByRole('button', { name: 'Last position' }).click()
+  await expect(why.getByRole('heading', { name: 'With the best move' })).toBeVisible()
+  await expect(why.getByText(/The analysis found no tactic here/)).toBeVisible()
+  const [bar, board] = [await page.getByTestId('evaluation-bar').boundingBox(), await page.getByRole('img', { name: /Bb5/ }).boundingBox()]
+  expect(Math.abs(bar!.height - board!.height)).toBeLessThan(4)
+  expect(bar!.width).toBeGreaterThan(20)
+  expect(bar!.x + bar!.width).toBeLessThanOrEqual(board!.x)
+  // Its words are left of the board, which stays whole in the window.
+  const words = await why.boundingBox()
+  expect(words!.x + words!.width).toBeLessThanOrEqual(bar!.x)
+  const [close, next] = [await why.getByRole('button', { name: 'Back to the puzzle' }).boundingBox(), await page.getByRole('button', { name: 'Continue' }).boundingBox()]
+  expect(close!.y + close!.height).toBeLessThanOrEqual(next!.y)
+  expect(board!.y + board!.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('heading', { name: 'Test passed' })).toBeVisible()
   await page.getByRole('button', { name: 'Back to the review' }).click()

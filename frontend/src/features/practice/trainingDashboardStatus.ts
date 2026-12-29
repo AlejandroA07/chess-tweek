@@ -22,7 +22,7 @@ const LOADING: CardStatus = { kind: 'loading' }
 const FAILED: CardStatus = { kind: 'failed' }
 
 /**
- * The Training dashboard's status lines. Nothing is requested until the local account
+ * The Practice dashboard's status lines. Nothing is requested until the local account
  * is open.
  */
 export function useDashboardStatus({

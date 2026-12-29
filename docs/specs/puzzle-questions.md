@@ -18,6 +18,7 @@ Guided Reasoning showed the questions a careful player asks before a move, but o
 - **Right:** "Questions before you move", with 32 questions in six groups. Longer than the board, it scrolls inside.
 - Under 1200 pixels both columns stand to the right of the board. Under 900 pixels everything is under the board, the questions last.
 - Folding the box or a group never moves the board. What is folded is remembered on this computer, for every board. At first everything is open.
+- In Test mode, "Show me why" plays on the board with its evaluation bar beside it. Its words and buttons are in the left column, and the questions stay on the right.
 - The questions are only to read. Nothing is typed, ticked or checked.
 
 ## Where the questions are
@@ -27,7 +28,7 @@ Guided Reasoning showed the questions a careful player asks before a move, but o
 | Random, Themes, Openings, Training Lists, Own Puzzles, Tactic patterns | Step 1 |
 | Woodpecker, a game's Test mode | Step 1 |
 | Imported positions that have a solution | Step 1. The owner asked for all puzzles; this one was not in the list they approved. |
-| Explorer, Play Stockfish | Step 2, folded to one line, since the right column is in use |
+| Explorer, Play against Stockfish | Step 2, folded to one line, since the right column is in use |
 | Repertoire training | None: it is about remembering moves |
 | Game Review, imported positions without a solution | None: the review shows the answers, and a position to look at has nothing to solve |
 
@@ -37,4 +38,4 @@ Nothing stored is lost. It ran the same Practice Session as Hard to Solve under 
 
 ## Code
 
-`frontend/src/shared/ui/BoardLayout.tsx` is the layout, `ThinkingQuestions.tsx` beside it the box, and `questionGroups.ts` the questions. The Explorer and Play Stockfish keep their own layout until step 2.
+`frontend/src/shared/ui/BoardLayout.tsx` is the layout, `ThinkingQuestions.tsx` beside it the box, and `questionGroups.ts` the questions. The Explorer and Play against Stockfish keep their own layout until step 2.

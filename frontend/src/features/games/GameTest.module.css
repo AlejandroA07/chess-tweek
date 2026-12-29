@@ -22,6 +22,11 @@
   font-size: 0.8125rem;
 }
 
+/* Before the explanation opens, no gap for it. */
+.whyWords:empty {
+  display: none;
+}
+
 .feedback {
   min-height: 1.5em;
 }

@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
@@ -80,30 +81,34 @@ class BotGameService implements BotGames {
 
     @Override
     @Transactional
-    public Started start(String accountId, int rating, int minutes, List<Opening> chosen) {
+    public Started start(String accountId, int rating, int minutes, Side side, List<Opening> chosen,
+            boolean commonMoves) {
         requireAccount(accountId);
         if (!EnginePlayer.isStep(rating) || !MINUTES.contains(minutes) || chosen.size() > MAX_OPENINGS) {
             throw new IllegalArgumentException("Rating, minutes, or openings are invalid");
         }
         GameRow latest = store.latest(accountId).orElse(null);
+        boolean waiting = latest != null && latest.ending() == null && !latest.ownerHasMoved();
         // A game whose time ran out while nobody looked is over, so it does not hold up the next.
-        if (latest != null && latest.ending() == null && !finishIfTimeIsUp(accountId, latest)) {
+        if (latest != null && latest.ending() == null && !waiting && !finishIfTimeIsUp(accountId, latest)) {
             return new Started(StartOutcome.IN_PROGRESS, null);
         }
         List<Side> botSides = new ArrayList<>();
         for (Opening opening : chosen) {
-            Side side = openings.book(accountId, opening).map(BotOpenings.Book::botSide).orElse(null);
-            if (side == null) {
+            Side botSide = openings.book(accountId, opening).map(BotOpenings.Book::botSide).orElse(null);
+            if (botSide == null) {
                 return new Started(opening.name() == null
                         ? StartOutcome.REPERTOIRE_NOT_FOUND : StartOutcome.OPENING_NOT_FOUND, null);
             }
-            botSides.add(side);
+            botSides.add(botSide);
         }
         Integer position = chosen.isEmpty() ? null : random.nextInt(chosen.size());
-        Side ownerSide = position == null
-                ? random.nextBoolean() ? Side.WHITE : Side.BLACK
-                : botSides.get(position).opposite();
-        long id = store.start(accountId, ownerSide, rating, minutes, chosen, position, now());
+        Side ownerSide = position == null ? Objects.requireNonNull(side) : botSides.get(position).opposite();
+        // Replaced only now, so a refused opening leaves the waiting game as it was.
+        if (waiting && !store.cancel(accountId, latest)) {
+            return new Started(StartOutcome.IN_PROGRESS, null);
+        }
+        long id = store.start(accountId, ownerSide, rating, minutes, chosen, position, commonMoves, now());
         return new Started(StartOutcome.STARTED, game(accountId, id).orElseThrow());
     }
 
@@ -121,7 +126,7 @@ class BotGameService implements BotGames {
         if (finishIfTimeIsUp(accountId, row)) {
             return Outcome.DONE;
         }
-        return play(accountId, row, uci, ownerMs(row), row.botMs(), null);
+        return play(accountId, row, uci, ownerMs(row), null);
     }
 
     @Override
@@ -137,7 +142,7 @@ class BotGameService implements BotGames {
 
     @Override
     @Transactional
-    public Outcome reply(String accountId, long gameId, int ply, String uci, long thinkingMs) {
+    public Outcome reply(String accountId, long gameId, int ply, String uci) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
         if (row == null) {
@@ -146,13 +151,7 @@ class BotGameService implements BotGames {
         if (row.ending() != null || row.ownerToMove() || row.ply() != ply) {
             return Outcome.STALE;
         }
-        long botMs = row.botMs() - Math.max(0, thinkingMs);
-        if (botMs <= 0) {
-            finish(accountId, row, row.ownerMs(), Ending.TIMEOUT,
-                    onlyKing(row, row.ownerSide()) ? Result.DRAW : Result.WIN);
-            return Outcome.DONE;
-        }
-        return play(accountId, row, uci, row.ownerMs(), botMs, row.ownerHasMoved() ? now() : null);
+        return play(accountId, row, uci, row.ownerMs(), row.ownerHasMoved() ? now() : null);
     }
 
     @Override
@@ -177,6 +176,48 @@ class BotGameService implements BotGames {
 
     @Override
     @Transactional
+    public Outcome commonMoves(String accountId, long gameId, boolean on) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() != null) {
+            return Outcome.STALE;
+        }
+        if (finishIfTimeIsUp(accountId, row)) {
+            return Outcome.DONE;
+        }
+        boolean marked = on || (row.commonMoves() && row.ownerHasMoved());
+        return store.commonMoves(accountId, row, marked) ? Outcome.DONE : Outcome.STALE;
+    }
+
+    @Override
+    @Transactional
+    public Outcome abort(String accountId, long gameId, int ply, boolean endsStreak) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() != null || row.ply() != ply) {
+            return Outcome.STALE;
+        }
+        // A game already lost on time cannot be taken back.
+        if (finishIfTimeIsUp(accountId, row)) {
+            return Outcome.DONE;
+        }
+        if (!store.cancel(accountId, row)) {
+            return Outcome.STALE;
+        }
+        if (endsStreak && row.ownerHasMoved() && !row.commonMoves()) {
+            store.endStreak(accountId, row.rating());
+        }
+        return Outcome.CANCELLED;
+    }
+
+    @Override
+    @Transactional
     public Outcome checkClock(String accountId, long gameId) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
@@ -189,14 +230,16 @@ class BotGameService implements BotGames {
         return Outcome.DONE;
     }
 
-    private Outcome play(String accountId, GameRow row, String uci, long ownerMs, long botMs, Long ownerSince) {
+    private Outcome play(String accountId, GameRow row, String uci, long ownerMs, Long ownerSince) {
         ChessGame board = board(row.moves());
         ExplorerLine played = ExplorerLine.play(ExplorerPosition.of(board), List.of(uci)).orElse(null);
         if (played == null) {
             return Outcome.ILLEGAL_MOVE;
         }
         String move = played.steps().getFirst().uci();
-        if (!store.addMove(accountId, row, move, ownerMs, botMs, ownerSince)) {
+        // The game starts with the owner's first move, however long it stood ready.
+        long startedAt = row.ownerHasMoved() ? row.startedAt() : now();
+        if (!store.addMove(accountId, row, move, ownerMs, ownerSince, startedAt)) {
             return Outcome.STALE;
         }
         play(board, move);
@@ -239,7 +282,10 @@ class BotGameService implements BotGames {
         if (!store.finish(accountId, row, ownerMs, ending, result, stored.id(), now)) {
             throw new IllegalStateException("The game moved on while it was finishing");
         }
-        store.count(accountId, row.rating(), result, now);
+        // With the most common moves shown it is no test of the rating, won or lost.
+        if (!row.commonMoves()) {
+            store.count(accountId, row.rating(), result, now);
+        }
     }
 
     private static CatalogGame.Status status(Ending ending) {
@@ -308,13 +354,12 @@ class BotGameService implements BotGames {
                 row.rating(),
                 row.minutes(),
                 row.openings(),
-                row.ply(),
+                row.moves(),
                 row.ending() == null && row.ownerToMove(),
                 ExplorerPosition.of(board(row.moves())).fen(),
-                row.moves().isEmpty() ? null : row.moves().getLast(),
                 ownerMs(row),
-                row.botMs(),
                 row.ownerSince() != null,
+                row.commonMoves(),
                 row.ending(),
                 row.result(),
                 row.storedGameId() == null ? null : new GameRef(GameRef.Source.BOT, row.storedGameId()));

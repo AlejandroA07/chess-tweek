@@ -21,7 +21,7 @@ export function currentCycle(set: WoodpeckerSet): WoodpeckerCycle {
   return set.cycles[set.cycles.length - 1]
 }
 
-/** The Training card's status: where each set in use stands. */
+/** The Practice card's status: where each set in use stands. */
 export function woodpeckerText({ kinds }: Woodpecker) {
   const sets = kinds.flatMap(({ kind, current }) => current === null || current.status === 'finished' ? [] : [
     `${WOODPECKER_KINDS[kind].name}: cycle ${currentCycle(current).number}, ${currentCycle(current).done} of ${current.size}`,

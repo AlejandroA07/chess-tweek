@@ -11,7 +11,7 @@ import { errorCode } from '../../shared/api/responseErrorCode'
 import { SERVER_ERROR } from '../../shared/api/trainingErrorCodes'
 import { TrainingRequestError } from '../../shared/api/trainingRequestError'
 
-// Play Stockfish, a game against the bot (docs/specs/bot-games.md). The shapes are generated from the backend.
+// Play against Stockfish, a game against the bot (docs/specs/bot-games.md). The shapes are generated from the backend.
 export type BotGame = BotGameResponse
 export type BotHome = BotGameHomeResponse
 export type BotRating = BotRatingResponse
@@ -19,7 +19,13 @@ export type BotRepertoire = BotRepertoireResponse
 export type NamedOpening = BotNamedOpeningResponse
 /** Exactly one of a repertoire and a name of the opening list. */
 export type ChosenOpening = BotGameOpeningResponse
-export type GameSettings = { rating: number; minutes: number; openings: ChosenOpening[] }
+/** {@code side} is the owner's side while no opening is chosen; an opening decides it. */
+export type GameSettings = { rating: number; minutes: number; side: BotGame['ownerSide']; openings: ChosenOpening[] }
+
+/** Whether the game is under way: until the owner's first move it only stands ready. */
+export function ownerHasMoved({ ownerSide, ply }: Pick<BotGame, 'ownerSide' | 'ply'>) {
+  return ply > (ownerSide === 'white' ? 0 : 1)
+}
 
 export class PlayRequestError extends TrainingRequestError<
   | 'not_connected'
@@ -27,6 +33,7 @@ export class PlayRequestError extends TrainingRequestError<
   | 'unavailable'
   | 'stale'
   | 'in_progress'
+  | 'losing'
   | 'not_found'
   | 'illegal_move'
   | 'repertoire_not_found'
@@ -52,13 +59,15 @@ export async function searchOpenings(text: string, signal?: AbortSignal): Promis
   return (await response.json() as BotOpeningSearchResponse).openings
 }
 
-/** Starts a game; the settings may be an earlier game's, of which only these three are sent. */
-export async function startBotGame({ rating, minutes, openings }: GameSettings): Promise<BotGame> {
+/** Sets up a game, in place of one the owner has not moved in yet; `commonMoves` says that the most common moves show. */
+export async function startBotGame({ rating, minutes, side, openings }: GameSettings, commonMoves: boolean): Promise<BotGame> {
   return game(await post(base, {
     rating,
     minutes,
+    side,
     openings: openings.map((opening) =>
       opening.name === null ? { repertoireId: opening.repertoireId } : { name: opening.name }),
+    commonMoves,
   }))
 }
 
@@ -78,6 +87,20 @@ export async function checkClock(id: number): Promise<BotGame> {
 /** Resigns; null when the game was taken away because the owner had not moved yet. */
 export async function resign(id: number): Promise<BotGame | null> {
   const response = await post(`${base}/${id}/resign`)
+  return response.status === 204 ? null : game(response)
+}
+
+/** Says that the most common moves show, or not; a game that showed them after its first move stays marked. */
+export async function markCommonMoves(id: number, on: boolean): Promise<BotGame> {
+  return game(await post(`${base}/${id}/common-moves`, { on }))
+}
+
+/**
+ * Takes the game away; null once it is gone. From a losing position the server refuses with
+ * `losing` until `endStreak` agrees that the winning streak ends.
+ */
+export async function abort(id: number, endStreak: boolean): Promise<BotGame | null> {
+  const response = await post(`${base}/${id}/abort`, { endStreak })
   return response.status === 204 ? null : game(response)
 }
 
@@ -105,6 +128,7 @@ const ERRORS: Record<string, PlayRequestError['code']> = {
   [SERVER_ERROR.botGameStale]: 'stale',
   [SERVER_ERROR.botGameInProgress]: 'in_progress',
   [SERVER_ERROR.botGameNotFound]: 'not_found',
+  [SERVER_ERROR.botGameLosing]: 'losing',
   [SERVER_ERROR.illegalMove]: 'illegal_move',
   [SERVER_ERROR.repertoireNotFound]: 'repertoire_not_found',
   [SERVER_ERROR.engineBusy]: 'engine_busy',
@@ -130,7 +154,7 @@ export function playFailureText(failure: unknown, fallback: string) {
     case 'illegal_move':
       return 'That move is not legal in this position. Choose another move.'
     case 'repertoire_not_found':
-      return 'A chosen repertoire no longer exists. Take it off the list and start again.'
+      return 'A chosen repertoire no longer exists. Take it off the list.'
     case 'in_progress':
       return 'A game is still being played, perhaps in another tab.'
     case 'engine_busy':

@@ -1,4 +1,4 @@
-// The puzzle status lines that the Dashboard shares with the Puzzles and Training pages. Plain
+// The puzzle status lines that the Dashboard shares with the Puzzles and Practice pages. Plain
 // text, kept apart from those pages so the Dashboard loads without their screens.
 import { countText } from '../../shared/ui/countText'
 

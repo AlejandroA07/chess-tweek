@@ -128,7 +128,7 @@ describe('Tactic patterns', () => {
     expect(within(cards[2]).getByText('1500–1699 140')).toBeInTheDocument()
     expect(within(cards[0]).getByRole('link', { name: 'Open Knight forks' }))
       .toHaveAttribute('href', '#/training/tactic-patterns/knight')
-    expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
+    expect(screen.getByRole('link', { name: '← Back to Practice dashboard' })).toHaveAttribute('href', '#/training/thinking')
     const pins = within(screen.getByRole('region', { name: 'Pins' })).getAllByRole('listitem')
     expect(pins.map((card) => within(card).getByRole('heading').textContent))
       .toEqual(['Queen pins that hold the piece', 'Rook pins that win the piece'])

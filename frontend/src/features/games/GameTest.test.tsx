@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '../../test/render'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 import { GameTest } from './GameTest'
-import type { GameReview } from './reviewData'
+import type { GameReview, JudgedMove } from './reviewData'
 
 const PLIES = [
   ['white', 'e4', 'e2e4', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'],
@@ -74,9 +74,9 @@ describe('Test mode', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  function show() {
+  function show(judged: JudgedMove[] = []) {
     return render(
-      <GameTest review={review} puzzles={PUZZLES} onFinished={onFinished} onExit={onExit} onSessionFailure={onSessionFailure} />,
+      <GameTest review={review} puzzles={PUZZLES} judged={judged} onFinished={onFinished} onExit={onExit} onSessionFailure={onSessionFailure} />,
     )
   }
 
@@ -128,6 +128,29 @@ describe('Test mode', () => {
     expect(calls.filter((call) => call.endsWith('/runs'))).toHaveLength(2)
   })
 
+  it('shows why the best move is best once the puzzle is done, and not before', async () => {
+    const line = (pv: string[], pvSan: string[]) => ({ move: pv[0], moveSan: pvSan[0], cp: 20, mate: null, win: 100, draw: 850, loss: 50, pv, pvSan })
+    const moves = [{
+      ply: 3, san: 'Bc4', uci: 'f1c4', fenBefore: PLIES[1][3], label: 'mistake', afterTerminal: 'none', tactics: [],
+      expectedAfter: 900, before: [line(['g1f3', 'b8c6'], ['Nf3', 'Nc6'])], after: [line(['b8c6'], ['Nc6'])],
+    }] as unknown as JudgedMove[]
+    show(moves)
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip to the puzzle' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hint' }))
+    await screen.findByText(/Hint: move the piece on g1/)
+    expect(screen.queryByRole('button', { name: 'Show me why' })).not.toBeInTheDocument()
+    play('g1', 'f3')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show me why' }))
+    const why = screen.getByRole('region', { name: 'Show me why' })
+    expect(why).toHaveTextContent('You played 2. Bc4.')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the puzzle' }))
+    expect(screen.queryByRole('region', { name: 'Show me why' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show me why' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'The game goes on' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Show me why' })).not.toBeInTheDocument()
+  })
+
   it('continues after a failed request, starts over when the run was replaced, and reports a lost session', async () => {
     nextFailure = { status: 503, error: 'training_unavailable' }
     show()
@@ -155,7 +178,7 @@ describe('Test mode', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => requestUrl(input).endsWith('/runs')
       ? json(201, { runId: 7, total: 1 })
       : json(200, { attempt: blackPuzzle, position: 1, total: 1, result: null }))))
-    render(<GameTest review={imported} puzzles={[{ id: 1, ply: 2, list: null }]} onFinished={onFinished} onExit={onExit}
+    render(<GameTest review={imported} puzzles={[{ id: 1, ply: 2, list: null }]} judged={[]} onFinished={onFinished} onExit={onExit}
       onSessionFailure={onSessionFailure} />)
     expect(await screen.findByRole('heading', { name: 'Black to move' }, { timeout: 3_000 })).toBeInTheDocument()
     expect(screen.getByText(/In the game Black played 1… e5\./)).toBeInTheDocument()

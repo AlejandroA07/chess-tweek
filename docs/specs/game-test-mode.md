@@ -42,3 +42,19 @@ All twelve decisions are built (issue #228). The later summary of causes across 
 - **Questions and causes (7, 10).** They appear at the owner's own labelled moves. A cause saves when tapped and an answer when its field is left; an answer holds up to 2,000 characters.
 - **Time pressure (11).** A labelled move is flagged when its turn began with at most a tenth of the starting time left, counted as at least 10 seconds and at most two minutes. Correspondence games and games without clock times have no flags.
 - **Left theory (12).** The repertoire comparison is local and always shown: the last position of the game that a repertoire of the owner's color has a move for, reached by any move order, in the first 30 moves of both sides. The Lichess comparison still runs on request. With Lichess connected it asks for blitz, rapid and classical games in the explorer's rating group of the owner's rating in that game, and a move has left theory when it was played in fewer than 100 of them or in under 1% of those that reached the position. Otherwise it asks Masters games, where a move with at most one game has left theory. A Chess.com rating is used as it is, although the two sites' ratings differ.
+
+## Show me why
+
+Owner request of 2026-12-29 for issue #280: an explanation of the best move that is not mostly reading. It is in Test mode once a puzzle is done, and in the review at each move under review.
+
+- It plays two short lines on the board, one after the other: what follows the move that was played, then what follows the best move. The evaluation bar beside the board shows Stockfish's verdict on each.
+- When the analysis proved a tactic, the position that shows it stays longer. Arrows and ringed squares mark the pieces, and a few words name the idea, such as "Fork: king and rook".
+- When it proved none, the lines play and the page says so. It gives no reason of its own.
+- **Read about ...** opens the Wikipedia page on the named idea. For undefended and trapped pieces it opens Wikipedia's glossary of chess, because they have no page of their own.
+
+As built, for the owner to change:
+
+- Only the stored analysis is used. Nothing is calculated again.
+- A line shows at least four moves, two moves past its idea, and at most twelve. A mate plays to its end within those twelve.
+- A position stays 1.6 seconds, and the one that names the idea 3.6 seconds. Pause and the arrows stop it.
+- A move that leads to several tactics shows one for each line, the first the analysis lists. A back-rank mate is named as such.

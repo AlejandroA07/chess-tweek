@@ -147,6 +147,8 @@ describe('PuzzleTraining', () => {
 
     expect(screen.getByRole('heading', { name: 'Random puzzle' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Loading a puzzle…' })).toBeInTheDocument()
+    // They stay in place while a puzzle loads.
+    expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
 
     expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'White to move' })).toHaveFocus())

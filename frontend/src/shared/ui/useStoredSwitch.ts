@@ -1,4 +1,4 @@
-// A switch the page remembers on this computer (docs/specs/explorer.md, "The switches").
+// A switch a page remembers on this computer.
 import { useState } from 'react'
 
 function read(key: string, first: boolean) {

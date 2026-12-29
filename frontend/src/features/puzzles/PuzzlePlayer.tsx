@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { BoardLayout } from '../../shared/ui/BoardLayout'
 import styles from './PuzzleTraining.module.css'
 import {
   LIST_LABELS,
@@ -72,14 +73,8 @@ export type PlayerSource<C extends PlayerCompletion> = {
   emptyText: string
   /** The explanation when one chosen puzzle can no longer be started. */
   unavailableText?: string
-  /** The explanation when a session source was replaced by a newer one; Practice Session wording by default. */
-  replacedText?: string
   /** The explanation when a used-up package ends (`ladder_complete`); `emptyText` by default. */
   completeText?: string
-  /** Labels the action that creates a new session after one ended; "Start a new session" by default. */
-  newSessionLabel?: string
-  /** Names a session source's position fact; "Session" by default. */
-  progressLabel?: string
   /**
    * Offered instead of trying again when a package has no puzzle left, because trying again
    * cannot help; the explanation is `emptyText`.
@@ -93,20 +88,6 @@ export type PlayerSource<C extends PlayerCompletion> = {
   discardText?: string
   /** Facts and links below the shared completion summary. */
   completionExtra: (completion: C) => ReactNode
-  /** The feedback after a wrong move; the position stays unchanged. */
-  wrongText?: string
-  /** The feedback when the last solution move is played; "Solved." by default. */
-  solvedText?: string
-  /**
-   * Shown beside the board for the whole attempt, for example questions to ask. With it, the puzzle
-   * panel moves under the board and this fills the column on the right from the top of the board.
-   */
-  aside?: ReactNode
-  /**
-   * Hides the eyebrow, title, and description, for a page whose title already names it. The title
-   * stays as a hidden heading so the headings keep their order.
-   */
-  noHeader?: boolean
 }
 
 type Phase<C> =
@@ -144,6 +125,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   const endRef = useRef<HTMLAnchorElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const discardRef = useRef<HTMLButtonElement>(null)
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
 
   const nextAttempt = async (): Promise<PlayerAttempt> => {
     const start = source.start
@@ -174,8 +156,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
     const code = requestError instanceof PuzzleRequestError ? requestError.code : null
     if (code === 'session_complete' || code === 'session_not_found') setSessionId(null)
     if (code === 'session_not_found') {
-      return source.replacedText ??
-        'This session ended because another Practice Session was started. Start a new session to continue.'
+      return 'This session ended because another Practice Session was started. Start a new session to continue.'
     }
     if (code === 'own_puzzle_not_found' && source.unavailableText !== undefined) return source.unavailableText
     if (code === 'ladder_complete') return source.completeText ?? source.emptyText
@@ -229,17 +210,14 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
       const result = await source.move(phase.attempt.attemptId, uci)
       setWrongMoves(result.wrongMoves)
       if (result.outcome === 'wrong') {
-        setFeedback({
-          tone: 'incorrect',
-          text: source.wrongText ?? 'Not the solution. The position is unchanged; try another move.',
-        })
+        setFeedback({ tone: 'incorrect', text: 'Not the solution. The position is unchanged; try another move.' })
         return false
       }
       setHintSquare(null)
       setNotice(null)
       if (result.outcome === 'solved') {
         setLine((current) => [...current, uci])
-        setFeedback({ tone: 'correct', text: source.solvedText ?? 'Solved.' })
+        setFeedback({ tone: 'correct', text: 'Solved.' })
         setPhase({ kind: 'complete', attempt: phase.attempt, completion: result.completion, revealed: false })
         return true
       }
@@ -347,207 +325,222 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   const endAction = ended ? source.endAction ?? null : null
   const canDiscard = phase.kind === 'playing' && phase.attempt.discardable && source.discard !== undefined
 
-  return (
-    <article className={styles.playerPage}>
+  const header = (
+    <>
       <Link className={styles.backLink} to={routePath(source.back.href)}>← {source.back.label}</Link>
-      {source.noHeader ? (
-        <h2 className={styles.visuallyHidden}>{source.title}</h2>
-      ) : (
-        <header className={styles.playerHeader}>
-          <div>
-            <p className={styles.eyebrow}>{source.eyebrow}</p>
-            <h2>{source.title}</h2>
-            <p>{source.description}</p>
-          </div>
-        </header>
-      )}
+      <header className={styles.playerHeader}>
+        <p className={styles.eyebrow}>{source.eyebrow}</p>
+        <h2>{source.title}</h2>
+        <p>{source.description}</p>
+      </header>
+    </>
+  )
 
-      {attempt === null ? (
-        <section className={styles.startPanel} aria-labelledby="start-title">
-          <h3 id="start-title" aria-live="polite">
-            {phase.kind === 'starting' ? 'Loading a puzzle…' : 'No puzzle is open'}
-          </h3>
-          {notice && <p className={styles.muted} role="status">{notice}</p>}
-          {error && <p className={styles.error} role="alert">{error}</p>}
-          {phase.kind === 'ready' && endAction !== null && (
-            <Link ref={endRef} className={styles.primaryLink} to={routePath(endAction.href)}>{endAction.label}</Link>
-          )}
-          {phase.kind === 'ready' && endAction === null && (
-            <button
-              ref={startRef}
-              className={styles.primaryButton}
-              type="button"
-              onClick={() => void start()}
-            >
-              {inSession && sessionId === null ? source.newSessionLabel ?? 'Start a new session' : 'Try another puzzle'}
-            </button>
-          )}
-        </section>
-      ) : (
-        <section
-          className={styles.puzzleCard}
-          aria-labelledby="puzzle-title"
-          data-aside={source.aside !== undefined || undefined}
-        >
-          <div className={styles.board} data-active-board>
-            <InteractiveChessBoard
-              key={attempt.attemptId}
-              fen={attempt.positionFen}
-              orientation={side ?? 'white'}
-              label={`${attempt.name}: ${side === 'black' ? 'Black' : 'White'} to move`}
-              disabled={busy || confirmingDiscard}
-              solution={null}
-              line={line}
-              initialLastMove={attempt.lastMove}
-              hintSquare={hintSquare}
-              onMove={move}
-            />
-          </div>
-          <div className={styles.panel}>
-            <p className={styles.eyebrow}>
-              {attempt.detail} · {attempt.ownerMoves} {attempt.ownerMoves === 1 ? 'move' : 'moves'} to find
-            </p>
-            <h3 id="puzzle-title" ref={puzzleTitleRef} tabIndex={-1}>
-              {side === 'black' ? 'Black' : 'White'} to move
+  // The layout stays while the next puzzle loads, so nothing around the board jumps.
+  if (attempt === null) {
+    return (
+      <BoardLayout
+        labelledBy="start-title"
+        board={null}
+        info={(
+          <>
+            {header}
+            <h3 id="start-title" className={styles.puzzleTitle} aria-live="polite">
+              {phase.kind === 'starting' ? 'Loading a puzzle…' : 'No puzzle is open'}
             </h3>
-            <dl className={styles.facts}>
-              <div>
-                <dt>Training List</dt>
-                <dd>{attempt.currentList === null ? 'New puzzle' : LIST_LABELS[attempt.currentList]}</dd>
-              </div>
-              <div>
-                <dt>Fast-solve limit</dt>
-                <dd>{seconds(attempt.fastSolveLimitMillis)}</dd>
-              </div>
-              <div>
-                <dt>Wrong Moves</dt>
-                <dd>{wrongMoves}</dd>
-              </div>
-              {attempt.fact !== undefined && (
-                <div>
-                  <dt>{attempt.fact.label}</dt>
-                  <dd>{attempt.fact.value}</dd>
-                </div>
-              )}
-              {inSession && progress !== null && (
-                <div>
-                  <dt>{source.progressLabel ?? 'Session'}</dt>
-                  <dd>
-                    {progress.round > 1 && `Round ${progress.round} · `}
-                    {progress.position} of {progress.total}
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <div ref={statusRef} tabIndex={-1} className={styles.status} aria-live="polite">
-              {notice && phase.kind === 'playing' && <p className={styles.muted}>{notice}</p>}
-              {inSession && progress !== null && progress.round > 1 && progress.position === 1 &&
-                phase.kind === 'playing' && (
-                <p className={styles.muted}>
-                  You practiced every puzzle in the last round. Round {progress.round} has started
-                  with the puzzles now in this list, in a new order.
-                </p>
-              )}
-              {feedback && (
-                <p className={styles.feedback} data-outcome={feedback.tone}>
-                  <strong>{feedback.tone === 'correct' ? 'Correct' : 'Wrong Move'}</strong>
-                  {' '}{feedback.text}
-                </p>
-              )}
-              {hintSquare && phase.kind === 'playing' && (
-                <p className={styles.hint}>
-                  <strong>Hint:</strong> move the piece on {hintSquare}.{' '}
-                  {practice
-                    ? 'Practice only: the puzzle stays Mastered.'
-                    : 'This puzzle goes to Hard to Solve, with its progress there restarted.'}
-                </p>
-              )}
-              {phase.kind === 'complete' && (
-                <CompletionSummary
-                  completion={phase.completion}
-                  revealed={phase.revealed}
-                  practice={practice}
-                  extra={source.completionExtra(phase.completion)}
-                />
-              )}
-            </div>
+            {notice && <p className={styles.muted} role="status">{notice}</p>}
             {error && <p className={styles.error} role="alert">{error}</p>}
-            {confirmingDiscard && phase.kind === 'playing' ? (
-              <div className={styles.confirm} role="group" aria-labelledby="discard-confirm-title">
-                <p id="discard-confirm-title">
-                  <strong>Discard {attempt.title ?? 'this puzzle'}?</strong> {source.discardText}
-                </p>
-                <div className={styles.actions}>
+          </>
+        )}
+        controls={(
+          <div className={styles.playerActions}>
+            {phase.kind === 'ready' && endAction !== null && (
+              <Link ref={endRef} className={styles.primaryLink} to={routePath(endAction.href)}>{endAction.label}</Link>
+            )}
+            {phase.kind === 'ready' && endAction === null && (
+              <button
+                ref={startRef}
+                className={styles.primaryButton}
+                type="button"
+                onClick={() => void start()}
+              >
+                {inSession && sessionId === null ? 'Start a new session' : 'Try another puzzle'}
+              </button>
+            )}
+          </div>
+        )}
+      />
+    )
+  }
+
+  return (
+    <BoardLayout
+      labelledBy="puzzle-title"
+      board={(
+        <InteractiveChessBoard
+          key={attempt.attemptId}
+          fen={attempt.positionFen}
+          orientation={side ?? 'white'}
+          label={`${attempt.name}: ${side === 'black' ? 'Black' : 'White'} to move`}
+          disabled={busy || confirmingDiscard}
+          solution={null}
+          line={line}
+          initialLastMove={attempt.lastMove}
+          hintSquare={hintSquare}
+          controlsHost={controlsHost}
+          onMove={move}
+        />
+      )}
+      info={(
+        <>
+          {header}
+          <p className={styles.eyebrow}>
+            {attempt.detail} · {attempt.ownerMoves} {attempt.ownerMoves === 1 ? 'move' : 'moves'} to find
+          </p>
+          <h3 id="puzzle-title" className={styles.puzzleTitle} ref={puzzleTitleRef} tabIndex={-1}>
+            {side === 'black' ? 'Black' : 'White'} to move
+          </h3>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Training List</dt>
+              <dd>{attempt.currentList === null ? 'New puzzle' : LIST_LABELS[attempt.currentList]}</dd>
+            </div>
+            <div>
+              <dt>Fast-solve limit</dt>
+              <dd>{seconds(attempt.fastSolveLimitMillis)}</dd>
+            </div>
+            <div>
+              <dt>Wrong Moves</dt>
+              <dd>{wrongMoves}</dd>
+            </div>
+            {attempt.fact !== undefined && (
+              <div>
+                <dt>{attempt.fact.label}</dt>
+                <dd>{attempt.fact.value}</dd>
+              </div>
+            )}
+            {inSession && progress !== null && (
+              <div>
+                <dt>Session</dt>
+                <dd>
+                  {progress.round > 1 && `Round ${progress.round} · `}
+                  {progress.position} of {progress.total}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <div ref={statusRef} tabIndex={-1} className={styles.status} aria-live="polite">
+            {notice && phase.kind === 'playing' && <p className={styles.muted}>{notice}</p>}
+            {inSession && progress !== null && progress.round > 1 && progress.position === 1 &&
+              phase.kind === 'playing' && (
+              <p className={styles.muted}>
+                You practiced every puzzle in the last round. Round {progress.round} has started
+                with the puzzles now in this list, in a new order.
+              </p>
+            )}
+            {feedback && (
+              <p className={styles.feedback} data-outcome={feedback.tone}>
+                <strong>{feedback.tone === 'correct' ? 'Correct' : 'Wrong Move'}</strong>
+                {' '}{feedback.text}
+              </p>
+            )}
+            {hintSquare && phase.kind === 'playing' && (
+              <p className={styles.hint}>
+                <strong>Hint:</strong> move the piece on {hintSquare}.{' '}
+                {practice
+                  ? 'Practice only: the puzzle stays Mastered.'
+                  : 'This puzzle goes to Hard to Solve, with its progress there restarted.'}
+              </p>
+            )}
+            {phase.kind === 'complete' && (
+              <CompletionSummary
+                completion={phase.completion}
+                revealed={phase.revealed}
+                practice={practice}
+                extra={source.completionExtra(phase.completion)}
+              />
+            )}
+          </div>
+        </>
+      )}
+      controls={(
+        <>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          {confirmingDiscard && phase.kind === 'playing' ? (
+            <div className={styles.confirm} role="group" aria-labelledby="discard-confirm-title">
+              <p id="discard-confirm-title">
+                <strong>Discard {attempt.title ?? 'this puzzle'}?</strong> {source.discardText}
+              </p>
+              <div className={styles.playerActions}>
+                <button
+                  ref={confirmRef}
+                  className={styles.secondaryButton}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmingDiscard(false)}
+                >
+                  Keep solving
+                </button>
+                <button
+                  className={styles.dangerButton}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void discard()}
+                >
+                  Discard puzzle
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.playerActions}>
+              {phase.kind === 'playing' ? (
+                <>
                   <button
-                    ref={confirmRef}
                     className={styles.secondaryButton}
                     type="button"
-                    disabled={busy}
-                    onClick={() => setConfirmingDiscard(false)}
+                    disabled={busy || hintSquare !== null}
+                    onClick={() => void hint()}
                   >
-                    Keep solving
+                    {hintSquare === null ? 'Hint' : 'Hint shown on the board'}
                   </button>
                   <button
-                    className={styles.dangerButton}
+                    className={styles.textButton}
                     type="button"
                     disabled={busy}
-                    onClick={() => void discard()}
+                    onClick={() => void reveal()}
                   >
-                    Discard puzzle
+                    Show solution
                   </button>
-                </div>
-              </div>
-            ) : (
-              <div className={styles.actions}>
-                {phase.kind === 'playing' ? (
-                  <>
+                  {canDiscard && (
                     <button
-                      className={styles.secondaryButton}
-                      type="button"
-                      disabled={busy || hintSquare !== null}
-                      onClick={() => void hint()}
-                    >
-                      {hintSquare === null ? 'Hint' : 'Hint shown on the board'}
-                    </button>
-                    <button
+                      ref={discardRef}
                       className={styles.textButton}
                       type="button"
                       disabled={busy}
-                      onClick={() => void reveal()}
+                      onClick={() => setConfirmingDiscard(true)}
                     >
-                      Show solution
+                      Discard
                     </button>
-                    {canDiscard && (
-                      <button
-                        ref={discardRef}
-                        className={styles.textButton}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setConfirmingDiscard(true)}
-                      >
-                        Discard
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <button className={styles.primaryButton} type="button" onClick={() => void start()}>
-                    {source.nextLabel}
-                  </button>
-                )}
-              </div>
-            )}
-            {phase.kind === 'playing' && (
-              <p className={styles.muted}>
-                {practice
-                  ? 'Practice only: a hint or Show solution does not change Mastered status.'
-                  : 'A hint or Show solution places this puzzle in Hard to Solve and restarts its progress there.'}
-              </p>
-            )}
-          </div>
-          {source.aside !== undefined && <div className={styles.aside}>{source.aside}</div>}
-        </section>
+                  )}
+                </>
+              ) : (
+                <button className={styles.primaryButton} type="button" onClick={() => void start()}>
+                  {source.nextLabel}
+                </button>
+              )}
+            </div>
+          )}
+          {phase.kind === 'playing' && (
+            <p className={styles.muted}>
+              {practice
+                ? 'Practice only: a hint or Show solution does not change Mastered status.'
+                : 'A hint or Show solution places this puzzle in Hard to Solve and restarts its progress there.'}
+            </p>
+          )}
+          <div ref={setControlsHost} />
+        </>
       )}
-    </article>
+    />
   )
 }
 

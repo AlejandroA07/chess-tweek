@@ -1,4 +1,4 @@
-// Training: the Explorer, Play Stockfish, Guided Reasoning, Tactic patterns, and Woodpecker.
+// Training: the Explorer, Play Stockfish, Tactic patterns, and Woodpecker.
 import { lazy } from 'react'
 import { thinkingRoute } from '../../features/practice/trainingRoutes'
 import { THINKING_TITLES } from '../navigation'

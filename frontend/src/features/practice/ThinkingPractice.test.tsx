@@ -1,12 +1,7 @@
-import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
-import { StrictMode } from 'react'
+import { screen, within, renderWithRouter } from '../../test/render'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QUESTION_COUNT } from '../puzzles/guidedReasoningQuestions'
-import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
+import { ThinkingPractice, thinkingRoute, trainingRedirect } from './ThinkingPractice'
 import { requestUrl, settle } from '../../test/fetchStub'
-
-const ITALIAN = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'
-const OWN = '/api/training/own-puzzles'
 
 describe('ThinkingPractice', () => {
   beforeEach(() => {
@@ -17,8 +12,9 @@ describe('ThinkingPractice', () => {
 
   it('parses only its own routes', () => {
     expect(thinkingRoute('#/training/thinking')).toEqual({ kind: 'home' })
-    expect(thinkingRoute('#/training/thinking/guided')).toEqual({ kind: 'guided' })
-    // The curated positions of the earlier Guided Reasoning are gone.
+    // Guided Reasoning is gone, with the curated positions it once had: its address opens a page of Puzzles.
+    expect(trainingRedirect('#/training/thinking/guided')).toBe('#/puzzles/own/repetition/hard-to-solve')
+    expect(thinkingRoute('#/training/thinking/guided')).toBeNull()
     expect(thinkingRoute('#/training/thinking/guided/threat-full-routine')).toBeNull()
     // The Thinking Guide was removed (issue #231): its addresses, and the old course's that led to
     // it, are no Training screen now.
@@ -78,7 +74,6 @@ describe('ThinkingPractice', () => {
   it('shows saved progress on each dashboard card', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
       const url = requestUrl(input)
-      if (url === `${OWN}/repetition`) return response({ lists: lists(3) })
       if (url === '/api/training/guided-game/games') {
         return response({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: [] })
       }
@@ -106,7 +101,6 @@ describe('ThinkingPractice', () => {
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
     expect(await within(card('Explorer')).findByText('No saved games yet')).toBeInTheDocument()
     expect(await within(card('Play Stockfish')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
-    expect(await within(card('Guided Reasoning')).findByText('3 Own Puzzles in Hard to Solve')).toBeInTheDocument()
     expect(await within(card('Tactic patterns')).findByText('13 families of forks, pins, skewers, discovered attacks, other motifs, advanced themes and named mates')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
@@ -119,7 +113,7 @@ describe('ThinkingPractice', () => {
     })))
     renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
-    expect(screen.getAllByText('Could not be loaded')).toHaveLength(5)
+    expect(screen.getAllByText('Could not be loaded')).toHaveLength(4)
     expect(screen.queryByText(/Connect Lichess/)).not.toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(requests).toEqual([])
@@ -130,7 +124,7 @@ describe('ThinkingPractice', () => {
     renderWithRouter(<ThinkingPractice connectionState="checking" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
 
     expect(screen.queryByText('Could not be loaded')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Loading…')).toHaveLength(5)
+    expect(screen.getAllByText('Loading…')).toHaveLength(4)
   })
 
   it('reports a lost session from a dashboard card and says the progress could not be loaded', async () => {
@@ -162,11 +156,9 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('list', { name: 'Training destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Training destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Explorer', 'Play Stockfish', 'Guided Reasoning', 'Tactic patterns', 'Woodpecker'])
+      .toEqual(['Explorer', 'Play Stockfish', 'Tactic patterns', 'Woodpecker'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
-    expect(screen.getByRole('link', { name: 'Open Guided Reasoning' }))
-      .toHaveAttribute('href', '#/training/thinking/guided')
     expect(screen.getByRole('link', { name: 'Open Tactic patterns' }))
       .toHaveAttribute('href', '#/training/tactic-patterns')
     expect(screen.getByRole('link', { name: 'Open Woodpecker' }))
@@ -177,172 +169,7 @@ describe('ThinkingPractice', () => {
       .toHaveAttribute('href', '#/training/thinking/play')
     expect(screen.queryByText('Planned')).not.toBeInTheDocument()
   })
-
-  it('says when no Own Puzzle is in Hard to Solve on the dashboard card', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
-      settle(() => requestUrl(input) === `${OWN}/repetition` ? response({ lists: lists(0) }) : response({}, 500))))
-    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'home' }} onSessionFailure={vi.fn()} />)
-
-    const card = screen.getByRole('heading', { name: 'Guided Reasoning' }).closest('li')!
-    expect(await within(card).findByText('No Own Puzzles in Hard to Solve yet')).toBeInTheDocument()
-  })
-
-  it('asks for the Lichess connection before Guided Reasoning starts anything', async () => {
-    const requests: string[] = []
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => settle(() => {
-      requests.push(requestUrl(input))
-      return response({})
-    })))
-    renderWithRouter(<ThinkingPractice connectionState="unavailable" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
-
-    expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(requests).toEqual([])
-  })
-
-  it('practises the Own Puzzles in Hard to Solve with every question beside the board', async () => {
-    const calls = stubOwnSession((call, moves) => {
-      if (call.url === `${OWN}/attempts/9/moves`) {
-        if (moves === 1) return { body: { outcome: 'wrong', opponentReply: null, wrongMoves: 1, completion: null } }
-        if (moves === 2) return { body: { outcome: 'correct', opponentReply: 'a7a6', wrongMoves: 1, completion: null } }
-        return { body: { outcome: 'solved', opponentReply: null, wrongMoves: 1, completion: completion() } }
-      }
-      return null
-    })
-    renderWithRouter(
-      <StrictMode>
-        <ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />
-      </StrictMode>,
-    )
-
-    expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
-    // The same Practice Session as Own Repetition's Hard to Solve, started once.
-    expect(calls.filter((call) => call.url.endsWith('/sessions'))).toEqual([
-      { method: 'POST', url: `${OWN}/repetition/hard_to_solve/sessions` },
-    ])
-    // The page title names it; there is no eyebrow, visible second title, or introduction. The
-    // hidden second-level heading keeps the headings in order.
-    expect(screen.getByRole('heading', { level: 2, name: 'Guided Reasoning' })).toHaveClass(/visuallyHidden/)
-    expect(screen.queryByText('Own Repetition · Practice Session')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back to Training dashboard' })).toHaveAttribute('href', '#/training/thinking')
-    expect(screen.getByText('Hard to Solve', { selector: 'dt' }).nextSibling).toHaveTextContent('1 of 2')
-
-    const questions = screen.getByRole('region', { name: 'Questions before you move' })
-    // A plain list to read: nothing to tick.
-    expect(within(questions).getAllByRole('listitem')).toHaveLength(QUESTION_COUNT)
-    expect(within(questions).queryByRole('checkbox')).not.toBeInTheDocument()
-    for (const group of ['What changed?', 'Safety', 'Checks, captures, threats', 'Candidates', 'Calculate', 'Before I move']) {
-      expect(within(questions).getByRole('region', { name: group })).toBeInTheDocument()
-    }
-    expect(within(questions).getByText('Which checks do I have, even the ones that look silly?')).toBeInTheDocument()
-
-    play('white', 'f1', 'c4')
-    expect(await screen.findByText(/go back through the questions before your next try/)).toBeInTheDocument()
-    expect(within(questions).getAllByRole('listitem')).toHaveLength(QUESTION_COUNT)
-
-    play('white', 'f1', 'b5')
-    expect(await screen.findByText(/Your opponent replied/)).toBeInTheDocument()
-    play('white', 'b5', 'a4')
-    expect(await screen.findByText(/Solved\. Keep playing if you like: move either side/)).toBeInTheDocument()
-    // A wrong move keeps the puzzle in Hard to Solve, by the Training List rules.
-    expect(screen.getByText('Stays in Hard to Solve.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open the source game at move 12 (Black)' }))
-      .toHaveAttribute('href', '#/games/chesscom/145200000001/ply/24')
-
-    // The position plays on for either side; nothing more is sent.
-    const sent = calls.length
-    play('black', 'g8', 'f6')
-    play('white', 'e1', 'g1')
-    await waitFor(() => expect(screen.getByRole('button', { name: /^f6, black knight/ })).toBeInTheDocument())
-    expect(calls).toHaveLength(sent)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }))
-    await waitFor(() => expect(calls.filter((call) => call.url === `${OWN}/sessions/3/attempts`)).toHaveLength(2))
-    expect(await screen.findByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
-  })
-
-  it('explains an empty Hard to Solve list', async () => {
-    stubOwnSession((call) => call.url === `${OWN}/repetition/hard_to_solve/sessions`
-      ? { status: 404, body: { error: 'no_puzzle_available' } }
-      : null)
-    renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'guided' }} onSessionFailure={vi.fn()} />)
-
-    expect(await screen.findByText(/No Own Puzzles are in Hard to Solve right now/)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Questions before you move' })).not.toBeInTheDocument()
-  })
 })
-
-type Call = { method: string; url: string }
-
-/** Answers the Hard to Solve Practice Session requests unless {@code answer} overrides one. */
-function stubOwnSession(answer: (call: Call, moves: number) => { status?: number; body: unknown } | null) {
-  const calls: Call[] = []
-  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => settle(() => {
-    const call = { method: init?.method ?? 'GET', url: requestUrl(input) }
-    calls.push(call)
-    const custom = answer(call, calls.filter((entry) => entry.url.endsWith('/moves')).length)
-    if (custom !== null) return response(custom.body, custom.status ?? 200)
-    if (call.url === `${OWN}/repetition/hard_to_solve/sessions`) {
-      return response({ sessionId: 3, list: 'hard_to_solve', total: 2 }, 201)
-    }
-    if (call.url === `${OWN}/sessions/3/attempts`) {
-      const position = calls.filter((entry) => entry.url === call.url).length
-      return response({ attempt: { ...attempt(), attemptId: 8 + position }, position, total: 2 }, 201)
-    }
-    throw new Error(`Unexpected request: ${call.method} ${call.url}`)
-  })))
-  return calls
-}
-
-function play(color: 'white' | 'black', from: string, to: string) {
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${from}, ${color}`) }))
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${to},`) }))
-}
-
-function lists(hardToSolve: number) {
-  return [
-    { list: 'hard_to_solve', puzzles: hardToSolve },
-    { list: 'wrong_moves', puzzles: 0 },
-    { list: 'worth_repeating', puzzles: 2 },
-    { list: 'retiring', puzzles: 0 },
-    { list: 'mastered', puzzles: 1 },
-  ]
-}
-
-function attempt() {
-  return {
-    attemptId: 9,
-    puzzle: {
-      id: 41,
-      label: 'blunder',
-      phase: 'middlegame',
-      openingFamily: 'Italian Game',
-      openingName: 'Italian Game',
-      tactics: [{ theme: 'fork', kind: 'missed' }],
-      sourceGame: { source: 'chesscom', gameId: '145200000001', ply: 24 },
-      gamePlayedAt: '2026-11-20T18:00:00Z',
-    },
-    positionFen: ITALIAN,
-    previousMove: 'b8c6',
-    ownerMoves: 2,
-    fastSolveLimitMillis: 30_000,
-    currentList: 'hard_to_solve',
-  }
-}
-
-function completion() {
-  return {
-    previousList: 'hard_to_solve',
-    list: 'hard_to_solve',
-    successes: 0,
-    strikes: 0,
-    wrongMoves: 1,
-    hintUsed: false,
-    elapsedMillis: 5_000,
-    fastSolveLimitMillis: 30_000,
-    sourceGame: { source: 'chesscom', gameId: '145200000001', ply: 24 },
-  }
-}
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })

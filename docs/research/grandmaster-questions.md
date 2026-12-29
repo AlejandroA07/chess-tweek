@@ -2,7 +2,7 @@
 
 Researched on 2026-11-30 for the owner's request to investigate what grandmasters ask themselves, in what order, and what should inform Thinking Practice.
 
-This is research, not a feature decision. It was written for Thinking Practice, which has since been retired, and was moved here on 2026-12-25 from the old `docs/planning/` folder. It now informs the review questions in the game view (issue #228) and Guided Reasoning's questions (`frontend/src/features/puzzles/guidedReasoningQuestions.ts`). The owner wants untimed reasoning practice. Nothing here adds a speed target.
+This is research, not a feature decision. It was written for Thinking Practice, which has since been retired, and was moved here on 2026-12-25 from the old `docs/planning/` folder. It now informs the review questions in the game view (issue #228) and the questions beside every puzzle, Guided Reasoning's until 2026-12-29 (`frontend/src/shared/ui/questionGroups.ts`). The owner wants untimed reasoning practice. Nothing here adds a speed target.
 
 ## Main finding
 

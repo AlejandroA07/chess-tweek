@@ -1,5 +1,4 @@
-.page,
-.playerPage {
+.page {
   width: 100%;
   display: grid;
   gap: var(--space-5);
@@ -18,24 +17,19 @@
 .intro,
 .module,
 .categoryPage,
-.statePanel,
-.playerHeader,
-.startPanel,
-.puzzleCard {
+.statePanel {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 
 .intro,
-.statePanel,
-.playerHeader {
+.statePanel {
   padding: clamp(var(--space-4), 4vw, var(--space-6));
 }
 
 .intro h2,
-.statePanel h2,
-.playerHeader h2 {
+.statePanel h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 2.5rem);
@@ -46,10 +40,7 @@
 
 .intro p,
 .statePanel p,
-.playerHeader p,
-.module p,
-.sectionHeading p,
-.startPanel p {
+.module p {
   max-width: 46rem;
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
@@ -72,9 +63,7 @@
 }
 
 .module h3,
-.sectionHeading h3,
-.startPanel h3,
-.panel h3 {
+.puzzleTitle {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -339,59 +328,45 @@
   font-weight: 700;
 }
 
-.startPanel {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-5);
-}
-
-.puzzleCard {
-  display: grid;
-  grid-template-columns: minmax(18rem, min(55%, calc(100vh - 10rem))) minmax(0, 1fr);
-  gap: var(--space-5);
-  padding: var(--space-5);
-}
-
-.board {
-  min-width: 0;
-}
-
-/* With a side section: the board, the puzzle panel under it, and the side section on the right
-   from the top of the board. */
-.puzzleCard[data-aside] {
-  grid-template-areas:
-    "board aside"
-    "panel aside";
-  /* A tall side section lengthens the panel's row, never the board's. */
-  grid-template-rows: auto 1fr;
-  align-items: start;
-}
-
-.puzzleCard[data-aside] .board {
-  grid-area: board;
-}
-
-.puzzleCard[data-aside] .panel {
-  grid-area: panel;
-}
-
-.aside {
-  grid-area: aside;
-  min-width: 0;
-}
-
-.panel {
+/* The puzzle player's left column: its buttons stay on one line. */
+.playerActions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.playerActions > * {
+  padding-inline: var(--space-3);
+}
+
+.playerHeader {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.playerHeader h2,
+.playerHeader p {
+  margin: 0;
+}
+
+.playerHeader h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.playerHeader p:not(.eyebrow) {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
 }
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-2) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-2) var(--space-3);
   margin: 0;
 }
 
@@ -566,7 +541,7 @@
   background: var(--color-surface-subtle);
 }
 
-.panel h3:focus-visible {
+.puzzleTitle:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -586,30 +561,11 @@
   }
 }
 
-@media (max-width: 800px) {
-  .puzzleCard {
-    grid-template-columns: 1fr;
-  }
-
-  .puzzleCard[data-aside] {
-    grid-template-areas:
-      "board"
-      "panel"
-      "aside";
-  }
-}
-
 @media (max-width: 560px) {
   .categoryPage,
-  .puzzleCard,
-  .startPanel,
   .module {
     padding: var(--space-3);
   }
-}
-
-.board > div {
-  max-width: none;
 }
 
 .categoryHeader { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }

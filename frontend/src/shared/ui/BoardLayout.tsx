@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react'
+import { ChessBoard } from '../chess/ChessBoard'
+import styles from './BoardLayout.module.css'
+import { ThinkingQuestions } from './ThinkingQuestions'
+
+/**
+ * A puzzle on one screen (docs/specs/puzzle-questions.md): the board as tall as the window, what
+ * the page says about the puzzle to its left, and the questions to ask before a move to its right.
+ * The page's title goes over the left column. In a narrower window the columns move beside the board, then under it.
+ */
+export function BoardLayout({ board, info, controls, label, labelledBy }: {
+  /** Null while there is no position to show: an empty board keeps its place. */
+  board: ReactNode | null
+  /** Scrolls when it is taller than the board. */
+  info: ReactNode
+  /** Always in sight at the foot of the left column. */
+  controls: ReactNode
+  label?: string
+  labelledBy?: string
+}) {
+  return (
+    <section className={styles.layout} aria-label={label} aria-labelledby={labelledBy} data-title-beside data-no-bar>
+      <div className={styles.board} data-active-board>{board ?? <EmptyBoard />}</div>
+      <div className={styles.side} data-area="info">
+        <div className={styles.sideInner}>
+          <div className={styles.info}>{info}</div>
+          <div className={styles.controls}>{controls}</div>
+        </div>
+      </div>
+      <div className={styles.side} data-area="questions">
+        <div className={styles.sideInner}><ThinkingQuestions /></div>
+      </div>
+    </section>
+  )
+}
+
+function EmptyBoard() {
+  return (
+    <div aria-hidden="true">
+      <ChessBoard fen="8/8/8/8/8/8/8/8 w - - 0 1" orientation="white" label="No position" highlight={null} arrow={null} />
+    </div>
+  )
+}

@@ -196,16 +196,14 @@ export function GameReview({
   const { review } = state
   if (testing && puzzlesQuery.data !== undefined && puzzlesQuery.data.length > 0) {
     return (
-      <div className={styles.review}>
-        <ReviewHeader review={review} imported={imported} />
-        <GameTest
-          review={review}
-          puzzles={puzzlesQuery.data}
-          onFinished={reload}
-          onExit={() => setTesting(false)}
-          onSessionFailure={onSessionFailure}
-        />
-      </div>
+      <GameTest
+        review={review}
+        header={<ReviewHeader review={review} imported={imported} compact />}
+        puzzles={puzzlesQuery.data}
+        onFinished={reload}
+        onExit={() => setTesting(false)}
+        onSessionFailure={onSessionFailure}
+      />
     )
   }
   return (

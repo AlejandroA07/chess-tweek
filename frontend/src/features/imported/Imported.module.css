@@ -185,7 +185,7 @@
   color: var(--color-error);
 }
 
-/* The board with its panel beside it, or below on a narrow page, as in Test mode. */
+/* The board with its panel beside it, or below on a narrow page, for a position to look at. A puzzle uses BoardLayout. */
 .player {
   display: grid;
   grid-template-columns: minmax(18rem, min(55%, calc(100vh - 12rem))) minmax(18rem, 1fr);
@@ -202,13 +202,15 @@
   background: var(--color-surface);
 }
 
-.side {
+.side,
+.puzzleInfo {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
 }
 
-.side p {
+.side p,
+.puzzleInfo p {
   margin: 0;
 }
 

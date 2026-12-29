@@ -87,6 +87,7 @@ describe('Test mode', () => {
     expect(calls).toEqual(['games/lichess/game0001/runs'])
     expect(await screen.findByRole('heading', { name: 'White to move' }, { timeout: 3_000 })).toHaveFocus()
     expect(screen.getByText(/In the game you played 2\. Bc4\./)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
     expect(screen.getByText('Test mode · puzzle 1 of 2')).toBeInTheDocument()
 
     play('f1', 'c4')

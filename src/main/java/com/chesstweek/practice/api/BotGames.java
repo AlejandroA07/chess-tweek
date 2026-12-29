@@ -7,7 +7,7 @@ import java.util.Optional;
 import com.chesstweek.games.api.GameRef;
 
 /**
- * Play a game (docs/specs/bot-games.md): a clean game against Stockfish at a chosen rating, with a
+ * Play against Stockfish (docs/specs/bot-games.md): a clean game against Stockfish at a chosen rating, with a
  * clock for each side and nothing else. The server keeps both clocks. One game is played at a time;
  * a finished one is stored in Games and counts toward beating its rating. The bot's moves are
  * supplied by the caller, which reaches the engine. Every action is scoped to an authorized account.

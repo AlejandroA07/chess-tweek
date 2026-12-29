@@ -336,6 +336,29 @@ describe('Play against Stockfish', () => {
     expect(screen.queryByRole('button', { name: 'Abort' })).not.toBeInTheDocument()
   })
 
+  it('takes an aborted game off the board at once, so a late reply to it sets up nothing', async () => {
+    let answerReply: (response: Response) => void = () => {}
+    let answerStart: (response: Response) => void = () => {}
+    const waiting = game({ phase: 'bot_to_move', ply: 3, fen: AFTER_E5, moves: ['e2e4', 'e7e5', 'g1f3'] })
+    const requests = stub((method, url) => {
+      if (url === `${BASE}/7/replies/3`) return new Promise<Response>((resolve) => { answerReply = resolve })
+      if (url === `${BASE}/7/abort`) return new Response(null, { status: 204 })
+      if (method === 'POST' && url === BASE) return new Promise<Response>((resolve) => { answerStart = resolve })
+      return undefined
+    }, home({ game: waiting }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
+    await waitFor(() => expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toHaveLength(1))
+    const reads = requests.filter((request) => request.startsWith(`GET ${BASE}`)).length
+    await act(() => Promise.resolve(answerReply(json({ error: 'bot_game_not_found' }, 404))))
+    await act(() => Promise.resolve(answerStart(json(game({ id: 8 }), 201))))
+    expect(await board(/It is your move/)).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toHaveLength(1)
+    expect(requests.filter((request) => request.startsWith(`GET ${BASE}`)).length).toBe(reads)
+  })
+
   it('says that aborting ends the streak before it does, also when Stockfish cannot judge', async () => {
     const answers = [json({ error: 'engine_busy' }, 503), json({ error: 'bot_game_losing' }, 409), new Response(null, { status: 204 })]
     const requests = stub((method, url, body) => {

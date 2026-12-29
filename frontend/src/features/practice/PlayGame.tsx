@@ -144,7 +144,9 @@ function PlayScreen({ home, reload, onSessionFailure }: {
         : () => prepare({ ...settings, side: settings.side === 'white' ? 'black' : 'white' })}
       onGame={(next) => {
         if (next === null) {
-          // Aborted: the next one stands ready, and the streak may have ended.
+          // Aborted: its board goes at once, so a late answer about it changes nothing. The next one
+          // is set up, and the streak may have ended.
+          setGame(null)
           prepare({ ...settings, side: 'white' })
           void reload()
           return

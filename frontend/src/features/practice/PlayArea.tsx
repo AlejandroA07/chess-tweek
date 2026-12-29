@@ -1,4 +1,4 @@
-// The one screen of Play Stockfish: a board as tall as the window with a column on each side, in the
+// The one screen of Play against Stockfish: a board as tall as the window with a column on each side, in the
 // style of Practice positions (owner request, 2026-12-28).
 import type { ReactNode } from 'react'
 import { ChessBoard, type BoardOrientation } from '../../shared/chess/ChessBoard'

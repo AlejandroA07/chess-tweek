@@ -37,15 +37,15 @@ A variation in brackets in a saved Lichess study: another move at some point of 
 _Avoid_: Branch, sub-variation
 
 **Explorer**:
-The board in Training for any position: from the start, an opening or the owner's games. It holds an untimed game, in which the owner moves both sides or plays against Lichess and Stockfish replies, with Stockfish's verdict on each move when it is switched on. Called Guided Game until 2026-12-24, a name the code keeps, and Practice positions until 2026-12-28.
+The board in Practice for any position: from the start, an opening or the owner's games. It holds an untimed game, in which the owner moves both sides or plays against Lichess and Stockfish replies, with Stockfish's verdict on each move when it is switched on. Called Guided Game until 2026-12-24, a name the code keeps, and Practice positions until 2026-12-28.
 _Avoid_: Guided Game, Practice positions (in the interface), Play a game
 
-**Play Stockfish**:
-A clean game against Stockfish at a chosen rating, with only the board and the clocks. Called Play a game until 2026-12-28.
-_Avoid_: Guided Game, live game
+**Play against Stockfish**:
+A clean game against Stockfish at a chosen rating, with only the board and the clocks. Called Play a game until 2026-12-28 and Play Stockfish until 2026-12-29.
+_Avoid_: Play Stockfish, Guided Game, live game
 
 **Bot Game**:
-A finished Play Stockfish game stored in Games under its own source. It counts in no Lichess or Chess.com statistic.
+A finished Play against Stockfish game stored in Games under its own source. It counts in no Lichess or Chess.com statistic.
 _Avoid_: Practice Game, engine game
 
 **Practice Game**:
@@ -73,7 +73,7 @@ A user-visible selection of Puzzle references organized by a Theme, Opening Tag,
 _Avoid_: Puzzle copy, method library
 
 **Pattern Family**:
-The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take; for Skewer, the skewering piece and whether it goes through the king or another piece; for Discovered attack, the piece behind the one that moves and whether it attacks or gives check; for a named mate, another motif or an advanced theme, the Theme itself (Smothered mate, Hanging piece). Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint. Inside a family the owner can choose **groups** that are more alike: by target (Knight forks king and queen) or by exact moves (also the same moves before it). Families are derived from the Puzzles, never curated. Training shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
+The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take; for Skewer, the skewering piece and whether it goes through the king or another piece; for Discovered attack, the piece behind the one that moves and whether it attacks or gives check; for a named mate, another motif or an advanced theme, the Theme itself (Smothered mate, Hanging piece). Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint. Inside a family the owner can choose **groups** that are more alike: by target (Knight forks king and queen) or by exact moves (also the same moves before it). Families are derived from the Puzzles, never curated. Practice shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
 _Avoid_: Cluster, similar puzzles, motif group
 
 **Motif**:

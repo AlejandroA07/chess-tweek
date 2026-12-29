@@ -19,7 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('Play Stockfish', () => {
+describe('Play against Stockfish', () => {
   it('has its own route', () => {
     expect(thinkingRoute('#/training/thinking/play')).toEqual({ kind: 'play' })
     expect(thinkingRoute('#/training/thinking/play/1')).toBeNull()
@@ -282,7 +282,7 @@ describe('Play Stockfish', () => {
   })
 })
 
-describe('the words of Play Stockfish', () => {
+describe('the words of Play against Stockfish', () => {
   it('writes a clock', () => {
     expect(clockText(600_000)).toBe('10:00')
     expect(clockText(599_001)).toBe('10:00')

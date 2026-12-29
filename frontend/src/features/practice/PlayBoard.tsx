@@ -117,7 +117,7 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
           key={boardKey}
           fen={game.fen}
           orientation={game.ownerSide}
-          label={`Play Stockfish: you play ${game.ownerSide}. ${ownerTurn ? 'It is your move.' : 'Stockfish is to move.'}`}
+          label={`Play against Stockfish: you play ${game.ownerSide}. ${ownerTurn ? 'It is your move.' : 'Stockfish is to move.'}`}
           disabled={!ownerTurn || busy !== null || expired}
           solution={null}
           initialLastMove={game.lastMove}

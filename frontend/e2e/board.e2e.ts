@@ -142,7 +142,7 @@ for (const [width, height] of [[1280, 720], [1512, 830], [1920, 1080]]) {
     await openSavedGame(page, 2)
     const header = await boxOf(page.getByRole('banner'))
     const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Explorer' }))
-    const back = await boxOf(page.getByRole('link', { name: 'Back to Training dashboard' }))
+    const back = await boxOf(page.getByRole('link', { name: 'Back to Practice dashboard' }))
     const board = await boxOf(page.getByRole('group', { name: /^Explorer: you play white/ }))
     const bar = await boxOf(page.getByTestId('evaluation-bar'))
     const moves = await boxOf(page.getByRole('region', { name: 'Moves' }))
@@ -303,7 +303,7 @@ test('the board shows no line around it after a click and the keys, only when Ta
 })
 
 for (const [width, height] of [[1280, 720], [1920, 1080]]) {
-  test(`Play Stockfish keeps its board in place from the options to the result at ${width} by ${height}`, async ({ page }) => {
+  test(`Play against Stockfish keeps its board in place from the options to the result at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await stubApi(page, 'connected')
     const start = {
@@ -355,7 +355,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await expect(startButton).toBeInViewport()
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
     // The options: on one line with the title, the board as tall as the window, a column on each side.
-    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play Stockfish' }))
+    const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play against Stockfish' }))
     const setup = await boxOf(page.getByRole('img', { name: 'The starting position' }))
     const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
     const search = await boxOf(page.getByLabel('Add from the opening list'))
@@ -370,7 +370,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await startButton.click()
 
     // In the game the board has not moved, with a clock level with each end of it.
-    const board = await boxOf(page.getByRole('group', { name: /^Play Stockfish: you play white/ }))
+    const board = await boxOf(page.getByRole('group', { name: /^Play against Stockfish: you play white/ }))
     for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(board[side] - setup[side])).toBeLessThan(2)
     const theirs = await boxOf(page.getByRole('timer', { name: 'Stockfish\'s clock' }))
     const mine = await boxOf(page.getByRole('timer', { name: 'Your clock' }))

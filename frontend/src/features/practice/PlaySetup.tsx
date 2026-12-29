@@ -28,7 +28,7 @@ export function PlaySetup({ home, starting, error, onStart }: {
 
   return (
     <PlayArea
-      label="Play Stockfish"
+      label="Play against Stockfish"
       left={(
         <>
           <section className={styles.panel} aria-labelledby="play-setup-title">

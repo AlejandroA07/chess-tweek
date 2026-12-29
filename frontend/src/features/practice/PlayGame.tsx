@@ -1,4 +1,4 @@
-// Play Stockfish: a clean game against Stockfish at a chosen rating (docs/specs/bot-games.md).
+// Play against Stockfish: a clean game against Stockfish at a chosen rating (docs/specs/bot-games.md).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -26,12 +26,12 @@ export function PlayGame({ onSessionFailure }: { onSessionFailure: SessionFailur
   const view = queryView(query, lost === true)
   return (
     <div className={styles.page}>
-      <Link className={styles.cornerLink} to={routePath(THINKING_HOME)} title="Back to Training dashboard" aria-label="Back to Training dashboard">
+      <Link className={styles.cornerLink} to={routePath(THINKING_HOME)} title="Back to Practice dashboard" aria-label="Back to Practice dashboard">
         <BoardIcon name="back" />
       </Link>
-      {view.kind === 'loading' && <PlayArea label="Play Stockfish" left={<p role="status">Loading your games…</p>} />}
+      {view.kind === 'loading' && <PlayArea label="Play against Stockfish" left={<p role="status">Loading your games…</p>} />}
       {view.kind === 'error' && (
-        <PlayArea label="Play Stockfish" left={(
+        <PlayArea label="Play against Stockfish" left={(
           <div role="alert">
             <p>Your games could not be loaded.</p>
             <button className={styles.textButton} type="button" onClick={() => void query.refetch()}>Try again</button>

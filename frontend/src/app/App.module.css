@@ -642,7 +642,7 @@
 }
 
 @media (min-width: 1200px) {
-  /* Nothing follows the board of Play Stockfish, so the page has nothing to scroll to. */
+  /* Nothing follows the board of Play against Stockfish, so the page has nothing to scroll to. */
   .mainFrame:has([data-title-beside][data-no-bar]) .workspace {
     padding-bottom: 0;
   }

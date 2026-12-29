@@ -1075,7 +1075,7 @@
   }
 }
 
-/* Play Stockfish: the board of Practice positions without an evaluation bar, between two columns of
+/* Play against Stockfish: the board of Practice positions without an evaluation bar, between two columns of
    options or, in a game, with the clocks to its right (owner request, 2026-12-28). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;

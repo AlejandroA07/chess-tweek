@@ -27,6 +27,7 @@ export const SERVER_ERROR = {
   botGameNotFound: 'bot_game_not_found',
   botGameStale: 'bot_game_stale',
   botGameInProgress: 'bot_game_in_progress',
+  botGameLosing: 'bot_game_losing',
   importNotFound: 'import_not_found',
   importEmpty: 'import_empty',
   importTooLarge: 'import_too_large',

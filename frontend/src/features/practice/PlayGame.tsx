@@ -13,6 +13,7 @@ import { PlayBoard } from './PlayBoard'
 import { PlayOpenings, PlayStanding } from './PlaySetup'
 import { resultText } from './playText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
+import { useStoredSwitch } from './useStoredSwitch'
 import { THINKING_HOME } from './trainingRoutes'
 import styles from './ThinkingPractice.module.css'
 
@@ -44,6 +45,9 @@ export function PlayGame({ onSessionFailure }: { onSessionFailure: SessionFailur
   )
 }
 
+/** Where the page remembers whether the most common moves show. */
+const COMMON_MOVES_KEY = 'chess-tweek.play-stockfish.common-moves'
+
 function PlayScreen({ home, reload, onSessionFailure }: {
   home: BotHome
   reload: () => Promise<unknown>
@@ -54,6 +58,7 @@ function PlayScreen({ home, reload, onSessionFailure }: {
   const [settings, setSettings] = useState<GameSettings>(() => firstSettings(home))
   const [changing, setChanging] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [movesOn, setMovesOn] = useStoredSwitch(COMMON_MOVES_KEY, false)
 
   // A game always stands ready on the server, so that Stockfish has moved when the owner is Black and
   // the first move begins it. Every choice sets up another in its place, one after the other; of
@@ -70,7 +75,7 @@ function PlayScreen({ home, reload, onSessionFailure }: {
       let ready: BotGame | null = null
       let failed: string | null = null
       try {
-        ready = await startBotGame(next)
+        ready = await startBotGame(next, movesOn)
       } catch (failure) {
         if (!reportSessionFailure(failure, onSessionFailure)) {
           failed = playFailureText(failure, 'The game could not be set up.')
@@ -105,7 +110,7 @@ function PlayScreen({ home, reload, onSessionFailure }: {
   const started = game !== null && ownerHasMoved(game)
   const finished = game?.phase === 'finished'
   const standing = (ownerMs: number, running: boolean) => (
-    <PlayStanding home={home} settings={settings} locked={started} running={running} onChange={prepare}
+    <PlayStanding home={home} settings={settings} locked={started} counts={game?.commonMoves !== true} running={running} onChange={prepare}
       ownerMs={started ? ownerMs : settings.minutes * 60_000} />
   )
   const left = finished
@@ -133,11 +138,15 @@ function PlayScreen({ home, reload, onSessionFailure }: {
       left={left}
       message={message}
       right={standing}
+      movesOn={movesOn}
+      onMovesOn={setMovesOn}
       onSwitchSides={settings.openings.length > 0 ? null
         : () => prepare({ ...settings, side: settings.side === 'white' ? 'black' : 'white' })}
       onGame={(next) => {
         if (next === null) {
-          prepare(settings)
+          // Aborted: the next one stands ready, and the streak may have ended.
+          prepare({ ...settings, side: 'white' })
+          void reload()
           return
         }
         setGame(next)

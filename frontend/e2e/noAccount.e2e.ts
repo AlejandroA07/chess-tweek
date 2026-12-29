@@ -46,7 +46,7 @@ const EMPTY_COPY: Record<string, unknown> = {
 /** The game that stands ready on Play against Stockfish until the first move. */
 const READY_GAME = {
   id: 1, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0, moves: [], fen: START,
-  ownerMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
+  ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
 }
 
 async function openWithoutAccounts(page: Page, address: string) {

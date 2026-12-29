@@ -8,11 +8,13 @@ import { clockText, highestBeaten, streakText } from './playText'
 import styles from './ThinkingPractice.module.css'
 
 /** Beside the board: the rating at the top, the clock and the results in the middle, the best at the foot. */
-export function PlayStanding({ home, settings, locked, ownerMs, running, onChange }: {
+export function PlayStanding({ home, settings, locked, counts, ownerMs, running, onChange }: {
   home: BotHome
   settings: GameSettings
   /** A game is under way or over, so its rating and time stay as they are. */
   locked: boolean
+  /** False when the game shows the most common moves. */
+  counts: boolean
   ownerMs: number
   running: boolean
   onChange: (settings: GameSettings) => void
@@ -38,6 +40,7 @@ export function PlayStanding({ home, settings, locked, ownerMs, running, onChang
           </label>
         )}
         <p id={streakId}>{streakText(ratings.find((entry) => entry.rating === settings.rating), choices.winsToBeat)}.</p>
+        {!counts && <p>This game does not count: it shows the most common moves.</p>}
       </div>
       <div className={styles.standingMiddle}>
         <div className={styles.clock} role="timer" aria-label="Your clock" data-running={running || undefined}>

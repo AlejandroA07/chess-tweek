@@ -52,6 +52,10 @@ _Avoid_: Practice Game, engine game
 A game the owner saved in the Explorer. It is listed under Games but is not a stored game.
 _Avoid_: Bot Game
 
+**Abort**:
+Leaving a Play against Stockfish game that has started. The game is not stored and is no loss, but from a losing position it ends the winning streak.
+_Avoid_: Cancel, resign
+
 **Built-in Stockfish**:
 The smaller Stockfish that runs in the app's open page when the Mac has no working one.
 _Avoid_: Browser engine (in the interface), cloud engine

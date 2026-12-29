@@ -1155,21 +1155,19 @@
   margin: 0;
 }
 
-.gameControls {
-  flex: none;
-}
-
-.gameControls .secondaryButton {
-  padding-inline: var(--space-2);
-}
-
-.confirmResign {
+/* Abort and Resign, and what each asks before it is done. */
+.gameEnding {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.confirmResign button {
+.gameEnding > p {
+  flex: 1 0 100%;
+  font-size: 0.8125rem;
+}
+
+.gameEnding button {
   flex: 1 1 auto;
   padding-inline: var(--space-2);
   white-space: nowrap;
@@ -1226,7 +1224,7 @@
   }
 
   /* The board's buttons stay next to the board. */
-  .gameControls {
+  .sideBoxInner[data-play-side] > .boardControls {
     order: -1;
   }
 }

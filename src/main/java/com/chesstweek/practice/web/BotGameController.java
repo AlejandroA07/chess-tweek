@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.chesstweek.games.api.EngineBenchmark;
 import com.chesstweek.games.api.EnginePlayer;
+import com.chesstweek.games.api.PositionAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.identity.LichessSessionService;
 import com.chesstweek.openings.api.Repertoires;
@@ -116,7 +117,8 @@ public final class BotGameController {
                 return error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_MISSING);
             }
             BotGames.Started started = games.start(account, body.rating(), body.minutes(),
-                    body.side() == null ? null : SIDES.get(body.side()), openings);
+                    body.side() == null ? null : SIDES.get(body.side()), openings,
+                    Boolean.TRUE.equals(body.commonMoves()));
             return switch (started.outcome()) {
                 case STARTED -> created(toResponse(started.game()));
                 case IN_PROGRESS -> error(HttpStatus.CONFLICT, TrainingErrorCodes.BOT_GAME_IN_PROGRESS);
@@ -162,6 +164,36 @@ public final class BotGameController {
                 account -> outcome(account, gameId, games.resign(account, gameId)));
     }
 
+    /** Shows or hides the most common moves; the list itself comes from the Lichess lookup. */
+    @PostMapping("/{gameId}/common-moves")
+    public ResponseEntity<?> commonMoves(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @RequestBody(required = false) CommonMovesRequest body) {
+        boolean valid = gameId > 0 && body != null && body.on() != null;
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
+                account -> outcome(account, gameId, games.commonMoves(account, gameId, body.on())));
+    }
+
+    /** Takes the game away; from a losing position only once the owner agrees that the streak ends. */
+    @PostMapping("/{gameId}/abort")
+    public ResponseEntity<?> abort(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @RequestBody(required = false) AbortRequest body) {
+        boolean valid = gameId > 0 && body != null && body.endStreak() != null;
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
+            BotGamePlay.Aborted aborted = play.abort(account, gameId, body.endStreak());
+            if (aborted.losing()) {
+                return error(HttpStatus.CONFLICT, TrainingErrorCodes.BOT_GAME_LOSING);
+            }
+            return aborted.engine() == null
+                    ? outcome(account, gameId, aborted.outcome()) : engineFailure(playerStatus(aborted.engine()));
+        });
+    }
+
     /** Asked when the owner's clock reaches zero on the page; the server's own clock decides. */
     @PostMapping("/{gameId}/clock")
     public ResponseEntity<?> clock(
@@ -191,6 +223,17 @@ public final class BotGameController {
             case ENGINE_BUSY -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_BUSY);
             case ENGINE_UNAVAILABLE -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_UNAVAILABLE);
             case READY, FAILED -> error(HttpStatus.SERVICE_UNAVAILABLE, TrainingErrorCodes.ENGINE_FAILED);
+        };
+    }
+
+    private static EnginePlayer.Status playerStatus(PositionAnalysis.Status status) {
+        return switch (status) {
+            case READY -> EnginePlayer.Status.READY;
+            case NO_PROFILE -> EnginePlayer.Status.NO_PROFILE;
+            case PROFILE_OUTDATED -> EnginePlayer.Status.PROFILE_OUTDATED;
+            case ENGINE_BUSY -> EnginePlayer.Status.ENGINE_BUSY;
+            case ENGINE_UNAVAILABLE -> EnginePlayer.Status.ENGINE_UNAVAILABLE;
+            case FAILED -> EnginePlayer.Status.FAILED;
         };
     }
 
@@ -236,6 +279,7 @@ public final class BotGameController {
                 game.fen(),
                 game.ownerMs(),
                 game.clockRunning(),
+                game.commonMoves(),
                 game.ending() == null ? null : BotGameEnding.from(game.ending()),
                 game.result() == null ? null
                         : GameJson.GameOutcome.of(Objects.requireNonNull(game.result()).name().toLowerCase(Locale.ROOT)),
@@ -244,7 +288,12 @@ public final class BotGameController {
 
     /** {@code side} is the owner's side, needed without openings; a chosen opening decides it instead. */
     public record StartRequest(@Nullable Integer rating, @Nullable Integer minutes, @Nullable String side,
-            @Nullable List<OpeningRequest> openings) {}
+            @Nullable List<OpeningRequest> openings, @Nullable Boolean commonMoves) {}
+
+    public record CommonMovesRequest(@Nullable Boolean on) {}
+
+    /** {@code endStreak} agrees that the winning streak ends with the game. */
+    public record AbortRequest(@Nullable Boolean endStreak) {}
 
     public record OpeningRequest(@Nullable Long repertoireId, @Nullable String name) {}
 
@@ -277,7 +326,10 @@ public final class BotGameController {
 
     public record BotGameOpeningResponse(@Nullable Long repertoireId, @Nullable String name) {}
 
-    /** {@code storedGameId} is the finished game's ID in Games, where its source is {@code bot}. */
+    /**
+     * {@code storedGameId} is the finished game's ID in Games, where its source is {@code bot}. With
+     * {@code commonMoves} the most common moves were shown, so the game counts in no rating.
+     */
     public record BotGameResponse(
             long id,
             GameJson.PlayerColor ownerSide,
@@ -290,6 +342,7 @@ public final class BotGameController {
             String fen,
             long ownerMs,
             boolean clockRunning,
+            boolean commonMoves,
             @Nullable BotGameEnding ending,
             GameJson.@Nullable GameOutcome result,
             @Nullable String storedGameId) {}

@@ -74,6 +74,7 @@ export interface BotGameOpeningResponse {
 
 export interface BotGameResponse {
     clockRunning: boolean;
+    commonMoves: boolean;
     ending: BotGameEnding | null;
     fen: string;
     id: number;

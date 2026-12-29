@@ -24,6 +24,8 @@ public interface BotGames {
     /** The most openings chosen for one game. */
     int MAX_OPENINGS = 50;
     int MAX_OPENING_NAME = 160;
+    /** How far behind, in hundredths of a pawn, the owner is losing: aborting then ends the streak. */
+    int LOSING_CENTIPAWNS = 200;
 
     /** The account's unfinished game, or else its last one, whose settings start the next. */
     Optional<Game> latest(String accountId);
@@ -40,8 +42,10 @@ public interface BotGames {
      * Sets up a game, with the bot playing one of the openings at random and the owner the other
      * side (decision 11), or without openings with the owner playing {@code ownerSide}. It is under
      * way from the owner's first move; until then the next one set up takes its place.
+     * {@code commonMoves} says that the most common moves are shown from the start.
      */
-    Started start(String accountId, int rating, int minutes, Side ownerSide, List<Opening> openings);
+    Started start(String accountId, int rating, int minutes, Side ownerSide, List<Opening> openings,
+            boolean commonMoves);
 
     /** Plays the owner's move at {@code ply}; past their time, the game is lost instead. */
     Outcome move(String accountId, long gameId, int ply, String uci);
@@ -54,6 +58,18 @@ public interface BotGames {
 
     /** Resigns: a loss, like checkmate. Before the owner's first move it only takes the game away. */
     Outcome resign(String accountId, long gameId);
+
+    /**
+     * Shows or hides the most common moves. Once the owner has moved, a game that showed them stays
+     * marked, and counts in no rating.
+     */
+    Outcome commonMoves(String accountId, long gameId, boolean on);
+
+    /**
+     * Takes away the game at {@code ply}: it is not stored and counts nowhere. With
+     * {@code endsStreak} the winning streak at its rating ends, unless the game would not have counted.
+     */
+    Outcome abort(String accountId, long gameId, int ply, boolean endsStreak);
 
     /** Ends the game if the owner's time has run out; otherwise changes nothing. */
     Outcome checkClock(String accountId, long gameId);
@@ -86,7 +102,7 @@ public interface BotGames {
 
     enum Outcome {
         DONE,
-        /** The game was taken away before the owner's first move, and counts nowhere. */
+        /** The game was taken away. */
         CANCELLED,
         NOT_FOUND,
         /** The game is past this move, or finished. */
@@ -142,6 +158,7 @@ public interface BotGames {
             String fen,
             long ownerMs,
             boolean clockRunning,
+            boolean commonMoves,
             Ending ending,
             Result result,
             GameRef stored) {
@@ -153,6 +170,11 @@ public interface BotGames {
 
         public int ply() {
             return moves.size();
+        }
+
+        /** Whether the owner has made a move: White's first is ply 0, Black's ply 1. */
+        public boolean started() {
+            return ply() > (ownerSide == Side.WHITE ? 0 : 1);
         }
 
         public boolean finished() {

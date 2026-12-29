@@ -33,6 +33,7 @@ export class PlayRequestError extends TrainingRequestError<
   | 'unavailable'
   | 'stale'
   | 'in_progress'
+  | 'losing'
   | 'not_found'
   | 'illegal_move'
   | 'repertoire_not_found'
@@ -58,14 +59,15 @@ export async function searchOpenings(text: string, signal?: AbortSignal): Promis
   return (await response.json() as BotOpeningSearchResponse).openings
 }
 
-/** Sets up a game, in place of one the owner has not moved in yet. */
-export async function startBotGame({ rating, minutes, side, openings }: GameSettings): Promise<BotGame> {
+/** Sets up a game, in place of one the owner has not moved in yet; `commonMoves` says that the most common moves show. */
+export async function startBotGame({ rating, minutes, side, openings }: GameSettings, commonMoves: boolean): Promise<BotGame> {
   return game(await post(base, {
     rating,
     minutes,
     side,
     openings: openings.map((opening) =>
       opening.name === null ? { repertoireId: opening.repertoireId } : { name: opening.name }),
+    commonMoves,
   }))
 }
 
@@ -85,6 +87,20 @@ export async function checkClock(id: number): Promise<BotGame> {
 /** Resigns; null when the game was taken away because the owner had not moved yet. */
 export async function resign(id: number): Promise<BotGame | null> {
   const response = await post(`${base}/${id}/resign`)
+  return response.status === 204 ? null : game(response)
+}
+
+/** Says that the most common moves show, or not; a game that showed them after its first move stays marked. */
+export async function markCommonMoves(id: number, on: boolean): Promise<BotGame> {
+  return game(await post(`${base}/${id}/common-moves`, { on }))
+}
+
+/**
+ * Takes the game away; null once it is gone. From a losing position the server refuses with
+ * `losing` until `endStreak` agrees that the winning streak ends.
+ */
+export async function abort(id: number, endStreak: boolean): Promise<BotGame | null> {
+  const response = await post(`${base}/${id}/abort`, { endStreak })
   return response.status === 204 ? null : game(response)
 }
 
@@ -112,6 +128,7 @@ const ERRORS: Record<string, PlayRequestError['code']> = {
   [SERVER_ERROR.botGameStale]: 'stale',
   [SERVER_ERROR.botGameInProgress]: 'in_progress',
   [SERVER_ERROR.botGameNotFound]: 'not_found',
+  [SERVER_ERROR.botGameLosing]: 'losing',
   [SERVER_ERROR.illegalMove]: 'illegal_move',
   [SERVER_ERROR.repertoireNotFound]: 'repertoire_not_found',
   [SERVER_ERROR.engineBusy]: 'engine_busy',

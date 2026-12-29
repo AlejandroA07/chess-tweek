@@ -11,12 +11,17 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
 const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
 const STORED = 'abcdefgh01234567'
+const LICHESS = {
+  opening: null, results: { white: 1200, draws: 0, black: 0 }, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false,
+  moves: [{ uci: 'g1f3', san: 'Nf3', averageRating: 1700, results: { white: 1200, draws: 0, black: 0 } }],
+}
 
 type Handler = (method: string, url: string, body: string) => Response | Promise<Response> | undefined
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('Play against Stockfish', () => {
@@ -40,7 +45,7 @@ describe('Play against Stockfish', () => {
 
     // White is at the bottom, and there is nothing to press before the first move.
     expect(await board(/^Play against Stockfish: you play white\. It is your move/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /start/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /\bstart\b/i })).not.toBeInTheDocument()
     const rating = screen.getByLabelText('Stockfish’s rating')
     expect(rating).toHaveValue('1500')
     expect(within(rating).getAllByRole('option')).toHaveLength(57)
@@ -69,7 +74,7 @@ describe('Play against Stockfish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add London System, with Bd3' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove London System, with Bd3' }))
     await waitFor(() => expect(requests.filter((request) => request.startsWith(`POST ${BASE} `)).at(-1)).toBe(
-      `POST ${BASE} {"rating":3200,"minutes":5,"side":"white","openings":[{"repertoireId":3},{"name":"London System"}]}`))
+      `POST ${BASE} {"rating":3200,"minutes":5,"side":"white","openings":[{"repertoireId":3},{"name":"London System"}],"commonMoves":false}`))
     // One letter asks for nothing.
     expect(requests.filter((request) => request.includes('/openings?'))).toEqual([`GET ${BASE}/openings?query=london`])
   })
@@ -98,8 +103,8 @@ describe('Play against Stockfish', () => {
     expect(screen.queryByLabelText('Stockfish’s rating')).not.toBeInTheDocument()
     expect(screen.getByText('Stockfish 1500')).toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toEqual([
-      `POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[]}`,
-      `POST ${BASE} {"rating":1500,"minutes":10,"side":"black","openings":[]}`,
+      `POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[],"commonMoves":false}`,
+      `POST ${BASE} {"rating":1500,"minutes":10,"side":"black","openings":[],"commonMoves":false}`,
     ])
     // During the game the button only turns the view.
     fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
@@ -136,11 +141,11 @@ describe('Play against Stockfish', () => {
     // The last settings start the next game, set up again without the repertoire that is gone.
     expect(await screen.findByLabelText('Stockfish’s rating')).toHaveValue('800')
     await waitFor(() => expect(requests).toContain(
-      `POST ${BASE} {"rating":800,"minutes":3,"side":"white","openings":[{"name":"London System"}]}`))
+      `POST ${BASE} {"rating":800,"minutes":3,"side":"white","openings":[{"name":"London System"}],"commonMoves":false}`))
     fireEvent.click(screen.getByRole('button', { name: 'Choose all repertoires' }))
     expect(screen.queryByRole('button', { name: 'Choose all repertoires' })).not.toBeInTheDocument()
     await waitFor(() => expect(requests).toContain(
-      `POST ${BASE} {"rating":800,"minutes":3,"side":"white","openings":[{"repertoireId":3},{"repertoireId":4},{"name":"London System"}]}`))
+      `POST ${BASE} {"rating":800,"minutes":3,"side":"white","openings":[{"repertoireId":3},{"repertoireId":4},{"name":"London System"}],"commonMoves":false}`))
   })
 
   it('begins with the first move, and Stockfish answers each move by itself', async () => {
@@ -307,8 +312,106 @@ describe('Play against Stockfish', () => {
     expect(screen.getByText('Highest rating beaten')).toHaveTextContent('Highest rating beaten 0')
     expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'New game' }))
-    await waitFor(() => expect(requests).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[]}`))
+    await waitFor(() => expect(requests).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[],"commonMoves":false}`))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
+  })
+
+  it('aborts a game that nothing depends on, and sets up the next', async () => {
+    const requests = stub((method, url, body) => {
+      if (url === `${BASE}/7/abort`) return new Response(null, { status: 204 })
+      if (method === 'POST' && url === BASE) return json({ ...setUp(body), id: 8 }, 201)
+      return undefined
+    }, home({ game: afterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
+    expect(screen.getByText('An aborted game is not kept and does not count.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }))
+    expect(requests.some((request) => request.includes('/abort'))).toBe(false)
+    // The way back to the starting position is to abort, so that button asks the same.
+    fireEvent.click(screen.getByRole('button', { name: 'Starting position' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Starting position' })).toBeDisabled()
+    expect(requests).toContain(`POST ${BASE}/7/abort {"endStreak":false}`)
+    expect(screen.queryByRole('button', { name: 'Abort' })).not.toBeInTheDocument()
+  })
+
+  it('says that aborting ends the streak before it does, also when Stockfish cannot judge', async () => {
+    const answers = [json({ error: 'engine_busy' }, 503), json({ error: 'bot_game_losing' }, 409), new Response(null, { status: 204 })]
+    const requests = stub((method, url, body) => {
+      if (url === `${BASE}/7/abort`) return answers.shift()
+      if (method === 'POST' && url === BASE) return json({ ...setUp(body), id: 8 }, 201)
+      return undefined
+    }, home({ game: afterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    expect(await screen.findByText(/^Stockfish could not check whether you are losing\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('You are losing, so aborting ends your winning streak.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'The game' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Abort and end the streak' }))
+    expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
+    expect(requests.filter((request) => request.includes('/abort'))).toEqual([
+      `POST ${BASE}/7/abort {"endStreak":false}`, `POST ${BASE}/7/abort {"endStreak":false}`, `POST ${BASE}/7/abort {"endStreak":true}`,
+    ])
+  })
+
+  it('shows the most common moves once the game is marked, and remembers the switch', async () => {
+    const requests = stub((method, url, body) => {
+      if (url === `${BASE}/7/common-moves`) return json(afterE5({ commonMoves: true }))
+      if (url.startsWith('/api/explorer/lichess')) return json(LICHESS)
+      if (url === `${BASE}/7/moves/2`) return json(game({ phase: 'bot_to_move', ply: 3, fen: AFTER_E5, moves: ['e2e4', 'e7e5', 'g1f3'], commonMoves: true }))
+      if (url === `${BASE}/7/replies/3`) return new Promise<Response>(() => {})
+      if (method === 'POST' && url === BASE) return json(setUp(body), 201)
+      return undefined
+    }, home({ game: afterE5() }))
+    const first = renderPlay()
+    await board(/It is your move/)
+    expect(screen.queryByText('Most played in Lichess')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    const box = screen.getByRole('dialog', { name: 'Settings' })
+    expect(box).toHaveTextContent('does not count, won or lost')
+    fireEvent.click(within(box).getByRole('switch', { name: 'Most common moves' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Nf3' }))
+    expect(screen.getByText('This game does not count: it shows the most common moves.')).toBeInTheDocument()
+    await waitFor(() => expect(requests).toContain(`POST ${BASE}/7/moves/2 {"move":"g1f3"}`))
+    expect(requests).toContain(`POST ${BASE}/7/common-moves {"on":true}`)
+
+    // The next game is set up with the switch as it was left.
+    first.unmount()
+    const next = stub((method, url, body) => method === 'POST' && url === BASE ? json(setUp(body), 201)
+      : url.startsWith('/api/explorer/lichess') ? json(LICHESS) : undefined)
+    renderPlay()
+    expect(await screen.findByRole('button', { name: 'Play Nf3' })).toBeInTheDocument()
+    expect(next).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[],"commonMoves":true}`)
+  })
+
+  it('hides the most common moves during a game that stays marked, and keeps them off when marking fails', async () => {
+    localStorage.setItem('chess-tweek.play-stockfish.common-moves', 'on')
+    let marked = true
+    const requests = stub((_, url) => url.startsWith('/api/explorer/lichess') ? json(LICHESS)
+      : url.endsWith('/common-moves') ? json({ error: 'internal_error' }, 500)
+        : url === BASE ? json(home({ game: afterE5({ commonMoves: marked }) })) : undefined)
+    const first = renderPlay()
+    await screen.findByRole('button', { name: 'Play Nf3' })
+    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
+    expect(screen.getByText('Go to the last move to see the most played moves.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Most common moves' }))
+    expect(screen.queryByText(/to see the most played moves/)).not.toBeInTheDocument()
+    expect(screen.getByText(/^This game does not count/)).toBeInTheDocument()
+    expect(requests.some((request) => request.includes('/common-moves'))).toBe(false)
+    first.unmount()
+
+    marked = false
+    renderPlay()
+    await board(/It is your move/)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Most common moves' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The most common moves could not be switched.')
+    expect(screen.queryByText('Most played in Lichess')).not.toBeInTheDocument()
   })
 
   it('goes on with a game that another tab began', async () => {
@@ -410,9 +513,9 @@ function squares() {
 
 /** The game the server sets up for a request; My London and the London System are White's. */
 function setUp(body: string) {
-  const { rating, minutes, side, openings } = JSON.parse(body) as Pick<BotGame, 'rating' | 'minutes' | 'openings'> & { side: 'white' | 'black' }
+  const { rating, minutes, side, openings, commonMoves } = JSON.parse(body) as Pick<BotGame, 'rating' | 'minutes' | 'openings' | 'commonMoves'> & { side: 'white' | 'black' }
   const ownerSide = openings.length > 0 ? 'black' : side
-  return game({ rating, minutes, ownerSide, phase: ownerSide === 'white' ? 'owner_to_move' : 'bot_to_move', ownerMs: minutes * 60_000,
+  return game({ rating, minutes, ownerSide, commonMoves, phase: ownerSide === 'white' ? 'owner_to_move' : 'bot_to_move', ownerMs: minutes * 60_000,
     openings: openings.map(({ repertoireId, name }) => ({ repertoireId: repertoireId ?? null, name: name ?? null })) })
 }
 
@@ -442,7 +545,7 @@ function stub(handler: Handler, answer: unknown = home()) {
 function game(overrides: Partial<BotGame> = {}): BotGame {
   return {
     id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0, fen: START,
-    moves: [], ownerMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
+    moves: [], ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
     ...overrides,
   }
 }

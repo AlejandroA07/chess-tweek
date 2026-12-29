@@ -309,7 +309,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     const start = {
       id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], ownerMs: 600_000,
-      clockRunning: false, ending: null, result: null, storedGameId: null,
+      clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
     }
     const afterMove = {
       ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'],
@@ -403,6 +403,28 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await expect(page.getByText('Stockfish 1500')).toBeVisible()
     const playing = await boxOf(group)
     for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(playing[side] - board[side])).toBeLessThan(2)
+    // The settings open upwards from their button, beside the board.
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const settings = await boxOf(page.getByRole('dialog', { name: 'Settings' }))
+    expect(settings.x).toBeGreaterThanOrEqual(0)
+    expect(settings.right).toBeLessThan(board.x)
+    expect(settings.y).toBeGreaterThan(title.bottom)
+    await page.route('**/api/training/bot-games/7/common-moves', (route) => route.fulfill({ json: { ...afterReply, commonMoves: true } }))
+    await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
+      opening: null, results: { white: 700, draws: 100, black: 400 }, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false,
+      moves: [['g1f3', 'Nf3'], ['f1c4', 'Bc4'], ['b1c3', 'Nc3'], ['f2f4', 'f4'], ['d2d4', 'd4']]
+        .map(([uci, san]) => ({ uci, san, averageRating: 1700, results: { white: 140, draws: 20, black: 80 } })),
+    } }))
+    await page.getByRole('switch', { name: 'Most common moves' }).click()
+    await page.keyboard.press('Escape')
+    const listed = await boxOf(page.getByRole('button', { name: 'Play Nf3' }))
+    expect(listed.y).toBeGreaterThan(title.bottom)
+    expect(listed.right).toBeLessThan(board.x)
+    await expect(page.getByText('This game does not count: it shows the most common moves.')).toBeVisible()
+    await page.getByRole('button', { name: 'Abort', exact: true }).click()
+    expect((await boxOf(page.getByRole('button', { name: 'Abort the game' }))).right).toBeLessThan(board.x)
+    await page.getByRole('button', { name: 'Keep playing' }).click()
+
     await page.getByRole('button', { name: 'Resign' }).click()
     const keep = await boxOf(page.getByRole('button', { name: 'Keep playing' }))
     expect(keep.right).toBeLessThan(board.x)

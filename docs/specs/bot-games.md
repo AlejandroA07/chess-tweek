@@ -1,6 +1,6 @@
 # Bot games
 
-**Play a game** was called **Play Stockfish** from 2026-12-28 and has been **Play against Stockfish** since 2026-12-29, in the section now named **Practice**. The decisions of 2026-12-29 (issue #280) are under "The page" and change decisions 3, 4 and 11.
+**Play a game** was called **Play Stockfish** from 2026-12-28 and has been **Play against Stockfish** since 2026-12-29, in the section now named **Practice**. The decisions of 2026-12-29 (issue #280) are under "The page", "Abort" and "The most common moves", and change decisions 3, 4, 9 and 11.
 
 Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice positions**, and **Play a game** is a clean game against Stockfish at a chosen rating.
 
@@ -25,9 +25,9 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 
 ## The page
 
-Owner decisions of 2026-12-29 for issue #280. Abort and the most common moves, also in that issue, are not built yet.
+Owner decisions of 2026-12-29 for issue #280.
 
-- **Left of the board:** the openings Stockfish plays, until the game begins. In the bottom corner are the Explorer's arrows, Flip board and, during a game, Resign.
+- **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on. In the bottom corner are the Explorer's arrows, Starting position, Flip board and Settings. During a game, Abort and Resign are above them.
 - **Right of the board:** Stockfish's rating at the top, the owner's clock in the middle with the results at each rating under it, and the highest rating beaten at the foot, or 0.
 - **Starting.** There is no start button: the owner's first move begins the game. The rating, the time and the openings can be changed until then.
 - **Side.** The owner plays White, or Black after flipping the board. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
@@ -38,7 +38,37 @@ As built:
 - A game always stands ready on the server, so Stockfish's first move is on the board before the owner begins as Black. Each new choice replaces it. It counts nowhere, and its starting time is the owner's first move.
 - With several openings, the one to be played is picked when the game is set up, so the board already shows the right side.
 - The arrows only look back. No move is taken back.
+- Starting position works during a game and asks what Abort asks, because leaving the game is the way back to it.
 - A stored game keeps Stockfish's clock at the full time, because every stored move has a clock time.
+
+## Abort
+
+Owner decisions of 2026-12-29 for issue #280.
+
+- **Abort** leaves a game that has started. Resign stays a loss.
+- An aborted game is not stored and counts nowhere. Aborting from a losing position also ends the winning streak at that rating. It adds no loss.
+
+As built, for the owner to change:
+
+- **Losing** means two pawns or more behind by Stockfish's quick evaluation, or facing a forced mate.
+- Stockfish judges the position only when there is a streak to lose. When the owner is losing, the page says that aborting ends the streak and asks again. The server refuses until the owner agrees.
+- When Stockfish cannot judge the position, the owner can try again, or abort and let the streak end.
+- A game whose time has run out is lost and cannot be aborted.
+
+## The most common moves
+
+Owner decisions of 2026-12-29 for issue #280.
+
+- A switch in the settings shows the most common Lichess moves for the position, as in the Explorer. Choosing one plays it.
+- A game that shows them does not count: a win does not count towards beating the rating, and a loss or a draw does not end the streak.
+
+As built, for the owner to change:
+
+- Showing them once after the owner's first move marks the whole game, also when they are switched off again. The server keeps the mark, so reloading does not clear it. Before the first move the switch is free.
+- The results at each rating leave such games out. The games themselves are stored in Games as usual.
+- The list shows only once the server has marked the game. The page remembers the switch for the next game.
+- Looking back at an earlier move hides the list until the board is at the last move again.
+- Without a Lichess connection the list says what it needs, and the game goes on.
 
 ## Values chosen while building
 

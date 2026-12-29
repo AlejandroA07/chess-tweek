@@ -269,7 +269,7 @@ describe('the Woodpecker texts', () => {
       .toEqual(['Discovered attack', 'Attacking f2 or f7', 'Back rank mate', "Queen's Gambit", 'Constructor'])
   })
 
-  it('sums the sets up for the Training card', () => {
+  it('sums the sets up for the Practice card', () => {
     expect(woodpeckerText(overview())).toBe('No set started yet')
     expect(woodpeckerText(overview({ mixed: set(), opening: set({ status: 'finished' }) }))).toBe('Mixed: cycle 1, 34 of 500')
     expect(woodpeckerText(overview({ opening: set({ status: 'finished' }) }))).toBe('Every set is finished')

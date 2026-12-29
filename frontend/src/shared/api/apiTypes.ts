@@ -73,13 +73,13 @@ export interface BotGameOpeningResponse {
 }
 
 export interface BotGameResponse {
-    botMs: number;
     clockRunning: boolean;
+    commonMoves: boolean;
     ending: BotGameEnding | null;
     fen: string;
     id: number;
-    lastMove: string | null;
     minutes: number;
+    moves: string[];
     openings: BotGameOpeningResponse[];
     ownerMs: number;
     ownerSide: PlayerColor;

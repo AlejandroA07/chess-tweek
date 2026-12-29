@@ -32,7 +32,7 @@ describe('App', () => {
     const navigation = screen.getByRole('navigation', { name: 'Primary' })
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Dashboard',
-      'Training',
+      'Practice',
       'Games',
       'Puzzles',
       'Openings',
@@ -255,7 +255,7 @@ describe('App', () => {
     const cards = screen.getByRole('list', { name: 'Destinations' })
     expect(within(cards).getAllByRole('link').map((link) => [link.getAttribute('aria-label'), link.getAttribute('href')]))
       .toEqual([
-        ['Open Training', '#/training/thinking'],
+        ['Open Practice', '#/training/thinking'],
         ['Open Games', '#/games'],
         ['Open Puzzles', '#/puzzles'],
         ['Open Openings', '#/openings'],
@@ -1221,67 +1221,67 @@ describe('App', () => {
 
   it('opens a header sub-menu from the keyboard and closes it with Escape', () => {
     render(<App />)
-    const training = screen.getByRole('link', { name: 'Training' })
+    const training = screen.getByRole('link', { name: 'Practice' })
 
     fireEvent.focus(training)
-    const sections = screen.getByRole('list', { name: 'Training' })
+    const sections = screen.getByRole('list', { name: 'Practice' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Training Dashboard', 'Explorer', 'Play Stockfish', 'Guided Reasoning', 'Tactic patterns',
+      'Practice Dashboard', 'Explorer', 'Play against Stockfish', 'Guided Reasoning', 'Tactic patterns',
       'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/explorer', '#/training/thinking/play', '#/training/thinking/guided',
       '#/training/tactic-patterns', '#/training/woodpecker',
     ])
-    const practice = within(sections).getByRole('link', { name: 'Training Dashboard' })
+    const practice = within(sections).getByRole('link', { name: 'Practice Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
     expect(within(sections).getByRole('link', { name: 'Tactic patterns' }))
       .toHaveAttribute('href', '#/training/tactic-patterns')
-    // The Training item itself opens the dashboard.
+    // The Practice item itself opens the dashboard.
     expect(training).toHaveAttribute('href', '#/training/thinking')
 
     // Moving focus into the menu keeps it open; Escape closes it and returns to the item.
     fireEvent.blur(training, { relatedTarget: practice })
     fireEvent.focus(practice)
-    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Practice' })).toBeInTheDocument()
     fireEvent.keyDown(practice, { key: 'Escape' })
-    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
     expect(training).toHaveFocus()
     fireEvent.focus(training)
-    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
     // Hovering still opens it.
     fireEvent.mouseEnter(training.closest('li')!)
-    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Practice' })).toBeInTheDocument()
     fireEvent.mouseLeave(training.closest('li')!)
 
     // After focus leaves and comes back, focus opens it again; leaving for elsewhere closes it.
     fireEvent.blur(training, { relatedTarget: screen.getByRole('link', { name: 'Games' }) })
     fireEvent.focus(training)
-    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Practice' })).toBeInTheDocument()
     fireEvent.blur(training, { relatedTarget: screen.getByRole('link', { name: 'Games' }) })
-    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
   })
 
-  it('marks the current Training section in its sub-menu', () => {
+  it('marks the current Practice section in its sub-menu', () => {
     window.location.hash = '#/training/thinking'
     render(<App />)
-    const training = screen.getByRole('link', { name: 'Training' })
+    const training = screen.getByRole('link', { name: 'Practice' })
     expect(training).toHaveAttribute('aria-current', 'true')
-    // The Training dashboard's title names it in full.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Training Dashboard$/)
+    // The Practice dashboard's title names it in full.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Practice Dashboard$/)
     // A dashboard centres its title and cards.
     expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveAttribute('data-centered', 'true')
 
     fireEvent.mouseEnter(training.closest('li')!)
-    const sections = screen.getByRole('list', { name: 'Training' })
-    expect(within(sections).getByRole('link', { name: 'Training Dashboard' })).toHaveAttribute('aria-current', 'page')
+    const sections = screen.getByRole('list', { name: 'Practice' })
+    expect(within(sections).getByRole('link', { name: 'Practice Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(within(sections).getByRole('link', { name: 'Tactic patterns' })).not.toHaveAttribute('aria-current')
   })
 
   it.each([
     ['#/training/explorer', 'Explorer'],
-    ['#/training/thinking/play', 'Play Stockfish'],
+    ['#/training/thinking/play', 'Play against Stockfish'],
     ['#/training/explorer/game/4', 'Explorer'],
     ['#/training/thinking/guided', 'Guided Reasoning'],
     ['#/training/tactic-patterns', 'Tactic patterns'],
@@ -1289,11 +1289,11 @@ describe('App', () => {
     ['#/training/tactic-patterns/knight/1500-1700', 'Tactic patterns'],
     ['#/training/woodpecker', 'Woodpecker'],
     ['#/training/woodpecker/opening', 'Woodpecker'],
-  ])('marks %s as %s in the Training sub-menu', (hash, section) => {
+  ])('marks %s as %s in the Practice sub-menu', (hash, section) => {
     window.location.hash = hash
     render(<App />)
-    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Training' }).closest('li')!)
-    const current = within(screen.getByRole('list', { name: 'Training' })).getAllByRole('link')
+    fireEvent.mouseEnter(screen.getByRole('link', { name: 'Practice' }).closest('li')!)
+    const current = within(screen.getByRole('list', { name: 'Practice' })).getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page')
     expect(current.map((link) => link.textContent)).toEqual([section])
     // A mode's page is titled with its own name.
@@ -1302,11 +1302,11 @@ describe('App', () => {
 
   it.each([
     '#/training/thinking/loop', '#/training/openings-puzzles', '#/training/openings-puzzles/London_System/London_System/opening',
-  ])('opens the Training Dashboard from the removed address %s', (address) => {
+  ])('opens the Practice Dashboard from the removed address %s', (address) => {
     window.location.hash = address
     render(<App />)
     expect(window.location.hash).toBe('#/training/thinking')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Training Dashboard$/)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Practice Dashboard$/)
   })
 
   it.each([
@@ -1336,31 +1336,31 @@ describe('App', () => {
     render(<App />)
     // Pages start fresh when the session check ends; wait for it so the page found below stays.
     await screen.findByRole('heading', { name: 'Connect your Lichess account' })
-    const training = screen.getByRole('link', { name: 'Training' })
+    const training = screen.getByRole('link', { name: 'Practice' })
 
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     expect(window.location.hash).toBe('')
-    const sections = screen.getByRole('list', { name: 'Training' })
+    const sections = screen.getByRole('list', { name: 'Practice' })
 
     // A tap elsewhere closes the sections.
     fireEvent.pointerDown(document.body, { pointerType: 'touch' })
-    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
 
     // With the sections open, a tap on a section follows it.
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     expect(sections).not.toBeInTheDocument()
-    const practice = within(screen.getByRole('list', { name: 'Training' })).getByRole('link', { name: 'Training Dashboard' })
+    const practice = within(screen.getByRole('list', { name: 'Practice' })).getByRole('link', { name: 'Practice Dashboard' })
     fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
     expect(await screen.findByRole('link', { name: 'Open Guided Reasoning' })).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Training' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
 
     // A second tap on an item whose sections are open follows the item's own link.
     window.location.hash = '#/games'
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Training' })).not.toHaveAttribute('aria-current'))
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Practice' })).not.toHaveAttribute('aria-current'))
     fireEvent.pointerDown(training, { pointerType: 'touch' })
     fireEvent.click(training)
     fireEvent.pointerDown(training, { pointerType: 'touch' })
@@ -1372,9 +1372,9 @@ describe('App', () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
 
-    expect(screen.getByRole('list', { name: 'Training' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Practice' })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Puzzles' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Training' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Practice' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('toggles compact navigation and closes it after choosing a destination', async () => {

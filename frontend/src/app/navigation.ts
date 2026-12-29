@@ -21,7 +21,7 @@ export const navigation: Destination[] = [
     href: '#/training',
     link: THINKING_HOME,
     icon: 'training',
-    label: 'Training',
+    label: 'Practice',
   },
   {
     href: '#/games',
@@ -50,24 +50,24 @@ export const navigation: Destination[] = [
   },
 ]
 
-/** Each Training screen's page title: the dashboard or the mode's own name. */
+/** Each Practice screen's page title: the dashboard or the mode's own name. */
 export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
-  home: 'Training Dashboard',
+  home: 'Practice Dashboard',
   game: 'Explorer',
-  play: 'Play Stockfish',
+  play: 'Play against Stockfish',
   guided: 'Guided Reasoning',
   families: 'Tactic patterns',
   woodpecker: 'Woodpecker',
 }
 
 /**
- * The Training sub-menu, in the Training dashboard's card order. `kinds` are the Thinking Practice
+ * The Practice sub-menu, in the Practice dashboard's card order. `kinds` are the Thinking Practice
  * screens a section covers.
  */
 export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRoute['kind'][] }[] = [
-  { label: 'Training Dashboard', href: THINKING_HOME, kinds: ['home'] },
+  { label: 'Practice Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Explorer', href: EXPLORER, kinds: ['game'] },
-  { label: 'Play Stockfish', href: PLAY_A_GAME, kinds: ['play'] },
+  { label: 'Play against Stockfish', href: PLAY_A_GAME, kinds: ['play'] },
   { label: 'Guided Reasoning', href: GUIDED, kinds: ['guided'] },
   { label: 'Tactic patterns', href: TACTIC_PATTERNS, kinds: ['families'] },
   { label: 'Woodpecker', href: WOODPECKER, kinds: ['woodpecker'] },

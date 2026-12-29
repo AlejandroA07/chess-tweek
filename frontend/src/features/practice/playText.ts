@@ -47,8 +47,14 @@ export function streakText(rating: BotRating | undefined, winsToBeat: number) {
   return `${row}, ${winsToBeat} beat it`
 }
 
+/** The highest rating beaten, or null when there is none yet. */
+export function highestBeaten(ratings: BotRating[]) {
+  const beaten = ratings.filter((rating) => rating.beaten).map((rating) => rating.rating)
+  return beaten.length === 0 ? null : Math.max(...beaten)
+}
+
 /** "Highest rating beaten: 1200", or that there is none yet. */
 export function highestBeatenText(ratings: BotRating[]) {
-  const beaten = ratings.filter((rating) => rating.beaten).map((rating) => rating.rating)
-  return beaten.length === 0 ? 'No rating beaten yet' : `Highest rating beaten: ${ratingText(Math.max(...beaten))}`
+  const best = highestBeaten(ratings)
+  return best === null ? 'No rating beaten yet' : `Highest rating beaten: ${ratingText(best)}`
 }

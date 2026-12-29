@@ -26,7 +26,7 @@ test('the connected owner reaches every destination from the header', async ({ p
   // The title comes from the shell; the content proves the page's own code loaded and rendered.
   const cards = page.getByRole('link', { name: /^Open / }).first()
   const destinations: [string, string, typeof cards][] = [
-    ['Training', 'Training Dashboard', cards],
+    ['Practice', 'Practice Dashboard', cards],
     ['Games', 'Games Dashboard', cards],
     ['Puzzles', 'Puzzles Dashboard', cards],
     ['Openings', 'Openings Dashboard', cards],
@@ -50,7 +50,7 @@ test('without Lichess, every destination opens with the local profile', async ({
   const header = page.getByRole('navigation', { name: 'Primary' })
   const cards = page.getByRole('link', { name: /^Open / }).first()
   for (const [link, title] of [
-    ['Training', 'Training Dashboard'],
+    ['Practice', 'Practice Dashboard'],
     ['Games', 'Games Dashboard'],
     ['Puzzles', 'Puzzles Dashboard'],
     ['Openings', 'Openings Dashboard'],
@@ -80,10 +80,10 @@ test('the old Admin address opens Settings', async ({ page }) => {
   await expect(page).toHaveURL(/#\/settings$/)
 })
 
-test('a removed Training address opens the Training Dashboard', async ({ page }) => {
+test('a removed Practice address opens the Practice Dashboard', async ({ page }) => {
   await stubApi(page, 'connected')
   await page.goto('/#/training/thinking/loop')
-  await expect(page.getByRole('heading', { level: 1, name: 'Training Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice Dashboard' })).toBeVisible()
 })
 
 test('the Dashboard shows when the Lichess rating was last updated', async ({ page }) => {

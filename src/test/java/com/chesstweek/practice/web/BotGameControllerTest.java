@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -26,6 +27,7 @@ import com.chesstweek.MigratedDatabase;
 import com.chesstweek.games.api.EngineBenchmark;
 import com.chesstweek.games.api.EnginePlayer;
 import com.chesstweek.games.api.EngineProfile;
+import com.chesstweek.games.api.PositionAnalysis;
 import com.chesstweek.identity.LichessSessionAuthorization;
 import com.chesstweek.identity.LichessSessionAuthorizer;
 import com.chesstweek.openings.api.Repertoires;
@@ -42,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The Play a game endpoints over the real rules and database, with a scripted engine. */
+/** The Play against Stockfish endpoints over the real rules and database, with a scripted engine. */
 class BotGameControllerTest {
 
     private static final String BASE = "/api/training/bot-games";
@@ -56,6 +58,12 @@ class BotGameControllerTest {
     Path directory;
 
     private final ScriptedPlayer engine = new ScriptedPlayer();
+    private PositionAnalysis.Result judged = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a7a6"), 0, null);
+    private int judgements;
+    private final PositionAnalysis judge = (position, depth) -> {
+        judgements++;
+        return judged;
+    };
     private EngineProfile profile = new EngineProfile(7, "Stockfish 19", 2, 256, 3, 6, 1_000_000, 1_180_000, 750, 3_000,
             880_000, 3_540_000, Instant.parse("2026-11-14T09:00:00Z"));
 
@@ -82,16 +90,15 @@ class BotGameControllerTest {
                     .andExpect(jsonPath("$.ownerMs").value(600_000))
                     .andExpect(jsonPath("$.clockRunning").value(false))
                     .andReturn());
-            owner.perform(write(post(BASE), CARO_KANN))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.error").value("bot_game_in_progress"));
-
             owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("bot_to_move"));
+            owner.perform(write(post(BASE), CARO_KANN))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("bot_game_in_progress"));
             owner.perform(write(post(BASE + "/" + id + "/replies/1"), null))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.lastMove").value("c7c6"))
+                    .andExpect(jsonPath("$.moves[1]").value("c7c6"))
                     .andExpect(jsonPath("$.clockRunning").value(true));
             assertThat(engine.ratings).isEmpty();
 
@@ -104,7 +111,7 @@ class BotGameControllerTest {
             engine.status = EnginePlayer.Status.READY;
             owner.perform(write(post(BASE + "/" + id + "/replies/3"), null))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.lastMove").value(engine.move));
+                    .andExpect(jsonPath("$.moves[3]").value(engine.move));
             assertThat(engine.ratings).containsExactly(400);
             owner.perform(write(post(BASE + "/" + id + "/replies/3"), null))
                     .andExpect(status().isConflict())
@@ -137,6 +144,82 @@ class BotGameControllerTest {
     }
 
     @Test
+    void theOwnerChoosesTheSideWithoutAnOpening() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            for (String side : List.of("black", "white")) {
+                owner.perform(write(post(BASE), "{\"rating\":1500,\"minutes\":10,\"side\":\"" + side + "\",\"openings\":[]}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.ownerSide").value(side))
+                        .andExpect(jsonPath("$.phase").value(side.equals("white") ? "owner_to_move" : "bot_to_move"))
+                        .andExpect(jsonPath("$.moves").isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void abortsAtOnceUnlessThatWouldSaveAStreakFromALostPosition() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            // Nothing to save: Stockfish is not asked.
+            abort(owner, begin(owner), false).andExpect(status().isNoContent());
+            assertThat(judgements).isZero();
+            application.getBean(JdbcTemplate.class).update("""
+                    INSERT INTO training_bot_rating (account_id, rating, wins, streak) VALUES ('owner-id', 400, 2, 2)
+                    """);
+
+            // The owner is White: 1.99 pawns behind is not losing yet.
+            judged = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a7a6"), -199, null);
+            abort(owner, begin(owner), false).andExpect(status().isNoContent());
+            owner.perform(get(BASE).cookie(SESSION)).andExpect(jsonPath("$.ratings[0].streak").value(2));
+
+            long id = begin(owner);
+            for (var losing : List.of(new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a7a6"), -200, null),
+                    new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a7a6"), null, -3))) {
+                judged = losing;
+                abort(owner, id, false).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_losing"));
+            }
+            judged = PositionAnalysis.Result.failed(PositionAnalysis.Status.ENGINE_BUSY);
+            abort(owner, id, false).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("engine_busy"));
+            owner.perform(get(BASE).cookie(SESSION))
+                    .andExpect(jsonPath("$.game.id").value(id))
+                    .andExpect(jsonPath("$.ratings[0].streak").value(2));
+
+            // Agreed, it goes through without asking Stockfish, and the streak ends without a loss.
+            abort(owner, id, true).andExpect(status().isNoContent());
+            owner.perform(get(BASE).cookie(SESSION))
+                    .andExpect(jsonPath("$.game").isEmpty())
+                    .andExpect(jsonPath("$.ratings[0].streak").value(0))
+                    .andExpect(jsonPath("$.ratings[0].losses").value(0));
+            assertThat(judgements).isEqualTo(4);
+        }
+    }
+
+    @Test
+    void marksAGameThatShowsTheMostCommonMoves() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            long id = begin(owner);
+            owner.perform(write(post(BASE + "/" + id + "/common-moves"), "{\"on\":true}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.commonMoves").value(true));
+            owner.perform(write(post(BASE + "/" + id + "/common-moves"), "{\"on\":false}"))
+                    .andExpect(jsonPath("$.commonMoves").value(true));
+        }
+    }
+
+    /** Sets up a game as White and plays the first move. */
+    private static long begin(MockMvc owner) throws Exception {
+        long id = id(owner.perform(write(post(BASE), CARO_KANN)).andExpect(status().isCreated()).andReturn());
+        owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}")).andExpect(status().isOk());
+        return id;
+    }
+
+    private static ResultActions abort(MockMvc owner, long id, boolean endStreak) throws Exception {
+        return owner.perform(write(post(BASE + "/" + id + "/abort"), "{\"endStreak\":" + endStreak + "}"));
+    }
+
+    @Test
     void searchesTheOpeningList() throws Exception {
         try (var application = start()) {
             MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
@@ -158,10 +241,12 @@ class BotGameControllerTest {
             for (String body : List.of(
                     "{}",
                     "{\"rating\":1500,\"minutes\":10}",
-                    "{\"rating\":350,\"minutes\":10,\"openings\":[]}",
-                    "{\"rating\":1525,\"minutes\":10,\"openings\":[]}",
-                    "{\"rating\":3250,\"minutes\":10,\"openings\":[]}",
-                    "{\"rating\":1500,\"minutes\":7,\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":10,\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":10,\"side\":\"red\",\"openings\":[]}",
+                    "{\"rating\":350,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1525,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":3250,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":7,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[null]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{}]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{\"repertoireId\":1,\"name\":\"London System\"}]}",
@@ -179,6 +264,10 @@ class BotGameControllerTest {
             long id = id(owner.perform(write(post(BASE), CARO_KANN)).andReturn());
             for (String body : List.of("{}", "{\"move\":\"e2e9\"}", "{\"move\":\"e2e4 quit\"}", "{\"move\":\"e2e5\"}")) {
                 owner.perform(write(post(BASE + "/" + id + "/moves/0"), body)).andExpect(status().isBadRequest());
+            }
+            for (String path : List.of("/abort", "/common-moves")) {
+                owner.perform(write(post(BASE + "/" + id + path), "{}")).andExpect(status().isBadRequest());
+                owner.perform(write(post(BASE + "/" + id + path), null)).andExpect(status().isBadRequest());
             }
             for (String path : List.of("/0/resign", "/0/clock", "/" + id + "/replies/600", "/" + id + "/replies/-1")) {
                 owner.perform(write(post(BASE + path), null)).andExpect(status().isBadRequest());
@@ -207,6 +296,7 @@ class BotGameControllerTest {
             record Write(String path, String body) {}
             for (Write write : List.of(new Write(BASE, CARO_KANN), new Write(game + "/moves/0", "{\"move\":\"e2e4\"}"),
                     new Write(game + "/replies/0", null), new Write(game + "/resign", null),
+                    new Write(game + "/abort", "{\"endStreak\":true}"), new Write(game + "/common-moves", "{\"on\":true}"),
                     new Write(game + "/clock", null))) {
                 disconnected.perform(write(post(write.path()), write.body())).andExpect(status().isUnauthorized());
                 MockHttpServletRequestBuilder foreign = post(write.path()).cookie(SESSION)
@@ -240,7 +330,7 @@ class BotGameControllerTest {
     private MockMvc mvc(ConfigurableApplicationContext application, LichessSessionAuthorizer authorizer) {
         BotGames games = application.getBean(BotGames.class);
         return MockMvcBuilders.standaloneSetup(new BotGameController(authorizer, games,
-                new BotGamePlay(games, engine, new Random(1)), application.getBean(Repertoires.class),
+                new BotGamePlay(games, engine, judge, new Random(1)), application.getBean(Repertoires.class),
                 new EngineBenchmark() {
                     @Override
                     public Optional<EngineProfile> currentProfile() {

@@ -43,11 +43,20 @@ const EMPTY_COPY: Record<string, unknown> = {
   },
 }
 
+/** The game that stands ready on Play against Stockfish until the first move. */
+const READY_GAME = {
+  id: 1, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0, moves: [], fen: START,
+  ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
+}
+
 async function openWithoutAccounts(page: Page, address: string) {
   await stubApi(page, 'disconnected')
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/explorer/lichess' || path.endsWith('/coverage')) return route.fulfill(NOT_CONNECTED)
+    if (path === '/api/training/bot-games' && route.request().method() === 'POST') {
+      return route.fulfill({ status: 201, json: READY_GAME })
+    }
     const body = route.request().method() === 'GET' ? EMPTY_COPY[path] : undefined
     return body === undefined ? route.fallback() : route.fulfill({ json: body })
   })
@@ -61,10 +70,10 @@ async function expectNoAccountAsked(page: Page) {
 
 // Features that work whole: what proves each is ready to use.
 const WHOLE: [feature: string, address: string, ready: (page: Page) => ReturnType<Page['getByText']>][] = [
-  ['Play Stockfish', 'training/thinking/play', (page) => page.getByRole('button', { name: /^Start/ })],
+  ['Play against Stockfish', 'training/thinking/play', (page) => page.getByRole('group', { name: /^Play against Stockfish: you play white/ })],
   ['Guided Reasoning', 'training/thinking/guided', (page) => page.getByRole('heading', { level: 1, name: 'Guided Reasoning' })],
-  ['All Games', 'games/all', (page) => page.getByText('or finish one in Play Stockfish', { exact: false })],
-  ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play Stockfish.')],
+  ['All Games', 'games/all', (page) => page.getByText('or finish one in Play against Stockfish', { exact: false })],
+  ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play against Stockfish.')],
   ['Practice Games', 'games/practice', (page) => page.getByRole('heading', { level: 1, name: 'Practice Games' })],
   ['Own Puzzles', 'puzzles/own', (page) => page.getByText(/becomes an Own Puzzle/)],
   ['Repetition', 'puzzles/repetition', (page) => page.getByText('Hard to Solve').first()],

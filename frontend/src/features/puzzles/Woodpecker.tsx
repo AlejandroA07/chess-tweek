@@ -80,7 +80,7 @@ export function WoodpeckerHome({ onSessionFailure }: { onSessionFailure: (failur
   }
 
   return <div className={styles.page}>
-    <Link className={puzzleStyles.backLink} to={routePath(THINKING_HOME)}>← Back to Training dashboard</Link>
+    <Link className={puzzleStyles.backLink} to={routePath(THINKING_HOME)}>← Back to Practice dashboard</Link>
     {view.kind === 'loading' && <p role="status">Loading Woodpecker…</p>}
     {view.kind === 'error' && <div className={styles.set} role="alert">
       <p>Woodpecker could not be loaded.</p>

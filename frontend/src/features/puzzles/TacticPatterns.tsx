@@ -214,7 +214,7 @@ function showSection(section: TacticSectionKey) {
 /** The Tactic patterns page: a section per motif, one each for the other motifs, the advanced themes and the named mates, with one card per family, largest first. */
 export function TacticPatternsHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
   const { state, reload } = useLoad<TacticSection[]>([...TACTIC_PATTERNS_QUERY, 'list'], loadTacticPatterns, onSessionFailure)
-  const back = { href: THINKING_HOME, label: 'Back to Training dashboard' }
+  const back = { href: THINKING_HOME, label: 'Back to Practice dashboard' }
   return <div className={styles.page}>
     <Link className={puzzleStyles.backLink} to={routePath(back.href)}>← {back.label}</Link>
     {state.kind === 'loading' && <p role="status">Loading the tactic patterns…</p>}

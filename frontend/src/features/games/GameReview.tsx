@@ -201,6 +201,7 @@ export function GameReview({
         <GameTest
           review={review}
           puzzles={puzzlesQuery.data}
+          judged={[...review.selected?.moves ?? [], ...otherQuery.data?.selected?.moves ?? []]}
           onFinished={reload}
           onExit={() => setTesting(false)}
           onSessionFailure={onSessionFailure}

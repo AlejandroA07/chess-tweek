@@ -77,7 +77,7 @@ export function ThinkingPractice({
   )
 }
 
-/** The Training dashboard: one compact card per Training destination, all the same size, in menu order. */
+/** The Practice dashboard: one compact card per Practice destination, all the same size, in menu order. */
 const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: keyof DashboardStatus }[] = [
   {
     title: 'Explorer',
@@ -86,8 +86,8 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     status: 'game',
   },
   {
-    title: 'Play Stockfish',
-    detail: 'A clean game against Stockfish at any rating from 400 to full strength: only the board and the clocks, with the openings you choose for it.',
+    title: 'Play against Stockfish',
+    detail: 'A clean game against Stockfish at any rating from 400 to full strength: only the board and your clock, with the openings you choose for it.',
     href: PLAY_A_GAME,
     status: 'play',
   },
@@ -123,8 +123,8 @@ function PracticeHome({
   return (
     <DashboardCards
       onRetry={connectionState === 'connected' ? () => setAttempt((count) => count + 1) : reloadPage}
-      label="Training destinations"
-      heading="Training destinations"
+      label="Practice destinations"
+      heading="Practice destinations"
       columns={2}
       cards={DASHBOARD_CARDS.map(({ status: key, ...card }) => ({
         ...card,

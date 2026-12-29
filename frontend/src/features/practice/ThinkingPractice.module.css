@@ -1075,16 +1075,11 @@
   }
 }
 
-/* Play Stockfish: the board of Practice positions without an evaluation bar, between two columns of
-   options or, in a game, with the clocks to its right (owner request, 2026-12-28). */
+/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings over
+   the board's buttons; on the right the rating, the clock with the results, and the highest rating
+   beaten (owner requests, 2026-12-28 and 2026-12-29). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
-}
-
-.sideBox[data-area] > .sideBoxInner[data-scrolls] {
-  display: grid;
-  align-content: start;
-  gap: var(--space-5);
 }
 
 .playArea[data-no-bar] .panel > h2 {
@@ -1139,52 +1134,98 @@
   color: var(--color-success);
 }
 
-/* Stockfish's clock level with the top of the board, the owner's over Resign at its foot. */
-.gameSide {
+.playArea .sideBox[data-area] > .sideBoxInner[data-play-side] {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.playScroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.gameMessage:empty {
+  display: none;
+}
+
+.gameMessage p {
+  margin: 0;
+}
+
+/* Abort and Resign, and what each asks before it is done. */
+.gameEnding {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.gameMessage {
-  flex: 1 1 auto;
+.gameEnding > p {
+  flex: 1 0 100%;
+  font-size: 0.8125rem;
 }
 
-.gameActions button {
+.gameEnding button {
   flex: 1 1 auto;
   padding-inline: var(--space-2);
   white-space: nowrap;
 }
 
-.gameActions button + button {
-  margin-left: var(--space-2);
+.standingTop {
+  display: grid;
+  flex: none;
+  gap: var(--space-1);
 }
 
-/* In a narrower window the rating, the time, and Start come before the openings. */
+.playArea[data-no-bar] .standingTop > .opponent {
+  color: var(--color-text);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.playArea[data-no-bar] :is(.standingTop, .standingMiddle) p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+/* The clock and the results keep to the middle, and scroll there once there are many. */
+.standingMiddle {
+  display: grid;
+  flex: 0 1 auto;
+  gap: var(--space-3);
+  min-height: 0;
+  margin-block: auto;
+  overflow-y: auto;
+}
+
+.standingBest {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.standingBest strong {
+  font-size: 1.25rem;
+}
+
 @media (max-width: 1199px) {
-  .playArea[data-no-bar] {
-    grid-template-areas:
-      'board left'
-      'board right';
-  }
-}
-
-@media (max-width: 900px) {
-  .playArea[data-no-bar] {
-    grid-template-areas:
-      'board'
-      'left'
-      'right';
-  }
-}
-
-@media (min-width: 1200px) {
-  .sideBox[data-area] > .sideBoxInner[data-scrolls] {
-    overflow-y: auto;
+  .playScroll,
+  .standingMiddle {
+    flex: none;
+    margin-block: 0;
+    overflow: visible;
   }
 
-  .gameSide {
-    height: var(--board-size);
+  /* The board's buttons stay next to the board. */
+  .sideBoxInner[data-play-side] > .boardControls {
+    order: -1;
   }
 }
 

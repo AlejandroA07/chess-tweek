@@ -14,8 +14,10 @@ import {
   type OwnAttempt,
 } from '../puzzles/ownPuzzleApi'
 import { LIST_LABELS, PuzzleRequestError, type TrainingList } from '../puzzles/puzzles'
-import type { GameReview } from './reviewData'
+import type { GameReview, JudgedMove } from './reviewData'
 import { moveLabel, titleCase } from './reviewText'
+import { WhyBest } from './WhyBest'
+import { whyStory } from './whyStory'
 
 /** How long each move of the game stays on the board while it plays itself. */
 export const MOVE_MS = 900
@@ -33,6 +35,7 @@ type Phase =
 export function GameTest({
   review,
   puzzles,
+  judged,
   onFinished,
   onExit,
   onSessionFailure,
@@ -40,6 +43,8 @@ export function GameTest({
   review: GameReview
   /** The game's puzzles in move order; at least one. */
   puzzles: GamePuzzle[]
+  /** The analyzed moves, which explain the puzzles made from them. */
+  judged: JudgedMove[]
   /** Called when a run ends, since a passed one marks the game. */
   onFinished: () => void
   onExit: () => void
@@ -57,6 +62,8 @@ export function GameTest({
   const [busy, setBusy] = useState(false)
   /** The run's result, known as soon as its last puzzle is done. */
   const [result, setResult] = useState<{ result: GameRunResult; total: number } | null>(null)
+  /** The done puzzle's explanation is on the board. */
+  const [explaining, setExplaining] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   const failed = (error: unknown) => {
@@ -160,6 +167,7 @@ export function GameTest({
   }
 
   const proceed = () => {
+    setExplaining(false)
     if (result !== null) {
       setPhase({ kind: 'finished', ...result })
       return
@@ -224,10 +232,14 @@ export function GameTest({
   const solverPly = phase.kind === 'moving' ? phase.target + 1 : index + 1
   const orientation = !imported ? game.ownerColor : solverPly % 2 === 1 ? 'white' : 'black'
   const side = titleCase(orientation)
+  const solved = phase.kind === 'done' ? judged.find((move) => move.ply === phase.attempt.puzzle.sourceGame.ply) : undefined
+  const why = solved === undefined ? null : whyStory(solved, plies, imported ? side : 'You')
   return (
     <section className={styles.test} aria-label="Test mode">
       <div className={styles.board} data-active-board>
-        {attempt === null ? (
+        {why !== null && explaining ? (
+          <WhyBest story={why} orientation={orientation} closeLabel="Back to the puzzle" onClose={() => setExplaining(false)} />
+        ) : attempt === null ? (
           <ChessBoard
             fen={last === null ? review.initialFen : last.fen}
             orientation={orientation}
@@ -285,7 +297,12 @@ export function GameTest({
               {phase.revealed && 'This puzzle does not count as solved in this run. '}
               {!imported && `Training List: ${LIST_LABELS[phase.list]}.`}
             </p>
-            <button type="button" className={styles.primary} disabled={busy} onClick={proceed}>Continue</button>
+            <div className={styles.actions}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={proceed}>Continue</button>
+              {why !== null && !explaining && (
+                <button type="button" className={styles.secondary} onClick={() => setExplaining(true)}>Show me why</button>
+              )}
+            </div>
           </>
         )}
         {phase.kind === 'finished' && (

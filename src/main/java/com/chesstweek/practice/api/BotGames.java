@@ -7,7 +7,7 @@ import java.util.Optional;
 import com.chesstweek.games.api.GameRef;
 
 /**
- * Play a game (docs/specs/bot-games.md): a clean game against Stockfish at a chosen rating, with a
+ * Play against Stockfish (docs/specs/bot-games.md): a clean game against Stockfish at a chosen rating, with a
  * clock for each side and nothing else. The server keeps both clocks. One game is played at a time;
  * a finished one is stored in Games and counts toward beating its rating. The bot's moves are
  * supplied by the caller, which reaches the engine. Every action is scoped to an authorized account.
@@ -24,6 +24,8 @@ public interface BotGames {
     /** The most openings chosen for one game. */
     int MAX_OPENINGS = 50;
     int MAX_OPENING_NAME = 160;
+    /** How far behind, in hundredths of a pawn, the owner is losing: aborting then ends the streak. */
+    int LOSING_CENTIPAWNS = 200;
 
     /** The account's unfinished game, or else its last one, whose settings start the next. */
     Optional<Game> latest(String accountId);
@@ -37,10 +39,13 @@ public interface BotGames {
     List<NamedOpening> searchOpenings(String text);
 
     /**
-     * Starts a game, with the bot playing one of the openings at random and the owner the other
-     * side (decision 11). The clocks stand still until the owner's first move.
+     * Sets up a game, with the bot playing one of the openings at random and the owner the other
+     * side (decision 11), or without openings with the owner playing {@code ownerSide}. It is under
+     * way from the owner's first move; until then the next one set up takes its place.
+     * {@code commonMoves} says that the most common moves are shown from the start.
      */
-    Started start(String accountId, int rating, int minutes, List<Opening> openings);
+    Started start(String accountId, int rating, int minutes, Side ownerSide, List<Opening> openings,
+            boolean commonMoves);
 
     /** Plays the owner's move at {@code ply}; past their time, the game is lost instead. */
     Outcome move(String accountId, long gameId, int ply, String uci);
@@ -48,11 +53,23 @@ public interface BotGames {
     /** The bot's opening moves in this position (decision 13), or none once the game has left its line. */
     List<String> bookMoves(String accountId, long gameId);
 
-    /** Plays the bot's move at {@code ply}, which took {@code thinkingMs} of its clock. */
-    Outcome reply(String accountId, long gameId, int ply, String uci, long thinkingMs);
+    /** Plays the bot's move at {@code ply}; the bot has no clock. */
+    Outcome reply(String accountId, long gameId, int ply, String uci);
 
     /** Resigns: a loss, like checkmate. Before the owner's first move it only takes the game away. */
     Outcome resign(String accountId, long gameId);
+
+    /**
+     * Shows or hides the most common moves. Once the owner has moved, a game that showed them stays
+     * marked, and counts in no rating.
+     */
+    Outcome commonMoves(String accountId, long gameId, boolean on);
+
+    /**
+     * Takes away the game at {@code ply}: it is not stored and counts nowhere. With
+     * {@code endsStreak} the winning streak at its rating ends, unless the game would not have counted.
+     */
+    Outcome abort(String accountId, long gameId, int ply, boolean endsStreak);
 
     /** Ends the game if the owner's time has run out; otherwise changes nothing. */
     Outcome checkClock(String accountId, long gameId);
@@ -85,7 +102,7 @@ public interface BotGames {
 
     enum Outcome {
         DONE,
-        /** The game was taken away before the owner's first move, and counts nowhere. */
+        /** The game was taken away. */
         CANCELLED,
         NOT_FOUND,
         /** The game is past this move, or finished. */
@@ -95,7 +112,7 @@ public interface BotGames {
 
     enum StartOutcome {
         STARTED,
-        /** A game is still being played. */
+        /** The owner has already moved in a game that is not over. */
         IN_PROGRESS,
         /** A chosen repertoire no longer exists. */
         REPERTOIRE_NOT_FOUND,
@@ -126,8 +143,8 @@ public interface BotGames {
     }
 
     /**
-     * A game as it stands now. {@code ownerMs} is the owner's time left at this moment, running down
-     * while {@code clockRunning}. {@code ending}, {@code result} and {@code stored} are null until
+     * A game as it stands now, with its moves in UCI from the starting position. {@code ownerMs} is
+     * the owner's time left at this moment, running down while {@code clockRunning}. {@code ending}, {@code result} and {@code stored} are null until
      * the game is finished.
      */
     record Game(
@@ -136,19 +153,28 @@ public interface BotGames {
             int rating,
             int minutes,
             List<Opening> openings,
-            int ply,
+            List<String> moves,
             boolean ownerToMove,
             String fen,
-            String lastMove,
             long ownerMs,
-            long botMs,
             boolean clockRunning,
+            boolean commonMoves,
             Ending ending,
             Result result,
             GameRef stored) {
 
         public Game {
             openings = List.copyOf(openings);
+            moves = List.copyOf(moves);
+        }
+
+        public int ply() {
+            return moves.size();
+        }
+
+        /** Whether the owner has made a move: White's first is ply 0, Black's ply 1. */
+        public boolean started() {
+            return ply() > (ownerSide == Side.WHITE ? 0 : 1);
         }
 
         public boolean finished() {

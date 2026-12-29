@@ -10,7 +10,8 @@ export type { BoardOrientation } from './boardRules'
 
 /**
  * A read-only board drawn with project styles. {@code highlight} marks the from and to squares of
- * the last move; {@code arrow} draws one engine move. The board is described by {@code label}.
+ * the last move; {@code arrow} draws one engine move. {@code pointers} are more arrows, as from and
+ * to squares, and {@code spots} are squares to ring. The board is described by {@code label}.
  */
 export function ChessBoard({
   fen,
@@ -18,12 +19,16 @@ export function ChessBoard({
   label,
   highlight,
   arrow,
+  pointers = NO_MOVES,
+  spots = NO_MOVES,
 }: {
   fen: string
   orientation: BoardOrientation
   label: string
   highlight: string | null
   arrow: string | null
+  pointers?: readonly string[]
+  spots?: readonly string[]
 }) {
   const placement = parsePlacement(fen)
   if (placement === null) {
@@ -47,6 +52,7 @@ export function ChessBoard({
                 data-shade={(rankIndex + fileIndex) % 2 === 0 ? 'light' : 'dark'}
                 data-marked={lastMoveRole !== 'none'}
                 data-last-move={lastMoveRole}
+                data-spot={spots.includes(square) || undefined}
                 data-square={square}
               >
                 {piece && (
@@ -61,6 +67,7 @@ export function ChessBoard({
           }),
         )}
         {arrow !== null && <ArrowOverlay moves={[arrow]} orientation={orientation} />}
+        {pointers.length > 0 && <ArrowOverlay moves={[...pointers]} orientation={orientation} testId="pointer-arrow" />}
       </div>
     </div>
   )

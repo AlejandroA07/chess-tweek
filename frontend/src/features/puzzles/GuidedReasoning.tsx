@@ -22,7 +22,7 @@ export function GuidedReasoning({
 }) {
   const source: PlayerSource<OwnCompletion> = {
     key: 'guided-reasoning',
-    back: { href: backHref, label: 'Back to Training dashboard' },
+    back: { href: backHref, label: 'Back to Practice dashboard' },
     eyebrow: 'Guided Reasoning',
     title: 'Guided Reasoning',
     description: '',

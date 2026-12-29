@@ -18,6 +18,8 @@ import { lineEvaluation, resolveLine, type LineView } from './reviewLines'
 import { GameActions, ReviewHeader, SideSummary, SideTabs } from './GameReviewSummary'
 import { GameEvaluationBar, MoveList } from './GameReviewMoves'
 import { FindingCard, LineMoves } from './GameReviewFinding'
+import { WhyBest } from './WhyBest'
+import { whyStory } from './whyStory'
 
 /** The loaded review: the board with its evaluation bar, the move list, the side tabs and summary, and the findings. */
 export function ReviewWorkspace({
@@ -72,6 +74,8 @@ export function ReviewWorkspace({
   const [lineView, setLineView] = useState<LineView | null>(null)
   // A position shown from the opening panel, with one move marked and one arrow.
   const [mark, setMark] = useState<BoardMark | null>(null)
+  // The finding whose two lines play themselves; showing anything else ends it.
+  const [whyPly, setWhyPly] = useState<number | null>(null)
   const [theoryPly, setTheoryPly] = useState<number | null>(null)
   const { game, plies, selected } = review
   const baseOrientation: BoardOrientation = selected?.analyzedColor ?? game.ownerColor
@@ -108,6 +112,9 @@ export function ReviewWorkspace({
   const showingMark = line === null && mark !== null && index === mark.index
   const showingFinding = line === null && !showingMark && focused !== null
 
+  const why = showingFinding && focused !== null ? whyStory(focused, plies, moverText(game, focused.ply)) : null
+  const showingWhy = why !== null && focused !== null && whyPly === focused.ply
+
   const lastPly = index === 0 ? null : plies[index - 1]
   let fen = index === 0 ? review.initialFen : plies[index - 1].fen
   let highlight: string | null = lastPly?.uci ?? null
@@ -132,6 +139,7 @@ export function ReviewWorkspace({
   const goTo = (next: number) => {
     setLineView(null)
     setMark(null)
+    setWhyPly(null)
     onIndexChange(Math.max(0, Math.min(plies.length, next)))
   }
   const stepTo = (next: number) => {
@@ -140,12 +148,14 @@ export function ReviewWorkspace({
   }
   const openLine = (finding: JudgedMove, source: LineView['source'], step: number) => {
     setMark(null)
+    setWhyPly(null)
     onViewFinding(finding)
     setLineView({ ply: finding.ply, source, step })
     boardPanel.current?.focus()
   }
   const viewFinding = (finding: JudgedMove) => {
     setLineView(null)
+    setWhyPly(null)
     onViewFinding(finding)
     boardPanel.current?.focus()
   }
@@ -200,6 +210,9 @@ export function ReviewWorkspace({
                 </button>
               </div>
             )}
+            {showingWhy ? (
+              <WhyBest story={why} orientation={orientation} closeLabel="Back to the game" onClose={() => setWhyPly(null)} />
+            ) : <>
             <div
               ref={boardPanel}
               className={styles.boardPanel}
@@ -230,6 +243,7 @@ export function ReviewWorkspace({
               <button type="button" className={styles.flipButton} onClick={onFlip}>Flip Board</button>
             </div>
             <p className={styles.positionText} aria-live="polite">{positionText}</p>
+            </>}
             {line === null && !showingMark && shown !== null && focused === null && (
               <div className={styles.findingCaption}>
                 <p>
@@ -256,7 +270,10 @@ export function ReviewWorkspace({
                   <p className={styles.hurriedNote}>{timePressureText(secondsLeft.get(focused.ply) ?? 0)}</p>
                 )}
                 <div className={styles.captionActions}>
-                  <button type="button" className={styles.primaryButton} onClick={() => openLine(focused, 'best', 1)}>
+                  {why !== null && !showingWhy && (
+                    <button type="button" className={styles.primaryButton} onClick={() => setWhyPly(focused.ply)}>Show me why</button>
+                  )}
+                  <button type="button" className={styles.secondaryButton} onClick={() => openLine(focused, 'best', 1)}>
                     Show Best Move: {moveLabel(focused.ply, focused.bestMoveSan ?? focused.bestMove)}
                   </button>
                   {focused.after[0] && focused.after[0].pvSan.length > 0 && (

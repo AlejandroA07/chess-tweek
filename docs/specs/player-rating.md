@@ -44,7 +44,7 @@ Owner decision of 2026-12-26: a new rating removes no puzzles, so going back is 
 
 ## Stockfish
 
-Play Stockfish and Practice positions suggest Stockfish's strength from the app's level. The last game's strength still comes first, so a streak goes on.
+Play against Stockfish and Practice positions suggest Stockfish's strength from the app's level. The last game's strength still comes first, so a streak goes on.
 
 ## Parts
 

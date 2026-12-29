@@ -1,9 +1,12 @@
-// A game being played: the board and the clocks, and nothing else (docs/specs/bot-games.md, decision 3).
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+// One game's board, before, during, and after it, and the owner's clock (docs/specs/bot-games.md).
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { boardPositionAfter } from '../../shared/chess/boardPosition'
+import type { StepTo } from '../../shared/chess/boardSteps'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { START_FEN } from '../openings/openingExplorer'
+import { BoardIcon } from './GuidedGame'
 import { PlayArea } from './PlayArea'
-import { checkClock, loadBotGames, playFailureText, playMove, PlayRequestError, requestBotMove, resign, type BotGame } from './playApi'
-import { clockText } from './playText'
+import { checkClock, loadBotGames, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, type BotGame } from './playApi'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
 
@@ -13,8 +16,17 @@ const BUSY_RETRY_MS = 3000
 const CLOCK_RETRY_MS = 3000
 const TICK_MS = 100
 
-export function PlayBoard({ game, onGame, onSessionFailure }: {
+export function PlayBoard({ game, changing, left, message: pageMessage, right, onSwitchSides, onGame, onSessionFailure }: {
   game: BotGame
+  /** Another game is being set up in this one's place, so no move is taken. */
+  changing: boolean
+  left: ReactNode
+  /** What went wrong on the page; it shows before the board's own message. */
+  message: ReactNode
+  /** The right column around the owner's time left. */
+  right: (ownerMs: number, running: boolean) => ReactNode
+  /** Takes the other side before the first move; null when the chosen opening decides the side. */
+  onSwitchSides: (() => void) | null
   /** The game as the server now has it, or null once it was taken away. */
   onGame: (game: BotGame | null) => void
   onSessionFailure: SessionFailure
@@ -26,16 +38,34 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
   const [confirming, setConfirming] = useState(false)
   // A move that could not be played is taken off the board by drawing it afresh.
   const [boardKey, setBoardKey] = useState(0)
-  // The place under the owner's clock that holds the Resign button.
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
+  // During and after the game the board can be turned round without changing sides.
+  const [turned, setTurned] = useState(false)
+  // Looking back at an earlier position; the next move brings the board to the game again.
+  const [lookedAt, setLookedAt] = useState({ ply: game.ply, shown: game.ply })
+  const started = ownerHasMoved(game)
+  const finished = game.phase === 'finished'
   const ownerTurn = game.phase === 'owner_to_move'
+  const shown = lookedAt.ply === game.ply ? lookedAt.shown : game.ply
+  const atEnd = shown === game.ply
+  const orientation = turned ? game.ownerSide === 'white' ? 'black' : 'white' : game.ownerSide
+
+  // An answer to a game that has left the page is not shown over the one in its place.
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true }
+  }, [])
+  const update = (next: BotGame | null) => {
+    if (!gone.current) onGame(next)
+  }
 
   const fail = async (failure: unknown, fallback: string) => {
-    if (reportSessionFailure(failure, onSessionFailure)) return
+    if (gone.current || reportSessionFailure(failure, onSessionFailure)) return
     if (failure instanceof PlayRequestError && (failure.code === 'stale' || failure.code === 'not_found')) {
       // Another tab played on, or the game ended there: show it as it is now.
       try {
-        onGame((await loadBotGames()).game)
+        update((await loadBotGames()).game)
         setMessage(null)
         return
       } catch {
@@ -50,7 +80,7 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
     setBusy('move')
     setMessage(null)
     try {
-      onGame(await playMove(game, move))
+      update(await playMove(game, move))
     } catch (failure) {
       setBoardKey((key) => key + 1)
       await fail(failure, 'Your move could not be played.')
@@ -64,10 +94,11 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
   const reply = async () => {
     setReplyFailed(false)
     try {
-      onGame(await requestBotMove(game))
+      update(await requestBotMove(game))
       setMessage(null)
     } catch (failure) {
       await fail(failure, 'Stockfish could not move.')
+      if (gone.current) return
       if (failure instanceof PlayRequestError && failure.code === 'engine_busy') {
         retry.current = window.setTimeout(() => void reply(), BUSY_RETRY_MS)
       } else {
@@ -78,17 +109,18 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
   const askLatest = useEffectEvent(() => reply())
   const asked = useRef<number | null>(null)
   const { ply } = game
+  const botTurn = game.phase === 'bot_to_move'
   useEffect(() => {
-    if (ownerTurn || asked.current === ply) return
+    if (!botTurn || asked.current === ply) return
     asked.current = ply
     void askLatest()
-  }, [ownerTurn, ply])
+  }, [botTurn, ply])
   useEffect(() => () => window.clearTimeout(retry.current), [])
 
   // At zero the server's clock decides; when it still has a moment left, the new time is counted down.
   const timeIsUp = async () => {
     try {
-      onGame(await checkClock(game.id))
+      update(await checkClock(game.id))
     } catch (failure) {
       await fail(failure, 'The clock could not be checked.')
     }
@@ -100,42 +132,55 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
     setBusy('resign')
     setMessage(null)
     try {
-      onGame(await resign(game.id))
+      update(await resign(game.id))
     } catch (failure) {
-      setConfirming(false)
       await fail(failure, 'The game could not be resigned.')
     } finally {
+      setConfirming(false)
       setBusy(null)
     }
   }
 
+  const step = (to: StepTo) => {
+    const next = to === 'start' ? 0 : to === 'back' ? shown - 1 : to === 'forward' ? shown + 1 : game.ply
+    setLookedAt({ ply: game.ply, shown: Math.min(game.ply, Math.max(0, next)) })
+  }
+
+  const turn = finished ? 'The game is over.' : ownerTurn ? 'It is your move.' : 'Stockfish is to move.'
+  const canFlip = started || (onSwitchSides !== null && !changing && busy === null)
   return (
     <PlayArea
-      label="The game"
+      label={finished ? 'The finished game' : started ? 'The game' : 'New game'}
       board={(
         <InteractiveChessBoard
           key={boardKey}
-          fen={game.fen}
-          orientation={game.ownerSide}
-          label={`Play against Stockfish: you play ${game.ownerSide}. ${ownerTurn ? 'It is your move.' : 'Stockfish is to move.'}`}
-          disabled={!ownerTurn || busy !== null || expired}
+          fen={atEnd ? game.fen : boardPositionAfter(START_FEN, game.moves.slice(0, shown)) ?? game.fen}
+          orientation={orientation}
+          label={`Play against Stockfish: you play ${game.ownerSide}. ${atEnd ? turn : 'An earlier position.'}`}
+          disabled={!ownerTurn || busy !== null || expired || changing || !atEnd}
           solution={null}
-          initialLastMove={game.lastMove}
-          plain
+          initialLastMove={game.moves[shown - 1] ?? null}
+          navigation={{ atStart: shown === 0 || busy === 'move', atEnd, onStep: step }}
+          wheelSteps
           controlsHost={controlsHost}
-          actions={confirming ? (
+          actions={(
             <>
-              <button className={styles.primaryButton} type="button" disabled={busy !== null} onClick={() => void giveUp()}>
-                Resign the game
+              <button
+                className={styles.iconButton}
+                type="button"
+                title={canFlip || changing ? 'Flip board' : 'The chosen opening decides your side'}
+                aria-label="Flip board"
+                disabled={!canFlip}
+                onClick={() => started ? setTurned(!turned) : onSwitchSides?.()}
+              >
+                <BoardIcon name="flip" />
               </button>
-              <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => setConfirming(false)}>
-                Keep playing
-              </button>
+              {started && !finished && (
+                <button className={styles.secondaryButton} type="button" aria-expanded={confirming} disabled={busy !== null} onClick={() => setConfirming(!confirming)}>
+                  Resign
+                </button>
+              )}
             </>
-          ) : (
-            <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => setConfirming(true)}>
-              Resign
-            </button>
           )}
           onMove={(move) => {
             void play(move)
@@ -143,28 +188,28 @@ export function PlayBoard({ game, onGame, onSessionFailure }: {
           }}
         />
       )}
-      right={(
-        <div className={styles.gameSide}>
-          <Clock label="Stockfish's clock" ms={game.botMs} running={false} />
-          <div className={styles.gameMessage}>
-            {message !== null && <p className={styles.error} role="alert">{message}</p>}
-            {replyFailed && !ownerTurn && (
-              <button className={styles.textButton} type="button" onClick={() => void reply()}>Ask Stockfish again</button>
-            )}
-          </div>
-          <Clock label="Your clock" ms={ownerMs} running={game.clockRunning && busy === null} />
-          <div className={styles.gameActions} ref={setControlsHost} />
-        </div>
+      left={left}
+      message={pageMessage ?? (
+        <>
+          {message !== null && <p className={styles.error} role="alert">{message}</p>}
+          {replyFailed && botTurn && (
+            <button className={styles.textButton} type="button" onClick={() => void reply()}>Ask Stockfish again</button>
+          )}
+          {confirming && !finished && (
+            <div className={styles.confirmResign} role="group" aria-label="Resign?">
+              <button className={styles.primaryButton} type="button" disabled={busy !== null} onClick={() => void giveUp()}>
+                Resign the game
+              </button>
+              <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => setConfirming(false)}>
+                Keep playing
+              </button>
+            </div>
+          )}
+        </>
       )}
+      controls={setControlsHost}
+      right={right(ownerMs, game.clockRunning && busy === null)}
     />
-  )
-}
-
-function Clock({ label, ms, running }: { label: string; ms: number; running: boolean }) {
-  return (
-    <div className={styles.clock} role="timer" aria-label={label} data-running={running || undefined}>
-      {clockText(ms)}
-    </div>
   )
 }
 

@@ -1,7 +1,6 @@
 package com.chesstweek.practice.application;
 
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -15,8 +14,7 @@ import com.chesstweek.shared.chess.ExplorerPosition;
 /**
  * Makes the bot's moves: one of its opening's moves while the game is in that line, and otherwise
  * Stockfish's at the chosen rating (docs/specs/bot-games.md, decision 13). The engine works outside
- * any transaction, and only the time of a search that gave a move comes off the bot's clock, so
- * waiting for another engine task costs neither side.
+ * any transaction. The owner's clock stands still meanwhile, and the bot has none.
  */
 @Component
 public class BotGamePlay {
@@ -50,13 +48,11 @@ public class BotGamePlay {
         List<String> book = games.bookMoves(accountId, gameId);
         if (!book.isEmpty()) {
             return new Played(
-                    games.reply(accountId, gameId, ply, book.get(random.nextInt(book.size())), 0), null);
+                    games.reply(accountId, gameId, ply, book.get(random.nextInt(book.size()))), null);
         }
-        long before = System.nanoTime();
         EnginePlayer.Result result = player.move(ExplorerPosition.parse(game.fen()).orElseThrow(), game.rating());
-        long thinkingMs = Duration.ofNanos(System.nanoTime() - before).toMillis();
         return result.status() == EnginePlayer.Status.READY
-                ? new Played(games.reply(accountId, gameId, ply, result.move(), thinkingMs), null)
+                ? new Played(games.reply(accountId, gameId, ply, result.move()), null)
                 : new Played(null, result.status());
     }
 }

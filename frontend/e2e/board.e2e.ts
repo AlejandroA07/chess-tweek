@@ -303,20 +303,20 @@ test('the board shows no line around it after a click and the keys, only when Ta
 })
 
 for (const [width, height] of [[1280, 720], [1920, 1080]]) {
-  test(`Play against Stockfish keeps its board in place from the options to the result at ${width} by ${height}`, async ({ page }) => {
+  test(`Play against Stockfish keeps its board in place from the choices to the result at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await stubApi(page, 'connected')
     const start = {
       id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
-      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', lastMove: null, ownerMs: 600_000,
-      botMs: 600_000, clockRunning: false, ending: null, result: null, storedGameId: null,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], ownerMs: 600_000,
+      clockRunning: false, ending: null, result: null, storedGameId: null,
     }
     const afterMove = {
-      ...start, phase: 'bot_to_move', ply: 1, lastMove: 'e2e4',
+      ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'],
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
     }
     const afterReply = {
-      ...start, ply: 2, lastMove: 'e7e5', clockRunning: true,
+      ...start, ply: 2, moves: ['e2e4', 'e7e5'], clockRunning: true,
       fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
     }
     const over = {
@@ -351,35 +351,44 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     }
 
     await page.goto('/#/training/thinking/play')
-    const startButton = page.getByRole('button', { name: 'Start the game' })
-    await expect(startButton).toBeInViewport()
+    const group = page.getByRole('group', { name: /^Play against Stockfish: you play white/ })
+    await expect(group).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
-    // The options: on one line with the title, the board as tall as the window, a column on each side.
+    // On one line with the title: the board as tall as the window, with a column on each side.
     const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play against Stockfish' }))
-    const setup = await boxOf(page.getByRole('img', { name: 'The starting position' }))
-    const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
+    const board = await boxOf(group)
     const search = await boxOf(page.getByLabel('Add from the opening list'))
-    expect(Math.abs(setup.y - title.y)).toBeLessThan(2)
-    expect(Math.abs(setup.width - setup.height)).toBeLessThan(2)
-    expect(height - setup.bottom).toBeGreaterThanOrEqual(0)
-    expect(height - setup.bottom).toBeLessThan(12)
-    expect(rating.y).toBeGreaterThan(title.bottom)
-    expect(rating.right).toBeLessThan(setup.x)
-    expect(search.x).toBeGreaterThan(setup.right)
-    expect(search.right).toBeLessThanOrEqual(width)
-    await startButton.click()
-
-    // In the game the board has not moved, with a clock level with each end of it.
-    const board = await boxOf(page.getByRole('group', { name: /^Play against Stockfish: you play white/ }))
-    for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(board[side] - setup[side])).toBeLessThan(2)
-    const theirs = await boxOf(page.getByRole('timer', { name: 'Stockfish\'s clock' }))
-    const mine = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
-    const resign = await boxOf(page.getByRole('button', { name: 'Resign' }))
-    expect(Math.abs(theirs.y - board.y)).toBeLessThan(2)
-    expect(theirs.x).toBeGreaterThan(board.right)
-    expect(mine.y).toBeGreaterThan(theirs.bottom)
-    expect(resign.y).toBeGreaterThanOrEqual(mine.bottom)
-    expect(Math.abs(resign.bottom - board.bottom)).toBeLessThan(2)
+    const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
+    const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
+    const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
+    const clock = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
+    const results = await boxOf(page.getByRole('table', { name: 'Your results at each rating' }))
+    const best = await boxOf(page.getByText('Highest rating beaten'))
+    expect(Math.abs(board.y - title.y)).toBeLessThan(2)
+    expect(Math.abs(board.width - board.height)).toBeLessThan(2)
+    expect(height - board.bottom).toBeGreaterThanOrEqual(0)
+    expect(height - board.bottom).toBeLessThan(12)
+    // Left: the openings under the title, and the buttons in the bottom corner, on one line.
+    expect(await page.getByRole('heading', { level: 1 }).evaluate((heading) => {
+      const text = document.createRange()
+      text.selectNodeContents(heading)
+      return text.getBoundingClientRect().right
+    })).toBeLessThan(board.x)
+    expect(search.y).toBeGreaterThan(title.bottom)
+    expect(search.right).toBeLessThan(board.x)
+    expect(Math.abs(steps.bottom - board.bottom)).toBeLessThan(8)
+    expect(flip.x).toBeGreaterThanOrEqual(steps.right)
+    expect(flip.right).toBeLessThan(board.x)
+    // Right: the rating at the top, the clock over the results in the middle, the best at the foot.
+    for (const box of [rating, clock, results, best]) {
+      expect(box.x).toBeGreaterThan(board.right)
+      expect(box.right).toBeLessThanOrEqual(width)
+    }
+    expect(rating.y - board.y).toBeLessThan(40)
+    expect(clock.y).toBeGreaterThan(rating.bottom)
+    expect(results.y).toBeGreaterThan(clock.bottom)
+    expect(best.y).toBeGreaterThan(results.bottom)
+    expect(Math.abs(best.bottom - board.bottom)).toBeLessThan(8)
 
     const from = await centre(page, 'e2')
     const to = await centre(page, 'e4')
@@ -390,12 +399,18 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
     await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
 
+    // The first move began the game: its rating stands where it was chosen, and nothing has moved.
+    await expect(page.getByText('Stockfish 1500')).toBeVisible()
+    const playing = await boxOf(group)
+    for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(playing[side] - board[side])).toBeLessThan(2)
     await page.getByRole('button', { name: 'Resign' }).click()
-    expect((await boxOf(page.getByRole('button', { name: 'Keep playing' }))).right).toBeLessThanOrEqual(width)
+    const keep = await boxOf(page.getByRole('button', { name: 'Keep playing' }))
+    expect(keep.right).toBeLessThan(board.x)
+    expect(keep.bottom).toBeLessThanOrEqual(height)
     await page.getByRole('button', { name: 'Resign the game' }).click()
     await expect(page.getByText('You resigned.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '#/games/bot/abcdefgh01234567')
-    const last = await boxOf(page.getByRole('img', { name: /^The last position/ }))
-    expect(Math.abs(last.x - setup.x) + Math.abs(last.y - setup.y) + Math.abs(last.width - setup.width)).toBeLessThan(2)
+    const last = await boxOf(page.getByRole('group', { name: /The game is over/ }))
+    expect(Math.abs(last.x - board.x) + Math.abs(last.y - board.y) + Math.abs(last.width - board.width)).toBeLessThan(2)
   })
 }

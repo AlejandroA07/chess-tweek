@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The Play a game endpoints over the real rules and database, with a scripted engine. */
+/** The Play against Stockfish endpoints over the real rules and database, with a scripted engine. */
 class BotGameControllerTest {
 
     private static final String BASE = "/api/training/bot-games";
@@ -82,16 +82,15 @@ class BotGameControllerTest {
                     .andExpect(jsonPath("$.ownerMs").value(600_000))
                     .andExpect(jsonPath("$.clockRunning").value(false))
                     .andReturn());
-            owner.perform(write(post(BASE), CARO_KANN))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.error").value("bot_game_in_progress"));
-
             owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.phase").value("bot_to_move"));
+            owner.perform(write(post(BASE), CARO_KANN))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("bot_game_in_progress"));
             owner.perform(write(post(BASE + "/" + id + "/replies/1"), null))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.lastMove").value("c7c6"))
+                    .andExpect(jsonPath("$.moves[1]").value("c7c6"))
                     .andExpect(jsonPath("$.clockRunning").value(true));
             assertThat(engine.ratings).isEmpty();
 
@@ -104,7 +103,7 @@ class BotGameControllerTest {
             engine.status = EnginePlayer.Status.READY;
             owner.perform(write(post(BASE + "/" + id + "/replies/3"), null))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.lastMove").value(engine.move));
+                    .andExpect(jsonPath("$.moves[3]").value(engine.move));
             assertThat(engine.ratings).containsExactly(400);
             owner.perform(write(post(BASE + "/" + id + "/replies/3"), null))
                     .andExpect(status().isConflict())
@@ -137,6 +136,20 @@ class BotGameControllerTest {
     }
 
     @Test
+    void theOwnerChoosesTheSideWithoutAnOpening() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            for (String side : List.of("black", "white")) {
+                owner.perform(write(post(BASE), "{\"rating\":1500,\"minutes\":10,\"side\":\"" + side + "\",\"openings\":[]}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.ownerSide").value(side))
+                        .andExpect(jsonPath("$.phase").value(side.equals("white") ? "owner_to_move" : "bot_to_move"))
+                        .andExpect(jsonPath("$.moves").isEmpty());
+            }
+        }
+    }
+
+    @Test
     void searchesTheOpeningList() throws Exception {
         try (var application = start()) {
             MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
@@ -158,10 +171,12 @@ class BotGameControllerTest {
             for (String body : List.of(
                     "{}",
                     "{\"rating\":1500,\"minutes\":10}",
-                    "{\"rating\":350,\"minutes\":10,\"openings\":[]}",
-                    "{\"rating\":1525,\"minutes\":10,\"openings\":[]}",
-                    "{\"rating\":3250,\"minutes\":10,\"openings\":[]}",
-                    "{\"rating\":1500,\"minutes\":7,\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":10,\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":10,\"side\":\"red\",\"openings\":[]}",
+                    "{\"rating\":350,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1525,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":3250,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":7,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[null]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{}]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{\"repertoireId\":1,\"name\":\"London System\"}]}",

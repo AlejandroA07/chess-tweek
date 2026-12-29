@@ -17,10 +17,10 @@ public interface BotGameStore {
     Optional<GameRow> game(String accountId, long gameId);
 
     /**
-     * Adds a move to an unfinished game with exactly {@code row}'s moves, and sets the clocks; false,
-     * changing nothing, when the game has moved on.
+     * Adds a move to an unfinished game with exactly {@code row}'s moves, and sets the owner's clock
+     * and the time the game started; false, changing nothing, when the game has moved on.
      */
-    boolean addMove(String accountId, GameRow row, String uci, long ownerMs, long botMs, Long ownerSince);
+    boolean addMove(String accountId, GameRow row, String uci, long ownerMs, Long ownerSince, long startedAt);
 
     /** Finishes an unfinished game with exactly {@code row}'s moves; false when it has moved on. */
     boolean finish(String accountId, GameRow row, long ownerMs, BotGames.Ending ending, BotGames.Result result,
@@ -34,7 +34,10 @@ public interface BotGameStore {
 
     List<BotGames.RatingRecord> records(String accountId);
 
-    /** {@code clocks} is the mover's time left after each move, in hundredths of a second. */
+    /**
+     * {@code clocks} is the mover's time left after each move, in hundredths of a second. The bot has
+     * no clock, so {@code botMs}, and with it the bot's entries, stay as the game was set up.
+     */
     record GameRow(
             long id,
             BotGames.Side ownerSide,

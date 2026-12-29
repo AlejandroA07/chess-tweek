@@ -19,7 +19,13 @@ export type BotRepertoire = BotRepertoireResponse
 export type NamedOpening = BotNamedOpeningResponse
 /** Exactly one of a repertoire and a name of the opening list. */
 export type ChosenOpening = BotGameOpeningResponse
-export type GameSettings = { rating: number; minutes: number; openings: ChosenOpening[] }
+/** {@code side} is the owner's side while no opening is chosen; an opening decides it. */
+export type GameSettings = { rating: number; minutes: number; side: BotGame['ownerSide']; openings: ChosenOpening[] }
+
+/** Whether the game is under way: until the owner's first move it only stands ready. */
+export function ownerHasMoved({ ownerSide, ply }: Pick<BotGame, 'ownerSide' | 'ply'>) {
+  return ply > (ownerSide === 'white' ? 0 : 1)
+}
 
 export class PlayRequestError extends TrainingRequestError<
   | 'not_connected'
@@ -52,11 +58,12 @@ export async function searchOpenings(text: string, signal?: AbortSignal): Promis
   return (await response.json() as BotOpeningSearchResponse).openings
 }
 
-/** Starts a game; the settings may be an earlier game's, of which only these three are sent. */
-export async function startBotGame({ rating, minutes, openings }: GameSettings): Promise<BotGame> {
+/** Sets up a game, in place of one the owner has not moved in yet. */
+export async function startBotGame({ rating, minutes, side, openings }: GameSettings): Promise<BotGame> {
   return game(await post(base, {
     rating,
     minutes,
+    side,
     openings: openings.map((opening) =>
       opening.name === null ? { repertoireId: opening.repertoireId } : { name: opening.name }),
   }))
@@ -130,7 +137,7 @@ export function playFailureText(failure: unknown, fallback: string) {
     case 'illegal_move':
       return 'That move is not legal in this position. Choose another move.'
     case 'repertoire_not_found':
-      return 'A chosen repertoire no longer exists. Take it off the list and start again.'
+      return 'A chosen repertoire no longer exists. Take it off the list.'
     case 'in_progress':
       return 'A game is still being played, perhaps in another tab.'
     case 'engine_busy':

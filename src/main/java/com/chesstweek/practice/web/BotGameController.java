@@ -3,6 +3,7 @@ package com.chesstweek.practice.web;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -37,15 +38,17 @@ import static com.chesstweek.web.TrainingRequests.error;
 import static com.chesstweek.web.TrainingRequests.ok;
 
 /**
- * Play a game (docs/specs/bot-games.md). Every endpoint is scoped to the authorized account, and
- * every write requires the same local origin. A game in progress shows the position and the clocks
- * only: neither the opening the bot plays nor anything Stockfish thinks of the position.
+ * Play against Stockfish (docs/specs/bot-games.md). Every endpoint is scoped to the authorized
+ * account, and every write requires the same local origin. A game in progress shows its moves and the owner's
+ * clock only: neither the opening the bot plays nor anything Stockfish thinks of the position.
  */
 @RestController
 @RequestMapping("/api/training/bot-games")
 public final class BotGameController {
 
     private static final Pattern UCI = Pattern.compile("[a-h][1-8][a-h][1-8][qrbn]?");
+    private static final Map<String, BotGames.Side> SIDES =
+            Map.of("white", BotGames.Side.WHITE, "black", BotGames.Side.BLACK);
     private static final int MIN_SEARCH = 2;
     private static final int MAX_SEARCH = 80;
 
@@ -105,13 +108,15 @@ public final class BotGameController {
             @RequestBody(required = false) StartRequest body) {
         List<BotGames.Opening> openings = body == null ? null : openings(body.openings());
         boolean valid = openings != null && body.rating() != null && EnginePlayer.isStep(body.rating())
-                && body.minutes() != null && BotGames.MINUTES.contains(body.minutes());
+                && body.minutes() != null && BotGames.MINUTES.contains(body.minutes())
+                && (body.side() == null ? !openings.isEmpty() : SIDES.containsKey(body.side()));
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
             // Without a benchmark Stockfish cannot move, so the game would stop at its first reply.
             if (!benchmark.canSearch()) {
                 return error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_MISSING);
             }
-            BotGames.Started started = games.start(account, body.rating(), body.minutes(), openings);
+            BotGames.Started started = games.start(account, body.rating(), body.minutes(),
+                    body.side() == null ? null : SIDES.get(body.side()), openings);
             return switch (started.outcome()) {
                 case STARTED -> created(toResponse(started.game()));
                 case IN_PROGRESS -> error(HttpStatus.CONFLICT, TrainingErrorCodes.BOT_GAME_IN_PROGRESS);
@@ -227,10 +232,9 @@ public final class BotGameController {
                 game.finished() ? BotGamePhase.FINISHED
                         : game.ownerToMove() ? BotGamePhase.OWNER_TO_MOVE : BotGamePhase.BOT_TO_MOVE,
                 game.ply(),
+                game.moves(),
                 game.fen(),
-                game.lastMove(),
                 game.ownerMs(),
-                game.botMs(),
                 game.clockRunning(),
                 game.ending() == null ? null : BotGameEnding.from(game.ending()),
                 game.result() == null ? null
@@ -238,8 +242,9 @@ public final class BotGameController {
                 game.stored() == null ? null : game.stored().id());
     }
 
-    public record StartRequest(
-            @Nullable Integer rating, @Nullable Integer minutes, @Nullable List<OpeningRequest> openings) {}
+    /** {@code side} is the owner's side, needed without openings; a chosen opening decides it instead. */
+    public record StartRequest(@Nullable Integer rating, @Nullable Integer minutes, @Nullable String side,
+            @Nullable List<OpeningRequest> openings) {}
 
     public record OpeningRequest(@Nullable Long repertoireId, @Nullable String name) {}
 
@@ -281,10 +286,9 @@ public final class BotGameController {
             List<BotGameOpeningResponse> openings,
             BotGamePhase phase,
             int ply,
+            List<String> moves,
             String fen,
-            @Nullable String lastMove,
             long ownerMs,
-            long botMs,
             boolean clockRunning,
             @Nullable BotGameEnding ending,
             GameJson.@Nullable GameOutcome result,

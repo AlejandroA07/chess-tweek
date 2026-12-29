@@ -84,18 +84,18 @@ class JdbcBotGameStore implements BotGameStore {
     }
 
     @Override
-    public boolean addMove(String accountId, GameRow row, String uci, long ownerMs, long botMs, Long ownerSince) {
-        long left = row.ownerToMove() ? ownerMs : botMs;
+    public boolean addMove(String accountId, GameRow row, String uci, long ownerMs, Long ownerSince, long startedAt) {
+        long left = row.ownerToMove() ? ownerMs : row.botMs();
         return jdbc.update("""
                 UPDATE training_bot_game
                 SET ply = ply + 1, moves_uci = trim(moves_uci || ' ' || :move), clocks = trim(clocks || ' ' || :clock),
-                    owner_ms = :ownerMs, bot_ms = :botMs, owner_since_ms = :ownerSince
+                    owner_ms = :ownerMs, owner_since_ms = :ownerSince, started_at_ms = :startedAt
                 """ + UNCHANGED, unchanged(accountId, row)
                 .addValue("move", uci)
                 .addValue("clock", left / 10)
                 .addValue("ownerMs", ownerMs)
-                .addValue("botMs", botMs)
-                .addValue("ownerSince", ownerSince)) == 1;
+                .addValue("ownerSince", ownerSince)
+                .addValue("startedAt", startedAt)) == 1;
     }
 
     @Override

@@ -1,6 +1,6 @@
 # Bot games
 
-**Play a game** has been called **Play Stockfish** in the app since 2026-12-28. Its options stand left and right of a board in the style of Practice positions; during a game only the clocks and Resign are beside it.
+**Play a game** was called **Play Stockfish** from 2026-12-28 and has been **Play against Stockfish** since 2026-12-29, in the section now named **Practice**. The decisions of 2026-12-29 (issue #280) are under "The page" and change decisions 3, 4 and 11.
 
 Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice positions**, and **Play a game** is a clean game against Stockfish at a chosen rating.
 
@@ -23,14 +23,30 @@ Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice
 
 Issue #244 adds that both modes keep working with Stockfish alone when Lichess is not connected.
 
+## The page
+
+Owner decisions of 2026-12-29 for issue #280. Abort and the most common moves, also in that issue, are not built yet.
+
+- **Left of the board:** the openings Stockfish plays, until the game begins. In the bottom corner are the Explorer's arrows, Flip board and, during a game, Resign.
+- **Right of the board:** Stockfish's rating at the top, the owner's clock in the middle with the results at each rating under it, and the highest rating beaten at the foot, or 0.
+- **Starting.** There is no start button: the owner's first move begins the game. The rating, the time and the openings can be changed until then.
+- **Side.** The owner plays White, or Black after flipping the board. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
+- **Clock.** Only the owner has one. Stockfish cannot lose on time.
+
+As built:
+
+- A game always stands ready on the server, so Stockfish's first move is on the board before the owner begins as Black. Each new choice replaces it. It counts nowhere, and its starting time is the owner's first move.
+- With several openings, the one to be played is picked when the game is set up, so the board already shows the right side.
+- The arrows only look back. No move is taken back.
+- A stored game keeps Stockfish's clock at the full time, because every stored move has a clock time.
+
 ## Values chosen while building
 
 The owner can change these.
 
 - **Weak ratings (8).** In the measurements of 2026-12-25 with Stockfish 19, Skill Level 0 alone played at about 1320, however short its search. Below 1320 the bot therefore also plays a share of random legal moves: none at 1320, 10% at 1040, 20% at 870, 35% at 640 and 60% at 300, with values in between interpolated. Each level lost to the next stronger one by 170 to 340 rating points in 1,300 to 1,700 games. These ratings come from games between engines, not against people.
-- **Clock (3).** The server keeps the clock, without increment: 3, 5, 10, 15, 30 or 60 minutes each. It stands still until the owner's first move and keeps running when the page is left. The bot is charged for its search only, so an opening move costs it nothing. Waiting for a busy Stockfish costs neither side. Either side can lose on time; when the other side has only a king, the game is a draw.
-- **Before the first move (4).** Resign takes the game away, and it counts nowhere.
-- **One game at a time.** A game whose time ran out while the page was closed is settled when Play a game is next opened or started.
+- **Clock (3).** The server keeps the clock, without increment: 3, 5, 10, 15, 30 or 60 minutes for the owner. It stands still until the owner's first move and keeps running when the page is left. Waiting for Stockfish costs the owner nothing. The owner can lose on time; when Stockfish has only a king, the game is a draw.
+- **One game at a time.** A game whose time ran out while the page was closed is settled when the page is next opened.
 - **Length.** A game of 600 half-moves ends as a draw.
 - **Results (9).** Results at each rating stay when a stored game is deleted, and a beaten rating stays beaten.
 - **Stored game (5).** The opponent is "Stockfish" with the title BOT and the chosen rating (none at full strength), and the game is unrated. Bot games are in All Games and in Own Puzzles, and count in no rating.

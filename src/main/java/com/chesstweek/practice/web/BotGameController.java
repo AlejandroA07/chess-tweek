@@ -111,7 +111,8 @@ public final class BotGameController {
         List<BotGames.Opening> openings = body == null ? null : openings(body.openings());
         boolean valid = openings != null && body.rating() != null && EnginePlayer.isStep(body.rating())
                 && body.minutes() != null && body.minutes() >= 1 && body.minutes() <= BotGames.MAX_MINUTES
-                && (body.side() == null ? !openings.isEmpty() : SIDES.containsKey(body.side()));
+                && (body.side() == null ? !openings.isEmpty() : SIDES.containsKey(body.side()))
+                && !(Boolean.TRUE.equals(body.casual()) && Boolean.TRUE.equals(body.timed()));
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
             // Without a benchmark Stockfish cannot move, so the game would stop at its first reply.
             if (!benchmark.canSearch()) {
@@ -119,7 +120,7 @@ public final class BotGameController {
             }
             BotGames.Started started = games.start(account, body.rating(), body.minutes(),
                     Boolean.TRUE.equals(body.timed()), body.side() == null ? null : SIDES.get(body.side()), openings,
-                    Boolean.TRUE.equals(body.commonMoves()));
+                    Boolean.TRUE.equals(body.casual()));
             return switch (started.outcome()) {
                 case STARTED -> created(toResponse(started.game()));
                 case IN_PROGRESS -> error(HttpStatus.CONFLICT, TrainingErrorCodes.BOT_GAME_IN_PROGRESS);
@@ -165,16 +166,15 @@ public final class BotGameController {
                 account -> outcome(account, gameId, games.resign(account, gameId)));
     }
 
-    /** Shows or hides the most common moves; the list itself comes from the Lichess lookup. */
-    @PostMapping("/{gameId}/common-moves")
-    public ResponseEntity<?> commonMoves(
+    /** Takes back the owner's last move and Stockfish's answer, in a casual game with {@code ply} moves. */
+    @PostMapping("/{gameId}/take-backs/{ply}")
+    public ResponseEntity<?> takeBack(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("gameId") long gameId,
-            @RequestBody(required = false) CommonMovesRequest body) {
-        boolean valid = gameId > 0 && body != null && body.on() != null;
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid,
-                account -> outcome(account, gameId, games.commonMoves(account, gameId, body.on())));
+            @PathVariable("ply") int ply) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0 && validPly(ply),
+                account -> outcome(account, gameId, games.takeBack(account, gameId, ply)));
     }
 
     /** Takes the game away; from a losing position only once the owner agrees that the streak ends. */
@@ -226,6 +226,7 @@ public final class BotGameController {
             case NOT_FOUND -> error(HttpStatus.NOT_FOUND, TrainingErrorCodes.BOT_GAME_NOT_FOUND);
             case STALE -> error(HttpStatus.CONFLICT, TrainingErrorCodes.BOT_GAME_STALE);
             case ILLEGAL_MOVE -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.ILLEGAL_MOVE);
+            case RATED -> error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         };
     }
 
@@ -297,7 +298,7 @@ public final class BotGameController {
                 game.fen(),
                 game.ownerMs(),
                 game.clockRunning(),
-                game.commonMoves(),
+                game.casual(),
                 game.ending() == null ? null : BotGameEnding.from(game.ending()),
                 game.result() == null ? null
                         : GameJson.GameOutcome.of(Objects.requireNonNull(game.result()).name().toLowerCase(Locale.ROOT)),
@@ -306,12 +307,10 @@ public final class BotGameController {
 
     /**
      * {@code side} is the owner's side, needed without openings; a chosen opening decides it instead.
-     * There is a clock only where {@code timed} asks for one.
+     * There is a clock only where {@code timed} asks for one, and never in a {@code casual} game.
      */
     public record StartRequest(@Nullable Integer rating, @Nullable Integer minutes, @Nullable Boolean timed,
-            @Nullable String side, @Nullable List<OpeningRequest> openings, @Nullable Boolean commonMoves) {}
-
-    public record CommonMovesRequest(@Nullable Boolean on) {}
+            @Nullable String side, @Nullable List<OpeningRequest> openings, @Nullable Boolean casual) {}
 
     /** {@code endStreak} agrees that the winning streak ends with the game. */
     public record AbortRequest(@Nullable Boolean endStreak) {}
@@ -353,8 +352,8 @@ public final class BotGameController {
             GameJson.@Nullable PlayerColor botSide) {}
 
     /**
-     * {@code storedGameId} is the finished game's ID in Games, where its source is {@code bot}. With
-     * {@code commonMoves} the most common moves were shown, so the game counts in no rating.
+     * {@code storedGameId} is the finished game's ID in Games, where its source is {@code bot}. A
+     * {@code casual} game counts in no rating.
      * {@code sans} are the moves as they are written, and {@code namedOpenings} the openings on the way.
      */
     public record BotGameResponse(
@@ -372,7 +371,7 @@ public final class BotGameController {
             String fen,
             long ownerMs,
             boolean clockRunning,
-            boolean commonMoves,
+            boolean casual,
             @Nullable BotGameEnding ending,
             GameJson.@Nullable GameOutcome result,
             @Nullable String storedGameId) {}

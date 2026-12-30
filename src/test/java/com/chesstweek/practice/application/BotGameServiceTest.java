@@ -79,7 +79,7 @@ class BotGameServiceTest {
             assertThat(stored.opponent()).isEqualTo(new CatalogGame.Opponent(
                     CatalogGame.OpponentKind.USER, "stockfish", "Stockfish", 1200, "BOT", null));
             assertThat(stored.speed()).isEqualTo(CatalogGame.Speed.RAPID);
-            assertThat(stored.rated()).isFalse();
+            assertThat(stored.rated()).isTrue();
             assertThat(stored.ownerRating()).isNull();
             assertThat(stored.opening().name()).isEqualTo("Barnes Opening: Fool's Mate");
             // It opens in the game view like any other game.
@@ -159,7 +159,7 @@ class BotGameServiceTest {
 
             games.move(OWNER, game.id(), 0, "e2e4");
             clock.advance(20_000);
-            games.reply(OWNER, game.id(), 1, "c7c6");
+            reply(games, game.id(), 1, "c7c6");
             Game afterReply = games.game(OWNER, game.id()).orElseThrow();
             // The wait for the bot cost the owner nothing.
             assertThat(afterReply.ownerMs()).isEqualTo(180_000);
@@ -170,7 +170,7 @@ class BotGameServiceTest {
             assertThat(games.game(OWNER, game.id()).orElseThrow().ownerMs()).isEqualTo(150_000);
             games.move(OWNER, game.id(), 2, "d2d4");
             assertThat(games.game(OWNER, game.id()).orElseThrow().ownerMs()).isEqualTo(150_000);
-            games.reply(OWNER, game.id(), 3, "d7d5");
+            reply(games, game.id(), 3, "d7d5");
 
             // Early, the check changes nothing; at zero the game is lost, whatever move is sent.
             clock.advance(149_999);
@@ -237,34 +237,81 @@ class BotGameServiceTest {
     }
 
     @Test
-    void aGameWithTheMostCommonMovesCountsInNoRating() {
+    void aCasualGameCountsInNoRating() {
         try (var application = start()) {
             BotGames games = games(application);
             play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
 
-            // Before the first move the choice is still open.
-            Game game = games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game();
-            assertThat(game.commonMoves()).isTrue();
-            assertThat(games.commonMoves(OWNER, game.id(), false)).isEqualTo(Outcome.DONE);
-            assertThat(games.game(OWNER, game.id()).orElseThrow().commonMoves()).isFalse();
-
-            // Shown once during the game, it stays marked: a win adds nothing to the streak.
-            play(games, game, FOOLS_MATE.subList(0, 2));
-            assertThat(games.commonMoves("other-id", game.id(), true)).isEqualTo(Outcome.NOT_FOUND);
-            assertThat(games.commonMoves(OWNER, game.id(), true)).isEqualTo(Outcome.DONE);
-            assertThat(games.commonMoves(OWNER, game.id(), false)).isEqualTo(Outcome.DONE);
-            assertThat(games.game(OWNER, game.id()).orElseThrow().commonMoves()).isTrue();
-            games.reply(OWNER, game.id(), 2, "g2g4");
-            games.move(OWNER, game.id(), 3, "d8h4");
-            Game won = games.game(OWNER, game.id()).orElseThrow();
+            Game won = play(games, games.start(OWNER, 1500, 10, false, Side.BLACK, List.of(LONDON), true).game(), FOOLS_MATE);
+            assertThat(won.casual()).isTrue();
             assertThat(won.result()).isEqualTo(Result.WIN);
-            assertThat(won.stored()).isNotNull();
-            assertThat(games.commonMoves(OWNER, game.id(), true)).isEqualTo(Outcome.STALE);
+            CatalogGame stored = application.getBean(GameCatalog.class)
+                    .games(OWNER, query(GameRef.Source.BOT)).games().stream()
+                    .filter(game -> game.ref().equals(won.stored())).findFirst().orElseThrow();
+            assertThat(stored.rated()).isFalse();
 
             // A loss does not end the streak either.
-            Game lost = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
+            Game lost = play(games, games.start(OWNER, 1500, 10, false, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
             games.resign(OWNER, lost.id());
             assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 1, 1, false));
+        }
+    }
+
+    @Test
+    void aCasualGameTakesMovesBackUntilTheFirst() {
+        try (var application = start()) {
+            BotGames games = games(application);
+            Game game = play(games, games.start(OWNER, 1500, 10, false, Side.WHITE, List.of(), true).game(),
+                    List.of("e2e4", "e7e5", "g1f3", "b8c6"));
+            assertThat(games.takeBack("other-id", game.id(), 4)).isEqualTo(Outcome.NOT_FOUND);
+            assertThat(games.takeBack(OWNER, game.id(), 2)).isEqualTo(Outcome.STALE);
+            assertThat(games.takeBack(OWNER, game.id(), 4)).isEqualTo(Outcome.DONE);
+            // The same press again, such as a double click, takes nothing more.
+            assertThat(games.takeBack(OWNER, game.id(), 4)).isEqualTo(Outcome.STALE);
+            Game back = games.game(OWNER, game.id()).orElseThrow();
+            assertThat(back.moves()).containsExactly("e2e4", "e7e5");
+            assertThat(back.ownerToMove()).isTrue();
+
+            assertThat(games.move(OWNER, game.id(), 2, "f1c4")).isEqualTo(Outcome.DONE);
+            assertThat(games.takeBack(OWNER, game.id(), 3)).isEqualTo(Outcome.STALE);
+            // An answer to the move that was taken back is not played to the new one.
+            assertThat(games.reply(OWNER, game.id(), List.of("e2e4", "e7e5", "g1f3"), "b8c6")).isEqualTo(Outcome.STALE);
+            assertThat(reply(games, game.id(), 3, "g8f6")).isEqualTo(Outcome.DONE);
+
+            assertThat(games.takeBack(OWNER, game.id(), 4)).isEqualTo(Outcome.DONE);
+            assertThat(games.takeBack(OWNER, game.id(), 2)).isEqualTo(Outcome.DONE);
+            assertThat(games.takeBack(OWNER, game.id(), 0)).isEqualTo(Outcome.STALE);
+            assertThat(games.game(OWNER, game.id()).orElseThrow().started()).isFalse();
+
+            // Only the moves that stood are stored, and a finished game keeps them.
+            play(games, game, List.of("e2e4", "e7e5"));
+            games.resign(OWNER, game.id());
+            assertThat(games.takeBack(OWNER, game.id(), 2)).isEqualTo(Outcome.STALE);
+            assertThat(application.getBean(GameReviews.class)
+                    .review(OWNER, games.game(OWNER, game.id()).orElseThrow().stored(), null).orElseThrow().plies())
+                    .extracting(GameReviews.Ply::uci).containsExactly("e2e4", "e7e5");
+        }
+    }
+
+    @Test
+    void asBlackStockfishsFirstMoveStays() {
+        try (var application = start()) {
+            BotGames games = games(application);
+            Game game = play(games, games.start(OWNER, 1500, 10, false, Side.BLACK, List.of(), true).game(),
+                    List.of("d2d4", "d7d5", "c2c4"));
+            assertThat(games.takeBack(OWNER, game.id(), 3)).isEqualTo(Outcome.DONE);
+            assertThat(games.game(OWNER, game.id()).orElseThrow().moves()).containsExactly("d2d4");
+            assertThat(games.takeBack(OWNER, game.id(), 1)).isEqualTo(Outcome.STALE);
+        }
+    }
+
+    @Test
+    void aRatedGameTakesNoMoveBack() {
+        try (var application = start()) {
+            BotGames games = games(application);
+            Game game = play(games, games.start(OWNER, 1500, 10, false, Side.WHITE, List.of(), false).game(), List.of("e2e4", "e7e5"));
+            assertThat(games.takeBack(OWNER, game.id(), 2)).isEqualTo(Outcome.RATED);
+            assertThat(games.game(OWNER, game.id()).orElseThrow().ply()).isEqualTo(2);
         }
     }
 
@@ -283,8 +330,8 @@ class BotGameServiceTest {
             assertThat(games.records(OWNER)).containsExactly(kept);
             assertThat(application.getBean(GameCatalog.class).games(OWNER, query(GameRef.Source.BOT)).total()).isEqualTo(1);
 
-            // With the most common moves shown there was nothing to save.
-            Game shown = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
+            // A casual game had nothing to save.
+            Game shown = play(games, games.start(OWNER, 1500, 10, false, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
             assertThat(games.abort(OWNER, shown.id(), 2, true)).isEqualTo(Outcome.CANCELLED);
             assertThat(games.records(OWNER)).containsExactly(kept);
 
@@ -355,7 +402,7 @@ class BotGameServiceTest {
             // From here on it is a game, also while the bot has still to answer.
             assertThat(games.start(OWNER, 1200, 5, true, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.IN_PROGRESS);
             clock.advance(5_000);
-            games.reply(OWNER, game.id(), 1, "e7e5");
+            reply(games, game.id(), 1, "e7e5");
             games.resign(OWNER, game.id());
             assertThat(application.getBean(GameCatalog.class).games(OWNER, query(GameRef.Source.BOT)).games().getFirst()
                     .playedAt()).isEqualTo(firstMove);
@@ -396,7 +443,7 @@ class BotGameServiceTest {
             BotGames games = games(application);
             Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             games.move(OWNER, game.id(), 0, "e2e4");
-            games.reply(OWNER, game.id(), 1, "c7c6");
+            reply(games, game.id(), 1, "c7c6");
             assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.IN_PROGRESS);
             assertThat(games.start("other-id", 1500, 10, true, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.STARTED);
 
@@ -435,7 +482,7 @@ class BotGameServiceTest {
             Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             games.move(OWNER, game.id(), 0, "e2e4");
             assertThat(games.bookMoves(OWNER, game.id())).containsExactly("c7c6");
-            games.reply(OWNER, game.id(), 1, "c7c6");
+            reply(games, game.id(), 1, "c7c6");
             games.move(OWNER, game.id(), 2, "h2h4");
             assertThat(games.bookMoves(OWNER, game.id())).isEmpty();
         }
@@ -454,13 +501,14 @@ class BotGameServiceTest {
                 assertThatThrownBy(() -> games.start(OWNER, 1500, minutes, true, Side.WHITE, List.of(), false))
                         .isInstanceOf(IllegalArgumentException.class);
             }
+            assertThatThrownBy(() -> games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(), true)).isInstanceOf(IllegalArgumentException.class);
             assertThat(games.latest(OWNER)).isEmpty();
 
             Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             assertThat(games.move(OWNER, game.id(), 0, "e2e5")).isEqualTo(Outcome.ILLEGAL_MOVE);
             assertThat(games.move(OWNER, game.id(), 2, "e2e4")).isEqualTo(Outcome.STALE);
             assertThat(games.move("other-id", game.id(), 0, "e2e4")).isEqualTo(Outcome.NOT_FOUND);
-            assertThat(games.reply(OWNER, game.id(), 0, "e2e4")).isEqualTo(Outcome.STALE);
+            assertThat(reply(games, game.id(), 0, "e2e4")).isEqualTo(Outcome.STALE);
             assertThat(games.move(OWNER, game.id(), 0, "e2e4")).isEqualTo(Outcome.DONE);
             assertThat(games.move(OWNER, game.id(), 0, "e2e4")).isEqualTo(Outcome.STALE);
             assertThat(games.game(OWNER, game.id()).orElseThrow().ply()).isEqualTo(1);
@@ -472,10 +520,16 @@ class BotGameServiceTest {
         for (int ply = 0; ply < moves.size(); ply++) {
             boolean owner = (ply % 2 == 0) == (game.ownerSide() == Side.WHITE);
             Outcome outcome = owner ? games.move(OWNER, game.id(), ply, moves.get(ply))
-                    : games.reply(OWNER, game.id(), ply, moves.get(ply));
+                    : reply(games, game.id(), ply, moves.get(ply));
             assertThat(outcome).isEqualTo(Outcome.DONE);
         }
         return games.game(OWNER, game.id()).orElseThrow();
+    }
+
+    /** The bot's move at {@code ply}, chosen for the moves before it. */
+    private static Outcome reply(BotGames games, long gameId, int ply, String uci) {
+        List<String> moves = games.game(OWNER, gameId).orElseThrow().moves();
+        return games.reply(OWNER, gameId, moves.subList(0, Math.min(ply, moves.size())), uci);
     }
 
     private static GameCatalogQuery query(GameRef.Source source) {

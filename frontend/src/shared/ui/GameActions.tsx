@@ -1,10 +1,12 @@
-// The buttons under a game against an opponent: the side to play, and Abort, Draw and Resign
+// The buttons under a game against an opponent: rated or casual, the side to play, Take back, and
+// Abort, Draw and Resign
 // (docs/specs/bot-games.md, "The game's buttons"). It holds no rules of any game: the page says what
 // each button does, and what is asked first.
 import { useEffect, useEffectEvent, useId, useRef, type RefObject } from 'react'
 import styles from './GameActions.module.css'
 
 export type GameSide = 'white' | 'black'
+export type GameMode = 'rated' | 'casual'
 
 /** What is asked before a game ends; it can always be cancelled. */
 export type GameQuestion = { text: string; answers: { label: string; onChoose: () => void }[]; onCancel: () => void }
@@ -15,34 +17,39 @@ const ACTIONS = [
   { name: 'resign', label: 'Resign', icon: 'M6 21V4M6 4.5h12l-3 4 3 4H6' },
 ] as const
 
+const MODES = [{ value: 'rated', label: 'Rated' }, { value: 'casual', label: 'Casual' }] as const
+const SIDES = [{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }] as const
+
 /** A null handler leaves its button in place, turned off. */
-export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign, question, busy }: {
+export function GameActions({ mode, onMode, side, onSide, sideNote, onTakeBack, onAbort, onDraw, onResign, question, busy }: {
+  /** Left out once the game has started, and where games have no modes. */
+  mode?: GameMode
+  onMode?: ((mode: GameMode) => void) | null
   /** Null once the game has started and the side is settled. */
   side: GameSide | null
   onSide?: ((side: GameSide) => void) | null
   /** Why the side cannot be chosen, where that is not plain. */
   sideNote?: string
+  /** Left out where no move can be taken back at all. */
+  onTakeBack?: (() => void) | null
   onAbort: (() => void) | null
   onDraw: (() => void) | null
   onResign: (() => void) | null
   question: GameQuestion | null
   busy: boolean
 }) {
-  const name = useId()
   const boxRef = useRef<HTMLDivElement>(null)
   const handlers = { abort: onAbort, draw: onDraw, resign: onResign }
   return (
     <div className={styles.gameActions}>
-      {side !== null && (
-        <div className={styles.bar} role="radiogroup" aria-label="Your side" title={sideNote}>
-          {(['white', 'black'] as const).map((value) => (
-            <label key={value} className={styles.side} data-side={value}>
-              <input type="radio" name={name} checked={side === value} disabled={!onSide || busy}
-                onChange={() => onSide?.(value)} />
-              <span className={styles.swatch} aria-hidden="true" />
-              {value === 'white' ? 'White' : 'Black'}
-            </label>
-          ))}
+      {mode !== undefined && <Choice label="Game mode" options={MODES} value={mode} busy={busy} onChange={onMode} />}
+      {side !== null && <Choice label="Your side" note={sideNote} options={SIDES} value={side} busy={busy} onChange={onSide} />}
+      {onTakeBack !== undefined && (
+        <div className={styles.bar}>
+          <button className={styles.takeBack} type="button" disabled={busy || onTakeBack === null} onClick={() => onTakeBack?.()}>
+            <ActionIcon path="M9 14L4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-4" />
+            Take back
+          </button>
         </div>
       )}
       <div ref={boxRef} className={styles.ends}>
@@ -51,15 +58,45 @@ export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign,
           {ACTIONS.map((action) => (
             <button key={action.name} className={styles.action} type="button" data-action={action.name}
               disabled={busy || handlers[action.name] === null} onClick={() => handlers[action.name]?.()}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d={action.icon} />
-              </svg>
+              <ActionIcon path={action.icon} />
               {action.label}
             </button>
           ))}
         </div>
       </div>
+    </div>
+  )
+}
+
+function ActionIcon({ path }: { path: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} />
+    </svg>
+  )
+}
+
+/** One of two, side by side; without `onChange` it only shows what was decided. */
+function Choice<T extends string>({ label, note, options, value, busy, onChange }: {
+  label: string
+  note?: string
+  options: readonly { value: T; label: string }[]
+  value: T
+  busy: boolean
+  onChange: ((value: T) => void) | null | undefined
+}) {
+  const name = useId()
+  return (
+    <div className={styles.bar} role="radiogroup" aria-label={label} title={note}>
+      {options.map((option) => (
+        <label key={option.value} className={styles.side} data-side={option.value}>
+          <input type="radio" name={name} checked={value === option.value} disabled={!onChange || busy}
+            onChange={() => onChange?.(option.value)} />
+          {(option.value === 'white' || option.value === 'black') && <span className={styles.swatch} aria-hidden="true" />}
+          {option.label}
+        </label>
+      ))}
     </div>
   )
 }

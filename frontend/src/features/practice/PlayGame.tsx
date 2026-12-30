@@ -69,7 +69,7 @@ function PlayScreen({ home, reload, onSessionFailure }: {
     setStarting(true)
     setError(null)
     try {
-      show(await startBotGame(settings, movesOn))
+      show(await startBotGame(settings))
     } catch (failure) {
       if (reportSessionFailure(failure, onSessionFailure)) return
       // Another tab began a game: go on with that one.
@@ -142,10 +142,10 @@ function underWay(game: BotGame | null) {
   return game !== null && game.phase !== 'finished' && ownerHasMoved(game) ? game : null
 }
 
-/** The last game's rating, minutes and openings, so a streak goes on. The timer starts turned off. */
+/** The last game's mode, rating, minutes and openings, so a streak goes on. The timer starts turned off. */
 function firstSettings({ game, repertoires, choices }: BotHome): GameSettings {
   if (game === null) {
-    return { rating: choices.standardRating, minutes: choices.standardMinutes, timed: false, side: 'white', openings: [] }
+    return { casual: false, rating: choices.standardRating, minutes: choices.standardMinutes, timed: false, side: 'white', openings: [] }
   }
   if (underWay(game) !== null) return settingsOf(game)
   const openings = game.openings.filter((opening) =>
@@ -153,6 +153,6 @@ function firstSettings({ game, repertoires, choices }: BotHome): GameSettings {
   return { ...settingsOf(game), timed: false, side: 'white', openings }
 }
 
-function settingsOf({ rating, minutes, timed, ownerSide, openings }: BotGame): GameSettings {
-  return { rating, minutes, timed, side: ownerSide, openings }
+function settingsOf({ casual, rating, minutes, timed, ownerSide, openings }: BotGame): GameSettings {
+  return { casual, rating, minutes, timed, side: ownerSide, openings }
 }

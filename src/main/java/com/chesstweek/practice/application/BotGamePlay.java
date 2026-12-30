@@ -52,11 +52,11 @@ public class BotGamePlay {
         List<String> book = games.bookMoves(accountId, gameId);
         if (!book.isEmpty()) {
             return new Played(
-                    games.reply(accountId, gameId, ply, book.get(random.nextInt(book.size()))), null);
+                    games.reply(accountId, gameId, game.moves(), book.get(random.nextInt(book.size()))), null);
         }
         EnginePlayer.Result result = player.move(ExplorerPosition.parse(game.fen()).orElseThrow(), game.rating());
         return result.status() == EnginePlayer.Status.READY
-                ? new Played(games.reply(accountId, gameId, ply, result.move()), null)
+                ? new Played(games.reply(accountId, gameId, game.moves(), result.move()), null)
                 : new Played(null, result.status());
     }
 
@@ -84,7 +84,7 @@ public class BotGamePlay {
         if (game.finished()) {
             return Ended.of(BotGames.Outcome.STALE);
         }
-        if (!endStreak && game.started() && !game.commonMoves() && hasStreak(accountId, game.rating())) {
+        if (!endStreak && game.started() && !game.casual() && hasStreak(accountId, game.rating())) {
             PositionAnalysis.Result judged = judge(game);
             if (judged.status() != PositionAnalysis.Status.READY) {
                 return new Ended(null, false, judged.status());

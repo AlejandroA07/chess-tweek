@@ -55,6 +55,7 @@
 
 .side:has(:focus-visible),
 .action:focus-visible,
+.takeBack:focus-visible,
 .question button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
@@ -87,11 +88,26 @@
   cursor: pointer;
 }
 
-.action svg {
+.takeBack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:is(.action, .takeBack) svg {
   color: var(--color-text-muted);
 }
 
-.action:hover:not(:disabled) {
+:is(.action, .takeBack):hover:not(:disabled) {
   background: var(--color-surface-warm);
 }
 
@@ -99,7 +115,7 @@
   color: var(--color-unbeaten);
 }
 
-.action:disabled {
+:is(.action, .takeBack):disabled {
   color: var(--color-text-muted);
   cursor: default;
   opacity: 0.45;

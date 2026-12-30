@@ -26,6 +26,7 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
 }) {
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const { choices, ratings } = home
+  const { casual } = settings
   const decided = settings.openings.length > 0 ? 'The chosen opening decides your side' : undefined
   const chooseSide = decided !== undefined || starting ? null : (next: GameSettings['side']) => onChange({ ...settings, side: next })
   const side = settings.openings.length === 0 ? settings.side : sideAgainst(settings.openings, home)
@@ -46,7 +47,7 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
               onRestart={null}
               flipTitle={decided}
               onFlip={chooseSide && (() => chooseSide(side === 'white' ? 'black' : 'white'))}
-              moves={{ on: movesOn, disabled: starting, onTurn: onMovesOn }}
+              moves={{ on: movesOn && casual, disabled: starting || !casual, onTurn: onMovesOn }}
               within={controlsHost?.parentElement ?? null}
             />
           )}
@@ -56,20 +57,21 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
       left={<PlayOpenings home={home} openings={settings.openings} disabled={starting}
         onChange={(openings) => onChange({ ...settings, side: 'white', openings })} />}
       message={error !== null && <p className={styles.error} role="alert">{error}</p>}
-      actions={<GameActions side={side} onSide={chooseSide} sideNote={decided} busy={starting} question={null}
+      actions={<GameActions mode={casual ? 'casual' : 'rated'}
+        onMode={(mode) => onChange({ ...settings, casual: mode === 'casual' })} side={side} onSide={chooseSide} sideNote={decided} busy={starting} question={null}
         onAbort={null} onDraw={null} onResign={null} />}
       controls={setControlsHost}
       right={(
         <div className={styles.standing}>
           <div className={styles.startBox}>
-            <TimerSetting minutes={settings.minutes} max={choices.maxMinutes} on={settings.timed} disabled={starting}
+            <TimerSetting minutes={settings.minutes} max={choices.maxMinutes} on={settings.timed && !casual} disabled={starting || casual}
               onMinutes={(minutes) => onChange({ ...settings, minutes })} onTurn={(timed) => onChange({ ...settings, timed })} />
             <button className={styles.primaryButton} type="button" disabled={starting} onClick={onPlay}>Play</button>
           </div>
           <div className={styles.opponent}>
             <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
               onRating={(rating) => onChange({ ...settings, rating })} />
-            <Score rating={settings.rating} ratings={ratings} />
+            {!casual && <Score rating={settings.rating} ratings={ratings} />}
           </div>
         </div>
       )}
@@ -77,7 +79,7 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
   )
 }
 
-/** Beside the board during a game and after it; the score waits until the game is over. */
+/** Beside the board during a game and after it; the score waits until a rated game is over. */
 export function PlayStanding({ home, game, ownerMs, running }: {
   home: BotHome
   game: BotGame
@@ -89,9 +91,9 @@ export function PlayStanding({ home, game, ownerMs, running }: {
       {game.timed && <RunningTimer ownerMs={ownerMs} running={running} />}
       <div className={styles.opponent}>
         <PlayedRating rating={game.rating} ratings={home.ratings} />
-        {game.phase === 'finished' && <Score rating={game.rating} ratings={home.ratings} />}
+        {game.phase === 'finished' && !game.casual && <Score rating={game.rating} ratings={home.ratings} />}
       </div>
-      {game.commonMoves && <p>This game does not count: it shows the most common moves.</p>}
+      {game.casual && <p>Casual game</p>}
     </div>
   )
 }

@@ -11,7 +11,7 @@ import { playersAt } from './guidedGameText'
 import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
-import { abort, checkClock, loadBotGames, markCommonMoves, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, type BotGame } from './playApi'
+import { abort, checkClock, loadBotGames, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, takeBack, type BotGame } from './playApi'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
 
@@ -35,7 +35,7 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
   onGame: (game: BotGame | null) => void
   onSessionFailure: SessionFailure
 }) {
-  const [busy, setBusy] = useState<'move' | 'end' | 'moves' | null>(null)
+  const [busy, setBusy] = useState<'move' | 'end' | 'take-back' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   /** The bot could not move, and the owner has to ask again. */
   const [replyFailed, setReplyFailed] = useState(false)
@@ -119,7 +119,12 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
   const { ply } = game
   const botTurn = game.phase === 'bot_to_move'
   useEffect(() => {
-    if (!botTurn || asked.current === ply) return
+    if (!botTurn) {
+      // After a move is taken back, the bot is asked at the same count of moves again.
+      asked.current = null
+      return
+    }
+    if (asked.current === ply) return
     asked.current = ply
     void askLatest()
   }, [botTurn, ply])
@@ -185,24 +190,24 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
     }
   }
 
-  // The moves show only once the server has marked the game, so that it cannot count.
-  const listed = movesOn && game.commonMoves
-  const turnMoves = async (on: boolean) => {
-    if (!on && moved) {
-      onMovesOn(false)
-      return
-    }
-    setBusy('moves')
+  // The board and the list of moves go back with the game; what was asked at a later move is forgotten.
+  const undo = async () => {
+    setBusy('take-back')
     setMessage(null)
     try {
-      update(await markCommonMoves(game.id, on))
-      onMovesOn(on)
+      const back = await takeBack(game)
+      setLookedAt({ ply: back.ply, shown: back.ply })
+      setRefusedAt(null)
+      update(back)
     } catch (failure) {
-      await fail(failure, 'The most common moves could not be switched.')
+      await fail(failure, 'The move could not be taken back.')
     } finally {
       setBusy(null)
     }
   }
+
+  // Help is for casual games only.
+  const listed = movesOn && game.casual
 
   const step = (to: StepTo) => {
     const next = to === 'start' ? 0 : to === 'back' ? shown - 1 : to === 'forward' ? shown + 1 : game.ply
@@ -230,10 +235,7 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
             <PlayButtons
               onRestart={finished || busy !== null ? null : () => setEnding('abort')}
               onFlip={() => setTurned(!turned)}
-              // While Stockfish moves, its answer would cross the switch's.
-              moves={finished ? null : {
-                on: listed, disabled: busy !== null || (botTurn && !replyFailed), onTurn: (on) => void turnMoves(on),
-              }}
+              moves={finished ? null : { on: listed, disabled: !game.casual, onTurn: onMovesOn }}
               within={controlsHost?.parentElement ?? null}
             />
           )}
@@ -266,7 +268,8 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
       )}
       actions={(
         <PlayEnding ending={ending} busy={busy !== null} finished={finished} moved={moved}
-          canOfferDraw={moved && ownerTurn && refusedAt !== game.ply} onEnding={setEnding}
+          canOfferDraw={moved && ownerTurn && refusedAt !== game.ply} casual={game.casual}
+          onTakeBack={moved && ownerTurn ? () => void undo() : null} onEnding={setEnding}
           onResign={() => void giveUp()} onDraw={() => void askDraw()} onAbort={(endStreak) => void takeAway(endStreak)} />
       )}
       moves={<MovesBox startFen={START_FEN} opening={openingAt(game.namedOpenings, shown)} moves={game.sans.map((san) => ({ san }))}

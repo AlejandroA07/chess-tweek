@@ -10,7 +10,7 @@ public interface BotGameStore {
 
     /** Deletes the account's finished games, then stores a new one without moves; returns its ID. */
     long start(String accountId, BotGames.Side ownerSide, int rating, int minutes, boolean timed,
-            List<BotGames.Opening> openings, Integer openingPosition, boolean commonMoves, long now);
+            List<BotGames.Opening> openings, Integer openingPosition, boolean casual, long now);
 
     Optional<GameRow> latest(String accountId);
 
@@ -26,8 +26,8 @@ public interface BotGameStore {
     boolean finish(String accountId, GameRow row, long ownerMs, BotGames.Ending ending, BotGames.Result result,
             String storedGameId, long now);
 
-    /** Marks an unfinished game with exactly {@code row}'s moves as showing the most common moves, or not. */
-    boolean commonMoves(String accountId, GameRow row, boolean on);
+    /** Takes the last {@code plies} moves off an unfinished game with exactly {@code row}'s moves; false when it has moved on. */
+    boolean takeBack(String accountId, GameRow row, int plies);
 
     /** Starts the count of wins in a row at a rating again. */
     void endStreak(String accountId, int rating);
@@ -59,7 +59,7 @@ public interface BotGameStore {
             long botMs,
             Long ownerSince,
             long startedAt,
-            boolean commonMoves,
+            boolean casual,
             BotGames.Ending ending,
             BotGames.Result result,
             String storedGameId) {

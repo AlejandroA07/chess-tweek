@@ -48,10 +48,10 @@ public interface BotGames {
      * side (decision 11), or without openings with the owner playing {@code ownerSide}. It is under
      * way from the owner's first move; until then the next one set up takes its place.
      * Only a {@code timed} game has a clock; without one the minutes are kept for the next game.
-     * {@code commonMoves} says that the most common moves are shown from the start.
+     * A {@code casual} game counts in no rating, lets the owner take moves back, and has no clock.
      */
     Started start(String accountId, int rating, int minutes, boolean timed, Side ownerSide,
-            List<Opening> openings, boolean commonMoves);
+            List<Opening> openings, boolean casual);
 
     /** Plays the owner's move at {@code ply}; past their time, the game is lost instead. */
     Outcome move(String accountId, long gameId, int ply, String uci);
@@ -59,20 +59,23 @@ public interface BotGames {
     /** The bot's opening moves in this position (decision 13), or none once the game has left its line. */
     List<String> bookMoves(String accountId, long gameId);
 
-    /** Plays the bot's move at {@code ply}; the bot has no clock. */
-    Outcome reply(String accountId, long gameId, int ply, String uci);
+    /**
+     * Plays the bot's move after exactly {@code moves}, the ones it was chosen for: after a move is
+     * taken back, another game can stand at the same ply. The bot has no clock.
+     */
+    Outcome reply(String accountId, long gameId, List<String> moves, String uci);
+
+    /**
+     * Takes back the owner's last move and the bot's answer to it, on the owner's move at {@code ply}.
+     * Only in a casual game.
+     */
+    Outcome takeBack(String accountId, long gameId, int ply);
 
     /** Resigns: a loss, like checkmate. Before the owner's first move it only takes the game away. */
     Outcome resign(String accountId, long gameId);
 
     /** Ends the game at {@code ply} as a draw by agreement, on the owner's move and after their first one. */
     Outcome agreeDraw(String accountId, long gameId, int ply);
-
-    /**
-     * Shows or hides the most common moves. Once the owner has moved, a game that showed them stays
-     * marked, and counts in no rating.
-     */
-    Outcome commonMoves(String accountId, long gameId, boolean on);
 
     /**
      * Takes away the game at {@code ply}: it is not stored and counts nowhere. With
@@ -117,7 +120,9 @@ public interface BotGames {
         NOT_FOUND,
         /** The game is past this move, or finished. */
         STALE,
-        ILLEGAL_MOVE
+        ILLEGAL_MOVE,
+        /** A rated game takes no move back. */
+        RATED
     }
 
     enum StartOutcome {
@@ -172,7 +177,7 @@ public interface BotGames {
             boolean ownerToMove,
             long ownerMs,
             boolean clockRunning,
-            boolean commonMoves,
+            boolean casual,
             Ending ending,
             Result result,
             GameRef stored) {

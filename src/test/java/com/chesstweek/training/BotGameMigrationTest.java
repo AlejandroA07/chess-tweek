@@ -34,6 +34,26 @@ class BotGameMigrationTest {
     /** The My games index of the old Explorer, which V71 removes. */
     private static final List<String> REMOVED = List.of("game_review_position_index_game", "game_review_game_position");
 
+    /** V77: a game that showed the most common moves is casual, and one still under way loses its clock. */
+    @Test
+    void aGameWithTheMostCommonMovesBecomesCasual(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "76");
+        var jdbc = new JdbcTemplate(dataSource);
+        for (int marked = 0; marked <= 1; marked++) {
+            jdbc.update("""
+                    INSERT INTO training_bot_game (
+                        account_id, owner_side, rating, minutes, owner_ms, bot_ms, owner_since_ms, started_at_ms, common_moves)
+                    VALUES (?, 'white', 1500, 10, 600000, 600000, 5, 0, ?)
+                    """, "owner-" + marked, marked);
+        }
+        migrate(dataSource, "77");
+        assertThat(jdbc.queryForList("""
+                SELECT account_id || ' ' || casual || ' ' || timed || ' ' || coalesce(owner_since_ms, 'none')
+                FROM training_bot_game ORDER BY account_id
+                """, String.class)).containsExactly("owner-0 0 1 5", "owner-1 1 0 none");
+    }
+
     @Test
     void storedGamesKeepTheirRowsAndEverySourceTableTakesBotGames(@TempDir Path directory) {
         var dataSource = dataSource(directory);

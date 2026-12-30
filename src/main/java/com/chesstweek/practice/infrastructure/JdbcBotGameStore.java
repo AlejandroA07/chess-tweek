@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -23,7 +24,7 @@ class JdbcBotGameStore implements BotGameStore {
 
     private static final String GAME = """
             SELECT id, owner_side, rating, minutes, timed, opening_position, moves_uci, clocks, owner_ms, bot_ms,
-                   owner_since_ms, started_at_ms, common_moves, ending, result, stored_game_id
+                   owner_since_ms, started_at_ms, casual, ending, result, stored_game_id
             FROM training_bot_game
             """;
     private static final String UNCHANGED = """
@@ -38,7 +39,7 @@ class JdbcBotGameStore implements BotGameStore {
 
     @Override
     public long start(String accountId, BotGames.Side ownerSide, int rating, int minutes, boolean timed,
-            List<BotGames.Opening> openings, Integer openingPosition, boolean commonMoves, long now) {
+            List<BotGames.Opening> openings, Integer openingPosition, boolean casual, long now) {
         var parameters = new MapSqlParameterSource()
                 .addValue("accountId", accountId)
                 .addValue("side", lower(ownerSide))
@@ -47,14 +48,14 @@ class JdbcBotGameStore implements BotGameStore {
                 .addValue("timed", timed ? 1 : 0)
                 .addValue("openingPosition", openingPosition)
                 .addValue("time", minutes * 60_000L)
-                .addValue("commonMoves", commonMoves ? 1 : 0)
+                .addValue("casual", casual ? 1 : 0)
                 .addValue("now", now);
         jdbc.update("DELETE FROM training_bot_game WHERE account_id = :accountId AND ending IS NOT NULL", parameters);
         jdbc.update("""
                 INSERT INTO training_bot_game (
                     account_id, owner_side, rating, minutes, timed, opening_position, owner_ms, bot_ms,
-                    common_moves, started_at_ms)
-                VALUES (:accountId, :side, :rating, :minutes, :timed, :openingPosition, :time, :time, :commonMoves, :now)
+                    casual, started_at_ms)
+                VALUES (:accountId, :side, :rating, :minutes, :timed, :openingPosition, :time, :time, :casual, :now)
                 """, parameters);
         Long id = jdbc.getJdbcTemplate().queryForObject("SELECT last_insert_rowid()", Long.class);
         if (id == null) {
@@ -122,9 +123,14 @@ class JdbcBotGameStore implements BotGameStore {
     }
 
     @Override
-    public boolean commonMoves(String accountId, GameRow row, boolean on) {
-        return jdbc.update("UPDATE training_bot_game SET common_moves = :on " + UNCHANGED,
-                unchanged(accountId, row).addValue("on", on ? 1 : 0)) == 1;
+    public boolean takeBack(String accountId, GameRow row, int plies) {
+        int left = row.ply() - plies;
+        return jdbc.update("UPDATE training_bot_game SET ply = :left, moves_uci = :moves, clocks = :clocks " + UNCHANGED,
+                unchanged(accountId, row)
+                        .addValue("left", left)
+                        .addValue("moves", String.join(" ", row.moves().subList(0, left)))
+                        .addValue("clocks", row.clocks().subList(0, left).stream()
+                                .map(String::valueOf).collect(Collectors.joining(" ")))) == 1;
     }
 
     @Override
@@ -193,7 +199,7 @@ class JdbcBotGameStore implements BotGameStore {
                 result.getLong("bot_ms"),
                 nullable(result.getLong("owner_since_ms"), result.wasNull()),
                 result.getLong("started_at_ms"),
-                result.getInt("common_moves") == 1,
+                result.getInt("casual") == 1,
                 ending == null ? null : BotGames.Ending.valueOf(upper(ending)),
                 outcome == null ? null : BotGames.Result.valueOf(upper(outcome)),
                 result.getString("stored_game_id"));

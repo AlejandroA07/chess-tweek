@@ -7,7 +7,7 @@ Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice
 ## Owner decisions
 
 1. **Practice positions** is the earlier Guided Game, kept with its helpers and renamed. It became the **Explorer** on 2026-12-28 (`explorer.md`).
-2. **Play a game** is a clean game against the bot, without hints or evaluation.
+2. **Play a game** is a clean game against the bot, without hints or evaluation. (Since 2026-12-30 that is a rated game; "Rated and casual".)
 3. Play a game shows only the board and the clocks. The default time is 10 minutes.
 4. **Resign** ends the game, as checkmate and running out of time do.
 5. A finished game is stored in Games under its own source, "Bot Games", and opens in the game view with analysis, review questions and Test mode.
@@ -44,8 +44,25 @@ As built:
 - A game the owner leaves before their first move is dropped. It counts nowhere.
 - Before the owner's first move only Abort works; Draw and Resign are there but turned off.
 - Draws are left out of the score. Best streaks are kept since 2026-12-30: before that a rating starts with its present streak, 1 when it had any win, or 5 when it was already beaten.
-- The arrows and a click on a move only look back. No move is taken back.
+- The arrows and a click on a move only look back. In a casual game **Take back** takes moves back.
 - Starting position works during a game and asks what Abort asks, because leaving the game is the way back to it.
+
+## Rated and casual
+
+Owner decisions of 2026-12-30. Hints for casual games come next.
+
+- A game is **Rated** or **Casual**, chosen above White and Black before Play. It cannot be changed during the game, so a losing game cannot be saved that way.
+- A **rated** game is like a real one: no help, no move taken back, and it counts in the score.
+- A **casual** game never counts: not in the score, the streak or towards beating the rating. It has no timer, can show the most common moves, and lets the owner take moves back.
+- **Take back** takes the owner's last move and Stockfish's answer to it away, as often as wanted.
+
+As built, for the owner to change:
+
+- The first game is rated. After that the page opens with the last game's mode.
+- A move is taken back on the owner's own turn, also while an earlier position is on the board. As Black, Stockfish's first move stays.
+- A game that is over takes no move back. Only the moves that stood are stored in Games, which labels the game Rated or Casual. Games against Stockfish stored before 2026-12-30 are all labelled Casual.
+- The server keeps the mode and refuses to take a move back in a rated game.
+- A game under way that had shown the most common moves became casual, and lost its clock.
 
 ## The timer
 
@@ -60,7 +77,7 @@ As built, for the owner to change:
 - The minutes are typed into the timer, from 1 to 180, or changed with its small arrows or the up and down keys. The arrows go through 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120 and 180.
 - The timer is off each time the page is opened, with the last game's minutes. The next game in the same visit keeps it as it was.
 - The clock starts with the owner's first move, not with Play.
-- A game without a clock counts towards beating a rating as any other does.
+- A rated game without a clock counts towards beating a rating as any other does. A casual game has no clock.
 - It is stored in Games without a time control and without times, and is filed under Correspondence, as Lichess does with games without a clock. A game with a clock keeps Stockfish's at the full time, because every stored move then has a clock time.
 
 ## The openings
@@ -82,7 +99,7 @@ As built:
 
 Owner decisions of 2026-12-30.
 
-- Under the left column are Abort, Draw and Resign, always in the same place. Until the game starts, White and Black are above them, to choose the side.
+- Under the left column are Abort, Draw and Resign, always in the same place. Until the game starts, Rated and Casual and then White and Black are above them. In a casual game Take back is there instead.
 - They are one component for every board with a game against an opponent (`frontend/src/shared/ui/GameActions.tsx`). Play against Stockfish is the only such board now.
 
 As built, for the owner to change:
@@ -118,14 +135,13 @@ Owner decisions of 2026-12-29 for issue #280.
 
 - A switch in the settings shows the most common Lichess moves for the position, as in the Explorer. Choosing one plays it.
 - They are the moves of Lichess Rapid games in the one Lichess rating group that the owner's rating is in (owner decision of 2026-12-30): 1600 to 1799 for 1632. The groups start at 0, 1000, 1200, 1400, 1600, 1800, 2000, 2200 and 2500. That is the app's one rating, and 1500 without one (`player-rating.md`). Stockfish's rating does not change them, and the Explorer keeps its own range.
-- A game that shows them does not count: a win does not count towards beating the rating, and a loss or a draw does not end the streak.
+- They are for casual games only, which do not count (owner decision of 2026-12-30).
 
 As built, for the owner to change:
 
-- Showing them once after the owner's first move marks the whole game, also when they are switched off again. The server keeps the mark, so reloading does not clear it. Before the first move the switch is free, and before Play too.
-- The streak and the highest rating beaten leave such games out. The games themselves are stored in Games as usual.
+- In a rated game the switch is there but turned off.
 - The list's title says which group it is: "Most played at 1400–1599" for 1500.
-- The list shows only once the server has marked the game. The page remembers the switch for the next game.
+- The page remembers the switch for the next casual game.
 - Looking back at an earlier move hides the list until the board is at the last move again.
 - Without a Lichess connection the list says what it needs, and the game goes on.
 
@@ -138,7 +154,7 @@ The owner can change these.
 - **One game at a time.** A game whose time ran out while the page was closed is settled when the page is next opened.
 - **Length.** A game of 600 half-moves ends as a draw.
 - **Results (9).** Results at each rating stay when a stored game is deleted, and a beaten rating stays beaten.
-- **Stored game (5).** The opponent is "Stockfish" with the title BOT and the chosen rating (none at full strength), and the game is unrated. Bot games are in All Games and in Own Puzzles, and count in no rating.
+- **Stored game (5).** The opponent is "Stockfish" with the title BOT and the chosen rating (none at full strength), and the owner has no rating in it. Bot games are in All Games and in Own Puzzles, and count in no rating.
 - **Dashboard (6).** "Games stored" and "Games analyzed" count Lichess and Chess.com games only.
 - **Saved Guided Games (14).** They have their own page under Games, **Practice Games**, and each opens on the Explorer's board. They are not turned into stored games: many were stopped or never finished, so they have no result to store.
 - **Earlier ratings (7).** A saved game with a rating between the steps keeps it until the owner plays on, which uses the nearest step.

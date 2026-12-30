@@ -309,7 +309,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     const start = {
       id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: true, openings: [], phase: 'owner_to_move', ply: 0,
       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], sans: [], namedOpenings: [], ownerMs: 600_000,
-      clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
+      clockRunning: false, casual: false, ending: null, result: null, storedGameId: null,
     }
     const afterMove = {
       ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'], sans: ['e4'],
@@ -385,6 +385,8 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
     expect(ends.right).toBeLessThan(board.x)
     expect(ends.y).toBeGreaterThan(side.bottom)
+    const mode = await boxOf(page.getByRole('radiogroup', { name: 'Game mode' }))
+    expect(side.y).toBeGreaterThan(mode.bottom)
     expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
     // The timer is at the middle of the board, before a game and during it.
     expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
@@ -449,18 +451,8 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(settings.x).toBeGreaterThan(board.right)
     expect(settings.right).toBeLessThanOrEqual(width)
     expect(settings.y).toBeGreaterThan(title.bottom)
-    await page.route('**/api/training/bot-games/7/common-moves', (route) => route.fulfill({ json: { ...afterReply, commonMoves: true } }))
-    await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
-      opening: null, results: { white: 700, draws: 100, black: 400 }, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false,
-      moves: [['g1f3', 'Nf3'], ['f1c4', 'Bc4'], ['b1c3', 'Nc3'], ['f2f4', 'f4'], ['d2d4', 'd4']]
-        .map(([uci, san]) => ({ uci, san, averageRating: 1700, results: { white: 140, draws: 20, black: 80 } })),
-    } }))
-    await page.getByRole('switch', { name: 'Most common moves' }).click()
+    await expect(page.getByRole('switch', { name: 'Most common moves' })).toBeDisabled()
     await page.keyboard.press('Escape')
-    const listed = await boxOf(page.getByRole('button', { name: 'Play Nf3' }))
-    expect(listed.y).toBeGreaterThan(title.bottom)
-    expect(listed.right).toBeLessThan(board.x)
-    await expect(page.getByText('This game does not count: it shows the most common moves.')).toBeVisible()
     await page.getByRole('button', { name: 'Abort', exact: true }).click()
     // White and Black are gone, and the buttons have not moved, also under the small box.
     await expect(page.getByRole('radiogroup')).toHaveCount(0)
@@ -483,3 +475,39 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(Math.abs(last.x - board.x) + Math.abs(last.y - board.y) + Math.abs(last.width - board.width)).toBeLessThan(2)
   })
 }
+
+test('a casual game shows the most common moves over Take back', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 })
+  await stubApi(page, 'connected')
+  await page.route('**/api/training/bot-games**', (route) => route.fulfill({ json: {
+    game: {
+      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: false, openings: [], phase: 'owner_to_move', ply: 2,
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', moves: ['e2e4', 'e7e5'], sans: ['e4', 'e5'],
+      namedOpenings: [], ownerMs: 600_000, clockRunning: false, casual: true, ending: null, result: null, storedGameId: null,
+    },
+    ratings: [], repertoires: [],
+    choices: {
+      lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
+      standardMinutes: 10, maxMinutes: 180, winsToBeat: 5, maxOpenings: 50,
+    },
+  } }))
+  await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
+    opening: null, results: { white: 700, draws: 100, black: 400 }, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false,
+    moves: [['g1f3', 'Nf3'], ['f1c4', 'Bc4'], ['b1c3', 'Nc3'], ['f2f4', 'f4'], ['d2d4', 'd4']]
+      .map(([uci, san]) => ({ uci, san, averageRating: 1700, results: { white: 140, draws: 20, black: 80 } })),
+  } }))
+  await page.goto('/#/training/thinking/play')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('switch', { name: 'Most common moves' }).click()
+  await page.keyboard.press('Escape')
+  const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play against Stockfish' }))
+  const board = await boxOf(page.getByRole('group', { name: /^Play against Stockfish: you play white/ }))
+  const listed = await boxOf(page.getByRole('button', { name: 'Play Nf3' }))
+  const takeBack = await boxOf(page.getByRole('button', { name: 'Take back' }))
+  const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
+  expect(listed.y).toBeGreaterThan(title.bottom)
+  expect(listed.right).toBeLessThan(board.x)
+  expect(takeBack.y).toBeGreaterThan(listed.bottom)
+  expect(ends.y).toBeGreaterThan(takeBack.bottom)
+  expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
+})

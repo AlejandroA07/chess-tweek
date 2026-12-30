@@ -1,14 +1,13 @@
 // Play against Stockfish before a game: what it is played with, and the Play button; and the column
 // beside the board, before and during a game (docs/specs/bot-games.md, "The page").
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { START_FEN } from '../openings/openingExplorer'
-import { BOT_RATINGS, FULL_STRENGTH, ratingText, stockfishName } from './botRatings'
 import { PlayArea } from './PlayArea'
 import type { BotGame, BotHome, ChosenOpening, GameSettings } from './playApi'
 import { PlayButtons } from './PlayButtons'
 import { PlayOpenings } from './PlayOpenings'
-import { highestBeaten, streakText } from './playText'
+import { PlayedRating, RatingSetting } from './PlayRating'
 import { RunningTimer, TimerSetting } from './PlayTimer'
 import styles from './ThinkingPractice.module.css'
 
@@ -26,7 +25,6 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
 }) {
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const { choices, ratings } = home
-  const streakId = useId()
   const side = settings.openings.length === 0 ? settings.side : sideAgainst(settings.openings, home)
   return (
     <PlayArea
@@ -58,25 +56,15 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
       message={error !== null && <p className={styles.error} role="alert">{error}</p>}
       controls={setControlsHost}
       right={(
-        <Standing home={home} rating={(
-          <>
-            <label className={styles.field}>
-              <span>Stockfish&rsquo;s rating</span>
-              <select value={settings.rating} aria-describedby={streakId} disabled={starting}
-                onChange={(event) => onChange({ ...settings, rating: Number(event.target.value) })}>
-                {BOT_RATINGS.map((value) => (
-                  <option key={value} value={value}>
-                    {ratingText(value)}{ratings.some((entry) => entry.rating === value && entry.beaten) ? ' · beaten' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Streak id={streakId} home={home} rating={settings.rating} />
-          </>
+        <Standing rating={(
+          <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
+            onRating={(rating) => onChange({ ...settings, rating })} />
         )}>
-          <TimerSetting minutes={settings.minutes} max={choices.maxMinutes} on={settings.timed} disabled={starting}
-            onMinutes={(minutes) => onChange({ ...settings, minutes })} onTurn={(timed) => onChange({ ...settings, timed })} />
-          <button className={styles.primaryButton} type="button" disabled={starting} onClick={onPlay}>Play</button>
+          <div className={styles.startBox}>
+            <TimerSetting minutes={settings.minutes} max={choices.maxMinutes} on={settings.timed} disabled={starting}
+              onMinutes={(minutes) => onChange({ ...settings, minutes })} onTurn={(timed) => onChange({ ...settings, timed })} />
+            <button className={styles.primaryButton} type="button" disabled={starting} onClick={onPlay}>Play</button>
+          </div>
         </Standing>
       )}
     />
@@ -91,10 +79,9 @@ export function PlayStanding({ home, game, ownerMs, running }: {
   running: boolean
 }) {
   return (
-    <Standing home={home} rating={(
+    <Standing rating={(
       <>
-        <p className={styles.opponent}>{stockfishName(game.rating)}</p>
-        <Streak home={home} rating={game.rating} />
+        <PlayedRating rating={game.rating} ratings={home.ratings} />
         {game.commonMoves && <p>This game does not count: it shows the most common moves.</p>}
       </>
     )}>
@@ -103,20 +90,14 @@ export function PlayStanding({ home, game, ownerMs, running }: {
   )
 }
 
-/** The rating at the top, the timer in the middle, and the highest rating beaten at the foot. */
-function Standing({ home, rating, children }: { home: BotHome; rating: ReactNode; children: ReactNode }) {
-  const best = highestBeaten(home.ratings)
+/** The rating at the top and the timer in the middle; the board's buttons are at the foot. */
+function Standing({ rating, children }: { rating: ReactNode; children: ReactNode }) {
   return (
     <>
       <div className={styles.standingTop}>{rating}</div>
       <div className={styles.standingMiddle}>{children}</div>
-      <p className={styles.standingBest}>Highest rating beaten <strong>{best === FULL_STRENGTH ? ratingText(best) : best ?? 0}</strong></p>
     </>
   )
-}
-
-function Streak({ id, home, rating }: { id?: string; home: BotHome; rating: number }) {
-  return <p id={id}>{streakText(home.ratings.find((entry) => entry.rating === rating), home.choices.winsToBeat)}.</p>
 }
 
 /** The owner's side against the chosen openings; White where only the draw between them decides it. */

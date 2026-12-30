@@ -1,8 +1,7 @@
 // The owner's timer (docs/specs/bot-games.md, "The timer"): the same box before a game, where its
 // minutes are edited in place, and during one, where it counts down.
 import { useState } from 'react'
-import { BoardIcon } from './GuidedGame'
-import { Switch } from './GuidedGameSettings'
+import { PlaySteps } from './PlaySteps'
 import { clockText, stepMinutes, typedMinutes } from './playText'
 import styles from './ThinkingPractice.module.css'
 
@@ -14,6 +13,7 @@ export function RunningTimer({ ownerMs, running }: { ownerMs: number; running: b
   )
 }
 
+/** The timer and its switch, side by side in the grid they are put in. */
 export function TimerSetting({ minutes, max, on, disabled, onMinutes, onTurn }: {
   minutes: number
   max: number
@@ -31,7 +31,7 @@ export function TimerSetting({ minutes, max, on, disabled, onMinutes, onTurn }: 
     onMinutes(stepMinutes(minutes, direction, max))
   }
   return (
-    <div className={styles.timerSetting}>
+    <>
       <div className={styles.clock} role="group" aria-label="Your clock" data-off={!on || undefined}>
         <input
           type="text"
@@ -62,16 +62,12 @@ export function TimerSetting({ minutes, max, on, disabled, onMinutes, onTurn }: 
           }}
         />
         <span aria-hidden="true">:00</span>
-        <span className={styles.timerSteps}>
-          <button type="button" tabIndex={-1} aria-label="More time" disabled={locked || minutes >= max} onClick={() => step(1)}>
-            <BoardIcon name="up" />
-          </button>
-          <button type="button" tabIndex={-1} aria-label="Less time" disabled={locked || minutes <= 1} onClick={() => step(-1)}>
-            <BoardIcon name="down" />
-          </button>
-        </span>
+        <PlaySteps up="More time" down="Less time" canUp={!locked && minutes < max} canDown={!locked && minutes > 1} onStep={step} />
       </div>
-      <Switch label="Timer" on={on} disabled={disabled} onTurn={onTurn} />
-    </div>
+      <button className={styles.switch} type="button" role="switch" aria-label="Timer" aria-checked={on} disabled={disabled}
+        onClick={() => onTurn(!on)}>
+        <span className={styles.switchTrack} aria-hidden="true" />
+      </button>
+    </>
   )
 }

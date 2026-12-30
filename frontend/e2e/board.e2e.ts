@@ -364,15 +364,14 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     const search = await boxOf(page.getByRole('searchbox', { name: 'Search openings' }))
     const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
     const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
-    const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
+    const rating = await boxOf(page.getByRole('combobox', { name: 'Stockfish' }))
     const clock = await boxOf(page.getByRole('group', { name: 'Your clock' }))
     const play = await boxOf(page.getByRole('button', { name: 'Play', exact: true }))
-    const best = await boxOf(page.getByText('Highest rating beaten'))
     expect(Math.abs(board.y - title.y)).toBeLessThan(2)
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
     expect(height - board.bottom).toBeGreaterThanOrEqual(0)
     expect(height - board.bottom).toBeLessThan(12)
-    // Left: the openings under the title, and the buttons in the bottom corner, on one line.
+    // Left: the openings under the title.
     expect(await page.getByRole('heading', { level: 1 }).evaluate((heading) => {
       const text = document.createRange()
       text.selectNodeContents(heading)
@@ -382,25 +381,34 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(search.right).toBeLessThan(board.x)
     expect(Math.abs(steps.bottom - board.bottom)).toBeLessThan(8)
     expect(flip.x).toBeGreaterThanOrEqual(steps.right)
-    expect(flip.right).toBeLessThan(board.x)
-    // Right: the rating at the top, the timer over the Play button in the middle, the best at the foot.
-    for (const box of [rating, clock, play, best]) {
+    // Right: the rating at the top, the timer over the Play button in the middle, and the buttons in
+    // the bottom corner, on one line.
+    for (const box of [rating, clock, play, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
     expect(rating.y - board.y).toBeLessThan(40)
     expect(clock.y).toBeGreaterThan(rating.bottom)
     expect(play.y).toBeGreaterThan(clock.bottom)
-    expect(best.y).toBeGreaterThan(play.bottom)
-    // Both only a little wider than what they hold.
-    expect(play.width).toBeLessThan(80)
+    expect(steps.y).toBeGreaterThan(play.bottom)
+    // The boxes are only a little wider than their numbers, and the Play button is as big as the timer.
+    expect(rating.width).toBeLessThan(100)
     expect(clock.width).toBeLessThan(140)
-    expect(Math.abs(best.bottom - board.bottom)).toBeLessThan(8)
+    expect(Math.abs(play.width - clock.width) + Math.abs(play.height - clock.height)).toBeLessThan(1)
+
+    // The ratings open under the box, inside the window.
+    await page.getByRole('combobox', { name: 'Stockfish' }).click()
+    const list = await boxOf(page.getByRole('listbox', { name: 'Stockfish' }))
+    expect(list.y).toBeGreaterThan(rating.bottom)
+    expect(list.bottom).toBeLessThan(height)
+    await expect(page.getByRole('option', { name: '1500, not beaten' })).toBeInViewport()
+    await page.keyboard.press('Escape')
 
     // The repertoires open under their openings without moving the board's buttons.
     await page.getByRole('button', { name: 'Repertoires' }).click()
     await page.getByRole('button', { name: 'London System' }).click()
-    await expect(page.getByRole('checkbox')).toHaveCount(2)
+    // All, those of each of the two openings, and the two of the London System.
+    await expect(page.getByRole('checkbox')).toHaveCount(5)
     expect((await boxOf(page.getByRole('checkbox', { name: /^for blitz/ }))).right).toBeLessThan(board.x)
     expect(Math.abs((await boxOf(page.getByRole('button', { name: 'Flip board' }))).y - flip.y)).toBeLessThan(2)
 
@@ -419,14 +427,14 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
 
     // The game's rating stands where it was chosen, and nothing has moved.
-    await expect(page.getByText('Stockfish 1500')).toBeVisible()
+    await expect(page.getByRole('img', { name: '1500, not beaten' })).toBeVisible()
     const playing = await boxOf(group)
     for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(playing[side] - board[side])).toBeLessThan(2)
     // The settings open upwards from their button, beside the board.
     await page.getByRole('button', { name: 'Settings' }).click()
     const settings = await boxOf(page.getByRole('dialog', { name: 'Settings' }))
-    expect(settings.x).toBeGreaterThanOrEqual(0)
-    expect(settings.right).toBeLessThan(board.x)
+    expect(settings.x).toBeGreaterThan(board.right)
+    expect(settings.right).toBeLessThanOrEqual(width)
     expect(settings.y).toBeGreaterThan(title.bottom)
     await page.route('**/api/training/bot-games/7/common-moves', (route) => route.fulfill({ json: { ...afterReply, commonMoves: true } }))
     await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
@@ -441,12 +449,12 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(listed.right).toBeLessThan(board.x)
     await expect(page.getByText('This game does not count: it shows the most common moves.')).toBeVisible()
     await page.getByRole('button', { name: 'Abort', exact: true }).click()
-    expect((await boxOf(page.getByRole('button', { name: 'Abort the game' }))).right).toBeLessThan(board.x)
+    expect((await boxOf(page.getByRole('button', { name: 'Abort the game' }))).x).toBeGreaterThan(board.right)
     await page.getByRole('button', { name: 'Keep playing' }).click()
 
     await page.getByRole('button', { name: 'Resign' }).click()
     const keep = await boxOf(page.getByRole('button', { name: 'Keep playing' }))
-    expect(keep.right).toBeLessThan(board.x)
+    expect(keep.x).toBeGreaterThan(board.right)
     expect(keep.bottom).toBeLessThanOrEqual(height)
     await page.getByRole('button', { name: 'Resign the game' }).click()
     await expect(page.getByText('You resigned.')).toBeVisible()

@@ -1075,9 +1075,8 @@
   }
 }
 
-/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings over
-   the board's buttons; on the right the rating, the timer with the Play button, and the highest rating
-   beaten (owner requests, 2026-12-28 to 2026-12-30). */
+/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings;
+   on the right the rating, the timer with the Play button, and the board's buttons (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
 }
@@ -1097,16 +1096,6 @@
   font-size: 0.875rem;
 }
 
-/* A long name wraps beside its checkbox and does not squeeze it. */
-.playArea[data-no-bar] .check input {
-  flex: none;
-  margin: 0;
-}
-
-.playArea[data-no-bar] .foldContent > .textButton {
-  padding-inline: var(--space-2);
-}
-
 .playArea[data-no-bar] .openingList {
   max-height: none;
   font-size: 0.875rem;
@@ -1116,13 +1105,13 @@
   padding-block: var(--space-1);
 }
 
-/* A quiet line round each field, as round the timer, and a stronger one while it is in use (owner
+/* A quiet line round the search, as round the timer, and a stronger one while it is in use (owner
    request, 2026-12-30). It stays inside the field, because the columns cut off what reaches past them. */
-.playArea[data-no-bar] :is(.field :is(select, input), .fold > button) {
+.playArea[data-no-bar] .field input {
   border: 1px solid var(--color-border);
 }
 
-.playArea[data-no-bar] :is(.field :is(select, input), .fold > button):focus-visible {
+.playArea[data-no-bar] .field input:focus-visible {
   outline: 1px solid var(--color-border-strong);
   outline-offset: -1px;
 }
@@ -1138,9 +1127,38 @@
   background: var(--color-action-hover);
 }
 
-.standingMiddle > .primaryButton {
+/* The timer and its switch, and under the timer the Play button, as big as the timer. */
+.startBox {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.startBox > .primaryButton {
   min-height: 0;
-  padding: var(--space-1) var(--space-3);
+  height: 2.5rem;
+  padding: 0 var(--space-2);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.startBox > .clock {
+  width: auto;
+}
+
+/* Quieter than the app's other switches (owner request, 2026-12-30). */
+.playArea[data-no-bar] .switch[aria-checked='false'] .switchTrack {
+  border-color: var(--color-border);
+}
+
+.playArea[data-no-bar] .switch[aria-checked='false'] .switchTrack::after {
+  background: var(--color-border-strong);
+}
+
+.playArea[data-no-bar] .switch[aria-checked='true'] .switchTrack {
+  border-color: var(--color-border-strong);
+  background: var(--color-border-strong);
 }
 
 .playArea[data-no-bar] .commonMovesTable {
@@ -1197,12 +1215,6 @@
   gap: var(--space-1);
 }
 
-.playArea[data-no-bar] .standingTop > .opponent {
-  color: var(--color-text);
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
 .playArea[data-no-bar] :is(.standingTop, .standingMiddle) p {
   margin: 0;
   font-size: 0.8125rem;
@@ -1216,20 +1228,6 @@
   justify-items: start;
   gap: var(--space-3);
   margin-block: auto;
-}
-
-.standingBest {
-  display: flex;
-  flex: none;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.standingBest strong {
-  font-size: 1.25rem;
 }
 
 @media (max-width: 1199px) {
@@ -1291,18 +1289,12 @@
   border-color: var(--color-border-strong);
 }
 
-.timerSetting {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.timerSteps {
+.clockSteps {
   display: grid;
   margin: 0 calc(-1 * var(--space-1)) 0 var(--space-1);
 }
 
-.timerSteps button {
+.clockSteps button {
   display: grid;
   place-items: center;
   width: 1.25rem;
@@ -1315,18 +1307,90 @@
   cursor: pointer;
 }
 
-.timerSteps button:hover:not(:disabled) {
+.clockSteps button:hover:not(:disabled) {
   background: var(--color-surface-warm);
   color: var(--color-text);
 }
 
-.timerSteps button:disabled {
+.clockSteps button:disabled {
   cursor: default;
 }
 
-.timerSteps svg {
+.clockSteps svg {
   width: 0.875rem;
   height: 0.875rem;
+}
+
+/* Stockfish's rating in the timer's box: green once beaten, red until then (owner request,
+   2026-12-30). */
+.rating {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.rating > .clock {
+  position: relative;
+  font-weight: 400;
+}
+
+.rating [data-beaten] {
+  color: var(--color-unbeaten);
+}
+
+.rating [data-beaten='true'] {
+  color: var(--color-beaten);
+}
+
+.ratingValue {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ratingValue:focus {
+  outline: none;
+}
+
+.clock:has(.ratingValue:focus-visible) {
+  border-color: var(--color-border-strong);
+}
+
+.ratingValue:disabled {
+  cursor: default;
+}
+
+.ratingList {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-1));
+  left: -1px;
+  min-width: calc(100% + 2px);
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 1.125rem;
+  list-style: none;
+}
+
+.ratingList li {
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+}
+
+.ratingList li:is(:hover, [aria-selected='true']) {
+  background: var(--color-surface);
 }
 
 /* The bot's openings: the repertoires folded away, the search, and what was chosen. */
@@ -1352,56 +1416,106 @@
   width: min(100%, 24rem);
 }
 
-/* A line that opens what is under it: the repertoires, and inside it each opening. */
-.fold {
-  width: min(100%, 24rem);
-}
-
-.fold > button {
+/* A checkbox beside its name, without a box round them (owner request, 2026-12-30). */
+.openingRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  width: 100%;
-  min-height: 2.75rem;
-  padding: var(--space-2);
+  min-height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+label.openingRow {
+  padding-block: var(--space-1);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.openingRow input {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.3125rem;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.openingRow input:is(:checked, :indeterminate) {
+  border-color: var(--color-action);
+  background: var(--color-action);
+}
+
+/* The tick, and a dash where only some of what is under it is chosen. */
+.openingRow input:checked::after {
+  width: 0.3125rem;
+  height: 0.5625rem;
+  margin-top: -0.125rem;
+  border: solid var(--color-surface);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.openingRow input:indeterminate::after {
+  width: 0.5rem;
+  height: 2px;
+  background: var(--color-surface);
+  content: '';
+}
+
+.openingRow input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.openingRow :is(input, button):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.openingRow button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+  padding: 0 var(--space-1) 0 0;
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
+  background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
 }
 
-.playArea[data-no-bar] .fold[data-inner] > button:not(:focus-visible) {
-  border-color: transparent;
+.openingRow button:hover:not(:disabled) {
+  color: var(--color-primary);
 }
 
-.fold[data-inner] > button {
-  min-height: 2.25rem;
-  background: none;
-}
-
-.fold > button:hover {
-  background: var(--color-surface-warm);
-}
-
-.fold svg {
+.openingRow svg {
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  width: 0.875rem;
+  height: 0.875rem;
   color: var(--color-text-muted);
 }
 
-.fold > button[aria-expanded='true'] svg {
+.openingRow button[aria-expanded='true'] svg {
   transform: rotate(180deg);
+}
+
+.fold {
+  width: 100%;
 }
 
 .foldContent {
   display: grid;
   justify-items: start;
-  padding: var(--space-1) 0 0 var(--space-3);
+  padding-left: calc(1.125rem + var(--space-2));
 }
 
 .openingList {

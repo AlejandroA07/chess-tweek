@@ -11,9 +11,9 @@ export function PlayArea({ label, board, left, message, controls, right }: {
   /** The board; the starting position, to look at only, when there is no game. */
   board?: ReactNode
   left?: ReactNode
-  /** What went wrong, over the buttons, where it shows however long the left column is. */
+  /** What went wrong, over the buttons, where it shows however long the openings are. */
   message?: ReactNode
-  /** The board's buttons in the bottom left corner, or where the board is to put them. */
+  /** The board's buttons in the bottom right corner, or where the board is to put them. */
   controls?: Ref<HTMLDivElement>
   right?: ReactNode
 }) {
@@ -27,11 +27,15 @@ export function PlayArea({ label, board, left, message, controls, right }: {
       <div className={styles.sideBox} data-area="left">
         <div className={styles.sideBoxInner} data-play-side>
           <div className={styles.playScroll}>{left}</div>
+        </div>
+      </div>
+      <div className={styles.sideBox} data-area="right">
+        <div className={styles.sideBoxInner} data-play-side>
+          {right}
           <div className={styles.gameMessage}>{message}</div>
           <div className={styles.boardControls}><div ref={controls} /></div>
         </div>
       </div>
-      <div className={styles.sideBox} data-area="right"><div className={styles.sideBoxInner} data-play-side>{right}</div></div>
     </section>
   )
 }

@@ -14,7 +14,7 @@ Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice
 6. Bot games do not count in the Dashboard's Lichess and Chess.com ratings and statistics.
 7. Ratings go from 400 to 3150 in steps of 50, then Full strength. Any step can be chosen. Since 2026-12-26 the first game starts at the app's rating (`player-rating.md`, "Stockfish"). The Guided Game's earlier limit of 1320 to 3190 is gone.
 8. From 1350 to 3150 Stockfish limits itself with `UCI_LimitStrength` and `UCI_Elo`. From 400 to 1300 it plays at Skill Level 0 with a shorter search, and the rating is marked **estimated**. Full strength has no limit.
-9. A rating is **beaten** after 5 wins in a row at it. A loss or a draw starts the count again; a resignation is a loss. Each rating has its own streak, and beating one does not mark the lower ones. The highest rating beaten is shown.
+9. A rating is **beaten** after 5 wins in a row at it. A loss or a draw starts the count again; a resignation is a loss. Each rating has its own streak, and beating one does not mark the lower ones. The highest rating beaten is shown. (Since 2026-12-30 it is on the Practice dashboard only.)
 10. The bot's openings are any mix of Repertoires (one, several or all) and entries of the opening list (a whole opening or a variation), or none.
 11. A chosen opening is always the one the bot plays, and the owner gets the other side. With several, each game picks one at random, and its side with it. With none, the side is random.
 12. An opening's side is the side that makes the last move of its named position. A Repertoire is played from its own side.
@@ -27,14 +27,16 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 
 Owner decisions of 2026-12-29 for issue #280 and of 2026-12-30.
 
-- **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on. In the bottom corner are the Explorer's arrows, Starting position, Flip board and Settings. During a game, Abort and Resign are above them.
-- **Right of the board:** Stockfish's rating at the top, the timer with the Play button under it in the middle, and the highest rating beaten at the foot, or 0. There is no table of results at each rating.
-- **Starting.** The **Play** button starts the game. It is only as big as its word, in a darker colour than the app's other filled buttons. The rating, the timer, the side and the openings can be changed until then.
+- **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on.
+- **Right of the board:** Stockfish's rating at the top, the timer with the Play button under it in the middle, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. During a game, Abort and Resign are above them. There is no streak, highest rating beaten or table of results.
+- **The rating.** Under the word "Stockfish" is a box like the timer's, only a little wider than its number. Every rating is green once it is beaten and red until then.
+- **Starting.** The **Play** button starts the game. It is as big as the timer, in a darker colour than the app's other filled buttons. The rating, the timer, the side and the openings can be changed until then.
 - **Side.** The owner plays White, or Black after flipping the board. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
-- **Fields.** The line round a field is as quiet as the one round the timer, also while the field is in use.
+- **Fields.** The line round the opening search is as quiet as the one round the timer, also while it is in use.
 
 As built:
 
+- The rating is changed with the box's arrows or the up and down keys, in steps of 50, or chosen from the list that a click on the number opens. Full strength is written "Max".
 - Before Play the board is only to look at, and nothing is set up on the server.
 - With openings of both sides, the board shows White until Play, because the one to be played is picked then.
 - A game the owner leaves before their first move is dropped. It counts nowhere.
@@ -47,7 +49,7 @@ As built:
 Owner decisions of 2026-12-30.
 
 - There is one timer: the box that counts down during a game is also where its time is set. It is only a little wider than its numbers.
-- It is turned on and off with a switch, and is off by default. A game without it has no clock.
+- It is turned on and off with a quiet switch beside it, without a word, and is off by default. A game without it has no clock.
 - Only the owner has a clock. Stockfish cannot lose on time.
 
 As built, for the owner to change:
@@ -63,11 +65,14 @@ As built, for the owner to change:
 Owner decisions of 2026-12-30.
 
 - The list is headed "Choose an opening for Stockfish", without further explanation.
-- **Repertoires** are folded away until clicked. Under them is each opening, and under each opening its repertoires, so that an opening can hold many.
+- **Repertoires** are folded away until clicked. Under them is each opening, and under each opening its repertoires, so that an opening can hold many. They have no boxes round them.
+- Repertoires, each opening and each repertoire has a checkbox. The first two choose everything under them.
+- An opening's side is written "played by White" or "played by Black", never as the side the owner gets.
 
 As built:
 
 - A repertoire is named after its opening and told apart by its subname. One without a subname is listed as "Main repertoire".
+- A checkbox shows a dash when only some of what is under it is chosen.
 - What was chosen is listed under the search, with its side and a way to remove it, also while the repertoires are folded away.
 
 ## Abort

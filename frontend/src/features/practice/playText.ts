@@ -55,16 +55,8 @@ export function resultText({ ending, result }: Pick<BotGame, 'ending' | 'result'
   }
 }
 
-/** Where the owner stands at a rating: beaten, or the wins in a row so far. */
-export function streakText(rating: BotRating | undefined, winsToBeat: number) {
-  const streak = rating?.streak ?? 0
-  const row = streak === 1 ? '1 win in a row' : `${streak} wins in a row`
-  if (rating?.beaten) return `Beaten; now ${row}`
-  return `${row}, ${winsToBeat} beat it`
-}
-
 /** The highest rating beaten, or null when there is none yet. */
-export function highestBeaten(ratings: BotRating[]) {
+function highestBeaten(ratings: BotRating[]) {
   const beaten = ratings.filter((rating) => rating.beaten).map((rating) => rating.rating)
   return beaten.length === 0 ? null : Math.max(...beaten)
 }

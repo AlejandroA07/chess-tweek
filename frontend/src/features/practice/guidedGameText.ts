@@ -7,6 +7,7 @@ import {
   type Side,
 } from './guidedGameApi'
 import type { CatalogGame } from '../games/gameCatalog'
+import { RATING_GROUPS, type RatingGroup } from '../openings/openingExplorer'
 import { stockfishName } from './botRatings'
 import { movesText } from '../../shared/chess/moveCount'
 
@@ -92,6 +93,24 @@ export function savedSummary(entry: SavedGame) {
 
 /** The rating range the common replies come from, as the owner reads it. */
 export const COMMON_REPLY_RANGE = '1400–1999'
+
+/** Lichess's rating groups, and the ratings they cover as the owner reads them. */
+export type PlayerRange = { groups: readonly RatingGroup[]; text: string }
+
+/** The Explorer's, the same as its replies'. */
+export const COMMON_REPLY_PLAYERS: PlayerRange = { groups: [1400, 1600, 1800], text: COMMON_REPLY_RANGE }
+
+/** How far around the owner's rating the players are. */
+const PLAYERS_AROUND = 200
+
+/** The groups that hold ratings from 200 below to 200 above; each group ends where the next begins. */
+export function playersAround(rating: number): PlayerRange {
+  const end = (index: number) => RATING_GROUPS[index + 1] ?? Infinity
+  const groups = RATING_GROUPS.filter((lowest, index) =>
+    lowest < rating + PLAYERS_AROUND && end(index) > rating - PLAYERS_AROUND)
+  const top = end(RATING_GROUPS.indexOf(groups[groups.length - 1]))
+  return { groups, text: groups[0] === 0 ? `up to ${top - 1}` : top === Infinity ? `${groups[0]} and up` : `${groups[0]}–${top - 1}` }
+}
 
 /** "1st", "2nd", "3rd", "11th". */
 export function ordinal(rank: number) {

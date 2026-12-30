@@ -114,12 +114,14 @@ As built, for the owner to change:
 Owner decisions of 2026-12-29 for issue #280.
 
 - A switch in the settings shows the most common Lichess moves for the position, as in the Explorer. Choosing one plays it.
+- They are the moves of Lichess Rapid players from 200 below to 200 above the owner's rating (owner decision of 2026-12-30). That is the app's one rating, and 1500 without one (`player-rating.md`). Stockfish's rating does not change them, and the Explorer keeps its own range.
 - A game that shows them does not count: a win does not count towards beating the rating, and a loss or a draw does not end the streak.
 
 As built, for the owner to change:
 
 - Showing them once after the owner's first move marks the whole game, also when they are switched off again. The server keeps the mark, so reloading does not clear it. Before the first move the switch is free, and before Play too.
 - The streak and the highest rating beaten leave such games out. The games themselves are stored in Games as usual.
+- Lichess counts in fixed groups, such as 1200 to 1399, so the list takes every group that holds some of those ratings. Its title says which: "Most played at 1200–1799" for 1500.
 - The list shows only once the server has marked the game. The page remembers the switch for the next game.
 - Looking back at an earlier move hides the list until the board is at the last move again.
 - Without a Lichess connection the list says what it needs, and the game goes on.

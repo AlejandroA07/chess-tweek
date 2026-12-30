@@ -99,6 +99,7 @@ function PlayScreen({ home, reload, onSessionFailure }: {
       game={game}
       left={game.phase === 'finished' ? <Result game={game} onNext={chooseAgain} /> : null}
       right={(ownerMs, running) => <PlayStanding home={home} game={game} ownerMs={ownerMs} running={running} />}
+      ownerRating={home.choices.standardRating}
       movesOn={movesOn}
       onMovesOn={setMovesOn}
       onGame={(next) => {

@@ -552,7 +552,7 @@ describe('Play against Stockfish', () => {
     }, home({ game: afterE5() }))
     const first = renderPlay()
     await board(/It is your move/)
-    expect(screen.queryByText('Most played in Lichess')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Most played/)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     const box = screen.getByRole('dialog', { name: 'Settings' })
@@ -562,6 +562,9 @@ describe('Play against Stockfish', () => {
     expect(screen.getByText('This game does not count: it shows the most common moves.')).toBeInTheDocument()
     await waitFor(() => expect(requests).toContain(`POST ${BASE}/7/moves/2 {"move":"g1f3"}`))
     expect(requests).toContain(`POST ${BASE}/7/common-moves {"on":true}`)
+    // The players around the app's rating, 1500 here, whatever Stockfish's is.
+    expect(screen.getByRole('heading', { name: 'Most played at 1200–1799' })).toBeInTheDocument()
+    expect(requests.find((request) => request.includes('/explorer/lichess'))).toContain('speeds=rapid&ratings=1200%2C1400%2C1600')
 
     // The next game starts with the switch as it was left.
     first.unmount()
@@ -596,7 +599,7 @@ describe('Play against Stockfish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Most common moves' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The most common moves could not be switched.')
-    expect(screen.queryByText('Most played in Lichess')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Most played/)).not.toBeInTheDocument()
   })
 
   it('goes on with a game that another tab began', async () => {

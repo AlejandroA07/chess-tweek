@@ -1,10 +1,11 @@
 // One game's board, during and after it, and the owner's clock (docs/specs/bot-games.md).
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { boardPositionAfter } from '../../shared/chess/boardPosition'
 import type { StepTo } from '../../shared/chess/boardSteps'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { START_FEN } from '../openings/openingExplorer'
 import { CommonMoves } from './GuidedGameCommonMoves'
+import { playersAround } from './guidedGameText'
 import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
@@ -18,11 +19,13 @@ const BUSY_RETRY_MS = 3000
 const CLOCK_RETRY_MS = 3000
 const TICK_MS = 100
 
-export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSessionFailure }: {
+export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, onGame, onSessionFailure }: {
   game: BotGame
   left: ReactNode
   /** The right column around the owner's time left. */
   right: (ownerMs: number, running: boolean) => ReactNode
+  /** The app's rating for the owner, 1500 without one; the most common moves are those of players around it. */
+  ownerRating: number
   /** The switch for the most common moves, as the page remembers it. */
   movesOn: boolean
   onMovesOn: (on: boolean) => void
@@ -45,6 +48,7 @@ export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSes
   const [turned, setTurned] = useState(false)
   // Looking back at an earlier position; the next move brings the board to the game again.
   const [lookedAt, setLookedAt] = useState({ ply: game.ply, shown: game.ply })
+  const players = useMemo(() => playersAround(ownerRating), [ownerRating])
   const moved = ownerHasMoved(game)
   const finished = game.phase === 'finished'
   const ownerTurn = game.phase === 'owner_to_move'
@@ -243,7 +247,7 @@ export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSes
           {listed && !finished && (
             <div className={styles.compact}>
               {atEnd ? (
-                <CommonMoves key={game.fen} fen={game.fen} played={null} title="Most played in Lichess"
+                <CommonMoves key={game.fen} fen={game.fen} played={null} title={`Most played at ${players.text}`} players={players}
                   onChoose={canMove ? (move) => void play(move) : null} />
               ) : <p className={styles.reason}>Go to the last move to see the most played moves.</p>}
             </div>

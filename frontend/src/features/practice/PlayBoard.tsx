@@ -11,7 +11,7 @@ import { playersAt } from './guidedGameText'
 import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
-import { abort, checkClock, loadBotGames, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, requestHint, resign, takeBack, type BotGame } from './playApi'
+import { abort, askFailureText, checkClock, loadBotGames, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, requestHint, resign, takeBack, type BotGame } from './playApi'
 import { RunningTimer } from './PlayTimer'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
@@ -71,7 +71,7 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
     if (!gone.current) onGame(next)
   }
 
-  const fail = async (failure: unknown, fallback: string) => {
+  const fail = async (failure: unknown, fallback: string, text = playFailureText) => {
     if (gone.current || reportSessionFailure(failure, onSessionFailure)) return
     if (failure instanceof PlayRequestError && (failure.code === 'stale' || failure.code === 'not_found')) {
       // Another tab played on, or the game ended there: show it as it is now.
@@ -83,7 +83,7 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
         // The fallback below says that nothing could be done.
       }
     }
-    setMessage(playFailureText(failure, fallback))
+    setMessage(text(failure, fallback))
   }
 
   const play = async (move: string) => {
@@ -164,7 +164,7 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
       update(await offerDraw(game.id))
     } catch (failure) {
       if (failure instanceof PlayRequestError && failure.code === 'draw_refused') setRefusedAt(game.ply)
-      await fail(failure, 'The draw could not be offered.')
+      await fail(failure, 'The draw could not be offered.', askFailureText)
     } finally {
       setEnding(null)
       setBusy(null)
@@ -222,11 +222,7 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
     try {
       setHinted({ game, move: await requestHint(game), whole: false })
     } catch (failure) {
-      if (failure instanceof PlayRequestError && failure.code === 'engine_busy') {
-        setMessage('Stockfish is busy with another task, such as a game analysis. Ask for the hint again when that is done.')
-      } else {
-        await fail(failure, 'The hint could not be given.')
-      }
+      await fail(failure, 'The hint could not be given.', askFailureText)
     } finally {
       setBusy(null)
     }

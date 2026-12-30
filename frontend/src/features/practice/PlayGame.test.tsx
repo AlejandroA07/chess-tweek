@@ -648,6 +648,16 @@ describe('Play against Stockfish', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The move could not be taken back. Try again.')
   })
 
+  it('does not say that no clock is running when Stockfish cannot answer a draw offer', async () => {
+    stub((_, url) => url === `${BASE}/7/draw` ? json({ error: 'engine_busy' }, 503) : undefined, home({ game: afterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Draw' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Draw' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The draw could not be offered. Stockfish is busy')
+    expect(alert).not.toHaveTextContent('no clock')
+  })
+
   it('hints the piece first and then the move, and forgets both with the next move', async () => {
     let answers = [json({ error: 'engine_busy' }, 503), json({ move: 'g1f3' }), json({ move: 'f1c4' })]
     const nf3 = { casual: true, ply: 3, moves: ['e2e4', 'e7e5', 'g1f3'], sans: ['e4', 'e5', 'Nf3'], phase: 'bot_to_move' as const }
@@ -663,7 +673,7 @@ describe('Play against Stockfish', () => {
     }, home({ game: casualAfterE5() }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Hint' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ask for the hint again when that is done.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The hint could not be given. Stockfish is busy')
 
     // Asked from an earlier position, the board goes to the one the hint is for.
     fireEvent.click(screen.getByRole('button', { name: 'First position' }))

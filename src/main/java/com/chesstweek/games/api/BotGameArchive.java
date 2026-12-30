@@ -15,7 +15,8 @@ public interface BotGameArchive {
 
     /**
      * A finished game from the standard start with at least one move. {@code rating} is null at full
-     * strength; {@code rated} says that the game counted at its rating. {@code clocks} is the mover's time left after each move, in hundredths of a second.
+     * strength; {@code rated} says that the game counted at its rating. {@code clocks} is the mover's
+     * time left after each move, in hundredths of a second.
      * A game without a clock has no {@code initialSeconds} and no clocks.
      */
     record FinishedGame(

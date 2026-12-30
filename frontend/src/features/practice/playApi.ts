@@ -197,3 +197,17 @@ export function playFailureText(failure: unknown, fallback: string) {
       return `${fallback} Try again.`
   }
 }
+
+/** What went wrong when Stockfish was asked about the owner's position, where the owner's clock may be running. */
+export function askFailureText(failure: unknown, fallback: string) {
+  switch (failure instanceof PlayRequestError ? failure.code : null) {
+    case 'engine_busy':
+      return `${fallback} Stockfish is busy with another task, such as a game analysis. Try again when that is done.`
+    case 'engine_unavailable':
+      return `${fallback} Stockfish could not be started. Check it in Settings.`
+    case 'engine_failed':
+      return `${fallback} Try again.`
+    default:
+      return playFailureText(failure, fallback)
+  }
+}

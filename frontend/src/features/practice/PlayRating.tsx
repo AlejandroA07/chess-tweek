@@ -22,12 +22,12 @@ export function PlayedRating({ rating, ratings }: { rating: number; ratings: Bot
 }
 
 /** The owner's results against a rating. */
-export function Records({ rating, ratings }: { rating: number; ratings: BotRating[] }) {
+export function Score({ rating, ratings }: { rating: number; ratings: BotRating[] }) {
   const id = useId()
   const record = ratings.find((entry) => entry.rating === rating)
   return (
-    <section className={styles.records} aria-labelledby={id}>
-      <h3 id={id}>Records</h3>
+    <section className={styles.score} aria-labelledby={id}>
+      <h3 id={id}>Score</h3>
       <dl>
         <div><dt>Wins</dt><dd>{record?.wins ?? 0}</dd></div>
         <div><dt>Losses</dt><dd>{record?.losses ?? 0}</dd></div>

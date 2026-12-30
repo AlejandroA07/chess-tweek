@@ -994,7 +994,7 @@
 }
 
 /* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings;
-   on the right the moves, the timer with the Play button, the rating with its records, and the
+   on the right the moves, the timer with the Play button, the rating with the score, and the
    board's buttons (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
@@ -1236,36 +1236,34 @@
   font-weight: 700;
 }
 
-/* The rating, and beside it the owner's results against it. */
-.opponentRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
+/* The rating, and under it the owner's results against it. */
+.opponent {
+  display: grid;
+  justify-items: start;
   gap: var(--space-2);
 }
 
-.records {
+.score {
   display: grid;
   gap: var(--space-1);
   margin: 0;
-  /* Small enough for one line in the narrowest column. */
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
-.records h3 {
+.score h3 {
   margin: 0;
   font-size: 0.875rem;
 }
 
-.records dl {
+.score dl {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   color: var(--color-text-muted);
   white-space: nowrap;
 }
 
-.records dd {
+.score dd {
   margin: 0;
   color: var(--color-text);
   font-family: var(--font-technical);

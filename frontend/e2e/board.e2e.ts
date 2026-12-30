@@ -388,11 +388,11 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
     // The timer is at the middle of the board, before a game and during it.
     expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
-    // Right: the moves, the timer in the middle with the Play button, the rating and its records under
+    // Right: the moves, the timer in the middle with the Play button, the rating and the score under
     // it, and the buttons in the bottom corner, on one line.
     const movesBox = await boxOf(page.getByRole('region', { name: 'Moves' }))
-    const records = await boxOf(page.getByRole('region', { name: 'Records' }))
-    for (const box of [movesBox, rating, records, clock, play, steps, flip]) {
+    const score = await boxOf(page.getByRole('region', { name: 'Score' }))
+    for (const box of [movesBox, rating, score, clock, play, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
@@ -400,8 +400,8 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(clock.y).toBeGreaterThan(movesBox.bottom)
     expect(play.y).toBeGreaterThan(clock.bottom)
     expect(rating.y).toBeGreaterThan(play.bottom)
-    expect(records.x).toBeGreaterThan(rating.right)
-    expect(steps.y).toBeGreaterThan(Math.max(rating.bottom, records.bottom))
+    expect(score.y).toBeGreaterThan(rating.bottom)
+    expect(steps.y).toBeGreaterThan(score.bottom)
     // The boxes are only a little wider than their numbers, and the Play button is as big as the timer.
     expect(rating.width).toBeLessThan(100)
     expect(clock.width).toBeLessThan(140)
@@ -439,6 +439,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
 
     // The game's rating stands where it was chosen, and nothing has moved.
+    await expect(page.getByRole('region', { name: 'Score' })).toHaveCount(0)
     await expect(page.getByRole('img', { name: '1500, not beaten' })).toBeVisible()
     const playing = await boxOf(group)
     for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(playing[side] - board[side])).toBeLessThan(2)

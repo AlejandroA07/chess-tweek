@@ -8,7 +8,7 @@ import { PlayArea } from './PlayArea'
 import type { BotGame, BotHome, ChosenOpening, GameSettings } from './playApi'
 import { PlayButtons } from './PlayButtons'
 import { PlayOpenings } from './PlayOpenings'
-import { PlayedRating, RatingSetting, Records } from './PlayRating'
+import { PlayedRating, RatingSetting, Score } from './PlayRating'
 import { RunningTimer, TimerSetting } from './PlayTimer'
 import styles from './ThinkingPractice.module.css'
 
@@ -66,10 +66,10 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
               onMinutes={(minutes) => onChange({ ...settings, minutes })} onTurn={(timed) => onChange({ ...settings, timed })} />
             <button className={styles.primaryButton} type="button" disabled={starting} onClick={onPlay}>Play</button>
           </div>
-          <div className={styles.opponentRow}>
+          <div className={styles.opponent}>
             <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
               onRating={(rating) => onChange({ ...settings, rating })} />
-            <Records rating={settings.rating} ratings={ratings} />
+            <Score rating={settings.rating} ratings={ratings} />
           </div>
         </div>
       )}
@@ -77,7 +77,7 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
   )
 }
 
-/** Beside the board during a game and after it. */
+/** Beside the board during a game and after it; the score waits until the game is over. */
 export function PlayStanding({ home, game, ownerMs, running }: {
   home: BotHome
   game: BotGame
@@ -87,9 +87,9 @@ export function PlayStanding({ home, game, ownerMs, running }: {
   return (
     <div className={styles.standing}>
       {game.timed && <RunningTimer ownerMs={ownerMs} running={running} />}
-      <div className={styles.opponentRow}>
+      <div className={styles.opponent}>
         <PlayedRating rating={game.rating} ratings={home.ratings} />
-        <Records rating={game.rating} ratings={home.ratings} />
+        {game.phase === 'finished' && <Score rating={game.rating} ratings={home.ratings} />}
       </div>
       {game.commonMoves && <p>This game does not count: it shows the most common moves.</p>}
     </div>

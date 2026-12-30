@@ -75,14 +75,19 @@ class JdbcBotGameStore implements BotGameStore {
 
     @Override
     public Optional<GameRow> latest(String accountId) {
-        return jdbc.query(GAME + "WHERE account_id = :accountId ORDER BY id DESC LIMIT 1",
-                new MapSqlParameterSource("accountId", accountId), this::row).stream().findFirst();
+        return jdbc.queryForList("SELECT id FROM training_bot_game WHERE account_id = :accountId ORDER BY id DESC LIMIT 1",
+                new MapSqlParameterSource("accountId", accountId), Long.class).stream().findFirst()
+                .flatMap(id -> game(accountId, id));
     }
 
     @Override
     public Optional<GameRow> game(String accountId, long gameId) {
+        // Read before the game's own row, never while mapping it: that would hold one connection and
+        // wait for a second, and two such reads at once would block each other.
+        List<BotGames.Opening> openings = openings(gameId);
         return jdbc.query(GAME + "WHERE id = :gameId AND account_id = :accountId",
-                new MapSqlParameterSource("accountId", accountId).addValue("gameId", gameId), this::row)
+                new MapSqlParameterSource("accountId", accountId).addValue("gameId", gameId),
+                (result, number) -> row(result, openings))
                 .stream().findFirst();
     }
 
@@ -171,17 +176,16 @@ class JdbcBotGameStore implements BotGameStore {
                 .addValue("ply", row.ply());
     }
 
-    private GameRow row(ResultSet result, int number) throws SQLException {
-        long id = result.getLong("id");
+    private static GameRow row(ResultSet result, List<BotGames.Opening> openings) throws SQLException {
         String ending = result.getString("ending");
         String outcome = result.getString("result");
         return new GameRow(
-                id,
+                result.getLong("id"),
                 BotGames.Side.valueOf(upper(result.getString("owner_side"))),
                 result.getInt("rating"),
                 result.getInt("minutes"),
                 result.getInt("timed") == 1,
-                openings(id),
+                openings,
                 nullable(result.getInt("opening_position"), result.wasNull()),
                 words(result.getString("moves_uci")).toList(),
                 words(result.getString("clocks")).map(Integer::valueOf).toList(),

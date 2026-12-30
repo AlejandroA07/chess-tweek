@@ -1,12 +1,16 @@
 package com.chesstweek.practice.application;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Random;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,6 +86,21 @@ class BotGameServiceTest {
             GameReviews.GameReview review = application.getBean(GameReviews.class)
                     .review(OWNER, stored.ref(), null).orElseThrow();
             assertThat(review.plies()).extracting(GameReviews.Ply::uci).containsExactlyElementsOf(FOOLS_MATE);
+        }
+    }
+
+    /** Two reads at once would otherwise each hold one of the two connections and wait for the other. */
+    @Test
+    void readingAGameNeedsOnlyOneDatabaseConnection() throws SQLException {
+        try (var application = start()) {
+            BotGames games = games(application);
+            Game game = games.start(OWNER, 1200, 10, true, Side.WHITE, List.of(LONDON), false).game();
+
+            try (Connection held = application.getBean(DataSource.class).getConnection()) {
+                assertThat(held.isClosed()).isFalse();
+                assertThat(games.latest(OWNER).orElseThrow().openings()).hasSize(1);
+                assertThat(games.game(OWNER, game.id()).orElseThrow().openings()).hasSize(1);
+            }
         }
     }
 

@@ -1,5 +1,5 @@
-// Play against Stockfish before a game: what it is played with, and the Play button; and the column
-// beside the board, before and during a game (docs/specs/bot-games.md, "The page").
+// Play against Stockfish before a game: what it is played with, and the Play button; and Stockfish's
+// rating and the score, before and during a game (docs/specs/bot-games.md, "The page").
 import { useState } from 'react'
 import { GameActions } from '../../shared/ui/GameActions'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
@@ -9,7 +9,7 @@ import type { BotGame, BotHome, ChosenOpening, GameSettings } from './playApi'
 import { PlayButtons } from './PlayButtons'
 import { PlayOpenings } from './PlayOpenings'
 import { PlayedRating, RatingSetting, Score } from './PlayRating'
-import { RunningTimer, TimerSetting } from './PlayTimer'
+import { TimerSetting } from './PlayTimer'
 import styles from './ThinkingPractice.module.css'
 
 /** The starting position, to look at only, between the choices. */
@@ -54,6 +54,13 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
           onMove={() => false}
         />
       )}
+      opponent={(
+        <div className={styles.opponent}>
+          <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
+            onRating={(rating) => onChange({ ...settings, rating })} />
+          {!casual && <Score rating={settings.rating} ratings={ratings} />}
+        </div>
+      )}
       left={<PlayOpenings home={home} openings={settings.openings} disabled={starting}
         onChange={(openings) => onChange({ ...settings, side: 'white', openings })} />}
       message={error !== null && <p className={styles.error} role="alert">{error}</p>}
@@ -68,31 +75,18 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
               onMinutes={(minutes) => onChange({ ...settings, minutes })} onTurn={(timed) => onChange({ ...settings, timed })} />
             <button className={styles.primaryButton} type="button" disabled={starting} onClick={onPlay}>Play</button>
           </div>
-          <div className={styles.opponent}>
-            <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
-              onRating={(rating) => onChange({ ...settings, rating })} />
-            {!casual && <Score rating={settings.rating} ratings={ratings} />}
-          </div>
         </div>
       )}
     />
   )
 }
 
-/** Beside the board during a game and after it; the score waits until a rated game is over. */
-export function PlayStanding({ home, game, ownerMs, running }: {
-  home: BotHome
-  game: BotGame
-  ownerMs: number
-  running: boolean
-}) {
+/** Stockfish's rating during a game and after it; the score waits until a rated game is over. */
+export function PlayedOpponent({ home, game }: { home: BotHome; game: BotGame }) {
   return (
-    <div className={styles.standing}>
-      {game.timed && <RunningTimer ownerMs={ownerMs} running={running} />}
-      <div className={styles.opponent}>
-        <PlayedRating rating={game.rating} ratings={home.ratings} />
-        {game.phase === 'finished' && !game.casual && <Score rating={game.rating} ratings={home.ratings} />}
-      </div>
+    <div className={styles.opponent}>
+      <PlayedRating rating={game.rating} ratings={home.ratings} />
+      {game.phase === 'finished' && !game.casual && <Score rating={game.rating} ratings={home.ratings} />}
       {game.casual && <p>Casual game</p>}
     </div>
   )

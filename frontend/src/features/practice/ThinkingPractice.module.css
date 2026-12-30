@@ -993,8 +993,8 @@
   }
 }
 
-/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings;
-   on the right the moves, the timer with the Play button, the rating with the score, and the
+/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the rating with
+   the score, then the openings; on the right the moves, the timer with the Play button, and the
    board's buttons (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
@@ -1117,7 +1117,7 @@
   margin: 0;
 }
 
-.playArea[data-no-bar] .standing p {
+.playArea[data-no-bar] .opponent p {
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -1131,7 +1131,7 @@
 }
 
 /* The timer, half of 2.5rem above it, stands at the middle of the board, and the Play button
-   and the rating hang under it (owner requests, 2026-12-30). */
+   hangs under it (owner requests, 2026-12-30). */
 @media (min-width: 1200px) {
   .standing {
     position: absolute;
@@ -1236,10 +1236,11 @@
   font-weight: 700;
 }
 
-/* The rating, and under it the owner's results against it. */
+/* The rating, and beside it the owner's results against it. */
 .opponent {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  flex: none;
+  align-items: start;
   gap: var(--space-2);
 }
 
@@ -1247,7 +1248,8 @@
   display: grid;
   gap: var(--space-1);
   margin: 0;
-  font-size: 0.75rem;
+  /* Small enough to stand beside the rating in the narrowest column. */
+  font-size: 0.6875rem;
 }
 
 .score h3 {
@@ -1257,7 +1259,7 @@
 
 .score dl {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   color: var(--color-text-muted);
   white-space: nowrap;
@@ -1310,7 +1312,7 @@
 .ratingList {
   position: absolute;
   z-index: 5;
-  bottom: calc(100% + var(--space-1));
+  top: calc(100% + var(--space-1));
   left: -1px;
   min-width: calc(100% + 2px);
   max-height: 16rem;

@@ -10,7 +10,7 @@ import { loadBotGames, ownerHasMoved, playFailureText, PlayRequestError, startBo
 import { BoardIcon } from './GuidedGame'
 import { PlayArea } from './PlayArea'
 import { PlayBoard } from './PlayBoard'
-import { PlaySetup, PlayStanding } from './PlaySetup'
+import { PlayedOpponent, PlaySetup } from './PlaySetup'
 import { resultText } from './playText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import { useStoredSwitch } from '../../shared/ui/useStoredSwitch'
@@ -98,7 +98,7 @@ function PlayScreen({ home, reload, onSessionFailure }: {
       key={game.id}
       game={game}
       left={game.phase === 'finished' ? <Result game={game} onNext={chooseAgain} /> : null}
-      right={(ownerMs, running) => <PlayStanding home={home} game={game} ownerMs={ownerMs} running={running} />}
+      opponent={<PlayedOpponent home={home} game={game} />}
       ownerRating={home.choices.standardRating}
       movesOn={movesOn}
       onMovesOn={setMovesOn}

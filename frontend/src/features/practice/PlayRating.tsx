@@ -21,7 +21,7 @@ export function PlayedRating({ rating, ratings }: { rating: number; ratings: Bot
   )
 }
 
-/** The owner's results against a rating. */
+/** The owner's results against a rating; the last is the present run of wins. */
 export function Score({ rating, ratings }: { rating: number; ratings: BotRating[] }) {
   const id = useId()
   const record = ratings.find((entry) => entry.rating === rating)
@@ -31,7 +31,7 @@ export function Score({ rating, ratings }: { rating: number; ratings: BotRating[
       <dl>
         <div><dt>Wins</dt><dd>{record?.wins ?? 0}</dd></div>
         <div><dt>Losses</dt><dd>{record?.losses ?? 0}</dd></div>
-        <div><dt>Best streak</dt><dd>{record?.bestStreak ?? 0}</dd></div>
+        <div title="Current streak"><dt>Current</dt><dd>{record?.streak ?? 0}</dd></div>
       </dl>
     </section>
   )

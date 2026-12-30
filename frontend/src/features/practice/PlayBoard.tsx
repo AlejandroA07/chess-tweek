@@ -12,6 +12,7 @@ import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
 import { abort, checkClock, loadBotGames, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, takeBack, type BotGame } from './playApi'
+import { RunningTimer } from './PlayTimer'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
 
@@ -21,11 +22,11 @@ const BUSY_RETRY_MS = 3000
 const CLOCK_RETRY_MS = 3000
 const TICK_MS = 100
 
-export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, onGame, onSessionFailure }: {
+export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesOn, onGame, onSessionFailure }: {
   game: BotGame
+  /** Stockfish's rating and the score. */
+  opponent: ReactNode
   left: ReactNode
-  /** The right column around the owner's time left. */
-  right: (ownerMs: number, running: boolean) => ReactNode
   /** The app's rating for the owner, 1500 without one; the most common moves are those of players in its Lichess group. */
   ownerRating: number
   /** The switch for the most common moves, as the page remembers it. */
@@ -245,6 +246,7 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
           }}
         />
       )}
+      opponent={opponent}
       left={(
         <>
           {left}
@@ -275,7 +277,9 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
       moves={<MovesBox startFen={START_FEN} opening={openingAt(game.namedOpenings, shown)} moves={game.sans.map((san) => ({ san }))}
         shown={shown} onShow={(next) => setLookedAt({ ply: game.ply, shown: next })} />}
       controls={setControlsHost}
-      right={right(ownerMs, game.clockRunning && busy === null)}
+      right={game.timed && (
+        <div className={styles.standing}><RunningTimer ownerMs={ownerMs} running={game.clockRunning && busy === null} /></div>
+      )}
     />
   )
 }

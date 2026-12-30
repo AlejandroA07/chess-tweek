@@ -7,10 +7,12 @@ import { START_FEN } from '../openings/openingExplorer'
 import styles from './ThinkingPractice.module.css'
 
 /** The board stays in the same place before, during, and after a game; only the sides change. */
-export function PlayArea({ label, board, left, message, actions, moves, controls, right }: {
+export function PlayArea({ label, board, opponent, left, message, actions, moves, controls, right }: {
   label: string
   /** The board; the starting position, to look at only, when there is no game. */
   board?: ReactNode
+  /** Stockfish's rating and the score, at the top of the left column, where they do not scroll away. */
+  opponent?: ReactNode
   left?: ReactNode
   /** What went wrong, over the game's buttons, where it shows however long the openings are. */
   message?: ReactNode
@@ -31,6 +33,7 @@ export function PlayArea({ label, board, left, message, actions, moves, controls
       </div>
       <div className={styles.sideBox} data-area="left">
         <div className={styles.sideBoxInner} data-play-side>
+          {opponent}
           <div className={styles.playScroll}>{left}</div>
           <div className={styles.gameMessage}>{message}</div>
           {actions}

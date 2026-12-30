@@ -390,30 +390,33 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
     // The timer is at the middle of the board, before a game and during it.
     expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
-    // Right: the moves, the timer in the middle with the Play button, the rating and the score under
-    // it, and the buttons in the bottom corner, on one line.
+    // Right: the moves, the timer in the middle with the Play button, and the buttons in the bottom
+    // corner, on one line.
     const movesBox = await boxOf(page.getByRole('region', { name: 'Moves' }))
     const score = await boxOf(page.getByRole('region', { name: 'Score' }))
-    for (const box of [movesBox, rating, score, clock, play, steps, flip]) {
+    for (const box of [movesBox, clock, play, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
     expect(Math.abs(movesBox.y - board.y)).toBeLessThan(2)
     expect(clock.y).toBeGreaterThan(movesBox.bottom)
     expect(play.y).toBeGreaterThan(clock.bottom)
-    expect(rating.y).toBeGreaterThan(play.bottom)
-    expect(score.y).toBeGreaterThan(rating.bottom)
-    expect(steps.y).toBeGreaterThan(score.bottom)
+    expect(steps.y).toBeGreaterThan(play.bottom)
+    // Left: the rating with the score beside it, over the openings.
+    expect(rating.y).toBeGreaterThan(title.bottom)
+    expect(score.x).toBeGreaterThan(rating.right)
+    expect((await boxOf(page.getByText('Current', { exact: true }))).right).toBeLessThanOrEqual(search.right)
+    expect(search.y).toBeGreaterThan(Math.max(rating.bottom, score.bottom))
     // The boxes are only a little wider than their numbers, and the Play button is as big as the timer.
     expect(rating.width).toBeLessThan(100)
     expect(clock.width).toBeLessThan(140)
     expect(Math.abs(play.width - clock.width) + Math.abs(play.height - clock.height)).toBeLessThan(1)
 
-    // The ratings open over the box, inside the window.
+    // The ratings open under the box, inside the window.
     await page.getByRole('combobox', { name: 'Stockfish' }).click()
     const list = await boxOf(page.getByRole('listbox', { name: 'Stockfish' }))
-    expect(list.bottom).toBeLessThan(rating.y)
-    expect(list.y).toBeGreaterThan(board.y)
+    expect(list.y).toBeGreaterThan(rating.bottom - 8)
+    expect(list.bottom).toBeLessThan(height)
     await expect(page.getByRole('option', { name: '1500, not beaten' })).toBeInViewport()
     await page.keyboard.press('Escape')
 

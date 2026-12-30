@@ -259,7 +259,7 @@ describe('Play against Stockfish', () => {
     await board(/seen as White/)
     expect(rating()).toHaveTextContent('1500, not beaten')
     const score = () => screen.getByRole('region', { name: 'Score' }).textContent
-    expect(score()).toBe('ScoreWins2Losses0Best streak2')
+    expect(score()).toBe('ScoreWins2Losses0Current2')
     fireEvent.click(rating())
     const list = screen.getByRole('listbox', { name: 'Stockfish' })
     expect(within(list).getAllByRole('option')).toHaveLength(57)
@@ -270,7 +270,7 @@ describe('Play against Stockfish', () => {
     fireEvent.click(within(list).getByRole('option', { name: /^1200 / }))
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(rating()).toHaveTextContent('1200 (estimated), beaten')
-    expect(score()).toBe('ScoreWins6Losses1Best streak5')
+    expect(score()).toBe('ScoreWins6Losses1Current0')
     fireEvent.click(screen.getByRole('button', { name: 'Stronger' }))
     expect(rating()).toHaveTextContent('1250')
     fireEvent.keyDown(rating(), { key: 'ArrowDown' })

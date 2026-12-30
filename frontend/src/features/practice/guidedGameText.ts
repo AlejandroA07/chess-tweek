@@ -100,19 +100,19 @@ export type PlayerRange = { groups: readonly RatingGroup[]; text: string }
 /** The Explorer's, the same as its replies'. */
 export const COMMON_REPLY_PLAYERS: PlayerRange = { groups: [1400, 1600, 1800], text: COMMON_REPLY_RANGE }
 
-/** How far below and above the owner's rating the players are. */
+/** How far below and above the hundred the owner's rating is in, such as 1600 to 1700, the players are. */
 const PLAYERS_BELOW = 100
 const PLAYERS_ABOVE = 200
 
 /**
- * The groups that hold ratings from 100 below to 200 above the rating, rounded to the nearest
+ * The groups that hold ratings from 1500 to 1900 for a rating from 1600 to 1699, and so on for every
  * hundred; each group ends where the next begins.
  */
 export function playersAround(rating: number): PlayerRange {
-  const middle = Math.round(rating / 100) * 100
+  const hundred = Math.floor(rating / 100) * 100
   const end = (index: number) => RATING_GROUPS[index + 1] ?? Infinity
   const groups = RATING_GROUPS.filter((lowest, index) =>
-    lowest < middle + PLAYERS_ABOVE && end(index) > middle - PLAYERS_BELOW)
+    lowest < hundred + 100 + PLAYERS_ABOVE && end(index) > hundred - PLAYERS_BELOW)
   const top = end(RATING_GROUPS.indexOf(groups[groups.length - 1]))
   return { groups, text: groups[0] === 0 ? `up to ${top - 1}` : top === Infinity ? `${groups[0]} and up` : `${groups[0]}–${top - 1}` }
 }

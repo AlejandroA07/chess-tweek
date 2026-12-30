@@ -29,9 +29,9 @@ export function Records({ rating, ratings }: { rating: number; ratings: BotRatin
     <section className={styles.records} aria-labelledby={id}>
       <h3 id={id}>Records</h3>
       <dl>
-        <dt>Wins</dt><dd>{record?.wins ?? 0}</dd>
-        <dt>Losses</dt><dd>{record?.losses ?? 0}</dd>
-        <dt>Best streak</dt><dd>{record?.bestStreak ?? 0}</dd>
+        <div><dt>Wins</dt><dd>{record?.wins ?? 0}</dd></div>
+        <div><dt>Losses</dt><dd>{record?.losses ?? 0}</dd></div>
+        <div><dt>Best streak</dt><dd>{record?.bestStreak ?? 0}</dd></div>
       </dl>
     </section>
   )

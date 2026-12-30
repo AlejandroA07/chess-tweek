@@ -1239,15 +1239,17 @@
 /* The rating, and beside it the owner's results against it. */
 .opponentRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .records {
   display: grid;
   gap: var(--space-1);
   margin: 0;
-  font-size: 0.8125rem;
+  /* Small enough for one line in the narrowest column. */
+  font-size: 0.6875rem;
 }
 
 .records h3 {
@@ -1256,17 +1258,18 @@
 }
 
 .records dl {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  gap: 0 var(--space-2);
+  display: flex;
+  gap: var(--space-2);
   margin: 0;
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .records dd {
   margin: 0;
   color: var(--color-text);
   font-family: var(--font-technical);
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 

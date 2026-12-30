@@ -21,6 +21,22 @@ export function PlayedRating({ rating, ratings }: { rating: number; ratings: Bot
   )
 }
 
+/** The owner's results against a rating. */
+export function Records({ rating, ratings }: { rating: number; ratings: BotRating[] }) {
+  const id = useId()
+  const record = ratings.find((entry) => entry.rating === rating)
+  return (
+    <section className={styles.records} aria-labelledby={id}>
+      <h3 id={id}>Records</h3>
+      <dl>
+        <dt>Wins</dt><dd>{record?.wins ?? 0}</dd>
+        <dt>Losses</dt><dd>{record?.losses ?? 0}</dd>
+        <dt>Best streak</dt><dd>{record?.bestStreak ?? 0}</dd>
+      </dl>
+    </section>
+  )
+}
+
 export function RatingSetting({ rating, ratings, disabled, onRating }: {
   rating: number
   ratings: BotRating[]

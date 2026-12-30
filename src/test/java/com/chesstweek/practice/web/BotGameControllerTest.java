@@ -104,6 +104,9 @@ class BotGameControllerTest {
             owner.perform(write(post(BASE + "/" + id + "/replies/1"), null))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.moves[1]").value("c7c6"))
+                    .andExpect(jsonPath("$.sans[1]").value("c6"))
+                    .andExpect(jsonPath("$.namedOpenings[1].ply").value(2))
+                    .andExpect(jsonPath("$.namedOpenings[1].name").value("Caro-Kann Defense"))
                     .andExpect(jsonPath("$.clockRunning").value(true));
             assertThat(engine.ratings).isEmpty();
 
@@ -134,6 +137,7 @@ class BotGameControllerTest {
                     .andExpect(jsonPath("$.game.openings[0].name").value("Caro-Kann Defense"))
                     .andExpect(jsonPath("$.ratings[0].rating").value(400))
                     .andExpect(jsonPath("$.ratings[0].losses").value(1))
+                    .andExpect(jsonPath("$.ratings[0].bestStreak").value(0))
                     .andExpect(jsonPath("$.ratings[0].beaten").value(false));
         }
     }

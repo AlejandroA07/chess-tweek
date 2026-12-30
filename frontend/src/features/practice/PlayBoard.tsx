@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } 
 import { boardPositionAfter } from '../../shared/chess/boardPosition'
 import type { StepTo } from '../../shared/chess/boardSteps'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
+import { MovesBox } from '../../shared/chess/MovesBox'
+import { openingAt } from '../games/reviewData'
 import { START_FEN } from '../openings/openingExplorer'
 import { CommonMoves } from './GuidedGameCommonMoves'
 import { playersAt } from './guidedGameText'
@@ -267,6 +269,8 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
           canOfferDraw={moved && ownerTurn && refusedAt !== game.ply} onEnding={setEnding}
           onResign={() => void giveUp()} onDraw={() => void askDraw()} onAbort={(endStreak) => void takeAway(endStreak)} />
       )}
+      moves={<MovesBox startFen={START_FEN} opening={openingAt(game.namedOpenings, shown)} moves={game.sans.map((san) => ({ san }))}
+        shown={shown} onShow={(next) => setLookedAt({ ply: game.ply, shown: next })} />}
       controls={setControlsHost}
       right={right(ownerMs, game.clockRunning && busy === null)}
     />

@@ -371,6 +371,14 @@ class BotGameService implements BotGames {
     }
 
     private Game view(GameRow row) {
+        ChessGame board = new ChessGame();
+        List<String> sans = new ArrayList<>();
+        List<String> positions = new ArrayList<>(List.of(ExplorerPosition.of(board).fen()));
+        for (String uci : row.moves()) {
+            sans.add(board.getNotation(NotationType.SAN, board.getMove(NotationType.UCI, uci)));
+            play(board, uci);
+            positions.add(ExplorerPosition.of(board).fen());
+        }
         return new Game(
                 row.id(),
                 row.ownerSide(),
@@ -379,8 +387,9 @@ class BotGameService implements BotGames {
                 row.timed(),
                 row.openings(),
                 row.moves(),
+                sans,
+                positions,
                 row.ending() == null && row.ownerToMove(),
-                ExplorerPosition.of(board(row.moves())).fen(),
                 ownerMs(row),
                 row.ownerSince() != null,
                 row.commonMoves(),

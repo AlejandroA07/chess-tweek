@@ -2,11 +2,12 @@
 // in the style of the Explorer (owner requests, 2026-12-28 and 2026-12-29).
 import type { ReactNode, Ref } from 'react'
 import { ChessBoard } from '../../shared/chess/ChessBoard'
+import { MovesBox } from '../../shared/chess/MovesBox'
 import { START_FEN } from '../openings/openingExplorer'
 import styles from './ThinkingPractice.module.css'
 
 /** The board stays in the same place before, during, and after a game; only the sides change. */
-export function PlayArea({ label, board, left, message, actions, controls, right }: {
+export function PlayArea({ label, board, left, message, actions, moves, controls, right }: {
   label: string
   /** The board; the starting position, to look at only, when there is no game. */
   board?: ReactNode
@@ -15,6 +16,8 @@ export function PlayArea({ label, board, left, message, actions, controls, right
   message?: ReactNode
   /** The side to play and the ways to end the game, in the bottom left corner. */
   actions?: ReactNode
+  /** The moves of the game; without one, the box stands empty. */
+  moves?: ReactNode
   /** The board's buttons in the bottom right corner, or where the board is to put them. */
   controls?: Ref<HTMLDivElement>
   right?: ReactNode
@@ -35,6 +38,7 @@ export function PlayArea({ label, board, left, message, actions, controls, right
       </div>
       <div className={styles.sideBox} data-area="right">
         <div className={styles.sideBoxInner} data-play-side>
+          {moves ?? <MovesBox startFen={START_FEN} opening={null} moves={[]} shown={0} onShow={() => {}} />}
           {right}
           <div className={styles.boardControls}><div ref={controls} /></div>
         </div>

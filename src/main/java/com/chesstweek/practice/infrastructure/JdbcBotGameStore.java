@@ -136,11 +136,12 @@ class JdbcBotGameStore implements BotGameStore {
     @Override
     public void count(String accountId, int rating, BotGames.Result result, long now) {
         jdbc.update("""
-                INSERT INTO training_bot_rating (account_id, rating, wins, draws, losses, streak)
-                VALUES (:accountId, :rating, :win, :draw, :loss, :win)
+                INSERT INTO training_bot_rating (account_id, rating, wins, draws, losses, streak, best_streak)
+                VALUES (:accountId, :rating, :win, :draw, :loss, :win, :win)
                 ON CONFLICT (account_id, rating) DO UPDATE SET
                     wins = wins + :win, draws = draws + :draw, losses = losses + :loss,
                     streak = CASE WHEN :win = 1 THEN streak + 1 ELSE 0 END,
+                    best_streak = max(best_streak, CASE WHEN :win = 1 THEN streak + 1 ELSE 0 END),
                     beaten_at_ms = CASE WHEN beaten_at_ms IS NULL AND :win = 1 AND streak + 1 >= :winsToBeat
                         THEN :now ELSE beaten_at_ms END
                 """, new MapSqlParameterSource()
@@ -156,11 +157,11 @@ class JdbcBotGameStore implements BotGameStore {
     @Override
     public List<BotGames.RatingRecord> records(String accountId) {
         return jdbc.query("""
-                SELECT rating, wins, draws, losses, streak, beaten_at_ms IS NOT NULL AS beaten
+                SELECT rating, wins, draws, losses, streak, best_streak, beaten_at_ms IS NOT NULL AS beaten
                 FROM training_bot_rating WHERE account_id = :accountId ORDER BY rating
                 """, new MapSqlParameterSource("accountId", accountId), (result, number) -> new BotGames.RatingRecord(
                 result.getInt("rating"), result.getInt("wins"), result.getInt("draws"), result.getInt("losses"),
-                result.getInt("streak"), result.getInt("beaten") == 1));
+                result.getInt("streak"), result.getInt("best_streak"), result.getInt("beaten") == 1));
     }
 
     private static MapSqlParameterSource unchanged(String accountId, GameRow row) {

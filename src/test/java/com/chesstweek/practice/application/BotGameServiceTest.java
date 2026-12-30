@@ -64,7 +64,7 @@ class BotGameServiceTest {
 
             assertThat(finished.ending()).isEqualTo(Ending.CHECKMATE);
             assertThat(finished.result()).isEqualTo(Result.WIN);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1200, 1, 0, 0, 1, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1200, 1, 0, 0, 1, 1, false));
 
             CatalogGame stored = application.getBean(GameCatalog.class)
                     .games(OWNER, query(GameRef.Source.BOT)).games().getFirst();
@@ -111,7 +111,7 @@ class BotGameServiceTest {
             Game resigned = play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
             assertThat(games.resign(OWNER, resigned.id())).isEqualTo(Outcome.DONE);
             assertThat(games.game(OWNER, resigned.id()).orElseThrow().result()).isEqualTo(Result.LOSS);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 4, 0, 1, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 4, 0, 1, 0, 4, false));
 
             for (int win = 0; win < 5; win++) {
                 play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
@@ -119,12 +119,12 @@ class BotGameServiceTest {
             play(games, games.start(OWNER, 1450, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
             // Beating 1500 does not mark 1450.
             assertThat(games.records(OWNER)).containsExactly(
-                    new BotGames.RatingRecord(1450, 1, 0, 0, 1, false),
-                    new BotGames.RatingRecord(1500, 9, 0, 1, 5, true));
+                    new BotGames.RatingRecord(1450, 1, 0, 0, 1, 1, false),
+                    new BotGames.RatingRecord(1500, 9, 0, 1, 5, 5, true));
 
             // As White the owner is mated: a loss resets the streak, and the rating stays beaten.
             play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game(), FOOLS_MATE);
-            assertThat(games.records(OWNER)).last().isEqualTo(new BotGames.RatingRecord(1500, 9, 0, 2, 0, true));
+            assertThat(games.records(OWNER)).last().isEqualTo(new BotGames.RatingRecord(1500, 9, 0, 2, 0, 5, true));
             assertThat(games.records("other-id")).isEmpty();
         }
     }
@@ -188,7 +188,7 @@ class BotGameServiceTest {
             games.resign(OWNER, game.id());
 
             assertThat(games.game(OWNER, game.id()).orElseThrow().ending()).isEqualTo(Ending.RESIGNATION);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 0, 1, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 0, 1, 0, 0, false));
             CatalogGame stored = application.getBean(GameCatalog.class)
                     .games(OWNER, query(GameRef.Source.BOT)).games().getFirst();
             assertThat(stored.timeControl()).isNull();
@@ -213,7 +213,7 @@ class BotGameServiceTest {
 
             assertThat(games.game(OWNER, game.id()).orElseThrow().ending()).isEqualTo(Ending.TIMEOUT);
             assertThat(games.game(OWNER, game.id()).orElseThrow().result()).isEqualTo(Result.DRAW);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 1, 0, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 1, 0, 0, 0, false));
         }
     }
 
@@ -245,7 +245,7 @@ class BotGameServiceTest {
             // A loss does not end the streak either.
             Game lost = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
             games.resign(OWNER, lost.id());
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 1, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 1, 1, false));
         }
     }
 
@@ -254,7 +254,7 @@ class BotGameServiceTest {
         try (var application = start()) {
             BotGames games = games(application);
             play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
-            var kept = new BotGames.RatingRecord(1500, 1, 0, 0, 1, false);
+            var kept = new BotGames.RatingRecord(1500, 1, 0, 0, 1, 1, false);
 
             Game game = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
             assertThat(games.abort("other-id", game.id(), 2, false)).isEqualTo(Outcome.NOT_FOUND);
@@ -271,7 +271,7 @@ class BotGameServiceTest {
 
             Game losing = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
             assertThat(games.abort(OWNER, losing.id(), 2, true)).isEqualTo(Outcome.CANCELLED);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 0, 1, false));
 
             // Out of time it is lost, whatever is asked.
             Game late = play(games, games.start(OWNER, 1500, 3, true, Side.WHITE, List.of(), false).game(), List.of("e2e4", "e7e5"));
@@ -293,7 +293,7 @@ class BotGameServiceTest {
             Game drawn = games.game(OWNER, game.id()).orElseThrow();
             assertThat(drawn.ending()).isEqualTo(Ending.AGREEMENT);
             assertThat(drawn.result()).isEqualTo(Result.DRAW);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 1, 0, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 1, 0, 0, 1, false));
             assertThat(application.getBean(GameCatalog.class).games(OWNER, query(GameRef.Source.BOT)).total()).isEqualTo(2);
 
             // Out of time it is lost, not drawn.
@@ -352,7 +352,7 @@ class BotGameServiceTest {
                     "g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"));
             assertThat(drawn.ending()).isEqualTo(Ending.THREEFOLD_REPETITION);
             assertThat(drawn.result()).isEqualTo(Result.DRAW);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 1, 0, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 1, 0, 0, 1, false));
         }
     }
 
@@ -383,7 +383,7 @@ class BotGameServiceTest {
 
             clock.advance(600_000);
             assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON, CARO_KANN), false).outcome()).isEqualTo(StartOutcome.STARTED);
-            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 0, 1, 0, false));
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 0, 1, 0, 0, false));
             // Only the new game is kept here; the finished one is in Games.
             Game latest = games.latest(OWNER).orElseThrow();
             assertThat(latest.finished()).isFalse();

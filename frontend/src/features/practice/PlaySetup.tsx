@@ -1,6 +1,6 @@
 // Play against Stockfish before a game: what it is played with, and the Play button; and the column
 // beside the board, before and during a game (docs/specs/bot-games.md, "The page").
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { GameActions } from '../../shared/ui/GameActions'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { START_FEN } from '../openings/openingExplorer'
@@ -8,7 +8,7 @@ import { PlayArea } from './PlayArea'
 import type { BotGame, BotHome, ChosenOpening, GameSettings } from './playApi'
 import { PlayButtons } from './PlayButtons'
 import { PlayOpenings } from './PlayOpenings'
-import { PlayedRating, RatingSetting } from './PlayRating'
+import { PlayedRating, RatingSetting, Records } from './PlayRating'
 import { RunningTimer, TimerSetting } from './PlayTimer'
 import styles from './ThinkingPractice.module.css'
 
@@ -60,16 +60,18 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
         onAbort={null} onDraw={null} onResign={null} />}
       controls={setControlsHost}
       right={(
-        <Standing rating={(
-          <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
-            onRating={(rating) => onChange({ ...settings, rating })} />
-        )}>
+        <div className={styles.standing}>
           <div className={styles.startBox}>
             <TimerSetting minutes={settings.minutes} max={choices.maxMinutes} on={settings.timed} disabled={starting}
               onMinutes={(minutes) => onChange({ ...settings, minutes })} onTurn={(timed) => onChange({ ...settings, timed })} />
             <button className={styles.primaryButton} type="button" disabled={starting} onClick={onPlay}>Play</button>
           </div>
-        </Standing>
+          <div className={styles.opponentRow}>
+            <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
+              onRating={(rating) => onChange({ ...settings, rating })} />
+            <Records rating={settings.rating} ratings={ratings} />
+          </div>
+        </div>
       )}
     />
   )
@@ -83,24 +85,14 @@ export function PlayStanding({ home, game, ownerMs, running }: {
   running: boolean
 }) {
   return (
-    <Standing rating={(
-      <>
-        <PlayedRating rating={game.rating} ratings={home.ratings} />
-        {game.commonMoves && <p>This game does not count: it shows the most common moves.</p>}
-      </>
-    )}>
+    <div className={styles.standing}>
       {game.timed && <RunningTimer ownerMs={ownerMs} running={running} />}
-    </Standing>
-  )
-}
-
-/** The rating at the top and the timer in the middle; the board's buttons are at the foot. */
-function Standing({ rating, children }: { rating: ReactNode; children: ReactNode }) {
-  return (
-    <>
-      <div className={styles.standingTop}>{rating}</div>
-      <div className={styles.standingMiddle}>{children}</div>
-    </>
+      <div className={styles.opponentRow}>
+        <PlayedRating rating={game.rating} ratings={home.ratings} />
+        <Records rating={game.rating} ratings={home.ratings} />
+      </div>
+      {game.commonMoves && <p>This game does not count: it shows the most common moves.</p>}
+    </div>
   )
 }
 

@@ -153,8 +153,9 @@ public interface BotGames {
     }
 
     /**
-     * A game as it stands now, with its moves in UCI from the starting position. {@code ownerMs} is
-     * the owner's time left at this moment, running down while {@code clockRunning}, and means nothing
+     * A game as it stands now, with its moves in UCI from the starting position; {@code sans} are the
+     * same moves as they are written, and {@code positions} are given as FEN, the starting one first.
+     * {@code ownerMs} is the owner's time left at this moment, running down while {@code clockRunning}, and means nothing
      * in a game that is not {@code timed}. {@code ending}, {@code result} and {@code stored} are null
      * until the game is finished.
      */
@@ -166,8 +167,9 @@ public interface BotGames {
             boolean timed,
             List<Opening> openings,
             List<String> moves,
+            List<String> sans,
+            List<String> positions,
             boolean ownerToMove,
-            String fen,
             long ownerMs,
             boolean clockRunning,
             boolean commonMoves,
@@ -178,6 +180,13 @@ public interface BotGames {
         public Game {
             openings = List.copyOf(openings);
             moves = List.copyOf(moves);
+            sans = List.copyOf(sans);
+            positions = List.copyOf(positions);
+        }
+
+        /** The position now. */
+        public String fen() {
+            return positions.getLast();
         }
 
         public int ply() {
@@ -194,5 +203,6 @@ public interface BotGames {
         }
     }
 
-    record RatingRecord(int rating, int wins, int draws, int losses, int streak, boolean beaten) {}
+    /** {@code streak} is the present run of wins, and {@code bestStreak} the longest. */
+    record RatingRecord(int rating, int wins, int draws, int losses, int streak, int bestStreak, boolean beaten) {}
 }

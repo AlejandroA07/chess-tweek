@@ -1,6 +1,7 @@
 // Stockfish's verdict on the last move in Guided Game. Moved from GuidedGame.tsx.
 import type { GameMove, GuidedGame as Game } from './guidedGameApi'
-import { plyNumber, verdictDetail, verdictHeading } from './guidedGameText'
+import { plyNumber } from '../../shared/chess/moveCount'
+import { verdictDetail, verdictHeading } from './guidedGameText'
 import { keptReview, positionBefore } from './guidedGamePosition'
 import { lineText, lineTextAt, moveText, turnAfterMove } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'

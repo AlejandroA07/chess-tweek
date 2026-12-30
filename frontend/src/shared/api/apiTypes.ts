@@ -81,6 +81,7 @@ export interface BotGameResponse {
     id: number;
     minutes: number;
     moves: string[];
+    namedOpenings: NamedOpening[];
     openings: BotGameOpeningResponse[];
     ownerMs: number;
     ownerSide: PlayerColor;
@@ -88,6 +89,7 @@ export interface BotGameResponse {
     ply: number;
     rating: number;
     result: GameOutcome | null;
+    sans: string[];
     storedGameId: string | null;
     timed: boolean;
 }
@@ -114,6 +116,7 @@ export interface BotOpeningSearchResponse {
 
 export interface BotRatingResponse {
     beaten: boolean;
+    bestStreak: number;
     draws: number;
     losses: number;
     rating: number;

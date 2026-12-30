@@ -258,7 +258,8 @@ describe('Play against Stockfish', () => {
     renderPlay()
     await board(/seen as White/)
     expect(rating()).toHaveTextContent('1500, not beaten')
-    expect(screen.queryByText(/in a row|Highest rating beaten/)).not.toBeInTheDocument()
+    const records = () => screen.getByRole('region', { name: 'Records' }).textContent
+    expect(records()).toBe('RecordsWins2Losses0Best streak2')
     fireEvent.click(rating())
     const list = screen.getByRole('listbox', { name: 'Stockfish' })
     expect(within(list).getAllByRole('option')).toHaveLength(57)
@@ -269,6 +270,7 @@ describe('Play against Stockfish', () => {
     fireEvent.click(within(list).getByRole('option', { name: /^1200 / }))
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(rating()).toHaveTextContent('1200 (estimated), beaten')
+    expect(records()).toBe('RecordsWins6Losses1Best streak5')
     fireEvent.click(screen.getByRole('button', { name: 'Stronger' }))
     expect(rating()).toHaveTextContent('1250')
     fireEvent.keyDown(rating(), { key: 'ArrowDown' })
@@ -337,6 +339,13 @@ describe('Play against Stockfish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'First position' }))
     expect(screen.getByRole('button', { name: /^e2, white pawn/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Previous move' })).toBeDisabled()
+    // The box lists the moves and names the opening; a move shows its position.
+    const moves = screen.getByRole('region', { name: 'Moves' })
+    expect(moves).toHaveTextContent('Starting position')
+    fireEvent.click(within(moves).getByRole('button', { name: 'Show 1. e4' }))
+    expect(moves).toHaveTextContent("B00 King's Pawn Game")
+    expect(within(moves).getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+    expect(await board(/An earlier position/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
     expect(screen.getByRole('button', { name: /^e4, white pawn/ })).toBeEnabled()
     expect(requests).toEqual([`GET ${BASE}`])
@@ -447,7 +456,7 @@ describe('Play against Stockfish', () => {
       }
       if (method === 'GET' && url === BASE && over) {
         return json(home({ game: finished({ ending: 'resignation', result: 'loss' }),
-          ratings: [{ rating: 1500, wins: 2, draws: 0, losses: 1, streak: 0, beaten: false }] }))
+          ratings: [{ rating: 1500, wins: 2, draws: 0, losses: 1, streak: 0, bestStreak: 0, beaten: false }] }))
       }
       if (method === 'POST' && url === BASE) return json(game({ id: 8 }), 201)
       return undefined
@@ -672,7 +681,7 @@ describe('the words of Play against Stockfish', () => {
   })
 
   it('writes ratings', () => {
-    const entry = { rating: 1500, wins: 1, draws: 0, losses: 0, streak: 1, beaten: false }
+    const entry = { rating: 1500, wins: 1, draws: 0, losses: 0, streak: 1, bestStreak: 1, beaten: false }
     expect(highestBeatenText([entry])).toBe('No rating beaten yet')
     expect(highestBeatenText([{ ...entry, beaten: true }, { ...entry, rating: 3200, beaten: true }]))
       .toBe('Highest rating beaten: Full strength')
@@ -681,6 +690,8 @@ describe('the words of Play against Stockfish', () => {
     expect([nearestRating(1523), nearestRating(3190), nearestRating(100)]).toEqual([1500, 3200, 400])
   })
 })
+
+const OPENINGS = [{ ply: 1, eco: 'B00', name: "King's Pawn Game" }]
 
 const REPERTOIRES = [
   { id: 3, name: 'London System', opening: 'London System', subname: '', botSide: 'white' },
@@ -753,13 +764,13 @@ function stub(handler: Handler, answer: unknown = home()) {
 function game(overrides: Partial<BotGame> = {}): BotGame {
   return {
     id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: false, openings: [], phase: 'owner_to_move', ply: 0, fen: START,
-    moves: [], ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
+    moves: [], sans: [], namedOpenings: [], ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
     ...overrides,
   }
 }
 
 function afterE5(overrides: Partial<BotGame> = {}) {
-  return game({ ply: 2, fen: AFTER_E5, moves: ['e2e4', 'e7e5'], timed: true, clockRunning: true, ...overrides })
+  return game({ ply: 2, fen: AFTER_E5, moves: ['e2e4', 'e7e5'], sans: ['e4', 'e5'], namedOpenings: OPENINGS, timed: true, clockRunning: true, ...overrides })
 }
 
 function finished(overrides: Partial<BotGame>) {
@@ -770,8 +781,8 @@ function home(overrides: object = {}) {
   return {
     game: null,
     ratings: [
-      { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
-      { rating: 1500, wins: 2, draws: 0, losses: 0, streak: 2, beaten: false },
+      { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, bestStreak: 5, beaten: true },
+      { rating: 1500, wins: 2, draws: 0, losses: 0, streak: 2, bestStreak: 2, beaten: false },
     ],
     repertoires: [],
     choices: {

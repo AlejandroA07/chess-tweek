@@ -78,7 +78,7 @@ public final class BotGameController {
                 games.latest(account).map(this::toResponse).orElse(null),
                 games.records(account).stream()
                         .map(record -> new BotRatingResponse(record.rating(), record.wins(), record.draws(),
-                                record.losses(), record.streak(), record.beaten()))
+                                record.losses(), record.streak(), record.bestStreak(), record.beaten()))
                         .toList(),
                 repertoires.list(account).stream()
                         .map(repertoire -> new BotRepertoireResponse(repertoire.id(), repertoire.label(),
@@ -292,6 +292,8 @@ public final class BotGameController {
                         : game.ownerToMove() ? BotGamePhase.OWNER_TO_MOVE : BotGamePhase.BOT_TO_MOVE,
                 game.ply(),
                 game.moves(),
+                game.sans(),
+                GameJson.NamedOpening.along(game.positions()),
                 game.fen(),
                 game.ownerMs(),
                 game.clockRunning(),
@@ -324,7 +326,8 @@ public final class BotGameController {
             List<BotRepertoireResponse> repertoires,
             BotGameChoicesResponse choices) {}
 
-    public record BotRatingResponse(int rating, int wins, int draws, int losses, int streak, boolean beaten) {}
+    public record BotRatingResponse(int rating, int wins, int draws, int losses, int streak, int bestStreak,
+            boolean beaten) {}
 
     /** {@code name} is the whole name: the {@code opening} it is made for, and the {@code subname} if it has one. */
     public record BotRepertoireResponse(long id, String name, String opening, String subname,
@@ -352,6 +355,7 @@ public final class BotGameController {
     /**
      * {@code storedGameId} is the finished game's ID in Games, where its source is {@code bot}. With
      * {@code commonMoves} the most common moves were shown, so the game counts in no rating.
+     * {@code sans} are the moves as they are written, and {@code namedOpenings} the openings on the way.
      */
     public record BotGameResponse(
             long id,
@@ -363,6 +367,8 @@ public final class BotGameController {
             BotGamePhase phase,
             int ply,
             List<String> moves,
+            List<String> sans,
+            List<GameJson.NamedOpening> namedOpenings,
             String fen,
             long ownerMs,
             boolean clockRunning,

@@ -439,6 +439,8 @@
   /* Seven buttons of 34px in one row. */
   --right-min: 15rem;
   --bar-room: calc(1.75rem + var(--space-2));
+  /* From the top of the board to its middle (owner request, 2026-12-27). */
+  --moves-box-height: calc(var(--board-size) / 2);
   --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-1));
   --board-size: min(
     var(--board-height),
@@ -619,91 +621,12 @@
   padding-right: 0;
 }
 
-/* The opening's name, then the moves, from the top of the board to its middle, with the comment
-   inside (owner requests, 2026-12-27). */
-.panel.movesBox {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  height: calc(var(--board-size) / 2);
-}
-
-.moveList {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.moveList ol {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.moveRow {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-}
-
-.moveNumber {
-  color: var(--color-text-muted);
-  font: 500 0.875rem / 1.25rem var(--font-technical);
-}
-
-.moveCell {
-  min-height: 2rem;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-  background: none;
-  font-size: 0.9375rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Moves after the position on the board: played over by the next move made here. */
-.moveCell[data-later='true'] {
-  opacity: 0.55;
-}
-
-.openingName {
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
-
-.openingName span {
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.moveCell:hover {
-  background: var(--color-surface-subtle);
-}
-
-.moveCell[aria-current] {
-  background: var(--color-surface-warm);
-  font-weight: 700;
-}
-
-.moveCell:focus-visible,
 .iconButton:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
-.moveComment {
-  display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-1) var(--space-2);
-}
-
-.moveComment > p {
+.comment > p {
   margin: 0;
 }
 
@@ -1009,19 +932,14 @@
     flex: none;
   }
 
-  .panel.movesBox {
-    height: 24rem;
+  .playArea {
+    --moves-box-height: 24rem;
   }
 }
 
 @media (max-width: 900px) {
-  .panel.movesBox {
-    height: auto;
-  }
-
-  .moveList {
-    flex: none;
-    max-height: 24rem;
+  .playArea {
+    --moves-box-height: auto;
   }
 
   /* Right under the board. */
@@ -1076,9 +994,17 @@
 }
 
 /* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings;
-   on the right the rating, the timer with the Play button, and the board's buttons (owner requests, 2026-12-28 to 2026-12-30). */
+   on the right the moves, the timer with the Play button, the rating with its records, and the
+   board's buttons (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
+}
+
+/* The moves end above the timer, which stands at the middle of the board. */
+@media (min-width: 1200px) {
+  .playArea[data-no-bar] {
+    --moves-box-height: calc(var(--board-size) / 2 - 1.25rem - var(--space-3));
+  }
 }
 
 .playArea[data-no-bar] .panel > h2 {
@@ -1191,28 +1117,23 @@
   margin: 0;
 }
 
-.standingTop {
-  display: grid;
-  flex: none;
-  gap: var(--space-1);
-}
-
-.playArea[data-no-bar] :is(.standingTop, .standingMiddle) p {
+.playArea[data-no-bar] .standing p {
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.45;
 }
 
-.standingMiddle {
+.standing {
   display: grid;
   flex: none;
   justify-items: start;
+  gap: var(--space-4);
 }
 
-/* The timer, half of 2.5rem above it, stands at the middle of the board, and the Play button hangs
-   under it (owner request, 2026-12-30). */
+/* The timer, half of 2.5rem above it, stands at the middle of the board, and the Play button
+   and the rating hang under it (owner requests, 2026-12-30). */
 @media (min-width: 1200px) {
-  .standingMiddle {
+  .standing {
     position: absolute;
     top: calc(50% - 1.25rem);
   }
@@ -1315,6 +1236,40 @@
   font-weight: 700;
 }
 
+/* The rating, and beside it the owner's results against it. */
+.opponentRow {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.records {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.records h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.records dl {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 0 var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.records dd {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-technical);
+  font-variant-numeric: tabular-nums;
+}
+
 .rating > .clock {
   position: relative;
   font-weight: 400;
@@ -1354,7 +1309,7 @@
 .ratingList {
   position: absolute;
   z-index: 5;
-  top: calc(100% + var(--space-1));
+  bottom: calc(100% + var(--space-1));
   left: -1px;
   min-width: calc(100% + 2px);
   max-height: 16rem;

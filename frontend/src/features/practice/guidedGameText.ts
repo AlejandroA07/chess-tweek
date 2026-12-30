@@ -121,19 +121,6 @@ export function opponentName(opponent: Opponent, rating: number) {
   return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
 }
 
-/**
- * "1. " before White's ply, "1… " before Black's, counting {@code ply} from {@code startFen}, whose
- * side to move and move number say where the game began.
- */
-export function plyNumber(ply: number, startFen?: string) {
-  const [, side, , , , full] = (startFen ?? '').split(' ')
-  const fullmove = Number(full)
-  const offset = (Number.isSafeInteger(fullmove) && fullmove >= 1 ? (fullmove - 1) * 2 : 0) + (side === 'b' ? 1 : 0)
-  const absolute = ply + offset
-  const number = Math.floor(absolute / 2) + 1
-  return absolute % 2 === 0 ? `${number}. ` : `${number}… `
-}
-
 /** "Win against Rival (1480)": one of the owner's games, as a list entry names it. */
 export function gameTitle(game: CatalogGame) {
   const result = game.result === 'win' ? 'Win' : game.result === 'loss' ? 'Loss' : 'Draw'

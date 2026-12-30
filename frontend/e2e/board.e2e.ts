@@ -308,15 +308,15 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await stubApi(page, 'connected')
     const start = {
       id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: true, openings: [], phase: 'owner_to_move', ply: 0,
-      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], ownerMs: 600_000,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], sans: [], namedOpenings: [], ownerMs: 600_000,
       clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
     }
     const afterMove = {
-      ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'],
+      ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'], sans: ['e4'],
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
     }
     const afterReply = {
-      ...start, ply: 2, moves: ['e2e4', 'e7e5'], clockRunning: true,
+      ...start, ply: 2, moves: ['e2e4', 'e7e5'], sans: ['e4', 'e5'], clockRunning: true,
       fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
     }
     const over = {
@@ -333,8 +333,8 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
       await route.fulfill({ json: {
         game: current,
         ratings: [
-          { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
-          { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, beaten: false },
+          { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, bestStreak: 5, beaten: true },
+          { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, bestStreak: 2, beaten: false },
         ],
         repertoires: [
           { id: 3, name: 'London System', opening: 'London System', subname: '', botSide: 'white' },
@@ -388,26 +388,30 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
     // The timer is at the middle of the board, before a game and during it.
     expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
-    // Right: the rating at the top, the timer in the middle over the Play button, and the buttons in
-    // the bottom corner, on one line.
-    for (const box of [rating, clock, play, steps, flip]) {
+    // Right: the moves, the timer in the middle with the Play button, the rating and its records under
+    // it, and the buttons in the bottom corner, on one line.
+    const movesBox = await boxOf(page.getByRole('region', { name: 'Moves' }))
+    const records = await boxOf(page.getByRole('region', { name: 'Records' }))
+    for (const box of [movesBox, rating, records, clock, play, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
-    expect(rating.y - board.y).toBeLessThan(40)
-    expect(clock.y).toBeGreaterThan(rating.bottom)
+    expect(Math.abs(movesBox.y - board.y)).toBeLessThan(2)
+    expect(clock.y).toBeGreaterThan(movesBox.bottom)
     expect(play.y).toBeGreaterThan(clock.bottom)
-    expect(steps.y).toBeGreaterThan(play.bottom)
+    expect(rating.y).toBeGreaterThan(play.bottom)
+    expect(records.x).toBeGreaterThan(rating.right)
+    expect(steps.y).toBeGreaterThan(Math.max(rating.bottom, records.bottom))
     // The boxes are only a little wider than their numbers, and the Play button is as big as the timer.
     expect(rating.width).toBeLessThan(100)
     expect(clock.width).toBeLessThan(140)
     expect(Math.abs(play.width - clock.width) + Math.abs(play.height - clock.height)).toBeLessThan(1)
 
-    // The ratings open under the box, inside the window.
+    // The ratings open over the box, inside the window.
     await page.getByRole('combobox', { name: 'Stockfish' }).click()
     const list = await boxOf(page.getByRole('listbox', { name: 'Stockfish' }))
-    expect(list.y).toBeGreaterThan(rating.bottom)
-    expect(list.bottom).toBeLessThan(height)
+    expect(list.bottom).toBeLessThan(rating.y)
+    expect(list.y).toBeGreaterThan(board.y)
     await expect(page.getByRole('option', { name: '1500, not beaten' })).toBeInViewport()
     await page.keyboard.press('Escape')
 

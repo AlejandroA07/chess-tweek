@@ -28,8 +28,10 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 Owner decisions of 2026-12-29 for issue #280 and of 2026-12-30.
 
 - **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on. In the bottom corner are the game's buttons.
-- **Right of the board:** Stockfish's rating at the top, the timer in the middle with the Play button under it, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. The timer stands level with the middle of the board. There is no streak, highest rating beaten or table of results.
+- **Right of the board:** from the top, the moves in the Explorer's box, the timer with the Play button, Stockfish's rating with the owner's records beside it, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. The timer stands level with the middle of the board. There is no highest rating beaten or table of results.
 - **The rating.** Under the word "Stockfish" is a box like the timer's, only a little wider than its number. Every rating is green once it is beaten and red until then.
+- **The records.** Beside the rating are the wins, the losses and the best streak against it.
+- **The moves.** The box with the opening's name and the moves is one component (`frontend/src/shared/chess/MovesBox.tsx`), for every board that has room for it. The Explorer and Play against Stockfish use it now.
 - **Starting.** The **Play** button starts the game. It is as big as the timer, in a darker colour than the app's other filled buttons. The rating, the timer, the side and the openings can be changed until then.
 - **Side.** The owner chooses White or Black, or flips the board, which is the same choice. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
 - **Fields.** The line round the opening search is as quiet as the one round the timer, also while it is in use.
@@ -41,7 +43,8 @@ As built:
 - With openings of both sides, the board shows White until Play, because the one to be played is picked then.
 - A game the owner leaves before their first move is dropped. It counts nowhere.
 - Before the owner's first move only Abort works; Draw and Resign are there but turned off.
-- The arrows only look back. No move is taken back.
+- Draws are left out of the records. Best streaks are kept since 2026-12-30: before that a rating starts with its present streak, or 5 when it was already beaten.
+- The arrows and a click on a move only look back. No move is taken back.
 - Starting position works during a game and asks what Abort asks, because leaving the game is the way back to it.
 
 ## The timer

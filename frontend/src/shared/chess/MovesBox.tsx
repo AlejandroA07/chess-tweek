@@ -1,7 +1,8 @@
-// The moves of a Guided Game beside the board, with Stockfish's comment under them.
+// The moves beside a board, with the opening's name over them and, where a page has one, a comment
+// under the move on the board. Every board with moves to list can use it. Moved from the Explorer.
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { plyNumber } from './guidedGameText'
-import styles from './ThinkingPractice.module.css'
+import { plyNumber } from './moveCount'
+import styles from './MovesBox.module.css'
 
 /** One row of the list: a move number with White's move and Black's, each as its index in the game. */
 type Row = { number: string; white: number | null; black: number | null }
@@ -20,11 +21,11 @@ function moveRows(count: number, startFen: string): Row[] {
 
 /**
  * The moves in two columns, White's and Black's, each one a button that shows its position, and
- * right under the move on the board, what there is to say about it. The box goes from the top of
- * the board to its middle; the moves and the comment scroll in it together and follow the board
+ * right under the move on the board, what there is to say about it. The page sets the box's height
+ * with `--moves-box-height`, so it stays the same however many moves there are; the moves and the comment scroll in it together and follow the board
  * (owner requests, 2026-12-27).
  */
-export function GuidedGameMoves({ startFen, title, opening, moves, shown, onShow, children }: {
+export function MovesBox({ startFen, title, opening, moves, shown, onShow, children }: {
   startFen: string
   /** Shown in place of the opening's name, for moves that are not the owner's game. */
   title?: string
@@ -35,7 +36,7 @@ export function GuidedGameMoves({ startFen, title, opening, moves, shown, onShow
   shown: number
   onShow: (shown: number) => void
   /** The comment under the move on the board. */
-  children: ReactNode
+  children?: ReactNode
 }) {
   const rows = moveRows(moves.length, startFen)
   const listRef = useRef<HTMLDivElement>(null)
@@ -43,12 +44,13 @@ export function GuidedGameMoves({ startFen, title, opening, moves, shown, onShow
   useLayoutEffect(() => {
     const list = listRef.current
     const comment = commentRef.current
-    if (list === null || comment === null) return
+    if (list === null) return
     // Only the box scrolls, never the page: to the end of the comment, but never past its move.
     const follow = () => {
       const current = list.querySelector<HTMLElement>('[aria-current]')
       const top = current?.offsetTop ?? 0
-      const bottom = comment.offsetTop + comment.offsetHeight
+      const last = comment ?? current
+      const bottom = last === null ? 0 : last.offsetTop + last.offsetHeight
       if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight
       if (top < list.scrollTop) list.scrollTop = top
     }
@@ -56,7 +58,7 @@ export function GuidedGameMoves({ startFen, title, opening, moves, shown, onShow
     // The comment gets longer when the verdict comes.
     const resized = new ResizeObserver(follow)
     resized.observe(list)
-    resized.observe(comment)
+    if (comment !== null) resized.observe(comment)
     return () => resized.disconnect()
   }, [shown, moves.length])
   const cell = (index: number | null) => index === null ? <span className={styles.move}>…</span> : (
@@ -82,10 +84,10 @@ export function GuidedGameMoves({ startFen, title, opening, moves, shown, onShow
   const at = rows.findIndex((row) => row.white === shown - 1 || row.black === shown - 1)
   // With a key of its own the comment moves along the list as one element, so what changes in it is
   // read out.
-  items.splice(at + 1, 0, <li key="comment" ref={commentRef} className={styles.moveComment}>{children}</li>)
+  if (children !== undefined) items.splice(at + 1, 0, <li key="comment" ref={commentRef} className={styles.moveComment}>{children}</li>)
   return (
-    <section className={`${styles.panel} ${styles.compact} ${styles.movesBox}`} aria-labelledby="moves-title">
-      <h3 id="moves-title" className={styles.visuallyHidden}>Moves</h3>
+    <section className={styles.movesBox} aria-labelledby="moves-title">
+      <h3 id="moves-title" className={styles.title}>Moves</h3>
       <p className={styles.openingName}>
         {title !== undefined ? title : opening !== null ? <><span>{opening.eco}</span> {opening.name}</>
           : shown === 0 ? 'Starting position' : 'No named opening'}

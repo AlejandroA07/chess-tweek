@@ -21,17 +21,18 @@ export function PlayedRating({ rating, ratings }: { rating: number; ratings: Bot
   )
 }
 
-/** The owner's results against a rating; the last is the present run of wins. */
-export function Score({ rating, ratings }: { rating: number; ratings: BotRating[] }) {
+/** The owner's results against a rating; the last is the present run of wins, out of those that beat it. */
+export function Score({ rating, ratings, winsToBeat }: { rating: number; ratings: BotRating[]; winsToBeat: number }) {
   const id = useId()
   const record = ratings.find((entry) => entry.rating === rating)
+  const streak = record?.streak ?? 0
   return (
     <section className={styles.score} aria-labelledby={id}>
       <h3 id={id}>Score</h3>
       <dl>
         <div><dt>Wins</dt><dd>{record?.wins ?? 0}</dd></div>
         <div><dt>Losses</dt><dd>{record?.losses ?? 0}</dd></div>
-        <div title="Current streak"><dt>Current</dt><dd>{record?.streak ?? 0}</dd></div>
+        <div><dt>Current streak</dt><dd>{streak > winsToBeat ? streak : `${streak}/${winsToBeat}`}</dd></div>
       </dl>
     </section>
   )

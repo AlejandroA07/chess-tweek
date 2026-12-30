@@ -994,8 +994,8 @@
 }
 
 /* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the rating with
-   the score, then the openings; on the right the moves, the timer with the Play button, and the
-   board's buttons (owner requests, 2026-12-28 to 2026-12-30). */
+   the score, then the openings; on the right the moves, the timer with the Play button, the
+   game's buttons and the board's (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
 }
@@ -1073,6 +1073,12 @@
   width: auto;
 }
 
+@media (max-height: 680px) {
+  .startBox {
+    row-gap: var(--space-1);
+  }
+}
+
 /* Quieter than the app's other switches (owner request, 2026-12-30). */
 .playArea[data-no-bar] .switch[aria-checked='false'] .switchTrack {
   border-color: var(--color-border);
@@ -1107,6 +1113,18 @@
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* At the foot of the column, over the board's buttons, so that they never move. */
+.gameButtons {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.gameButtons + .boardControls {
+  margin-top: 0;
 }
 
 .gameMessage:empty {
@@ -1260,9 +1278,9 @@
 .score dl {
   display: flex;
   gap: var(--space-2);
+  align-items: end;
   margin: 0;
   color: var(--color-text-muted);
-  white-space: nowrap;
 }
 
 .score dd {

@@ -27,10 +27,10 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 
 Owner decisions of 2026-12-29 for issue #280 and of 2026-12-30.
 
-- **Left of the board:** first Stockfish's rating with the owner's score beside it, then the openings Stockfish plays, until the game begins, and the most common moves when they are switched on. In the bottom corner are the game's buttons.
-- **Right of the board:** from the top, the moves in the Explorer's box, the timer with the Play button, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. The timer stands level with the middle of the board. There is no highest rating beaten or table of results.
+- **Left of the board:** first Stockfish's rating with the owner's score beside it, then the openings Stockfish plays, until the game begins, and the most common moves when they are switched on.
+- **Right of the board:** from the top, the moves in the Explorer's box, the timer with the Play button, the game's buttons, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. The timer stands level with the middle of the board. There is no highest rating beaten or table of results.
 - **The rating.** Under the word "Stockfish" is a box like the timer's, only a little wider than its number. Every rating is green once it is beaten and red until then.
-- **The score.** Beside the rating are the wins, the losses and the current streak of wins against it, in one line. One win is a streak of one, and a loss or a draw ends it. It is hidden during a game and comes back when the game is over.
+- **The score.** Beside the rating are the wins, the losses and the current streak of wins against it, written out of the five that beat it, such as 1/5. One win is a streak of one, and a loss or a draw ends it. It is hidden during a game and comes back when the game is over.
 - **The moves.** The box with the opening's name and the moves is one component (`frontend/src/shared/chess/MovesBox.tsx`), for every board that has room for it. The Explorer and Play against Stockfish use it now.
 - **Starting.** The **Play** button starts the game. It is as big as the timer, in a darker colour than the app's other filled buttons. The rating, the timer, the side and the openings can be changed until then.
 - **Side.** The owner chooses White or Black, or flips the board, which is the same choice. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
@@ -58,6 +58,7 @@ Owner decisions of 2026-12-30. Hints for casual games come next.
 
 As built, for the owner to change:
 
+- A streak longer than five is written as its number alone.
 - The first game is rated. After that the page opens with the last game's mode.
 - A move is taken back on the owner's own turn, also while an earlier position is on the board. As Black, Stockfish's first move stays.
 - A game that is over takes no move back. Only the moves that stood are stored in Games, which labels the game Rated or Casual. Games against Stockfish stored before 2026-12-30 are all labelled Casual.
@@ -99,7 +100,7 @@ As built:
 
 Owner decisions of 2026-12-30.
 
-- Under the left column are Abort, Draw and Resign, always in the same place. Until the game starts, Rated and Casual and then White and Black are above them. In a casual game Take back is there instead.
+- Abort, Draw and Resign are in the right column, between the Play button and the board's buttons, always in the same place. Until the game starts, Rated and Casual and then White and Black are above them. In a casual game Take back is there instead.
 - They are one component for every board with a game against an opponent (`frontend/src/shared/ui/GameActions.tsx`). Play against Stockfish is the only such board now.
 
 As built, for the owner to change:

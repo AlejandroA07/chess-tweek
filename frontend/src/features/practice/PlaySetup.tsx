@@ -58,7 +58,7 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
         <div className={styles.opponent}>
           <RatingSetting rating={settings.rating} ratings={ratings} disabled={starting}
             onRating={(rating) => onChange({ ...settings, rating })} />
-          {!casual && <Score rating={settings.rating} ratings={ratings} />}
+          {!casual && <Score rating={settings.rating} ratings={ratings} winsToBeat={choices.winsToBeat} />}
         </div>
       )}
       left={<PlayOpenings home={home} openings={settings.openings} disabled={starting}
@@ -86,7 +86,9 @@ export function PlayedOpponent({ home, game }: { home: BotHome; game: BotGame })
   return (
     <div className={styles.opponent}>
       <PlayedRating rating={game.rating} ratings={home.ratings} />
-      {game.phase === 'finished' && !game.casual && <Score rating={game.rating} ratings={home.ratings} />}
+      {game.phase === 'finished' && !game.casual && (
+        <Score rating={game.rating} ratings={home.ratings} winsToBeat={home.choices.winsToBeat} />
+      )}
       {game.casual && <p>Casual game</p>}
     </div>
   )

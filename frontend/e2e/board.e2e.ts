@@ -302,7 +302,7 @@ test('the board shows no line around it after a click and the keys, only when Ta
   await expect(board).toHaveCSS('outline-style', 'solid')
 })
 
-for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 1080]]) {
   test(`Play against Stockfish keeps its board in place from the choices to the result at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await stubApi(page, 'connected')
@@ -383,18 +383,19 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(flip.x).toBeGreaterThanOrEqual(steps.right)
     const side = await boxOf(page.getByRole('radiogroup', { name: 'Your side' }))
     const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
-    expect(ends.right).toBeLessThan(board.x)
     expect(ends.y).toBeGreaterThan(side.bottom)
     const mode = await boxOf(page.getByRole('radiogroup', { name: 'Game mode' }))
     expect(side.y).toBeGreaterThan(mode.bottom)
-    expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
+    // Between the Play button and the board's buttons.
+    expect(mode.y).toBeGreaterThan(play.bottom)
+    expect(ends.bottom).toBeLessThan(steps.y)
     // The timer is at the middle of the board, before a game and during it.
     expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
     // Right: the moves, the timer in the middle with the Play button, and the buttons in the bottom
     // corner, on one line.
     const movesBox = await boxOf(page.getByRole('region', { name: 'Moves' }))
     const score = await boxOf(page.getByRole('region', { name: 'Score' }))
-    for (const box of [movesBox, clock, play, steps, flip]) {
+    for (const box of [movesBox, clock, play, mode, side, ends, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
@@ -405,7 +406,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     // Left: the rating with the score beside it, over the openings.
     expect(rating.y).toBeGreaterThan(title.bottom)
     expect(score.x).toBeGreaterThan(rating.right)
-    expect((await boxOf(page.getByText('Current', { exact: true }))).right).toBeLessThanOrEqual(search.right)
+    expect((await boxOf(page.getByText('Current streak', { exact: true }))).right).toBeLessThanOrEqual(search.right)
     expect(search.y).toBeGreaterThan(Math.max(rating.bottom, score.bottom))
     // The boxes are only a little wider than their numbers, and the Play button is as big as the timer.
     expect(rating.width).toBeLessThan(100)
@@ -464,7 +465,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     const under = await boxOf(page.getByRole('group', { name: 'End the game' }))
     expect(Math.abs(under.y - ends.y)).toBeLessThan(1)
     expect(box.bottom).toBeLessThanOrEqual(under.y)
-    expect(box.right).toBeLessThan(board.x)
+    expect(box.x).toBeGreaterThan(board.right)
     await page.keyboard.press('Escape')
     await expect(asked).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Abort', exact: true })).toBeFocused()
@@ -479,7 +480,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   })
 }
 
-test('a casual game shows the most common moves over Take back', async ({ page }) => {
+test('a casual game shows the most common moves on the left and Take back on the right', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 })
   await stubApi(page, 'connected')
   await page.route('**/api/training/bot-games**', (route) => route.fulfill({ json: {
@@ -510,7 +511,7 @@ test('a casual game shows the most common moves over Take back', async ({ page }
   const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
   expect(listed.y).toBeGreaterThan(title.bottom)
   expect(listed.right).toBeLessThan(board.x)
-  expect(takeBack.y).toBeGreaterThan(listed.bottom)
+  expect(takeBack.x).toBeGreaterThan(board.right)
   expect(ends.y).toBeGreaterThan(takeBack.bottom)
-  expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
+  expect(ends.bottom).toBeLessThan(board.bottom)
 })

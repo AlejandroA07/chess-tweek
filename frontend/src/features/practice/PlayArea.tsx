@@ -14,9 +14,9 @@ export function PlayArea({ label, board, opponent, left, message, actions, moves
   /** Stockfish's rating and the score, at the top of the left column, where they do not scroll away. */
   opponent?: ReactNode
   left?: ReactNode
-  /** What went wrong, over the game's buttons, where it shows however long the openings are. */
+  /** What went wrong, over the game's buttons. */
   message?: ReactNode
-  /** The side to play and the ways to end the game, in the bottom left corner. */
+  /** The mode, the side to play and the ways to end the game, between the Play button and the board's buttons. */
   actions?: ReactNode
   /** The moves of the game; without one, the box stands empty. */
   moves?: ReactNode
@@ -35,14 +35,16 @@ export function PlayArea({ label, board, opponent, left, message, actions, moves
         <div className={styles.sideBoxInner} data-play-side>
           {opponent}
           <div className={styles.playScroll}>{left}</div>
-          <div className={styles.gameMessage}>{message}</div>
-          {actions}
         </div>
       </div>
       <div className={styles.sideBox} data-area="right">
         <div className={styles.sideBoxInner} data-play-side>
           {moves ?? <MovesBox startFen={START_FEN} opening={null} moves={[]} shown={0} onShow={() => {}} />}
           {right}
+          <div className={styles.gameButtons}>
+            <div className={styles.gameMessage}>{message}</div>
+            {actions}
+          </div>
           <div className={styles.boardControls}><div ref={controls} /></div>
         </div>
       </div>

@@ -186,3 +186,19 @@
   cursor: default;
   opacity: 0.6;
 }
+
+/* A low window leaves less room between the Play button and the board's buttons. */
+@media (max-height: 680px) {
+  .gameActions {
+    gap: var(--space-1);
+  }
+
+  .side,
+  .takeBack {
+    min-height: 2rem;
+  }
+
+  .action {
+    min-height: 2.75rem;
+  }
+}

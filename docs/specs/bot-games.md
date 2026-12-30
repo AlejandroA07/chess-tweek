@@ -114,7 +114,7 @@ As built, for the owner to change:
 Owner decisions of 2026-12-29 for issue #280.
 
 - A switch in the settings shows the most common Lichess moves for the position, as in the Explorer. Choosing one plays it.
-- They are the moves of Lichess Rapid players from 200 below to 200 above the owner's rating (owner decision of 2026-12-30). That is the app's one rating, and 1500 without one (`player-rating.md`). Stockfish's rating does not change them, and the Explorer keeps its own range.
+- They are the moves of Lichess Rapid players from 200 below to 200 above the owner's rating, rounded to the nearest hundred: 1690 counts as 1700, so from 1500 to 1900 (owner decisions of 2026-12-30). That is the app's one rating, and 1500 without one (`player-rating.md`). Stockfish's rating does not change them, and the Explorer keeps its own range.
 - A game that shows them does not count: a win does not count towards beating the rating, and a loss or a draw does not end the streak.
 
 As built, for the owner to change:

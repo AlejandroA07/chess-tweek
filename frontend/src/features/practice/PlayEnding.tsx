@@ -22,16 +22,15 @@ export function PlayEnding({ side, ending, busy, finished, moved, canOfferDraw, 
   onAbort: (endStreak: boolean) => void
 }) {
   const ask = (text: string, ...answers: GameQuestion['answers']): GameQuestion =>
-    ({ text, answers, onKeepPlaying: () => onEnding(null) })
-  const endStreak = { label: 'Abort and end the streak', onChoose: () => onAbort(true) }
+    ({ text, answers, onCancel: () => onEnding(null) })
+  const endStreak = { label: 'Abort', onChoose: () => onAbort(true) }
   const questions: Record<Ending, GameQuestion> = {
-    resign: ask('Resigning counts as a loss.', { label: 'Resign the game', onChoose: onResign }),
-    draw: ask('If Stockfish agrees, the game is a draw, and a draw ends your winning streak.',
-      { label: 'Offer a draw', onChoose: onDraw }),
-    abort: ask('An aborted game is not kept and does not count.', { label: 'Abort the game', onChoose: () => onAbort(false) }),
-    'abort-losing': ask('You are losing, so aborting ends your winning streak.', endStreak),
-    'abort-unjudged': ask('Stockfish could not check whether you are losing. Try again, or abort and let your winning streak end.',
-      endStreak, { label: 'Try again', onChoose: () => onAbort(false) }),
+    resign: ask('This counts as a loss.', { label: 'Resign', onChoose: onResign }),
+    draw: ask('A draw ends your winning streak.', { label: 'Draw', onChoose: onDraw }),
+    abort: ask('The game will not count.', { label: 'Abort', onChoose: () => onAbort(false) }),
+    'abort-losing': ask('You are losing, so this ends your winning streak.', endStreak),
+    'abort-unjudged': ask('Stockfish could not check whether you are losing. Aborting now ends your winning streak.',
+      { label: 'Try again', onChoose: () => onAbort(false) }, endStreak),
   }
   const start = (next: Ending, possible: boolean) => possible && !finished ? () => onEnding(next) : null
   return (

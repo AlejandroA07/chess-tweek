@@ -173,9 +173,9 @@ describe('Play against Stockfish', () => {
         : url === `${BASE}/7/replies/3` ? json(later) : undefined, home({ game: afterE5() }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Draw' }))
-    expect(screen.getByText(/a draw ends your winning streak/)).toBeInTheDocument()
+    expect(screen.getByText('A draw ends your winning streak.')).toBeInTheDocument()
     expect(requests).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Offer a draw' }))
+    fireEvent.click(answer('Draw'))
     expect(await screen.findByText('Stockfish stands better and plays on.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Draw' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled()
@@ -183,7 +183,7 @@ describe('Play against Stockfish', () => {
     play('g1', 'white knight', 'f3')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Draw' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Draw' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Offer a draw' }))
+    fireEvent.click(answer('Draw'))
     expect(await screen.findByText('Draw by agreement.')).toBeInTheDocument()
     expect(requests.filter((request) => request.endsWith('/draw'))).toHaveLength(2)
   })
@@ -456,10 +456,23 @@ describe('Play against Stockfish', () => {
     renderPlay()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Resign' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }))
+    // The buttons stay under the box, and each opens its own question.
+    expect(screen.getByRole('dialog', { name: 'End the game?' })).toHaveTextContent('This counts as a loss.')
+    fireEvent.click(screen.getByRole('button', { name: 'Abort' }))
+    expect(screen.getByRole('dialog', { name: 'End the game?' })).toHaveTextContent('The game will not count.')
+    for (const leave of [
+      () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+      () => fireEvent.keyDown(document.body, { key: 'Escape' }),
+      () => fireEvent.pointerDown(document.body),
+    ]) {
+      leave()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(requests.some((request) => request.includes('/resign'))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Resign the game' }))
+    fireEvent.click(answer('Resign'))
 
     expect(await screen.findByText('You resigned.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', `#/games/bot/${STORED}`)
@@ -476,12 +489,12 @@ describe('Play against Stockfish', () => {
       home({ game: afterE5() }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
-    expect(screen.getByText('An aborted game is not kept and does not count.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }))
+    expect(screen.getByText('The game will not count.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(requests.some((request) => request.includes('/abort'))).toBe(false)
     // The way back to the starting position is to abort, so that button asks the same.
     fireEvent.click(screen.getByRole('button', { name: 'Starting position' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    fireEvent.click(answer('Abort'))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Starting position' })).toBeDisabled()
     expect(requests).toContain(`POST ${BASE}/7/abort {"endStreak":false}`)
@@ -500,7 +513,7 @@ describe('Play against Stockfish', () => {
     }, home({ game: waiting }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    fireEvent.click(answer('Abort'))
     await start()
     const before = requests.length
     await act(() => Promise.resolve(answerReply(json({ error: 'bot_game_not_found' }, 404))))
@@ -517,12 +530,12 @@ describe('Play against Stockfish', () => {
     }, home({ game: afterE5() }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    fireEvent.click(answer('Abort'))
     expect(await screen.findByText(/^Stockfish could not check whether you are losing\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('You are losing, so aborting ends your winning streak.')).toBeInTheDocument()
+    expect(await screen.findByText('You are losing, so this ends your winning streak.')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'The game' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Abort and end the streak' }))
+    fireEvent.click(answer('Abort'))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
     expect(requests.filter((request) => request.includes('/abort'))).toEqual([
       `POST ${BASE}/7/abort {"endStreak":false}`, `POST ${BASE}/7/abort {"endStreak":false}`, `POST ${BASE}/7/abort {"endStreak":true}`,
@@ -674,6 +687,11 @@ const REPERTOIRES = [
 ]
 
 function noFailure() {}
+
+/** The button that ends the game, in the box that asks first. */
+function answer(name: string) {
+  return within(screen.getByRole('dialog', { name: 'End the game?' })).getByRole('button', { name })
+}
 
 /** Stockfish's rating, before a game. */
 function rating() {

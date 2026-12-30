@@ -1,13 +1,13 @@
 // The buttons under a game against an opponent: the side to play, and Abort, Draw and Resign
 // (docs/specs/bot-games.md, "The game's buttons"). It holds no rules of any game: the page says what
 // each button does, and what is asked first.
-import { useId } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, type RefObject } from 'react'
 import styles from './GameActions.module.css'
 
 export type GameSide = 'white' | 'black'
 
-/** What is asked before a game ends; the last way out is always to keep playing. */
-export type GameQuestion = { text: string; answers: { label: string; onChoose: () => void }[]; onKeepPlaying: () => void }
+/** What is asked before a game ends; it can always be cancelled. */
+export type GameQuestion = { text: string; answers: { label: string; onChoose: () => void }[]; onCancel: () => void }
 
 const ACTIONS = [
   { name: 'abort', label: 'Abort', icon: 'M6 6l12 12M18 6L6 18' },
@@ -28,6 +28,7 @@ export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign,
   busy: boolean
 }) {
   const name = useId()
+  const boxRef = useRef<HTMLDivElement>(null)
   const handlers = { abort: onAbort, draw: onDraw, resign: onResign }
   return (
     <div className={styles.gameActions}>
@@ -41,7 +42,8 @@ export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign,
           </label>
         ))}
       </div>
-      {question === null ? (
+      <div ref={boxRef} className={styles.ends}>
+        {question !== null && <Question question={question} busy={busy} within={boxRef} />}
         <div className={styles.bar} role="group" aria-label="End the game">
           {ACTIONS.map((action) => (
             <button key={action.name} className={styles.action} type="button" data-action={action.name}
@@ -54,15 +56,48 @@ export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign,
             </button>
           ))}
         </div>
-      ) : (
-        <div className={styles.question} role="group" aria-label="End the game?">
-          <p role="status">{question.text}</p>
-          {question.answers.map(({ label, onChoose }) => (
-            <button key={label} type="button" data-answer disabled={busy} onClick={onChoose}>{label}</button>
-          ))}
-          <button type="button" disabled={busy} onClick={question.onKeepPlaying}>Keep playing</button>
-        </div>
-      )}
+      </div>
+    </div>
+  )
+}
+
+/** Opens over the buttons, which stay where they are. Escape or a press elsewhere cancels. */
+function Question({ question: { text, answers, onCancel }, busy, within }: {
+  question: GameQuestion
+  busy: boolean
+  /** The element that holds the buttons and this box. */
+  within: RefObject<HTMLElement | null>
+}) {
+  const popupRef = useRef<HTMLDivElement>(null)
+  const textId = useId()
+  const cancel = useEffectEvent(onCancel)
+  useEffect(() => {
+    const before = document.activeElement
+    popupRef.current?.focus({ preventScroll: true })
+    const pressed = (event: PointerEvent) => {
+      if (event.target instanceof Node && within.current?.contains(event.target) !== true) cancel()
+    }
+    const typed = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancel()
+    }
+    document.addEventListener('pointerdown', pressed)
+    document.addEventListener('keydown', typed)
+    return () => {
+      document.removeEventListener('pointerdown', pressed)
+      document.removeEventListener('keydown', typed)
+      // The focus was in the box that is gone, so it goes back to the button that opened it.
+      if (document.activeElement === document.body && before instanceof HTMLElement) before.focus({ preventScroll: true })
+    }
+  }, [within])
+  return (
+    <div ref={popupRef} className={styles.question} role="dialog" aria-label="End the game?" aria-describedby={textId} tabIndex={-1}>
+      <p id={textId}>{text}</p>
+      <div className={styles.answers}>
+        {answers.map(({ label, onChoose }) => (
+          <button key={label} type="button" data-answer disabled={busy} onClick={onChoose}>{label}</button>
+        ))}
+        <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
     </div>
   )
 }

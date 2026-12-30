@@ -85,7 +85,7 @@ Owner decisions of 2026-12-30.
 As built, for the owner to change:
 
 - What cannot be used at the moment stays in its place, turned off: the side during a game, and the three buttons before and after one.
-- Each of the three asks before it does anything.
+- Each of the three asks first, in a small box over the buttons, which stay where they are (owner request, 2026-12-30). It names the button again beside Cancel. Escape or a press elsewhere cancels too.
 
 ## Draw
 

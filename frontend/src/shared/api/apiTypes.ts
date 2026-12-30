@@ -1480,7 +1480,7 @@ export interface WoodpeckerStepResponse {
     result: WoodpeckerResultResponse | null;
 }
 
-export type BotGameEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "resignation" | "timeout";
+export type BotGameEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "resignation" | "timeout" | "agreement";
 
 export type BotGamePhase = "owner_to_move" | "bot_to_move" | "finished";
 

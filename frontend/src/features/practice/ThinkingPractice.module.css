@@ -1191,24 +1191,6 @@
   margin: 0;
 }
 
-/* Abort and Resign, and what each asks before it is done. */
-.gameEnding {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.gameEnding > p {
-  flex: 1 0 100%;
-  font-size: 0.8125rem;
-}
-
-.gameEnding button {
-  flex: 1 1 auto;
-  padding-inline: var(--space-2);
-  white-space: nowrap;
-}
-
 .standingTop {
   display: grid;
   flex: none;
@@ -1221,23 +1203,25 @@
   line-height: 1.45;
 }
 
-/* The timer and the Play button keep to the middle. */
 .standingMiddle {
   display: grid;
   flex: none;
   justify-items: start;
-  gap: var(--space-3);
-  margin-block: auto;
+}
+
+/* The timer, half of 2.5rem above it, stands at the middle of the board, and the Play button hangs
+   under it (owner request, 2026-12-30). */
+@media (min-width: 1200px) {
+  .standingMiddle {
+    position: absolute;
+    top: calc(50% - 1.25rem);
+  }
 }
 
 @media (max-width: 1199px) {
   .playScroll {
     flex: none;
     overflow: visible;
-  }
-
-  .standingMiddle {
-    margin-block: 0;
   }
 
   /* The board's buttons stay next to the board. */

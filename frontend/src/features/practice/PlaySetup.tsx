@@ -1,6 +1,7 @@
 // Play against Stockfish before a game: what it is played with, and the Play button; and the column
 // beside the board, before and during a game (docs/specs/bot-games.md, "The page").
 import { useState, type ReactNode } from 'react'
+import { GameActions } from '../../shared/ui/GameActions'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { START_FEN } from '../openings/openingExplorer'
 import { PlayArea } from './PlayArea'
@@ -25,6 +26,8 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
 }) {
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const { choices, ratings } = home
+  const decided = settings.openings.length > 0 ? 'The chosen opening decides your side' : undefined
+  const chooseSide = decided !== undefined || starting ? null : (next: GameSettings['side']) => onChange({ ...settings, side: next })
   const side = settings.openings.length === 0 ? settings.side : sideAgainst(settings.openings, home)
   return (
     <PlayArea
@@ -41,9 +44,8 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
           actions={(
             <PlayButtons
               onRestart={null}
-              flipTitle={settings.openings.length === 0 ? 'Flip board' : 'The chosen opening decides your side'}
-              onFlip={settings.openings.length > 0 || starting ? null
-                : () => onChange({ ...settings, side: side === 'white' ? 'black' : 'white' })}
+              flipTitle={decided}
+              onFlip={chooseSide && (() => chooseSide(side === 'white' ? 'black' : 'white'))}
               moves={{ on: movesOn, disabled: starting, onTurn: onMovesOn }}
               within={controlsHost?.parentElement ?? null}
             />
@@ -54,6 +56,8 @@ export function PlaySetup({ home, settings, starting, error, movesOn, onMovesOn,
       left={<PlayOpenings home={home} openings={settings.openings} disabled={starting}
         onChange={(openings) => onChange({ ...settings, side: 'white', openings })} />}
       message={error !== null && <p className={styles.error} role="alert">{error}</p>}
+      actions={<GameActions side={side} onSide={chooseSide} sideNote={decided} busy={starting} question={null}
+        onAbort={null} onDraw={null} onResign={null} />}
       controls={setControlsHost}
       right={(
         <Standing rating={(

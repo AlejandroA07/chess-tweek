@@ -381,7 +381,14 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(search.right).toBeLessThan(board.x)
     expect(Math.abs(steps.bottom - board.bottom)).toBeLessThan(8)
     expect(flip.x).toBeGreaterThanOrEqual(steps.right)
-    // Right: the rating at the top, the timer over the Play button in the middle, and the buttons in
+    const side = await boxOf(page.getByRole('radiogroup', { name: 'Your side' }))
+    const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
+    expect(ends.right).toBeLessThan(board.x)
+    expect(ends.y).toBeGreaterThan(side.bottom)
+    expect(Math.abs(ends.bottom - board.bottom)).toBeLessThan(8)
+    // The timer is at the middle of the board, before a game and during it.
+    expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
+    // Right: the rating at the top, the timer in the middle over the Play button, and the buttons in
     // the bottom corner, on one line.
     for (const box of [rating, clock, play, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
@@ -416,6 +423,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     const running = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
     expect(running.height).toBe(clock.height)
+    expect(Math.abs(running.y - clock.y)).toBeLessThan(2)
 
     const from = await centre(page, 'e2')
     const to = await centre(page, 'e4')
@@ -449,12 +457,12 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(listed.right).toBeLessThan(board.x)
     await expect(page.getByText('This game does not count: it shows the most common moves.')).toBeVisible()
     await page.getByRole('button', { name: 'Abort', exact: true }).click()
-    expect((await boxOf(page.getByRole('button', { name: 'Abort the game' }))).x).toBeGreaterThan(board.right)
+    expect((await boxOf(page.getByRole('button', { name: 'Abort the game' }))).right).toBeLessThan(board.x)
     await page.getByRole('button', { name: 'Keep playing' }).click()
 
-    await page.getByRole('button', { name: 'Resign' }).click()
+    await page.getByRole('button', { name: 'Resign', exact: true }).click()
     const keep = await boxOf(page.getByRole('button', { name: 'Keep playing' }))
-    expect(keep.x).toBeGreaterThan(board.right)
+    expect(keep.right).toBeLessThan(board.x)
     expect(keep.bottom).toBeLessThanOrEqual(height)
     await page.getByRole('button', { name: 'Resign the game' }).click()
     await expect(page.getByText('You resigned.')).toBeVisible()

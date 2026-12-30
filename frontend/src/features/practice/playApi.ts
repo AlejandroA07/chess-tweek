@@ -35,6 +35,7 @@ export class PlayRequestError extends TrainingRequestError<
   | 'stale'
   | 'in_progress'
   | 'losing'
+  | 'draw_refused'
   | 'not_found'
   | 'illegal_move'
   | 'repertoire_not_found'
@@ -92,6 +93,11 @@ export async function resign(id: number): Promise<BotGame | null> {
   return response.status === 204 ? null : game(response)
 }
 
+/** Offers a draw; the server refuses with `draw_refused` where Stockfish stands better. */
+export async function offerDraw(id: number): Promise<BotGame> {
+  return game(await post(`${base}/${id}/draw`))
+}
+
 /** Says that the most common moves show, or not; a game that showed them after its first move stays marked. */
 export async function markCommonMoves(id: number, on: boolean): Promise<BotGame> {
   return game(await post(`${base}/${id}/common-moves`, { on }))
@@ -131,6 +137,7 @@ const ERRORS: Record<string, PlayRequestError['code']> = {
   [SERVER_ERROR.botGameInProgress]: 'in_progress',
   [SERVER_ERROR.botGameNotFound]: 'not_found',
   [SERVER_ERROR.botGameLosing]: 'losing',
+  [SERVER_ERROR.botGameDrawRefused]: 'draw_refused',
   [SERVER_ERROR.illegalMove]: 'illegal_move',
   [SERVER_ERROR.repertoireNotFound]: 'repertoire_not_found',
   [SERVER_ERROR.engineBusy]: 'engine_busy',
@@ -157,6 +164,8 @@ export function playFailureText(failure: unknown, fallback: string) {
       return 'That move is not legal in this position. Choose another move.'
     case 'repertoire_not_found':
       return 'A chosen repertoire no longer exists. Take it off the list.'
+    case 'draw_refused':
+      return 'Stockfish stands better and plays on.'
     case 'in_progress':
       return 'A game is still being played, perhaps in another tab.'
     case 'engine_busy':

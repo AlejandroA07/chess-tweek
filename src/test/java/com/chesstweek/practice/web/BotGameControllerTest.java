@@ -203,6 +203,42 @@ class BotGameControllerTest {
     }
 
     @Test
+    void agreesToADrawUnlessStockfishStandsBetter() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            long id = id(owner.perform(write(post(BASE), CARO_KANN)).andReturn());
+            // Nothing to draw before the first move, nor while Stockfish is to move.
+            draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+            owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}")).andExpect(status().isOk());
+            draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+            assertThat(judgements).isZero();
+            owner.perform(write(post(BASE + "/" + id + "/replies/1"), null)).andExpect(status().isOk());
+
+            // The owner is White, so a score below zero is Stockfish's.
+            for (var better : List.of(new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a2a3"), -51, null),
+                    new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a2a3"), null, -3))) {
+                judged = better;
+                draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_draw_refused"));
+            }
+            judged = PositionAnalysis.Result.failed(PositionAnalysis.Status.ENGINE_BUSY);
+            draw(owner, id).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("engine_busy"));
+            owner.perform(get(BASE).cookie(SESSION)).andExpect(jsonPath("$.game.phase").value("owner_to_move"));
+
+            judged = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a2a3"), -50, null);
+            draw(owner, id).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ending").value("agreement"))
+                    .andExpect(jsonPath("$.result").value("draw"))
+                    .andExpect(jsonPath("$.storedGameId").isString());
+            owner.perform(get(BASE).cookie(SESSION)).andExpect(jsonPath("$.ratings[0].draws").value(1));
+            draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+        }
+    }
+
+    private static ResultActions draw(MockMvc owner, long id) throws Exception {
+        return owner.perform(write(post(BASE + "/" + id + "/draw"), null));
+    }
+
+    @Test
     void marksAGameThatShowsTheMostCommonMoves() throws Exception {
         try (var application = start()) {
             MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
@@ -278,7 +314,7 @@ class BotGameControllerTest {
                 owner.perform(write(post(BASE + "/" + id + path), "{}")).andExpect(status().isBadRequest());
                 owner.perform(write(post(BASE + "/" + id + path), null)).andExpect(status().isBadRequest());
             }
-            for (String path : List.of("/0/resign", "/0/clock", "/" + id + "/replies/600", "/" + id + "/replies/-1")) {
+            for (String path : List.of("/0/resign", "/0/draw", "/0/clock", "/" + id + "/replies/600", "/" + id + "/replies/-1")) {
                 owner.perform(write(post(BASE + path), null)).andExpect(status().isBadRequest());
             }
 
@@ -304,7 +340,7 @@ class BotGameControllerTest {
             String game = BASE + "/" + id;
             record Write(String path, String body) {}
             for (Write write : List.of(new Write(BASE, CARO_KANN), new Write(game + "/moves/0", "{\"move\":\"e2e4\"}"),
-                    new Write(game + "/replies/0", null), new Write(game + "/resign", null),
+                    new Write(game + "/replies/0", null), new Write(game + "/resign", null), new Write(game + "/draw", null),
                     new Write(game + "/abort", "{\"endStreak\":true}"), new Write(game + "/common-moves", "{\"on\":true}"),
                     new Write(game + "/clock", null))) {
                 disconnected.perform(write(post(write.path()), write.body())).andExpect(status().isUnauthorized());

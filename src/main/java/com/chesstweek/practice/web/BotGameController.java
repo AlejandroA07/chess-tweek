@@ -185,14 +185,18 @@ public final class BotGameController {
             @PathVariable("gameId") long gameId,
             @RequestBody(required = false) AbortRequest body) {
         boolean valid = gameId > 0 && body != null && body.endStreak() != null;
-        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
-            BotGamePlay.Aborted aborted = play.abort(account, gameId, body.endStreak());
-            if (aborted.losing()) {
-                return error(HttpStatus.CONFLICT, TrainingErrorCodes.BOT_GAME_LOSING);
-            }
-            return aborted.engine() == null
-                    ? outcome(account, gameId, aborted.outcome()) : engineFailure(playerStatus(aborted.engine()));
-        });
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> ended(account, gameId,
+                play.abort(account, gameId, body.endStreak()), TrainingErrorCodes.BOT_GAME_LOSING));
+    }
+
+    /** Offers a draw, which Stockfish refuses where it stands better. */
+    @PostMapping("/{gameId}/draw")
+    public ResponseEntity<?> draw(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0, account -> ended(account, gameId,
+                play.offerDraw(account, gameId), TrainingErrorCodes.BOT_GAME_DRAW_REFUSED));
     }
 
     /** Asked when the owner's clock reaches zero on the page; the server's own clock decides. */
@@ -203,6 +207,14 @@ public final class BotGameController {
             @PathVariable("gameId") long gameId) {
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0,
                 account -> outcome(account, gameId, games.checkClock(account, gameId)));
+    }
+
+    private ResponseEntity<?> ended(String account, long gameId, BotGamePlay.Ended ended, String refusal) {
+        if (ended.refused()) {
+            return error(HttpStatus.CONFLICT, refusal);
+        }
+        return ended.engine() == null
+                ? outcome(account, gameId, ended.outcome()) : engineFailure(playerStatus(ended.engine()));
     }
 
     private ResponseEntity<?> outcome(String account, long gameId, BotGames.Outcome outcome) {
@@ -380,7 +392,8 @@ public final class BotGameController {
         FIFTY_MOVE_RULE,
         MOVE_LIMIT,
         RESIGNATION,
-        TIMEOUT;
+        TIMEOUT,
+        AGREEMENT;
 
         /** The value for BotGames.Ending; the compiler requires a case for each of its values. */
         static BotGameEnding from(BotGames.Ending value) {
@@ -393,6 +406,7 @@ public final class BotGameController {
                 case MOVE_LIMIT -> MOVE_LIMIT;
                 case RESIGNATION -> RESIGNATION;
                 case TIMEOUT -> TIMEOUT;
+                case AGREEMENT -> AGREEMENT;
             };
         }
 

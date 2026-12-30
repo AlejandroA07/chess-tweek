@@ -27,11 +27,11 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 
 Owner decisions of 2026-12-29 for issue #280 and of 2026-12-30.
 
-- **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on.
-- **Right of the board:** Stockfish's rating at the top, the timer with the Play button under it in the middle, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. During a game, Abort and Resign are above them. There is no streak, highest rating beaten or table of results.
+- **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on. In the bottom corner are the game's buttons.
+- **Right of the board:** Stockfish's rating at the top, the timer in the middle with the Play button under it, and in the bottom corner the Explorer's arrows, Starting position, Flip board and Settings. The timer stands level with the middle of the board. There is no streak, highest rating beaten or table of results.
 - **The rating.** Under the word "Stockfish" is a box like the timer's, only a little wider than its number. Every rating is green once it is beaten and red until then.
 - **Starting.** The **Play** button starts the game. It is as big as the timer, in a darker colour than the app's other filled buttons. The rating, the timer, the side and the openings can be changed until then.
-- **Side.** The owner plays White, or Black after flipping the board. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
+- **Side.** The owner chooses White or Black, or flips the board, which is the same choice. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
 - **Fields.** The line round the opening search is as quiet as the one round the timer, also while it is in use.
 
 As built:
@@ -40,7 +40,7 @@ As built:
 - Before Play the board is only to look at, and nothing is set up on the server.
 - With openings of both sides, the board shows White until Play, because the one to be played is picked then.
 - A game the owner leaves before their first move is dropped. It counts nowhere.
-- Resign appears after the owner's first move; before it, Abort is enough.
+- Before the owner's first move only Abort works; Draw and Resign are there but turned off.
 - The arrows only look back. No move is taken back.
 - Starting position works during a game and asks what Abort asks, because leaving the game is the way back to it.
 
@@ -74,6 +74,26 @@ As built:
 - A repertoire is named after its opening and told apart by its subname. One without a subname is listed as "Main repertoire".
 - A checkbox shows a dash when only some of what is under it is chosen.
 - What was chosen is listed under the search, with its side and a way to remove it, also while the repertoires are folded away.
+
+## The game's buttons
+
+Owner decisions of 2026-12-30.
+
+- Under the left column are White and Black, to choose the side, and under them Abort, Draw and Resign, always in the same place.
+- They are one component for every board with a game against an opponent (`frontend/src/shared/ui/GameActions.tsx`). Play against Stockfish is the only such board now.
+
+As built, for the owner to change:
+
+- What cannot be used at the moment stays in its place, turned off: the side during a game, and the three buttons before and after one.
+- Each of the three asks before it does anything.
+
+## Draw
+
+The owner asked for a Draw button on 2026-12-30. As built, for the owner to change:
+
+- The owner offers a draw on their own move, after their first one. Stockfish agrees unless its quick evaluation puts it more than half a pawn ahead or it has a forced mate.
+- A draw by agreement is stored in Games and counts as any other draw, so it ends the winning streak.
+- A refused draw can be offered again after the next move.
 
 ## Abort
 

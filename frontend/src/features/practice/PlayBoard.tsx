@@ -8,7 +8,7 @@ import { CommonMoves } from './GuidedGameCommonMoves'
 import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
-import { abort, checkClock, loadBotGames, markCommonMoves, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, type BotGame } from './playApi'
+import { abort, checkClock, loadBotGames, markCommonMoves, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, type BotGame } from './playApi'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
 
@@ -34,8 +34,10 @@ export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSes
   const [message, setMessage] = useState<string | null>(null)
   /** The bot could not move, and the owner has to ask again. */
   const [replyFailed, setReplyFailed] = useState(false)
-  /** Resign or Abort was pressed, and waits for the owner to confirm. */
+  /** Abort, Draw or Resign was pressed, and waits for the owner to confirm. */
   const [ending, setEnding] = useState<Ending | null>(null)
+  /** The half-moves played when Stockfish last refused a draw: it is asked once in each position. */
+  const [refusedAt, setRefusedAt] = useState<number | null>(null)
   // A move that could not be played is taken off the board by drawing it afresh.
   const [boardKey, setBoardKey] = useState(0)
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
@@ -141,6 +143,20 @@ export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSes
     }
   }
 
+  const askDraw = async () => {
+    setBusy('end')
+    setMessage(null)
+    try {
+      update(await offerDraw(game.id))
+    } catch (failure) {
+      if (failure instanceof PlayRequestError && failure.code === 'draw_refused') setRefusedAt(game.ply)
+      await fail(failure, 'The draw could not be offered.')
+    } finally {
+      setEnding(null)
+      setBusy(null)
+    }
+  }
+
   const takeAway = async (endStreak: boolean) => {
     setBusy('end')
     setMessage(null)
@@ -240,11 +256,12 @@ export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSes
           {replyFailed && botTurn && (
             <button className={styles.textButton} type="button" onClick={() => void reply()}>Ask Stockfish again</button>
           )}
-          {!finished && (
-            <PlayEnding ending={ending} busy={busy !== null} canResign={moved} onEnding={setEnding}
-              onResign={() => void giveUp()} onAbort={(endStreak) => void takeAway(endStreak)} />
-          )}
         </>
+      )}
+      actions={(
+        <PlayEnding side={game.ownerSide} ending={ending} busy={busy !== null} finished={finished} moved={moved}
+          canOfferDraw={moved && ownerTurn && refusedAt !== game.ply} onEnding={setEnding}
+          onResign={() => void giveUp()} onDraw={() => void askDraw()} onAbort={(endStreak) => void takeAway(endStreak)} />
       )}
       controls={setControlsHost}
       right={right(ownerMs, game.clockRunning && busy === null)}

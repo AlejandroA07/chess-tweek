@@ -181,6 +181,23 @@ class BotGameService implements BotGames {
 
     @Override
     @Transactional
+    public Outcome agreeDraw(String accountId, long gameId, int ply) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (row.ending() != null || row.ply() != ply || !row.ownerToMove() || !row.ownerHasMoved()) {
+            return Outcome.STALE;
+        }
+        if (!finishIfTimeIsUp(accountId, row)) {
+            finish(accountId, row, ownerMs(row), Ending.AGREEMENT, Result.DRAW);
+        }
+        return Outcome.DONE;
+    }
+
+    @Override
+    @Transactional
     public Outcome commonMoves(String accountId, long gameId, boolean on) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
@@ -299,7 +316,8 @@ class BotGameService implements BotGames {
             case STALEMATE -> CatalogGame.Status.STALEMATE;
             case RESIGNATION -> CatalogGame.Status.RESIGN;
             case TIMEOUT -> CatalogGame.Status.OUT_OF_TIME;
-            case INSUFFICIENT_MATERIAL, THREEFOLD_REPETITION, FIFTY_MOVE_RULE, MOVE_LIMIT -> CatalogGame.Status.DRAW;
+            case INSUFFICIENT_MATERIAL, THREEFOLD_REPETITION, FIFTY_MOVE_RULE, MOVE_LIMIT, AGREEMENT ->
+                    CatalogGame.Status.DRAW;
         };
     }
 

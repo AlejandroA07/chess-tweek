@@ -40,6 +40,8 @@ export function resultText({ ending, result }: Pick<BotGame, 'ending' | 'result'
         : result === 'win' ? 'You won: Stockfish ran out of time.' : 'You lost: your time ran out.'
     case 'resignation':
       return 'You resigned.'
+    case 'agreement':
+      return 'Draw by agreement.'
     case 'stalemate':
       return 'Draw by stalemate.'
     case 'insufficient_material':

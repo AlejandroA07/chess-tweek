@@ -1,49 +1,41 @@
-// Resign and Abort during a game, and what each asks first (docs/specs/bot-games.md, "Abort").
-import type { ReactNode } from 'react'
-import styles from './ThinkingPractice.module.css'
+// Abort, Draw and Resign during a game against Stockfish, and what each asks first
+// (docs/specs/bot-games.md, "The game's buttons", "Abort" and "Draw").
+import { GameActions, type GameQuestion } from '../../shared/ui/GameActions'
+import type { BotGame } from './playApi'
 
 /** What waits to be confirmed; the server found the owner losing, or Stockfish could not judge. */
-export type Ending = 'resign' | 'abort' | 'abort-losing' | 'abort-unjudged'
+export type Ending = 'resign' | 'draw' | 'abort' | 'abort-losing' | 'abort-unjudged'
 
-export function PlayEnding({ ending, busy, canResign, onEnding, onResign, onAbort }: {
+export function PlayEnding({ side, ending, busy, finished, moved, canOfferDraw, onEnding, onResign, onDraw, onAbort }: {
+  side: BotGame['ownerSide']
   ending: Ending | null
   busy: boolean
-  /** Before the owner's first move there is nothing to lose yet. */
-  canResign: boolean
+  finished: boolean
+  /** Before the owner's first move there is nothing to lose or to draw yet. */
+  moved: boolean
+  /** On the owner's move, once in each position. */
+  canOfferDraw: boolean
   onEnding: (ending: Ending | null) => void
   onResign: () => void
+  onDraw: () => void
   /** `endStreak` agrees that the winning streak ends with the game. */
   onAbort: (endStreak: boolean) => void
 }) {
-  if (ending === null) {
-    return (
-      <div className={styles.gameEnding}>
-        <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onEnding('abort')}>Abort</button>
-        {canResign && (
-          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onEnding('resign')}>Resign</button>
-        )}
-      </div>
-    )
+  const ask = (text: string, ...answers: GameQuestion['answers']): GameQuestion =>
+    ({ text, answers, onKeepPlaying: () => onEnding(null) })
+  const endStreak = { label: 'Abort and end the streak', onChoose: () => onAbort(true) }
+  const questions: Record<Ending, GameQuestion> = {
+    resign: ask('Resigning counts as a loss.', { label: 'Resign the game', onChoose: onResign }),
+    draw: ask('If Stockfish agrees, the game is a draw, and a draw ends your winning streak.',
+      { label: 'Offer a draw', onChoose: onDraw }),
+    abort: ask('An aborted game is not kept and does not count.', { label: 'Abort the game', onChoose: () => onAbort(false) }),
+    'abort-losing': ask('You are losing, so aborting ends your winning streak.', endStreak),
+    'abort-unjudged': ask('Stockfish could not check whether you are losing. Try again, or abort and let your winning streak end.',
+      endStreak, { label: 'Try again', onChoose: () => onAbort(false) }),
   }
-  const ask = (text: string, label: string, onConfirm: () => void, extra: ReactNode = null) => (
-    <div className={styles.gameEnding} role="group" aria-label={ending === 'resign' ? 'Resign?' : 'Abort?'}>
-      <p role="status">{text}</p>
-      <button className={styles.primaryButton} type="button" disabled={busy} onClick={onConfirm}>{label}</button>
-      {extra}
-      <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onEnding(null)}>Keep playing</button>
-    </div>
+  const start = (next: Ending, possible: boolean) => possible && !finished ? () => onEnding(next) : null
+  return (
+    <GameActions side={side} onSide={null} busy={busy} question={ending === null || finished ? null : questions[ending]}
+      onAbort={start('abort', true)} onDraw={start('draw', canOfferDraw)} onResign={start('resign', moved)} />
   )
-  switch (ending) {
-    case 'resign':
-      return ask('Resigning counts as a loss.', 'Resign the game', onResign)
-    case 'abort':
-      return ask('An aborted game is not kept and does not count.', 'Abort the game', () => onAbort(false))
-    case 'abort-losing':
-      return ask('You are losing, so aborting ends your winning streak.', 'Abort and end the streak', () => onAbort(true))
-    case 'abort-unjudged':
-      return ask('Stockfish could not check whether you are losing. Try again, or abort and let your winning streak end.',
-        'Abort and end the streak', () => onAbort(true), (
-          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onAbort(false)}>Try again</button>
-        ))
-  }
 }

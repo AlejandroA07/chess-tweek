@@ -26,6 +26,8 @@ public interface BotGames {
     int MAX_OPENING_NAME = 160;
     /** How far behind, in hundredths of a pawn, the owner is losing: aborting then ends the streak. */
     int LOSING_CENTIPAWNS = 200;
+    /** How far ahead, in hundredths of a pawn, the bot may be and still agree to a draw. */
+    int DRAW_CENTIPAWNS = 50;
 
     /** The account's unfinished game, or else its last one, whose settings start the next. */
     Optional<Game> latest(String accountId);
@@ -63,6 +65,9 @@ public interface BotGames {
     /** Resigns: a loss, like checkmate. Before the owner's first move it only takes the game away. */
     Outcome resign(String accountId, long gameId);
 
+    /** Ends the game at {@code ply} as a draw by agreement, on the owner's move and after their first one. */
+    Outcome agreeDraw(String accountId, long gameId, int ply);
+
     /**
      * Shows or hides the most common moves. Once the owner has moved, a game that showed them stays
      * marked, and counts in no rating.
@@ -95,7 +100,8 @@ public interface BotGames {
         FIFTY_MOVE_RULE,
         MOVE_LIMIT,
         RESIGNATION,
-        TIMEOUT
+        TIMEOUT,
+        AGREEMENT
     }
 
     enum Result {

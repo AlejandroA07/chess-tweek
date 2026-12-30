@@ -144,6 +144,50 @@ describe('Play against Stockfish', () => {
     expect(requests).toHaveLength(3)
   })
 
+  it('chooses the side with White and Black, unless an opening decides it', async () => {
+    const requests = stub((method, url, body) => method === 'POST' && url === BASE ? json(setUp(body), 201)
+      : url.includes('/replies/') ? new Promise<Response>(() => {}) : undefined, home({ repertoires: REPERTOIRES }))
+    renderPlay()
+    await board(/seen as White/)
+    const side = (name: string) => screen.getByRole('radio', { name })
+    expect(side('White')).toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All repertoires' }))
+    expect(side('Black')).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All repertoires' }))
+    fireEvent.click(side('Black'))
+    expect(await board(/seen as Black/)).toBeInTheDocument()
+    // Flipping the board is the same choice.
+    fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+    expect(side('White')).toBeChecked()
+    fireEvent.click(side('Black'))
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await waitFor(() => expect(requests).toContain(
+      `POST ${BASE} {"rating":1500,"minutes":10,"timed":false,"side":"black","openings":[],"commonMoves":false}`))
+  })
+
+  it('offers a draw once in each position, and ends the game when Stockfish agrees', async () => {
+    const later = afterE5({ ply: 4, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] })
+    const answers = [json({ error: 'bot_game_draw_refused' }, 409), json(finished({ ending: 'agreement', result: 'draw' }))]
+    const requests = stub((method, url) => url === `${BASE}/7/draw` ? answers.shift()
+      : url === `${BASE}/7/moves/2` ? json({ ...later, ply: 3, phase: 'bot_to_move', moves: later.moves.slice(0, 3) })
+        : url === `${BASE}/7/replies/3` ? json(later) : undefined, home({ game: afterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Draw' }))
+    expect(screen.getByText(/a draw ends your winning streak/)).toBeInTheDocument()
+    expect(requests).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Offer a draw' }))
+    expect(await screen.findByText('Stockfish stands better and plays on.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Draw' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled()
+
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Draw' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Draw' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Offer a draw' }))
+    expect(await screen.findByText('Draw by agreement.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.endsWith('/draw'))).toHaveLength(2)
+  })
+
   it('takes no other choice while the game is starting', async () => {
     let answer: (response: Response) => void = () => {}
     const requests = stub((method, url) => method === 'POST' && url === BASE
@@ -260,8 +304,9 @@ describe('Play against Stockfish', () => {
 
     await start()
     // Nothing is lost yet, so the game can be left but not resigned.
-    expect(screen.getByRole('button', { name: 'Abort' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abort' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Draw' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeDisabled()
     play('e2', 'white pawn', 'e4')
     expect(await screen.findByRole('button', { name: /^e5, black pawn/ })).toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('POST')).slice(1)).toEqual([
@@ -269,7 +314,10 @@ describe('Play against Stockfish', () => {
     ])
     const region = screen.getByRole('region', { name: 'The game' })
     expect(within(region).getByRole('img', { name: '1500, not beaten' })).toBeInTheDocument()
-    expect(within(region).getByRole('button', { name: 'Resign' })).toBeInTheDocument()
+    for (const name of ['Abort', 'Draw', 'Resign']) expect(within(region).getByRole('button', { name })).toBeEnabled()
+    // The side is settled.
+    expect(within(region).getByRole('radio', { name: 'White' })).toBeChecked()
+    expect(within(region).getByRole('radio', { name: 'Black' })).toBeDisabled()
     expect(within(region).getByRole('timer', { name: 'Your clock' })).toHaveAttribute('data-running', 'true')
     // No help during a game, and nothing left to choose.
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
@@ -415,7 +463,7 @@ describe('Play against Stockfish', () => {
 
     expect(await screen.findByText('You resigned.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', `#/games/bot/${STORED}`)
-    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument()
+    for (const name of ['Abort', 'Draw', 'Resign']) expect(screen.getByRole('button', { name })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'New game' }))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
     // The next game keeps the timer as it was.
@@ -437,7 +485,7 @@ describe('Play against Stockfish', () => {
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Starting position' })).toBeDisabled()
     expect(requests).toContain(`POST ${BASE}/7/abort {"endStreak":false}`)
-    expect(screen.queryByRole('button', { name: 'Abort' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abort' })).toBeDisabled()
     expect(requests.some((request) => request.startsWith(`POST ${BASE} `))).toBe(false)
   })
 
@@ -599,6 +647,7 @@ describe('the words of Play against Stockfish', () => {
     ['timeout', 'win', 'You won: Stockfish ran out of time.'],
     ['timeout', 'draw', 'Draw: the time ran out, but the other side has only a king.'],
     ['stalemate', 'draw', 'Draw by stalemate.'],
+    ['agreement', 'draw', 'Draw by agreement.'],
     ['insufficient_material', 'draw', 'Draw: neither side has enough material to mate.'],
     ['threefold_repetition', 'draw', 'Draw by threefold repetition.'],
     ['fifty_move_rule', 'draw', 'Draw by the fifty-move rule.'],

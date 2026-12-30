@@ -282,6 +282,29 @@ class BotGameServiceTest {
     }
 
     @Test
+    void aDrawByAgreementEndsTheStreakAndIsStored() {
+        try (var application = start()) {
+            BotGames games = games(application);
+            play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
+            Game game = play(games, games.start(OWNER, 1500, 3, true, Side.WHITE, List.of(), false).game(), List.of("e2e4", "e7e5"));
+            assertThat(games.agreeDraw("other-id", game.id(), 2)).isEqualTo(Outcome.NOT_FOUND);
+            assertThat(games.agreeDraw(OWNER, game.id(), 1)).isEqualTo(Outcome.STALE);
+            assertThat(games.agreeDraw(OWNER, game.id(), 2)).isEqualTo(Outcome.DONE);
+            Game drawn = games.game(OWNER, game.id()).orElseThrow();
+            assertThat(drawn.ending()).isEqualTo(Ending.AGREEMENT);
+            assertThat(drawn.result()).isEqualTo(Result.DRAW);
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 1, 0, 0, false));
+            assertThat(application.getBean(GameCatalog.class).games(OWNER, query(GameRef.Source.BOT)).total()).isEqualTo(2);
+
+            // Out of time it is lost, not drawn.
+            Game late = play(games, games.start(OWNER, 1500, 3, true, Side.WHITE, List.of(), false).game(), List.of("e2e4", "e7e5"));
+            clock.advance(180_000);
+            assertThat(games.agreeDraw(OWNER, late.id(), 2)).isEqualTo(Outcome.DONE);
+            assertThat(games.game(OWNER, late.id()).orElseThrow().ending()).isEqualTo(Ending.TIMEOUT);
+        }
+    }
+
+    @Test
     void theOwnerTakesTheChosenSideWithoutAnOpeningAndTheOtherSideOfAnOpening() {
         try (var application = start()) {
             BotGames games = games(application);

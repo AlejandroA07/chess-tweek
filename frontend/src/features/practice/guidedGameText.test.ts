@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { playersAround, savedSummary } from './guidedGameText'
+import { playersAt, savedSummary } from './guidedGameText'
 
 describe('savedSummary', () => {
   it('counts one of each error in the singular', () => {
@@ -21,22 +21,17 @@ describe('savedSummary', () => {
   })
 })
 
-describe('playersAround', () => {
+describe('playersAt', () => {
   it.each([
-    // From 1400 to 1800.
-    [1500, [1400, 1600], '1400–1799'],
-    [1599, [1400, 1600], '1400–1799'],
-    // From 1500 to 1900.
-    [1600, [1400, 1600, 1800], '1400–1999'],
-    [1632, [1400, 1600, 1800], '1400–1999'],
-    [1690, [1400, 1600, 1800], '1400–1999'],
-    // From 1600 to 2000.
-    [1700, [1600, 1800], '1600–1999'],
-    [2350, [2200, 2500], '2200 and up'],
-    [1100, [1000, 1200], '1000–1399'],
-    [400, [0], 'up to 999'],
-    [3200, [2500], '2500 and up'],
-  ])('takes the Lichess groups around the hundred of %i', (rating, groups, text) => {
-    expect(playersAround(rating)).toEqual({ groups, text })
+    [400, 0, 'up to 999'],
+    [1000, 1000, '1000–1199'],
+    [1500, 1400, '1400–1599'],
+    [1599, 1400, '1400–1599'],
+    [1600, 1600, '1600–1799'],
+    [1632, 1600, '1600–1799'],
+    [2350, 2200, '2200–2499'],
+    [3200, 2500, '2500 and up'],
+  ])('takes the Lichess group that %i is in', (rating, group, text) => {
+    expect(playersAt(rating)).toEqual({ groups: [group], text })
   })
 })

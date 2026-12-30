@@ -5,7 +5,7 @@ import type { StepTo } from '../../shared/chess/boardSteps'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
 import { START_FEN } from '../openings/openingExplorer'
 import { CommonMoves } from './GuidedGameCommonMoves'
-import { playersAround } from './guidedGameText'
+import { playersAt } from './guidedGameText'
 import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
@@ -24,7 +24,7 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
   left: ReactNode
   /** The right column around the owner's time left. */
   right: (ownerMs: number, running: boolean) => ReactNode
-  /** The app's rating for the owner, 1500 without one; the most common moves are those of players around it. */
+  /** The app's rating for the owner, 1500 without one; the most common moves are those of players in its Lichess group. */
   ownerRating: number
   /** The switch for the most common moves, as the page remembers it. */
   movesOn: boolean
@@ -48,7 +48,7 @@ export function PlayBoard({ game, left, right, ownerRating, movesOn, onMovesOn, 
   const [turned, setTurned] = useState(false)
   // Looking back at an earlier position; the next move brings the board to the game again.
   const [lookedAt, setLookedAt] = useState({ ply: game.ply, shown: game.ply })
-  const players = useMemo(() => playersAround(ownerRating), [ownerRating])
+  const players = useMemo(() => playersAt(ownerRating), [ownerRating])
   const moved = ownerHasMoved(game)
   const finished = game.phase === 'finished'
   const ownerTurn = game.phase === 'owner_to_move'

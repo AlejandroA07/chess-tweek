@@ -49,12 +49,13 @@ As built:
 
 ## Rated and casual
 
-Owner decisions of 2026-12-30. Hints for casual games come next.
+Owner decisions of 2026-12-30.
 
 - A game is **Rated** or **Casual**, chosen above White and Black before Play. It cannot be changed during the game, so a losing game cannot be saved that way.
 - A **rated** game is like a real one: no help, no move taken back, and it counts in the score.
 - A **casual** game never counts: not in the score, the streak or towards beating the rating. It has no timer, can show the most common moves, and lets the owner take moves back.
 - **Take back** takes the owner's last move and Stockfish's answer to it away, as often as wanted.
+- **Hint** marks the piece to move. Pressed again, as **Show move**, it draws the move.
 
 As built, for the owner to change:
 
@@ -62,7 +63,8 @@ As built, for the owner to change:
 - The first game is rated. After that the page opens with the last game's mode.
 - A move is taken back on the owner's own turn, also while an earlier position is on the board. As Black, Stockfish's first move stays.
 - A game that is over takes no move back. Only the moves that stood are stored in Games, which labels the game Rated or Casual. Games against Stockfish stored before 2026-12-30 are all labelled Casual.
-- The server keeps the mode and refuses to take a move back in a rated game.
+- A hint is Stockfish's best move at full strength from a quick search, whatever rating it plays at. It does not follow a chosen repertoire. There is no limit, and hints are not recorded.
+- The server keeps the mode, and in a rated game refuses to take a move back or give a hint.
 - A game under way that had shown the most common moves became casual, and lost its clock.
 
 ## The timer
@@ -100,7 +102,7 @@ As built:
 
 Owner decisions of 2026-12-30.
 
-- Abort, Draw and Resign are in the right column, between the Play button and the board's buttons, always in the same place. Until the game starts, Rated and Casual and then White and Black are above them. In a casual game Take back is there instead.
+- Abort, Draw and Resign are in the right column, between the Play button and the board's buttons, always in the same place. Until the game starts, Rated and Casual and then White and Black are above them. In a casual game Take back and Hint are there instead.
 - They are one component for every board with a game against an opponent (`frontend/src/shared/ui/GameActions.tsx`). Play against Stockfish is the only such board now.
 
 As built, for the owner to change:

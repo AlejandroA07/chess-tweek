@@ -513,5 +513,12 @@ test('a casual game shows the most common moves on the left and Take back on the
   expect(listed.right).toBeLessThan(board.x)
   expect(takeBack.x).toBeGreaterThan(board.right)
   expect(ends.y).toBeGreaterThan(takeBack.bottom)
+  // The buttons keep their places while the hint goes from the piece to the move.
+  await page.route('**/api/training/bot-games/7/hints/2', (route) => route.fulfill({ json: { move: 'g1f3' } }))
+  await page.getByRole('button', { name: 'Hint' }).click()
+  await page.getByRole('button', { name: 'Show move' }).click()
+  await expect(page.getByTestId('best-move-arrow')).toBeVisible()
+  const after = await boxOf(page.getByRole('button', { name: 'Take back' }))
+  expect(Math.abs(after.x - takeBack.x) + Math.abs(after.y - takeBack.y) + Math.abs(after.width - takeBack.width)).toBeLessThan(1)
   expect(ends.bottom).toBeLessThan(board.bottom)
 })

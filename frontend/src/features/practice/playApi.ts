@@ -1,4 +1,5 @@
 import type {
+  BotGameHintResponse,
   BotGameHomeResponse,
   BotGameOpeningResponse,
   BotGameResponse,
@@ -110,6 +111,11 @@ export async function offerDraw(id: number): Promise<BotGame> {
 /** Takes back the owner's last move and Stockfish's answer to it, in a casual game on the owner's move. */
 export async function takeBack(current: BotGame): Promise<BotGame> {
   return game(await post(`${base}/${current.id}/take-backs/${current.ply}`))
+}
+
+/** Stockfish's best move for the owner, in a casual game on their move. */
+export async function requestHint(current: BotGame): Promise<string> {
+  return (await (await post(`${base}/${current.id}/hints/${current.ply}`)).json() as BotGameHintResponse).move
 }
 
 /**

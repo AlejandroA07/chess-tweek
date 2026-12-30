@@ -120,6 +120,26 @@ public class BotGamePlay {
                 ? new Ended(null, true, null) : Ended.of(games.agreeDraw(accountId, gameId, game.ply()));
     }
 
+    /** The {@code move} to suggest, or why there is none: the game's outcome or the engine's status. */
+    public record Hint(String move, BotGames.Outcome outcome, PositionAnalysis.Status engine) {}
+
+    /** Stockfish's best move at full strength for the owner, on their move at {@code ply} of a casual game. */
+    public Hint hint(String accountId, long gameId, int ply) {
+        BotGames.Game game = games.game(accountId, gameId).orElse(null);
+        if (game == null) {
+            return new Hint(null, BotGames.Outcome.NOT_FOUND, null);
+        }
+        if (!game.casual()) {
+            return new Hint(null, BotGames.Outcome.RATED, null);
+        }
+        if (game.finished() || !game.ownerToMove() || game.ply() != ply) {
+            return new Hint(null, BotGames.Outcome.STALE, null);
+        }
+        PositionAnalysis.Result judged = judge(game);
+        return judged.status() == PositionAnalysis.Status.READY
+                ? new Hint(judged.moves().getFirst(), null, null) : new Hint(null, null, judged.status());
+    }
+
     private PositionAnalysis.Result judge(BotGames.Game game) {
         return analysis.bestLine(ExplorerPosition.parse(game.fen()).orElseThrow(), MoveJudge.Depth.QUICK);
     }

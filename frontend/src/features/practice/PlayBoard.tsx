@@ -11,7 +11,7 @@ import { playersAt } from './guidedGameText'
 import { PlayArea } from './PlayArea'
 import { PlayButtons } from './PlayButtons'
 import { PlayEnding, type Ending } from './PlayEnding'
-import { abort, checkClock, loadBotGames, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, resign, takeBack, type BotGame } from './playApi'
+import { abort, checkClock, loadBotGames, offerDraw, ownerHasMoved, playFailureText, playMove, PlayRequestError, requestBotMove, requestHint, resign, takeBack, type BotGame } from './playApi'
 import { RunningTimer } from './PlayTimer'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import styles from './ThinkingPractice.module.css'
@@ -36,7 +36,7 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
   onGame: (game: BotGame | null) => void
   onSessionFailure: SessionFailure
 }) {
-  const [busy, setBusy] = useState<'move' | 'end' | 'take-back' | null>(null)
+  const [busy, setBusy] = useState<'move' | 'end' | 'take-back' | 'hint' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   /** The bot could not move, and the owner has to ask again. */
   const [replyFailed, setReplyFailed] = useState(false)
@@ -44,6 +44,8 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
   const [ending, setEnding] = useState<Ending | null>(null)
   /** The half-moves played when Stockfish last refused a draw: it is asked once in each position. */
   const [refusedAt, setRefusedAt] = useState<number | null>(null)
+  /** Stockfish's move for this state of the game; first only its piece is marked, then the whole move. */
+  const [hinted, setHinted] = useState<{ game: BotGame; move: string; whole: boolean } | null>(null)
   // A move that could not be played is taken off the board by drawing it afresh.
   const [boardKey, setBoardKey] = useState(0)
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
@@ -207,6 +209,29 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
     }
   }
 
+  const hint = hinted?.game === game ? hinted : null
+  const showHint = async () => {
+    // A hint is for the position of the game, not for the one looked back at.
+    setLookedAt({ ply: game.ply, shown: game.ply })
+    if (hint !== null) {
+      setHinted({ ...hint, whole: true })
+      return
+    }
+    setBusy('hint')
+    setMessage(null)
+    try {
+      setHinted({ game, move: await requestHint(game), whole: false })
+    } catch (failure) {
+      if (failure instanceof PlayRequestError && failure.code === 'engine_busy') {
+        setMessage('Stockfish is busy with another task, such as a game analysis. Ask for the hint again when that is done.')
+      } else {
+        await fail(failure, 'The hint could not be given.')
+      }
+    } finally {
+      setBusy(null)
+    }
+  }
+
   // Help is for casual games only.
   const listed = movesOn && game.casual
 
@@ -229,6 +254,8 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
           disabled={!canMove}
           solution={null}
           initialLastMove={game.moves[shown - 1] ?? null}
+          hintSquare={hint !== null && atEnd ? hint.move.slice(0, 2) : null}
+          arrow={hint !== null && hint.whole && atEnd ? hint.move : null}
           navigation={{ atStart: shown === 0 || busy === 'move', atEnd, onStep: step }}
           wheelSteps
           controlsHost={controlsHost}
@@ -271,7 +298,9 @@ export function PlayBoard({ game, opponent, left, ownerRating, movesOn, onMovesO
       actions={(
         <PlayEnding ending={ending} busy={busy !== null} finished={finished} moved={moved}
           canOfferDraw={moved && ownerTurn && refusedAt !== game.ply} casual={game.casual}
-          onTakeBack={moved && ownerTurn ? () => void undo() : null} onEnding={setEnding}
+          onTakeBack={moved && ownerTurn ? () => void undo() : null}
+          onHint={ownerTurn && hint?.whole !== true ? () => void showHint() : null}
+          hintLabel={busy === 'hint' ? 'Thinking…' : hint === null ? 'Hint' : 'Show move'} onEnding={setEnding}
           onResign={() => void giveUp()} onDraw={() => void askDraw()} onAbort={(endStreak) => void takeAway(endStreak)} />
       )}
       moves={<MovesBox startFen={START_FEN} opening={openingAt(game.namedOpenings, shown)} moves={game.sans.map((san) => ({ san }))}

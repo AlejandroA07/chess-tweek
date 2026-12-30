@@ -265,6 +265,34 @@ class BotGameControllerTest {
         }
     }
 
+    @Test
+    void hintsTheBestMoveOnTheOwnersTurnOfACasualGameOnly() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            String casual = "{\"rating\":1500,\"minutes\":10,\"side\":\"white\",\"openings\":[],\"casual\":true}";
+            long id = id(owner.perform(write(post(BASE), casual)).andReturn());
+            judged = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("e2e4", "e7e5"), 30, null);
+            hint(owner, id, 0).andExpect(status().isOk()).andExpect(jsonPath("$.move").value("e2e4"));
+            judged = PositionAnalysis.Result.failed(PositionAnalysis.Status.ENGINE_BUSY);
+            hint(owner, id, 0).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("engine_busy"));
+            assertThat(judgements).isEqualTo(2);
+
+            hint(owner, id, 2).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+            owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}")).andExpect(status().isOk());
+            hint(owner, id, 1).andExpect(status().isConflict());
+            owner.perform(write(post(BASE + "/" + id + "/abort"), "{\"endStreak\":false}")).andExpect(status().isNoContent());
+
+            long rated = id(owner.perform(write(post(BASE), CARO_KANN)).andReturn());
+            hint(owner, rated, 0).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            assertThat(judgements).isEqualTo(2);
+        }
+    }
+
+    private static ResultActions hint(MockMvc owner, long id, int ply) throws Exception {
+        return owner.perform(write(post(BASE + "/" + id + "/hints/" + ply), null));
+    }
+
     /** Sets up a game as White and plays the first move. */
     private static long begin(MockMvc owner) throws Exception {
         long id = id(owner.perform(write(post(BASE), CARO_KANN)).andExpect(status().isCreated()).andReturn());
@@ -327,7 +355,7 @@ class BotGameControllerTest {
             }
             owner.perform(write(post(BASE + "/" + id + "/abort"), "{}")).andExpect(status().isBadRequest());
             owner.perform(write(post(BASE + "/" + id + "/abort"), null)).andExpect(status().isBadRequest());
-            for (String path : List.of("/0/resign", "/0/draw", "/0/clock", "/0/take-backs/2", "/" + id + "/take-backs/-1",
+            for (String path : List.of("/0/resign", "/0/draw", "/0/clock", "/0/take-backs/2", "/0/hints/0", "/" + id + "/hints/600", "/" + id + "/take-backs/-1",
                     "/" + id + "/replies/600", "/" + id + "/replies/-1")) {
                 owner.perform(write(post(BASE + path), null)).andExpect(status().isBadRequest());
             }
@@ -355,7 +383,7 @@ class BotGameControllerTest {
             record Write(String path, String body) {}
             for (Write write : List.of(new Write(BASE, CARO_KANN), new Write(game + "/moves/0", "{\"move\":\"e2e4\"}"),
                     new Write(game + "/replies/0", null), new Write(game + "/resign", null), new Write(game + "/draw", null),
-                    new Write(game + "/abort", "{\"endStreak\":true}"), new Write(game + "/take-backs/0", null),
+                    new Write(game + "/abort", "{\"endStreak\":true}"), new Write(game + "/take-backs/0", null), new Write(game + "/hints/0", null),
                     new Write(game + "/clock", null))) {
                 disconnected.perform(write(post(write.path()), write.body())).andExpect(status().isUnauthorized());
                 MockHttpServletRequestBuilder foreign = post(write.path()).cookie(SESSION)

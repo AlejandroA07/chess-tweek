@@ -121,7 +121,7 @@ public interface BotGames {
         /** The game is past this move, or finished. */
         STALE,
         ILLEGAL_MOVE,
-        /** A rated game takes no move back. */
+        /** A rated game takes no move back and gives no hint. */
         RATED
     }
 

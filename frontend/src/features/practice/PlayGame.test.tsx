@@ -592,6 +592,7 @@ describe('Play against Stockfish', () => {
     expect(await board(/It is your move/)).toBeInTheDocument()
     expect(screen.queryByText(/^Most played/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Take back' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     expect(common()).toBeDisabled()
   })
@@ -645,6 +646,43 @@ describe('Play against Stockfish', () => {
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Take back' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The move could not be taken back. Try again.')
+  })
+
+  it('hints the piece first and then the move, and forgets both with the next move', async () => {
+    let answers = [json({ error: 'engine_busy' }, 503), json({ move: 'g1f3' }), json({ move: 'f1c4' })]
+    const nf3 = { casual: true, ply: 3, moves: ['e2e4', 'e7e5', 'g1f3'], sans: ['e4', 'e5', 'Nf3'], phase: 'bot_to_move' as const }
+    const requests = stub((_, url) => {
+      if (url.includes('/hints/')) {
+        const [next, ...rest] = answers
+        answers = rest
+        return next
+      }
+      if (url === `${BASE}/7/moves/2`) return json(game(nf3))
+      if (url === `${BASE}/7/replies/3`) return json(game({ ...nf3, ply: 4, moves: [...nf3.moves, 'b8c6'], sans: [...nf3.sans, 'Nc6'], phase: 'owner_to_move' }))
+      return undefined
+    }, home({ game: casualAfterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hint' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ask for the hint again when that is done.')
+
+    // Asked from an earlier position, the board goes to the one the hint is for.
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+    const showMove = await screen.findByRole('button', { name: 'Show move' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await board(/It is your move/)).toBeInTheDocument()
+    const marked = () => [...document.querySelectorAll('[data-hint="true"]')].map((square) => square.getAttribute('data-square'))
+    expect(marked()).toEqual(['g1'])
+    expect(document.querySelector('[data-testid="best-move-arrow"]')).toBeNull()
+    fireEvent.click(showMove)
+    expect(document.querySelector('[data-testid="best-move-arrow"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Show move' })).toBeDisabled()
+    expect(requests.filter((request) => request.includes('/hints/'))).toEqual([`POST ${BASE}/7/hints/2`, `POST ${BASE}/7/hints/2`])
+
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hint' })).toBeEnabled())
+    expect(marked()).toEqual([])
+    expect(document.querySelector('[data-testid="best-move-arrow"]')).toBeNull()
   })
 
   it('says that a casual game leaves the score as it is', async () => {

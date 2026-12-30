@@ -60,6 +60,10 @@ export interface BotGameChoicesResponse {
     winsToBeat: number;
 }
 
+export interface BotGameHintResponse {
+    move: string;
+}
+
 export interface BotGameHomeResponse {
     choices: BotGameChoicesResponse;
     game: BotGameResponse | null;

@@ -199,6 +199,23 @@ public final class BotGameController {
                 play.offerDraw(account, gameId), TrainingErrorCodes.BOT_GAME_DRAW_REFUSED));
     }
 
+    /** Stockfish's best move for the owner, in a casual game with {@code ply} moves. Nothing is stored. */
+    @PostMapping("/{gameId}/hints/{ply}")
+    public ResponseEntity<?> hint(
+            HttpServletRequest request,
+            @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
+            @PathVariable("gameId") long gameId,
+            @PathVariable("ply") int ply) {
+        return TrainingRequests.write(request, sessionAuthorizer, sealedSession, gameId > 0 && validPly(ply), account -> {
+            BotGamePlay.Hint hint = play.hint(account, gameId, ply);
+            if (hint.outcome() != null) {
+                return outcome(account, gameId, hint.outcome());
+            }
+            return hint.engine() == null
+                    ? ok(new BotGameHintResponse(hint.move())) : engineFailure(playerStatus(hint.engine()));
+        });
+    }
+
     /** Asked when the owner's clock reaches zero on the page; the server's own clock decides. */
     @PostMapping("/{gameId}/clock")
     public ResponseEntity<?> clock(
@@ -342,6 +359,9 @@ public final class BotGameController {
             int maxMinutes,
             int winsToBeat,
             int maxOpenings) {}
+
+    /** {@code move} is in UCI. */
+    public record BotGameHintResponse(String move) {}
 
     public record BotOpeningSearchResponse(List<BotNamedOpeningResponse> openings) {}
 

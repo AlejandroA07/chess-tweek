@@ -1,5 +1,5 @@
-// The buttons under a game against an opponent: rated or casual, the side to play, Take back, and
-// Abort, Draw and Resign
+// The buttons under a game against an opponent: rated or casual, the side to play, Take back and
+// Hint, and Abort, Draw and Resign
 // (docs/specs/bot-games.md, "The game's buttons"). It holds no rules of any game: the page says what
 // each button does, and what is asked first.
 import { useEffect, useEffectEvent, useId, useRef, type RefObject } from 'react'
@@ -21,7 +21,7 @@ const MODES = [{ value: 'rated', label: 'Rated' }, { value: 'casual', label: 'Ca
 const SIDES = [{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }] as const
 
 /** A null handler leaves its button in place, turned off. */
-export function GameActions({ mode, onMode, side, onSide, sideNote, onTakeBack, onAbort, onDraw, onResign, question, busy }: {
+export function GameActions({ mode, onMode, side, onSide, sideNote, onTakeBack, onHint, hintLabel = 'Hint', onAbort, onDraw, onResign, question, busy }: {
   /** Left out once the game has started, and where games have no modes. */
   mode?: GameMode
   onMode?: ((mode: GameMode) => void) | null
@@ -32,6 +32,10 @@ export function GameActions({ mode, onMode, side, onSide, sideNote, onTakeBack, 
   sideNote?: string
   /** Left out where no move can be taken back at all. */
   onTakeBack?: (() => void) | null
+  /** Left out where there are no hints at all. */
+  onHint?: (() => void) | null
+  /** What the next press gives, where that is not simply a hint. */
+  hintLabel?: string
   onAbort: (() => void) | null
   onDraw: (() => void) | null
   onResign: (() => void) | null
@@ -44,12 +48,20 @@ export function GameActions({ mode, onMode, side, onSide, sideNote, onTakeBack, 
     <div className={styles.gameActions}>
       {mode !== undefined && <Choice label="Game mode" options={MODES} value={mode} busy={busy} onChange={onMode} />}
       {side !== null && <Choice label="Your side" note={sideNote} options={SIDES} value={side} busy={busy} onChange={onSide} />}
-      {onTakeBack !== undefined && (
-        <div className={styles.bar}>
-          <button className={styles.takeBack} type="button" disabled={busy || onTakeBack === null} onClick={() => onTakeBack?.()}>
-            <ActionIcon path="M9 14L4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-4" />
-            Take back
-          </button>
+      {(onTakeBack !== undefined || onHint !== undefined) && (
+        <div className={styles.bar} role="group" aria-label="Help">
+          {onTakeBack !== undefined && (
+            <button className={styles.help} type="button" disabled={busy || onTakeBack === null} onClick={() => onTakeBack?.()}>
+              <ActionIcon path="M9 14L4 9l5-5M4 9h10a5.5 5.5 0 0 1 0 11h-4" />
+              Take back
+            </button>
+          )}
+          {onHint !== undefined && (
+            <button className={styles.help} type="button" disabled={busy || onHint === null} onClick={() => onHint?.()}>
+              <ActionIcon path="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3" />
+              {hintLabel}
+            </button>
+          )}
         </div>
       )}
       <div ref={boxRef} className={styles.ends}>

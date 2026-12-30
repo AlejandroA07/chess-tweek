@@ -563,8 +563,8 @@ describe('Play against Stockfish', () => {
     await waitFor(() => expect(requests).toContain(`POST ${BASE}/7/moves/2 {"move":"g1f3"}`))
     expect(requests).toContain(`POST ${BASE}/7/common-moves {"on":true}`)
     // The players around the app's rating, 1500 here, whatever Stockfish's is.
-    expect(screen.getByRole('heading', { name: 'Most played at 1200–1799' })).toBeInTheDocument()
-    expect(requests.find((request) => request.includes('/explorer/lichess'))).toContain('speeds=rapid&ratings=1200%2C1400%2C1600')
+    expect(screen.getByRole('heading', { name: 'Most played at 1400–1799' })).toBeInTheDocument()
+    expect(requests.find((request) => request.includes('/explorer/lichess'))).toContain('speeds=rapid&ratings=1400%2C1600')
 
     // The next game starts with the switch as it was left.
     first.unmount()

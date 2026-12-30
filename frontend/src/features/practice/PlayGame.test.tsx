@@ -2,7 +2,7 @@ import { act, fireEvent, renderWithRouter, screen, waitFor, within } from '../..
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 import { ThinkingPractice, thinkingRoute } from './ThinkingPractice'
-import { clockText, highestBeatenText, resultText, streakText } from './playText'
+import { clockText, highestBeatenText, resultText } from './playText'
 import { nearestRating, stockfishName } from './botRatings'
 import type { BotGame } from './playApi'
 
@@ -30,7 +30,7 @@ describe('Play against Stockfish', () => {
     expect(thinkingRoute('#/training/thinking/play/1')).toBeNull()
   })
 
-  it('sets up a game with the chosen rating, time, and openings, and turns the board for an opening', async () => {
+  it('starts a game from the Play button with the chosen rating, timer, and openings', async () => {
     const requests = stub((method, url, body) => {
       if (method === 'POST' && url === BASE) return json(setUp(body), 201)
       if (url.includes('/replies/')) return new Promise<Response>(() => {})
@@ -38,138 +38,293 @@ describe('Play against Stockfish', () => {
         return json({ openings: [{ name: 'London System', botSide: 'white' }, { name: 'London System, with Bd3', botSide: 'white' }] })
       }
       return undefined
-    }, home({ repertoires: [
-      { id: 3, name: 'My London', botSide: 'white' }, { id: 4, name: 'My Caro-Kann', botSide: 'black' },
-    ] }))
+    }, home({ repertoires: REPERTOIRES }))
     renderPlay()
 
-    // White is at the bottom, and there is nothing to press before the first move.
-    expect(await board(/^Play against Stockfish: you play white\. It is your move/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /\bstart\b/i })).not.toBeInTheDocument()
-    const rating = screen.getByLabelText('Stockfish’s rating')
-    expect(rating).toHaveValue('1500')
-    expect(within(rating).getAllByRole('option')).toHaveLength(57)
-    expect(within(rating).getByRole('option', { name: '1200 (estimated) · beaten' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Your minutes')).toHaveValue('10')
-    expect(screen.getByRole('timer', { name: 'Your clock' })).toHaveTextContent('10:00')
-    expect(screen.getAllByRole('timer')).toHaveLength(1)
-    expect(screen.getByText('2 wins in a row, 5 beat it.')).toBeInTheDocument()
-    expect(screen.getByText('Highest rating beaten')).toHaveTextContent(/^Highest rating beaten 1200$/)
-    expect(screen.getByRole('table', { name: 'Your results at each rating' })).toBeInTheDocument()
+    // White is at the bottom, and nothing is set up on the server until Play is pressed.
+    expect(await board(/^The starting position, seen as White$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^e2, white pawn/ })).toBeDisabled()
+    expect(requests).toEqual([`GET ${BASE}`])
+    fireEvent.click(rating())
+    fireEvent.click(screen.getByRole('option', { name: 'Full strength, not beaten' }))
+    expect(rating()).toHaveTextContent('Max')
 
-    fireEvent.change(rating, { target: { value: '3200' } })
-    fireEvent.change(screen.getByLabelText('Your minutes'), { target: { value: '5' } })
-    expect(screen.getByRole('timer', { name: 'Your clock' })).toHaveTextContent('5:00')
-    // The owner plays the other side of the bot's opening, so the board turns.
-    fireEvent.click(screen.getByLabelText('My London (repertoire, you play Black)'))
-    expect(screen.getByLabelText('My Caro-Kann (repertoire, you play White)')).not.toBeChecked()
-    expect(await board(/you play black\. Stockfish is to move/)).toBeInTheDocument()
+    // Folded away: the repertoires, then those of each opening. The board turns to the other side.
+    expect(screen.queryByRole('button', { name: 'London System' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Repertoires' }))
+    fireEvent.click(screen.getByRole('button', { name: 'London System' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'for blitz (played by White)' }))
+    expect(screen.getByRole('checkbox', { name: 'Main repertoire (played by White)' })).not.toBeChecked()
+    expect(await board(/seen as Black/)).toBeInTheDocument()
     expect(squares()[0]).toBe('h1')
     expect(screen.getByRole('button', { name: 'Flip board' })).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('Add from the opening list'), { target: { value: 'l' } })
-    fireEvent.change(screen.getByLabelText('Add from the opening list'), { target: { value: 'london' } })
+    const search = screen.getByRole('searchbox', { name: 'Search openings' })
+    fireEvent.change(search, { target: { value: 'l' } })
+    fireEvent.change(search, { target: { value: 'london' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Add London System' }))
     expect(screen.getByRole('button', { name: 'Add London System' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Add London System, with Bd3' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove London System, with Bd3' }))
-    await waitFor(() => expect(requests.filter((request) => request.startsWith(`POST ${BASE} `)).at(-1)).toBe(
-      `POST ${BASE} {"rating":3200,"minutes":5,"side":"white","openings":[{"repertoireId":3},{"name":"London System"}],"commonMoves":false}`))
+    expect(within(screen.getByRole('list', { name: 'Chosen openings' })).getAllByRole('listitem').map((item) => item.firstChild?.textContent))
+      .toEqual(['London System (for blitz) (played by White)', 'London System (played by White)'])
     // One letter asks for nothing.
     expect(requests.filter((request) => request.includes('/openings?'))).toEqual([`GET ${BASE}/openings?query=london`])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(await board(/you play black\. Stockfish is to move/)).toBeInTheDocument()
+    expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toEqual([
+      `POST ${BASE} {"rating":3200,"minutes":10,"timed":false,"side":"white","openings":[{"repertoireId":4},{"name":"London System"}],"casual":false}`,
+    ])
   })
 
-  it('flips the board to play Black, where Stockfish has moved, and the first move begins the game', async () => {
+  it('has one timer, off at first, whose minutes are edited in place', async () => {
+    const requests = stub((method, url, body) => method === 'POST' && url === BASE ? json(setUp(body), 201) : undefined,
+      home({ game: finished({ minutes: 7, timed: true, ending: 'resignation', result: 'loss' }) }))
+    renderPlay()
+    // The minutes are those of the last game, which had a timer.
+    const minutes = await screen.findByRole('spinbutton', { name: 'Your minutes' })
+    expect(minutes).toHaveValue('7')
+    expect(minutes).toBeDisabled()
+    expect(screen.getByRole('group', { name: 'Your clock' })).toHaveTextContent(':00')
+    const timer = screen.getByRole('switch', { name: 'Timer' })
+    expect(timer).not.toBeChecked()
+    fireEvent.click(timer)
+    fireEvent.click(screen.getByRole('button', { name: 'More time' }))
+    expect(minutes).toHaveValue('10')
+    fireEvent.keyDown(minutes, { key: 'ArrowDown' })
+    expect(minutes).toHaveValue('5')
+    // Empty while typing, it keeps the time it had; more than the most becomes the most.
+    fireEvent.change(minutes, { target: { value: '' } })
+    expect(minutes).toHaveValue('')
+    fireEvent.blur(minutes)
+    expect(minutes).toHaveValue('5')
+    fireEvent.change(minutes, { target: { value: '999' } })
+    fireEvent.blur(minutes)
+    expect(minutes).toHaveValue('180')
+    expect(screen.getByRole('button', { name: 'More time' })).toBeDisabled()
+    fireEvent.change(minutes, { target: { value: '12' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(await screen.findByRole('timer', { name: 'Your clock' })).toHaveTextContent(/^12:00$/)
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(requests).toContain(`POST ${BASE} {"rating":1500,"minutes":12,"timed":true,"side":"white","openings":[],"casual":false}`)
+  })
+
+  it('shows no clock in a game without the timer', async () => {
+    stub(() => undefined, home({ game: afterE5({ timed: false, clockRunning: false }) }))
+    renderPlay()
+    await board(/It is your move/)
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  })
+
+  it('flips the board to play Black, where Stockfish moves first', async () => {
     const requests = stub((method, url, body) => {
       if (method === 'POST' && url === BASE) return json(setUp(body), 201)
       if (url === `${BASE}/7/replies/0`) return json(blackAfterE4())
-      if (url === `${BASE}/7/moves/1`) return json(blackAfterE4({ phase: 'bot_to_move', ply: 2, fen: AFTER_E5, moves: ['e2e4', 'e7e5'] }))
-      if (url === `${BASE}/7/replies/2`) return new Promise<Response>(() => {})
       return undefined
     })
     renderPlay()
-    await board(/you play white/)
+    await board(/seen as White/)
     fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+    expect(squares()[0]).toBe('h1')
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
 
     expect(await board(/you play black\. It is your move/)).toBeInTheDocument()
     expect(squares()[0]).toBe('h1')
     expect(screen.getByRole('button', { name: /^e4, white pawn/ })).toBeInTheDocument()
-    // Still to choose: it is no game until the owner moves.
-    expect(screen.getByLabelText('Stockfish’s rating')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument()
-
-    play('e7', 'black pawn', 'e5')
-    expect(await screen.findByRole('region', { name: 'The game' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Stockfish’s rating')).not.toBeInTheDocument()
-    expect(screen.getByText('Stockfish 1500')).toBeInTheDocument()
-    expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toEqual([
-      `POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[],"commonMoves":false}`,
-      `POST ${BASE} {"rating":1500,"minutes":10,"side":"black","openings":[],"commonMoves":false}`,
+    expect(requests).toEqual([
+      `GET ${BASE}`,
+      `POST ${BASE} {"rating":1500,"minutes":10,"timed":false,"side":"black","openings":[],"casual":false}`,
+      `POST ${BASE}/7/replies/0`,
     ])
     // During the game the button only turns the view.
     fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
     expect(squares()[0]).toBe('a8')
-    expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toHaveLength(2)
+    expect(requests).toHaveLength(3)
   })
 
-  it('keeps only the last of several quick choices', async () => {
-    const answers: ((response: Response) => void)[] = []
-    const requests = stub((method, url) => method === 'POST' && url === BASE
-      ? new Promise<Response>((resolve) => { answers.push(resolve) }) : undefined)
+  it('chooses the side with White and Black, unless an opening decides it', async () => {
+    const requests = stub((method, url, body) => method === 'POST' && url === BASE ? json(setUp(body), 201)
+      : url.includes('/replies/') ? new Promise<Response>(() => {}) : undefined, home({ repertoires: REPERTOIRES }))
     renderPlay()
-    const rating = await screen.findByLabelText('Stockfish’s rating')
-    await waitFor(() => expect(answers).toHaveLength(1))
-    for (const value of ['1600', '1700', '1800']) fireEvent.change(rating, { target: { value } })
-    await act(async () => { answers[0](json(game({ id: 1 }), 201)); await Promise.resolve() })
-    await waitFor(() => expect(answers).toHaveLength(2))
-    // The first answer is out of date, so there is no game to move in yet.
-    expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
-    await act(async () => { answers[1](json(game({ id: 2, rating: 1800 }), 201)); await Promise.resolve() })
-    expect(await board(/It is your move/)).toBeInTheDocument()
-    expect(requests.filter((request) => request.startsWith('POST')).map((request) => /"rating":(\d+)/.exec(request)?.[1]))
-      .toEqual(['1500', '1800'])
+    await board(/seen as White/)
+    const side = (name: string) => screen.getByRole('radio', { name })
+    expect(side('White')).toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All repertoires' }))
+    expect(side('Black')).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All repertoires' }))
+    fireEvent.click(side('Black'))
+    expect(await board(/seen as Black/)).toBeInTheDocument()
+    // Flipping the board is the same choice.
+    fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+    expect(side('White')).toBeChecked()
+    fireEvent.click(side('Black'))
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await waitFor(() => expect(requests).toContain(
+      `POST ${BASE} {"rating":1500,"minutes":10,"timed":false,"side":"black","openings":[],"casual":false}`))
   })
 
-  it('chooses every repertoire at once and leaves out one that was deleted', async () => {
+  it('offers a draw once in each position, and ends the game when Stockfish agrees', async () => {
+    const later = afterE5({ ply: 4, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] })
+    const answers = [json({ error: 'bot_game_draw_refused' }, 409), json(finished({ ending: 'agreement', result: 'draw' }))]
+    const requests = stub((method, url) => url === `${BASE}/7/draw` ? answers.shift()
+      : url === `${BASE}/7/moves/2` ? json({ ...later, ply: 3, phase: 'bot_to_move', moves: later.moves.slice(0, 3) })
+        : url === `${BASE}/7/replies/3` ? json(later) : undefined, home({ game: afterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Draw' }))
+    expect(screen.getByText('A draw ends your winning streak.')).toBeInTheDocument()
+    expect(requests).toHaveLength(1)
+    fireEvent.click(answer('Draw'))
+    expect(await screen.findByText('Stockfish stands better and plays on.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Draw' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled()
+
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Draw' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Draw' }))
+    fireEvent.click(answer('Draw'))
+    expect(await screen.findByText('Draw by agreement.')).toBeInTheDocument()
+    expect(requests.filter((request) => request.endsWith('/draw'))).toHaveLength(2)
+  })
+
+  it('takes no other choice while the game is starting', async () => {
+    let answer: (response: Response) => void = () => {}
+    const requests = stub((method, url) => method === 'POST' && url === BASE
+      ? new Promise<Response>((resolve) => { answer = resolve }) : undefined)
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Play' }))
+    for (const name of ['Play', 'Flip board', 'Repertoires']) expect(screen.getByRole('button', { name })).toBeDisabled()
+    expect(rating()).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Timer' })).toBeDisabled()
+    await waitFor(() => expect(requests).toHaveLength(2))
+    await act(async () => { answer(json(game(), 201)); await Promise.resolve() })
+    expect(await board(/It is your move/)).toBeInTheDocument()
+    expect(requests).toHaveLength(2)
+  })
+
+  it('chooses repertoires together and leaves out one that was deleted', async () => {
     const requests = stub((method, url, body) => method === 'POST' && url === BASE ? json(setUp(body), 201)
       : url.includes('/replies/') ? new Promise<Response>(() => {}) : undefined, home({
-      game: game({ rating: 800, minutes: 3, openings: [{ repertoireId: 9, name: null }, { repertoireId: null, name: 'London System' }] }),
-      repertoires: [{ id: 3, name: 'My London', botSide: 'white' }, { id: 4, name: 'My Caro-Kann', botSide: 'black' }],
+      game: finished({ rating: 800, minutes: 3, ending: 'resignation', result: 'loss',
+        openings: [{ repertoireId: 9, name: null, botSide: null }, { repertoireId: null, name: 'London System', botSide: 'white' }] }),
+      repertoires: REPERTOIRES,
     }))
     renderPlay()
 
-    // The last settings start the next game, set up again without the repertoire that is gone.
-    expect(await screen.findByLabelText('Stockfish’s rating')).toHaveValue('800')
+    // The last settings start the next game, without the repertoire that is gone.
+    expect(await screen.findByRole('combobox', { name: 'Stockfish' })).toHaveTextContent('800')
+    expect(within(screen.getByRole('list', { name: 'Chosen openings' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(await board(/seen as Black/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Repertoires' }))
+    const all = screen.getByRole('checkbox', { name: 'All repertoires' })
+    const london = screen.getByRole('checkbox', { name: 'All repertoires of London System' })
+    fireEvent.click(london)
+    expect(london).toBeChecked()
+    // Only some of all the repertoires.
+    expect(all).toBePartiallyChecked()
+    fireEvent.click(all)
+    expect(all).toBeChecked()
+    fireEvent.click(all)
+    expect(london).not.toBeChecked()
+    expect(within(screen.getByRole('list', { name: 'Chosen openings' })).getAllByRole('listitem')).toHaveLength(1)
+    fireEvent.click(all)
+    // Openings of both sides: which it is shows once the game has started.
+    expect(await board(/seen as White/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     await waitFor(() => expect(requests).toContain(
-      `POST ${BASE} {"rating":800,"minutes":3,"side":"white","openings":[{"name":"London System"}],"commonMoves":false}`))
-    fireEvent.click(screen.getByRole('button', { name: 'Choose all repertoires' }))
-    expect(screen.queryByRole('button', { name: 'Choose all repertoires' })).not.toBeInTheDocument()
-    await waitFor(() => expect(requests).toContain(
-      `POST ${BASE} {"rating":800,"minutes":3,"side":"white","openings":[{"repertoireId":3},{"repertoireId":4},{"name":"London System"}],"commonMoves":false}`))
+      `POST ${BASE} {"rating":800,"minutes":3,"timed":false,"side":"white","openings":[{"name":"London System"},{"repertoireId":3},{"repertoireId":4},{"repertoireId":5}],"casual":false}`))
   })
 
-  it('begins with the first move, and Stockfish answers each move by itself', async () => {
+  it('takes no more repertoires than fit', async () => {
+    const answer = home({ repertoires: REPERTOIRES })
+    stub(() => undefined, { ...answer, choices: { ...answer.choices, maxOpenings: 2 } })
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Repertoires' }))
+    const all = screen.getByRole('checkbox', { name: 'All repertoires' })
+    fireEvent.click(all)
+    expect(all).toBePartiallyChecked()
+    expect(screen.getByRole('checkbox', { name: 'All repertoires of London System' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'All repertoires of Caro-Kann Defense' })).toBeDisabled()
+    expect(screen.getByText('No more openings can be added.')).toBeInTheDocument()
+    // With no room left, the checkbox takes them off again.
+    fireEvent.click(all)
+    expect(all).not.toBePartiallyChecked()
+    expect(screen.queryByRole('list', { name: 'Chosen openings' })).not.toBeInTheDocument()
+  })
+
+  it('shows each rating as beaten or not, chosen from the list, the arrows or the keys', async () => {
+    stub(() => undefined)
+    renderPlay()
+    await board(/seen as White/)
+    expect(rating()).toHaveTextContent('1500, not beaten')
+    const score = () => screen.getByRole('region', { name: 'Score' }).textContent
+    expect(score()).toBe('ScoreWins2Losses0Current streak2/5')
+    fireEvent.click(rating())
+    const list = screen.getByRole('listbox', { name: 'Stockfish' })
+    expect(within(list).getAllByRole('option')).toHaveLength(57)
+    expect(within(list).getAllByRole('option')[0]).toHaveTextContent('Max')
+    expect(within(list).getByRole('option', { selected: true })).toHaveTextContent('1500')
+    expect(within(list).getByRole('option', { name: '1200 (estimated), beaten' })).toHaveAttribute('data-beaten', 'true')
+    expect(within(list).getByRole('option', { name: '1250 (estimated), not beaten' })).toHaveAttribute('data-beaten', 'false')
+    fireEvent.click(within(list).getByRole('option', { name: /^1200 / }))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(rating()).toHaveTextContent('1200 (estimated), beaten')
+    expect(score()).toBe('ScoreWins6Losses1Current streak0/5')
+    fireEvent.click(screen.getByRole('button', { name: 'Stronger' }))
+    expect(rating()).toHaveTextContent('1250')
+    fireEvent.keyDown(rating(), { key: 'ArrowDown' })
+    fireEvent.keyDown(rating(), { key: 'ArrowDown' })
+    expect(rating()).toHaveTextContent('1150')
+
+    fireEvent.click(rating())
+    fireEvent.keyDown(rating(), { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.click(rating())
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    fireEvent.click(rating())
+    fireEvent.click(screen.getByRole('option', { name: /^400 / }))
+    expect(screen.getByRole('button', { name: 'Weaker' })).toBeDisabled()
+  })
+
+  it('says so when there are no repertoires', async () => {
+    stub(() => undefined)
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Repertoires' }))
+    expect(screen.getByText('You have no repertoires yet.')).toBeInTheDocument()
+  })
+
+  it('goes on from Play to the first move, and Stockfish answers each move by itself', async () => {
     const requests = stub((method, url) => {
-      if (url === `${BASE}/7/moves/0`) return json(game({ phase: 'bot_to_move', ply: 1, fen: AFTER_E4, moves: ['e2e4'] }))
+      if (method === 'POST' && url === BASE) return json(game({ timed: true }), 201)
+      if (url === `${BASE}/7/moves/0`) return json(game({ phase: 'bot_to_move', ply: 1, fen: AFTER_E4, moves: ['e2e4'], timed: true }))
       if (url === `${BASE}/7/replies/1`) return json(afterE5())
       return undefined
-    }, home({ game: game() }))
+    })
     renderPlay()
 
-    await screen.findByRole('region', { name: 'New game' })
+    await start()
+    // Nothing is lost yet, so the game can be left but not resigned.
+    expect(screen.getByRole('button', { name: 'Abort' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Draw' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeDisabled()
     play('e2', 'white pawn', 'e4')
     expect(await screen.findByRole('button', { name: /^e5, black pawn/ })).toBeInTheDocument()
-    // The game that stood ready is the one played: no other is set up.
-    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([
+    expect(requests.filter((request) => request.startsWith('POST')).slice(1)).toEqual([
       `POST ${BASE}/7/moves/0 {"move":"e2e4"}`, `POST ${BASE}/7/replies/1`,
     ])
     const region = screen.getByRole('region', { name: 'The game' })
+    expect(within(region).getByRole('img', { name: '1500, not beaten' })).toBeInTheDocument()
+    for (const name of ['Abort', 'Draw', 'Resign']) expect(within(region).getByRole('button', { name })).toBeEnabled()
+    // The side is settled.
+    expect(within(region).queryByRole('radio')).not.toBeInTheDocument()
     expect(within(region).getByRole('timer', { name: 'Your clock' })).toHaveAttribute('data-running', 'true')
-    expect(within(region).getAllByRole('timer')).toHaveLength(1)
     // No help during a game, and nothing left to choose.
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()
     expect(within(region).queryByRole('combobox')).not.toBeInTheDocument()
-    expect(within(region).queryByRole('group', { name: 'Openings Stockfish plays' })).not.toBeInTheDocument()
+    expect(within(region).queryByRole('group', { name: 'Choose an opening for Stockfish' })).not.toBeInTheDocument()
+    expect(within(region).queryByRole('button', { name: 'Play' })).not.toBeInTheDocument()
   })
 
   it('looks back at earlier moves without taking any back', async () => {
@@ -184,13 +339,20 @@ describe('Play against Stockfish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'First position' }))
     expect(screen.getByRole('button', { name: /^e2, white pawn/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Previous move' })).toBeDisabled()
+    // The box lists the moves and names the opening; a move shows its position.
+    const moves = screen.getByRole('region', { name: 'Moves' })
+    expect(moves).toHaveTextContent('Starting position')
+    fireEvent.click(within(moves).getByRole('button', { name: 'Show 1. e4' }))
+    expect(moves).toHaveTextContent("B00 King's Pawn Game")
+    expect(within(moves).getByRole('button', { name: 'Show 1. e4' })).toHaveAttribute('aria-current', 'step')
+    expect(await board(/An earlier position/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Last position' }))
     expect(screen.getByRole('button', { name: /^e4, white pawn/ })).toBeEnabled()
     expect(requests).toEqual([`GET ${BASE}`])
   })
 
   it('opens on the game as it is now after leaving the page and coming back', async () => {
-    let current: unknown = home({ game: game() })
+    let current: unknown = home({ game: game({ timed: true }) })
     stub((method, url) => method === 'GET' && url === BASE ? json(current) : undefined)
     const page = (shown: boolean) => shown
       ? <ThinkingPractice connectionState="connected" route={{ kind: 'play' }} onSessionFailure={noFailure} /> : <p>Elsewhere</p>
@@ -205,9 +367,10 @@ describe('Play against Stockfish', () => {
   })
 
   it('puts a refused move back and says why', async () => {
-    stub((method, url) => url === `${BASE}/7/moves/0` ? json({ error: 'illegal_training_move' }, 400) : undefined, home({ game: game() }))
+    stub((method, url) => method === 'POST' && url === BASE ? json(game(), 201)
+      : url === `${BASE}/7/moves/0` ? json({ error: 'illegal_training_move' }, 400) : undefined)
     renderPlay()
-    await screen.findByRole('region', { name: 'New game' })
+    await start()
     play('e2', 'white pawn', 'e4')
     expect(await screen.findByRole('alert')).toHaveTextContent('That move is not legal in this position.')
     expect(screen.getByRole('button', { name: /^e2, white pawn/ })).toBeEnabled()
@@ -216,12 +379,13 @@ describe('Play against Stockfish', () => {
   it('shows the game as it is now when another tab played on', async () => {
     let reads = 0
     stub((method, url) => {
+      if (method === 'POST' && url === BASE) return json(game(), 201)
       if (url === `${BASE}/7/moves/0`) return json({ error: 'bot_game_stale' }, 409)
       if (method === 'GET' && url === BASE) return json(home({ game: reads++ === 0 ? game() : afterE5() }))
       return undefined
     })
     renderPlay()
-    await screen.findByRole('region', { name: 'New game' })
+    await start()
     play('d2', 'white pawn', 'd4')
     expect(await screen.findByRole('button', { name: /^e5, black pawn/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -292,7 +456,7 @@ describe('Play against Stockfish', () => {
       }
       if (method === 'GET' && url === BASE && over) {
         return json(home({ game: finished({ ending: 'resignation', result: 'loss' }),
-          ratings: [{ rating: 1500, wins: 2, draws: 0, losses: 1, streak: 0, beaten: false }] }))
+          ratings: [{ rating: 1500, wins: 2, draws: 0, losses: 1, streak: 0, bestStreak: 0, beaten: false }] }))
       }
       if (method === 'POST' && url === BASE) return json(game({ id: 8 }), 201)
       return undefined
@@ -300,63 +464,69 @@ describe('Play against Stockfish', () => {
     renderPlay()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Resign' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }))
+    // The buttons stay under the box, and each opens its own question.
+    expect(screen.getByRole('dialog', { name: 'End the game?' })).toHaveTextContent('This counts as a loss.')
+    fireEvent.click(screen.getByRole('button', { name: 'Abort' }))
+    expect(screen.getByRole('dialog', { name: 'End the game?' })).toHaveTextContent('The game will not count.')
+    for (const leave of [
+      () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+      () => fireEvent.keyDown(document.body, { key: 'Escape' }),
+      () => fireEvent.pointerDown(document.body),
+    ]) {
+      leave()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(requests.some((request) => request.includes('/resign'))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Resign the game' }))
+    fireEvent.click(answer('Resign'))
 
     expect(await screen.findByText('You resigned.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', `#/games/bot/${STORED}`)
-    expect(await screen.findByText('0 wins in a row, 5 beat it.')).toBeInTheDocument()
-    // With no rating beaten, the corner says 0.
-    expect(screen.getByText('Highest rating beaten')).toHaveTextContent('Highest rating beaten 0')
-    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument()
+    for (const name of ['Abort', 'Draw', 'Resign']) expect(screen.getByRole('button', { name })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'New game' }))
-    await waitFor(() => expect(requests).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[],"commonMoves":false}`))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
+    // The next game keeps the timer as it was.
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await waitFor(() => expect(requests).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"timed":true,"side":"white","openings":[],"casual":false}`))
   })
 
-  it('aborts a game that nothing depends on, and sets up the next', async () => {
-    const requests = stub((method, url, body) => {
-      if (url === `${BASE}/7/abort`) return new Response(null, { status: 204 })
-      if (method === 'POST' && url === BASE) return json({ ...setUp(body), id: 8 }, 201)
-      return undefined
-    }, home({ game: afterE5() }))
+  it('aborts a game that nothing depends on, and goes back to the choices', async () => {
+    const requests = stub((method, url) => url === `${BASE}/7/abort` ? new Response(null, { status: 204 }) : undefined,
+      home({ game: afterE5() }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
-    expect(screen.getByText('An aborted game is not kept and does not count.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }))
+    expect(screen.getByText('The game will not count.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(requests.some((request) => request.includes('/abort'))).toBe(false)
     // The way back to the starting position is to abort, so that button asks the same.
     fireEvent.click(screen.getByRole('button', { name: 'Starting position' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    fireEvent.click(answer('Abort'))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Starting position' })).toBeDisabled()
     expect(requests).toContain(`POST ${BASE}/7/abort {"endStreak":false}`)
-    expect(screen.queryByRole('button', { name: 'Abort' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abort' })).toBeDisabled()
+    expect(requests.some((request) => request.startsWith(`POST ${BASE} `))).toBe(false)
   })
 
-  it('takes an aborted game off the board at once, so a late reply to it sets up nothing', async () => {
+  it('takes an aborted game off the board at once, so a late reply to it changes nothing', async () => {
     let answerReply: (response: Response) => void = () => {}
-    let answerStart: (response: Response) => void = () => {}
     const waiting = game({ phase: 'bot_to_move', ply: 3, fen: AFTER_E5, moves: ['e2e4', 'e7e5', 'g1f3'] })
     const requests = stub((method, url) => {
       if (url === `${BASE}/7/replies/3`) return new Promise<Response>((resolve) => { answerReply = resolve })
       if (url === `${BASE}/7/abort`) return new Response(null, { status: 204 })
-      if (method === 'POST' && url === BASE) return new Promise<Response>((resolve) => { answerStart = resolve })
+      if (method === 'POST' && url === BASE) return json(game({ id: 8 }), 201)
       return undefined
     }, home({ game: waiting }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
-    expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
-    await waitFor(() => expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toHaveLength(1))
-    const reads = requests.filter((request) => request.startsWith(`GET ${BASE}`)).length
+    fireEvent.click(answer('Abort'))
+    await start()
+    const before = requests.length
     await act(() => Promise.resolve(answerReply(json({ error: 'bot_game_not_found' }, 404))))
-    await act(() => Promise.resolve(answerStart(json(game({ id: 8 }), 201))))
     expect(await board(/It is your move/)).toBeInTheDocument()
-    expect(requests.filter((request) => request.startsWith(`POST ${BASE} `))).toHaveLength(1)
-    expect(requests.filter((request) => request.startsWith(`GET ${BASE}`)).length).toBe(reads)
+    expect(requests).toHaveLength(before)
   })
 
   it('says that aborting ends the streak before it does, also when Stockfish cannot judge', async () => {
@@ -368,73 +538,170 @@ describe('Play against Stockfish', () => {
     }, home({ game: afterE5() }))
     renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Abort' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Abort the game' }))
+    fireEvent.click(answer('Abort'))
     expect(await screen.findByText(/^Stockfish could not check whether you are losing\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('You are losing, so aborting ends your winning streak.')).toBeInTheDocument()
+    expect(await screen.findByText('You are losing, so this ends your winning streak.')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'The game' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Abort and end the streak' }))
+    fireEvent.click(answer('Abort'))
     expect(await screen.findByRole('region', { name: 'New game' })).toBeInTheDocument()
     expect(requests.filter((request) => request.includes('/abort'))).toEqual([
       `POST ${BASE}/7/abort {"endStreak":false}`, `POST ${BASE}/7/abort {"endStreak":false}`, `POST ${BASE}/7/abort {"endStreak":true}`,
     ])
   })
 
-  it('shows the most common moves once the game is marked, and remembers the switch', async () => {
-    const requests = stub((method, url, body) => {
-      if (url === `${BASE}/7/common-moves`) return json(afterE5({ commonMoves: true }))
+  it('chooses a casual game, without a clock or a score, and shows the most common moves in it', async () => {
+    const answer = (method: string, url: string, body: string) => {
       if (url.startsWith('/api/explorer/lichess')) return json(LICHESS)
-      if (url === `${BASE}/7/moves/2`) return json(game({ phase: 'bot_to_move', ply: 3, fen: AFTER_E5, moves: ['e2e4', 'e7e5', 'g1f3'], commonMoves: true }))
-      if (url === `${BASE}/7/replies/3`) return new Promise<Response>(() => {})
       if (method === 'POST' && url === BASE) return json(setUp(body), 201)
+      if (url === `${BASE}/7/moves/0`) return json(game({ casual: true, phase: 'bot_to_move', ply: 1, fen: AFTER_E4, moves: ['g1f3'], sans: ['Nf3'] }))
+      if (url === `${BASE}/7/replies/1`) return new Promise<Response>(() => {})
       return undefined
-    }, home({ game: afterE5() }))
+    }
+    const requests = stub(answer)
     const first = renderPlay()
-    await board(/It is your move/)
-    expect(screen.queryByText('Most played in Lichess')).not.toBeInTheDocument()
-
+    await board(/seen as White/)
+    fireEvent.click(screen.getByRole('switch', { name: 'Timer' }))
+    expect(screen.getByRole('radio', { name: 'Rated' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    const box = screen.getByRole('dialog', { name: 'Settings' })
-    expect(box).toHaveTextContent('does not count, won or lost')
-    fireEvent.click(within(box).getByRole('switch', { name: 'Most common moves' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Play Nf3' }))
-    expect(screen.getByText('This game does not count: it shows the most common moves.')).toBeInTheDocument()
-    await waitFor(() => expect(requests).toContain(`POST ${BASE}/7/moves/2 {"move":"g1f3"}`))
-    expect(requests).toContain(`POST ${BASE}/7/common-moves {"on":true}`)
+    const common = () => screen.getByRole('switch', { name: 'Most common moves' })
+    expect(common()).toBeDisabled()
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toHaveTextContent('For casual games only.')
 
-    // The next game is set up with the switch as it was left.
+    fireEvent.click(screen.getByRole('radio', { name: 'Casual' }))
+    expect(screen.getByRole('switch', { name: 'Timer' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Timer' })).not.toBeChecked()
+    expect(screen.queryByRole('region', { name: 'Score' })).not.toBeInTheDocument()
+    fireEvent.click(common())
+    await start()
+    expect(requests).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"timed":false,"side":"white","openings":[],"casual":true}`)
+    // The mode is settled with the game.
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.getByText('Casual game')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Play Nf3' }))
+    await waitFor(() => expect(requests).toContain(`POST ${BASE}/7/moves/0 {"move":"g1f3"}`))
+    // The players in the group of the app's rating, 1500 here, whatever Stockfish's is.
+    expect(screen.getByRole('heading', { name: 'Most played at 1400–1599' })).toBeInTheDocument()
+    expect(requests.find((request) => request.includes('/explorer/lichess'))).toMatch(/speeds=rapid&ratings=1400$/)
+
+    // The switch is remembered, but a rated game never shows them.
     first.unmount()
-    const next = stub((method, url, body) => method === 'POST' && url === BASE ? json(setUp(body), 201)
-      : url.startsWith('/api/explorer/lichess') ? json(LICHESS) : undefined)
+    stub(answer)
     renderPlay()
-    expect(await screen.findByRole('button', { name: 'Play Nf3' })).toBeInTheDocument()
-    expect(next).toContain(`POST ${BASE} {"rating":1500,"minutes":10,"side":"white","openings":[],"commonMoves":true}`)
+    await start()
+    expect(await board(/It is your move/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Most played/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Take back' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(common()).toBeDisabled()
   })
 
-  it('hides the most common moves during a game that stays marked, and keeps them off when marking fails', async () => {
+  it('hides the most common moves while looking back, and turns them off during a casual game', async () => {
     localStorage.setItem('chess-tweek.play-stockfish.common-moves', 'on')
-    let marked = true
-    const requests = stub((_, url) => url.startsWith('/api/explorer/lichess') ? json(LICHESS)
-      : url.endsWith('/common-moves') ? json({ error: 'internal_error' }, 500)
-        : url === BASE ? json(home({ game: afterE5({ commonMoves: marked }) })) : undefined)
-    const first = renderPlay()
+    const requests = stub((_, url) => url.startsWith('/api/explorer/lichess') ? json(LICHESS) : undefined, home({ game: casualAfterE5() }))
+    renderPlay()
     await screen.findByRole('button', { name: 'Play Nf3' })
     fireEvent.click(screen.getByRole('button', { name: 'Previous move' }))
     expect(screen.getByText('Go to the last move to see the most played moves.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Most common moves' }))
     expect(screen.queryByText(/to see the most played moves/)).not.toBeInTheDocument()
-    expect(screen.getByText(/^This game does not count/)).toBeInTheDocument()
-    expect(requests.some((request) => request.includes('/common-moves'))).toBe(false)
-    first.unmount()
+    expect(requests.some((request) => request.startsWith('POST'))).toBe(false)
+  })
 
-    marked = false
+  it('takes a move back with the reply to it, and Stockfish answers the next one too', async () => {
+    const nf3 = { casual: true, ply: 3, moves: ['e2e4', 'e7e5', 'g1f3'], sans: ['e4', 'e5', 'Nf3'], phase: 'bot_to_move' as const }
+    const requests = stub((_, url) => {
+      if (url === `${BASE}/7/moves/2`) return json(game(nf3))
+      if (url === `${BASE}/7/replies/3`) {
+        return json(game({ ...nf3, ply: 4, moves: [...nf3.moves, 'b8c6'], sans: [...nf3.sans, 'Nc6'], phase: 'owner_to_move' }))
+      }
+      if (url === `${BASE}/7/take-backs/4`) return json(casualAfterE5())
+      if (url === `${BASE}/7/take-backs/2`) return json(game({ casual: true }))
+      return undefined
+    }, home({ game: casualAfterE5() }))
     renderPlay()
     await board(/It is your move/)
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Most common moves' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('The most common moves could not be switched.')
-    expect(screen.queryByText('Most played in Lichess')).not.toBeInTheDocument()
+    const back = () => screen.getByRole('button', { name: 'Take back' })
+    const moves = screen.getByRole('region', { name: 'Moves' })
+    for (let turn = 1; turn <= 2; turn++) {
+      play('g1', 'white knight', 'f3')
+      expect(await within(moves).findByRole('button', { name: 'Show 2… Nc6' })).toBeInTheDocument()
+      expect(requests.filter((request) => request.endsWith('/replies/3'))).toHaveLength(turn)
+      // Also from an earlier position, which the board then leaves.
+      fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+      fireEvent.click(back())
+      await waitFor(() => expect(within(moves).queryByRole('button', { name: 'Show 2. Nf3' })).not.toBeInTheDocument())
+      expect(await board(/It is your move/)).toBeInTheDocument()
+    }
+    fireEvent.click(back())
+    await waitFor(() => expect(back()).toBeDisabled())
+    expect(moves).toHaveTextContent('Starting position')
+    expect(screen.getByRole('region', { name: 'The game' })).toBeInTheDocument()
+  })
+
+  it('says why a move could not be taken back', async () => {
+    stub((_, url) => url.includes('/take-backs/') ? json({ error: 'internal_error' }, 500) : undefined, home({ game: casualAfterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Take back' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The move could not be taken back. Try again.')
+  })
+
+  it('does not say that no clock is running when Stockfish cannot answer a draw offer', async () => {
+    stub((_, url) => url === `${BASE}/7/draw` ? json({ error: 'engine_busy' }, 503) : undefined, home({ game: afterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Draw' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Draw' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The draw could not be offered. Stockfish is busy')
+    expect(alert).not.toHaveTextContent('no clock')
+  })
+
+  it('hints the piece first and then the move, and forgets both with the next move', async () => {
+    let answers = [json({ error: 'engine_busy' }, 503), json({ move: 'g1f3' }), json({ move: 'f1c4' })]
+    const nf3 = { casual: true, ply: 3, moves: ['e2e4', 'e7e5', 'g1f3'], sans: ['e4', 'e5', 'Nf3'], phase: 'bot_to_move' as const }
+    const requests = stub((_, url) => {
+      if (url.includes('/hints/')) {
+        const [next, ...rest] = answers
+        answers = rest
+        return next
+      }
+      if (url === `${BASE}/7/moves/2`) return json(game(nf3))
+      if (url === `${BASE}/7/replies/3`) return json(game({ ...nf3, ply: 4, moves: [...nf3.moves, 'b8c6'], sans: [...nf3.sans, 'Nc6'], phase: 'owner_to_move' }))
+      return undefined
+    }, home({ game: casualAfterE5() }))
+    renderPlay()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hint' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The hint could not be given. Stockfish is busy')
+
+    // Asked from an earlier position, the board goes to the one the hint is for.
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+    const showMove = await screen.findByRole('button', { name: 'Show move' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await board(/It is your move/)).toBeInTheDocument()
+    const marked = () => [...document.querySelectorAll('[data-hint="true"]')].map((square) => square.getAttribute('data-square'))
+    expect(marked()).toEqual(['g1'])
+    expect(document.querySelector('[data-testid="best-move-arrow"]')).toBeNull()
+    fireEvent.click(showMove)
+    expect(document.querySelector('[data-testid="best-move-arrow"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Show move' })).toBeDisabled()
+    expect(requests.filter((request) => request.includes('/hints/'))).toEqual([`POST ${BASE}/7/hints/2`, `POST ${BASE}/7/hints/2`])
+
+    play('g1', 'white knight', 'f3')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hint' })).toBeEnabled())
+    expect(marked()).toEqual([])
+    expect(document.querySelector('[data-testid="best-move-arrow"]')).toBeNull()
+  })
+
+  it('says that a casual game leaves the score as it is', async () => {
+    stub(() => undefined, home({ game: casualAfterE5() }))
+    renderPlay()
+    for (const [name, text] of [['Resign', 'Your score stays as it is.'], ['Draw', 'Your score stays as it is.'], ['Abort', 'The game will not be saved.']]) {
+      fireEvent.click(await screen.findByRole('button', { name }))
+      expect(screen.getByRole('dialog', { name: 'End the game?' })).toHaveTextContent(text)
+    }
   })
 
   it('goes on with a game that another tab began', async () => {
@@ -445,12 +712,12 @@ describe('Play against Stockfish', () => {
       return undefined
     })
     renderPlay()
-    expect(await screen.findByRole('region', { name: 'The game' })).toBeInTheDocument()
-    expect(screen.getByText('Stockfish 900')).toBeInTheDocument()
+    await start()
+    expect(screen.getByRole('img', { name: '900 (estimated), not beaten' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('says why no game could be set up, tries again, and hands over a lost session', async () => {
+  it('says why no game could be started, tries again, and hands over a lost session', async () => {
     let reads = 0
     let benchmarked = false
     stub((method, url) => {
@@ -460,11 +727,10 @@ describe('Play against Stockfish', () => {
     })
     const first = renderPlay()
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Play' }))
     expect(await screen.findByText(/Run the benchmark in Settings first\./)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
     benchmarked = true
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await board(/It is your move/)).toBeInTheDocument()
+    await start()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     first.unmount()
 
@@ -498,6 +764,7 @@ describe('the words of Play against Stockfish', () => {
     ['timeout', 'win', 'You won: Stockfish ran out of time.'],
     ['timeout', 'draw', 'Draw: the time ran out, but the other side has only a king.'],
     ['stalemate', 'draw', 'Draw by stalemate.'],
+    ['agreement', 'draw', 'Draw by agreement.'],
     ['insufficient_material', 'draw', 'Draw: neither side has enough material to mate.'],
     ['threefold_repetition', 'draw', 'Draw by threefold repetition.'],
     ['fifty_move_rule', 'draw', 'Draw by the fifty-move rule.'],
@@ -506,10 +773,8 @@ describe('the words of Play against Stockfish', () => {
     expect(resultText({ ending, result })).toBe(text)
   })
 
-  it('writes streaks and ratings', () => {
-    const entry = { rating: 1500, wins: 1, draws: 0, losses: 0, streak: 1, beaten: false }
-    expect(streakText(entry, 5)).toBe('1 win in a row, 5 beat it')
-    expect(streakText({ ...entry, beaten: true, streak: 6 }, 5)).toBe('Beaten; now 6 wins in a row')
+  it('writes ratings', () => {
+    const entry = { rating: 1500, wins: 1, draws: 0, losses: 0, streak: 1, bestStreak: 1, beaten: false }
     expect(highestBeatenText([entry])).toBe('No rating beaten yet')
     expect(highestBeatenText([{ ...entry, beaten: true }, { ...entry, rating: 3200, beaten: true }]))
       .toBe('Highest rating beaten: Full strength')
@@ -519,7 +784,31 @@ describe('the words of Play against Stockfish', () => {
   })
 })
 
+const OPENINGS = [{ ply: 1, eco: 'B00', name: "King's Pawn Game" }]
+
+const REPERTOIRES = [
+  { id: 3, name: 'London System', opening: 'London System', subname: '', botSide: 'white' },
+  { id: 4, name: 'London System (for blitz)', opening: 'London System', subname: 'for blitz', botSide: 'white' },
+  { id: 5, name: 'Caro-Kann Defense', opening: 'Caro-Kann Defense', subname: '', botSide: 'black' },
+]
+
 function noFailure() {}
+
+/** The button that ends the game, in the box that asks first. */
+function answer(name: string) {
+  return within(screen.getByRole('dialog', { name: 'End the game?' })).getByRole('button', { name })
+}
+
+/** Stockfish's rating, before a game. */
+function rating() {
+  return screen.getByRole('combobox', { name: 'Stockfish' })
+}
+
+/** Presses Play and waits for the game. */
+async function start() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Play' }))
+  await screen.findByRole('region', { name: 'The game' })
+}
 
 function renderPlay(onSessionFailure = vi.fn()) {
   return renderWithRouter(<ThinkingPractice connectionState="connected" route={{ kind: 'play' }} onSessionFailure={onSessionFailure} />)
@@ -534,12 +823,12 @@ function squares() {
   return [...document.querySelectorAll('button[data-square]')].map((square) => square.getAttribute('data-square'))
 }
 
-/** The game the server sets up for a request; My London and the London System are White's. */
+/** The game the server starts for a request; the London System is White's. */
 function setUp(body: string) {
-  const { rating, minutes, side, openings, commonMoves } = JSON.parse(body) as Pick<BotGame, 'rating' | 'minutes' | 'openings' | 'commonMoves'> & { side: 'white' | 'black' }
+  const { rating, minutes, timed, side, openings, casual } = JSON.parse(body) as Pick<BotGame, 'rating' | 'minutes' | 'timed' | 'openings' | 'casual'> & { side: 'white' | 'black' }
   const ownerSide = openings.length > 0 ? 'black' : side
-  return game({ rating, minutes, ownerSide, commonMoves, phase: ownerSide === 'white' ? 'owner_to_move' : 'bot_to_move', ownerMs: minutes * 60_000,
-    openings: openings.map(({ repertoireId, name }) => ({ repertoireId: repertoireId ?? null, name: name ?? null })) })
+  return game({ rating, minutes, timed, ownerSide, casual, phase: ownerSide === 'white' ? 'owner_to_move' : 'bot_to_move', ownerMs: minutes * 60_000,
+    openings: openings.map(({ repertoireId, name }) => ({ repertoireId: repertoireId ?? null, name: name ?? null, botSide: name === undefined ? null : 'white' })) })
 }
 
 function blackAfterE4(overrides: Partial<BotGame> = {}) {
@@ -567,14 +856,18 @@ function stub(handler: Handler, answer: unknown = home()) {
 
 function game(overrides: Partial<BotGame> = {}): BotGame {
   return {
-    id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0, fen: START,
-    moves: [], ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
+    id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: false, openings: [], phase: 'owner_to_move', ply: 0, fen: START,
+    moves: [], sans: [], namedOpenings: [], ownerMs: 600_000, clockRunning: false, casual: false, ending: null, result: null, storedGameId: null,
     ...overrides,
   }
 }
 
 function afterE5(overrides: Partial<BotGame> = {}) {
-  return game({ ply: 2, fen: AFTER_E5, moves: ['e2e4', 'e7e5'], clockRunning: true, ...overrides })
+  return game({ ply: 2, fen: AFTER_E5, moves: ['e2e4', 'e7e5'], sans: ['e4', 'e5'], namedOpenings: OPENINGS, timed: true, clockRunning: true, ...overrides })
+}
+
+function casualAfterE5() {
+  return afterE5({ casual: true, timed: false, clockRunning: false })
 }
 
 function finished(overrides: Partial<BotGame>) {
@@ -585,13 +878,13 @@ function home(overrides: object = {}) {
   return {
     game: null,
     ratings: [
-      { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
-      { rating: 1500, wins: 2, draws: 0, losses: 0, streak: 2, beaten: false },
+      { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, bestStreak: 5, beaten: true },
+      { rating: 1500, wins: 2, draws: 0, losses: 0, streak: 2, bestStreak: 2, beaten: false },
     ],
     repertoires: [],
     choices: {
       lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
-      minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+      standardMinutes: 10, maxMinutes: 180, winsToBeat: 5, maxOpenings: 50,
     },
     ...overrides,
   }

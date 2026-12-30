@@ -2,7 +2,8 @@
 import type { CatalogGame } from '../games/gameCatalog'
 import type { GameReview } from '../games/reviewData'
 import type { GuidedGame as Game } from './guidedGameApi'
-import { gameTitle, plyNumber, resultSentence } from './guidedGameText'
+import { plyNumber } from '../../shared/chess/moveCount'
+import { gameTitle, resultSentence } from './guidedGameText'
 import { firstMistake, type Turn } from './guidedGamePosition'
 import styles from './ThinkingPractice.module.css'
 

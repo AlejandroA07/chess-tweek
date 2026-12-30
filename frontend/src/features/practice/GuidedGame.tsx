@@ -15,7 +15,7 @@ import { ExplorerRequestError, fetchLine, START_FEN, type Line } from '../openin
 import { PositionReading } from '../openings/PositionReading'
 import { YourNotes } from '../openings/YourNotes'
 import { openingAt } from '../games/reviewData'
-import { GuidedGameMoves } from './GuidedGameMoves'
+import { MovesBox } from '../../shared/chess/MovesBox'
 import { SaveBox } from './SaveBox'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
@@ -371,7 +371,7 @@ function GuidedBoard({
         {/* Right of the board: the moves with Stockfish's comment, and the board's buttons at its foot. */}
         <div className={styles.sideBox} data-area="right">
           <div className={styles.sideBoxInner}>
-            <GuidedGameMoves
+            <MovesBox
               startFen={onBoard.start}
               title={chapter === null ? undefined : `${chapter.name} (${chapter.study.name})`}
               opening={opening}
@@ -394,7 +394,7 @@ function GuidedBoard({
                   }}
                   onGoOn={() => void goOnFromChapter()}
                 />
-              ) : <>
+              ) : <div className={`${styles.panel} ${styles.compact} ${styles.comment}`}>
               <p className={hintShows ? undefined : styles.visuallyHidden} aria-live="polite">{hint}</p>
               {asksToReplace && (
                 <button className={styles.secondaryButton} type="button" onClick={() => setMayReplace(gameKey)}>Play on from here</button>
@@ -424,8 +424,8 @@ function GuidedBoard({
               {showReview && game !== null && judged !== null && (
                 <LastMoveReview game={game} move={judged} bothSides={bothSides} />
               )}
-              </>}
-            </GuidedGameMoves>
+              </div>}
+            </MovesBox>
             {reading}
             <div className={styles.boardControls}>
               {settingsOpen && (
@@ -534,6 +534,8 @@ function GuidedBoard({
 
 const ICONS = {
   back: 'M19 12H5M12 5l-7 7 7 7',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
   restart: 'M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5',
   flip: 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
   save: 'M12 4v11M7 10l5 5 5-5M5 20h14',

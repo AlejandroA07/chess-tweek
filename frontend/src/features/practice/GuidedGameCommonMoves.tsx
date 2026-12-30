@@ -3,24 +3,27 @@ import { useEffect, useId, useState } from 'react'
 import { NeedsPiece } from '../../shared/ui/NeedsPiece'
 import { ExplorerRequestError, fetchLichess, games as gameCount, percent, type ExplorerMove } from '../openings/openingExplorer'
 import { normalCastling } from './guidedGamePosition'
-import { COMMON_REPLY_RANGE } from './guidedGameText'
+import { COMMON_REPLY_PLAYERS, type PlayerRange } from './guidedGameText'
 import styles from './ThinkingPractice.module.css'
 
 const LOOKUP_WAIT_MS = 200
 
 /**
- * What Lichess Rapid players rated 1400–1999 played in a position, the most played first, with the
+ * What Lichess Rapid players of the given ratings played in a position, the most played first, with the
  * move played in the game marked. With {@code onChoose}, each move is a button that plays it.
  */
 export function CommonMoves({
   fen,
   played,
   title,
+  players = COMMON_REPLY_PLAYERS,
   onChoose,
 }: {
   fen: string
   played: string | null
   title: string
+  /** The same object for as long as the ratings are the same. */
+  players?: PlayerRange
   onChoose: ((move: string) => void) | null
 }) {
   const [state, setState] = useState<ExplorerMove[] | 'loading' | 'failed' | 'needs-lichess'>('loading')
@@ -31,7 +34,7 @@ export function CommonMoves({
   useEffect(() => {
     const controller = new AbortController()
     // A moment's wait, so stepping quickly through a game asks only for the position it stops at.
-    const wait = window.setTimeout(() => void fetchLichess(fen, ['rapid'], [1400, 1600, 1800], controller.signal)
+    const wait = window.setTimeout(() => void fetchLichess(fen, ['rapid'], players.groups, controller.signal)
       .then((statistics) => setState(statistics.moves
         .filter((move) => gameCount(move.results) > 0)
         .sort((first, second) => gameCount(second.results) - gameCount(first.results))))
@@ -43,7 +46,7 @@ export function CommonMoves({
       window.clearTimeout(wait)
       controller.abort()
     }
-  }, [fen, attempt])
+  }, [fen, attempt, players])
 
   const total = typeof state === 'object' ? state.reduce((sum, move) => sum + gameCount(move.results), 0) : 0
   return (
@@ -61,11 +64,11 @@ export function CommonMoves({
         </div>
       )}
       {typeof state === 'object' && state.length === 0 && (
-        <p className={styles.reason}>No players at {COMMON_REPLY_RANGE} reached this position in Lichess Rapid games.</p>
+        <p className={styles.reason}>No players at {players.text} reached this position in Lichess Rapid games.</p>
       )}
       {typeof state === 'object' && state.length > 0 && (
         <table className={styles.commonMovesTable}>
-          <caption className={styles.visuallyHidden}>{title}: the most played moves at {COMMON_REPLY_RANGE}</caption>
+          <caption className={styles.visuallyHidden}>{title}: the most played moves at {players.text}</caption>
           <thead>
             <tr>
               <th scope="col">Rank</th>

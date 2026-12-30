@@ -41,7 +41,7 @@ The board in Practice for any position: from the start, an opening or the owner'
 _Avoid_: Guided Game, Practice positions (in the interface), Play a game
 
 **Play against Stockfish**:
-A clean game against Stockfish at a chosen rating, with only the board and the owner's clock. Called Play a game until 2026-12-28 and Play Stockfish until 2026-12-29.
+A clean game against Stockfish at a chosen rating, with only the board and, when it is switched on, the owner's timer. Called Play a game until 2026-12-28 and Play Stockfish until 2026-12-29.
 _Avoid_: Play Stockfish, Guided Game, live game
 
 **Bot Game**:

@@ -52,12 +52,16 @@ export interface BotGameChoicesResponse {
     fullStrength: number;
     lowestMeasuredRating: number;
     lowestRating: number;
+    maxMinutes: number;
     maxOpenings: number;
-    minutes: number[];
     ratingStep: number;
     standardMinutes: number;
     standardRating: number;
     winsToBeat: number;
+}
+
+export interface BotGameHintResponse {
+    move: string;
 }
 
 export interface BotGameHomeResponse {
@@ -68,18 +72,20 @@ export interface BotGameHomeResponse {
 }
 
 export interface BotGameOpeningResponse {
+    botSide: PlayerColor | null;
     name: string | null;
     repertoireId: number | null;
 }
 
 export interface BotGameResponse {
+    casual: boolean;
     clockRunning: boolean;
-    commonMoves: boolean;
     ending: BotGameEnding | null;
     fen: string;
     id: number;
     minutes: number;
     moves: string[];
+    namedOpenings: NamedOpening[];
     openings: BotGameOpeningResponse[];
     ownerMs: number;
     ownerSide: PlayerColor;
@@ -87,7 +93,9 @@ export interface BotGameResponse {
     ply: number;
     rating: number;
     result: GameOutcome | null;
+    sans: string[];
     storedGameId: string | null;
+    timed: boolean;
 }
 
 export interface BotGroupResponse {
@@ -112,6 +120,7 @@ export interface BotOpeningSearchResponse {
 
 export interface BotRatingResponse {
     beaten: boolean;
+    bestStreak: number;
     draws: number;
     losses: number;
     rating: number;
@@ -133,6 +142,8 @@ export interface BotRepertoireResponse {
     botSide: PlayerColor;
     id: number;
     name: string;
+    opening: string;
+    subname: string;
 }
 
 export interface CardVariationBody {
@@ -1476,7 +1487,7 @@ export interface WoodpeckerStepResponse {
     result: WoodpeckerResultResponse | null;
 }
 
-export type BotGameEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "resignation" | "timeout";
+export type BotGameEnding = "checkmate" | "stalemate" | "insufficient_material" | "threefold_repetition" | "fifty_move_rule" | "move_limit" | "resignation" | "timeout" | "agreement";
 
 export type BotGamePhase = "owner_to_move" | "bot_to_move" | "finished";
 

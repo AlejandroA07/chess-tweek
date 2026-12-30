@@ -28,6 +28,7 @@ export const SERVER_ERROR = {
   botGameStale: 'bot_game_stale',
   botGameInProgress: 'bot_game_in_progress',
   botGameLosing: 'bot_game_losing',
+  botGameDrawRefused: 'bot_game_draw_refused',
   importNotFound: 'import_not_found',
   importEmpty: 'import_empty',
   importTooLarge: 'import_too_large',

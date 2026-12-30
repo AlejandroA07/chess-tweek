@@ -1,0 +1,103 @@
+/* As tall as the page says: the opening's name, then the moves, which scroll inside. */
+.movesBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: var(--moves-box-height);
+}
+
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.moveList {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.moveList ol {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moveRow {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.moveNumber {
+  color: var(--color-text-muted);
+  font: 500 0.875rem / 1.25rem var(--font-technical);
+}
+
+.moveCell {
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: none;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Moves after the position on the board: played over by the next move made here. */
+.moveCell[data-later='true'] {
+  opacity: 0.55;
+}
+
+.openingName {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.openingName span {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.moveCell:hover {
+  background: var(--color-surface-subtle);
+}
+
+.moveCell[aria-current] {
+  background: var(--color-surface-warm);
+  font-weight: 700;
+}
+
+.moveComment {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.moveCell:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.move {
+  font-family: var(--font-technical);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .moveList {
+    flex: none;
+    max-height: 24rem;
+  }
+}

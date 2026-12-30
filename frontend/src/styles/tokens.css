@@ -11,6 +11,12 @@
   --color-text-muted: #c4b0a3;
   --color-primary: #f0b890;
   --color-primary-hover: #f7cdaf;
+  /* A filled button, darker than the primary colour (owner request, 2026-12-30). */
+  --color-action: #c08a63;
+  --color-action-hover: #cd9870;
+  /* Stockfish's ratings, beaten or not yet (owner request, 2026-12-30). */
+  --color-beaten: #8fc275;
+  --color-unbeaten: #e5766a;
   --color-border: #43352c;
   --color-border-strong: #8a776b;
   --color-success: #b5c9a0;

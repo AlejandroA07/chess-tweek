@@ -18,3 +18,16 @@ export function lastMoveText(fenAfter: string, san: string) {
   const number = Number(fields[5]) || 1
   return fields[1] === 'b' ? `${number}. ${san}` : `${Math.max(1, number - 1)}… ${san}`
 }
+
+/**
+ * "1. " before White's ply, "1… " before Black's, counting {@code ply} from {@code startFen}, whose
+ * side to move and move number say where the game began.
+ */
+export function plyNumber(ply: number, startFen?: string) {
+  const [, side, , , , full] = (startFen ?? '').split(' ')
+  const fullmove = Number(full)
+  const offset = (Number.isSafeInteger(fullmove) && fullmove >= 1 ? (fullmove - 1) * 2 : 0) + (side === 'b' ? 1 : 0)
+  const absolute = ply + offset
+  const number = Math.floor(absolute / 2) + 1
+  return absolute % 2 === 0 ? `${number}. ` : `${number}… `
+}

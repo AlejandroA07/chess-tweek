@@ -2,7 +2,7 @@
 // checks them.
 
 export const LOWEST_RATING = 400
-const RATING_STEP = 50
+export const RATING_STEP = 50
 /** The step after 3150 stands for no limit. */
 export const FULL_STRENGTH = 3200
 /** Below this Stockfish has no rating of its own, so the strength is an estimate. */

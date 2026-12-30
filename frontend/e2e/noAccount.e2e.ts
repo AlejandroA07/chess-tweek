@@ -29,7 +29,7 @@ const EMPTY_COPY: Record<string, unknown> = {
     game: null, ratings: [], repertoires: [{ id: 1, name: 'London System', botSide: 'white' }],
     choices: {
       lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
-      minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+      standardMinutes: 10, maxMinutes: 180, winsToBeat: 5, maxOpenings: 50,
     },
   },
   '/api/explorer/line': { start: START, moves: [], fen: START },
@@ -43,20 +43,11 @@ const EMPTY_COPY: Record<string, unknown> = {
   },
 }
 
-/** The game that stands ready on Play against Stockfish until the first move. */
-const READY_GAME = {
-  id: 1, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0, moves: [], fen: START,
-  ownerMs: 600_000, clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
-}
-
 async function openWithoutAccounts(page: Page, address: string) {
   await stubApi(page, 'disconnected')
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/explorer/lichess' || path.endsWith('/coverage')) return route.fulfill(NOT_CONNECTED)
-    if (path === '/api/training/bot-games' && route.request().method() === 'POST') {
-      return route.fulfill({ status: 201, json: READY_GAME })
-    }
     const body = route.request().method() === 'GET' ? EMPTY_COPY[path] : undefined
     return body === undefined ? route.fallback() : route.fulfill({ json: body })
   })
@@ -70,7 +61,7 @@ async function expectNoAccountAsked(page: Page) {
 
 // Features that work whole: what proves each is ready to use.
 const WHOLE: [feature: string, address: string, ready: (page: Page) => ReturnType<Page['getByText']>][] = [
-  ['Play against Stockfish', 'training/thinking/play', (page) => page.getByRole('group', { name: /^Play against Stockfish: you play white/ })],
+  ['Play against Stockfish', 'training/thinking/play', (page) => page.getByRole('button', { name: 'Play', exact: true })],
   ['Hard to Solve, from the old Guided Reasoning address', 'training/thinking/guided', (page) => page.getByRole('heading', { level: 2, name: 'Hard to Solve' })],
   ['All Games', 'games/all', (page) => page.getByText('or finish one in Play against Stockfish', { exact: false })],
   ['Bot Games', 'games/bot', (page) => page.getByText('A game appears here once you finish it in Play against Stockfish.')],

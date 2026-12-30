@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { savedSummary } from './guidedGameText'
+import { playersAt, savedSummary } from './guidedGameText'
 
 describe('savedSummary', () => {
   it('counts one of each error in the singular', () => {
@@ -18,5 +18,20 @@ describe('savedSummary', () => {
     } as unknown as Parameters<typeof savedSummary>[0]
     expect(savedSummary(entry)).toContain('; no moves judged')
     expect(savedSummary({ ...entry, judged: 3 })).toContain('; no errors among judged moves')
+  })
+})
+
+describe('playersAt', () => {
+  it.each([
+    [400, 0, 'up to 999'],
+    [1000, 1000, '1000–1199'],
+    [1500, 1400, '1400–1599'],
+    [1599, 1400, '1400–1599'],
+    [1600, 1600, '1600–1799'],
+    [1632, 1600, '1600–1799'],
+    [2350, 2200, '2200–2499'],
+    [3200, 2500, '2500 and up'],
+  ])('takes the Lichess group that %i is in', (rating, group, text) => {
+    expect(playersAt(rating)).toEqual({ groups: [group], text })
   })
 })

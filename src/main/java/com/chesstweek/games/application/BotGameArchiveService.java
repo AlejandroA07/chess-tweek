@@ -13,7 +13,7 @@ import com.chesstweek.shared.chess.ExplorerLine;
 import com.chesstweek.shared.chess.ExplorerPosition;
 import com.chesstweek.shared.chess.OpeningTable;
 
-/** Turns a finished bot game into a stored game: unrated, against a player titled BOT. */
+/** Turns a finished bot game into a stored game against a player titled BOT; the owner has no rating in it. */
 @Service
 class BotGameArchiveService implements BotGameArchive {
 
@@ -45,9 +45,9 @@ class BotGameArchiveService implements BotGameArchive {
                         "BOT",
                         null),
                 speed(game.initialSeconds()),
-                false,
+                game.rated(),
                 CatalogGame.Variant.STANDARD,
-                new CatalogGame.TimeControl(game.initialSeconds(), 0, null),
+                game.initialSeconds() == null ? null : new CatalogGame.TimeControl(game.initialSeconds(), 0, null),
                 opening(steps),
                 null,
                 steps.stream().map(ExplorerLine.Step::san).collect(Collectors.joining(" ")),
@@ -83,8 +83,11 @@ class BotGameArchiveService implements BotGameArchive {
         return null;
     }
 
-    /** Lichess's limits for a game without increment. */
-    private static CatalogGame.Speed speed(int initialSeconds) {
+    /** Lichess's limits for a game without increment; it files a game without a clock under correspondence. */
+    private static CatalogGame.Speed speed(Integer initialSeconds) {
+        if (initialSeconds == null) {
+            return CatalogGame.Speed.CORRESPONDENCE;
+        }
         if (initialSeconds < 180) {
             return CatalogGame.Speed.BULLET;
         }

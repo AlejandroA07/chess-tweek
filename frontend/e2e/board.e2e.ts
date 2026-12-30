@@ -302,21 +302,21 @@ test('the board shows no line around it after a click and the keys, only when Ta
   await expect(board).toHaveCSS('outline-style', 'solid')
 })
 
-for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 1080]]) {
   test(`Play against Stockfish keeps its board in place from the choices to the result at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await stubApi(page, 'connected')
     const start = {
-      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
-      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], ownerMs: 600_000,
-      clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
+      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: true, openings: [], phase: 'owner_to_move', ply: 0,
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], sans: [], namedOpenings: [], ownerMs: 600_000,
+      clockRunning: false, casual: false, ending: null, result: null, storedGameId: null,
     }
     const afterMove = {
-      ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'],
+      ...start, phase: 'bot_to_move', ply: 1, moves: ['e2e4'], sans: ['e4'],
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
     }
     const afterReply = {
-      ...start, ply: 2, moves: ['e2e4', 'e7e5'], clockRunning: true,
+      ...start, ply: 2, moves: ['e2e4', 'e7e5'], sans: ['e4', 'e5'], clockRunning: true,
       fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
     }
     const over = {
@@ -333,13 +333,17 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
       await route.fulfill({ json: {
         game: current,
         ratings: [
-          { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
-          { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, beaten: false },
+          { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, bestStreak: 5, beaten: true },
+          { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, bestStreak: 2, beaten: false },
         ],
-        repertoires: [{ id: 3, name: 'My London', botSide: 'white' }, { id: 4, name: 'Caro-Kann Defense for blitz', botSide: 'black' }],
+        repertoires: [
+          { id: 3, name: 'London System', opening: 'London System', subname: '', botSide: 'white' },
+          { id: 4, name: 'London System (for blitz)', opening: 'London System', subname: 'for blitz', botSide: 'white' },
+          { id: 5, name: 'Caro-Kann Defense', opening: 'Caro-Kann Defense', subname: '', botSide: 'black' },
+        ],
         choices: {
           lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
-          minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+          standardMinutes: 10, maxMinutes: 180, winsToBeat: 5, maxOpenings: 50,
         },
       } })
     })
@@ -351,24 +355,23 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     }
 
     await page.goto('/#/training/thinking/play')
-    const group = page.getByRole('group', { name: /^Play against Stockfish: you play white/ })
+    const group = page.getByRole('group', { name: /^(The starting position, seen as White|Play against Stockfish: you play white)/ })
     await expect(group).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
     // On one line with the title: the board as tall as the window, with a column on each side.
     const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play against Stockfish' }))
     const board = await boxOf(group)
-    const search = await boxOf(page.getByLabel('Add from the opening list'))
+    const search = await boxOf(page.getByRole('searchbox', { name: 'Search openings' }))
     const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
     const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
-    const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
-    const clock = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
-    const results = await boxOf(page.getByRole('table', { name: 'Your results at each rating' }))
-    const best = await boxOf(page.getByText('Highest rating beaten'))
+    const rating = await boxOf(page.getByRole('combobox', { name: 'Stockfish' }))
+    const clock = await boxOf(page.getByRole('group', { name: 'Your clock' }))
+    const play = await boxOf(page.getByRole('button', { name: 'Play', exact: true }))
     expect(Math.abs(board.y - title.y)).toBeLessThan(2)
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
     expect(height - board.bottom).toBeGreaterThanOrEqual(0)
     expect(height - board.bottom).toBeLessThan(12)
-    // Left: the openings under the title, and the buttons in the bottom corner, on one line.
+    // Left: the openings under the title.
     expect(await page.getByRole('heading', { level: 1 }).evaluate((heading) => {
       const text = document.createRange()
       text.selectNodeContents(heading)
@@ -378,17 +381,59 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     expect(search.right).toBeLessThan(board.x)
     expect(Math.abs(steps.bottom - board.bottom)).toBeLessThan(8)
     expect(flip.x).toBeGreaterThanOrEqual(steps.right)
-    expect(flip.right).toBeLessThan(board.x)
-    // Right: the rating at the top, the clock over the results in the middle, the best at the foot.
-    for (const box of [rating, clock, results, best]) {
+    const side = await boxOf(page.getByRole('radiogroup', { name: 'Your side' }))
+    const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
+    expect(ends.y).toBeGreaterThan(side.bottom)
+    const mode = await boxOf(page.getByRole('radiogroup', { name: 'Game mode' }))
+    expect(side.y).toBeGreaterThan(mode.bottom)
+    // Between the Play button and the board's buttons.
+    expect(mode.y).toBeGreaterThan(play.bottom)
+    expect(ends.bottom).toBeLessThan(steps.y)
+    // The timer is at the middle of the board, before a game and during it.
+    expect(Math.abs((clock.y + clock.bottom) / 2 - (board.y + board.bottom) / 2)).toBeLessThan(2)
+    // Right: the moves, the timer in the middle with the Play button, and the buttons in the bottom
+    // corner, on one line.
+    const movesBox = await boxOf(page.getByRole('region', { name: 'Moves' }))
+    const score = await boxOf(page.getByRole('region', { name: 'Score' }))
+    for (const box of [movesBox, clock, play, mode, side, ends, steps, flip]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
-    expect(rating.y - board.y).toBeLessThan(40)
-    expect(clock.y).toBeGreaterThan(rating.bottom)
-    expect(results.y).toBeGreaterThan(clock.bottom)
-    expect(best.y).toBeGreaterThan(results.bottom)
-    expect(Math.abs(best.bottom - board.bottom)).toBeLessThan(8)
+    expect(Math.abs(movesBox.y - board.y)).toBeLessThan(2)
+    expect(clock.y).toBeGreaterThan(movesBox.bottom)
+    expect(play.y).toBeGreaterThan(clock.bottom)
+    expect(steps.y).toBeGreaterThan(play.bottom)
+    // Left: the rating with the score beside it, over the openings.
+    expect(rating.y).toBeGreaterThan(title.bottom)
+    expect(score.x).toBeGreaterThan(rating.right)
+    expect((await boxOf(page.getByText('Current streak', { exact: true }))).right).toBeLessThanOrEqual(search.right)
+    expect(search.y).toBeGreaterThan(Math.max(rating.bottom, score.bottom))
+    // The boxes are only a little wider than their numbers, and the Play button is as big as the timer.
+    expect(rating.width).toBeLessThan(100)
+    expect(clock.width).toBeLessThan(140)
+    expect(Math.abs(play.width - clock.width) + Math.abs(play.height - clock.height)).toBeLessThan(1)
+
+    // The ratings open under the box, inside the window.
+    await page.getByRole('combobox', { name: 'Stockfish' }).click()
+    const list = await boxOf(page.getByRole('listbox', { name: 'Stockfish' }))
+    expect(list.y).toBeGreaterThan(rating.bottom - 8)
+    expect(list.bottom).toBeLessThan(height)
+    await expect(page.getByRole('option', { name: '1500, not beaten' })).toBeInViewport()
+    await page.keyboard.press('Escape')
+
+    // The repertoires open under their openings without moving the board's buttons.
+    await page.getByRole('button', { name: 'Repertoires' }).click()
+    await page.getByRole('button', { name: 'London System' }).click()
+    // All, those of each of the two openings, and the two of the London System.
+    await expect(page.getByRole('checkbox')).toHaveCount(5)
+    expect((await boxOf(page.getByRole('checkbox', { name: /^for blitz/ }))).right).toBeLessThan(board.x)
+    expect(Math.abs((await boxOf(page.getByRole('button', { name: 'Flip board' }))).y - flip.y)).toBeLessThan(2)
+
+    await page.getByRole('switch', { name: 'Timer' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    const running = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
+    expect(running.height).toBe(clock.height)
+    expect(Math.abs(running.y - clock.y)).toBeLessThan(2)
 
     const from = await centre(page, 'e2')
     const to = await centre(page, 'e4')
@@ -399,40 +444,81 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
     await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
 
-    // The first move began the game: its rating stands where it was chosen, and nothing has moved.
-    await expect(page.getByText('Stockfish 1500')).toBeVisible()
+    // The game's rating stands where it was chosen, and nothing has moved.
+    await expect(page.getByRole('region', { name: 'Score' })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: '1500, not beaten' })).toBeVisible()
     const playing = await boxOf(group)
     for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(playing[side] - board[side])).toBeLessThan(2)
     // The settings open upwards from their button, beside the board.
     await page.getByRole('button', { name: 'Settings' }).click()
     const settings = await boxOf(page.getByRole('dialog', { name: 'Settings' }))
-    expect(settings.x).toBeGreaterThanOrEqual(0)
-    expect(settings.right).toBeLessThan(board.x)
+    expect(settings.x).toBeGreaterThan(board.right)
+    expect(settings.right).toBeLessThanOrEqual(width)
     expect(settings.y).toBeGreaterThan(title.bottom)
-    await page.route('**/api/training/bot-games/7/common-moves', (route) => route.fulfill({ json: { ...afterReply, commonMoves: true } }))
-    await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
-      opening: null, results: { white: 700, draws: 100, black: 400 }, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false,
-      moves: [['g1f3', 'Nf3'], ['f1c4', 'Bc4'], ['b1c3', 'Nc3'], ['f2f4', 'f4'], ['d2d4', 'd4']]
-        .map(([uci, san]) => ({ uci, san, averageRating: 1700, results: { white: 140, draws: 20, black: 80 } })),
-    } }))
-    await page.getByRole('switch', { name: 'Most common moves' }).click()
+    await expect(page.getByRole('switch', { name: 'Most common moves' })).toBeDisabled()
     await page.keyboard.press('Escape')
-    const listed = await boxOf(page.getByRole('button', { name: 'Play Nf3' }))
-    expect(listed.y).toBeGreaterThan(title.bottom)
-    expect(listed.right).toBeLessThan(board.x)
-    await expect(page.getByText('This game does not count: it shows the most common moves.')).toBeVisible()
     await page.getByRole('button', { name: 'Abort', exact: true }).click()
-    expect((await boxOf(page.getByRole('button', { name: 'Abort the game' }))).right).toBeLessThan(board.x)
-    await page.getByRole('button', { name: 'Keep playing' }).click()
+    // White and Black are gone, and the buttons have not moved, also under the small box.
+    await expect(page.getByRole('radiogroup')).toHaveCount(0)
+    const asked = page.getByRole('dialog', { name: 'End the game?' })
+    const box = await boxOf(asked)
+    const under = await boxOf(page.getByRole('group', { name: 'End the game' }))
+    expect(Math.abs(under.y - ends.y)).toBeLessThan(1)
+    expect(box.bottom).toBeLessThanOrEqual(under.y)
+    expect(box.x).toBeGreaterThan(board.right)
+    await page.keyboard.press('Escape')
+    await expect(asked).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Abort', exact: true })).toBeFocused()
 
-    await page.getByRole('button', { name: 'Resign' }).click()
-    const keep = await boxOf(page.getByRole('button', { name: 'Keep playing' }))
-    expect(keep.right).toBeLessThan(board.x)
-    expect(keep.bottom).toBeLessThanOrEqual(height)
-    await page.getByRole('button', { name: 'Resign the game' }).click()
+    await page.getByRole('button', { name: 'Resign', exact: true }).click()
+    await expect(asked.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    await asked.getByRole('button', { name: 'Resign' }).click()
     await expect(page.getByText('You resigned.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '#/games/bot/abcdefgh01234567')
     const last = await boxOf(page.getByRole('group', { name: /The game is over/ }))
     expect(Math.abs(last.x - board.x) + Math.abs(last.y - board.y) + Math.abs(last.width - board.width)).toBeLessThan(2)
   })
 }
+
+test('a casual game shows the most common moves on the left and Take back on the right', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 })
+  await stubApi(page, 'connected')
+  await page.route('**/api/training/bot-games**', (route) => route.fulfill({ json: {
+    game: {
+      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: false, openings: [], phase: 'owner_to_move', ply: 2,
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', moves: ['e2e4', 'e7e5'], sans: ['e4', 'e5'],
+      namedOpenings: [], ownerMs: 600_000, clockRunning: false, casual: true, ending: null, result: null, storedGameId: null,
+    },
+    ratings: [], repertoires: [],
+    choices: {
+      lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
+      standardMinutes: 10, maxMinutes: 180, winsToBeat: 5, maxOpenings: 50,
+    },
+  } }))
+  await page.route('**/api/explorer/lichess?**', (route) => route.fulfill({ json: {
+    opening: null, results: { white: 700, draws: 100, black: 400 }, topGames: [], fetchedAt: '2026-12-09T10:00:00Z', stale: false,
+    moves: [['g1f3', 'Nf3'], ['f1c4', 'Bc4'], ['b1c3', 'Nc3'], ['f2f4', 'f4'], ['d2d4', 'd4']]
+      .map(([uci, san]) => ({ uci, san, averageRating: 1700, results: { white: 140, draws: 20, black: 80 } })),
+  } }))
+  await page.goto('/#/training/thinking/play')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('switch', { name: 'Most common moves' }).click()
+  await page.keyboard.press('Escape')
+  const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play against Stockfish' }))
+  const board = await boxOf(page.getByRole('group', { name: /^Play against Stockfish: you play white/ }))
+  const listed = await boxOf(page.getByRole('button', { name: 'Play Nf3' }))
+  const takeBack = await boxOf(page.getByRole('button', { name: 'Take back' }))
+  const ends = await boxOf(page.getByRole('group', { name: 'End the game' }))
+  expect(listed.y).toBeGreaterThan(title.bottom)
+  expect(listed.right).toBeLessThan(board.x)
+  expect(takeBack.x).toBeGreaterThan(board.right)
+  expect(ends.y).toBeGreaterThan(takeBack.bottom)
+  // The buttons keep their places while the hint goes from the piece to the move.
+  await page.route('**/api/training/bot-games/7/hints/2', (route) => route.fulfill({ json: { move: 'g1f3' } }))
+  await page.getByRole('button', { name: 'Hint' }).click()
+  await page.getByRole('button', { name: 'Show move' }).click()
+  await expect(page.getByTestId('best-move-arrow')).toBeVisible()
+  const after = await boxOf(page.getByRole('button', { name: 'Take back' }))
+  expect(Math.abs(after.x - takeBack.x) + Math.abs(after.y - takeBack.y) + Math.abs(after.width - takeBack.width)).toBeLessThan(1)
+  expect(ends.bottom).toBeLessThan(board.bottom)
+})

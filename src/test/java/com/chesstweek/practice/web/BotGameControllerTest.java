@@ -51,7 +51,7 @@ class BotGameControllerTest {
     private static final String ORIGIN = "http://127.0.0.1:8080";
     private static final Cookie SESSION = new Cookie("__Host-chess_tweek_session", "sealed-session");
     private static final String CARO_KANN = """
-            {"rating":400,"minutes":10,"openings":[{"name":"Caro-Kann Defense"}]}
+            {"rating":400,"minutes":10,"timed":true,"openings":[{"name":"Caro-Kann Defense"}]}
             """;
 
     @TempDir
@@ -79,6 +79,9 @@ class BotGameControllerTest {
                     .andExpect(jsonPath("$.game").isEmpty())
                     .andExpect(jsonPath("$.ratings").isEmpty())
                     .andExpect(jsonPath("$.repertoires[*].name", hasItem("London System (for blitz)")))
+                    .andExpect(jsonPath("$.repertoires[*].opening", hasItem("London System")))
+                    .andExpect(jsonPath("$.repertoires[*].subname", hasItem("for blitz")))
+                    .andExpect(jsonPath("$.choices.maxMinutes").value(180))
                     .andExpect(jsonPath("$.choices.lowestRating").value(400))
                     .andExpect(jsonPath("$.choices.fullStrength").value(3200))
                     .andExpect(jsonPath("$.choices.standardMinutes").value(10));
@@ -87,6 +90,8 @@ class BotGameControllerTest {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.ownerSide").value("white"))
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
+                    .andExpect(jsonPath("$.timed").value(true))
+                    .andExpect(jsonPath("$.openings[0].botSide").value("black"))
                     .andExpect(jsonPath("$.ownerMs").value(600_000))
                     .andExpect(jsonPath("$.clockRunning").value(false))
                     .andReturn());
@@ -99,6 +104,9 @@ class BotGameControllerTest {
             owner.perform(write(post(BASE + "/" + id + "/replies/1"), null))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.moves[1]").value("c7c6"))
+                    .andExpect(jsonPath("$.sans[1]").value("c6"))
+                    .andExpect(jsonPath("$.namedOpenings[1].ply").value(2))
+                    .andExpect(jsonPath("$.namedOpenings[1].name").value("Caro-Kann Defense"))
                     .andExpect(jsonPath("$.clockRunning").value(true));
             assertThat(engine.ratings).isEmpty();
 
@@ -129,6 +137,7 @@ class BotGameControllerTest {
                     .andExpect(jsonPath("$.game.openings[0].name").value("Caro-Kann Defense"))
                     .andExpect(jsonPath("$.ratings[0].rating").value(400))
                     .andExpect(jsonPath("$.ratings[0].losses").value(1))
+                    .andExpect(jsonPath("$.ratings[0].bestStreak").value(0))
                     .andExpect(jsonPath("$.ratings[0].beaten").value(false));
         }
     }
@@ -151,6 +160,8 @@ class BotGameControllerTest {
                 owner.perform(write(post(BASE), "{\"rating\":1500,\"minutes\":10,\"side\":\"" + side + "\",\"openings\":[]}"))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.ownerSide").value(side))
+                        // There is no clock unless one is asked for.
+                        .andExpect(jsonPath("$.timed").value(false))
                         .andExpect(jsonPath("$.phase").value(side.equals("white") ? "owner_to_move" : "bot_to_move"))
                         .andExpect(jsonPath("$.moves").isEmpty());
             }
@@ -196,16 +207,90 @@ class BotGameControllerTest {
     }
 
     @Test
-    void marksAGameThatShowsTheMostCommonMoves() throws Exception {
+    void agreesToADrawUnlessStockfishStandsBetter() throws Exception {
         try (var application = start()) {
             MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
-            long id = begin(owner);
-            owner.perform(write(post(BASE + "/" + id + "/common-moves"), "{\"on\":true}"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.commonMoves").value(true));
-            owner.perform(write(post(BASE + "/" + id + "/common-moves"), "{\"on\":false}"))
-                    .andExpect(jsonPath("$.commonMoves").value(true));
+            long id = id(owner.perform(write(post(BASE), CARO_KANN)).andReturn());
+            // Nothing to draw before the first move, nor while Stockfish is to move.
+            draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+            owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}")).andExpect(status().isOk());
+            draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+            assertThat(judgements).isZero();
+            owner.perform(write(post(BASE + "/" + id + "/replies/1"), null)).andExpect(status().isOk());
+
+            // The owner is White, so a score below zero is Stockfish's.
+            for (var better : List.of(new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a2a3"), -51, null),
+                    new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a2a3"), null, -3))) {
+                judged = better;
+                draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_draw_refused"));
+            }
+            judged = PositionAnalysis.Result.failed(PositionAnalysis.Status.ENGINE_BUSY);
+            draw(owner, id).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("engine_busy"));
+            owner.perform(get(BASE).cookie(SESSION)).andExpect(jsonPath("$.game.phase").value("owner_to_move"));
+
+            judged = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("a2a3"), -50, null);
+            draw(owner, id).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ending").value("agreement"))
+                    .andExpect(jsonPath("$.result").value("draw"))
+                    .andExpect(jsonPath("$.storedGameId").isString());
+            owner.perform(get(BASE).cookie(SESSION)).andExpect(jsonPath("$.ratings[0].draws").value(1));
+            draw(owner, id).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
         }
+    }
+
+    private static ResultActions draw(MockMvc owner, long id) throws Exception {
+        return owner.perform(write(post(BASE + "/" + id + "/draw"), null));
+    }
+
+    @Test
+    void takesMovesBackInACasualGameOnly() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            String casual = "{\"rating\":1500,\"minutes\":10,\"side\":\"white\",\"openings\":[],\"casual\":true}";
+            for (String body : List.of(casual, CARO_KANN)) {
+                long id = id(owner.perform(write(post(BASE), body)).andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.casual").value(body.equals(casual))).andReturn());
+                owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}")).andExpect(status().isOk());
+                owner.perform(write(post(BASE + "/" + id + "/replies/1"), null)).andExpect(status().isOk());
+                ResultActions taken = owner.perform(write(post(BASE + "/" + id + "/take-backs/2"), null));
+                if (body.equals(casual)) {
+                    taken.andExpect(status().isOk()).andExpect(jsonPath("$.ply").value(0))
+                            .andExpect(jsonPath("$.phase").value("owner_to_move"));
+                    owner.perform(write(post(BASE + "/" + id + "/take-backs/2"), null))
+                            .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+                } else {
+                    taken.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_training_request"));
+                }
+            }
+        }
+    }
+
+    @Test
+    void hintsTheBestMoveOnTheOwnersTurnOfACasualGameOnly() throws Exception {
+        try (var application = start()) {
+            MockMvc owner = mvc(application, sealed -> LichessSessionAuthorization.local("owner-id"));
+            String casual = "{\"rating\":1500,\"minutes\":10,\"side\":\"white\",\"openings\":[],\"casual\":true}";
+            long id = id(owner.perform(write(post(BASE), casual)).andReturn());
+            judged = new PositionAnalysis.Result(PositionAnalysis.Status.READY, List.of("e2e4", "e7e5"), 30, null);
+            hint(owner, id, 0).andExpect(status().isOk()).andExpect(jsonPath("$.move").value("e2e4"));
+            judged = PositionAnalysis.Result.failed(PositionAnalysis.Status.ENGINE_BUSY);
+            hint(owner, id, 0).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("engine_busy"));
+            assertThat(judgements).isEqualTo(2);
+
+            hint(owner, id, 2).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("bot_game_stale"));
+            owner.perform(write(post(BASE + "/" + id + "/moves/0"), "{\"move\":\"e2e4\"}")).andExpect(status().isOk());
+            hint(owner, id, 1).andExpect(status().isConflict());
+            owner.perform(write(post(BASE + "/" + id + "/abort"), "{\"endStreak\":false}")).andExpect(status().isNoContent());
+
+            long rated = id(owner.perform(write(post(BASE), CARO_KANN)).andReturn());
+            hint(owner, rated, 0).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_training_request"));
+            assertThat(judgements).isEqualTo(2);
+        }
+    }
+
+    private static ResultActions hint(MockMvc owner, long id, int ply) throws Exception {
+        return owner.perform(write(post(BASE + "/" + id + "/hints/" + ply), null));
     }
 
     /** Sets up a game as White and plays the first move. */
@@ -246,7 +331,10 @@ class BotGameControllerTest {
                     "{\"rating\":350,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":1525,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":3250,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
-                    "{\"rating\":1500,\"minutes\":7,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":0,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":181,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":10,\"timed\":true,\"casual\":true,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[null]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{}]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{\"repertoireId\":1,\"name\":\"London System\"}]}",
@@ -265,11 +353,10 @@ class BotGameControllerTest {
             for (String body : List.of("{}", "{\"move\":\"e2e9\"}", "{\"move\":\"e2e4 quit\"}", "{\"move\":\"e2e5\"}")) {
                 owner.perform(write(post(BASE + "/" + id + "/moves/0"), body)).andExpect(status().isBadRequest());
             }
-            for (String path : List.of("/abort", "/common-moves")) {
-                owner.perform(write(post(BASE + "/" + id + path), "{}")).andExpect(status().isBadRequest());
-                owner.perform(write(post(BASE + "/" + id + path), null)).andExpect(status().isBadRequest());
-            }
-            for (String path : List.of("/0/resign", "/0/clock", "/" + id + "/replies/600", "/" + id + "/replies/-1")) {
+            owner.perform(write(post(BASE + "/" + id + "/abort"), "{}")).andExpect(status().isBadRequest());
+            owner.perform(write(post(BASE + "/" + id + "/abort"), null)).andExpect(status().isBadRequest());
+            for (String path : List.of("/0/resign", "/0/draw", "/0/clock", "/0/take-backs/2", "/0/hints/0", "/" + id + "/hints/600", "/" + id + "/take-backs/-1",
+                    "/" + id + "/replies/600", "/" + id + "/replies/-1")) {
                 owner.perform(write(post(BASE + path), null)).andExpect(status().isBadRequest());
             }
 
@@ -295,8 +382,8 @@ class BotGameControllerTest {
             String game = BASE + "/" + id;
             record Write(String path, String body) {}
             for (Write write : List.of(new Write(BASE, CARO_KANN), new Write(game + "/moves/0", "{\"move\":\"e2e4\"}"),
-                    new Write(game + "/replies/0", null), new Write(game + "/resign", null),
-                    new Write(game + "/abort", "{\"endStreak\":true}"), new Write(game + "/common-moves", "{\"on\":true}"),
+                    new Write(game + "/replies/0", null), new Write(game + "/resign", null), new Write(game + "/draw", null),
+                    new Write(game + "/abort", "{\"endStreak\":true}"), new Write(game + "/take-backs/0", null), new Write(game + "/hints/0", null),
                     new Write(game + "/clock", null))) {
                 disconnected.perform(write(post(write.path()), write.body())).andExpect(status().isUnauthorized());
                 MockHttpServletRequestBuilder foreign = post(write.path()).cookie(SESSION)

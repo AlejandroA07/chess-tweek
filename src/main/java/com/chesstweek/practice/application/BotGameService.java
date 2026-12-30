@@ -80,12 +80,18 @@ class BotGameService implements BotGames {
     }
 
     @Override
+    public Optional<Side> openingSide(String name) {
+        return BotOpenings.side(name);
+    }
+
+    @Override
     @Transactional
-    public Started start(String accountId, int rating, int minutes, Side side, List<Opening> chosen,
-            boolean commonMoves) {
+    public Started start(String accountId, int rating, int minutes, boolean timed, Side side,
+            List<Opening> chosen, boolean casual) {
         requireAccount(accountId);
-        if (!EnginePlayer.isStep(rating) || !MINUTES.contains(minutes) || chosen.size() > MAX_OPENINGS) {
-            throw new IllegalArgumentException("Rating, minutes, or openings are invalid");
+        if (!EnginePlayer.isStep(rating) || minutes < 1 || minutes > MAX_MINUTES || chosen.size() > MAX_OPENINGS
+                || (casual && timed)) {
+            throw new IllegalArgumentException("Rating, minutes, openings, or clock are invalid");
         }
         GameRow latest = store.latest(accountId).orElse(null);
         boolean waiting = latest != null && latest.ending() == null && !latest.ownerHasMoved();
@@ -108,7 +114,7 @@ class BotGameService implements BotGames {
         if (waiting && !store.cancel(accountId, latest)) {
             return new Started(StartOutcome.IN_PROGRESS, null);
         }
-        long id = store.start(accountId, ownerSide, rating, minutes, chosen, position, commonMoves, now());
+        long id = store.start(accountId, ownerSide, rating, minutes, timed, chosen, position, casual, now());
         return new Started(StartOutcome.STARTED, game(accountId, id).orElseThrow());
     }
 
@@ -142,16 +148,33 @@ class BotGameService implements BotGames {
 
     @Override
     @Transactional
-    public Outcome reply(String accountId, long gameId, int ply, String uci) {
+    public Outcome reply(String accountId, long gameId, List<String> moves, String uci) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
         if (row == null) {
             return Outcome.NOT_FOUND;
         }
-        if (row.ending() != null || row.ownerToMove() || row.ply() != ply) {
+        if (row.ending() != null || row.ownerToMove() || !row.moves().equals(moves)) {
             return Outcome.STALE;
         }
-        return play(accountId, row, uci, row.ownerMs(), row.ownerHasMoved() ? now() : null);
+        return play(accountId, row, uci, row.ownerMs(), row.timed() && row.ownerHasMoved() ? now() : null);
+    }
+
+    @Override
+    @Transactional
+    public Outcome takeBack(String accountId, long gameId, int ply) {
+        requireAccount(accountId);
+        GameRow row = store.game(accountId, gameId).orElse(null);
+        if (row == null) {
+            return Outcome.NOT_FOUND;
+        }
+        if (!row.casual()) {
+            return Outcome.RATED;
+        }
+        if (row.ending() != null || row.ply() != ply || !row.ownerToMove() || !row.ownerHasMoved()) {
+            return Outcome.STALE;
+        }
+        return store.takeBack(accountId, row, 2) ? Outcome.DONE : Outcome.STALE;
     }
 
     @Override
@@ -176,20 +199,19 @@ class BotGameService implements BotGames {
 
     @Override
     @Transactional
-    public Outcome commonMoves(String accountId, long gameId, boolean on) {
+    public Outcome agreeDraw(String accountId, long gameId, int ply) {
         requireAccount(accountId);
         GameRow row = store.game(accountId, gameId).orElse(null);
         if (row == null) {
             return Outcome.NOT_FOUND;
         }
-        if (row.ending() != null) {
+        if (row.ending() != null || row.ply() != ply || !row.ownerToMove() || !row.ownerHasMoved()) {
             return Outcome.STALE;
         }
-        if (finishIfTimeIsUp(accountId, row)) {
-            return Outcome.DONE;
+        if (!finishIfTimeIsUp(accountId, row)) {
+            finish(accountId, row, ownerMs(row), Ending.AGREEMENT, Result.DRAW);
         }
-        boolean marked = on || (row.commonMoves() && row.ownerHasMoved());
-        return store.commonMoves(accountId, row, marked) ? Outcome.DONE : Outcome.STALE;
+        return Outcome.DONE;
     }
 
     @Override
@@ -210,7 +232,7 @@ class BotGameService implements BotGames {
         if (!store.cancel(accountId, row)) {
             return Outcome.STALE;
         }
-        if (endsStreak && row.ownerHasMoved() && !row.commonMoves()) {
+        if (endsStreak && row.ownerHasMoved() && !row.casual()) {
             store.endStreak(accountId, row.rating());
         }
         return Outcome.CANCELLED;
@@ -272,9 +294,10 @@ class BotGameService implements BotGames {
         GameRef stored = archive.store(accountId, new BotGameArchive.FinishedGame(
                 row.ownerSide() == Side.WHITE ? CatalogGame.Color.WHITE : CatalogGame.Color.BLACK,
                 row.rating() == EnginePlayer.FULL_STRENGTH ? null : row.rating(),
-                row.minutes() * 60,
+                !row.casual(),
+                row.timed() ? row.minutes() * 60 : null,
                 row.moves(),
-                row.clocks(),
+                row.timed() ? row.clocks() : List.of(),
                 status(ending),
                 CatalogGame.Result.valueOf(result.name()),
                 Instant.ofEpochMilli(row.startedAt()),
@@ -282,8 +305,8 @@ class BotGameService implements BotGames {
         if (!store.finish(accountId, row, ownerMs, ending, result, stored.id(), now)) {
             throw new IllegalStateException("The game moved on while it was finishing");
         }
-        // With the most common moves shown it is no test of the rating, won or lost.
-        if (!row.commonMoves()) {
+        // A casual game is no test of the rating, won or lost.
+        if (!row.casual()) {
             store.count(accountId, row.rating(), result, now);
         }
     }
@@ -294,7 +317,8 @@ class BotGameService implements BotGames {
             case STALEMATE -> CatalogGame.Status.STALEMATE;
             case RESIGNATION -> CatalogGame.Status.RESIGN;
             case TIMEOUT -> CatalogGame.Status.OUT_OF_TIME;
-            case INSUFFICIENT_MATERIAL, THREEFOLD_REPETITION, FIFTY_MOVE_RULE, MOVE_LIMIT -> CatalogGame.Status.DRAW;
+            case INSUFFICIENT_MATERIAL, THREEFOLD_REPETITION, FIFTY_MOVE_RULE, MOVE_LIMIT, AGREEMENT ->
+                    CatalogGame.Status.DRAW;
         };
     }
 
@@ -348,18 +372,28 @@ class BotGameService implements BotGames {
     }
 
     private Game view(GameRow row) {
+        ChessGame board = new ChessGame();
+        List<String> sans = new ArrayList<>();
+        List<String> positions = new ArrayList<>(List.of(ExplorerPosition.of(board).fen()));
+        for (String uci : row.moves()) {
+            sans.add(board.getNotation(NotationType.SAN, board.getMove(NotationType.UCI, uci)));
+            play(board, uci);
+            positions.add(ExplorerPosition.of(board).fen());
+        }
         return new Game(
                 row.id(),
                 row.ownerSide(),
                 row.rating(),
                 row.minutes(),
+                row.timed(),
                 row.openings(),
                 row.moves(),
+                sans,
+                positions,
                 row.ending() == null && row.ownerToMove(),
-                ExplorerPosition.of(board(row.moves())).fen(),
                 ownerMs(row),
                 row.ownerSince() != null,
-                row.commonMoves(),
+                row.casual(),
                 row.ending(),
                 row.result(),
                 row.storedGameId() == null ? null : new GameRef(GameRef.Source.BOT, row.storedGameId()));

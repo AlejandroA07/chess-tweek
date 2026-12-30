@@ -1,4 +1,5 @@
 import type {
+  BotGameHintResponse,
   BotGameHomeResponse,
   BotGameOpeningResponse,
   BotGameResponse,
@@ -19,10 +20,20 @@ export type BotRepertoire = BotRepertoireResponse
 export type NamedOpening = BotNamedOpeningResponse
 /** Exactly one of a repertoire and a name of the opening list. */
 export type ChosenOpening = BotGameOpeningResponse
-/** {@code side} is the owner's side while no opening is chosen; an opening decides it. */
-export type GameSettings = { rating: number; minutes: number; side: BotGame['ownerSide']; openings: ChosenOpening[] }
+/**
+ * `side` is the owner's side while no opening is chosen; an opening decides it. The minutes are kept
+ * while the timer is off, for when it is turned on again; a casual game has none.
+ */
+export type GameSettings = {
+  casual: boolean
+  rating: number
+  minutes: number
+  timed: boolean
+  side: BotGame['ownerSide']
+  openings: ChosenOpening[]
+}
 
-/** Whether the game is under way: until the owner's first move it only stands ready. */
+/** Whether the owner has moved: until then the game counts nowhere, and leaving the page drops it. */
 export function ownerHasMoved({ ownerSide, ply }: Pick<BotGame, 'ownerSide' | 'ply'>) {
   return ply > (ownerSide === 'white' ? 0 : 1)
 }
@@ -34,6 +45,7 @@ export class PlayRequestError extends TrainingRequestError<
   | 'stale'
   | 'in_progress'
   | 'losing'
+  | 'draw_refused'
   | 'not_found'
   | 'illegal_move'
   | 'repertoire_not_found'
@@ -59,15 +71,16 @@ export async function searchOpenings(text: string, signal?: AbortSignal): Promis
   return (await response.json() as BotOpeningSearchResponse).openings
 }
 
-/** Sets up a game, in place of one the owner has not moved in yet; `commonMoves` says that the most common moves show. */
-export async function startBotGame({ rating, minutes, side, openings }: GameSettings, commonMoves: boolean): Promise<BotGame> {
+/** Starts a game, in place of one the owner has not moved in yet. */
+export async function startBotGame({ casual, rating, minutes, timed, side, openings }: GameSettings): Promise<BotGame> {
   return game(await post(base, {
     rating,
     minutes,
+    timed: timed && !casual,
     side,
     openings: openings.map((opening) =>
       opening.name === null ? { repertoireId: opening.repertoireId } : { name: opening.name }),
-    commonMoves,
+    casual,
   }))
 }
 
@@ -90,9 +103,19 @@ export async function resign(id: number): Promise<BotGame | null> {
   return response.status === 204 ? null : game(response)
 }
 
-/** Says that the most common moves show, or not; a game that showed them after its first move stays marked. */
-export async function markCommonMoves(id: number, on: boolean): Promise<BotGame> {
-  return game(await post(`${base}/${id}/common-moves`, { on }))
+/** Offers a draw; the server refuses with `draw_refused` where Stockfish stands better. */
+export async function offerDraw(id: number): Promise<BotGame> {
+  return game(await post(`${base}/${id}/draw`))
+}
+
+/** Takes back the owner's last move and Stockfish's answer to it, in a casual game on the owner's move. */
+export async function takeBack(current: BotGame): Promise<BotGame> {
+  return game(await post(`${base}/${current.id}/take-backs/${current.ply}`))
+}
+
+/** Stockfish's best move for the owner, in a casual game on their move. */
+export async function requestHint(current: BotGame): Promise<string> {
+  return (await (await post(`${base}/${current.id}/hints/${current.ply}`)).json() as BotGameHintResponse).move
 }
 
 /**
@@ -129,6 +152,7 @@ const ERRORS: Record<string, PlayRequestError['code']> = {
   [SERVER_ERROR.botGameInProgress]: 'in_progress',
   [SERVER_ERROR.botGameNotFound]: 'not_found',
   [SERVER_ERROR.botGameLosing]: 'losing',
+  [SERVER_ERROR.botGameDrawRefused]: 'draw_refused',
   [SERVER_ERROR.illegalMove]: 'illegal_move',
   [SERVER_ERROR.repertoireNotFound]: 'repertoire_not_found',
   [SERVER_ERROR.engineBusy]: 'engine_busy',
@@ -155,6 +179,8 @@ export function playFailureText(failure: unknown, fallback: string) {
       return 'That move is not legal in this position. Choose another move.'
     case 'repertoire_not_found':
       return 'A chosen repertoire no longer exists. Take it off the list.'
+    case 'draw_refused':
+      return 'Stockfish stands better and plays on.'
     case 'in_progress':
       return 'A game is still being played, perhaps in another tab.'
     case 'engine_busy':
@@ -169,5 +195,19 @@ export function playFailureText(failure: unknown, fallback: string) {
       return 'Stockfish did not give a usable move. No clock is running; ask it again.'
     default:
       return `${fallback} Try again.`
+  }
+}
+
+/** What went wrong when Stockfish was asked about the owner's position, where the owner's clock may be running. */
+export function askFailureText(failure: unknown, fallback: string) {
+  switch (failure instanceof PlayRequestError ? failure.code : null) {
+    case 'engine_busy':
+      return `${fallback} Stockfish is busy with another task, such as a game analysis. Try again when that is done.`
+    case 'engine_unavailable':
+      return `${fallback} Stockfish could not be started. Check it in Settings.`
+    case 'engine_failed':
+      return `${fallback} Try again.`
+    default:
+      return playFailureText(failure, fallback)
   }
 }

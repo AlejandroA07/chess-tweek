@@ -52,22 +52,22 @@ public class BotGamePlay {
         List<String> book = games.bookMoves(accountId, gameId);
         if (!book.isEmpty()) {
             return new Played(
-                    games.reply(accountId, gameId, ply, book.get(random.nextInt(book.size()))), null);
+                    games.reply(accountId, gameId, game.moves(), book.get(random.nextInt(book.size()))), null);
         }
         EnginePlayer.Result result = player.move(ExplorerPosition.parse(game.fen()).orElseThrow(), game.rating());
         return result.status() == EnginePlayer.Status.READY
-                ? new Played(games.reply(accountId, gameId, ply, result.move()), null)
+                ? new Played(games.reply(accountId, gameId, game.moves(), result.move()), null)
                 : new Played(null, result.status());
     }
 
     /**
-     * What came of an abort: the game's outcome, or that the owner is {@code losing}, or the engine's
-     * status when it could not judge the position. In the last two the game goes on.
+     * What came of asking to end the game: its outcome, or that this was {@code refused}, or the
+     * engine's status when it could not judge the position. In the last two the game goes on.
      */
-    public record Aborted(BotGames.Outcome outcome, boolean losing, PositionAnalysis.Status engine) {
+    public record Ended(BotGames.Outcome outcome, boolean refused, PositionAnalysis.Status engine) {
 
-        static Aborted of(BotGames.Outcome outcome) {
-            return new Aborted(outcome, false, null);
+        static Ended of(BotGames.Outcome outcome) {
+            return new Ended(outcome, false, null);
         }
     }
 
@@ -76,35 +76,77 @@ public class BotGamePlay {
      * until the owner agrees with {@code endStreak} that the streak ends. Stockfish judges the
      * position only where there is a streak to lose.
      */
-    public Aborted abort(String accountId, long gameId, boolean endStreak) {
+    public Ended abort(String accountId, long gameId, boolean endStreak) {
         BotGames.Game game = games.game(accountId, gameId).orElse(null);
         if (game == null) {
-            return Aborted.of(BotGames.Outcome.NOT_FOUND);
+            return Ended.of(BotGames.Outcome.NOT_FOUND);
         }
         if (game.finished()) {
-            return Aborted.of(BotGames.Outcome.STALE);
+            return Ended.of(BotGames.Outcome.STALE);
         }
-        if (!endStreak && game.started() && !game.commonMoves() && hasStreak(accountId, game.rating())) {
-            PositionAnalysis.Result judged = analysis.bestLine(
-                    ExplorerPosition.parse(game.fen()).orElseThrow(), MoveJudge.Depth.QUICK);
+        if (!endStreak && game.started() && !game.casual() && hasStreak(accountId, game.rating())) {
+            PositionAnalysis.Result judged = judge(game);
             if (judged.status() != PositionAnalysis.Status.READY) {
-                return new Aborted(null, false, judged.status());
+                return new Ended(null, false, judged.status());
             }
-            if (losing(judged, game.ownerSide())) {
-                return new Aborted(null, true, null);
+            if (behind(judged, game.ownerSide(), BotGames.LOSING_CENTIPAWNS)) {
+                return new Ended(null, true, null);
             }
         }
-        return Aborted.of(games.abort(accountId, gameId, game.ply(), endStreak));
+        return Ended.of(games.abort(accountId, gameId, game.ply(), endStreak));
     }
 
     private boolean hasStreak(String accountId, int rating) {
         return games.records(accountId).stream().anyMatch(record -> record.rating() == rating && record.streak() > 0);
     }
 
-    /** Whether the owner is far behind or faces a forced mate; the scores are White's. */
-    private static boolean losing(PositionAnalysis.Result judged, BotGames.Side owner) {
+    /**
+     * Offers the bot a draw, on the owner's move. Stockfish agrees unless it stands better by more
+     * than {@link BotGames#DRAW_CENTIPAWNS} or has a forced mate.
+     */
+    public Ended offerDraw(String accountId, long gameId) {
+        BotGames.Game game = games.game(accountId, gameId).orElse(null);
+        if (game == null) {
+            return Ended.of(BotGames.Outcome.NOT_FOUND);
+        }
+        if (game.finished() || !game.started() || !game.ownerToMove()) {
+            return Ended.of(BotGames.Outcome.STALE);
+        }
+        PositionAnalysis.Result judged = judge(game);
+        if (judged.status() != PositionAnalysis.Status.READY) {
+            return new Ended(null, false, judged.status());
+        }
+        return behind(judged, game.ownerSide(), BotGames.DRAW_CENTIPAWNS + 1)
+                ? new Ended(null, true, null) : Ended.of(games.agreeDraw(accountId, gameId, game.ply()));
+    }
+
+    /** The {@code move} to suggest, or why there is none: the game's outcome or the engine's status. */
+    public record Hint(String move, BotGames.Outcome outcome, PositionAnalysis.Status engine) {}
+
+    /** Stockfish's best move at full strength for the owner, on their move at {@code ply} of a casual game. */
+    public Hint hint(String accountId, long gameId, int ply) {
+        BotGames.Game game = games.game(accountId, gameId).orElse(null);
+        if (game == null) {
+            return new Hint(null, BotGames.Outcome.NOT_FOUND, null);
+        }
+        if (!game.casual()) {
+            return new Hint(null, BotGames.Outcome.RATED, null);
+        }
+        if (game.finished() || !game.ownerToMove() || game.ply() != ply) {
+            return new Hint(null, BotGames.Outcome.STALE, null);
+        }
+        PositionAnalysis.Result judged = judge(game);
+        return judged.status() == PositionAnalysis.Status.READY
+                ? new Hint(judged.moves().getFirst(), null, null) : new Hint(null, null, judged.status());
+    }
+
+    private PositionAnalysis.Result judge(BotGames.Game game) {
+        return analysis.bestLine(ExplorerPosition.parse(game.fen()).orElseThrow(), MoveJudge.Depth.QUICK);
+    }
+
+    /** Whether the owner is behind by this much or faces a forced mate; the scores are White's. */
+    private static boolean behind(PositionAnalysis.Result judged, BotGames.Side owner, int centipawns) {
         int side = owner == BotGames.Side.WHITE ? 1 : -1;
-        return judged.mate() != null
-                ? judged.mate() * side < 0 : judged.centipawns() * side <= -BotGames.LOSING_CENTIPAWNS;
+        return judged.mate() != null ? judged.mate() * side < 0 : judged.centipawns() * side <= -centipawns;
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { createPortal } from 'react-dom'
 import styles from './ChessBoard.module.css'
 import { type BoardOrientation, type Piece, type BoardStep, FILES, parsePlacement, squareName, pieceForSquare, NO_MOVES, firstShown, createHistory, isChessMovementVector, applyMove, isLegalMove, squareLabel } from './boardRules'
@@ -178,7 +178,6 @@ export function InteractiveChessBoard({
   // disabled: a disabled button loses focus, which would send it back to the top of the page.
   const onSquare = useRef(false)
   const held = useRef(false)
-  const instructionsId = useId()
 
   // Listened to directly, as React's own wheel events cannot keep the page from scrolling too. At
   // the first or last move the page scrolls as usual.
@@ -558,7 +557,9 @@ export function InteractiveChessBoard({
       className={styles.frame}
       role="group"
       aria-label={label}
-      aria-describedby={disabled ? undefined : instructionsId}
+      // An attribute, so that no copied text holds these words (owner request, 2026-12-30).
+      aria-description={disabled ? undefined
+        : 'Arrow keys move between squares. Enter or Space picks a piece, then the square to move it to.'}
       // While its squares are disabled, Tab reaches the board itself, to step through the moves.
       tabIndex={disabled ? 0 : -1}
       onKeyDown={stepByKey}
@@ -646,9 +647,6 @@ export function InteractiveChessBoard({
         )}
       </div>
       {controlsHost === undefined ? controls : controlsHost !== null && createPortal(controls, controlsHost)}
-      {!disabled && <p id={instructionsId} className={styles.visuallyHidden}>
-        Arrow keys move between squares. Enter or Space picks a piece, then the square to move it to.
-      </p>}
     </div>
   )
 }

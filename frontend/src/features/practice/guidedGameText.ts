@@ -7,6 +7,7 @@ import {
   type Side,
 } from './guidedGameApi'
 import type { CatalogGame } from '../games/gameCatalog'
+import { RATING_GROUPS, type RatingGroup } from '../openings/openingExplorer'
 import { stockfishName } from './botRatings'
 import { movesText } from '../../shared/chess/moveCount'
 
@@ -93,6 +94,19 @@ export function savedSummary(entry: SavedGame) {
 /** The rating range the common replies come from, as the owner reads it. */
 export const COMMON_REPLY_RANGE = '1400–1999'
 
+/** Lichess's rating groups, and the ratings they cover as the owner reads them. */
+export type PlayerRange = { groups: readonly RatingGroup[]; text: string }
+
+/** The Explorer's, the same as its replies'. */
+export const COMMON_REPLY_PLAYERS: PlayerRange = { groups: [1400, 1600, 1800], text: COMMON_REPLY_RANGE }
+
+/** The one group a rating is in; each group ends where the next begins. */
+export function playersAt(rating: number): PlayerRange {
+  const group = RATING_GROUPS.filter((lowest) => lowest <= rating).at(-1) ?? RATING_GROUPS[0]
+  const next = RATING_GROUPS.find((lowest) => lowest > group)
+  return { groups: [group], text: next === undefined ? `${group} and up` : group === 0 ? `up to ${next - 1}` : `${group}–${next - 1}` }
+}
+
 /** "1st", "2nd", "3rd", "11th". */
 export function ordinal(rank: number) {
   const tens = rank % 100
@@ -105,19 +119,6 @@ export function opponentName(opponent: Opponent, rating: number) {
   if (opponent.kind === 'stockfish') return stockfishName(rating)
   if (opponent.from !== opponent.to) return `replies ranked ${ordinal(opponent.from)} to ${ordinal(opponent.to)} most played`
   return opponent.from === 1 ? 'the most played replies' : `the ${ordinal(opponent.from)} most played replies`
-}
-
-/**
- * "1. " before White's ply, "1… " before Black's, counting {@code ply} from {@code startFen}, whose
- * side to move and move number say where the game began.
- */
-export function plyNumber(ply: number, startFen?: string) {
-  const [, side, , , , full] = (startFen ?? '').split(' ')
-  const fullmove = Number(full)
-  const offset = (Number.isSafeInteger(fullmove) && fullmove >= 1 ? (fullmove - 1) * 2 : 0) + (side === 'b' ? 1 : 0)
-  const absolute = ply + offset
-  const number = Math.floor(absolute / 2) + 1
-  return absolute % 2 === 0 ? `${number}. ` : `${number}… `
 }
 
 /** "Win against Rival (1480)": one of the owner's games, as a list entry names it. */

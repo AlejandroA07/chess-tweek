@@ -1,5 +1,5 @@
 // Play against Stockfish: a clean game against Stockfish at a chosen rating (docs/specs/bot-games.md).
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { queryView } from '../../shared/api/queryView'
@@ -8,16 +8,16 @@ import { routePath } from '../../shared/ui/routePath'
 import { gameReviewHref } from '../games/gameRef'
 import { loadBotGames, ownerHasMoved, playFailureText, PlayRequestError, startBotGame, type BotGame, type BotHome, type GameSettings } from './playApi'
 import { BoardIcon } from './GuidedGame'
-import { PlayArea, StillBoard } from './PlayArea'
+import { PlayArea } from './PlayArea'
 import { PlayBoard } from './PlayBoard'
-import { PlayOpenings, PlayStanding } from './PlaySetup'
+import { PlayedOpponent, PlaySetup } from './PlaySetup'
 import { resultText } from './playText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import { useStoredSwitch } from '../../shared/ui/useStoredSwitch'
 import { THINKING_HOME } from './trainingRoutes'
 import styles from './ThinkingPractice.module.css'
 
-/** One board: the game that stands ready, the one being played, or the one that just ended. */
+/** One board: before a game, during it, and once it has ended. */
 export function PlayGame({ onSessionFailure }: { onSessionFailure: SessionFailure }) {
   // Never kept for the next visit: a game goes on after this read, so the page has to open on the
   // game as it is by then, not on the one it opened with last time.
@@ -53,107 +53,66 @@ function PlayScreen({ home, reload, onSessionFailure }: {
   reload: () => Promise<unknown>
   onSessionFailure: SessionFailure
 }) {
-  // The game on the board. One that was over when the page opened makes room for the next.
-  const [game, setGame] = useState<BotGame | null>(home.game?.phase === 'finished' ? null : home.game)
+  // The game on the board; none while its settings are chosen. One the owner had not moved in when
+  // they left is dropped, and so is one that was over.
+  const [game, setGame] = useState<BotGame | null>(() => underWay(home.game))
   const [settings, setSettings] = useState<GameSettings>(() => firstSettings(home))
-  const [changing, setChanging] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [movesOn, setMovesOn] = useStoredSwitch(COMMON_MOVES_KEY, false)
 
-  // A game always stands ready on the server, so that Stockfish has moved when the owner is Black and
-  // the first move begins it. Every choice sets up another in its place, one after the other; of
-  // several quick choices only the last matters.
-  const last = useRef(0)
-  const queue = useRef(Promise.resolve())
-  const prepare = (next: GameSettings) => {
-    const number = ++last.current
-    setSettings(next)
-    setError(null)
-    setChanging(true)
-    queue.current = queue.current.then(async () => {
-      if (number !== last.current) return
-      let ready: BotGame | null = null
-      let failed: string | null = null
-      try {
-        ready = await startBotGame(next, movesOn)
-      } catch (failure) {
-        if (!reportSessionFailure(failure, onSessionFailure)) {
-          failed = playFailureText(failure, 'The game could not be set up.')
-          // Another tab began a game: go on with that one.
-          if (failure instanceof PlayRequestError && failure.code === 'in_progress') {
-            ready = await loadBotGames().then((now) => now.game, () => null)
-            if (ready !== null) failed = null
-          }
-        }
-      }
-      if (number !== last.current) return
-      if (ready !== null) {
-        setGame(ready)
-        if (ownerHasMoved(ready)) setSettings(settingsOf(ready))
-      }
-      setError(failed)
-      setChanging(false)
-    })
+  const show = (next: BotGame) => {
+    setGame(next)
+    setSettings(settingsOf(next))
   }
-
-  const prepareFirst = useEffectEvent(() => {
-    // Nothing stands ready yet, or it was chosen with a repertoire that is gone.
-    if (game === null || (!ownerHasMoved(game) && game.openings.length !== settings.openings.length)) prepare(settings)
-  })
-  const opened = useRef(false)
-  useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    prepareFirst()
-  }, [])
-
-  const started = game !== null && ownerHasMoved(game)
-  const finished = game?.phase === 'finished'
-  const standing = (ownerMs: number, running: boolean) => (
-    <PlayStanding home={home} settings={settings} locked={started} counts={game?.commonMoves !== true} running={running} onChange={prepare}
-      ownerMs={started ? ownerMs : settings.minutes * 60_000} />
-  )
-  const left = finished
-    ? <Result game={game} onNext={() => prepare({ ...settings, side: 'white' })} />
-    : started ? null
-      : <PlayOpenings home={home} openings={settings.openings} onChange={(openings) => prepare({ ...settings, side: 'white', openings })} />
-  const message = error === null ? null : (
-    <div role="alert">
-      <p className={styles.error}>{error}</p>
-      <button className={styles.textButton} type="button" onClick={() => prepare(settings)}>Try again</button>
-    </div>
-  )
+  const start = async () => {
+    setStarting(true)
+    setError(null)
+    try {
+      show(await startBotGame(settings))
+    } catch (failure) {
+      if (reportSessionFailure(failure, onSessionFailure)) return
+      // Another tab began a game: go on with that one.
+      const other = failure instanceof PlayRequestError && failure.code === 'in_progress'
+        ? await loadBotGames().then((now) => underWay(now.game), () => null) : null
+      if (other === null) setError(playFailureText(failure, 'The game could not be started.'))
+      else show(other)
+    } finally {
+      setStarting(false)
+    }
+  }
+  /** Back to the choices, as they were for the last game; the owner starts as White. */
+  const chooseAgain = () => {
+    setGame(null)
+    setSettings({ ...settings, side: 'white' })
+  }
 
   if (game === null) {
     return (
-      <PlayArea label="New game" left={left} message={message} right={standing(0, false)}
-        board={<StillBoard label="The starting position" orientation={settings.side} />} />
+      <PlaySetup home={home} settings={settings} starting={starting} error={error} movesOn={movesOn} onMovesOn={setMovesOn}
+        onChange={setSettings} onPlay={() => void start()} />
     )
   }
   return (
     <PlayBoard
       key={game.id}
       game={game}
-      changing={changing || error !== null}
-      left={left}
-      message={message}
-      right={standing}
+      left={game.phase === 'finished' ? <Result game={game} onNext={chooseAgain} /> : null}
+      opponent={<PlayedOpponent home={home} game={game} />}
+      ownerRating={home.choices.standardRating}
       movesOn={movesOn}
       onMovesOn={setMovesOn}
-      onSwitchSides={settings.openings.length > 0 ? null
-        : () => prepare({ ...settings, side: settings.side === 'white' ? 'black' : 'white' })}
       onGame={(next) => {
         if (next === null) {
-          // Aborted: its board goes at once, so a late answer about it changes nothing. The next one
-          // is set up, and the streak may have ended.
-          setGame(null)
-          prepare({ ...settings, side: 'white' })
+          // Aborted: its board goes at once, so a late answer about it changes nothing. The streak
+          // may have ended.
+          chooseAgain()
           void reload()
           return
         }
-        setGame(next)
-        // Another tab may have set up a different game.
-        if (next.id !== game.id) setSettings(settingsOf(next))
+        // Another tab may have started a different game.
+        if (next.id !== game.id) show(next)
+        else setGame(next)
         // The results at each rating come with the next read.
         if (next.phase === 'finished') void reload()
       }}
@@ -179,15 +138,21 @@ function Result({ game, onNext }: { game: BotGame; onNext: () => void }) {
   )
 }
 
-/** The last game's rating, time and openings, so a streak goes on; the owner starts as White. */
-function firstSettings({ game, repertoires, choices }: BotHome): GameSettings {
-  if (game === null) return { rating: choices.standardRating, minutes: choices.standardMinutes, side: 'white', openings: [] }
-  if (game.phase !== 'finished' && ownerHasMoved(game)) return settingsOf(game)
-  const openings = game.openings.filter((opening) =>
-    opening.repertoireId === null || repertoires.some((repertoire) => repertoire.id === opening.repertoireId))
-  return { ...settingsOf(game), side: game.phase === 'finished' || game.openings.length > 0 ? 'white' : game.ownerSide, openings }
+function underWay(game: BotGame | null) {
+  return game !== null && game.phase !== 'finished' && ownerHasMoved(game) ? game : null
 }
 
-function settingsOf({ rating, minutes, ownerSide, openings }: BotGame): GameSettings {
-  return { rating, minutes, side: ownerSide, openings }
+/** The last game's mode, rating, minutes and openings, so a streak goes on. The timer starts turned off. */
+function firstSettings({ game, repertoires, choices }: BotHome): GameSettings {
+  if (game === null) {
+    return { casual: false, rating: choices.standardRating, minutes: choices.standardMinutes, timed: false, side: 'white', openings: [] }
+  }
+  if (underWay(game) !== null) return settingsOf(game)
+  const openings = game.openings.filter((opening) =>
+    opening.repertoireId === null || repertoires.some((repertoire) => repertoire.id === opening.repertoireId))
+  return { ...settingsOf(game), timed: false, side: 'white', openings }
+}
+
+function settingsOf({ casual, rating, minutes, timed, ownerSide, openings }: BotGame): GameSettings {
+  return { casual, rating, minutes, timed, side: ownerSide, openings }
 }

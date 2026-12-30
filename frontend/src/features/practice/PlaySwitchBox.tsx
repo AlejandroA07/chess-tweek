@@ -18,9 +18,7 @@ export function PlaySwitchBox({ id, on, disabled, within, onTurn, onClose }: {
       <div className={styles.switches}>
         <Switch label="Most common moves" on={on} disabled={disabled} onTurn={onTurn} />
       </div>
-      <p className={styles.reason}>
-        A game that shows them does not count, won or lost, even if you turn them off again.
-      </p>
+      <p className={styles.reason}>For casual games only.</p>
     </section>
   )
 }

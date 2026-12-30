@@ -439,6 +439,8 @@
   /* Seven buttons of 34px in one row. */
   --right-min: 15rem;
   --bar-room: calc(1.75rem + var(--space-2));
+  /* From the top of the board to its middle (owner request, 2026-12-27). */
+  --moves-box-height: calc(var(--board-size) / 2);
   --board-height: calc(100dvh - var(--header-height) - 1px - 2 * var(--space-1));
   --board-size: min(
     var(--board-height),
@@ -619,91 +621,12 @@
   padding-right: 0;
 }
 
-/* The opening's name, then the moves, from the top of the board to its middle, with the comment
-   inside (owner requests, 2026-12-27). */
-.panel.movesBox {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  height: calc(var(--board-size) / 2);
-}
-
-.moveList {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.moveList ol {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.moveRow {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-}
-
-.moveNumber {
-  color: var(--color-text-muted);
-  font: 500 0.875rem / 1.25rem var(--font-technical);
-}
-
-.moveCell {
-  min-height: 2rem;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-  background: none;
-  font-size: 0.9375rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Moves after the position on the board: played over by the next move made here. */
-.moveCell[data-later='true'] {
-  opacity: 0.55;
-}
-
-.openingName {
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
-
-.openingName span {
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.moveCell:hover {
-  background: var(--color-surface-subtle);
-}
-
-.moveCell[aria-current] {
-  background: var(--color-surface-warm);
-  font-weight: 700;
-}
-
-.moveCell:focus-visible,
 .iconButton:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
-.moveComment {
-  display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-1) var(--space-2);
-}
-
-.moveComment > p {
+.comment > p {
   margin: 0;
 }
 
@@ -1009,19 +932,14 @@
     flex: none;
   }
 
-  .panel.movesBox {
-    height: 24rem;
+  .playArea {
+    --moves-box-height: 24rem;
   }
 }
 
 @media (max-width: 900px) {
-  .panel.movesBox {
-    height: auto;
-  }
-
-  .moveList {
-    flex: none;
-    max-height: 24rem;
+  .playArea {
+    --moves-box-height: auto;
   }
 
   /* Right under the board. */
@@ -1075,11 +993,18 @@
   }
 }
 
-/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings over
-   the board's buttons; on the right the rating, the clock with the results, and the highest rating
-   beaten (owner requests, 2026-12-28 and 2026-12-29). */
+/* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the rating with
+   the score, then the openings; on the right the moves, the timer with the Play button, the
+   game's buttons and the board's (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
+}
+
+/* The moves end above the timer, which stands at the middle of the board. */
+@media (min-width: 1200px) {
+  .playArea[data-no-bar] {
+    --moves-box-height: calc(var(--board-size) / 2 - 1.25rem - var(--space-3));
+  }
 }
 
 .playArea[data-no-bar] .panel > h2 {
@@ -1094,16 +1019,7 @@
 
 .playArea[data-no-bar] .openings legend {
   padding: 0 0 var(--space-1);
-}
-
-/* A long name wraps beside its checkbox and does not squeeze it. */
-.playArea[data-no-bar] .check input {
-  flex: none;
-  margin: 0;
-}
-
-.playArea[data-no-bar] .openings > .textButton {
-  padding-inline: 0;
+  font-size: 0.875rem;
 }
 
 .playArea[data-no-bar] .openingList {
@@ -1115,9 +1031,66 @@
   padding-block: var(--space-1);
 }
 
-/* The columns cut off what reaches past them, so the focus line stays inside the field. */
-.playArea[data-no-bar] .field :is(select, input):focus-visible {
-  outline-offset: -2px;
+/* A quiet line round the search, as round the timer, and a stronger one while it is in use (owner
+   request, 2026-12-30). It stays inside the field, because the columns cut off what reaches past them. */
+.playArea[data-no-bar] .field input {
+  border: 1px solid var(--color-border);
+}
+
+.playArea[data-no-bar] .field input:focus-visible {
+  outline: 1px solid var(--color-border-strong);
+  outline-offset: -1px;
+}
+
+/* Only as big as its words. */
+.playArea[data-no-bar] .primaryButton {
+  border-color: var(--color-action);
+  background: var(--color-action);
+}
+
+.playArea[data-no-bar] .primaryButton:hover:not(:disabled) {
+  border-color: var(--color-action-hover);
+  background: var(--color-action-hover);
+}
+
+/* The timer and its switch, and under the timer the Play button, as big as the timer. */
+.startBox {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.startBox > .primaryButton {
+  min-height: 0;
+  height: 2.5rem;
+  padding: 0 var(--space-2);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.startBox > .clock {
+  width: auto;
+}
+
+@media (max-height: 680px) {
+  .startBox {
+    row-gap: var(--space-1);
+  }
+}
+
+/* Quieter than the app's other switches (owner request, 2026-12-30). */
+.playArea[data-no-bar] .switch[aria-checked='false'] .switchTrack {
+  border-color: var(--color-border);
+}
+
+.playArea[data-no-bar] .switch[aria-checked='false'] .switchTrack::after {
+  background: var(--color-border-strong);
+}
+
+.playArea[data-no-bar] .switch[aria-checked='true'] .switchTrack {
+  border-color: var(--color-border-strong);
+  background: var(--color-border-strong);
 }
 
 .playArea[data-no-bar] .commonMovesTable {
@@ -1127,11 +1100,6 @@
 .playArea[data-no-bar] .commonMovesTable th,
 .playArea[data-no-bar] .commonMovesTable td {
   padding: var(--space-1) var(--space-1) var(--space-1) 0;
-}
-
-.playArea[data-no-bar] .commonMovesTable small {
-  display: block;
-  color: var(--color-success);
 }
 
 .playArea .sideBox[data-area] > .sideBoxInner[data-play-side] {
@@ -1147,6 +1115,18 @@
   overflow-y: auto;
 }
 
+/* At the foot of the column, over the board's buttons, so that they never move. */
+.gameButtons {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.gameButtons + .boardControls {
+  margin-top: 0;
+}
+
 .gameMessage:empty {
   display: none;
 }
@@ -1155,71 +1135,31 @@
   margin: 0;
 }
 
-/* Abort and Resign, and what each asks before it is done. */
-.gameEnding {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.gameEnding > p {
-  flex: 1 0 100%;
-  font-size: 0.8125rem;
-}
-
-.gameEnding button {
-  flex: 1 1 auto;
-  padding-inline: var(--space-2);
-  white-space: nowrap;
-}
-
-.standingTop {
-  display: grid;
-  flex: none;
-  gap: var(--space-1);
-}
-
-.playArea[data-no-bar] .standingTop > .opponent {
-  color: var(--color-text);
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-.playArea[data-no-bar] :is(.standingTop, .standingMiddle) p {
+.playArea[data-no-bar] .opponent p {
   margin: 0;
   font-size: 0.8125rem;
   line-height: 1.45;
 }
 
-/* The clock and the results keep to the middle, and scroll there once there are many. */
-.standingMiddle {
+.standing {
   display: grid;
-  flex: 0 1 auto;
-  gap: var(--space-3);
-  min-height: 0;
-  margin-block: auto;
-  overflow-y: auto;
-}
-
-.standingBest {
-  display: flex;
   flex: none;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: 0.875rem;
+  justify-items: start;
+  gap: var(--space-4);
 }
 
-.standingBest strong {
-  font-size: 1.25rem;
+/* The timer, half of 2.5rem above it, stands at the middle of the board, and the Play button
+   hangs under it (owner requests, 2026-12-30). */
+@media (min-width: 1200px) {
+  .standing {
+    position: absolute;
+    top: calc(50% - 1.25rem);
+  }
 }
 
 @media (max-width: 1199px) {
-  .playScroll,
-  .standingMiddle {
+  .playScroll {
     flex: none;
-    margin-block: 0;
     overflow: visible;
   }
 
@@ -1229,10 +1169,13 @@
   }
 }
 
+/* A little wider than its numbers, and the same box while its minutes are edited. */
 .clock {
-  align-self: start;
-  min-width: 6rem;
-  padding: var(--space-1) var(--space-3);
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  height: 2.5rem;
+  padding-inline: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
@@ -1240,7 +1183,6 @@
   font-family: var(--font-technical);
   font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .clock[data-running] {
@@ -1248,7 +1190,170 @@
   color: var(--color-text);
 }
 
-/* The bot's openings: the repertoires, the chosen names, and the search, one under the other. */
+.clock[data-off] {
+  opacity: 0.5;
+}
+
+.clock input {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
+}
+
+.clock input:focus {
+  outline: none;
+}
+
+.clock:has(input:focus) {
+  border-color: var(--color-border-strong);
+}
+
+.clockSteps {
+  display: grid;
+  margin: 0 calc(-1 * var(--space-1)) 0 var(--space-1);
+}
+
+.clockSteps button {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.clockSteps button:hover:not(:disabled) {
+  background: var(--color-surface-warm);
+  color: var(--color-text);
+}
+
+.clockSteps button:disabled {
+  cursor: default;
+}
+
+.clockSteps svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* Stockfish's rating in the timer's box: green once beaten, red until then (owner request,
+   2026-12-30). */
+.rating {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* The rating, and beside it the owner's results against it. */
+.opponent {
+  display: flex;
+  flex: none;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.score {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  /* Small enough to stand beside the rating in the narrowest column. */
+  font-size: 0.6875rem;
+}
+
+.score h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.score dl {
+  display: flex;
+  gap: var(--space-2);
+  align-items: end;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.score dd {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-technical);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating > .clock {
+  position: relative;
+  font-weight: 400;
+}
+
+.rating [data-beaten] {
+  color: var(--color-unbeaten);
+}
+
+.rating [data-beaten='true'] {
+  color: var(--color-beaten);
+}
+
+.ratingValue {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ratingValue:focus {
+  outline: none;
+}
+
+.clock:has(.ratingValue:focus-visible) {
+  border-color: var(--color-border-strong);
+}
+
+.ratingValue:disabled {
+  cursor: default;
+}
+
+.ratingList {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-1));
+  left: -1px;
+  min-width: calc(100% + 2px);
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 1.125rem;
+  list-style: none;
+}
+
+.ratingList li {
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+}
+
+.ratingList li:is(:hover, [aria-selected='true']) {
+  background: var(--color-surface);
+}
+
+/* The bot's openings: the repertoires folded away, the search, and what was chosen. */
 .openings {
   display: grid;
   justify-items: start;
@@ -1269,6 +1374,108 @@
 
 .openings .field {
   width: min(100%, 24rem);
+}
+
+/* A checkbox beside its name, without a box round them (owner request, 2026-12-30). */
+.openingRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+label.openingRow {
+  padding-block: var(--space-1);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.openingRow input {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.3125rem;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.openingRow input:is(:checked, :indeterminate) {
+  border-color: var(--color-action);
+  background: var(--color-action);
+}
+
+/* The tick, and a dash where only some of what is under it is chosen. */
+.openingRow input:checked::after {
+  width: 0.3125rem;
+  height: 0.5625rem;
+  margin-top: -0.125rem;
+  border: solid var(--color-surface);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.openingRow input:indeterminate::after {
+  width: 0.5rem;
+  height: 2px;
+  background: var(--color-surface);
+  content: '';
+}
+
+.openingRow input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.openingRow :is(input, button):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.openingRow button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+  padding: 0 var(--space-1) 0 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.openingRow button:hover:not(:disabled) {
+  color: var(--color-primary);
+}
+
+.openingRow svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.openingRow button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.fold {
+  width: 100%;
+}
+
+.foldContent {
+  display: grid;
+  justify-items: start;
+  padding-left: calc(1.125rem + var(--space-2));
 }
 
 .openingList {

@@ -4,7 +4,8 @@ import { GuidedGame } from './GuidedGame'
 import { PlayGame } from './PlayGame'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
-import { TacticPatternsHome, TacticFamilyPage, TacticFamilyPlayer } from '../puzzles/TacticPatterns'
+import { addressChoice } from '../puzzles/tacticChoice'
+import { TacticPatterns } from '../puzzles/TacticPatterns'
 import { WoodpeckerHome } from '../puzzles/Woodpecker'
 import { WoodpeckerPlayer } from '../puzzles/WoodpeckerPlayer'
 import type { SessionFailure } from './thinkingPracticeParts'
@@ -43,13 +44,10 @@ export function ThinkingPractice({
   if (route.kind === 'families') {
     // Tactic patterns keeps the place in each package for the local account.
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    if (route.family === null) return <TacticPatternsHome onSessionFailure={onSessionFailure} />
-    if (route.band === null) {
-      return <TacticFamilyPage key={`${route.family}/${route.group ?? ''}`} family={route.family} group={route.group}
-        onSessionFailure={onSessionFailure} />
-    }
-    return <TacticFamilyPlayer key={`${route.family}/${route.group ?? ''}/${route.band}`} family={route.family}
-      group={route.group} band={route.band} onSessionFailure={onSessionFailure} />
+    // One screen; an address of a tactic or package opens it with that choice.
+    return <TacticPatterns key={`${route.family ?? ''}/${route.group ?? ''}/${route.band ?? ''}`}
+      address={route.family === null ? null : addressChoice(route.family, route.group, route.band)}
+      onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'woodpecker') {
     // Woodpecker keeps its sets and results for the local account.

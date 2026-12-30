@@ -1,172 +1,151 @@
-/* Tactic patterns (docs/specs/pattern-families.md, "The Tactic patterns pages"). */
+/* Tactic patterns (docs/specs/pattern-families.md, "The Tactic patterns page"): the choices to the left
+   of the board. */
 
 .page {
   width: 100%;
   display: grid;
-  align-content: start;
-  gap: var(--space-5);
 }
 
-.notice {
+.field {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  flex: none;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.field > :is(label, span) {
+  font-weight: 700;
+}
+
+.field > select,
+.pickerButton,
+.picker input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-
-.notice p {
-  margin: 0;
-}
-
-.family {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.family h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.family p {
-  margin: 0;
-}
-
-/* The sections of the page, to go to one at once. */
-.jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.jump button {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  cursor: pointer;
+  text-align: left;
 }
 
-.jump button:hover {
-  border-color: var(--color-primary);
-}
-
-/* One motif's families, under the page's title. */
-.motif {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.motif > h2 {
-  margin: 0;
-  /* Clears the app's sticky header when a section is gone to. */
-  scroll-margin-top: 6rem;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-/* One package card per shown band, two across, stacked on narrow windows. */
-.packages {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-/* How alike: one row of choices, the chosen one filled. */
-.alike {
+.pickerButton,
+.pickerSection {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-}
-
-.alike p {
-  margin: 0 var(--space-2) 0 0;
-  color: var(--color-text-muted);
-}
-
-.alike button {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
   cursor: pointer;
 }
 
-.alike button span {
-  color: var(--color-text-muted);
+.pickerButton::after,
+.pickerSection::after {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  content: '';
+  transform: rotate(-45deg);
 }
 
-.alike button:hover:not(:disabled) {
-  border-color: var(--color-primary);
+:is(.pickerButton, .pickerSection)[aria-expanded='true']::after {
+  transform: rotate(45deg);
 }
 
-.alike button[aria-pressed='true'] {
-  border-color: var(--color-primary);
+/* The list pushes the choices under it down, and the column scrolls. */
+.picker {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
   background: var(--color-surface-warm);
-  color: var(--color-primary);
-  font-weight: 600;
 }
 
-.alike button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.groups {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.groups p {
-  margin: 0;
-}
-
-.groups ul {
-  display: grid;
+.picker p,
+.picker ul {
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--color-border);
   list-style: none;
 }
 
-.groups li {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
+.pickerSection {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
 }
 
-.groups li a {
-  display: grid;
-  gap: var(--space-1);
+.pickerSection:disabled {
+  cursor: default;
+}
+
+.picker li button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
   color: var(--color-text);
-  text-decoration: none;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
 }
 
-.groups li a strong {
+.picker li button:hover,
+.picker li button[aria-current] {
+  background: var(--color-surface);
+}
+
+.picker li button[aria-current] {
   color: var(--color-primary);
 }
 
-.groups li a:hover strong {
-  text-decoration: underline;
+.picker small,
+.count {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
 }
 
-@media (max-width: 800px) {
-  .packages {
-    grid-template-columns: 1fr;
-  }
+.picker small {
+  display: block;
+}
+
+.count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes,
+.settings {
+  display: grid;
+  flex: none;
+  justify-items: start;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.notes p {
+  margin: 0;
+}
+
+/* The words of these quiet buttons stand level with the text over them. */
+:is(.notes, .settings) > button {
+  padding-inline: 0;
+  text-align: left;
 }

@@ -959,29 +959,7 @@
   }
 }
 
-/* The way back is an arrow in the page's margin, right of the moves (owner request, 2026-12-27).
-   In a narrower window it sits above them. App.module.css moves the title over the left column. */
-.cornerLink {
-  display: grid;
-  justify-self: end;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--radius-control);
-  color: var(--color-primary);
-}
-
-.cornerLink:hover {
-  background: var(--color-surface-subtle);
-}
-
 @media (min-width: 1200px) {
-  .cornerLink {
-    position: absolute;
-    top: var(--space-1);
-    right: calc((var(--page-gutter) - 2.5rem) / 2);
-  }
-
   .playArea .sideBox[data-area='left'] > .sideBoxInner {
     top: calc(var(--space-5) + var(--space-3));
   }

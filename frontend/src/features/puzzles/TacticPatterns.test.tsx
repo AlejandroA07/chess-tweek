@@ -104,226 +104,122 @@ const ATTEMPT = {
   rating: 1650, ownerMoves: 2, fastSolveLimitMillis: 30_000, currentList: null,
 }
 
+const REVEALED = {
+  remainingMoves: ['c8e7', 'g8f7', 'e7f5'],
+  completion: {
+    previousList: null, list: 'hard_to_solve', successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200,
+    fastSolveLimitMillis: 30_000, gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['fork'],
+  },
+}
+
+/** What the page reads of the library: the owner's rating is 1950. */
+const CORPUS = {
+  level: {
+    automatic: true, rating: 1950,
+    features: [{ feature: 'tactic_patterns', rating: null, low: 1500, high: 2300, waiting: false }],
+  },
+}
+
 function show(route: ThinkingRoute, onSessionFailure = vi.fn(), connectionState: 'connected' | 'unavailable' = 'connected') {
   renderWithRouter(<ThinkingPractice connectionState={connectionState} route={route} onSessionFailure={onSessionFailure} />)
   return onSessionFailure
 }
 
+const PAGE: ThinkingRoute = { kind: 'families', family: null, band: null }
+const EVERY_LIST = {
+  motifs: [LIST, PIN_LIST, SKEWER_LIST, DISCOVERED_LIST, HANGING_LIST, QUIET_LIST, NO_MATES, SMOTHERED_LIST, BACK_RANK_LIST],
+}
+const picker = (label: string) => screen.findByRole('button', { name: new RegExp(`^${label} `) })
+const rating = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Rating' })
+const start = () => screen.findByRole('button', { name: 'Start' })
+const shownRating = () => rating().selectedOptions[0].textContent
+
 describe('Tactic patterns', () => {
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('lists each motif apart, one card per family, largest first, with its packages', async () => {
-    const requests = stub((url) => url === EVERY ? response({
-      motifs: [LIST, PIN_LIST, SKEWER_LIST, DISCOVERED_LIST, HANGING_LIST, QUIET_LIST, NO_MATES, SMOTHERED_LIST, BACK_RANK_LIST],
-    }) : undefined)
-    show({ kind: 'families', family: null, band: null })
-
-    const list = await screen.findByRole('list', { name: 'Forks' })
-    const cards = within(list).getAllByRole('listitem')
-    expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Knight forks', 'Pawn forks', 'King forks'])
-    expect(within(cards[0]).getByText('1500–1699 25,659 · 1700–1899 15,675 · 1900–2099 12,363 · 2100–2299 5,496'))
-      .toBeInTheDocument()
-    expect(within(cards[0]).getByText('59,193 puzzles')).toBeInTheDocument()
-    expect(within(cards[2]).getByText('1500–1699 140')).toBeInTheDocument()
-    expect(within(cards[0]).getByRole('link', { name: 'Open Knight forks' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/knight')
-    expect(screen.getByRole('link', { name: '← Back to Practice dashboard' })).toHaveAttribute('href', '#/training/thinking')
-    const pins = within(screen.getByRole('region', { name: 'Pins' })).getAllByRole('listitem')
-    expect(pins.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Queen pins that hold the piece', 'Rook pins that win the piece'])
-    expect(within(pins[1]).getByRole('link', { name: 'Open Rook pins that win the piece' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/rook-wins')
-    const skewers = within(screen.getByRole('region', { name: 'Skewers' })).getAllByRole('listitem')
-    expect(skewers.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Rook skewers through the king', 'Bishop skewers through another piece'])
-    expect(within(skewers[1]).getByRole('link', { name: 'Open Bishop skewers through another piece' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/bishop-piece')
-    const discovered = within(screen.getByRole('region', { name: 'Discovered attacks' })).getAllByRole('listitem')
-    expect(discovered.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Queen attacks opened by another piece', 'Bishop checks uncovered by another piece'])
-    const others = within(screen.getByRole('region', { name: 'Other motifs' })).getAllByRole('listitem')
-    expect(others.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Hanging piece'])
-    const advanced = within(screen.getByRole('region', { name: 'Advanced themes' })).getAllByRole('listitem')
-    expect(advanced.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Quiet move'])
-    // The named mates share a section, largest first, though each is a motif of its own on the server.
-    const mates = within(screen.getByRole('region', { name: 'Named mates' })).getAllByRole('listitem')
-    expect(mates.map((card) => within(card).getByRole('heading').textContent)).toEqual(['Back rank mate', 'Smothered mate'])
-    expect(within(mates[1]).getByRole('link', { name: 'Open Smothered mate' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/smothered-mate')
-    expect(requests).toEqual([`GET ${EVERY}`, 'GET /api/admin/puzzle-corpus'])
-  })
-
-  it('goes to a section of the long page and focuses its heading', async () => {
-    const scrolled = vi.fn()
-    Element.prototype.scrollIntoView = function scrollIntoView() { scrolled(this.textContent) }
-    stub((url) => url === EVERY ? response({ motifs: [LIST, HANGING_LIST, SMOTHERED_LIST] }) : undefined)
-    show({ kind: 'families', family: null, band: null })
-
-    const sections = await screen.findByRole('navigation', { name: 'Sections' })
-    expect(within(sections).getAllByRole('button').map((button) => button.textContent))
-      .toEqual(['Forks', 'Other motifs', 'Named mates'])
-    fireEvent.click(within(sections).getByRole('button', { name: 'Named mates' }))
-    expect(scrolled).toHaveBeenCalledExactlyOnceWith('Named mates')
-    expect(screen.getByRole('heading', { name: 'Named mates' })).toHaveFocus()
-  })
-
-  it('leaves out a motif that has no families yet', async () => {
-    stub((url) => url === EVERY ? response({ motifs: [LIST, NO_PINS, NO_MATES] }) : undefined)
-    show({ kind: 'families', family: null, band: null })
-
-    expect(await screen.findByRole('heading', { name: 'Forks' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Pins' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Named mates' })).not.toBeInTheDocument()
-  })
-
-  it('says how tactic patterns appear when there are none yet', async () => {
-    stub((url) => url === EVERY ? response({ motifs: [{ motif: 'fork', families: [] }, NO_PINS, NO_MATES] }) : undefined)
-    show({ kind: 'families', family: null, band: null })
-
-    expect(await screen.findByText(
-      'No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.',
-    )).toBeInTheDocument()
-  })
-
-  it('shows a failed load with Try again', async () => {
-    let calls = 0
-    stub((url) => {
-      if (url !== EVERY) return undefined
-      calls++
-      return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response({ motifs: [LIST, PIN_LIST] })
-    })
-    show({ kind: 'families', family: null, band: null })
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Tactic patterns could not be loaded.')
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('list', { name: 'Forks' })).toBeInTheDocument()
-  })
-
-  it('shows a named mate with its own words, and splits it by the pieces in it', async () => {
-    const requests = stub((url) => {
-      if (url === `${SMOTHERED}/smothered-mate`) {
-        return response({
-          motif: 'smotheredMate', key: 'smothered-mate', packages: [band('1500-1700', 640)], targetGroups: 1, exactGroups: 0,
-        })
-      }
-      if (url !== `${SMOTHERED}/smothered-mate/groups`) return undefined
-      return response({
-        motif: 'smotheredMate', key: 'smothered-mate', exact: [],
-        targets: [{ key: 'n-alone', puzzles: 520, packages: [band('1500-1700', 520)] }],
-      })
-    })
-    show({ kind: 'families', family: 'smothered-mate', band: null })
-
-    expect(await screen.findByRole('heading', { name: 'Smothered mate' })).toBeInTheDocument()
-    expect(screen.getByText(
-      'A knight mates a king surrounded by its own pieces. Each package starts with the fewest pieces on the board.',
-    )).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Start the 1500–1699 puzzles of “Smothered mate”' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/smothered-mate/1500-1700')
-    fireEvent.click(screen.getByRole('button', { name: 'By pieces 1 group' }))
-    const groups = await screen.findByRole('list', { name: 'Groups by pieces' })
-    expect(within(groups).getByRole('link', { name: 'Knight mates alone' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/smothered-mate/n-alone')
-    expect(requests).toEqual([`GET ${SMOTHERED}/smothered-mate`, `GET ${SMOTHERED}/smothered-mate/groups`])
+  afterEach(() => {
+    vi.unstubAllGlobals()
     localStorage.clear()
   })
 
-  it("shows a family's packages with the place in words, and restarts one after confirming", async () => {
-    let first: { presented: number; lastRating: number } | null = { presented: 34, lastRating: 1612 }
-    const requests = stub((url) => {
-      if (url === `${BASE}/knight`) return response(knight(first))
-      if (url === `${BASE}/knight/1500-1700/restart`) {
-        first = null
-        return response(null, 204)
-      }
-      return undefined
-    })
-    show({ kind: 'families', family: 'knight', band: null })
+  it('shows the board at once with Knight forks, and starts no puzzle before Start', async () => {
+    const requests = stub((url) => url === EVERY ? response(EVERY_LIST)
+      : url === `${BASE}/knight` ? response(knight({ presented: 34, lastRating: 1612 })) : undefined)
+    show(PAGE)
 
-    expect(await screen.findByRole('heading', { name: 'Knight forks' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
+    expect(await start()).toBeEnabled()
+    expect(await picker('Tactic')).toHaveTextContent('Knight forks')
+    expect(shownRating()).toBe('1500–1699, 25,659 puzzles')
     expect(screen.getByText(
-      'Every fork by a knight, whatever it hits and whatever comes before it. Each package starts with the fewest pieces on the board.',
+      'Every fork by a knight, whatever it hits and whatever comes before it. The fewest pieces on the board come first.',
     )).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back to Tactic patterns' })).toHaveAttribute('href', '#/training/tactic-patterns')
-
-    const started = screen.getByRole('region', { name: '1500–1699 25,659' })
-    expect(within(started).getByText('Fewest pieces first')).toBeInTheDocument()
-    expect(within(started).getByText('At puzzle 34 of 25,659. Last rating 1612.')).toBeInTheDocument()
-    expect(within(started).getByRole('link', { name: 'Continue the 1500–1699 knight forks' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/knight/1500-1700')
-
-    // A hidden band has no card; a new package offers Start and no Restart.
-    expect(screen.queryByRole('region', { name: /1700–1899/ })).not.toBeInTheDocument()
-    const fresh = screen.getByRole('region', { name: '1900–2099 12,363' })
-    expect(within(fresh).getByText('Not started.')).toBeInTheDocument()
-    expect(within(fresh).getByRole('link', { name: 'Start the 1900–2099 knight forks' })).toBeInTheDocument()
-    expect(within(fresh).queryByRole('button', { name: /Restart/ })).not.toBeInTheDocument()
-
-    fireEvent.click(within(started).getByRole('button', { name: 'Restart the 1500–1699 knight forks' }))
-    expect(screen.getByText(/Only your place is forgotten; your Training Lists are unchanged\./)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Keep my place' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
-    expect(await screen.findByRole('link', { name: 'Start the 1500–1699 knight forks' })).toHaveFocus()
-    expect(requests).toContain(`POST ${BASE}/knight/1500-1700/restart`)
+    expect(screen.getByText('At puzzle 34 of 25,659.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Questions before you move' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Practice dashboard' })).toHaveAttribute('href', '#/training/thinking')
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
   })
 
-  it('explains a pin family, and plays it from the pin addresses', async () => {
-    const requests = stub((url) => {
-      if (url === `${PINS}/rook-holds`) {
-        return response({ motif: 'pin', key: 'rook-holds', packages: [band('1500-1700', 11_000)] })
-      }
-      if (url === `${PINS}/rook-holds/1500-1700/attempts`) {
-        return response({ attempt: ATTEMPT, progress: { presented: 1, lastRating: 1650 } }, 201)
-      }
-      if (url === '/api/training/puzzles/attempts/7/reveal') {
-        return response({ remainingMoves: ['c8e7', 'g8f7', 'e7f5'], completion: { previousList: null, list: 'hard_to_solve',
-          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 30_000,
-          gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['pin'] } })
-      }
-      return undefined
-    })
-    const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected"
-      route={{ kind: 'families', family: 'rook-holds', band: null }} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('heading', { name: 'Rook pins that hold the piece' })).toBeInTheDocument()
-    expect(screen.getByText('Every pin by a rook that holds the pinned piece, so it cannot take. '
-      + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Start the 1500–1699 rook pins that hold the piece' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/rook-holds/1500-1700')
+  it('lists the tactics in sections, largest first, folded except where the choice is', async () => {
+    stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(knight(null)) : undefined)
+    show(PAGE)
+    fireEvent.click(await picker('Tactic'))
+
+    expect(screen.getByRole('searchbox', { name: 'Search tactics' })).toHaveFocus()
+    const names = (list: HTMLElement) => within(list).getAllByRole('button').map((button) => button.textContent)
+    expect(names(screen.getByRole('list', { name: 'Forks' }))).toEqual(['Knight forks59,193', 'Pawn forks10,780', 'King forks140'])
+    expect(screen.queryByRole('list', { name: 'Pins' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { expanded: false }).map((button) => button.textContent)).toEqual([
+      'Pins', 'Skewers', 'Discovered attacks', 'Other motifs', 'Advanced themes', 'Named mates', 'Settings',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Named mates' }))
+    expect(names(screen.getByRole('list', { name: 'Named mates' }))).toEqual(['Back rank mate4,100', 'Smothered mate640'])
+
+    // A search opens every section with a match; Escape goes back to the button.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tactics' }), { target: { value: 'rook pin' } })
+    expect(names(screen.getByRole('list', { name: 'Pins' }))).toEqual(['Rook pins that win the piece22,547'])
+    expect(screen.queryByRole('list', { name: 'Forks' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tactics' }), { target: { value: 'dragon' } })
+    expect(screen.getByText('Nothing has that name.')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search tactics' }), { key: 'Escape' })
+    expect(await picker('Tactic')).toHaveFocus()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  })
+
+  it('goes to another tactic and rating, and opens with them the next time', async () => {
+    const pin = { motif: 'pin', key: 'queen-holds', packages: [band('1500-1700', 10_656), band('1700-1900', 22_550)] }
+    stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(knight(null))
+      : url === `${PINS}/queen-holds` ? response(pin) : undefined)
+    const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected" route={PAGE} onSessionFailure={vi.fn()} />)
+    fireEvent.click(await picker('Tactic'))
+    fireEvent.click(screen.getByRole('button', { name: 'Pins' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Queen pins that hold/ }))
+
+    expect(await screen.findByText(/^Every pin by a queen that holds the pinned piece/)).toBeInTheDocument()
+    expect(await picker('Tactic')).toHaveFocus()
+    fireEvent.change(rating(), { target: { value: '1700-1900' } })
+    expect(shownRating()).toBe('1700–1899, 22,550 puzzles')
     unmount()
 
-    show({ kind: 'families', family: 'rook-holds', band: '1500-1700' })
-    expect(await screen.findByText('Puzzle 1 of 11,000')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
-    expect(await screen.findByRole('button', { name: 'Next pin' })).toBeInTheDocument()
-    expect(requests).toContain(`POST ${PINS}/rook-holds/1500-1700/attempts`)
+    show(PAGE)
+    expect(await start()).toBeInTheDocument()
+    expect(await picker('Tactic')).toHaveTextContent('Queen pins that hold the piece')
+    expect(shownRating()).toBe('1700–1899, 22,550 puzzles')
   })
 
-  it('explains a skewer family from the skewer addresses', async () => {
-    const requests = stub((url) => url === `${SKEWERS}/rook-piece`
-      ? response({ motif: 'skewer', key: 'rook-piece', packages: [band('1500-1700', 867)] }) : undefined)
-    show({ kind: 'families', family: 'rook-piece', band: null })
-
-    expect(await screen.findByRole('heading', { name: 'Rook skewers through another piece' })).toBeInTheDocument()
-    expect(screen.getByText('Every skewer by a rook that attacks a valuable piece and wins the one behind it. '
-      + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
-    expect(requests).toEqual([`GET ${SKEWERS}/rook-piece`])
+  it("starts at the owner's rating, and keeps the rating setting folded away", async () => {
+    stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(knight(null))
+      : url === '/api/admin/puzzle-corpus' ? response(CORPUS) : undefined)
+    show(PAGE)
+    expect(await start()).toBeInTheDocument()
+    expect(shownRating()).toBe('1900–2099, 12,363 puzzles')
+    expect(screen.queryByRole('region', { name: 'Rating for Tactic patterns' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(screen.getByRole('region', { name: 'Rating for Tactic patterns' })).toBeInTheDocument()
   })
 
-  it('explains a discovered attack family from its own addresses', async () => {
-    const requests = stub((url) => url === `${DISCOVERED}/rook-check`
-      ? response({ motif: 'discoveredAttack', key: 'rook-check', packages: [band('1500-1700', 3_002)] }) : undefined)
-    show({ kind: 'families', family: 'rook-check', band: null })
-
-    expect(await screen.findByRole('heading', { name: 'Rook checks uncovered by another piece' })).toBeInTheDocument()
-    expect(screen.getByText('Every move that uncovers a check from the rook behind it. '
-      + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
-    expect(requests).toEqual([`GET ${DISCOVERED}/rook-check`])
-  })
-
-  it('plays a package with its place beside the board until nothing is left', async () => {
+  it('plays a package from Start until nothing is left', async () => {
     let served = 0
     const requests = stub((url) => {
+      if (url === EVERY) return response(EVERY_LIST)
       if (url === `${BASE}/knight`) return response(knight({ presented: 34, lastRating: 1612 }))
       if (url === `${BASE}/knight/1500-1700/attempts`) {
         served++
@@ -331,26 +227,125 @@ describe('Tactic patterns', () => {
           ? response({ attempt: ATTEMPT, progress: { presented: 35, lastRating: 1650 } }, 201)
           : response({ error: 'ladder_complete' }, 409)
       }
-      if (url === '/api/training/puzzles/attempts/7/reveal') {
-        return response({ remainingMoves: ['c8e7', 'g8f7', 'e7f5'], completion: { previousList: null, list: 'hard_to_solve',
-          successes: 0, strikes: 0, wrongMoves: 0, hintUsed: false, elapsedMillis: 4_200, fastSolveLimitMillis: 30_000,
-          gameUrl: 'https://lichess.org/game/OHeXKNku/black#52', themes: ['fork'] } })
-      }
-      return undefined
+      return url === '/api/training/puzzles/attempts/7/reveal' ? response(REVEALED) : undefined
     })
-    show({ kind: 'families', family: 'knight', band: '1500-1700' })
+    show(PAGE)
+    fireEvent.click(await start())
 
-    expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
-    expect(screen.getByText('Tactic patterns · 1500–1699')).toBeInTheDocument()
-    expect(screen.getByText('Puzzle 35 of 25,659')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← Back to Knight forks' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns/knight')
-
+    expect(await screen.findByRole('heading', { name: 'White to move' })).toHaveFocus()
+    expect(screen.getByText('35 of 25,659')).toBeInTheDocument()
+    expect(screen.getByText('At puzzle 35 of 25,659.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Next fork' }))
-    await waitFor(() => expect(screen.getByText(/No puzzle is left after your place in this package/)).toBeInTheDocument())
-    expect(screen.getAllByRole('link', { name: /Back to Knight forks/ }).length).toBeGreaterThan(1)
+    expect(await screen.findByRole('link', { name: 'Open the source game on Lichess' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next fork' }))
+
+    // Trying again cannot help, so nothing offers it.
+    expect(await screen.findByRole('alert')).toHaveTextContent('No puzzle is left after your place in this package.')
+    expect(screen.getByRole('heading', { name: 'No puzzle is open' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Try another puzzle' })).not.toBeInTheDocument()
     expect(requests.filter((request) => request.endsWith('/1500-1700/attempts'))).toHaveLength(2)
+  })
+
+  it('leaves the puzzle on the board only while its package is chosen', async () => {
+    stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(knight(null))
+      : url.endsWith('/attempts') ? response({ attempt: ATTEMPT, progress: { presented: 1, lastRating: 1650 } }, 201) : undefined)
+    show(PAGE)
+    fireEvent.click(await start())
+    expect(await screen.findByRole('heading', { name: 'White to move' })).toBeInTheDocument()
+
+    // Looking through the list, and choosing the same tactic, changes nothing.
+    fireEvent.click(await picker('Tactic'))
+    fireEvent.click(screen.getByRole('button', { name: /^Knight forks 59,193|^Knight forks59,193/ }))
+    expect(screen.getByRole('heading', { name: 'White to move' })).toBeInTheDocument()
+    fireEvent.change(rating(), { target: { value: '1900-2100' } })
+    expect(await start()).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
+  })
+
+  it('starts a package again after confirming', async () => {
+    let place: { presented: number; lastRating: number } | null = { presented: 34, lastRating: 1612 }
+    let refuse = true
+    const requests = stub((url) => {
+      if (url === EVERY) return response(EVERY_LIST)
+      if (url === `${BASE}/knight`) return response(knight(place))
+      if (url !== `${BASE}/knight/1500-1700/restart`) return undefined
+      if (refuse) {
+        refuse = false
+        return response({ error: 'training_unavailable' }, 503)
+      }
+      place = null
+      return response(null, 204)
+    })
+    show(PAGE)
+    const again = () => screen.findByRole('button', { name: 'Start again from the first puzzle' })
+    fireEvent.click(await again())
+    expect(screen.getByRole('button', { name: 'Keep my place' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my place' }))
+    expect(screen.getByText('At puzzle 34 of 25,659.')).toHaveFocus()
+    expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
+
+    fireEvent.click(await again())
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your place could not be reset.')
+    fireEvent.click(await again())
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }))
+    expect(await screen.findByText('Not started.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start again from the first puzzle' })).not.toBeInTheDocument()
+  })
+
+  it('says how tactic patterns appear when there are none yet', async () => {
+    stub((url) => url === EVERY ? response({ motifs: [{ motif: 'fork', families: [] }, NO_PINS, NO_MATES] }) : undefined)
+    show(PAGE)
+
+    expect(await screen.findByText(
+      'No tactic patterns yet. They appear after the Lichess Puzzle database is imported in Settings.',
+    )).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Loading the tactic patterns…')).not.toBeInTheDocument()
+  })
+
+  it('shows a failed load with Try again, and the board stays', async () => {
+    let calls = 0
+    stub((url) => {
+      if (url === `${BASE}/knight`) return response(knight(null))
+      if (url !== EVERY) return undefined
+      calls++
+      return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response({ motifs: [LIST, PIN_LIST] })
+    })
+    show(PAGE)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The tactic patterns could not be loaded.')
+    expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await start()).toBeInTheDocument()
+  })
+
+  it('opens the older address of a package with that choice', async () => {
+    const requests = stub((url) => url === EVERY ? response(EVERY_LIST)
+      : url === `${PINS}/rook-wins` ? response({ motif: 'pin', key: 'rook-wins', packages: [band('1500-1700', 900), band('1700-1900', 800)] })
+        : url === `${PINS}/rook-wins/1700-1900/attempts` ? response({ attempt: ATTEMPT, progress: { presented: 1, lastRating: 1750 } }, 201)
+          : url === '/api/training/puzzles/attempts/7/reveal' ? response(REVEALED) : undefined)
+    show({ kind: 'families', family: 'rook-wins', band: '1700-1900' })
+    fireEvent.click(await start())
+    expect(await screen.findByText('1 of 800')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
+    expect(await screen.findByRole('button', { name: 'Next pin' })).toBeInTheDocument()
+    expect(requests).toContain(`POST ${PINS}/rook-wins/1700-1900/attempts`)
+  })
+
+  it.each([
+    ['rook-piece', SKEWERS, 'Rook skewers through another piece', 'Every skewer by a rook that attacks a valuable piece and wins the one behind it.'],
+    ['rook-check', DISCOVERED, 'Rook checks uncovered by another piece', 'Every move that uncovers a check from the rook behind it.'],
+  ] as const)('explains %s and reads it from the addresses of its motif', async (family, base, name, about) => {
+    const lists = { motifs: [{ motif: base.split('/').at(-1), families: [{ key: family, puzzles: 867, packages: [band('1500-1700', 867)] }] }] }
+    const requests = stub((url) => url === EVERY ? response(lists)
+      : url === `${base}/${family}` ? response({ motif: '', key: family, packages: [band('1500-1700', 867)] }) : undefined)
+    show(PAGE)
+    expect(await start()).toBeInTheDocument()
+    // Without Knight forks the page opens with what there is.
+    expect(await picker('Tactic')).toHaveTextContent(name)
+    expect(screen.getByText(`${about} The fewest pieces on the board come first.`)).toBeInTheDocument()
+    expect(requests).toContain(`GET ${base}/${family}`)
   })
 
   describe('How alike', () => {
@@ -358,126 +353,107 @@ describe('Tactic patterns', () => {
     const GROUPS = {
       motif: 'fork', key: 'knight',
       targets: [group('n-kq', 2_109), group('n-kr', 1_200)],
-      exact: [
-        group('_n-kq', 900), group('qx.qx_n-kq', 600),
-        ...Array.from({ length: 30 }, (_, index) => group(`${'n.'.repeat(index + 1)}k_n-kr`, 100 - index)),
-      ],
+      exact: [group('_n-kq', 900), group('p=qc.kx_n-kq', 600)],
     }
-    const splitKnight = { ...knight(null), targetGroups: 2, exactGroups: 32 }
+    const splitKnight = { ...knight(null), targetGroups: 2, exactGroups: 2 }
+    const set = (key: string, puzzles: number) => response({
+      motif: 'fork', key, targetGroups: 0, exactGroups: 0, packages: [band('1500-1700', puzzles)],
+    })
+    const alike = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'How alike' })
 
-    afterEach(() => localStorage.clear())
-
-    it('splits a family by target or by exact moves, and remembers the choice', async () => {
-      const requests = stub((url) => url === `${BASE}/knight` ? response(splitKnight)
-        : url === `${BASE}/knight/groups` ? response(GROUPS) : undefined)
-      const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected"
-        route={{ kind: 'families', family: 'knight', band: null }} onSessionFailure={vi.fn()} />)
-
-      const choice = await screen.findByRole('group', { name: 'How alike' })
-      expect(within(choice).getByRole('button', { name: 'All together' })).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByRole('region', { name: '1500–1699 25,659' })).toBeInTheDocument()
+    it('splits a tactic, chooses the largest group first, and plays the one that is chosen', async () => {
+      const requests = stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(splitKnight)
+        : url === `${BASE}/knight/groups` ? response(GROUPS)
+          : url === `${BASE}/n-kq` ? set('n-kq', 2_109) : url === `${BASE}/_n-kq` ? set('_n-kq', 900)
+            : url === `${BASE}/p%3Dqc.kx_n-kq` ? set('p=qc.kx_n-kq', 600)
+              : url.endsWith('/attempts') ? response({ attempt: ATTEMPT, progress: { presented: 1, lastRating: 1650 } }, 201) : undefined)
+      const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected" route={PAGE} onSessionFailure={vi.fn()} />)
+      expect(await start()).toBeInTheDocument()
+      expect([...alike().options].map((option) => option.textContent))
+        .toEqual(['All together', 'By target, 2 groups', 'By exact moves, 2 groups'])
       // The groups are only read once they are asked for.
-      expect(requests).toEqual([`GET ${BASE}/knight`])
+      expect(requests).not.toContain(`GET ${BASE}/knight/groups`)
 
-      fireEvent.click(within(choice).getByRole('button', { name: 'By target 2 groups' }))
-      const targets = within(await screen.findByRole('list', { name: 'Groups by target' })).getAllByRole('listitem')
-      expect(targets.map((row) => within(row).getByRole('link').textContent))
-        .toEqual(['Knight forks king and queen', 'Knight forks king and rook'])
-      expect(within(targets[0]).getByRole('link')).toHaveAttribute('href', '#/training/tactic-patterns/knight/n-kq')
-      expect(within(targets[0]).getByText('2,109 puzzles: 1500–1699 2,109')).toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: '1500–1699 25,659' })).not.toBeInTheDocument()
-
-      fireEvent.click(within(choice).getByRole('button', { name: 'By exact moves 32 groups' }))
-      const exact = screen.getByRole('list', { name: 'Groups by exact moves' })
-      expect(within(exact).getAllByRole('listitem')).toHaveLength(30)
-      expect(within(exact).getAllByRole('link')[1])
-        .toHaveAccessibleName('Knight forks king and queen Before the fork: queen takes, queen takes.')
-      fireEvent.click(screen.getByRole('button', { name: 'Show more (2 left)' }))
-      expect(within(exact).getAllByRole('listitem')).toHaveLength(32)
-      expect(within(exact).getAllByRole('link')[30]).toHaveFocus()
-      expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+      fireEvent.change(alike(), { target: { value: 'target' } })
+      expect(await picker('Group')).toHaveTextContent('Knight forks king and queen')
+      await waitFor(() => expect(shownRating()).toBe('1500–1699, 2,109 puzzles'))
+      fireEvent.change(alike(), { target: { value: 'exact' } })
+      fireEvent.click(await picker('Group'))
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search groups' }), { target: { value: 'promotes' } })
+      fireEvent.click(screen.getByRole('button', { name: /pawn promotes to a queen with check, king takes/ }))
+      fireEvent.click(await start())
+      expect(await screen.findByText('1 of 600')).toBeInTheDocument()
+      expect(requests).toContain(`POST ${BASE}/p%3Dqc.kx_n-kq/1500-1700/attempts`)
       unmount()
 
-      show({ kind: 'families', family: 'knight', band: null })
-      expect(await screen.findByRole('list', { name: 'Groups by exact moves' })).toBeInTheDocument()
+      show(PAGE)
+      expect(await start()).toBeInTheDocument()
+      expect(alike()).toHaveValue('exact')
+      expect(shownRating()).toBe('1500–1699, 600 puzzles')
     })
 
-    it('shows the whole family where the remembered level has no group', async () => {
-      localStorage.setItem('chess-tweek.tactic-patterns.alike', 'exact')
-      stub((url) => url === `${BASE}/knight`
-        ? response({ ...knight(null), targetGroups: 1, exactGroups: 0 }) : undefined)
-      show({ kind: 'families', family: 'knight', band: null })
+    it('shows a whole tactic that has no group at the chosen level, and splits the next one again', async () => {
+      const mate = { motif: 'smotheredMate', key: 'smothered-mate', packages: [band('1500-1700', 640)], targetGroups: 1, exactGroups: 0 }
+      stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(splitKnight)
+        : url === `${BASE}/knight/groups` ? response(GROUPS) : url === `${BASE}/_n-kq` ? set('_n-kq', 900)
+          : url === `${SMOTHERED}/smothered-mate` ? response(mate) : undefined)
+      show(PAGE)
+      expect(await start()).toBeInTheDocument()
+      fireEvent.change(alike(), { target: { value: 'exact' } })
+      await picker('Group')
+      const choose = async (search: string, name: RegExp) => {
+        fireEvent.click(await picker('Tactic'))
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search tactics' }), { target: { value: search } })
+        fireEvent.click(screen.getByRole('button', { name }))
+      }
+      await choose('smothered', /^Smothered mate/)
+      expect(await screen.findByText(/^A knight mates a king surrounded by its own pieces/)).toBeInTheDocument()
+      expect(alike()).toHaveValue('family')
+      expect([...alike().options].map((option) => [option.textContent, option.disabled]))
+        .toEqual([['All together', false], ['By pieces, 1 group', false], ['By exact moves, 0 groups', true]])
+      expect(screen.queryByRole('button', { name: /^Group / })).not.toBeInTheDocument()
 
-      expect(await screen.findByRole('region', { name: '1500–1699 25,659' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'By target 1 group' })).toBeEnabled()
-      expect(screen.getByRole('button', { name: 'By exact moves 0 groups' })).toBeDisabled()
+      await choose('knight', /^Knight forks/)
+      expect(await picker('Group')).toHaveTextContent('Knight forks king and queen')
+      expect(alike()).toHaveValue('exact')
     })
 
     it('shows groups that could not be loaded with Try again', async () => {
-      localStorage.setItem('chess-tweek.tactic-patterns.alike', 'target')
       let calls = 0
       stub((url) => {
+        if (url === EVERY) return response(EVERY_LIST)
         if (url === `${BASE}/knight`) return response(splitKnight)
+        if (url === `${BASE}/n-kq`) return set('n-kq', 2_109)
         if (url !== `${BASE}/knight/groups`) return undefined
         calls++
         return calls === 1 ? response({ error: 'training_unavailable' }, 503) : response(GROUPS)
       })
-      show({ kind: 'families', family: 'knight', band: null })
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('The groups could not be loaded.')
+      show(PAGE)
+      expect(await start()).toBeInTheDocument()
+      fireEvent.change(alike(), { target: { value: 'target' } })
+      expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded.')
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      expect(await screen.findByRole('list', { name: 'Groups by target' })).toBeInTheDocument()
+      expect(await picker('Group')).toBeInTheDocument()
     })
+  })
 
-    it("opens a group's packages, restarts one, and plays it under the group's name", async () => {
-      localStorage.setItem('chess-tweek.tactic-patterns.alike', 'exact')
-      const key = 'p=qc.kx_n-kq'
-      const path = `${BASE}/p%3Dqc.kx_n-kq`
-      const requests = stub((url) => {
-        if (url === path) {
-          return response({ motif: 'fork', key, targetGroups: 0, exactGroups: 0,
-            packages: [band('1500-1700', 892, { presented: 3, lastRating: 1612 })] })
-        }
-        if (url === `${path}/1500-1700/restart`) return response(null, 204)
-        if (url === `${path}/1500-1700/attempts`) {
-          return response({ attempt: ATTEMPT, progress: { presented: 4, lastRating: 1650 } }, 201)
-        }
-        return undefined
-      })
-      const { unmount } = renderWithRouter(<ThinkingPractice connectionState="connected"
-        route={{ kind: 'families', family: 'knight', group: key, band: null }} onSessionFailure={vi.fn()} />)
-
-      expect(await screen.findByRole('heading', { name: 'Knight forks king and queen' })).toBeInTheDocument()
-      expect(screen.getByText('Before the fork: pawn promotes to a queen with check, king takes. '
-        + 'Each package starts with the fewest pieces on the board.')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: '← Back to Knight forks' }))
-        .toHaveAttribute('href', '#/training/tactic-patterns/knight')
-      expect(screen.queryByRole('group', { name: 'How alike' })).not.toBeInTheDocument()
-      const puzzles = '1500–1699 puzzles of “Knight forks king and queen”'
-      expect(screen.getByRole('link', { name: `Continue the ${puzzles}` }))
-        .toHaveAttribute('href', `#/training/tactic-patterns/knight/${key}/1500-1700`)
-      fireEvent.click(screen.getByRole('button', { name: `Restart the ${puzzles}` }))
-      fireEvent.click(screen.getByRole('button', { name: 'Restart package' }))
-      await waitFor(() => expect(requests).toContain(`POST ${path}/1500-1700/restart`))
-      unmount()
-
-      show({ kind: 'families', family: 'knight', group: key, band: '1500-1700' })
-      expect(await screen.findByText('Puzzle 4 of 892')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: '← Back to Knight forks king and queen' }))
-        .toHaveAttribute('href', `#/training/tactic-patterns/knight/${key}`)
-      expect(requests).toContain(`POST ${path}/1500-1700/attempts`)
-    })
+  it('forgets a remembered choice it cannot read', async () => {
+    localStorage.setItem('chess-tweek.tactic-patterns.choice', '{"family":"dragon","alike":7,"group":5,"band":"x"}')
+    stub((url) => url === EVERY ? response(EVERY_LIST) : url === `${BASE}/knight` ? response(knight(null)) : undefined)
+    show(PAGE)
+    expect(await start()).toBeInTheDocument()
+    expect(await picker('Tactic')).toHaveTextContent('Knight forks')
   })
 
   it('reads nothing while the account cannot be read, and reports a lost session', async () => {
     const requests = stub(() => undefined)
-    show({ kind: 'families', family: null, band: null }, vi.fn(), 'unavailable')
+    show(PAGE, vi.fn(), 'unavailable')
     expect(screen.getByRole('heading', { name: 'Your data could not be opened' })).toBeInTheDocument()
     expect(requests).toEqual([])
     vi.unstubAllGlobals()
 
     stub((url) => url === EVERY ? response({ error: 'not_connected' }, 401) : undefined)
-    const onSessionFailure = show({ kind: 'families', family: null, band: null })
+    const onSessionFailure = show(PAGE)
     await waitFor(() => expect(onSessionFailure).toHaveBeenCalledWith('not_connected'))
   })
 })

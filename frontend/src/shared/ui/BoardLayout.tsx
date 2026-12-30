@@ -34,6 +34,44 @@ export function BoardLayout({ board, info, controls, label, labelledBy }: {
   )
 }
 
+/**
+ * The same screen for a page that chooses its puzzles beside the board (docs/specs/pattern-families.md):
+ * the choices to the left, and in `children` a {@link BoardBesideChoices} with the rest.
+ */
+export function BoardWithChoices({ label, choices, children }: { label: string; choices: ReactNode; children: ReactNode }) {
+  return (
+    <section className={styles.layout} aria-label={label} data-title-beside data-no-bar data-choices>
+      <div className={styles.side} data-area="choices">
+        <div className={styles.sideInner}>
+          <div className={styles.info}>{choices}</div>
+        </div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** The board, and to its right what there is to say about the puzzle, the questions, and the buttons. */
+export function BoardBesideChoices({ board, info, controls, labelledBy }: {
+  board: ReactNode | null
+  info: ReactNode
+  controls: ReactNode
+  labelledBy?: string
+}) {
+  return (
+    <>
+      <div className={styles.board} data-active-board>{board ?? <EmptyBoard />}</div>
+      <section className={styles.side} data-area="puzzle" aria-labelledby={labelledBy}>
+        <div className={styles.sideInner}>
+          <div className={styles.puzzleInfo}>{info}</div>
+          <div className={styles.questionsBelow}><ThinkingQuestions /></div>
+          <div className={styles.controls}>{controls}</div>
+        </div>
+      </section>
+    </>
+  )
+}
+
 function EmptyBoard() {
   return (
     <div aria-hidden="true">

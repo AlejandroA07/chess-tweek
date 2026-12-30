@@ -4,10 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
+import { CornerLink } from '../../shared/ui/CornerLink'
 import { routePath } from '../../shared/ui/routePath'
 import { gameReviewHref } from '../games/gameRef'
 import { loadBotGames, ownerHasMoved, playFailureText, PlayRequestError, startBotGame, type BotGame, type BotHome, type GameSettings } from './playApi'
-import { BoardIcon } from './GuidedGame'
 import { PlayArea } from './PlayArea'
 import { PlayBoard } from './PlayBoard'
 import { PlayedOpponent, PlaySetup } from './PlaySetup'
@@ -26,9 +26,7 @@ export function PlayGame({ onSessionFailure }: { onSessionFailure: SessionFailur
   const view = queryView(query, lost === true)
   return (
     <div className={styles.page}>
-      <Link className={styles.cornerLink} to={routePath(THINKING_HOME)} title="Back to Practice dashboard" aria-label="Back to Practice dashboard">
-        <BoardIcon name="back" />
-      </Link>
+      <CornerLink href={THINKING_HOME} label="Back to Practice dashboard" />
       {view.kind === 'loading' && <PlayArea label="Play against Stockfish" left={<p role="status">Loading your games…</p>} />}
       {view.kind === 'error' && (
         <PlayArea label="Play against Stockfish" left={(

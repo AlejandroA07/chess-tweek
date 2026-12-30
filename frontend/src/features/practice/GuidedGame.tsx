@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { CornerLink } from '../../shared/ui/CornerLink'
 import { routePath } from '../../shared/ui/routePath'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
@@ -27,6 +28,7 @@ import { useChapterOnBoard } from './useChapterOnBoard'
 import { useGuidedPlay } from './useGuidedPlay'
 import { useMoveVerdict } from './useMoveVerdict'
 import { useReplySettings } from './useReplySettings'
+import { THINKING_HOME } from './trainingRoutes'
 import styles from './ThinkingPractice.module.css'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
@@ -293,9 +295,7 @@ function GuidedBoard({
 
   return (
     <div className={styles.page}>
-      <Link className={styles.cornerLink} to="/training/thinking" title="Back to Practice dashboard" aria-label="Back to Practice dashboard">
-        <BoardIcon name="back" />
-      </Link>
+      <CornerLink href={THINKING_HOME} label="Back to Practice dashboard" />
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
       <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea} data-title-beside>
@@ -533,7 +533,6 @@ function GuidedBoard({
 }
 
 const ICONS = {
-  back: 'M19 12H5M12 5l-7 7 7 7',
   up: 'M6 15l6-6 6 6',
   down: 'M6 9l6 6 6-6',
   restart: 'M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5',

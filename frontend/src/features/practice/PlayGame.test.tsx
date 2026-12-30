@@ -316,8 +316,7 @@ describe('Play against Stockfish', () => {
     expect(within(region).getByRole('img', { name: '1500, not beaten' })).toBeInTheDocument()
     for (const name of ['Abort', 'Draw', 'Resign']) expect(within(region).getByRole('button', { name })).toBeEnabled()
     // The side is settled.
-    expect(within(region).getByRole('radio', { name: 'White' })).toBeChecked()
-    expect(within(region).getByRole('radio', { name: 'Black' })).toBeDisabled()
+    expect(within(region).queryByRole('radio')).not.toBeInTheDocument()
     expect(within(region).getByRole('timer', { name: 'Your clock' })).toHaveAttribute('data-running', 'true')
     // No help during a game, and nothing left to choose.
     expect(screen.queryByTestId('evaluation-bar')).not.toBeInTheDocument()

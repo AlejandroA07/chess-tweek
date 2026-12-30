@@ -259,7 +259,7 @@ export function PlayBoard({ game, left, right, movesOn, onMovesOn, onGame, onSes
         </>
       )}
       actions={(
-        <PlayEnding side={game.ownerSide} ending={ending} busy={busy !== null} finished={finished} moved={moved}
+        <PlayEnding ending={ending} busy={busy !== null} finished={finished} moved={moved}
           canOfferDraw={moved && ownerTurn && refusedAt !== game.ply} onEnding={setEnding}
           onResign={() => void giveUp()} onDraw={() => void askDraw()} onAbort={(endStreak) => void takeAway(endStreak)} />
       )}

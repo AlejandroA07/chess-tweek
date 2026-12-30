@@ -17,8 +17,9 @@ const ACTIONS = [
 
 /** A null handler leaves its button in place, turned off. */
 export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign, question, busy }: {
-  side: GameSide
-  onSide: ((side: GameSide) => void) | null
+  /** Null once the game has started and the side is settled. */
+  side: GameSide | null
+  onSide?: ((side: GameSide) => void) | null
   /** Why the side cannot be chosen, where that is not plain. */
   sideNote?: string
   onAbort: (() => void) | null
@@ -32,16 +33,18 @@ export function GameActions({ side, onSide, sideNote, onAbort, onDraw, onResign,
   const handlers = { abort: onAbort, draw: onDraw, resign: onResign }
   return (
     <div className={styles.gameActions}>
-      <div className={styles.bar} role="radiogroup" aria-label="Your side" title={sideNote}>
-        {(['white', 'black'] as const).map((value) => (
-          <label key={value} className={styles.side} data-side={value}>
-            <input type="radio" name={name} checked={side === value} disabled={onSide === null || busy}
-              onChange={() => onSide?.(value)} />
-            <span className={styles.swatch} aria-hidden="true" />
-            {value === 'white' ? 'White' : 'Black'}
-          </label>
-        ))}
-      </div>
+      {side !== null && (
+        <div className={styles.bar} role="radiogroup" aria-label="Your side" title={sideNote}>
+          {(['white', 'black'] as const).map((value) => (
+            <label key={value} className={styles.side} data-side={value}>
+              <input type="radio" name={name} checked={side === value} disabled={!onSide || busy}
+                onChange={() => onSide?.(value)} />
+              <span className={styles.swatch} aria-hidden="true" />
+              {value === 'white' ? 'White' : 'Black'}
+            </label>
+          ))}
+        </div>
+      )}
       <div ref={boxRef} className={styles.ends}>
         {question !== null && <Question question={question} busy={busy} within={boxRef} />}
         <div className={styles.bar} role="group" aria-label="End the game">

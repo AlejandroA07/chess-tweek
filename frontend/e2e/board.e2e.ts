@@ -457,7 +457,8 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     expect(listed.right).toBeLessThan(board.x)
     await expect(page.getByText('This game does not count: it shows the most common moves.')).toBeVisible()
     await page.getByRole('button', { name: 'Abort', exact: true }).click()
-    // A small box over the buttons, which do not move.
+    // White and Black are gone, and the buttons have not moved, also under the small box.
+    await expect(page.getByRole('radiogroup')).toHaveCount(0)
     const asked = page.getByRole('dialog', { name: 'End the game?' })
     const box = await boxOf(asked)
     const under = await boxOf(page.getByRole('group', { name: 'End the game' }))

@@ -1,13 +1,11 @@
 // Abort, Draw and Resign during a game against Stockfish, and what each asks first
 // (docs/specs/bot-games.md, "The game's buttons", "Abort" and "Draw").
 import { GameActions, type GameQuestion } from '../../shared/ui/GameActions'
-import type { BotGame } from './playApi'
 
 /** What waits to be confirmed; the server found the owner losing, or Stockfish could not judge. */
 export type Ending = 'resign' | 'draw' | 'abort' | 'abort-losing' | 'abort-unjudged'
 
-export function PlayEnding({ side, ending, busy, finished, moved, canOfferDraw, onEnding, onResign, onDraw, onAbort }: {
-  side: BotGame['ownerSide']
+export function PlayEnding({ ending, busy, finished, moved, canOfferDraw, onEnding, onResign, onDraw, onAbort }: {
   ending: Ending | null
   busy: boolean
   finished: boolean
@@ -34,7 +32,7 @@ export function PlayEnding({ side, ending, busy, finished, moved, canOfferDraw, 
   }
   const start = (next: Ending, possible: boolean) => possible && !finished ? () => onEnding(next) : null
   return (
-    <GameActions side={side} onSide={null} busy={busy} question={ending === null || finished ? null : questions[ending]}
+    <GameActions side={null} busy={busy} question={ending === null || finished ? null : questions[ending]}
       onAbort={start('abort', true)} onDraw={start('draw', canOfferDraw)} onResign={start('resign', moved)} />
   )
 }

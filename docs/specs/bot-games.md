@@ -79,12 +79,12 @@ As built:
 
 Owner decisions of 2026-12-30.
 
-- Under the left column are White and Black, to choose the side, and under them Abort, Draw and Resign, always in the same place.
+- Under the left column are Abort, Draw and Resign, always in the same place. Until the game starts, White and Black are above them, to choose the side.
 - They are one component for every board with a game against an opponent (`frontend/src/shared/ui/GameActions.tsx`). Play against Stockfish is the only such board now.
 
 As built, for the owner to change:
 
-- What cannot be used at the moment stays in its place, turned off: the side during a game, and the three buttons before and after one.
+- What cannot be used at the moment stays in its place, turned off: the three buttons before and after a game, and the side when an opening decides it.
 - Each of the three asks first, in a small box over the buttons, which stay where they are (owner request, 2026-12-30). It names the button again beside Cancel. Escape or a press elsewhere cancels too.
 
 ## Draw

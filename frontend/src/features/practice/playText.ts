@@ -12,6 +12,22 @@ export function clockText(ms: number) {
   return tenths < 200 ? `${text}.${tenths % 10}` : text
 }
 
+/** The times the timer's arrows go through; any other number of minutes can be typed. */
+const USUAL_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180]
+
+/** The next usual time up or down from any number of minutes, within the most the server takes. */
+export function stepMinutes(minutes: number, direction: 1 | -1, max: number) {
+  const next = direction === 1
+    ? USUAL_MINUTES.find((value) => value > minutes) : USUAL_MINUTES.filter((value) => value < minutes).at(-1)
+  return Math.min(max, next ?? minutes)
+}
+
+/** Typed digits as minutes, at most {@code max}; null while they are no time yet. */
+export function typedMinutes(digits: string, max: number) {
+  const minutes = Number(digits)
+  return digits === '' || minutes < 1 ? null : Math.min(max, minutes)
+}
+
 /** How a finished game ended, in a sentence. */
 export function resultText({ ending, result }: Pick<BotGame, 'ending' | 'result'>) {
   const winner = result === 'win' ? 'You won' : 'Stockfish won'

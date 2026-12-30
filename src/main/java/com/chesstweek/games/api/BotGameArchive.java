@@ -16,11 +16,12 @@ public interface BotGameArchive {
     /**
      * A finished game from the standard start with at least one move. {@code rating} is null at full
      * strength. {@code clocks} is the mover's time left after each move, in hundredths of a second.
+     * A game without a clock has no {@code initialSeconds} and no clocks.
      */
     record FinishedGame(
             CatalogGame.Color ownerColor,
             Integer rating,
-            int initialSeconds,
+            Integer initialSeconds,
             List<String> movesUci,
             List<Integer> clocks,
             CatalogGame.Status status,
@@ -36,8 +37,10 @@ public interface BotGameArchive {
             Objects.requireNonNull(ownerResult);
             Objects.requireNonNull(startedAt);
             Objects.requireNonNull(finishedAt);
-            if (movesUci.isEmpty() || clocks.size() != movesUci.size() || initialSeconds <= 0) {
-                throw new IllegalArgumentException("A finished game has moves and a clock for each");
+            boolean clocked = initialSeconds != null;
+            if (movesUci.isEmpty() || clocks.size() != (clocked ? movesUci.size() : 0)
+                    || (clocked && initialSeconds <= 0)) {
+                throw new IllegalArgumentException("A finished game has moves, and a clock for each or for none");
             }
         }
     }

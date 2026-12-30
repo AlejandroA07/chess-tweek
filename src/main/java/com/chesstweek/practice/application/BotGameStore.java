@@ -9,7 +9,7 @@ import com.chesstweek.practice.api.BotGames;
 public interface BotGameStore {
 
     /** Deletes the account's finished games, then stores a new one without moves; returns its ID. */
-    long start(String accountId, BotGames.Side ownerSide, int rating, int minutes,
+    long start(String accountId, BotGames.Side ownerSide, int rating, int minutes, boolean timed,
             List<BotGames.Opening> openings, Integer openingPosition, boolean commonMoves, long now);
 
     Optional<GameRow> latest(String accountId);
@@ -42,13 +42,15 @@ public interface BotGameStore {
 
     /**
      * {@code clocks} is the mover's time left after each move, in hundredths of a second. The bot has
-     * no clock, so {@code botMs}, and with it the bot's entries, stay as the game was set up.
+     * no clock, so {@code botMs}, and with it the bot's entries, stay as the game was set up; so do
+     * the owner's in a game that is not {@code timed}.
      */
     record GameRow(
             long id,
             BotGames.Side ownerSide,
             int rating,
             int minutes,
+            boolean timed,
             List<BotGames.Opening> openings,
             Integer openingPosition,
             List<String> moves,

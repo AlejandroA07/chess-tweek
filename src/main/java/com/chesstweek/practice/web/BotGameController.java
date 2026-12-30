@@ -75,18 +75,19 @@ public final class BotGameController {
     public ResponseEntity<?> home(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession) {
         return TrainingRequests.read(sessionAuthorizer, sealedSession, account -> ok(new BotGameHomeResponse(
-                games.latest(account).map(BotGameController::toResponse).orElse(null),
+                games.latest(account).map(this::toResponse).orElse(null),
                 games.records(account).stream()
                         .map(record -> new BotRatingResponse(record.rating(), record.wins(), record.draws(),
                                 record.losses(), record.streak(), record.beaten()))
                         .toList(),
                 repertoires.list(account).stream()
                         .map(repertoire -> new BotRepertoireResponse(repertoire.id(), repertoire.label(),
+                                repertoire.name(), repertoire.subname(),
                                 GameJson.PlayerColor.of(repertoire.color().value())))
                         .toList(),
                 new BotGameChoicesResponse(EnginePlayer.MIN_RATING, EnginePlayer.FULL_STRENGTH,
                         EnginePlayer.RATING_STEP, EnginePlayer.LOWEST_MEASURED_RATING, level.level(),
-                        BotGames.MINUTES, BotGames.DEFAULT_MINUTES, BotGames.WINS_TO_BEAT, BotGames.MAX_OPENINGS))));
+                        BotGames.DEFAULT_MINUTES, BotGames.MAX_MINUTES, BotGames.WINS_TO_BEAT, BotGames.MAX_OPENINGS))));
     }
 
     @GetMapping("/openings")
@@ -109,7 +110,7 @@ public final class BotGameController {
             @RequestBody(required = false) StartRequest body) {
         List<BotGames.Opening> openings = body == null ? null : openings(body.openings());
         boolean valid = openings != null && body.rating() != null && EnginePlayer.isStep(body.rating())
-                && body.minutes() != null && BotGames.MINUTES.contains(body.minutes())
+                && body.minutes() != null && body.minutes() >= 1 && body.minutes() <= BotGames.MAX_MINUTES
                 && (body.side() == null ? !openings.isEmpty() : SIDES.containsKey(body.side()));
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, valid, account -> {
             // Without a benchmark Stockfish cannot move, so the game would stop at its first reply.
@@ -117,7 +118,7 @@ public final class BotGameController {
                 return error(HttpStatus.CONFLICT, TrainingErrorCodes.ENGINE_PROFILE_MISSING);
             }
             BotGames.Started started = games.start(account, body.rating(), body.minutes(),
-                    body.side() == null ? null : SIDES.get(body.side()), openings,
+                    Boolean.TRUE.equals(body.timed()), body.side() == null ? null : SIDES.get(body.side()), openings,
                     Boolean.TRUE.equals(body.commonMoves()));
             return switch (started.outcome()) {
                 case STARTED -> created(toResponse(started.game()));
@@ -263,14 +264,17 @@ public final class BotGameController {
         return side == BotGames.Side.WHITE ? GameJson.PlayerColor.WHITE : GameJson.PlayerColor.BLACK;
     }
 
-    private static BotGameResponse toResponse(BotGames.Game game) {
+    private BotGameResponse toResponse(BotGames.Game game) {
         return new BotGameResponse(
                 game.id(),
                 color(game.ownerSide()),
                 game.rating(),
                 game.minutes(),
+                game.timed(),
                 game.openings().stream()
-                        .map(opening -> new BotGameOpeningResponse(opening.repertoireId(), opening.name()))
+                        .map(opening -> new BotGameOpeningResponse(opening.repertoireId(), opening.name(),
+                                opening.name() == null ? null
+                                        : games.openingSide(opening.name()).map(BotGameController::color).orElse(null)))
                         .toList(),
                 game.finished() ? BotGamePhase.FINISHED
                         : game.ownerToMove() ? BotGamePhase.OWNER_TO_MOVE : BotGamePhase.BOT_TO_MOVE,
@@ -286,9 +290,12 @@ public final class BotGameController {
                 game.stored() == null ? null : game.stored().id());
     }
 
-    /** {@code side} is the owner's side, needed without openings; a chosen opening decides it instead. */
-    public record StartRequest(@Nullable Integer rating, @Nullable Integer minutes, @Nullable String side,
-            @Nullable List<OpeningRequest> openings, @Nullable Boolean commonMoves) {}
+    /**
+     * {@code side} is the owner's side, needed without openings; a chosen opening decides it instead.
+     * There is a clock only where {@code timed} asks for one.
+     */
+    public record StartRequest(@Nullable Integer rating, @Nullable Integer minutes, @Nullable Boolean timed,
+            @Nullable String side, @Nullable List<OpeningRequest> openings, @Nullable Boolean commonMoves) {}
 
     public record CommonMovesRequest(@Nullable Boolean on) {}
 
@@ -307,7 +314,9 @@ public final class BotGameController {
 
     public record BotRatingResponse(int rating, int wins, int draws, int losses, int streak, boolean beaten) {}
 
-    public record BotRepertoireResponse(long id, String name, GameJson.PlayerColor botSide) {}
+    /** {@code name} is the whole name: the {@code opening} it is made for, and the {@code subname} if it has one. */
+    public record BotRepertoireResponse(long id, String name, String opening, String subname,
+            GameJson.PlayerColor botSide) {}
 
     public record BotGameChoicesResponse(
             int lowestRating,
@@ -315,8 +324,8 @@ public final class BotGameController {
             int ratingStep,
             int lowestMeasuredRating,
             int standardRating,
-            List<Integer> minutes,
             int standardMinutes,
+            int maxMinutes,
             int winsToBeat,
             int maxOpenings) {}
 
@@ -324,7 +333,9 @@ public final class BotGameController {
 
     public record BotNamedOpeningResponse(String name, GameJson.PlayerColor botSide) {}
 
-    public record BotGameOpeningResponse(@Nullable Long repertoireId, @Nullable String name) {}
+    /** {@code botSide} is the side the bot plays a listed opening from; a repertoire has its own. */
+    public record BotGameOpeningResponse(@Nullable Long repertoireId, @Nullable String name,
+            GameJson.@Nullable PlayerColor botSide) {}
 
     /**
      * {@code storedGameId} is the finished game's ID in Games, where its source is {@code bot}. With
@@ -335,6 +346,7 @@ public final class BotGameController {
             GameJson.PlayerColor ownerSide,
             int rating,
             int minutes,
+            boolean timed,
             List<BotGameOpeningResponse> openings,
             BotGamePhase phase,
             int ply,

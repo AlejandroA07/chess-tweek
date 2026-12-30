@@ -20,9 +20,10 @@ export type NamedOpening = BotNamedOpeningResponse
 /** Exactly one of a repertoire and a name of the opening list. */
 export type ChosenOpening = BotGameOpeningResponse
 /** {@code side} is the owner's side while no opening is chosen; an opening decides it. */
-export type GameSettings = { rating: number; minutes: number; side: BotGame['ownerSide']; openings: ChosenOpening[] }
+/** The minutes are kept while the timer is off, for when it is turned on again. */
+export type GameSettings = { rating: number; minutes: number; timed: boolean; side: BotGame['ownerSide']; openings: ChosenOpening[] }
 
-/** Whether the game is under way: until the owner's first move it only stands ready. */
+/** Whether the owner has moved: until then the game counts nowhere, and leaving the page drops it. */
 export function ownerHasMoved({ ownerSide, ply }: Pick<BotGame, 'ownerSide' | 'ply'>) {
   return ply > (ownerSide === 'white' ? 0 : 1)
 }
@@ -59,11 +60,12 @@ export async function searchOpenings(text: string, signal?: AbortSignal): Promis
   return (await response.json() as BotOpeningSearchResponse).openings
 }
 
-/** Sets up a game, in place of one the owner has not moved in yet; `commonMoves` says that the most common moves show. */
-export async function startBotGame({ rating, minutes, side, openings }: GameSettings, commonMoves: boolean): Promise<BotGame> {
+/** Starts a game, in place of one the owner has not moved in yet; `commonMoves` says that the most common moves show. */
+export async function startBotGame({ rating, minutes, timed, side, openings }: GameSettings, commonMoves: boolean): Promise<BotGame> {
   return game(await post(base, {
     rating,
     minutes,
+    timed,
     side,
     openings: openings.map((opening) =>
       opening.name === null ? { repertoireId: opening.repertoireId } : { name: opening.name }),

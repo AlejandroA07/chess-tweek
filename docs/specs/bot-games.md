@@ -1,6 +1,6 @@
 # Bot games
 
-**Play a game** was called **Play Stockfish** from 2026-12-28 and has been **Play against Stockfish** since 2026-12-29, in the section now named **Practice**. The decisions of 2026-12-29 (issue #280) are under "The page", "Abort" and "The most common moves", and change decisions 3, 4, 9 and 11.
+**Play a game** was called **Play Stockfish** from 2026-12-28 and has been **Play against Stockfish** since 2026-12-29, in the section now named **Practice**. The decisions of 2026-12-29 (issue #280) are under "The page", "Abort" and "The most common moves", and change decisions 3, 4, 9 and 11. The Play button, the timer and the list of openings follow the decisions of 2026-12-30, which take the place of the start with the first move.
 
 Owner decisions of 2026-12-24 for issue #230: the Guided Game becomes **Practice positions**, and **Play a game** is a clean game against Stockfish at a chosen rating.
 
@@ -25,21 +25,50 @@ Issue #244 adds that both modes keep working with Stockfish alone when Lichess i
 
 ## The page
 
-Owner decisions of 2026-12-29 for issue #280.
+Owner decisions of 2026-12-29 for issue #280 and of 2026-12-30.
 
 - **Left of the board:** the openings Stockfish plays, until the game begins, and the most common moves when they are switched on. In the bottom corner are the Explorer's arrows, Starting position, Flip board and Settings. During a game, Abort and Resign are above them.
-- **Right of the board:** Stockfish's rating at the top, the owner's clock in the middle with the results at each rating under it, and the highest rating beaten at the foot, or 0.
-- **Starting.** There is no start button: the owner's first move begins the game. The rating, the time and the openings can be changed until then.
+- **Right of the board:** Stockfish's rating at the top, the timer with the Play button under it in the middle, and the highest rating beaten at the foot, or 0. There is no table of results at each rating.
+- **Starting.** The **Play** button starts the game. It is only as big as its word, in a darker colour than the app's other filled buttons. The rating, the timer, the side and the openings can be changed until then.
 - **Side.** The owner plays White, or Black after flipping the board. A chosen opening decides the side, and the board turns to it. During a game, flipping only turns the view.
-- **Clock.** Only the owner has one. Stockfish cannot lose on time.
+- **Fields.** The line round a field is as quiet as the one round the timer, also while the field is in use.
 
 As built:
 
-- A game always stands ready on the server, so Stockfish's first move is on the board before the owner begins as Black. Each new choice replaces it. It counts nowhere, and its starting time is the owner's first move.
-- With several openings, the one to be played is picked when the game is set up, so the board already shows the right side.
+- Before Play the board is only to look at, and nothing is set up on the server.
+- With openings of both sides, the board shows White until Play, because the one to be played is picked then.
+- A game the owner leaves before their first move is dropped. It counts nowhere.
+- Resign appears after the owner's first move; before it, Abort is enough.
 - The arrows only look back. No move is taken back.
 - Starting position works during a game and asks what Abort asks, because leaving the game is the way back to it.
-- A stored game keeps Stockfish's clock at the full time, because every stored move has a clock time.
+
+## The timer
+
+Owner decisions of 2026-12-30.
+
+- There is one timer: the box that counts down during a game is also where its time is set. It is only a little wider than its numbers.
+- It is turned on and off with a switch, and is off by default. A game without it has no clock.
+- Only the owner has a clock. Stockfish cannot lose on time.
+
+As built, for the owner to change:
+
+- The minutes are typed into the timer, from 1 to 180, or changed with its small arrows or the up and down keys. The arrows go through 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120 and 180.
+- The timer is off each time the page is opened, with the last game's minutes. The next game in the same visit keeps it as it was.
+- The clock starts with the owner's first move, not with Play.
+- A game without a clock counts towards beating a rating as any other does.
+- It is stored in Games without a time control and without times, and is filed under Correspondence, as Lichess does with games without a clock. A game with a clock keeps Stockfish's at the full time, because every stored move then has a clock time.
+
+## The openings
+
+Owner decisions of 2026-12-30.
+
+- The list is headed "Choose an opening for Stockfish", without further explanation.
+- **Repertoires** are folded away until clicked. Under them is each opening, and under each opening its repertoires, so that an opening can hold many.
+
+As built:
+
+- A repertoire is named after its opening and told apart by its subname. One without a subname is listed as "Main repertoire".
+- What was chosen is listed under the search, with its side and a way to remove it, also while the repertoires are folded away.
 
 ## Abort
 
@@ -64,8 +93,8 @@ Owner decisions of 2026-12-29 for issue #280.
 
 As built, for the owner to change:
 
-- Showing them once after the owner's first move marks the whole game, also when they are switched off again. The server keeps the mark, so reloading does not clear it. Before the first move the switch is free.
-- The results at each rating leave such games out. The games themselves are stored in Games as usual.
+- Showing them once after the owner's first move marks the whole game, also when they are switched off again. The server keeps the mark, so reloading does not clear it. Before the first move the switch is free, and before Play too.
+- The streak and the highest rating beaten leave such games out. The games themselves are stored in Games as usual.
 - The list shows only once the server has marked the game. The page remembers the switch for the next game.
 - Looking back at an earlier move hides the list until the board is at the last move again.
 - Without a Lichess connection the list says what it needs, and the game goes on.
@@ -75,7 +104,7 @@ As built, for the owner to change:
 The owner can change these.
 
 - **Weak ratings (8).** In the measurements of 2026-12-25 with Stockfish 19, Skill Level 0 alone played at about 1320, however short its search. Below 1320 the bot therefore also plays a share of random legal moves: none at 1320, 10% at 1040, 20% at 870, 35% at 640 and 60% at 300, with values in between interpolated. Each level lost to the next stronger one by 170 to 340 rating points in 1,300 to 1,700 games. These ratings come from games between engines, not against people.
-- **Clock (3).** The server keeps the clock, without increment: 3, 5, 10, 15, 30 or 60 minutes for the owner. It stands still until the owner's first move and keeps running when the page is left. Waiting for Stockfish costs the owner nothing. The owner can lose on time; when Stockfish has only a king, the game is a draw.
+- **Clock (3).** The server keeps the clock, without increment. It stands still until the owner's first move and keeps running when the page is left. Waiting for Stockfish costs the owner nothing. The owner can lose on time; when Stockfish has only a king, the game is a draw.
 - **One game at a time.** A game whose time ran out while the page was closed is settled when the page is next opened.
 - **Length.** A game of 600 half-moves ends as a draw.
 - **Results (9).** Results at each rating stay when a stored game is deleted, and a beaten rating stays beaten.

@@ -55,7 +55,7 @@ class BotGameServiceTest {
         try (var application = start()) {
             BotGames games = games(application);
             // The bot plays the London as White, so the owner is Black.
-            Game game = games.start(OWNER, 1200, 10, Side.WHITE, List.of(LONDON), false).game();
+            Game game = games.start(OWNER, 1200, 10, true, Side.WHITE, List.of(LONDON), false).game();
             assertThat(game.ownerSide()).isEqualTo(Side.BLACK);
             assertThat(game.ownerToMove()).isFalse();
             assertThat(game.ownerMs()).isEqualTo(600_000);
@@ -89,7 +89,7 @@ class BotGameServiceTest {
     void botGamesCountInNoRatingAndNotInTheCatalog() {
         try (var application = start()) {
             BotGames games = games(application);
-            play(games, games.start(OWNER, 1200, 10, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
+            play(games, games.start(OWNER, 1200, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
 
             for (GameRef.Source site : List.of(GameRef.Source.LICHESS, GameRef.Source.CHESSCOM)) {
                 var context = application.getBean(GameRatingContext.class).ratingContext(OWNER, site);
@@ -105,25 +105,25 @@ class BotGameServiceTest {
         try (var application = start()) {
             BotGames games = games(application);
             for (int win = 0; win < 4; win++) {
-                play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
+                play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
             }
             // A resignation is a loss and starts the count again.
-            Game resigned = play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
+            Game resigned = play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
             assertThat(games.resign(OWNER, resigned.id())).isEqualTo(Outcome.DONE);
             assertThat(games.game(OWNER, resigned.id()).orElseThrow().result()).isEqualTo(Result.LOSS);
             assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 4, 0, 1, 0, false));
 
             for (int win = 0; win < 5; win++) {
-                play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
+                play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
             }
-            play(games, games.start(OWNER, 1450, 10, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
+            play(games, games.start(OWNER, 1450, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
             // Beating 1500 does not mark 1450.
             assertThat(games.records(OWNER)).containsExactly(
                     new BotGames.RatingRecord(1450, 1, 0, 0, 1, false),
                     new BotGames.RatingRecord(1500, 9, 0, 1, 5, true));
 
             // As White the owner is mated: a loss resets the streak, and the rating stays beaten.
-            play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(CARO_KANN), false).game(), FOOLS_MATE);
+            play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game(), FOOLS_MATE);
             assertThat(games.records(OWNER)).last().isEqualTo(new BotGames.RatingRecord(1500, 9, 0, 2, 0, true));
             assertThat(games.records("other-id")).isEmpty();
         }
@@ -133,7 +133,7 @@ class BotGameServiceTest {
     void theOwnersClockRunsOnlyOnTheirTurnAfterTheirFirstMoveAndOnTheServer() {
         try (var application = start()) {
             BotGames games = games(application);
-            Game game = games.start(OWNER, 1500, 3, Side.WHITE, List.of(CARO_KANN), false).game();
+            Game game = games.start(OWNER, 1500, 3, true, Side.WHITE, List.of(CARO_KANN), false).game();
             assertThat(game.ownerSide()).isEqualTo(Side.WHITE);
             clock.advance(3_600_000);
             assertThat(games.game(OWNER, game.id()).orElseThrow().ownerMs()).isEqualTo(180_000);
@@ -172,10 +172,36 @@ class BotGameServiceTest {
     }
 
     @Test
+    void aGameWithoutAClockNeverRunsOutAndIsStoredWithoutTimes() {
+        try (var application = start()) {
+            BotGames games = games(application);
+            Game game = play(games, games.start(OWNER, 1500, 7, false, Side.WHITE, List.of(CARO_KANN), false).game(),
+                    List.of("e2e4", "c7c6"));
+            assertThat(game.timed()).isFalse();
+            assertThat(game.minutes()).isEqualTo(7);
+            assertThat(game.clockRunning()).isFalse();
+
+            clock.advance(24 * 3_600_000L);
+            games.checkClock(OWNER, game.id());
+            assertThat(games.game(OWNER, game.id()).orElseThrow().finished()).isFalse();
+            assertThat(games.move(OWNER, game.id(), 2, "d2d4")).isEqualTo(Outcome.DONE);
+            games.resign(OWNER, game.id());
+
+            assertThat(games.game(OWNER, game.id()).orElseThrow().ending()).isEqualTo(Ending.RESIGNATION);
+            assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 0, 1, 0, false));
+            CatalogGame stored = application.getBean(GameCatalog.class)
+                    .games(OWNER, query(GameRef.Source.BOT)).games().getFirst();
+            assertThat(stored.timeControl()).isNull();
+            assertThat(stored.clocks()).isEmpty();
+            assertThat(stored.speed()).isEqualTo(CatalogGame.Speed.CORRESPONDENCE);
+        }
+    }
+
+    @Test
     void aTimeoutAgainstABareKingIsADraw() {
         try (var application = start()) {
             BotGames games = games(application);
-            Game game = games.start(OWNER, 1500, 10, Side.WHITE, List.of(CARO_KANN), false).game();
+            Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             // Set as played, because reaching a bare king takes dozens of moves.
             application.getBean(JdbcTemplate.class).update("""
                     UPDATE training_bot_game SET ply = ?, moves_uci = ?, clocks = ?, owner_ms = 1000, owner_since_ms = ?
@@ -195,10 +221,10 @@ class BotGameServiceTest {
     void aGameWithTheMostCommonMovesCountsInNoRating() {
         try (var application = start()) {
             BotGames games = games(application);
-            play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
+            play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
 
             // Before the first move the choice is still open.
-            Game game = games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), true).game();
+            Game game = games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game();
             assertThat(game.commonMoves()).isTrue();
             assertThat(games.commonMoves(OWNER, game.id(), false)).isEqualTo(Outcome.DONE);
             assertThat(games.game(OWNER, game.id()).orElseThrow().commonMoves()).isFalse();
@@ -217,7 +243,7 @@ class BotGameServiceTest {
             assertThat(games.commonMoves(OWNER, game.id(), true)).isEqualTo(Outcome.STALE);
 
             // A loss does not end the streak either.
-            Game lost = play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
+            Game lost = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
             games.resign(OWNER, lost.id());
             assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 1, false));
         }
@@ -227,10 +253,10 @@ class BotGameServiceTest {
     void anAbortedGameIsGoneAndEndsTheStreakOnlyWhenAsked() {
         try (var application = start()) {
             BotGames games = games(application);
-            play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
+            play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), FOOLS_MATE);
             var kept = new BotGames.RatingRecord(1500, 1, 0, 0, 1, false);
 
-            Game game = play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
+            Game game = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
             assertThat(games.abort("other-id", game.id(), 2, false)).isEqualTo(Outcome.NOT_FOUND);
             assertThat(games.abort(OWNER, game.id(), 1, false)).isEqualTo(Outcome.STALE);
             assertThat(games.abort(OWNER, game.id(), 2, false)).isEqualTo(Outcome.CANCELLED);
@@ -239,16 +265,16 @@ class BotGameServiceTest {
             assertThat(application.getBean(GameCatalog.class).games(OWNER, query(GameRef.Source.BOT)).total()).isEqualTo(1);
 
             // With the most common moves shown there was nothing to save.
-            Game shown = play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
+            Game shown = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), true).game(), List.of("d2d4", "g8f6"));
             assertThat(games.abort(OWNER, shown.id(), 2, true)).isEqualTo(Outcome.CANCELLED);
             assertThat(games.records(OWNER)).containsExactly(kept);
 
-            Game losing = play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
+            Game losing = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(LONDON), false).game(), List.of("d2d4", "g8f6"));
             assertThat(games.abort(OWNER, losing.id(), 2, true)).isEqualTo(Outcome.CANCELLED);
             assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 1, 0, 0, 0, false));
 
             // Out of time it is lost, whatever is asked.
-            Game late = play(games, games.start(OWNER, 1500, 3, Side.WHITE, List.of(), false).game(), List.of("e2e4", "e7e5"));
+            Game late = play(games, games.start(OWNER, 1500, 3, true, Side.WHITE, List.of(), false).game(), List.of("e2e4", "e7e5"));
             clock.advance(180_000);
             assertThat(games.abort(OWNER, late.id(), 2, false)).isEqualTo(Outcome.DONE);
             assertThat(games.game(OWNER, late.id()).orElseThrow().ending()).isEqualTo(Ending.TIMEOUT);
@@ -259,10 +285,10 @@ class BotGameServiceTest {
     void theOwnerTakesTheChosenSideWithoutAnOpeningAndTheOtherSideOfAnOpening() {
         try (var application = start()) {
             BotGames games = games(application);
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(), false).game().ownerSide()).isEqualTo(Side.WHITE);
-            assertThat(games.start(OWNER, 1500, 10, Side.BLACK, List.of(), false).game().ownerSide()).isEqualTo(Side.BLACK);
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(), false).game().ownerSide()).isEqualTo(Side.WHITE);
+            assertThat(games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(), false).game().ownerSide()).isEqualTo(Side.BLACK);
             // The bot plays the London as White, whichever side was asked for.
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game().ownerSide()).isEqualTo(Side.BLACK);
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game().ownerSide()).isEqualTo(Side.BLACK);
         }
     }
 
@@ -270,13 +296,13 @@ class BotGameServiceTest {
     void aGameTheOwnerHasNotMovedInGivesWayToTheNextAndStartsWithTheirFirstMove() {
         try (var application = start()) {
             BotGames games = games(application);
-            Game waiting = play(games, games.start(OWNER, 1500, 10, Side.BLACK, List.of(), false).game(), List.of("d2d4"));
+            Game waiting = play(games, games.start(OWNER, 1500, 10, true, Side.BLACK, List.of(), false).game(), List.of("d2d4"));
             // A refused opening leaves it as it was.
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(new Opening(null, "No Such Opening")), false).outcome())
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(new Opening(null, "No Such Opening")), false).outcome())
                     .isEqualTo(StartOutcome.OPENING_NOT_FOUND);
             assertThat(games.latest(OWNER)).contains(waiting);
 
-            Game game = games.start(OWNER, 1200, 5, Side.WHITE, List.of(), false).game();
+            Game game = games.start(OWNER, 1200, 5, true, Side.WHITE, List.of(), false).game();
             assertThat(games.latest(OWNER)).contains(game);
             assertThat(games.game(OWNER, waiting.id())).isEmpty();
             assertThat(games.records(OWNER)).isEmpty();
@@ -285,7 +311,7 @@ class BotGameServiceTest {
             Instant firstMove = clock.instant();
             games.move(OWNER, game.id(), 0, "e2e4");
             // From here on it is a game, also while the bot has still to answer.
-            assertThat(games.start(OWNER, 1200, 5, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.IN_PROGRESS);
+            assertThat(games.start(OWNER, 1200, 5, true, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.IN_PROGRESS);
             clock.advance(5_000);
             games.reply(OWNER, game.id(), 1, "e7e5");
             games.resign(OWNER, game.id());
@@ -298,8 +324,8 @@ class BotGameServiceTest {
     void repetitionDrawsTheGameAndResetsTheStreak() {
         try (var application = start()) {
             BotGames games = games(application);
-            play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
-            Game drawn = play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game(), List.of(
+            play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), FOOLS_MATE);
+            Game drawn = play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), List.of(
                     "g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"));
             assertThat(drawn.ending()).isEqualTo(Ending.THREEFOLD_REPETITION);
             assertThat(drawn.result()).isEqualTo(Result.DRAW);
@@ -311,7 +337,7 @@ class BotGameServiceTest {
     void leavingBeforeTheOwnersFirstMoveCountsNowhere() {
         try (var application = start()) {
             BotGames games = games(application);
-            Game game = play(games, games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON), false).game(), List.of("d2d4"));
+            Game game = play(games, games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON), false).game(), List.of("d2d4"));
             assertThat(games.resign("other-id", game.id())).isEqualTo(Outcome.NOT_FOUND);
 
             assertThat(games.resign(OWNER, game.id())).isEqualTo(Outcome.CANCELLED);
@@ -326,14 +352,14 @@ class BotGameServiceTest {
     void oneGameIsPlayedAtATimeAndAnExpiredOneMakesRoom() {
         try (var application = start()) {
             BotGames games = games(application);
-            Game game = games.start(OWNER, 1500, 10, Side.WHITE, List.of(CARO_KANN), false).game();
+            Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             games.move(OWNER, game.id(), 0, "e2e4");
             games.reply(OWNER, game.id(), 1, "c7c6");
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.IN_PROGRESS);
-            assertThat(games.start("other-id", 1500, 10, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.STARTED);
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.IN_PROGRESS);
+            assertThat(games.start("other-id", 1500, 10, true, Side.WHITE, List.of(), false).outcome()).isEqualTo(StartOutcome.STARTED);
 
             clock.advance(600_000);
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON, CARO_KANN), false).outcome()).isEqualTo(StartOutcome.STARTED);
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON, CARO_KANN), false).outcome()).isEqualTo(StartOutcome.STARTED);
             assertThat(games.records(OWNER)).containsExactly(new BotGames.RatingRecord(1500, 0, 0, 1, 0, false));
             // Only the new game is kept here; the finished one is in Games.
             Game latest = games.latest(OWNER).orElseThrow();
@@ -349,7 +375,7 @@ class BotGameServiceTest {
             BotGames games = games(application);
             var sides = new java.util.HashSet<Side>();
             for (int index = 0; index < 20; index++) {
-                Game game = games.start(OWNER, 1500, 10, Side.WHITE, List.of(LONDON, CARO_KANN), false).game();
+                Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(LONDON, CARO_KANN), false).game();
                 sides.add(game.ownerSide());
                 List<String> book = games.bookMoves(OWNER, game.id());
                 // As White the bot opens the London at once; the Caro-Kann waits for the owner's move.
@@ -364,7 +390,7 @@ class BotGameServiceTest {
     void theBookEndsWhenTheOwnerLeavesTheLine() {
         try (var application = start()) {
             BotGames games = games(application);
-            Game game = games.start(OWNER, 1500, 10, Side.WHITE, List.of(CARO_KANN), false).game();
+            Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             games.move(OWNER, game.id(), 0, "e2e4");
             assertThat(games.bookMoves(OWNER, game.id())).containsExactly("c7c6");
             games.reply(OWNER, game.id(), 1, "c7c6");
@@ -377,15 +403,18 @@ class BotGameServiceTest {
     void refusesUnknownOpeningsBadSettingsAndStaleOrIllegalMoves() {
         try (var application = start()) {
             BotGames games = games(application);
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(new Opening(null, "No Such Opening")), false).outcome())
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(new Opening(null, "No Such Opening")), false).outcome())
                     .isEqualTo(StartOutcome.OPENING_NOT_FOUND);
-            assertThat(games.start(OWNER, 1500, 10, Side.WHITE, List.of(new Opening(99L, null)), false).outcome())
+            assertThat(games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(new Opening(99L, null)), false).outcome())
                     .isEqualTo(StartOutcome.REPERTOIRE_NOT_FOUND);
-            assertThatThrownBy(() -> games.start(OWNER, 1525, 10, Side.WHITE, List.of(), false)).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> games.start(OWNER, 1500, 7, Side.WHITE, List.of(), false)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> games.start(OWNER, 1525, 10, true, Side.WHITE, List.of(), false)).isInstanceOf(IllegalArgumentException.class);
+            for (int minutes : new int[] {0, BotGames.MAX_MINUTES + 1}) {
+                assertThatThrownBy(() -> games.start(OWNER, 1500, minutes, true, Side.WHITE, List.of(), false))
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
             assertThat(games.latest(OWNER)).isEmpty();
 
-            Game game = games.start(OWNER, 1500, 10, Side.WHITE, List.of(CARO_KANN), false).game();
+            Game game = games.start(OWNER, 1500, 10, true, Side.WHITE, List.of(CARO_KANN), false).game();
             assertThat(games.move(OWNER, game.id(), 0, "e2e5")).isEqualTo(Outcome.ILLEGAL_MOVE);
             assertThat(games.move(OWNER, game.id(), 2, "e2e4")).isEqualTo(Outcome.STALE);
             assertThat(games.move("other-id", game.id(), 0, "e2e4")).isEqualTo(Outcome.NOT_FOUND);

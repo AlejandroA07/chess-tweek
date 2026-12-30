@@ -51,7 +51,7 @@ class BotGameControllerTest {
     private static final String ORIGIN = "http://127.0.0.1:8080";
     private static final Cookie SESSION = new Cookie("__Host-chess_tweek_session", "sealed-session");
     private static final String CARO_KANN = """
-            {"rating":400,"minutes":10,"openings":[{"name":"Caro-Kann Defense"}]}
+            {"rating":400,"minutes":10,"timed":true,"openings":[{"name":"Caro-Kann Defense"}]}
             """;
 
     @TempDir
@@ -79,6 +79,9 @@ class BotGameControllerTest {
                     .andExpect(jsonPath("$.game").isEmpty())
                     .andExpect(jsonPath("$.ratings").isEmpty())
                     .andExpect(jsonPath("$.repertoires[*].name", hasItem("London System (for blitz)")))
+                    .andExpect(jsonPath("$.repertoires[*].opening", hasItem("London System")))
+                    .andExpect(jsonPath("$.repertoires[*].subname", hasItem("for blitz")))
+                    .andExpect(jsonPath("$.choices.maxMinutes").value(180))
                     .andExpect(jsonPath("$.choices.lowestRating").value(400))
                     .andExpect(jsonPath("$.choices.fullStrength").value(3200))
                     .andExpect(jsonPath("$.choices.standardMinutes").value(10));
@@ -87,6 +90,8 @@ class BotGameControllerTest {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.ownerSide").value("white"))
                     .andExpect(jsonPath("$.phase").value("owner_to_move"))
+                    .andExpect(jsonPath("$.timed").value(true))
+                    .andExpect(jsonPath("$.openings[0].botSide").value("black"))
                     .andExpect(jsonPath("$.ownerMs").value(600_000))
                     .andExpect(jsonPath("$.clockRunning").value(false))
                     .andReturn());
@@ -151,6 +156,8 @@ class BotGameControllerTest {
                 owner.perform(write(post(BASE), "{\"rating\":1500,\"minutes\":10,\"side\":\"" + side + "\",\"openings\":[]}"))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.ownerSide").value(side))
+                        // There is no clock unless one is asked for.
+                        .andExpect(jsonPath("$.timed").value(false))
                         .andExpect(jsonPath("$.phase").value(side.equals("white") ? "owner_to_move" : "bot_to_move"))
                         .andExpect(jsonPath("$.moves").isEmpty());
             }
@@ -246,7 +253,9 @@ class BotGameControllerTest {
                     "{\"rating\":350,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":1525,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":3250,\"minutes\":10,\"side\":\"white\",\"openings\":[]}",
-                    "{\"rating\":1500,\"minutes\":7,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":0,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"minutes\":181,\"side\":\"white\",\"openings\":[]}",
+                    "{\"rating\":1500,\"side\":\"white\",\"openings\":[]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[null]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{}]}",
                     "{\"rating\":1500,\"minutes\":10,\"openings\":[{\"repertoireId\":1,\"name\":\"London System\"}]}",

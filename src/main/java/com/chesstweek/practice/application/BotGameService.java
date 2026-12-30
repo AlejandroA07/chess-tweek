@@ -80,11 +80,16 @@ class BotGameService implements BotGames {
     }
 
     @Override
+    public Optional<Side> openingSide(String name) {
+        return BotOpenings.side(name);
+    }
+
+    @Override
     @Transactional
-    public Started start(String accountId, int rating, int minutes, Side side, List<Opening> chosen,
-            boolean commonMoves) {
+    public Started start(String accountId, int rating, int minutes, boolean timed, Side side,
+            List<Opening> chosen, boolean commonMoves) {
         requireAccount(accountId);
-        if (!EnginePlayer.isStep(rating) || !MINUTES.contains(minutes) || chosen.size() > MAX_OPENINGS) {
+        if (!EnginePlayer.isStep(rating) || minutes < 1 || minutes > MAX_MINUTES || chosen.size() > MAX_OPENINGS) {
             throw new IllegalArgumentException("Rating, minutes, or openings are invalid");
         }
         GameRow latest = store.latest(accountId).orElse(null);
@@ -108,7 +113,7 @@ class BotGameService implements BotGames {
         if (waiting && !store.cancel(accountId, latest)) {
             return new Started(StartOutcome.IN_PROGRESS, null);
         }
-        long id = store.start(accountId, ownerSide, rating, minutes, chosen, position, commonMoves, now());
+        long id = store.start(accountId, ownerSide, rating, minutes, timed, chosen, position, commonMoves, now());
         return new Started(StartOutcome.STARTED, game(accountId, id).orElseThrow());
     }
 
@@ -151,7 +156,7 @@ class BotGameService implements BotGames {
         if (row.ending() != null || row.ownerToMove() || row.ply() != ply) {
             return Outcome.STALE;
         }
-        return play(accountId, row, uci, row.ownerMs(), row.ownerHasMoved() ? now() : null);
+        return play(accountId, row, uci, row.ownerMs(), row.timed() && row.ownerHasMoved() ? now() : null);
     }
 
     @Override
@@ -272,9 +277,9 @@ class BotGameService implements BotGames {
         GameRef stored = archive.store(accountId, new BotGameArchive.FinishedGame(
                 row.ownerSide() == Side.WHITE ? CatalogGame.Color.WHITE : CatalogGame.Color.BLACK,
                 row.rating() == EnginePlayer.FULL_STRENGTH ? null : row.rating(),
-                row.minutes() * 60,
+                row.timed() ? row.minutes() * 60 : null,
                 row.moves(),
-                row.clocks(),
+                row.timed() ? row.clocks() : List.of(),
                 status(ending),
                 CatalogGame.Result.valueOf(result.name()),
                 Instant.ofEpochMilli(row.startedAt()),
@@ -353,6 +358,7 @@ class BotGameService implements BotGames {
                 row.ownerSide(),
                 row.rating(),
                 row.minutes(),
+                row.timed(),
                 row.openings(),
                 row.moves(),
                 row.ending() == null && row.ownerToMove(),

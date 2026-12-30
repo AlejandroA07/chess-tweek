@@ -661,8 +661,9 @@
   }
 }
 
-/* The longest of these titles still ends before the board where its column is narrowest. */
-@media (min-width: 1200px) and (max-width: 1399px) {
+/* The longest of these titles still ends before the board where its column is narrowest, which a tall
+   window makes it at any width. */
+@media (min-width: 1200px) {
   .mainFrame:has([data-title-beside][data-no-bar]) .pageTitle h1 {
     font-size: 1.5rem;
   }

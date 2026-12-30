@@ -302,12 +302,12 @@ test('the board shows no line around it after a click and the keys, only when Ta
   await expect(board).toHaveCSS('outline-style', 'solid')
 })
 
-for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   test(`Play against Stockfish keeps its board in place from the choices to the result at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await stubApi(page, 'connected')
     const start = {
-      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, openings: [], phase: 'owner_to_move', ply: 0,
+      id: 7, ownerSide: 'white', rating: 1500, minutes: 10, timed: true, openings: [], phase: 'owner_to_move', ply: 0,
       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], ownerMs: 600_000,
       clockRunning: false, commonMoves: false, ending: null, result: null, storedGameId: null,
     }
@@ -336,10 +336,14 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
           { rating: 1200, wins: 6, draws: 0, losses: 1, streak: 0, beaten: true },
           { rating: 1500, wins: 2, draws: 1, losses: 3, streak: 2, beaten: false },
         ],
-        repertoires: [{ id: 3, name: 'My London', botSide: 'white' }, { id: 4, name: 'Caro-Kann Defense for blitz', botSide: 'black' }],
+        repertoires: [
+          { id: 3, name: 'London System', opening: 'London System', subname: '', botSide: 'white' },
+          { id: 4, name: 'London System (for blitz)', opening: 'London System', subname: 'for blitz', botSide: 'white' },
+          { id: 5, name: 'Caro-Kann Defense', opening: 'Caro-Kann Defense', subname: '', botSide: 'black' },
+        ],
         choices: {
           lowestRating: 400, fullStrength: 3200, ratingStep: 50, lowestMeasuredRating: 1350, standardRating: 1500,
-          minutes: [3, 5, 10, 15, 30, 60], standardMinutes: 10, winsToBeat: 5, maxOpenings: 50,
+          standardMinutes: 10, maxMinutes: 180, winsToBeat: 5, maxOpenings: 50,
         },
       } })
     })
@@ -351,18 +355,18 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     }
 
     await page.goto('/#/training/thinking/play')
-    const group = page.getByRole('group', { name: /^Play against Stockfish: you play white/ })
+    const group = page.getByRole('group', { name: /^(The starting position, seen as White|Play against Stockfish: you play white)/ })
     await expect(group).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
     // On one line with the title: the board as tall as the window, with a column on each side.
     const title = await boxOf(page.getByRole('heading', { level: 1, name: 'Play against Stockfish' }))
     const board = await boxOf(group)
-    const search = await boxOf(page.getByLabel('Add from the opening list'))
+    const search = await boxOf(page.getByRole('searchbox', { name: 'Search openings' }))
     const steps = await boxOf(page.getByRole('group', { name: 'Move navigation' }))
     const flip = await boxOf(page.getByRole('button', { name: 'Flip board' }))
     const rating = await boxOf(page.getByLabel('Stockfish’s rating'))
-    const clock = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
-    const results = await boxOf(page.getByRole('table', { name: 'Your results at each rating' }))
+    const clock = await boxOf(page.getByRole('group', { name: 'Your clock' }))
+    const play = await boxOf(page.getByRole('button', { name: 'Play', exact: true }))
     const best = await boxOf(page.getByText('Highest rating beaten'))
     expect(Math.abs(board.y - title.y)).toBeLessThan(2)
     expect(Math.abs(board.width - board.height)).toBeLessThan(2)
@@ -379,16 +383,31 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     expect(Math.abs(steps.bottom - board.bottom)).toBeLessThan(8)
     expect(flip.x).toBeGreaterThanOrEqual(steps.right)
     expect(flip.right).toBeLessThan(board.x)
-    // Right: the rating at the top, the clock over the results in the middle, the best at the foot.
-    for (const box of [rating, clock, results, best]) {
+    // Right: the rating at the top, the timer over the Play button in the middle, the best at the foot.
+    for (const box of [rating, clock, play, best]) {
       expect(box.x).toBeGreaterThan(board.right)
       expect(box.right).toBeLessThanOrEqual(width)
     }
     expect(rating.y - board.y).toBeLessThan(40)
     expect(clock.y).toBeGreaterThan(rating.bottom)
-    expect(results.y).toBeGreaterThan(clock.bottom)
-    expect(best.y).toBeGreaterThan(results.bottom)
+    expect(play.y).toBeGreaterThan(clock.bottom)
+    expect(best.y).toBeGreaterThan(play.bottom)
+    // Both only a little wider than what they hold.
+    expect(play.width).toBeLessThan(80)
+    expect(clock.width).toBeLessThan(140)
     expect(Math.abs(best.bottom - board.bottom)).toBeLessThan(8)
+
+    // The repertoires open under their openings without moving the board's buttons.
+    await page.getByRole('button', { name: 'Repertoires' }).click()
+    await page.getByRole('button', { name: 'London System' }).click()
+    await expect(page.getByRole('checkbox')).toHaveCount(2)
+    expect((await boxOf(page.getByRole('checkbox', { name: /^for blitz/ }))).right).toBeLessThan(board.x)
+    expect(Math.abs((await boxOf(page.getByRole('button', { name: 'Flip board' }))).y - flip.y)).toBeLessThan(2)
+
+    await page.getByRole('switch', { name: 'Timer' }).click()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    const running = await boxOf(page.getByRole('timer', { name: 'Your clock' }))
+    expect(running.height).toBe(clock.height)
 
     const from = await centre(page, 'e2')
     const to = await centre(page, 'e4')
@@ -399,7 +418,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     await expect(page.getByRole('button', { name: /^e5, black pawn/ })).toBeVisible()
     await expect(page.getByRole('timer', { name: 'Your clock' })).toHaveText(/^9:5\d$/)
 
-    // The first move began the game: its rating stands where it was chosen, and nothing has moved.
+    // The game's rating stands where it was chosen, and nothing has moved.
     await expect(page.getByText('Stockfish 1500')).toBeVisible()
     const playing = await boxOf(group)
     for (const side of ['x', 'y', 'right', 'bottom'] as const) expect(Math.abs(playing[side] - board[side])).toBeLessThan(2)

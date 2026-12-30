@@ -534,6 +534,8 @@ function GuidedBoard({
 
 const ICONS = {
   back: 'M19 12H5M12 5l-7 7 7 7',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
   restart: 'M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5',
   flip: 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
   save: 'M12 4v11M7 10l5 5 5-5M5 20h14',

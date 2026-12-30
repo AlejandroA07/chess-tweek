@@ -1076,8 +1076,8 @@
 }
 
 /* Play against Stockfish: the Explorer's board without an evaluation bar. On the left the openings over
-   the board's buttons; on the right the rating, the clock with the results, and the highest rating
-   beaten (owner requests, 2026-12-28 and 2026-12-29). */
+   the board's buttons; on the right the rating, the timer with the Play button, and the highest rating
+   beaten (owner requests, 2026-12-28 to 2026-12-30). */
 .playArea[data-no-bar] {
   --bar-room: 0rem;
 }
@@ -1094,6 +1094,7 @@
 
 .playArea[data-no-bar] .openings legend {
   padding: 0 0 var(--space-1);
+  font-size: 0.875rem;
 }
 
 /* A long name wraps beside its checkbox and does not squeeze it. */
@@ -1102,8 +1103,8 @@
   margin: 0;
 }
 
-.playArea[data-no-bar] .openings > .textButton {
-  padding-inline: 0;
+.playArea[data-no-bar] .foldContent > .textButton {
+  padding-inline: var(--space-2);
 }
 
 .playArea[data-no-bar] .openingList {
@@ -1115,9 +1116,31 @@
   padding-block: var(--space-1);
 }
 
-/* The columns cut off what reaches past them, so the focus line stays inside the field. */
-.playArea[data-no-bar] .field :is(select, input):focus-visible {
-  outline-offset: -2px;
+/* A quiet line round each field, as round the timer, and a stronger one while it is in use (owner
+   request, 2026-12-30). It stays inside the field, because the columns cut off what reaches past them. */
+.playArea[data-no-bar] :is(.field :is(select, input), .fold > button) {
+  border: 1px solid var(--color-border);
+}
+
+.playArea[data-no-bar] :is(.field :is(select, input), .fold > button):focus-visible {
+  outline: 1px solid var(--color-border-strong);
+  outline-offset: -1px;
+}
+
+/* Only as big as its words. */
+.playArea[data-no-bar] .primaryButton {
+  border-color: var(--color-action);
+  background: var(--color-action);
+}
+
+.playArea[data-no-bar] .primaryButton:hover:not(:disabled) {
+  border-color: var(--color-action-hover);
+  background: var(--color-action-hover);
+}
+
+.standingMiddle > .primaryButton {
+  min-height: 0;
+  padding: var(--space-1) var(--space-3);
 }
 
 .playArea[data-no-bar] .commonMovesTable {
@@ -1127,11 +1150,6 @@
 .playArea[data-no-bar] .commonMovesTable th,
 .playArea[data-no-bar] .commonMovesTable td {
   padding: var(--space-1) var(--space-1) var(--space-1) 0;
-}
-
-.playArea[data-no-bar] .commonMovesTable small {
-  display: block;
-  color: var(--color-success);
 }
 
 .playArea .sideBox[data-area] > .sideBoxInner[data-play-side] {
@@ -1191,14 +1209,13 @@
   line-height: 1.45;
 }
 
-/* The clock and the results keep to the middle, and scroll there once there are many. */
+/* The timer and the Play button keep to the middle. */
 .standingMiddle {
   display: grid;
-  flex: 0 1 auto;
+  flex: none;
+  justify-items: start;
   gap: var(--space-3);
-  min-height: 0;
   margin-block: auto;
-  overflow-y: auto;
 }
 
 .standingBest {
@@ -1216,11 +1233,13 @@
 }
 
 @media (max-width: 1199px) {
-  .playScroll,
-  .standingMiddle {
+  .playScroll {
     flex: none;
-    margin-block: 0;
     overflow: visible;
+  }
+
+  .standingMiddle {
+    margin-block: 0;
   }
 
   /* The board's buttons stay next to the board. */
@@ -1229,10 +1248,13 @@
   }
 }
 
+/* A little wider than its numbers, and the same box while its minutes are edited. */
 .clock {
-  align-self: start;
-  min-width: 6rem;
-  padding: var(--space-1) var(--space-3);
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  height: 2.5rem;
+  padding-inline: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
@@ -1240,7 +1262,6 @@
   font-family: var(--font-technical);
   font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .clock[data-running] {
@@ -1248,7 +1269,67 @@
   color: var(--color-text);
 }
 
-/* The bot's openings: the repertoires, the chosen names, and the search, one under the other. */
+.clock[data-off] {
+  opacity: 0.5;
+}
+
+.clock input {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
+}
+
+.clock input:focus {
+  outline: none;
+}
+
+.clock:has(input:focus) {
+  border-color: var(--color-border-strong);
+}
+
+.timerSetting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.timerSteps {
+  display: grid;
+  margin: 0 calc(-1 * var(--space-1)) 0 var(--space-1);
+}
+
+.timerSteps button {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.timerSteps button:hover:not(:disabled) {
+  background: var(--color-surface-warm);
+  color: var(--color-text);
+}
+
+.timerSteps button:disabled {
+  cursor: default;
+}
+
+.timerSteps svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* The bot's openings: the repertoires folded away, the search, and what was chosen. */
 .openings {
   display: grid;
   justify-items: start;
@@ -1269,6 +1350,58 @@
 
 .openings .field {
   width: min(100%, 24rem);
+}
+
+/* A line that opens what is under it: the repertoires, and inside it each opening. */
+.fold {
+  width: min(100%, 24rem);
+}
+
+.fold > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playArea[data-no-bar] .fold[data-inner] > button:not(:focus-visible) {
+  border-color: transparent;
+}
+
+.fold[data-inner] > button {
+  min-height: 2.25rem;
+  background: none;
+}
+
+.fold > button:hover {
+  background: var(--color-surface-warm);
+}
+
+.fold svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-muted);
+}
+
+.fold > button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.foldContent {
+  display: grid;
+  justify-items: start;
+  padding: var(--space-1) 0 0 var(--space-3);
 }
 
 .openingList {

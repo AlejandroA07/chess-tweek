@@ -47,7 +47,7 @@ class BotGameArchiveService implements BotGameArchive {
                 speed(game.initialSeconds()),
                 false,
                 CatalogGame.Variant.STANDARD,
-                new CatalogGame.TimeControl(game.initialSeconds(), 0, null),
+                game.initialSeconds() == null ? null : new CatalogGame.TimeControl(game.initialSeconds(), 0, null),
                 opening(steps),
                 null,
                 steps.stream().map(ExplorerLine.Step::san).collect(Collectors.joining(" ")),
@@ -83,8 +83,11 @@ class BotGameArchiveService implements BotGameArchive {
         return null;
     }
 
-    /** Lichess's limits for a game without increment. */
-    private static CatalogGame.Speed speed(int initialSeconds) {
+    /** Lichess's limits for a game without increment; it files a game without a clock under correspondence. */
+    private static CatalogGame.Speed speed(Integer initialSeconds) {
+        if (initialSeconds == null) {
+            return CatalogGame.Speed.CORRESPONDENCE;
+        }
         if (initialSeconds < 180) {
             return CatalogGame.Speed.BULLET;
         }

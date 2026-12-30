@@ -5,9 +5,11 @@ import styles from './ThinkingPractice.module.css'
 /** What waits to be confirmed; the server found the owner losing, or Stockfish could not judge. */
 export type Ending = 'resign' | 'abort' | 'abort-losing' | 'abort-unjudged'
 
-export function PlayEnding({ ending, busy, onEnding, onResign, onAbort }: {
+export function PlayEnding({ ending, busy, canResign, onEnding, onResign, onAbort }: {
   ending: Ending | null
   busy: boolean
+  /** Before the owner's first move there is nothing to lose yet. */
+  canResign: boolean
   onEnding: (ending: Ending | null) => void
   onResign: () => void
   /** `endStreak` agrees that the winning streak ends with the game. */
@@ -17,7 +19,9 @@ export function PlayEnding({ ending, busy, onEnding, onResign, onAbort }: {
     return (
       <div className={styles.gameEnding}>
         <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onEnding('abort')}>Abort</button>
-        <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onEnding('resign')}>Resign</button>
+        {canResign && (
+          <button className={styles.secondaryButton} type="button" disabled={busy} onClick={() => onEnding('resign')}>Resign</button>
+        )}
       </div>
     )
   }

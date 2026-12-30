@@ -22,7 +22,7 @@ import com.chesstweek.practice.application.BotGameStore;
 class JdbcBotGameStore implements BotGameStore {
 
     private static final String GAME = """
-            SELECT id, owner_side, rating, minutes, opening_position, moves_uci, clocks, owner_ms, bot_ms,
+            SELECT id, owner_side, rating, minutes, timed, opening_position, moves_uci, clocks, owner_ms, bot_ms,
                    owner_since_ms, started_at_ms, common_moves, ending, result, stored_game_id
             FROM training_bot_game
             """;
@@ -37,13 +37,14 @@ class JdbcBotGameStore implements BotGameStore {
     }
 
     @Override
-    public long start(String accountId, BotGames.Side ownerSide, int rating, int minutes,
+    public long start(String accountId, BotGames.Side ownerSide, int rating, int minutes, boolean timed,
             List<BotGames.Opening> openings, Integer openingPosition, boolean commonMoves, long now) {
         var parameters = new MapSqlParameterSource()
                 .addValue("accountId", accountId)
                 .addValue("side", lower(ownerSide))
                 .addValue("rating", rating)
                 .addValue("minutes", minutes)
+                .addValue("timed", timed ? 1 : 0)
                 .addValue("openingPosition", openingPosition)
                 .addValue("time", minutes * 60_000L)
                 .addValue("commonMoves", commonMoves ? 1 : 0)
@@ -51,9 +52,9 @@ class JdbcBotGameStore implements BotGameStore {
         jdbc.update("DELETE FROM training_bot_game WHERE account_id = :accountId AND ending IS NOT NULL", parameters);
         jdbc.update("""
                 INSERT INTO training_bot_game (
-                    account_id, owner_side, rating, minutes, opening_position, owner_ms, bot_ms,
+                    account_id, owner_side, rating, minutes, timed, opening_position, owner_ms, bot_ms,
                     common_moves, started_at_ms)
-                VALUES (:accountId, :side, :rating, :minutes, :openingPosition, :time, :time, :commonMoves, :now)
+                VALUES (:accountId, :side, :rating, :minutes, :timed, :openingPosition, :time, :time, :commonMoves, :now)
                 """, parameters);
         Long id = jdbc.getJdbcTemplate().queryForObject("SELECT last_insert_rowid()", Long.class);
         if (id == null) {
@@ -178,6 +179,7 @@ class JdbcBotGameStore implements BotGameStore {
                 BotGames.Side.valueOf(upper(result.getString("owner_side"))),
                 result.getInt("rating"),
                 result.getInt("minutes"),
+                result.getInt("timed") == 1,
                 openings(id),
                 nullable(result.getInt("opening_position"), result.wasNull()),
                 words(result.getString("moves_uci")).toList(),

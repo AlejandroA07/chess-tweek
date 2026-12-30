@@ -52,8 +52,8 @@ export interface BotGameChoicesResponse {
     fullStrength: number;
     lowestMeasuredRating: number;
     lowestRating: number;
+    maxMinutes: number;
     maxOpenings: number;
-    minutes: number[];
     ratingStep: number;
     standardMinutes: number;
     standardRating: number;
@@ -68,6 +68,7 @@ export interface BotGameHomeResponse {
 }
 
 export interface BotGameOpeningResponse {
+    botSide: PlayerColor | null;
     name: string | null;
     repertoireId: number | null;
 }
@@ -88,6 +89,7 @@ export interface BotGameResponse {
     rating: number;
     result: GameOutcome | null;
     storedGameId: string | null;
+    timed: boolean;
 }
 
 export interface BotGroupResponse {
@@ -133,6 +135,8 @@ export interface BotRepertoireResponse {
     botSide: PlayerColor;
     id: number;
     name: string;
+    opening: string;
+    subname: string;
 }
 
 export interface CardVariationBody {

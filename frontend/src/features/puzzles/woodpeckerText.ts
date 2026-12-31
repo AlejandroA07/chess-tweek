@@ -67,6 +67,22 @@ export function solvingTime(milliseconds: number) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
+/** The average solving time of the cycle's puzzles so far, solved and missed; null before the first. */
+export function averageMillis({ done, elapsedMillis }: WoodpeckerCycle) {
+  return done === 0 ? null : elapsedMillis / done
+}
+
+/** The cycle's target solving time for one puzzle; null in cycle 1, which has none. */
+export function targetPerPuzzle({ targetMillis }: WoodpeckerCycle, size: number) {
+  return targetMillis === null ? null : targetMillis / size
+}
+
+/** How many puzzles a day, today included, end a running cycle within its days; null when they are over. */
+export function puzzlesPerDay({ days, targetDays, done, startedAt }: WoodpeckerCycle, size: number) {
+  const daysLeft = startedAt === null ? targetDays : targetDays - days + 1
+  return daysLeft < 1 ? null : Math.ceil((size - done) / daysLeft)
+}
+
 /** The share of puzzles solved, rounded down so that 100% means all of them. */
 export function accuracy({ done, solved }: { done: number; solved: number }) {
   return done === 0 ? '–' : `${Math.floor(solved * 100 / done)}%`

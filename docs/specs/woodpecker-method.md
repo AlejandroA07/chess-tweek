@@ -51,6 +51,14 @@ A puzzle counts for the theme it was picked for, whatever other themes it has. T
 
 For each cycle: the days, the solving time, the points, the accuracy (the share of puzzles solved) and the misses. For each theme: the accuracy in each cycle. The results of earlier sets stay with their kind.
 
+## Average and target time
+
+The owner asked on 2026-12-31 to see the average time so far and the time to aim for. Beside the board, for the cycle in use:
+
+- **Average time:** the cycle's solving time divided by the puzzles done, solved and missed, because the targets count both.
+- **Target time:** the cycle's target solving time divided by the set's puzzles. Cycle 1 has none. In its place the page says what cycle 2 will ask for at the present average: half of it.
+- **Puzzles a day:** how many a day, today included, end the cycle within its days.
+
 ## The page
 
 One screen, as the owner asked on 2026-12-31: the board, with every choice beside it. It is the layout of Tactical recognition (`tactical-recognition.md`) and uses the same shared part, `BoardWithChoices`.

@@ -19,7 +19,7 @@ import {
 } from './woodpeckerApi'
 import { entryOf, readSetChoice, saveSetChoice } from './woodpeckerChoice'
 import { WoodpeckerPlayer } from './WoodpeckerPlayer'
-import { currentCycle, WOODPECKER_KINDS } from './woodpeckerText'
+import { averageMillis, currentCycle, solvingTime, targetPerPuzzle, WOODPECKER_KINDS } from './woodpeckerText'
 
 /** How often the page asks whether the library has the puzzles of a new set yet. */
 const LIBRARY_POLL_MS = 5_000
@@ -112,12 +112,17 @@ function SetChoice({ kinds, chosen, onChoose }: {
 
 /** What the set holds and how far the owner is in it. */
 function SetNotes({ entry: { kind, current: set } }: { entry: WoodpeckerEntry }) {
+  const cycle = set === null ? null : currentCycle(set)
+  const average = cycle === null ? null : averageMillis(cycle)
+  const target = set === null || cycle === null ? null : targetPerPuzzle(cycle, set.size)
   return <>
     <p className={styles.note}>{WOODPECKER_KINDS[kind].detail}</p>
-    {set !== null && <dl className={puzzleStyles.facts}>
-      <div><dt>Cycle</dt><dd>{currentCycle(set).number} of up to 7</dd></div>
-      <div><dt>Puzzles done</dt><dd>{currentCycle(set).done} of {set.size}</dd></div>
+    {set !== null && cycle !== null && <dl className={puzzleStyles.facts}>
+      <div><dt>Cycle</dt><dd>{cycle.number} of up to 7</dd></div>
+      <div><dt>Puzzles done</dt><dd>{cycle.done} of {set.size}</dd></div>
       <div><dt>Ratings</dt><dd>{set.low}–{set.high - 1}</dd></div>
+      {average !== null && <div><dt>Average time</dt><dd>{solvingTime(average)} each</dd></div>}
+      {target !== null && <div><dt>Target time</dt><dd>{solvingTime(target)} each</dd></div>}
     </dl>}
   </>
 }

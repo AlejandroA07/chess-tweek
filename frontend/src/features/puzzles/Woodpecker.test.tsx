@@ -108,6 +108,37 @@ describe('the Woodpecker page', () => {
     expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
   })
 
+  it('shows the average time so far, the target, and the puzzles a day that finish in time', async () => {
+    const first = cycle({ done: 100, elapsedMillis: 7_200_000, days: 9 })
+    stub((request) => request === `GET ${BASE}` ? response(overview({
+      mixed: set({ cycles: [first] }),
+      middlegame: set({ id: 4, cycles: [
+        cycle({ done: 500, finishedAt: '2027-01-04T10:00:00Z', elapsedMillis: 36_000_000 }),
+        cycle({ number: 2, targetDays: 14, targetMillis: 18_000_000, done: 100, elapsedMillis: 4_500_000, days: 15 }),
+      ] }),
+      opening: set({ id: 5, cycles: [cycle({ startedAt: null, days: 0, done: 0, elapsedMillis: 0 })] }),
+    })) : undefined)
+    open(HOME)
+
+    const fact = (name: string) => screen.getByText(name).nextElementSibling
+    expect(await screen.findByText('Average time')).toBeInTheDocument()
+    expect(fact('Average time')).toHaveTextContent('1 min 12 s each')
+    expect(screen.queryByText('Target time')).not.toBeInTheDocument()
+    // 400 puzzles in the 20 days that are left with today.
+    expect(screen.getByText('20 puzzles a day will finish it in time. Cycle 1 has no time target. ' +
+      'At this average, cycle 2 will ask for 36 s a puzzle.')).toBeInTheDocument()
+
+    choose('middlegame')
+    expect(fact('Average time')).toHaveTextContent('45 s each')
+    expect(fact('Target time')).toHaveTextContent('36 s each')
+    // Its days are over, so no number of puzzles a day can finish it in time.
+    expect(screen.queryByText(/a day will finish/)).not.toBeInTheDocument()
+
+    choose('opening')
+    expect(screen.queryByText('Average time')).not.toBeInTheDocument()
+    expect(screen.getByText('18 puzzles a day will finish it in time.')).toBeInTheDocument()
+  })
+
   it('makes the first set and opens its first puzzle', async () => {
     let made = false
     const requests = stub((request) => {

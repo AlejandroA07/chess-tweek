@@ -28,9 +28,11 @@ import {
 import { WoodpeckerButtons } from './WoodpeckerButtons'
 import { WoodpeckerResults } from './WoodpeckerResults'
 import {
+  averageMillis,
   currentCycle,
   daysLeftText,
   daysText,
+  puzzlesPerDay,
   setsWithResults,
   solvingTime,
   startFailureText,
@@ -354,7 +356,9 @@ function NextStep({ set }: { set: WoodpeckerSet | null }) {
     return <p>Start makes the set and opens its first puzzle. The first cycle takes four weeks at most.</p>
   }
   const cycle = currentCycle(set)
-  return <p>
+  const average = averageMillis(cycle)
+  const perDay = puzzlesPerDay(cycle, set.size)
+  return <><p>
     {set.status === 'solving' && <>
       {daysLeftText(cycle)}.
       {cycle.targetMillis !== null && ` Target solving time: ${solvingTime(cycle.targetMillis)}.`}
@@ -371,6 +375,11 @@ function NextStep({ set }: { set: WoodpeckerSet | null }) {
       ? 'You solved the whole set in one day. The set is finished.'
       : 'You did all seven cycles. The set is finished.')}
   </p>
+  {set.status === 'solving' && (perDay !== null || average !== null) && <p>
+    {perDay !== null && `${perDay} ${perDay === 1 ? 'puzzle' : 'puzzles'} a day will finish it in time.`}
+    {cycle.number === 1 && average !== null &&
+      ` Cycle 1 has no time target. At this average, cycle 2 will ask for ${solvingTime(average / 2)} a puzzle.`}
+  </p>}</>
 }
 
 function Outcome({ solved, result }: { solved: boolean; result: WoodpeckerResult }) {

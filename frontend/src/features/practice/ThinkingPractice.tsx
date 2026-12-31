@@ -5,8 +5,7 @@ import { PlayGame } from './PlayGame'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
 import { TacticalRecognition } from '../puzzles/TacticalRecognition'
-import { WoodpeckerHome } from '../puzzles/Woodpecker'
-import { WoodpeckerPlayer } from '../puzzles/WoodpeckerPlayer'
+import { Woodpecker } from '../puzzles/Woodpecker'
 import type { SessionFailure } from './thinkingPracticeParts'
 import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
 import { reloadPage } from '../../shared/ui/reloadPage'
@@ -48,8 +47,8 @@ export function ThinkingPractice({
   if (route.kind === 'woodpecker') {
     // Woodpecker keeps its sets and results for the local account.
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    if (route.set === null) return <WoodpeckerHome onSessionFailure={onSessionFailure} />
-    return <WoodpeckerPlayer key={route.set} kind={route.set} onSessionFailure={onSessionFailure} />
+    // One screen; an address of a set opens it with that set.
+    return <Woodpecker key={route.set ?? ''} address={route.set} onSessionFailure={onSessionFailure} />
   }
   return (
     <GuidedGame

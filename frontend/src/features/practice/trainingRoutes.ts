@@ -8,7 +8,7 @@ export const TACTICAL_RECOGNITION = '#/training/tactical-recognition'
 /** The page while it was named Tactic patterns, and Fork families before it (issue #234), with its former pages. */
 const OLD_TACTICS = /^#\/training\/(tactic-patterns|fork-families)(\/.*)?$/
 
-/** The Woodpecker page; a set is solved at its kind below it (docs/specs/woodpecker-method.md). */
+/** The Woodpecker page; an address below it opens it with that set (docs/specs/woodpecker-method.md). */
 export const WOODPECKER = '#/training/woodpecker'
 
 /** Play against Stockfish, a game against the bot (docs/specs/bot-games.md). */

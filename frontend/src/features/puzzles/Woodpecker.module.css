@@ -1,34 +1,114 @@
-/* Woodpecker (docs/specs/woodpecker-method.md). */
+/* Woodpecker (docs/specs/woodpecker-method.md, "The page"): the set and Start to the left of the board. */
 
 .page {
   width: 100%;
   display: grid;
-  align-content: start;
-  gap: var(--space-5);
 }
 
-.page p {
-  margin: 0;
-}
-
+/* A box for each set. The radio button itself is hidden; its box shows the choice and the focus. */
 .sets {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  flex: none;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
 }
 
 .set {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.set:hover {
+  background: var(--color-surface-subtle);
+}
+
+.set:has(input:checked) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.set:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.set input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.step {
+  display: grid;
+  flex: none;
+  gap: var(--space-3);
+  font-size: 0.9375rem;
+}
+
+.step p,
+.note {
+  margin: 0;
+}
+
+.note {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+/* Opens upwards from the board's buttons, as the Explorer's settings do. */
+.box {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+}
+
+.box:focus {
+  outline: none;
+}
+
+.box p {
+  margin: 0;
+}
+
+/* The results take the board's place and its size, and scroll inside it. */
+.results {
   display: grid;
   align-content: start;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  height: var(--board-size);
   padding: var(--space-4);
+  overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 
-.set h2,
-.results h2 {
+.results h3 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -36,18 +116,14 @@
   line-height: 1.25;
 }
 
-.results {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.results h3 {
+.results h4 {
   margin: 0;
   font-size: 1rem;
 }
 
 .result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-3);
 }
@@ -78,10 +154,4 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
-}
-
-@media (max-width: 1000px) {
-  .sets {
-    grid-template-columns: 1fr;
-  }
 }

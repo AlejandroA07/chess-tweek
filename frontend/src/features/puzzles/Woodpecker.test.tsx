@@ -116,7 +116,7 @@ describe('the Woodpecker page', () => {
         cycle({ done: 500, finishedAt: '2027-01-04T10:00:00Z', elapsedMillis: 36_000_000 }),
         cycle({ number: 2, targetDays: 14, targetMillis: 18_000_000, done: 100, elapsedMillis: 4_500_000, days: 15 }),
       ] }),
-      opening: set({ id: 5, cycles: [cycle({ startedAt: null, days: 0, done: 0, elapsedMillis: 0 })] }),
+      opening: set({ id: 5, cycles: [cycle({ days: 9, done: 0, elapsedMillis: 0 })] }),
     })) : undefined)
     open(HOME)
 
@@ -133,9 +133,12 @@ describe('the Woodpecker page', () => {
     expect(fact('Target time')).toHaveTextContent('36 s each')
     // Its days are over, so no number of puzzles a day can finish it in time.
     expect(screen.queryByText(/a day will finish/)).not.toBeInTheDocument()
+    expect([...document.querySelectorAll('p')].filter((text) => text.textContent === '')).toEqual([])
 
     choose('opening')
+    // Opened nine days ago but nothing done: the days count from the first puzzle that is done.
     expect(screen.queryByText('Average time')).not.toBeInTheDocument()
+    expect(screen.getByText('28 days, counted from the first puzzle.')).toBeInTheDocument()
     expect(screen.getByText('18 puzzles a day will finish it in time.')).toBeInTheDocument()
   })
 

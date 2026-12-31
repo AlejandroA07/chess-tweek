@@ -50,9 +50,9 @@ export function daysText(days: number) {
   return days === 1 ? '1 day' : `${days} days`
 }
 
-/** Where a running cycle stands against its days. */
-export function daysLeftText({ startedAt, days, targetDays }: WoodpeckerCycle) {
-  if (startedAt === null) return `${daysText(targetDays)}, counted from the first puzzle`
+/** Where a running cycle stands against its days. They count again from the start until a puzzle is done. */
+export function daysLeftText({ startedAt, days, targetDays, done }: WoodpeckerCycle) {
+  if (startedAt === null || done === 0) return `${daysText(targetDays)}, counted from the first puzzle`
   if (days > targetDays) return `Day ${days}, ${daysText(days - targetDays)} over the target of ${targetDays}`
   if (days === targetDays) return `Day ${days} of ${targetDays}, the last day`
   return `Day ${days} of ${targetDays}, ${daysText(targetDays - days)} left`
@@ -78,8 +78,8 @@ export function targetPerPuzzle({ targetMillis }: WoodpeckerCycle, size: number)
 }
 
 /** How many puzzles a day, today included, end a running cycle within its days; null when they are over. */
-export function puzzlesPerDay({ days, targetDays, done, startedAt }: WoodpeckerCycle, size: number) {
-  const daysLeft = startedAt === null ? targetDays : targetDays - days + 1
+export function puzzlesPerDay({ days, targetDays, done }: WoodpeckerCycle, size: number) {
+  const daysLeft = done === 0 ? targetDays : targetDays - days + 1
   return daysLeft < 1 ? null : Math.ceil((size - done) / daysLeft)
 }
 

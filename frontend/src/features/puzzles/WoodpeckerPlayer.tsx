@@ -358,6 +358,7 @@ function NextStep({ set }: { set: WoodpeckerSet | null }) {
   const cycle = currentCycle(set)
   const average = averageMillis(cycle)
   const perDay = puzzlesPerDay(cycle, set.size)
+  const nextTarget = cycle.number === 1 && average !== null ? average / 2 : null
   return <><p>
     {set.status === 'solving' && <>
       {daysLeftText(cycle)}.
@@ -375,10 +376,10 @@ function NextStep({ set }: { set: WoodpeckerSet | null }) {
       ? 'You solved the whole set in one day. The set is finished.'
       : 'You did all seven cycles. The set is finished.')}
   </p>
-  {set.status === 'solving' && (perDay !== null || average !== null) && <p>
+  {set.status === 'solving' && (perDay !== null || nextTarget !== null) && <p>
     {perDay !== null && `${perDay} ${perDay === 1 ? 'puzzle' : 'puzzles'} a day will finish it in time.`}
-    {cycle.number === 1 && average !== null &&
-      ` Cycle 1 has no time target. At this average, cycle 2 will ask for ${solvingTime(average / 2)} a puzzle.`}
+    {nextTarget !== null &&
+      ` Cycle 1 has no time target. At this average, cycle 2 will ask for ${solvingTime(nextTarget)} a puzzle.`}
   </p>}</>
 }
 

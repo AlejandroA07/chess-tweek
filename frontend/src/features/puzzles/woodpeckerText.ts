@@ -1,6 +1,7 @@
-import type { Woodpecker, WoodpeckerCycle, WoodpeckerKind, WoodpeckerSet } from './woodpeckerApi'
+import type { Woodpecker, WoodpeckerCycle, WoodpeckerEntry, WoodpeckerKind, WoodpeckerSet } from './woodpeckerApi'
+import { PuzzleRequestError } from './puzzles'
 
-/** The words of the Woodpecker pages (docs/specs/woodpecker-method.md). */
+/** The words of the Woodpecker page (docs/specs/woodpecker-method.md). */
 
 export const WOODPECKER_KINDS: Record<WoodpeckerKind, { name: string; detail: string }> = {
   mixed: {
@@ -19,6 +20,29 @@ export const WOODPECKER_KINDS: Record<WoodpeckerKind, { name: string; detail: st
 
 export function currentCycle(set: WoodpeckerSet): WoodpeckerCycle {
   return set.cycles[set.cycles.length - 1]
+}
+
+/** Why a set or a cycle did not start. */
+export function startFailureText(error: unknown, kind: WoodpeckerKind) {
+  if (!(error instanceof PuzzleRequestError) || error.code !== 'no_puzzle_available') {
+    return 'That could not be started. Nothing has changed; try again.'
+  }
+  return kind === 'opening'
+    ? 'The library has no puzzles for this set. It uses the openings on My Openings.'
+    : 'The library has no puzzles for this set.'
+}
+
+/** The set in use, then the earlier ones, without those that have no puzzle done. */
+export function setsWithResults({ current, earlier }: WoodpeckerEntry) {
+  return [...(current === null ? [] : [current]), ...earlier].filter(({ cycles }) => cycles[0].done > 0)
+}
+
+/** A set in the list to choose from: where it stands, in a few words. */
+export function setChoiceText({ kind, current }: WoodpeckerEntry) {
+  const { name } = WOODPECKER_KINDS[kind]
+  if (current === null) return `${name}, not started`
+  if (current.status === 'finished') return `${name}, finished`
+  return `${name}, cycle ${currentCycle(current).number}, ${currentCycle(current).done} of ${current.size}`
 }
 
 /** The Practice card's status: where each set in use stands. */

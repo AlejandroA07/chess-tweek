@@ -1,34 +1,23 @@
-/* Woodpecker (docs/specs/woodpecker-method.md). */
+/* Woodpecker (docs/specs/woodpecker-method.md). The choices beside the board use the styles of Tactic patterns. */
 
-.page {
-  width: 100%;
-  display: grid;
-  align-content: start;
-  gap: var(--space-5);
-}
-
-.page p {
+.next {
   margin: 0;
 }
 
-.sets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.set {
+/* The results take the board's place and its size, and scroll inside it. */
+.results {
   display: grid;
   align-content: start;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  height: var(--board-size);
   padding: var(--space-4);
+  overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
 
-.set h2,
-.results h2 {
+.results h3 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;
@@ -36,18 +25,14 @@
   line-height: 1.25;
 }
 
-.results {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.results h3 {
+.results h4 {
   margin: 0;
   font-size: 1rem;
 }
 
 .result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--space-3);
 }
@@ -78,10 +63,4 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
-}
-
-@media (max-width: 1000px) {
-  .sets {
-    grid-template-columns: 1fr;
-  }
 }

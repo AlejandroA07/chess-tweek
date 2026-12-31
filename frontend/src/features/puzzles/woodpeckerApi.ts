@@ -32,6 +32,9 @@ export type WoodpeckerStep =
   | { kind: 'correct'; opponentReply: string }
   | { kind: 'done'; solved: boolean; result: WoodpeckerResult }
 
+/** Every Woodpecker read starts with this key, so a reload refreshes them all. */
+export const WOODPECKER_QUERY = ['woodpecker'] as const
+
 const BASE = '/api/training/woodpecker'
 const KINDS = ['mixed', 'middlegame', 'opening'] as const
 

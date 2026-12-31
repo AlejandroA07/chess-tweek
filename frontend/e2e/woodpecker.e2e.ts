@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stubApi } from './api'
 
 const BASE = '**/api/training/woodpecker'
@@ -68,7 +68,7 @@ test('a Woodpecker set is made, solved, paused, missed and finished', async ({ p
   await page.getByRole('link', { name: 'Open Woodpecker' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Woodpecker' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Start: Mixed' }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(page.getByText('1 of 2')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Hint' })).toHaveCount(0)
 
@@ -86,8 +86,69 @@ test('a Woodpecker set is made, solved, paused, missed and finished', async ({ p
   await page.getByRole('button', { name: 'Next puzzle' }).click()
   await play(page, 'd2', 'd3')
   await expect(page.getByText('Missed', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'See your results' }).click()
+  await page.getByRole('button', { name: 'See your results' }).click()
 
   await expect(page.getByRole('button', { name: 'Start cycle 2' })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Cycles: Mixed' }).getByRole('cell', { name: '50%' })).toBeVisible()
+})
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (box === null) throw new Error('Not on screen')
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height }
+}
+
+for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 1080]]) {
+  test(`Woodpecker fits on one screen with its board in place at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await stubApi(page, 'connected')
+    await stubWoodpecker(page)
+    await page.goto('/#/training/woodpecker')
+    const start = page.getByRole('button', { name: 'Start', exact: true })
+    await expect(start).toBeVisible()
+    const place = page.locator('[data-active-board]')
+    const board = await boxOf(place)
+    const overflow = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+    expect((await boxOf(page.getByRole('combobox', { name: 'Set' }))).right).toBeLessThan(board.x)
+    expect((await boxOf(start)).x).toBeGreaterThan(board.right)
+    expect((await boxOf(start)).bottom).toBeLessThanOrEqual(height)
+    expect(await overflow()).toBeLessThanOrEqual(1)
+
+    await start.click()
+    await expect(page.getByRole('heading', { name: 'White to move' })).toBeInViewport()
+    for (const name of ['Pause', 'Show solution', 'Questions before you move']) {
+      const button = await boxOf(page.getByRole('button', { name, exact: true }))
+      expect(button.x).toBeGreaterThan(board.right)
+      expect(button.bottom).toBeLessThanOrEqual(height)
+    }
+    expect(await boxOf(place)).toEqual(board)
+
+    await page.getByRole('button', { name: 'Pause' }).click()
+    await expect(page.getByText('The board is hidden while you pause.')).toBeVisible()
+    expect(await boxOf(place)).toEqual(board)
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    // The results take the board's place and nothing more.
+    await page.getByRole('button', { name: 'Show solution' }).waitFor()
+    await play(page, 'd2', 'd3')
+    await page.getByRole('button', { name: 'Results', exact: true }).click()
+    const results = await boxOf(page.getByRole('region', { name: 'Results: Mixed' }))
+    expect(results.right).toBeLessThanOrEqual(board.right + 1)
+    expect(results.bottom).toBeLessThanOrEqual(height)
+    expect(await boxOf(place)).toEqual(board)
+    expect(await overflow()).toBeLessThanOrEqual(1)
+  })
+}
+
+test('in a narrow window the Woodpecker puzzle comes under the board, before the choices', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1100 })
+  await stubApi(page, 'connected')
+  await stubWoodpecker(page)
+  await page.goto('/#/training/woodpecker')
+  const start = await boxOf(page.getByRole('button', { name: 'Start', exact: true }))
+  const board = await boxOf(page.locator('[data-active-board]'))
+  const choice = await boxOf(page.getByRole('combobox', { name: 'Set' }))
+  expect(start.y).toBeGreaterThanOrEqual(board.bottom)
+  expect(choice.y).toBeGreaterThan(start.bottom)
+  expect(choice.right).toBeLessThanOrEqual(820)
 })

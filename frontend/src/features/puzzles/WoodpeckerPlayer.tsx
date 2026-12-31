@@ -1,95 +1,134 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { storeResult } from '../../shared/api/queryClient'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
-import { BoardLayout } from '../../shared/ui/BoardLayout'
-import { routePath } from '../../shared/ui/routePath'
-import { WOODPECKER } from '../practice/trainingRoutes'
+import { BoardBesideChoices } from '../../shared/ui/BoardLayout'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import puzzleStyles from './PuzzleTraining.module.css'
 import { PuzzleRequestError } from './puzzles'
+import { StartingBoard } from './StartingBoard'
 import styles from './Woodpecker.module.css'
 import {
-  loadWoodpecker,
+  createWoodpeckerSet,
   openWoodpeckerPuzzle,
   pauseWoodpecker,
   playWoodpeckerMove,
   showWoodpeckerSolution,
+  startWoodpeckerCycle,
+  WOODPECKER_QUERY,
   type WoodpeckerAttempt,
-  type WoodpeckerKind,
+  type WoodpeckerEntry,
   type WoodpeckerResult,
+  type WoodpeckerSet,
   type WoodpeckerStep,
 } from './woodpeckerApi'
-import { solvingTime, WOODPECKER_KINDS } from './woodpeckerText'
+import { WoodpeckerResults } from './WoodpeckerResults'
+import {
+  currentCycle,
+  daysLeftText,
+  daysText,
+  setsWithResults,
+  solvingTime,
+  startFailureText,
+  WOODPECKER_KINDS,
+} from './woodpeckerText'
 
 type Phase =
+  /** Waits for the owner: opening a puzzle starts its clock. */
+  | { kind: 'ready' }
   | { kind: 'loading' }
   | { kind: 'playing'; attempt: WoodpeckerAttempt }
   | { kind: 'paused'; attempt: WoodpeckerAttempt }
   | { kind: 'done'; attempt: WoodpeckerAttempt; solved: boolean; result: WoodpeckerResult }
-  /** The set has no puzzle to solve now. */
-  | { kind: 'over' }
   | { kind: 'failed'; text: string }
 
 /**
  * Solves one set's puzzles in their order (docs/specs/woodpecker-method.md, "Solving"). It says
  * nothing about a puzzle before its end: no theme, rating, opening, number of moves or hint.
  */
-export function WoodpeckerPlayer({ kind, onSessionFailure }: {
-  kind: WoodpeckerKind
+export function WoodpeckerPlayer({ entry, libraryReady, onStart, onSessionFailure }: {
+  entry: WoodpeckerEntry
+  /** Whether a new set can be made. */
+  libraryReady: boolean
+  /** The owner starts this set, so the page stays with it. */
+  onStart: () => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  const [phase, setPhase] = useState<Phase>({ kind: 'ready' })
   const [line, setLine] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  /** The results stand in the board's place, never while a puzzle is open. */
+  const [showResults, setShowResults] = useState(false)
   const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
-  const setId = useRef<number | null>(null)
+  const queryClient = useQueryClient()
+  const { kind, current: set } = entry
   const { name } = WOODPECKER_KINDS[kind]
+  const reload = () => void queryClient.invalidateQueries({ queryKey: WOODPECKER_QUERY })
 
-  const openNext = async () => {
+  const load = () => {
     setPhase({ kind: 'loading' })
     setLine([])
     setFeedback(null)
     setError(null)
+    setNotice(null)
+    setShowResults(false)
+  }
+
+  const openNext = async (setId: number) => {
+    load()
     try {
-      if (setId.current === null) {
-        const set = (await loadWoodpecker()).kinds.find((entry) => entry.kind === kind)?.current ?? null
-        if (set === null || set.status !== 'solving') {
-          setPhase({ kind: 'over' })
-          return
-        }
-        setId.current = set.id
-      }
-      setPhase({ kind: 'playing', attempt: await openWoodpeckerPuzzle(setId.current) })
+      setPhase({ kind: 'playing', attempt: await openWoodpeckerPuzzle(setId) })
     } catch (requestError) {
       reportSessionFailure(requestError, onSessionFailure)
       const code = requestError instanceof PuzzleRequestError ? requestError.code : null
-      setPhase(code === 'session_complete' || code === 'session_not_found'
-        ? { kind: 'over' }
-        : { kind: 'failed', text: 'The puzzle could not be opened. Try again.' })
+      if (code === 'session_complete' || code === 'session_not_found') {
+        // The cycle ended meanwhile, for example in another window or after its four weeks.
+        setNotice('There was no puzzle left to solve in this cycle.')
+        setPhase({ kind: 'ready' })
+        reload()
+        return
+      }
+      setPhase({ kind: 'failed', text: 'The puzzle could not be opened. Try again.' })
     }
   }
 
-  // The ref keeps React's development double-mount from opening the puzzle twice.
-  const opened = useRef(false)
-  const openFirst = useEffectEvent(() => void openNext())
-  useEffect(() => {
-    if (opened.current) return
-    opened.current = true
-    openFirst()
-  }, [])
+  /** Opens the next puzzle, after making the set or starting the cycle that it needs. */
+  const start = async () => {
+    onStart()
+    if (set?.status === 'solving') return openNext(set.id)
+    load()
+    try {
+      const overview = await (needsNewSet(set) ? createWoodpeckerSet(kind) : startWoodpeckerCycle(set.id))
+      await storeResult(queryClient, WOODPECKER_QUERY, overview)
+      const made = overview.kinds.find((made) => made.kind === kind)?.current ?? null
+      if (made === null) throw new PuzzleRequestError('unavailable')
+      await openNext(made.id)
+    } catch (requestError) {
+      reportSessionFailure(requestError, onSessionFailure)
+      setError(startFailureText(requestError, kind))
+      setPhase({ kind: 'ready' })
+      reload()
+    }
+  }
 
   // Keep focus on the content that replaced the control the owner just used.
   const titleRef = useRef<HTMLHeadingElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
   const resumeRef = useRef<HTMLButtonElement>(null)
-  const overRef = useRef<HTMLAnchorElement>(null)
+  const begun = useRef(false)
   useEffect(() => {
-    if (phase.kind === 'playing') titleRef.current?.focus()
+    if (phase.kind === 'ready') {
+      // The page opens without moving focus. Results that open have taken it already.
+      if (begun.current && document.activeElement === document.body) titleRef.current?.focus()
+      return
+    }
+    begun.current = true
+    if (phase.kind === 'playing' || phase.kind === 'loading' || phase.kind === 'failed') titleRef.current?.focus()
     else if (phase.kind === 'done') statusRef.current?.focus()
     else if (phase.kind === 'paused') resumeRef.current?.focus()
-    else if (phase.kind === 'over') overRef.current?.focus()
   }, [phase.kind])
 
   const failed = (requestError: unknown) => {
@@ -122,6 +161,7 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
     setFeedback(null)
     setLine((current) => [...current, ...step.result.remainingMoves])
     setPhase({ kind: 'done', attempt, solved: step.solved, result: step.result })
+    reload()
   }
 
   const move = async (uci: string) => {
@@ -158,36 +198,44 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
   const attempt = 'attempt' in phase ? phase.attempt : null
   const side = attempt?.positionFen.split(' ')[1] === 'b' ? 'black' : 'white'
 
-  const back = <>
-    <Link className={puzzleStyles.backLink} to={routePath(WOODPECKER)}>← Back to Woodpecker</Link>
-    <h2 className={puzzleStyles.visuallyHidden}>{name}</h2>
-  </>
+  const hasResults = setsWithResults(entry).length > 0
+  const results = showResults && hasResults ? <WoodpeckerResults entry={entry} onSessionFailure={onSessionFailure} /> : null
+  const resultsButton = hasResults && <button className={puzzleStyles.secondaryButton} type="button"
+    onClick={() => setShowResults(!showResults)}>
+    {showResults ? 'Back to the board' : 'Results'}
+  </button>
 
   // The layout stays while the next puzzle loads, so nothing around the board jumps.
   if (attempt === null) {
-    return <BoardLayout
-      label={name}
-      board={null}
+    return <BoardBesideChoices
+      labelledBy="woodpecker-start"
+      board={results ?? (phase.kind === 'ready' ? <StartingBoard /> : null)}
       info={<>
-        {back}
-        {phase.kind === 'loading' && <p role="status">Loading the puzzle…</p>}
-        {phase.kind === 'over' &&
-          <p role="status">There is no puzzle to solve in this set now. The Woodpecker page shows what comes next.</p>}
+        <h3 id="woodpecker-start" className={puzzleStyles.puzzleTitle} ref={titleRef} tabIndex={-1}>
+          {phase.kind === 'loading' ? 'Loading the puzzle…' : phase.kind === 'failed' ? 'No puzzle is open' : name}
+        </h3>
+        {phase.kind === 'ready' && <>
+          {notice !== null && <p className={styles.next} role="status">{notice}</p>}
+          <NextStep set={set} />
+        </>}
         {phase.kind === 'failed' && <p className={puzzleStyles.error} role="alert">{phase.text}</p>}
+        {error !== null && <p className={puzzleStyles.error} role="alert">{error}</p>}
       </>}
       controls={<div className={puzzleStyles.playerActions}>
-        {phase.kind === 'over' &&
-          <Link ref={overRef} className={puzzleStyles.primaryLink} to={routePath(WOODPECKER)}>Go to Woodpecker</Link>}
-        {phase.kind === 'failed' && <button className={puzzleStyles.primaryButton} type="button" onClick={() => void openNext()}>
-          Open the puzzle again
-        </button>}
+        {phase.kind === 'ready' && <>
+          <button className={puzzleStyles.primaryButton} type="button" disabled={needsNewSet(set) && !libraryReady}
+            onClick={() => void start()}>{startLabel(set)}</button>
+          {resultsButton}
+        </>}
+        {phase.kind === 'failed' && set !== null && <button className={puzzleStyles.primaryButton} type="button"
+          onClick={() => void openNext(set.id)}>Open the puzzle again</button>}
       </div>}
     />
   }
 
-  return <BoardLayout
+  return <BoardBesideChoices
     labelledBy="woodpecker-puzzle"
-    board={phase.kind === 'paused'
+    board={(phase.kind === 'done' ? results : null) ?? (phase.kind === 'paused'
       ? <div className={styles.paused}><p>The board is hidden while you pause.</p></div>
       : <InteractiveChessBoard
           key={attempt.attemptId}
@@ -201,9 +249,8 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
           controlsHost={controlsHost}
           latestOnly={phase.kind === 'playing'}
           onMove={move}
-        />}
+        />)}
     info={<>
-      {back}
       <p className={puzzleStyles.eyebrow}>{name} · Cycle {attempt.cycle}</p>
       <h3 id="woodpecker-puzzle" className={puzzleStyles.puzzleTitle} ref={titleRef} tabIndex={-1}>{side === 'black' ? 'Black' : 'White'} to move</h3>
       <dl className={puzzleStyles.facts}>
@@ -234,10 +281,15 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
         {phase.kind === 'paused' && <button ref={resumeRef} className={puzzleStyles.primaryButton} type="button"
           disabled={busy} onClick={() => void pause(attempt, false)}>Continue</button>}
         {phase.kind === 'done' && (phase.result.cycleOver
-          ? <Link className={puzzleStyles.primaryLink} to={routePath(WOODPECKER)}>See your results</Link>
-          : <button className={puzzleStyles.primaryButton} type="button" onClick={() => void openNext()}>
-              Next puzzle
-            </button>)}
+          ? <button className={puzzleStyles.primaryButton} type="button" onClick={() => {
+              setShowResults(true)
+              setPhase({ kind: 'ready' })
+            }}>See your results</button>
+          : <>
+              {set !== null && <button className={puzzleStyles.primaryButton} type="button"
+                onClick={() => void openNext(set.id)}>Next puzzle</button>}
+              {resultsButton}
+            </>)}
       </div>
       {phase.kind === 'playing' && <p className={puzzleStyles.muted}>
         A wrong move or Show solution counts as missed. If you leave, this puzzle starts again.
@@ -245,6 +297,44 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
       <div ref={setControlsHost} />
     </>}
   />
+}
+
+/** A kind without a set, or with a finished one, starts with a new set. */
+function needsNewSet(set: WoodpeckerSet | null): set is null | (WoodpeckerSet & { status: 'finished' }) {
+  return set === null || set.status === 'finished'
+}
+
+function startLabel(set: WoodpeckerSet | null) {
+  if (set === null) return 'Start'
+  if (set.status === 'finished') return 'Start a new set'
+  const { number, done } = currentCycle(set)
+  if (set.status !== 'solving') return `Start cycle ${number + 1}`
+  return number > 1 || done > 0 ? 'Continue' : 'Start'
+}
+
+/** Where the set stands against its days, and what comes next. */
+function NextStep({ set }: { set: WoodpeckerSet | null }) {
+  if (set === null) {
+    return <p className={styles.next}>Start makes the set and opens its first puzzle. The first cycle takes four weeks at most.</p>
+  }
+  const cycle = currentCycle(set)
+  return <p className={styles.next}>
+    {set.status === 'solving' && <>
+      {daysLeftText(cycle)}.
+      {cycle.targetMillis !== null && ` Target solving time: ${solvingTime(cycle.targetMillis)}.`}
+    </>}
+    {set.status === 'time_up' && <>
+      The four weeks are over. The puzzles you did, {cycle.done}, become the set. Rest at least one full day, up to a
+      week, before the next cycle.
+    </>}
+    {set.status === 'resting' && <>
+      Cycle {cycle.number} took {daysText(cycle.days)}. Rest at least one full day, up to a week, then solve the set
+      again in {daysText(Math.ceil(cycle.days / 2))}.
+    </>}
+    {set.status === 'finished' && (cycle.days === 1
+      ? 'You solved the whole set in one day. The set is finished.'
+      : 'You did all seven cycles. The set is finished.')}
+  </p>
 }
 
 function Outcome({ solved, result }: { solved: boolean; result: WoodpeckerResult }) {

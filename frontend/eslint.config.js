@@ -21,7 +21,7 @@ const publicFiles = {
   puzzles: [
     'TacticPatterns', 'PuzzlePlayer',
     'dashboardText', 'tacticChoice', 'tacticPatternsApi', 'tacticGroups', 'ownPuzzleApi',
-    'puzzleCorpus', 'puzzles', 'Woodpecker', 'WoodpeckerPlayer', 'woodpeckerApi', 'woodpeckerText',
+    'puzzleCorpus', 'puzzles', 'Woodpecker', 'woodpeckerApi', 'woodpeckerText',
   ],
   admin: ['engine'],
 }

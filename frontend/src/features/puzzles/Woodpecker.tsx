@@ -1,53 +1,47 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+// Woodpecker on one screen: the set and its choices to the left of the board, and the puzzle to its
+// right (docs/specs/woodpecker-method.md, "The page").
+import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { storeResult } from '../../shared/api/queryClient'
-import { queryView } from '../../shared/api/queryView'
 import { ignoreFailure, useReadFailure } from '../../shared/api/useReadFailure'
-import { routePath } from '../../shared/ui/routePath'
-import { THINKING_HOME, WOODPECKER } from '../practice/trainingRoutes'
+import { BoardBesideChoices, BoardWithChoices } from '../../shared/ui/BoardLayout'
+import { CornerLink } from '../../shared/ui/CornerLink'
+import { THINKING_HOME } from '../practice/trainingRoutes'
 import { FeatureRating } from './FeatureRating'
 import { reportSessionFailure, type SessionFailure } from './PuzzlePlayer'
 import puzzleStyles from './PuzzleTraining.module.css'
-import { PuzzleRequestError } from './puzzles'
-import styles from './Woodpecker.module.css'
+import { StartingBoard } from './StartingBoard'
+import choiceStyles from './TacticPatterns.module.css'
 import {
   createWoodpeckerSet,
   loadWoodpecker,
-  loadWoodpeckerThemes,
-  startWoodpeckerCycle,
-  type Woodpecker,
+  WOODPECKER_QUERY,
+  type Woodpecker as WoodpeckerOverview,
   type WoodpeckerEntry,
   type WoodpeckerKind,
-  type WoodpeckerSet,
-  type WoodpeckerTheme,
 } from './woodpeckerApi'
-import {
-  accuracy,
-  currentCycle,
-  daysLeftText,
-  daysText,
-  pickedForText,
-  solvingTime,
-  WOODPECKER_KINDS,
-} from './woodpeckerText'
+import { entryOf, readSetChoice, saveSetChoice } from './woodpeckerChoice'
+import { WoodpeckerPlayer } from './WoodpeckerPlayer'
+import { currentCycle, setChoiceText, startFailureText, WOODPECKER_KINDS } from './woodpeckerText'
 
-const WOODPECKER_QUERY = ['woodpecker'] as const
 /** How often the page asks whether the library has the puzzles of a new set yet. */
 const LIBRARY_POLL_MS = 5_000
 
-const LIBRARY_TEXT: Record<Exclude<Woodpecker['library'], 'ready'>, string> = {
+const LIBRARY_TEXT: Record<Exclude<WoodpeckerOverview['library'], 'ready'>, string> = {
   downloading: 'A new set needs the whole Puzzle Library. It can be made when the download in Settings is done.',
   preparing: 'The library is being prepared for the new rating. A new set can be made when that is done.',
   other_ratings: 'The library does not keep these ratings. Choose “Around my rating” for the Puzzle Library in Settings to make a new set.',
 }
 
-/** The Woodpecker page: a card for each set, then the results of every cycle. */
-export function WoodpeckerHome({ onSessionFailure }: { onSessionFailure: (failure: SessionFailure) => void }) {
+export function Woodpecker({ address, onSessionFailure }: {
+  /** The set that the page's address asks for, in place of the last one. */
+  address: WoodpeckerKind | null
+  onSessionFailure: (failure: SessionFailure) => void
+}) {
+  const [choice, setChoice] = useState(() => address ?? readSetChoice())
+  /** A new set begins at cycle 1, so the player starts afresh with it. */
+  const [replaced, setReplaced] = useState(0)
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const query = useQuery({
     queryKey: WOODPECKER_QUERY,
     queryFn: ({ signal }) => loadWoodpecker(signal),
@@ -56,243 +50,156 @@ export function WoodpeckerHome({ onSessionFailure }: { onSessionFailure: (failur
       state.data?.library === 'preparing' || state.data?.library === 'downloading' ? LIBRARY_POLL_MS : false,
   })
   useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
-  const view = queryView(query, false)
   const reload = () => void queryClient.invalidateQueries({ queryKey: WOODPECKER_QUERY })
+  // The last answer stays when a later read fails, so an open puzzle is not lost with it.
+  const overview = query.data
+  const entry = overview && entryOf(overview.kinds, choice)
+  const failed = query.isError && !query.isFetching
 
-  /** Makes a set or starts a cycle, then opens its first puzzle. */
-  const begin = async (kind: WoodpeckerKind, request: () => Promise<Woodpecker>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await storeResult(queryClient, WOODPECKER_QUERY, await request())
-      await navigate(routePath(`${WOODPECKER}/${kind}`))
-    } catch (requestError) {
-      reportSessionFailure(requestError, onSessionFailure)
-      setError(requestError instanceof PuzzleRequestError && requestError.code === 'no_puzzle_available'
-        ? kind === 'opening'
-          ? 'The library has no puzzles for this set. It uses the openings on My Openings.'
-          : 'The library has no puzzles for this set.'
-        : 'That could not be started. Nothing has changed; try again.')
-      reload()
-    } finally {
-      setBusy(false)
-    }
+  const choose = (kind: WoodpeckerKind) => {
+    setChoice(kind)
+    saveSetChoice(kind)
   }
 
-  return <div className={styles.page}>
-    <Link className={puzzleStyles.backLink} to={routePath(THINKING_HOME)}>← Back to Practice dashboard</Link>
-    {view.kind === 'loading' && <p role="status">Loading Woodpecker…</p>}
-    {view.kind === 'error' && <div className={styles.set} role="alert">
-      <p>Woodpecker could not be loaded.</p>
-      <div className={puzzleStyles.actions}>
+  return <div className={choiceStyles.page}>
+    <CornerLink href={THINKING_HOME} label="Back to Practice dashboard" />
+    <h2 className={puzzleStyles.visuallyHidden}>The board</h2>
+    <BoardWithChoices label="Woodpecker" choices={<>
+      {overview !== undefined && entry !== undefined && <>
+        <SetChoice kinds={overview.kinds} chosen={entry.kind} onChoose={choose} />
+        <SetNotes entry={entry} />
+        {overview.library !== 'ready' && <div className={choiceStyles.notes}><p role="status">{LIBRARY_TEXT[overview.library]}</p></div>}
+        <NewSet key={entry.kind} entry={entry} overview={overview} onSessionFailure={onSessionFailure}
+          onReplaced={() => setReplaced(replaced + 1)} />
+      </>}
+      {failed && <div className={puzzleStyles.inlineError} role="alert">
+        <p>Woodpecker could not be loaded.</p>
         <button className={puzzleStyles.secondaryButton} type="button" onClick={reload}>Try again</button>
-      </div>
-    </div>}
-    {view.kind === 'ready' && <>
+      </div>}
+      {overview === undefined && !failed && <p role="status">Loading Woodpecker…</p>}
+      {overview !== undefined && <Settings onChanged={reload} />}
+    </>}>
+      {overview !== undefined && entry !== undefined
+        ? <WoodpeckerPlayer key={`${entry.kind}/${replaced}`} entry={entry} libraryReady={overview.library === 'ready'}
+            onStart={() => choose(entry.kind)} onSessionFailure={onSessionFailure} />
+        : <BoardBesideChoices board={<StartingBoard />} info={null} controls={null} />}
+    </BoardWithChoices>
+  </div>
+}
+
+function SetChoice({ kinds, chosen, onChoose }: {
+  kinds: WoodpeckerEntry[]
+  chosen: WoodpeckerKind
+  onChoose: (kind: WoodpeckerKind) => void
+}) {
+  const id = useId()
+  return <div className={choiceStyles.field}>
+    <label htmlFor={id}>Set</label>
+    <select id={id} value={chosen} onChange={(event) => {
+      const next = kinds.find(({ kind }) => kind === event.target.value)
+      if (next !== undefined) onChoose(next.kind)
+    }}>
+      {kinds.map((entry) => <option key={entry.kind} value={entry.kind}>{setChoiceText(entry)}</option>)}
+    </select>
+  </div>
+}
+
+/** What the set holds, how far the owner is, and the method in short. */
+function SetNotes({ entry: { kind, current: set } }: { entry: WoodpeckerEntry }) {
+  return <>
+    <div className={choiceStyles.notes}><p>{WOODPECKER_KINDS[kind].detail}</p></div>
+    {set !== null && <dl className={puzzleStyles.facts}>
+      <div><dt>Cycle</dt><dd>{currentCycle(set).number} of up to 7</dd></div>
+      <div><dt>Puzzles done</dt><dd>{currentCycle(set).done} of {set.size}</dd></div>
+      <div><dt>Ratings</dt><dd>{set.low}–{set.high - 1}</dd></div>
+    </dl>}
+    <div className={choiceStyles.notes}>
       <p>
         Solve one set of puzzles, then the same set again in half the days, until you solve all of it in one day.
         There are no hints, and a wrong move ends the puzzle. Nothing here counts in your Training Lists.
       </p>
-      <FeatureRating feature="woodpecker" name="Woodpecker" onReady={reload} onChanged={reload} />
-      {view.data.library !== 'ready' && <p role="status">{LIBRARY_TEXT[view.data.library]}</p>}
-      {error !== null && <p className={puzzleStyles.error} role="alert">{error}</p>}
-      <div className={styles.sets}>
-        {view.data.kinds.map((entry) => <SetCard key={entry.kind} entry={entry} overview={view.data} busy={busy}
-          onCreate={() => void begin(entry.kind, () => createWoodpeckerSet(entry.kind))}
-          onCycle={(setId) => void begin(entry.kind, () => startWoodpeckerCycle(setId))} />)}
-      </div>
-      <Results kinds={view.data.kinds} onSessionFailure={onSessionFailure} />
-    </>}
-  </div>
-}
-
-function SetCard({ entry, overview, busy, onCreate, onCycle }: {
-  entry: WoodpeckerEntry
-  overview: Woodpecker
-  busy: boolean
-  onCreate: () => void
-  onCycle: (setId: number) => void
-}) {
-  const [replacing, setReplacing] = useState(false)
-  const { kind, current: set } = entry
-  const { name, detail } = WOODPECKER_KINDS[kind]
-  const id = `woodpecker-${kind}`
-  const ready = overview.library === 'ready'
-  const range = `${overview.low}–${overview.high - 1}`
-  const finished = set?.status === 'finished'
-
-  return <section className={styles.set} aria-labelledby={id}>
-    <h2 id={id}>{name}</h2>
-    <p>{detail}</p>
-    {set !== null && <SetStatus set={set} />}
-    <div className={puzzleStyles.actions}>
-      {set?.status === 'solving' && <Link className={puzzleStyles.primaryLink} to={routePath(`${WOODPECKER}/${kind}`)}
-        aria-label={`${started(set) ? 'Continue' : 'Start'} ${name}`}>
-        {started(set) ? 'Continue' : 'Start'}
-      </Link>}
-      {(set?.status === 'resting' || set?.status === 'time_up') && <button className={puzzleStyles.primaryButton}
-        type="button" disabled={busy} onClick={() => onCycle(set.id)}>
-        Start cycle {currentCycle(set).number + 1}
-      </button>}
-      {(set === null || finished) && <button className={puzzleStyles.primaryButton} type="button"
-        aria-label={`${finished ? 'Start a new set' : 'Start'}: ${name}`} disabled={busy || !ready} onClick={onCreate}>
-        {finished ? 'Start a new set' : 'Start'}
-      </button>}
     </div>
-    {set !== null && !finished && <>
-      {set.ratingChanged && <p>
-        Your Woodpecker rating changed. This set keeps its puzzles. A new set has puzzles rated {range} and starts
-        at cycle 1.
-      </p>}
-      {!replacing && <div className={puzzleStyles.actions}>
-        <button className={set.ratingChanged ? puzzleStyles.secondaryButton : puzzleStyles.textButton} type="button"
-          aria-label={`Start a new set: ${name}`} disabled={busy || !ready} onClick={() => setReplacing(true)}>
-          Start a new set
-        </button>
-      </div>}
-      {replacing && <div className={puzzleStyles.confirm} role="group" aria-labelledby={`${id}-replace`}>
-        <p id={`${id}-replace`}>
-          <strong>End this set?</strong> Its results stay below, but you cannot go on with it. The new set has puzzles
-          rated {range}.
-        </p>
-        <div className={puzzleStyles.actions}>
-          <button className={puzzleStyles.secondaryButton} type="button" autoFocus onClick={() => setReplacing(false)}>
-            Keep this set
-          </button>
-          <button className={puzzleStyles.dangerButton} type="button" disabled={busy || !ready} onClick={onCreate}>
-            End it and start a new set
-          </button>
-        </div>
-      </div>}
-    </>}
-  </section>
-}
-
-function started(set: WoodpeckerSet) {
-  return set.cycles.length > 1 || currentCycle(set).done > 0
-}
-
-function SetStatus({ set }: { set: WoodpeckerSet }) {
-  const cycle = currentCycle(set)
-  return <>
-    <dl className={puzzleStyles.facts}>
-      <div><dt>Cycle</dt><dd>{cycle.number} of up to 7</dd></div>
-      <div><dt>Puzzles done</dt><dd>{cycle.done} of {set.size}</dd></div>
-      <div><dt>Ratings</dt><dd>{set.low}–{set.high - 1}</dd></div>
-    </dl>
-    {set.status === 'solving' && <p>
-      {daysLeftText(cycle)}.
-      {cycle.targetMillis !== null && ` Target solving time: ${solvingTime(cycle.targetMillis)}.`}
-    </p>}
-    {set.status === 'time_up' && <p>
-      The four weeks are over. The puzzles you did, {cycle.done}, become the set. Rest at least one full day, up to a
-      week, before the next cycle.
-    </p>}
-    {set.status === 'resting' && <p>
-      Cycle {cycle.number} took {daysText(cycle.days)}. Rest at least one full day, up to a week, then solve the set
-      again in {daysText(Math.ceil(cycle.days / 2))}.
-    </p>}
-    {set.status === 'finished' && <p>
-      {cycle.days === 1 ? 'You solved the whole set in one day. The set is finished.' : 'You did all seven cycles. The set is finished.'}
-    </p>}
   </>
 }
 
-/** The cycles of every set in use, then those of the earlier sets. */
-function Results({ kinds, onSessionFailure }: {
-  kinds: WoodpeckerEntry[]
+/** Ends a set that is not finished for a new one, after asking. The player starts a kind's first set and the one after a finished set. */
+function NewSet({ entry: { kind, current: set }, overview, onReplaced, onSessionFailure }: {
+  entry: WoodpeckerEntry
+  overview: WoodpeckerOverview
+  onReplaced: () => void
   onSessionFailure: (failure: SessionFailure) => void
 }) {
-  const sets = [
-    ...kinds.flatMap(({ kind, current }) => current === null ? [] : [{ kind, set: current, earlier: false }]),
-    ...kinds.flatMap(({ kind, earlier }) => earlier.map((set) => ({ kind, set, earlier: true }))),
-  ].filter(({ set }) => set.cycles[0].done > 0)
-  if (sets.length === 0) return null
-  return <section className={styles.results} aria-labelledby="woodpecker-results">
-    <h2 id="woodpecker-results">Results</h2>
-    {sets.map(({ kind, set, earlier }) => <SetResults key={set.id} set={set} onSessionFailure={onSessionFailure}
-      title={`${WOODPECKER_KINDS[kind].name}${earlier ? `, earlier set from ${dateText(set.createdAt)}` : ''}`} />)}
-  </section>
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const askRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const wasAsking = useRef(false)
+  const id = useId()
+  const ready = overview.library === 'ready'
+  const range = `${overview.low}–${overview.high - 1}`
+
+  // The question takes focus at its safest control, and gives it back to the button that asked.
+  useEffect(() => {
+    if (asking) keepRef.current?.focus()
+    else if (wasAsking.current) askRef.current?.focus()
+    wasAsking.current = asking
+  }, [asking])
+
+  if (set === null || set.status === 'finished') return null
+
+  const replace = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await storeResult(queryClient, WOODPECKER_QUERY, await createWoodpeckerSet(kind))
+      onReplaced()
+    } catch (requestError) {
+      reportSessionFailure(requestError, onSessionFailure)
+      setError(startFailureText(requestError, kind))
+      void queryClient.invalidateQueries({ queryKey: WOODPECKER_QUERY })
+    } finally {
+      setBusy(false)
+      setAsking(false)
+    }
+  }
+
+  return <div className={choiceStyles.notes}>
+    {set.ratingChanged && <p>
+      Your Woodpecker rating changed. This set keeps its puzzles. A new set has puzzles rated {range} and starts
+      at cycle 1.
+    </p>}
+    {!asking && <button ref={askRef} className={puzzleStyles.textButton} type="button" disabled={!ready}
+      onClick={() => setAsking(true)}>
+      Start a new set
+    </button>}
+    {asking && <div className={puzzleStyles.confirm} role="group" aria-labelledby={id}>
+      <p id={id}>
+        <strong>End this set?</strong> Its results stay under Results, but you cannot go on with it. The new set has
+        puzzles rated {range}.
+      </p>
+      <div className={puzzleStyles.playerActions}>
+        <button ref={keepRef} className={puzzleStyles.secondaryButton} type="button" disabled={busy}
+          onClick={() => setAsking(false)}>Keep this set</button>
+        <button className={puzzleStyles.dangerButton} type="button" disabled={busy || !ready}
+          onClick={() => void replace()}>End it and start a new set</button>
+      </div>
+    </div>}
+    {error !== null && <p className={puzzleStyles.error} role="alert">{error}</p>}
+  </div>
 }
 
-function dateText(instant: string) {
-  return new Date(instant).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-}
-
-function SetResults({ title, set, onSessionFailure }: {
-  title: string
-  set: WoodpeckerSet
-  onSessionFailure: (failure: SessionFailure) => void
-}) {
-  const [showThemes, setShowThemes] = useState(false)
-  return <div className={styles.result}>
-    <h3>{title}</h3>
-    <div className={styles.scroll}>
-      <table aria-label={`Cycles: ${title}`}>
-        <thead><tr>
-          <th scope="col">Cycle</th><th scope="col">Days</th><th scope="col">Solving time</th>
-          <th scope="col">Points</th><th scope="col">Accuracy</th><th scope="col">Missed</th>
-        </tr></thead>
-        <tbody>{set.cycles.map((cycle) => <tr key={cycle.number}>
-          <th scope="row">{cycle.number}</th>
-          <td>{cycle.days} (target {cycle.targetDays})</td>
-          <td>
-            {solvingTime(cycle.elapsedMillis)}
-            {cycle.targetMillis !== null && ` (target ${solvingTime(cycle.targetMillis)})`}
-          </td>
-          <td>{cycle.points} of {cycle.maxPoints}</td>
-          <td>{accuracy(cycle)}</td>
-          <td>{cycle.done - cycle.solved} of {cycle.done}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
-    <button className={puzzleStyles.textButton} type="button" aria-expanded={showThemes}
-      aria-label={`${showThemes ? 'Hide' : 'Show'} accuracy by theme: ${title}`}
-      onClick={() => setShowThemes((shown) => !shown)}>
-      {showThemes ? 'Hide' : 'Show'} accuracy by theme
+/** Woodpecker's own rating. It stays on the page while it is folded away, to notice when new puzzles are ready. */
+function Settings({ onChanged }: { onChanged: () => void }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return <div className={choiceStyles.settings}>
+    <button className={puzzleStyles.textButton} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      Settings
     </button>
-    {showThemes && <ThemeResults title={title} set={set} onSessionFailure={onSessionFailure} />}
+    <div id={id} hidden={!open}>
+      <FeatureRating feature="woodpecker" name="Woodpecker" onReady={onChanged} onChanged={onChanged} />
+    </div>
   </div>
-}
-
-/** The accuracy of each theme in each cycle, the weakest theme first. */
-function ThemeResults({ title, set, onSessionFailure }: {
-  title: string
-  set: WoodpeckerSet
-  onSessionFailure: (failure: SessionFailure) => void
-}) {
-  const query = useQuery({
-    queryKey: [...WOODPECKER_QUERY, 'themes', set.id],
-    queryFn: ({ signal }) => loadWoodpeckerThemes(set.id, signal),
-    refetchOnMount: 'always',
-  })
-  useReadFailure(query, reportSessionFailure, onSessionFailure, ignoreFailure)
-  const view = queryView(query, false)
-  if (view.kind === 'loading') return <p role="status">Loading the themes…</p>
-  if (view.kind === 'error') return <p role="alert">The themes could not be loaded.</p>
-  return <div className={styles.scroll}>
-    <table aria-label={`Accuracy by theme: ${title}`}>
-      <thead><tr>
-        <th scope="col">Theme</th>
-        {set.cycles.map(({ number }) => <th key={number} scope="col">Cycle {number}</th>)}
-      </tr></thead>
-      <tbody>{weakestFirst(view.data).map(({ theme, cycles }) => <tr key={theme}>
-        <th scope="row">{pickedForText(theme)}</th>
-        {set.cycles.map(({ number }) => {
-          const result = cycles.find(({ cycle }) => cycle === number)
-          return <td key={number}>
-            {result === undefined ? '–' : `${accuracy(result)} (${result.solved} of ${result.done})`}
-          </td>
-        })}
-      </tr>)}</tbody>
-    </table>
-  </div>
-}
-
-function weakestFirst(results: WoodpeckerTheme[]) {
-  const share = (cycles: WoodpeckerTheme[]) =>
-    cycles.reduce((sum, { solved }) => sum + solved, 0) / cycles.reduce((sum, { done }) => sum + done, 0)
-  return [...new Set(results.map(({ theme }) => theme))]
-    .map((theme) => ({ theme, cycles: results.filter((result) => result.theme === theme) }))
-    .sort((a, b) => share(a.cycles) - share(b.cycles) || a.theme.localeCompare(b.theme))
 }

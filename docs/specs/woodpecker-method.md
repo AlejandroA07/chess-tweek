@@ -49,7 +49,23 @@ A puzzle counts for the theme it was picked for, whatever other themes it has. T
 
 ## Results
 
-For each cycle: the days, the solving time, the points, the accuracy (the share of puzzles solved) and the misses. For each theme: the accuracy in each cycle. The results of earlier sets stay on the page.
+For each cycle: the days, the solving time, the points, the accuracy (the share of puzzles solved) and the misses. For each theme: the accuracy in each cycle. The results of earlier sets stay with their kind.
+
+## The page
+
+One screen, as the owner asked on 2026-12-31: the board, with every choice beside it. It is the layout of Tactic patterns (`pattern-families.md`, "The Tactic patterns page") and uses the same shared part, `BoardWithChoices`.
+
+- **Left of the board:** the **Set** with where each one stands, what it holds, its cycle, puzzles done and ratings, and the method in short. **Start a new set** asks before it ends a set. **Settings** folds away Woodpecker's own rating.
+- **Right of the board:** what comes next with its button, then the open puzzle, the questions to ask before a move, and Pause and Show solution.
+- **Start.** The starting position stands on the board until the owner presses Start, Continue or Start cycle, because opening a puzzle starts its clock.
+
+As built, for the owner to change:
+
+- **Results** take the board's place, because the tables need its width. They show the chosen set and its earlier sets. The button is not there while a puzzle is open, so the position is never hidden while its clock runs.
+- Choosing another set during a puzzle leaves that puzzle, which starts again later (see "Solving").
+- A new set that replaces an unfinished one waits for Start.
+- The next visit opens with the last set. It is remembered on this Mac, not in the database. The first time it is a set that is being solved, or else Mixed.
+- The address of one set, such as `#/training/woodpecker/opening`, opens the page with that set.
 
 ## Making a set
 

@@ -10,7 +10,7 @@ export const TACTIC_PATTERNS = '#/training/tactic-patterns'
 /** The page's address while it was named Fork families (issue #234). */
 const OLD_FORK_FAMILIES = /^#\/training\/fork-families(\/.*)?$/
 
-/** The Woodpecker page; a set is solved at its kind below it (docs/specs/woodpecker-method.md). */
+/** The Woodpecker page; an address below it opens it with that set (docs/specs/woodpecker-method.md). */
 export const WOODPECKER = '#/training/woodpecker'
 
 /** Play against Stockfish, a game against the bot (docs/specs/bot-games.md). */

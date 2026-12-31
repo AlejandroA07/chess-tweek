@@ -37,7 +37,9 @@ A list of 25,000 queen forks does not feel like something to solve, and it began
 | Defensive move | Piece that defends | Answers a check, or a quiet move |
 | X-ray attack, Collinear move, Attacking f2 or f7 | Piece that acts | None |
 
-`TacticChoices` reads both from the pattern that is stored for each puzzle, so nothing is downloaded or analysed again. A discovered attack that is a double check counts as giving check. The few in-between moves that neither check nor take are only in Mixed.
+`TacticChoices` reads both from the pattern that is stored for each puzzle, so nothing is downloaded or analysed again. A discovered attack that is a double check counts as giving check. In Double check, a pawn that promotes counts as a pawn, since a queen can never give double check by moving. The few in-between moves that neither check nor take are only in Mixed.
+
+Some pieces are missing because they cannot play that part: only a queen, rook or bishop can pin, skewer, open a line or attack through a piece, because those need a line. On 2026-12-31 a separate check of up to 6,000 of the owner's puzzles for each tactic found every piece in its place, except for those promotions.
 
 A tactic or choice needs at least 10 puzzles at the rating. One with fewer is shown, but cannot be chosen; a tactic with fewer is left out of the list.
 

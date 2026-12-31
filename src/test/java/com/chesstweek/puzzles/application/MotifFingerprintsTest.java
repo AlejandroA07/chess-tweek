@@ -37,6 +37,11 @@ class MotifFingerprintsTest {
     @Test
     void aDoubleCheckNamesThePieceThatMovesFirst() {
         assertThat(key("doubleCheck", "4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1", "e4f6")).contains("n-r");
+        // A pawn that promotes is still the piece that moved: a queen can never move into a double check.
+        assertThat(key("doubleCheck", "3nk3/4P3/8/8/8/8/8/4R1K1 w - - 0 1", "e7d8q")).contains("p-r");
+        // Taken en passant, the pawn opens two lines and gives no check itself.
+        assertThat(key("doubleCheck", "8/8/4k3/3pP3/8/1B6/8/4R1K1 w - d6 0 1", "e5d6"))
+                .hasValueSatisfying(key -> assertThat(key).startsWith("p-").hasSize(5));
         assertThat(key("doubleCheck", BACK_RANK, "a1a8")).isEmpty();
     }
 

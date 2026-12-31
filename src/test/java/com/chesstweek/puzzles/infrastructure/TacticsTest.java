@@ -24,6 +24,7 @@ import com.chesstweek.puzzles.api.Tactics.NewSet;
 import com.chesstweek.puzzles.api.Tactics.NextOutcome;
 import com.chesstweek.puzzles.api.Tactics.SetState;
 import com.chesstweek.puzzles.api.Tactics.Size;
+import com.chesstweek.puzzles.application.MotifFingerprints;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.puzzles.application.PuzzleLevelStore;
 import com.chesstweek.puzzles.application.TacticStore;
@@ -280,20 +281,21 @@ class TacticsTest {
             hanging.puzzle(fen, List.of("d1d5"), 1650, 10);
             hanging.puzzle(fen, List.of("d1d5"), 1700, 90);
             TacticStore store = application.getBean(TacticStore.class);
+            int rules = MotifFingerprints.RULES_VERSION;
             var filter = new PuzzleLibraryFilter(1600, 1700, 90, 80, 200);
 
             // The built-in library may hold more; none of the others here belongs.
-            List<Long> pending = store.pendingFingerprints("hangingPiece", 1, filter);
+            List<Long> pending = store.pendingFingerprints("hangingPiece", rules, filter);
             assertThat(pending).contains(wanted).doesNotContain(wanted - 1, wanted + 1, wanted + 2);
-            store.saveFingerprints("hangingPiece", 1, pending.stream()
+            store.saveFingerprints("hangingPiece", rules, pending.stream()
                     .map(id -> new TacticStore.Fingerprint(id, "qx_q-n", 4, 1)).toList());
 
-            assertThat(store.pendingFingerprints("hangingPiece", 1, filter)).isEmpty();
-            // Older rules count as missing.
-            assertThat(store.pendingFingerprints("hangingPiece", 2, filter)).isEqualTo(pending);
+            assertThat(store.pendingFingerprints("hangingPiece", rules, filter)).isEmpty();
+            // Those of other rules count as missing.
+            assertThat(store.pendingFingerprints("hangingPiece", rules + 1, filter)).isEqualTo(pending);
             StoredLibraryFilter.save(jdbc, filter);
             application.getBean(PuzzleCategoryIndex.class).refreshCounts();
-            assertThat(store.pendingFingerprints("hangingPiece", 1)).isEmpty();
+            assertThat(store.pendingFingerprints("hangingPiece", rules)).isEmpty();
         }
     }
 

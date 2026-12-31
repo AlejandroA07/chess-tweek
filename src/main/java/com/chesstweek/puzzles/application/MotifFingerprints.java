@@ -1,6 +1,5 @@
 package com.chesstweek.puzzles.application;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +22,8 @@ import io.github.wolfraam.chessgame.move.Move;
  *   <li>{@code attackingF2F7}: the piece that takes next to the king, and the piece taken ({@code n-p});
  *   <li>{@code capturingDefender}: the piece that takes, the defender taken, and the piece it guarded, or
  *       {@code mate} ({@code n-b-q});
- *   <li>{@code doubleCheck}: the piece that moves and the other piece that gives check ({@code n-r});
+ *   <li>{@code doubleCheck}: the piece that moves, before any promotion, and the others that give check
+ *       ({@code n-r});
  *   <li>{@code hangingPiece}: the piece that takes and the piece taken by the first move ({@code q-n});
  *   <li>{@code sacrifice}: the most valuable piece given up, and whether mate follows ({@code q-mate},
  *       {@code q-other});
@@ -39,7 +39,7 @@ import io.github.wolfraam.chessgame.move.Move;
 public final class MotifFingerprints {
 
     /** The version of these rules; stored fingerprints of an older version are computed again. */
-    public static final int RULES_VERSION = 1;
+    public static final int RULES_VERSION = 2;
 
     private static final Map<String, Function<SolutionLine, Optional<SolutionLine.Found>>> RULES = Map.of(
             "attackingF2F7", MotifFingerprints::attackingF2F7,
@@ -103,9 +103,9 @@ public final class MotifFingerprints {
             Set<Square> checking = after.isKingAttacked() ? after.getSquaresAttackingKing() : Set.of();
             if (checking.size() > 1) {
                 Square moved = line.moves().get(index).to;
-                return Optional.of(new SolutionLine.Found(index, checking.stream()
-                        .sorted(Comparator.comparing((Square square) -> !square.equals(moved)).thenComparing(square -> square))
-                        .map(square -> SolutionLine.letter(after.getPiece(square))).collect(Collectors.joining("-"))));
+                String others = checking.stream().filter(square -> !square.equals(moved)).sorted()
+                        .map(square -> SolutionLine.letter(after.getPiece(square))).collect(Collectors.joining("-"));
+                return Optional.of(new SolutionLine.Found(index, SolutionLine.letter(line.mover(index)) + "-" + others));
             }
         }
         return Optional.empty();

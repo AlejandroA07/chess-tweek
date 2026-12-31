@@ -4,7 +4,7 @@ import { stubApi } from './api'
 const START = 'Go on with puzzle 7 of 20'
 const FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
 const size = (tactic: string, first: string, second: string | null, puzzles: number, low = 1500) =>
-  ({ tactic, first, second, band: `${low}-${low + 200}`, low, high: low + 200, puzzles })
+  ({ tactic, first, second, band: `${low}-${low + 50}`, low, high: low + 50, puzzles })
 const SIZES = [
   ...['queen', 'rook', 'bishop', 'knight', 'pawn', 'king'].map((piece) => size('fork', piece, null, 25_000)),
   size('fork', 'knight', null, 15_675, 1700),
@@ -63,6 +63,13 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
     expect(await overflow()).toBeLessThanOrEqual(1)
     expect(await boxOf(page.locator('[data-active-board]'))).toEqual(board)
 
+    // A box takes half of the column, and its number stands beside it, next to the board.
+    const pins = await boxOf(page.getByRole('combobox', { name: 'What the pin does' }))
+    const amount = await boxOf(page.getByText('9,000 puzzles').first())
+    expect(amount.x).toBeGreaterThan(pins.right)
+    expect(pins.width).toBeLessThan((board.x - pins.x) / 2)
+    expect(board.x - amount.right).toBeLessThan(30)
+
     // The row of buttons is in its place before the first puzzle, and the gear opens over it.
     const settings = page.getByRole('button', { name: 'Settings', exact: true })
     const before = await boxOf(settings)
@@ -75,7 +82,14 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
 
     await page.getByRole('button', { name: START }).click()
     await expect(page.getByRole('heading', { name: 'White to move' })).toBeInViewport()
-    for (const name of ['Hint', 'Show solution', 'Questions before you move']) {
+    // The hint and the puzzle's place are side by side, close under the side to move.
+    const title = await boxOf(page.getByRole('heading', { name: 'White to move' }))
+    const hint = await boxOf(page.getByRole('button', { name: 'Hint' }))
+    const place = await boxOf(page.getByText('7 of 20', { exact: true }))
+    expect(hint.y - title.bottom).toBeLessThan(30)
+    expect(place.x).toBeGreaterThan(hint.right)
+    expect(Math.abs(place.y - hint.y)).toBeLessThan(10)
+    for (const name of ['Hint', 'Questions before you move']) {
       const button = await boxOf(page.getByRole('button', { name, exact: true }))
       expect(button.x).toBeGreaterThan(board.right)
       expect(button.bottom).toBeLessThanOrEqual(height)

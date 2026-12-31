@@ -1,6 +1,8 @@
 package com.chesstweek.puzzles.api;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -12,8 +14,8 @@ import org.jspecify.annotations.Nullable;
  * mixed sets. A tactic is a Lichess Theme. Each has up to two choices of its own, such as the piece that
  * pins and what the pin does; a choice left out is mixed.
  *
- * <p>A set is drawn once and remembered for its choice: at most {@link #SET_SIZE} Puzzles, from clear
- * boards to crowded ones with more moves to find. Attempts are ordinary Puzzle attempts.
+ * <p>A set is drawn once and remembered for its choice and its {@link Order}: at most {@link #SET_SIZE}
+ * Puzzles. Attempts are ordinary Puzzle attempts.
  */
 public interface Tactics {
 
@@ -61,16 +63,36 @@ public interface Tactics {
                 return Optional.empty();
             }
             Band band = new Band(Integer.parseInt(match.group(1)), Integer.parseInt(match.group(2)));
-            int width = band.high() - band.low();
-            return width > 0 && width <= PuzzleLibraryFilter.BAND_WIDTH
+            return band.high() - band.low() == PuzzleLibraryFilter.BAND_WIDTH
                             && band.low() % PuzzleLibraryFilter.RATING_STEP == 0
-                            && band.high() % PuzzleLibraryFilter.RATING_STEP == 0
                     ? Optional.of(band) : Optional.empty();
         }
     }
 
-    /** What the owner practises; a null {@code first} or {@code second} is mixed. */
-    record Choice(String tactic, @Nullable String first, @Nullable String second, Band band) {}
+    /** The order in which a set is played. */
+    enum Order {
+        /** The easiest first. */
+        RATING,
+        /** Clear boards first, and at the end crowded ones with more moves to find. */
+        PIECES,
+        RANDOM;
+
+        /** The stable URL form, also stored. */
+        public String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        public static Optional<Order> fromKey(String text) {
+            return Arrays.stream(values()).filter(order -> order.key().equals(text)).findFirst();
+        }
+    }
+
+    /**
+     * What the owner practises; a null {@code first} or {@code second} is mixed, and a null {@code band} is
+     * every band of the range.
+     */
+    record Choice(
+            String tactic, @Nullable String first, @Nullable String second, @Nullable Band band, Order order) {}
 
     /** {@code second} is null for a tactic with one choice. */
     record Size(String tactic, String first, @Nullable String second, Band band, int puzzles) {}

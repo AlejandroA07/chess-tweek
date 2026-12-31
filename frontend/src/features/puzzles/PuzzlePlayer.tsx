@@ -37,7 +37,7 @@ export type PlayerAttempt = {
   discardable: boolean
   /** Names a discardable puzzle in its confirmation, for example "Blunder at move 12 (Black), Nov 20, 2026". */
   title?: string
-  /** One more fact beside the board, for example a package's place: "Puzzle 35 of the 1500–1699 puzzles". */
+  /** One more fact beside the board; next to the choices, only its value, for example "7 of 20". */
   fact?: { label: string; value: string }
 }
 
@@ -74,7 +74,8 @@ type OwnPage = {
 /**
  * The player stands in a `BoardWithChoices`, whose page has the way back and the heading. The first
  * puzzle waits for this button: starting one counts, so only looking at the page starts none. It
- * stands in `startHost`, with the choices.
+ * stands in `startHost`, with the choices. Under the side to move there is only the hint button, which
+ * shows the solution when it is pressed again in the same position, and the puzzle's place.
  */
 type BesideChoices = { startLabel: string; startHost: HTMLElement | null; buttons: BoardButtons }
 
@@ -358,7 +359,8 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
   const endAction = ended ? source.endAction ?? null : null
   const canDiscard = phase.kind === 'playing' && phase.attempt.discardable && source.discard !== undefined
 
-  const Layout = source.startLabel === undefined ? BoardLayout : BoardBesideChoices
+  const beside = source.startLabel !== undefined
+  const Layout = beside ? BoardBesideChoices : BoardLayout
   const header = source.startLabel === undefined && (
     <>
       <Link className={styles.backLink} to={routePath(source.back.href)}>← {source.back.label}</Link>
@@ -432,13 +434,25 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
       info={(
         <>
           {header}
-          <p className={styles.eyebrow}>
-            {attempt.detail} · {attempt.ownerMoves} {attempt.ownerMoves === 1 ? 'move' : 'moves'} to find
-          </p>
-          <h3 id="puzzle-title" className={styles.puzzleTitle} ref={puzzleTitleRef} tabIndex={-1}>
-            {side === 'black' ? 'Black' : 'White'} to move
-          </h3>
-          <dl className={styles.facts}>
+          <div className={beside ? styles.closeTitle : styles.title}>
+            <p className={styles.eyebrow}>
+              {attempt.detail} · {attempt.ownerMoves} {attempt.ownerMoves === 1 ? 'move' : 'moves'} to find
+            </p>
+            <h3 id="puzzle-title" className={styles.puzzleTitle} ref={puzzleTitleRef} tabIndex={-1}>
+              {side === 'black' ? 'Black' : 'White'} to move
+            </h3>
+          </div>
+          {beside ? (
+            <div className={styles.hintRow}>
+              {phase.kind === 'playing' && (
+                <button className={styles.smallButton} type="button" disabled={busy}
+                  onClick={() => void (hintSquare === null ? hint() : reveal())}>
+                  Hint
+                </button>
+              )}
+              {attempt.fact !== undefined && <span>{attempt.fact.value}</span>}
+            </div>
+          ) : <dl className={styles.facts}>
             <div>
               <dt>Training List</dt>
               <dd>{attempt.currentList === null ? 'New puzzle' : LIST_LABELS[attempt.currentList]}</dd>
@@ -466,7 +480,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
                 </dd>
               </div>
             )}
-          </dl>
+          </dl>}
           <div ref={statusRef} tabIndex={-1} className={styles.status} aria-live="polite">
             {notice && phase.kind === 'playing' && <p className={styles.muted}>{notice}</p>}
             {inSession && progress !== null && progress.round > 1 && progress.position === 1 &&
@@ -485,6 +499,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
             {hintSquare && phase.kind === 'playing' && (
               <p className={styles.hint}>
                 <strong>Hint:</strong> move the piece on {hintSquare}.{' '}
+                {beside && 'Press Hint again for the solution. '}
                 {practice
                   ? 'Practice only: the puzzle stays Mastered.'
                   : 'This puzzle goes to Hard to Solve, with its progress there restarted.'}
@@ -531,7 +546,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
             </div>
           ) : (
             <div className={styles.playerActions}>
-              {phase.kind === 'playing' ? (
+              {phase.kind === 'playing' ? !beside && (
                 <>
                   <button
                     className={styles.secondaryButton}
@@ -568,7 +583,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
               )}
             </div>
           )}
-          {phase.kind === 'playing' && (
+          {phase.kind === 'playing' && !beside && (
             <p className={styles.muted}>
               {practice
                 ? 'Practice only: a hint or Show solution does not change Mastered status.'

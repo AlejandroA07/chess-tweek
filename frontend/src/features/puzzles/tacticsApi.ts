@@ -25,8 +25,21 @@ export type TacticKey = (typeof TACTIC_KEYS)[number]
 /** The fewest puzzles a choice needs; the server refuses fewer. */
 export const MIN_PUZZLES = 10
 
+/** The orders of a set, each with its own present set. */
+export const TACTIC_ORDERS = ['rating', 'pieces', 'random'] as const
+export type TacticOrder = (typeof TACTIC_ORDERS)[number]
+
+/** The band of a set with every rating. */
+export const ALL_RATINGS = 'all'
+
 /** What to practise; a null `first` or `second` is mixed. */
-export type TacticSetChoice = { tactic: TacticKey; first: string | null; second: string | null; band: string }
+export type TacticSetChoice = {
+  tactic: TacticKey
+  first: string | null
+  second: string | null
+  band: string
+  order: TacticOrder
+}
 
 export type TacticSize = TacticSizeResponse
 export type TacticSetState = TacticSetResponse
@@ -35,6 +48,10 @@ const BASE = '/api/training/puzzles/tactics'
 
 export function isTacticKey(value: unknown): value is TacticKey {
   return isOneOf(value, TACTIC_KEYS)
+}
+
+export function isTacticOrder(value: unknown): value is TacticOrder {
+  return isOneOf(value, TACTIC_ORDERS)
 }
 
 export async function loadTacticSizes(signal?: AbortSignal): Promise<TacticSize[]> {
@@ -56,10 +73,10 @@ export async function drawTacticSet(choice: TacticSetChoice): Promise<void> {
   await send(`${path(choice)}/sets`)
 }
 
-function path({ tactic, first, second, band }: TacticSetChoice) {
+function path({ tactic, first, second, band, order }: TacticSetChoice) {
   const words = [first ?? 'mixed', second ?? 'mixed']
-  if (!words.every((word) => /^[a-z]{3,20}$/.test(word)) || !/^[0-9]{3,4}-[0-9]{3,4}$/.test(band)) {
+  if (!words.every((word) => /^[a-z]{3,20}$/.test(word)) || (band !== ALL_RATINGS && !/^[0-9]{3,4}-[0-9]{3,4}$/.test(band))) {
     throw new PuzzleRequestError('unavailable')
   }
-  return `${BASE}/${tactic}/${words.join('/')}/${band}`
+  return `${BASE}/${tactic}/${words.join('/')}/${band}/${order}`
 }

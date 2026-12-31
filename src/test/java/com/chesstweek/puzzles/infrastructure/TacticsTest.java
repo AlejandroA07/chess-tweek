@@ -22,6 +22,7 @@ import com.chesstweek.puzzles.api.Tactics.Band;
 import com.chesstweek.puzzles.api.Tactics.Choice;
 import com.chesstweek.puzzles.api.Tactics.NewSet;
 import com.chesstweek.puzzles.api.Tactics.NextOutcome;
+import com.chesstweek.puzzles.api.Tactics.Order;
 import com.chesstweek.puzzles.api.Tactics.SetState;
 import com.chesstweek.puzzles.api.Tactics.Size;
 import com.chesstweek.puzzles.application.MotifFingerprints;
@@ -38,9 +39,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class TacticsTest {
 
-    private static final Band FROM_1500 = new Band(1500, 1700);
-    private static final Band FROM_1700 = new Band(1700, 1900);
-    private static final Band FROM_1900 = new Band(1900, 2100);
+    private static final Band FROM_1600 = new Band(1600, 1650);
+    private static final Band FROM_1700 = new Band(1700, 1750);
+    private static final Band FROM_1950 = new Band(1950, 2000);
 
     private static final String OWNER = "owner-id";
     private static final String OTHER = "other-id";
@@ -91,12 +92,12 @@ class TacticsTest {
             refresh(application);
 
             assertThat(tactics(application).sizes()).containsExactlyInAnyOrder(
-                    new Size("fork", "knight", null, FROM_1500, 11),
-                    new Size("fork", "knight", null, FROM_1900, 3),
-                    new Size("fork", "pawn", null, FROM_1500, 10),
-                    new Size("pin", "rook", "takes", FROM_1500, 12),
+                    new Size("fork", "knight", null, FROM_1600, 11),
+                    new Size("fork", "knight", null, FROM_1950, 3),
+                    new Size("fork", "pawn", null, FROM_1600, 10),
+                    new Size("pin", "rook", "takes", FROM_1600, 12),
                     new Size("pin", "rook", "holds", FROM_1700, 11),
-                    new Size("pin", "bishop", "takes", FROM_1500, 9));
+                    new Size("pin", "bishop", "takes", FROM_1600, 9));
         }
     }
 
@@ -107,7 +108,7 @@ class TacticsTest {
             List<Long> all = new Inserter(jdbc(application), "fork").puzzles(25, KNIGHT, KNIGHT_SOLUTION, 1600);
             refresh(application);
             Tactics tactics = tactics(application);
-            Choice knight = new Choice("fork", "knight", null, FROM_1500);
+            Choice knight = new Choice("fork", "knight", null, FROM_1600, Order.PIECES);
 
             assertThat(tactics.set(OWNER, knight)).isEmpty();
             List<Long> first = play(tactics, OWNER, knight, 1, 20);
@@ -123,7 +124,7 @@ class TacticsTest {
 
             // Another account, and another choice of the same Puzzles, have their own sets.
             assertThat(tactics.set(OTHER, knight)).isEmpty();
-            assertThat(tactics.set(OWNER, new Choice("fork", null, null, FROM_1500))).isEmpty();
+            assertThat(tactics.set(OWNER, new Choice("fork", null, null, FROM_1600, Order.PIECES))).isEmpty();
         }
     }
 
@@ -139,20 +140,20 @@ class TacticsTest {
             Tactics tactics = tactics(application);
 
             // A group of twenty or fewer is one set.
-            assertThat(play(tactics, OWNER, new Choice("pin", null, "takes", FROM_1500), 1, 11))
+            assertThat(play(tactics, OWNER, new Choice("pin", null, "takes", FROM_1600, Order.PIECES), 1, 11))
                     .containsExactlyInAnyOrderElementsOf(joined(rookTakes, bishopTakes));
-            assertThat(play(tactics, OWNER, new Choice("pin", "rook", null, FROM_1500), 1, 10))
+            assertThat(play(tactics, OWNER, new Choice("pin", "rook", null, FROM_1600, Order.PIECES), 1, 10))
                     .containsExactlyInAnyOrderElementsOf(joined(rookTakes, rookHolds));
-            assertThat(play(tactics, OWNER, new Choice("pin", null, null, FROM_1500), 1, 15)).hasSize(15);
+            assertThat(play(tactics, OWNER, new Choice("pin", null, null, FROM_1600, Order.PIECES), 1, 15)).hasSize(15);
 
-            for (Choice unknown : List.of(new Choice("pin", "rook", "takes", FROM_1500),
-                    new Choice("pin", "dragon", null, FROM_1500), new Choice("pin", null, "check", FROM_1500),
-                    new Choice("fork", null, null, FROM_1500), new Choice("pin", null, null, FROM_1700))) {
+            for (Choice unknown : List.of(new Choice("pin", "rook", "takes", FROM_1600, Order.PIECES),
+                    new Choice("pin", "dragon", null, FROM_1600, Order.PIECES), new Choice("pin", null, "check", FROM_1600, Order.PIECES),
+                    new Choice("fork", null, null, FROM_1600, Order.PIECES), new Choice("pin", null, null, FROM_1700, Order.PIECES))) {
                 assertThat(tactics.next(OWNER, unknown).outcome()).isEqualTo(NextOutcome.NOT_FOUND);
                 assertThat(tactics.newSet(OWNER, unknown)).isEqualTo(NewSet.NOT_FOUND);
                 assertThat(tactics.set(OWNER, unknown)).isEmpty();
             }
-            assertThat(tactics.next(OWNER, new Choice("pin", null, null, new Band(1500, 1600))).outcome())
+            assertThat(tactics.next(OWNER, new Choice("pin", null, null, new Band(1550, 1600), Order.PIECES)).outcome())
                     .isEqualTo(NextOutcome.NOT_FOUND);
         }
     }
@@ -169,7 +170,7 @@ class TacticsTest {
             refresh(application);
             jdbc(application).update("UPDATE training_tactic_member SET pieces = 20, plies = 5 WHERE first_choice = 'pawn'");
 
-            List<Long> set = play(tactics(application), OWNER, new Choice("fork", null, null, FROM_1500), 1, 20);
+            List<Long> set = play(tactics(application), OWNER, new Choice("fork", null, null, FROM_1600, Order.PIECES), 1, 20);
             assertThat(clear).containsAll(set.subList(0, 3));
             assertThat(middle).containsAll(set.subList(3, 14).stream().filter(id -> !crowded.contains(id)).toList());
             assertThat(set.subList(3, 14)).doesNotContainAnyElementsOf(clear);
@@ -178,8 +179,34 @@ class TacticsTest {
     }
 
     @Test
+    void eachOrderHasItsOwnSetAndASetOfEveryRatingRises() {
+        try (var application = start()) {
+            clear(application);
+            Inserter forks = new Inserter(jdbc(application), "fork");
+            List<Long> hard = forks.puzzles(6, KNIGHT, KNIGHT_SOLUTION, 1950);
+            List<Long> easy = forks.puzzles(6, KNIGHT, KNIGHT_SOLUTION, 1600);
+            refresh(application);
+            Tactics tactics = tactics(application);
+
+            // Neither step has enough Puzzles of its own.
+            assertThat(tactics.next(OWNER, new Choice("fork", null, null, FROM_1600, Order.RATING)).outcome())
+                    .isEqualTo(NextOutcome.NOT_FOUND);
+            Choice rising = new Choice("fork", null, null, null, Order.RATING);
+            List<Long> set = play(tactics, OWNER, rising, 1, 12);
+            assertThat(set.subList(0, 6)).containsExactlyInAnyOrderElementsOf(easy);
+            assertThat(set.subList(6, 12)).containsExactlyInAnyOrderElementsOf(hard);
+
+            Choice random = new Choice("fork", null, null, null, Order.RANDOM);
+            assertThat(tactics.set(OWNER, random)).isEmpty();
+            assertThat(play(tactics, OWNER, random, 1, 12)).containsExactlyInAnyOrderElementsOf(set);
+            assertThat(tactics.newSet(OWNER, random)).isEqualTo(NewSet.DRAWN);
+            assertThat(tactics.set(OWNER, rising)).contains(new SetState(1, 12, 12, 0));
+        }
+    }
+
+    @Test
     void aSetResumesAfterARestartAndCountsOnlyCleanSolutions() {
-        Choice knight = new Choice("fork", "knight", null, FROM_1500);
+        Choice knight = new Choice("fork", "knight", null, FROM_1600, Order.PIECES);
         List<Long> served;
         try (var application = start()) {
             clear(application);
@@ -217,7 +244,7 @@ class TacticsTest {
             List<Long> all = new Inserter(jdbc(application), "fork").puzzles(12, KNIGHT, KNIGHT_SOLUTION, 1600);
             refresh(application);
             Tactics tactics = tactics(application);
-            Choice knight = new Choice("fork", "knight", null, FROM_1500);
+            Choice knight = new Choice("fork", "knight", null, FROM_1600, Order.PIECES);
             master(application, all.get(0));
 
             assertThat(tactics.newSet(OWNER, knight)).isEqualTo(NewSet.DRAWN);
@@ -245,11 +272,10 @@ class TacticsTest {
             new Inserter(jdbc(application), "fork").puzzles(10, PAWN, PAWN_SOLUTION, 1600);
             StoredLibraryFilter.save(jdbc(application), new PuzzleLibraryFilter(1400, 1700, 500, -100, 0));
             application.getBean(PuzzleCategoryIndex.class).refreshCounts();
-            Band narrow = new Band(1600, 1700);
-            assertThat(sizes(application, "pawn")).containsExactly(new Size("fork", "pawn", null, narrow, 10));
-            assertThat(tactics(application).next(OWNER, new Choice("fork", "pawn", null, FROM_1500)).outcome())
+            assertThat(sizes(application, "pawn")).containsExactly(new Size("fork", "pawn", null, FROM_1600, 10));
+            assertThat(tactics(application).next(OWNER, new Choice("fork", "pawn", null, FROM_1700, Order.PIECES)).outcome())
                     .isEqualTo(NextOutcome.NOT_FOUND);
-            assertThat(tactics(application).next(OWNER, new Choice("fork", "pawn", null, narrow)).outcome())
+            assertThat(tactics(application).next(OWNER, new Choice("fork", "pawn", null, FROM_1600, Order.PIECES)).outcome())
                     .isEqualTo(NextOutcome.STARTED);
 
             // A rating of its own changes the bands, and the library's range stays.
@@ -258,7 +284,7 @@ class TacticsTest {
                     .withExtra(List.of(new PuzzleLibraryFilter.Range(1400, 1700))));
             application.getBean(PuzzleLevelStore.class).saveFeature(PuzzleFeature.TACTIC_PATTERNS, 1650);
             application.getBean(PuzzleCorpusStore.class).switchTo(StoredLibraryFilter.current(jdbc));
-            assertThat(sizes(application, "pawn")).containsExactly(new Size("fork", "pawn", null, narrow, 10));
+            assertThat(sizes(application, "pawn")).containsExactly(new Size("fork", "pawn", null, FROM_1600, 10));
             assertThat(FeatureRanges.current(jdbc, PuzzleFeature.PUZZLES))
                     .isEqualTo(new PuzzleLibraryFilter.Range(1900, 2200));
 
@@ -351,18 +377,18 @@ class TacticsTest {
         java.nio.file.Files.writeString(imports.resolve("lichess.csv"), csv);
 
         try (var application = start()) {
-            int before = knightsFrom1500(application);
+            int before = knightsFrom1600(application);
             application.getBean(com.chesstweek.puzzles.api.PuzzleLibrary.class).importSnapshot(
                     new com.chesstweek.puzzles.api.PuzzleLibrary.ImportRequest(imports, "lichess.csv",
                             java.time.LocalDate.of(2026, 12, 1), null, 1500, 2300, 20));
 
-            assertThat(knightsFrom1500(application)).isEqualTo(before + 12);
+            assertThat(knightsFrom1600(application)).isEqualTo(before + 12);
         }
     }
 
-    /** The knight forks at 1500-1699. */
-    private static int knightsFrom1500(ConfigurableApplicationContext application) {
-        return sizes(application, "knight").stream().filter(size -> size.band().equals(FROM_1500))
+    /** The knight forks at 1600-1649. */
+    private static int knightsFrom1600(ConfigurableApplicationContext application) {
+        return sizes(application, "knight").stream().filter(size -> size.band().equals(FROM_1600))
                 .mapToInt(Size::puzzles).sum();
     }
 

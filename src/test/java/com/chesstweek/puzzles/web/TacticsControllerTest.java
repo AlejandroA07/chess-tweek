@@ -26,13 +26,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class TacticsControllerTest {
 
-    private static final Tactics.Band FROM_1500 = new Tactics.Band(1500, 1700);
+    private static final Tactics.Band FROM_1500 = new Tactics.Band(1500, 1550);
 
     private static final jakarta.servlet.http.Cookie SESSION =
             new jakarta.servlet.http.Cookie("__Host-chess_tweek_session", "sealed-session");
     private static final String ORIGIN = "http://127.0.0.1:8080";
     private static final String BASE = "/api/training/puzzles/tactics";
-    private static final String PIN = BASE + "/pin/rook/takes/1500-1700";
+    private static final String PIN = BASE + "/pin/rook/takes/1500-1550/pieces";
     private static final String FEN = "2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30";
 
     private final FakeTactics tactics = new FakeTactics();
@@ -46,9 +46,9 @@ class TacticsControllerTest {
                 .andExpect(jsonPath("$.sizes[0].tactic").value("fork"))
                 .andExpect(jsonPath("$.sizes[0].first").value("queen"))
                 .andExpect(jsonPath("$.sizes[0].second").doesNotExist())
-                .andExpect(jsonPath("$.sizes[0].band").value("1500-1700"))
+                .andExpect(jsonPath("$.sizes[0].band").value("1500-1550"))
                 .andExpect(jsonPath("$.sizes[0].low").value(1500))
-                .andExpect(jsonPath("$.sizes[0].high").value(1700))
+                .andExpect(jsonPath("$.sizes[0].high").value(1550))
                 .andExpect(jsonPath("$.sizes[0].puzzles").value(892))
                 .andExpect(jsonPath("$.sizes[1].second").value("takes"));
     }
@@ -64,13 +64,13 @@ class TacticsControllerTest {
                 .andExpect(jsonPath("$.set.started").value(7))
                 .andExpect(jsonPath("$.set.clean").value(5));
         assertThat(tactics.accounts).containsExactly("owner-id");
-        assertThat(tactics.choices).containsExactly(new Tactics.Choice("pin", "rook", "takes", FROM_1500));
+        assertThat(tactics.choices).containsExactly(new Tactics.Choice("pin", "rook", "takes", FROM_1500, Tactics.Order.PIECES));
 
-        // A choice left open is mixed, for every tactic.
+        // A choice left open is mixed, for every tactic, also at every rating.
         for (String tactic : Tactics.TACTICS) {
-            mockMvc.perform(get(BASE + "/" + tactic + "/mixed/mixed/1500-1700/set").cookie(SESSION))
+            mockMvc.perform(get(BASE + "/" + tactic + "/mixed/mixed/all/random/set").cookie(SESSION))
                     .andExpect(status().isOk());
-            assertThat(tactics.choices).last().isEqualTo(new Tactics.Choice(tactic, null, null, FROM_1500));
+            assertThat(tactics.choices).last().isEqualTo(new Tactics.Choice(tactic, null, null, null, Tactics.Order.RANDOM));
         }
 
         tactics.set = Optional.empty();
@@ -116,11 +116,13 @@ class TacticsControllerTest {
         var authorizations = new AtomicInteger();
         MockMvc mockMvc = mockMvc(counting(authorizations));
         for (String choice : List.of(
-                "/smotheredMate/mixed/mixed/1500-1700", "/Fork/mixed/mixed/1500-1700",
-                "/fork%27/mixed/mixed/1500-1700", "/fork/Queen/mixed/1500-1700", "/fork/q/mixed/1500-1700",
-                "/fork/queen%20/mixed/1500-1700", "/fork/" + "q".repeat(21) + "/mixed/1500-1700",
-                "/fork/mixed/n%3Ckq/1500-1700", "/fork/mixed/mixed/1500-1750", "/fork/mixed/mixed/1700-1500",
-                "/fork/mixed/mixed/1525-1700", "/fork/mixed/mixed/01500-1700")) {
+                "/smotheredMate/mixed/mixed/1500-1550/pieces", "/Fork/mixed/mixed/1500-1550/pieces",
+                "/fork%27/mixed/mixed/1500-1550/pieces", "/fork/Queen/mixed/1500-1550/pieces",
+                "/fork/q/mixed/1500-1550/pieces", "/fork/queen%20/mixed/1500-1550/pieces",
+                "/fork/" + "q".repeat(21) + "/mixed/1500-1550/pieces", "/fork/mixed/n%3Ckq/1500-1550/pieces",
+                "/fork/mixed/mixed/1500-1700/pieces", "/fork/mixed/mixed/1550-1500/pieces",
+                "/fork/mixed/mixed/1525-1575/pieces", "/fork/mixed/mixed/01500-1550/pieces",
+                "/fork/mixed/mixed/All/pieces", "/fork/mixed/mixed/all/plies", "/fork/mixed/mixed/all/PIECES")) {
             for (String action : List.of("/attempts", "/sets")) {
                 mockMvc.perform(post(BASE + choice + action).cookie(SESSION).header("Origin", ORIGIN))
                         .andExpect(status().isBadRequest())

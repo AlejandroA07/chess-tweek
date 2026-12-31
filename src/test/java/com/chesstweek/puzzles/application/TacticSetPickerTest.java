@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.chesstweek.puzzles.api.Tactics.Order;
 import com.chesstweek.puzzles.application.TacticSetPicker.Candidate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,23 +26,48 @@ class TacticSetPickerTest {
             List<Long> set = pick(20, seed);
             assertThat(set).hasSize(20).doesNotHaveDuplicates();
             assertThat(set.subList(0, 3)).allMatch(id -> id < 101);
-            assertThat(set.subList(3, 14)).allMatch(id -> id >= 101);
+            assertThat(set.subList(3, 14)).allMatch(id -> id >= 101 && id < 201);
             assertThat(set.subList(14, 20)).allMatch(id -> id >= 201);
         }
         assertThat(pick(20, 1)).isNotEqualTo(pick(20, 2));
     }
 
     @Test
-    void theFullerBoardsAreAnyOfThemAndNotTheHardestOnes() {
+    void crowdedBoardsInTheMiddleAreAnyOfThemAndNotTheHardestOnes() {
         add(1, 100, 12, 3, 0);
-        add(101, 100, 15, 3, 0);
+        add(101, 100, 20, 3, 0);
         add(201, 100, 25, 5, 0);
-        // Half of these are hard: over many sets, about half of the middle is too.
+        // No board has 13 to 18 pieces, and half of the fuller ones are hard: over many sets, about half of the middle is too.
         int hard = 0;
         for (int seed = 0; seed < 100; seed++) {
             hard += (int) pick(20, seed).subList(3, 14).stream().filter(id -> id >= 201).count();
         }
         assertThat(hard).isBetween(440, 660);
+    }
+
+    @Test
+    void thePiecesRiseThroughASet() {
+        for (int pieces = 5; pieces <= 30; pieces++) {
+            add(pieces * 100L, 10, pieces, 5, 0);
+        }
+        assertThat(pick(20, 4).stream().map(id -> id / 100).toList()).isSorted();
+    }
+
+    @Test
+    void byRatingTheEasiestComesFirstAndAtRandomNothingIsSorted() {
+        add(1, 200, 14, 3, 0);
+        List<Long> rising = TacticSetPicker.pick(candidates, Order.RATING, 20, new Random(1));
+        assertThat(rising).hasSize(20).doesNotHaveDuplicates();
+        assertThat(rising.stream().map(id -> id * 37 % 50).toList()).isSorted();
+        assertThat(TacticSetPicker.pick(candidates, Order.RATING, 20, new Random(2))).isNotEqualTo(rising);
+
+        // Puzzles had before fill a set, and at random they are not all at its end.
+        candidates.clear();
+        add(1, 10, 14, 3, 0);
+        add(101, 30, 14, 3, 7);
+        List<Long> any = TacticSetPicker.pick(candidates, Order.RANDOM, 20, new Random(1));
+        assertThat(any).hasSize(20).containsAll(ids(1, 10, 1, 0));
+        assertThat(any.subList(0, 10)).anyMatch(id -> id >= 101);
     }
 
     @Test
@@ -83,12 +109,12 @@ class TacticSetPickerTest {
     }
 
     private List<Long> pick(int size, long seed) {
-        return TacticSetPicker.pick(candidates, size, new Random(seed));
+        return TacticSetPicker.pick(candidates, Order.PIECES, size, new Random(seed));
     }
 
     private void add(long first, int count, int pieces, int plies, long lastAttempt) {
         for (long id = first; id < first + count; id++) {
-            candidates.add(new Candidate(id, pieces, plies, lastAttempt));
+            candidates.add(new Candidate(id, pieces, plies, 1500 + (int) (id * 37 % 50), lastAttempt));
         }
     }
 

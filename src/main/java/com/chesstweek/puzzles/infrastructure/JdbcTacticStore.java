@@ -23,7 +23,7 @@ import com.chesstweek.puzzles.application.TacticSetPicker;
 import com.chesstweek.puzzles.application.TacticStore;
 
 /**
- * The tactics' patterns, members and sets (migration V78). Fingerprints are written inside every import
+ * The tactics' patterns, members and sets (migrations V78 and V79). Fingerprints are written inside every import
  * and, when missing, at startup; {@code family_key} there is a Puzzle's whole pattern, named before the
  * tactics had choices. The members are rebuilt from them and the pattern index
  * ({@code training_puzzle_ladder_member}).
@@ -34,9 +34,12 @@ public class JdbcTacticStore implements TacticStore {
     private static final int BAND_WIDTH = PuzzleLibraryFilter.BAND_WIDTH;
     private static final int PATTERN_BATCH = 1_000;
 
+    /** A set's band when it has every rating. */
+    private static final int ALL_RATINGS = 0;
+
     /** One choice's set; the empty text is mixed. */
-    private static final String OF_CHOICE =
-            "account_id = ? AND motif = ? AND first_choice = ? AND second_choice = ? AND band = ?";
+    private static final String OF_CHOICE = "account_id = ? AND motif = ? AND first_choice = ? "
+            + "AND second_choice = ? AND band = ? AND play_order = ?";
 
     private final JdbcTemplate jdbc;
 
@@ -127,10 +130,10 @@ public class JdbcTacticStore implements TacticStore {
         savePatterns(tactic, rulesVersion);
         jdbc.update("""
                 INSERT INTO training_tactic_member (
-                    motif, band, first_choice, second_choice, puzzle_id, pieces, plies
+                    motif, band, first_choice, second_choice, puzzle_id, pieces, plies, rating
                 )
                 SELECT p.motif, (l.rating - ?) / ? * ? + ?, p.first_choice, p.second_choice,
-                       l.puzzle_id, f.pieces, f.plies
+                       l.puzzle_id, f.pieces, f.plies, l.rating
                 FROM training_puzzle_category category
                 JOIN training_puzzle_ladder_member l ON l.category_id = category.id
                 JOIN training_puzzle_family_fingerprint f
@@ -198,19 +201,19 @@ public class JdbcTacticStore implements TacticStore {
     @Override
     public List<TacticSetPicker.Candidate> candidates(String accountId, Choice choice) {
         return jdbc.query("""
-                SELECT m.puzzle_id, m.pieces, m.plies, COALESCE(had.attempt, 0)
+                SELECT m.puzzle_id, m.pieces, m.plies, m.rating, COALESCE(had.attempt, 0)
                 FROM training_tactic_member m
                 LEFT JOIN (
                     SELECT puzzle_id, MAX(id) AS attempt FROM training_puzzle_attempt
                     WHERE account_id = ? GROUP BY puzzle_id) had ON had.puzzle_id = m.puzzle_id
-                WHERE m.motif = ? AND m.band = ?
+                WHERE m.motif = ? AND (? = %d OR m.band = ?)
                   AND (? = '' OR m.first_choice = ?) AND (? = '' OR m.second_choice = ?)
                   AND m.puzzle_id NOT IN (
                       SELECT s.puzzle_id FROM training_puzzle_performance s
                       WHERE s.account_id = ? AND s.list = 'mastered')
-                """, (row, number) -> new TacticSetPicker.Candidate(
-                        row.getLong(1), row.getInt(2), row.getInt(3), row.getLong(4)),
-                accountId, choice.tactic(), choice.band().low(), text(choice.first()), text(choice.first()),
+                """.formatted(ALL_RATINGS), (row, number) -> new TacticSetPicker.Candidate(
+                        row.getLong(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getLong(5)),
+                accountId, choice.tactic(), band(choice), band(choice), text(choice.first()), text(choice.first()),
                 text(choice.second()), text(choice.second()), accountId);
     }
 
@@ -234,13 +237,13 @@ public class JdbcTacticStore implements TacticStore {
     public void replaceSet(String accountId, Choice choice, List<Long> puzzleIds, long nowMillis) {
         Long id = jdbc.queryForObject("""
                 INSERT INTO training_tactic_set (
-                    account_id, motif, first_choice, second_choice, band, number, created_at_ms
-                ) VALUES (?, ?, ?, ?, ?, 1, ?)
-                ON CONFLICT (account_id, motif, first_choice, second_choice, band) DO UPDATE SET
+                    account_id, motif, first_choice, second_choice, band, play_order, number, created_at_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+                ON CONFLICT (account_id, motif, first_choice, second_choice, band, play_order) DO UPDATE SET
                     number = number + 1, created_at_ms = excluded.created_at_ms
                 RETURNING id
                 """, Long.class, accountId, choice.tactic(), text(choice.first()), text(choice.second()),
-                choice.band().low(), nowMillis);
+                band(choice), choice.order().key(), nowMillis);
         jdbc.update("DELETE FROM training_tactic_set_item WHERE set_id = ?", id);
         List<Object[]> items = new ArrayList<>();
         for (Long puzzleId : puzzleIds) {
@@ -274,7 +277,12 @@ public class JdbcTacticStore implements TacticStore {
     }
 
     private static Object[] key(String accountId, Choice choice) {
-        return new Object[] {accountId, choice.tactic(), text(choice.first()), text(choice.second()), choice.band().low()};
+        return new Object[] {accountId, choice.tactic(), text(choice.first()), text(choice.second()), band(choice),
+                choice.order().key()};
+    }
+
+    private static int band(Choice choice) {
+        return choice.band() == null ? ALL_RATINGS : choice.band().low();
     }
 
     private static String text(@Nullable String choice) {

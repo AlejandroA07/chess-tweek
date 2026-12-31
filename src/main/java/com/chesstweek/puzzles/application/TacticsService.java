@@ -85,7 +85,8 @@ public class TacticsService implements Tactics {
 
     /** False, changing nothing, when every Puzzle of the choice is Mastered. */
     private boolean draw(String accountId, Choice choice) {
-        List<Long> picked = TacticSetPicker.pick(store.candidates(accountId, choice), SET_SIZE, random);
+        List<Long> picked = TacticSetPicker.pick(
+                store.candidates(accountId, choice), choice.order(), SET_SIZE, random);
         if (picked.isEmpty()) {
             return false;
         }
@@ -95,7 +96,7 @@ public class TacticsService implements Tactics {
 
     private boolean playable(Choice choice) {
         int puzzles = store.sizes().stream()
-                .filter(size -> size.tactic().equals(choice.tactic()) && size.band().equals(choice.band())
+                .filter(size -> size.tactic().equals(choice.tactic()) && (choice.band() == null || size.band().equals(choice.band()))
                         && (choice.first() == null || choice.first().equals(size.first()))
                         && (choice.second() == null || Objects.equals(choice.second(), size.second())))
                 .mapToInt(Size::puzzles).sum();

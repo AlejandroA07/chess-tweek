@@ -518,7 +518,7 @@ class PuzzleCorpusLifecycleTest {
             assertThat(narrowing.puzzles()).isEqualTo(1);
             assertThat(narrowing.removedPuzzles()).isEqualTo(1);
             assertThat(narrowing.keptForHistory()).isEqualTo(1);
-            // The set in the 1400-1599 band; the 1600-1799 band stays.
+            // The set at 1400-1449; the one at 1600-1649 stays.
             assertThat(narrowing.placesReset()).isEqualTo(1);
 
             assertThat(corpus.startImport(narrower)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
@@ -608,7 +608,7 @@ class PuzzleCorpusLifecycleTest {
     }
 
     @Test
-    void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndMovesTheSets() throws Exception {
+    void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndKeepsTheSetsOfRatingsThatStay() throws Exception {
         lichess.publish(snapshot(
                 record("L1399", 1399, "fork short", ""), record("L1400", 1400, "fork short", ""),
                 record("L1500", 1500, "fork short", ""), record("L1649", 1649, "fork short", ""),
@@ -629,19 +629,21 @@ class PuzzleCorpusLifecycleTest {
             assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699");
 
-            for (int band : new int[] {1400, 1600}) {
+            // Band 0 is a set of every rating, which always stays.
+            for (int band : new int[] {0, 1400, 1600}) {
                 insertForkSet(jdbc, band);
             }
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1750, 90, 80, 200)).placesReset()).isZero();
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1600, 1900, 90, 80, 200)).placesReset()).isZero();
-            // Another width has other bands.
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1850, 90, 80, 200)).placesReset()).isEqualTo(2);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1750, 90, 80, 200)).placesReset()).isEqualTo(1);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1650, 1950, 90, 80, 200)).placesReset()).isEqualTo(2);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1350, 1750, 90, 80, 200)).placesReset()).isZero();
 
             level.ratingRead(1450);
             assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             level.ratingRead(1700);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699", "L1700");
+            assertThat(jdbc.queryForList("SELECT band FROM training_tactic_set ORDER BY band", Integer.class))
+                    .containsExactly(0, 1600);
             assertThat(level.state().waiting()).isFalse();
             assertThat(lichess.gets).hasValue(1);
 
@@ -774,8 +776,8 @@ class PuzzleCorpusLifecycleTest {
     private static void insertForkSet(JdbcTemplate jdbc, int band) {
         jdbc.update("""
                 INSERT INTO training_tactic_set (
-                    account_id, motif, first_choice, second_choice, band, number, created_at_ms)
-                VALUES ('owner-id', 'fork', 'knight', '', ?, 1, 0)
+                    account_id, motif, first_choice, second_choice, band, play_order, number, created_at_ms)
+                VALUES ('owner-id', 'fork', 'knight', '', ?, 'pieces', 1, 0)
                 """, band);
     }
 

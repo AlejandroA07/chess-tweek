@@ -19,11 +19,14 @@ import puzzleStyles from './PuzzleTraining.module.css'
 import { StartingBoard } from './StartingBoard'
 import { optionsFor, readChoice, saveChoice, type Option, type TacticChoice, type TacticOptions } from './tacticChoice'
 import { tacticText } from './tacticNames'
+import { formatCount } from './puzzleViews'
 import {
   drawTacticSet,
   loadTacticSet,
   loadTacticSizes,
   nextTacticPuzzle,
+  TACTIC_ORDERS,
+  type TacticOrder,
   type TacticSetChoice,
   type TacticSetState,
 } from './tacticsApi'
@@ -131,9 +134,45 @@ function NoPuzzle({ buttons }: { buttons: BoardButtons }) {
   )
 }
 
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+/** A choice's box, and beside it how many puzzles are left after it. */
+function Field({ label, puzzles, children }: { label: string; puzzles: number; children: (id: string) => ReactNode }) {
   const id = useId()
-  return <div className={styles.field}><label htmlFor={id}>{label}</label>{children(id)}</div>
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id}>{label}</label>
+      {children(id)}
+      <Amount puzzles={puzzles} />
+    </div>
+  )
+}
+
+function Amount({ puzzles }: { puzzles: number }) {
+  return <p className={styles.amount}>{formatCount(puzzles)} {puzzles === 1 ? 'puzzle' : 'puzzles'}</p>
+}
+
+const ORDER_NAMES: Record<TacticOrder, string> = { rating: 'Rating', pieces: 'Pieces', random: 'Random' }
+
+/** What each order does with a set. */
+const ORDER_NOTES: Record<TacticOrder, string> = {
+  rating: 'the lowest rating first.',
+  pieces: 'few pieces first, then more, and at the end crowded boards with more moves to find.',
+  random: 'in no order.',
+}
+
+function Orders({ chosen, onChoose }: { chosen: TacticOrder; onChoose: (order: TacticOrder) => void }) {
+  const id = useId()
+  return (
+    <div className={styles.field}>
+      <span id={id}>Order</span>
+      <div className={styles.orders} role="group" aria-labelledby={id}>
+        {TACTIC_ORDERS.map((order) => (
+          <button key={order} type="button" aria-pressed={order === chosen} onClick={() => onChoose(order)}>
+            {ORDER_NAMES[order]}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** Says why an option cannot be chosen. */
@@ -142,17 +181,17 @@ function optionText({ name, enough }: Option) {
 }
 
 function Choices({ options, onChoose }: { options: TacticOptions; onChoose: (change: Partial<TacticChoice>) => void }) {
-  const { chosen, tactics, bands, first, second } = options
+  const { chosen, puzzles, tactics, bands, first, second } = options
   const text = tacticText(chosen.tactic)
   return (
     <>
-      <TacticPicker entries={tactics} chosen={chosen.tactic}
+      <TacticPicker entries={tactics} chosen={chosen.tactic} amount={<Amount puzzles={puzzles.tactic} />}
         onChoose={(tactic) => { if (tactic !== chosen.tactic) onChoose({ tactic, first: null, second: null }) }} />
-      <Choice label={text.first.label} values={first} chosen={chosen.first} onChoose={(value) => onChoose({ first: value })} />
+      <Choice label={text.first.label} puzzles={puzzles.first} values={first} chosen={chosen.first} onChoose={(value) => onChoose({ first: value })} />
       {second !== null && text.second !== null && (
-        <Choice label={text.second.label} values={second} chosen={chosen.second} onChoose={(value) => onChoose({ second: value })} />
+        <Choice label={text.second.label} puzzles={puzzles.second} values={second} chosen={chosen.second} onChoose={(value) => onChoose({ second: value })} />
       )}
-      <Field label="Rating">
+      <Field label="Rating" puzzles={puzzles.second}>
         {(id) => (
           <select id={id} value={chosen.band} onChange={(event) => onChoose({ band: event.target.value })}>
             {bands.map((entry) => (
@@ -161,18 +200,20 @@ function Choices({ options, onChoose }: { options: TacticOptions; onChoose: (cha
           </select>
         )}
       </Field>
+      <Orders chosen={chosen.order} onChoose={(order) => onChoose({ order })} />
     </>
   )
 }
 
-function Choice({ label, values, chosen, onChoose }: {
+function Choice({ label, puzzles, values, chosen, onChoose }: {
   label: string
+  puzzles: number
   values: Option[]
   chosen: string | null
   onChoose: (value: string | null) => void
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} puzzles={puzzles}>
       {(id) => (
         <select id={id} value={chosen ?? ''} onChange={(event) => onChoose(event.target.value === '' ? null : event.target.value)}>
           <option value="">Mixed</option>
@@ -191,8 +232,8 @@ function Notes({ options, set }: { options: TacticOptions; set: TacticSetState |
     <div className={styles.notes}>
       <p>{tacticText(options.chosen.tactic).about}</p>
       <p>
-        {options.puzzles > 20 ? 'Each set has 20 puzzles at random: ' : 'These puzzles all fit in one set: '}
-        a few clear boards first, then fuller ones, and at the end crowded boards with more moves to find.
+        {options.puzzles.second > 20 ? 'Each set has 20 puzzles at random, ' : 'These puzzles all fit in one set, '}
+        {ORDER_NOTES[options.chosen.order]}
       </p>
       {set && <p>Set {set.number}: {set.started} of {set.puzzles} played, {set.clean} solved without a mistake.</p>}
     </div>
@@ -337,7 +378,7 @@ function SetPlayer({ chosen, set, startHost, buttons, onStarted, onChanged, onSe
             name: `Puzzle ${attempt.externalId}`,
             detail: `Lichess ${attempt.rating}`,
             discardable: false,
-            fact: { label: `Set ${next.set.number}`, value: `Puzzle ${next.set.started} of ${next.set.puzzles}` },
+            fact: { label: `Set ${next.set.number}`, value: `${next.set.started} of ${next.set.puzzles}` },
           }
         } catch (failure) {
           // Another window finished the set.

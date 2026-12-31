@@ -6,12 +6,17 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.ToIntFunction;
 import java.util.random.RandomGenerator;
+import java.util.stream.Stream;
+
+import com.chesstweek.puzzles.api.Tactics.Order;
 
 /**
- * Draws a set for Tactical recognition (owner decision, 2026-12-31): at random, first from Puzzles the
- * owner never had, then from those they had longest ago. Of twenty, three have few pieces, the next
- * eleven are fuller, and the last six are crowded with more moves to find. Where a part runs short,
- * the nearest others fill it, and a smaller set keeps the same proportions.
+ * Draws a set for Tactical recognition (owner decisions, 2026-12-31): always at random, first from Puzzles
+ * the owner never had, then from those they had longest ago. {@link Order} says how it is played.
+ *
+ * <p>By pieces, a set of twenty has three clear boards, then eleven fuller ones, then six crowded ones with
+ * more moves to find. Where a part runs short, the nearest others fill it, and a smaller set keeps the
+ * same proportions.
  */
 public final class TacticSetPicker {
 
@@ -24,29 +29,40 @@ public final class TacticSetPicker {
     private static final int HARD_OF_TWENTY = 6;
 
     /** A Puzzle that can be drawn; {@code lastAttempt} is the owner's latest attempt on it, or 0 for none. */
-    public record Candidate(long puzzleId, int pieces, int plies, long lastAttempt) {}
+    public record Candidate(long puzzleId, int pieces, int plies, int rating, long lastAttempt) {}
 
     private TacticSetPicker() {}
 
     /** At most {@code size} Puzzles in the order they are played. */
-    public static List<Long> pick(List<Candidate> candidates, int size, RandomGenerator random) {
+    public static List<Long> pick(List<Candidate> candidates, Order order, int size, RandomGenerator random) {
         List<Candidate> left = new ArrayList<>(candidates);
         int total = Math.min(size, left.size());
+        List<Candidate> picked = switch (order) {
+            case PIECES -> byPieces(left, total, random);
+            case RATING -> take(left, total, candidate -> 0, random).stream()
+                    .sorted(Comparator.comparingInt(Candidate::rating)).toList();
+            case RANDOM -> {
+                List<Candidate> any = take(left, total, candidate -> 0, random);
+                // Those had before are drawn last, but not played last.
+                Collections.shuffle(any, random);
+                yield any;
+            }
+        };
+        return picked.stream().map(Candidate::puzzleId).toList();
+    }
+
+    private static List<Candidate> byPieces(List<Candidate> left, int total, RandomGenerator random) {
         int hard = Math.round(total * HARD_OF_TWENTY / 20f);
         int clear = Math.round(total * CLEAR_OF_TWENTY / 20f);
         // The rarest part chooses first.
         List<Candidate> last = take(left, hard, TacticSetPicker::hardTier, random);
         List<Candidate> first = take(left, clear, candidate -> candidate.pieces() <= FEW_PIECES ? 0 : 1, random);
-        List<Candidate> middle = take(left, total - hard - clear,
-                candidate -> candidate.pieces() > FEW_PIECES ? 0 : 1, random);
+        List<Candidate> middle = take(left, total - hard - clear, candidate ->
+                candidate.pieces() <= FEW_PIECES ? 2 : candidate.pieces() < CROWDED ? 0 : 1, random);
         first.sort(Comparator.comparingInt(Candidate::pieces));
-        Collections.shuffle(middle, random);
-        last.sort(Comparator.comparingInt(TacticSetPicker::hardTier).reversed().thenComparingInt(Candidate::plies));
-        List<Long> picked = new ArrayList<>();
-        for (List<Candidate> part : List.of(first, middle, last)) {
-            part.forEach(candidate -> picked.add(candidate.puzzleId()));
-        }
-        return List.copyOf(picked);
+        middle.sort(Comparator.comparingInt(Candidate::pieces));
+        last.sort(Comparator.comparingInt(TacticSetPicker::hardTier).reversed().thenComparingInt(Candidate::pieces));
+        return Stream.of(first, middle, last).flatMap(List::stream).toList();
     }
 
     /** 0 for a crowded board with a long solution; a long solution alone comes before a crowded board alone. */

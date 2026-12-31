@@ -10,7 +10,7 @@ const PUZZLE_FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
 type SetState = { number: number; puzzles: number; started: number; clean: number }
 
 const size = (tactic: string, first: string, second: string | null, low: number, puzzles: number): TacticSize =>
-  ({ tactic, first, second, band: `${low}-${low + 200}`, low, high: low + 200, puzzles })
+  ({ tactic, first, second, band: `${low}-${low + 50}`, low, high: low + 50, puzzles })
 
 const SIZES = [
   size('fork', 'queen', null, 1500, 25_000), size('fork', 'knight', null, 1500, 9_000), size('fork', 'king', null, 1500, 4),
@@ -64,6 +64,7 @@ function serve({ sizes = SIZES, rating = 1528, sets = {}, answer = () => undefin
     if (request === `GET ${BASE}`) return response({ sizes })
     if (request === 'GET /api/admin/puzzle-corpus') return response(corpus(rating))
     if (request.endsWith('/attempts/7/reveal')) return response(REVEALED)
+    if (request.endsWith('/attempts/7/hint')) return response({ fromSquare: 'c8' })
     const [, choice, action] = /tactics\/(.+)\/(set|sets|attempts)$/.exec(request) ?? []
     const set = sets[choice]
     if (action === 'set') return response({ set: set ?? null })
@@ -93,6 +94,13 @@ const tactic = () => screen.findByRole('button', { name: /^Tactic / })
 const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name })
 const texts = (name: string) => [...select(name).options].map((option) => `${option.textContent}${option.disabled ? ' -' : ''}`)
 const start = () => screen.findByRole('button', { name: 'Start' })
+const amounts = () => screen.getAllByText(/^[\d,]+ puzzles?$/).map((element) => element.textContent)
+/** The solution comes with a second press in the same position. */
+const solution = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+  await screen.findByText(/Press Hint again for the solution/)
+  fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+}
 const pick = async (name: RegExp) => {
   fireEvent.click(await tactic())
   fireEvent.click(within(screen.getByRole('list', { name: 'Tactics' })).getByRole('button', { name }))
@@ -114,9 +122,10 @@ describe('Tactical recognition', () => {
     expect(texts('Piece that forks')).toEqual([
       'Mixed', 'Queen', 'Knight', 'King, too few puzzles -',
     ])
-    expect(texts('Rating')).toEqual(['1500–1699', '1700–1899'])
+    expect(texts('Rating')).toEqual(['All, 1500–1749', '1500–1549', '1700–1749'])
+    expect(amounts()).toEqual(['34,004 puzzles', '34,004 puzzles', '34,004 puzzles'])
     expect(screen.getByText('One piece attacks two targets at the same time.')).toBeInTheDocument()
-    expect(screen.getByText(/^Each set has 20 puzzles at random/)).toBeInTheDocument()
+    expect(screen.getByText('Each set has 20 puzzles at random, few pieces first, then more, and at the end crowded boards with more moves to find.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Questions before you move' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to Practice dashboard' })).toHaveAttribute('href', '#/training/thinking')
     expect(posts(requests)).toEqual([])
@@ -138,23 +147,25 @@ describe('Tactical recognition', () => {
     fireEvent.keyDown(search, { key: 'Escape' })
     expect(await tactic()).toHaveFocus()
 
-    fireEvent.change(select('Rating'), { target: { value: '1700-1900' } })
+    fireEvent.change(select('Rating'), { target: { value: '1700-1750' } })
     fireEvent.click(await tactic())
     expect(names()).toEqual(['Fork', 'Pin'])
   })
 
-  it('has the two choices of each tactic, without numbers, and remembers them', async () => {
+  it('has the two choices of each tactic, with what is left after each, and remembers them', async () => {
     serve()
     const { unmount } = show()
     await pick(/^Pin/)
     expect(await tactic()).toHaveFocus()
     expect(texts('Piece that pins')).toEqual(['Mixed', 'Rook', 'Bishop'])
-    expect(texts('What the pin does')).toEqual(['Mixed', 'Takes the piece', 'Holds the piece'])
+    expect(texts('What the pin does')).toEqual(['Mixed', 'Takes it', 'Holds it'])
     fireEvent.change(select('What the pin does'), { target: { value: 'holds' } })
     expect(texts('Piece that pins')).toEqual(['Mixed', 'Rook', 'Bishop, too few puzzles -'])
-    expect(texts('Rating')).toEqual(['1500–1699', '1700–1899, too few puzzles -'])
+    expect(texts('Rating')).toEqual(['All, 1500–1749', '1500–1549', '1700–1749, too few puzzles -'])
     fireEvent.change(select('Piece that pins'), { target: { value: 'rook' } })
-    expect(texts('What the pin does')).toEqual(['Mixed', 'Takes the piece', 'Holds the piece'])
+    expect(texts('What the pin does')).toEqual(['Mixed', 'Takes it', 'Holds it'])
+    // The tactic, then the piece, then both choices; the rating's box has the same as the last.
+    expect(amounts()).toEqual(['357 puzzles', '340 puzzles', '40 puzzles', '40 puzzles'])
     unmount()
 
     show()
@@ -169,11 +180,36 @@ describe('Tactical recognition', () => {
     expect(select('Piece that forks')).toHaveValue('')
   })
 
+  it('keeps a set for each order, and has every rating together', async () => {
+    const requests = serve({ sets: { 'fork/mixed/mixed/1500-1550/pieces': { number: 1, puzzles: 20, started: 6, clean: 5 } } })
+    const { unmount } = show()
+    expect(await screen.findByRole('button', { name: 'Go on with puzzle 7 of 20' })).toBeInTheDocument()
+    const order = (name: string) => within(screen.getByRole('group', { name: 'Order' })).getByRole('button', { name })
+    expect(order('Pieces')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(order('Rating'))
+    expect(await start()).toBeInTheDocument()
+    expect(order('Rating')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Each set has 20 puzzles at random, the lowest rating first.')).toBeInTheDocument()
+    fireEvent.change(select('Rating'), { target: { value: 'all' } })
+    expect(amounts()[0]).toBe('34,804 puzzles')
+    fireEvent.click(await start())
+    expect(await screen.findByText('1 of 20')).toBeInTheDocument()
+    expect(posts(requests)).toEqual([`POST ${BASE}/fork/mixed/mixed/all/rating/attempts`])
+    unmount()
+
+    show()
+    expect(await screen.findByRole('button', { name: 'Go on with puzzle 2 of 20' })).toBeInTheDocument()
+    expect(select('Rating')).toHaveValue('all')
+    fireEvent.click(order('Pieces'))
+    fireEvent.change(select('Rating'), { target: { value: '1500-1550' } })
+    expect(await screen.findByRole('button', { name: 'Go on with puzzle 7 of 20' })).toBeInTheDocument()
+  })
+
   it("opens at the owner's rating", async () => {
     serve({ rating: 1950 })
     show()
     expect(await start()).toBeInTheDocument()
-    expect(select('Rating')).toHaveValue('1700-1900')
+    expect(select('Rating')).toHaveValue('1700-1750')
   })
 
   it('works when the rating cannot be read, and does not keep asking for it', async () => {
@@ -181,16 +217,16 @@ describe('Tactical recognition', () => {
       request === 'GET /api/admin/puzzle-corpus' ? response({ error: 'corpus_unavailable' }, 503) : undefined })
     show()
     expect(await start()).toBeEnabled()
-    expect(select('Rating')).toHaveValue('1500-1700')
+    expect(select('Rating')).toHaveValue('1500-1550')
     fireEvent.click(await start())
-    expect(await screen.findByText('Puzzle 1 of 20')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 20')).toBeInTheDocument()
     expect(requests.filter((request) => request.endsWith('/puzzle-corpus')).length).toBeLessThanOrEqual(3)
   })
 
   it('plays the set of the choice, and ends it with a result and the next set', async () => {
-    const choice = 'pin/rook/takes/1500-1700'
+    const choice = 'pin/rook/takes/1500-1550/pieces'
     localStorage.setItem('chess-tweek.tactical-recognition.choice',
-      JSON.stringify({ tactic: 'pin', first: 'rook', second: 'takes', band: '1500-1700' }))
+      JSON.stringify({ tactic: 'pin', first: 'rook', second: 'takes', band: '1500-1550' }))
     const sets: Record<string, SetState | undefined> = { [choice]: { number: 2, puzzles: 20, started: 18, clean: 13 } }
     const requests = serve({ sets })
     show()
@@ -198,24 +234,47 @@ describe('Tactical recognition', () => {
 
     // Focus moves in an effect, just after the page has drawn.
     await waitFor(() => expect(screen.getByRole('heading', { name: 'White to move' })).toHaveFocus())
-    expect(screen.getByText('Set 2')).toBeInTheDocument()
-    expect(screen.getByText('Puzzle 19 of 20')).toBeInTheDocument()
+    // Nothing else stands between the side to move and the questions.
+    for (const fact of ['Training List', 'Fast-solve limit', 'Wrong Moves', 'Set 2']) {
+      expect(screen.queryByText(fact)).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: 'Show solution' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/places this puzzle in Hard to Solve/)).not.toBeInTheDocument()
+    expect(screen.getByText('19 of 20')).toBeInTheDocument()
     expect(screen.getByText('Set 2: 19 of 20 played, 13 solved without a mistake.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
+    await solution()
     expect(await screen.findByRole('link', { name: 'Open the source game on Lichess' })).toBeInTheDocument()
     expect(screen.queryByText(/is finished/)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }))
-    expect(await screen.findByText('Puzzle 20 of 20')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
+    expect(await screen.findByText('20 of 20')).toBeInTheDocument()
+    await solution()
     expect(await screen.findByText('Set 2 is finished:')).toBeInTheDocument()
     expect(screen.getByText(/13 of 20 solved without a mistake\.$/, { selector: '[role="status"]' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start set 3' }))
-    expect(await screen.findByText('Puzzle 1 of 20')).toBeInTheDocument()
-    expect(screen.getByText('Set 3')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 20')).toBeInTheDocument()
+    expect(screen.getByText('Set 3: 1 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
     const own = (action: string) => `POST ${BASE}/${choice}/${action}`
     expect(posts(requests).filter((request) => request.startsWith(`POST ${BASE}`)))
       .toEqual([own('attempts'), own('attempts'), own('sets'), own('attempts')])
+  })
+
+  it('gives a new hint after a move, and the solution only for a second press in the same position', async () => {
+    const requests = serve({ answer: (request) => request.endsWith('/attempts/7/moves')
+      ? response({ outcome: 'correct', opponentReply: 'g8f7', wrongMoves: 0, completion: null }) : undefined })
+    show()
+    fireEvent.click(await start())
+    await screen.findByRole('heading', { name: 'White to move' })
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+    expect(await screen.findByText(/Press Hint again for the solution/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^c8, white knight/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'e7, empty' }))
+    await screen.findByText(/find the next move/)
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+    expect(await screen.findByText(/Press Hint again for the solution/)).toBeInTheDocument()
+    expect(requests.filter((request) => request.endsWith('/reveal'))).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
+    expect(await screen.findByText('Solution shown.')).toBeInTheDocument()
   })
 
   it('offers the next set after one that another window finished', async () => {
@@ -224,14 +283,14 @@ describe('Tactical recognition', () => {
     serve({ sets, answer: (request) => {
       if (!request.endsWith('/attempts') || !refuse) return undefined
       refuse = false
-      sets['fork/mixed/mixed/1500-1700'] = { number: 1, puzzles: 20, started: 20, clean: 9 }
+      sets['fork/mixed/mixed/1500-1550/pieces'] = { number: 1, puzzles: 20, started: 20, clean: 9 }
       return response({ error: 'ladder_complete' }, 409)
     } })
     show()
     fireEvent.click(await start())
     expect(await screen.findByRole('alert')).toHaveTextContent('This set is finished.')
     fireEvent.click(await screen.findByRole('button', { name: 'Start set 2' }))
-    expect(await screen.findByText('Puzzle 1 of 20')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 20')).toBeInTheDocument()
   })
 
   it('says when every puzzle of a choice is mastered', async () => {
@@ -277,9 +336,9 @@ describe('Tactical recognition', () => {
       expect(firstSquare()).toBe('a8, empty')
       fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
       expect(firstSquare()).toBe('h1, empty')
-      fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
+      await solution()
       fireEvent.click(await screen.findByRole('button', { name: 'Next puzzle' }))
-      await screen.findByText('Puzzle 2 of 20')
+      await screen.findByText('2 of 20')
       expect(firstSquare()).toBe('a8, empty')
     })
 
@@ -299,7 +358,7 @@ describe('Tactical recognition', () => {
 
     it('make a new set after a question', async () => {
       let refuse = true
-      const sets: Record<string, SetState | undefined> = { 'fork/mixed/mixed/1500-1700': { number: 1, puzzles: 20, started: 7, clean: 5 } }
+      const sets: Record<string, SetState | undefined> = { 'fork/mixed/mixed/1500-1550/pieces': { number: 1, puzzles: 20, started: 7, clean: 5 } }
       const requests = serve({ sets, answer: (request) => {
         if (!request.endsWith('/sets') || !refuse) return undefined
         refuse = false
@@ -355,7 +414,7 @@ describe('Tactical recognition', () => {
     expect(await start()).toBeInTheDocument()
     expect(await tactic()).toHaveTextContent('Pin')
     expect(select('Piece that pins')).toHaveValue('')
-    expect(select('Rating')).toHaveValue('1500-1700')
+    expect(select('Rating')).toHaveValue('1500-1550')
   })
 
   it('reads nothing while the account cannot be read, and reports a lost session', async () => {

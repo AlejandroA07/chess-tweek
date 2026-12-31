@@ -71,14 +71,13 @@ class PuzzleLibraryFilterTest {
 
     @Test
     void splitsTheRangeIntoBandsFromItsLowerEnd() {
-        assertThat(RANGE.bands()).isEqualTo(List.of(band(1400, 1600), band(1600, 1800)));
+        assertThat(RANGE.bands()).hasSize(8).startsWith(band(1400, 1450), band(1450, 1500)).endsWith(band(1750, 1800));
         assertThat(new PuzzleLibraryFilter(1300, 1600, 90, 80, 200).bands())
-                .isEqualTo(List.of(band(1300, 1500), band(1500, 1600)));
-        // A range can start and end at any multiple of 50.
-        assertThat(new PuzzleLibraryFilter(1450, 1650, 90, 80, 200).bands()).isEqualTo(List.of(band(1450, 1650)));
+                .hasSize(6).startsWith(band(1300, 1350)).endsWith(band(1550, 1600));
+        assertThat(new PuzzleLibraryFilter(1450, 1500, 90, 80, 200).bands()).isEqualTo(List.of(band(1450, 1500)));
         // A whole library is split over every rating; no range is fixed (owner decision 9).
-        assertThat(PuzzleLibraryFilter.WHOLE.bands()).hasSize(20)
-                .startsWith(band(100, 300)).contains(band(1500, 1700)).endsWith(band(3900, 4000));
+        assertThat(PuzzleLibraryFilter.WHOLE.bands()).hasSize(78)
+                .startsWith(band(100, 150)).contains(band(1500, 1550)).endsWith(band(3950, 4000));
     }
 
     @Test

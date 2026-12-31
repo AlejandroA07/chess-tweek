@@ -1,4 +1,5 @@
-/* Tactical recognition (docs/specs/tactical-recognition.md): the choices to the left of the board. */
+/* Tactical recognition (docs/specs/tactical-recognition.md): the choices to the left of the board, each a
+   box of half the column with its number of puzzles beside it, next to the board. */
 
 .page {
   width: 100%;
@@ -8,11 +9,61 @@
 .field {
   display: grid;
   flex: none;
-  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
   font-size: 0.875rem;
 }
 
 .field > :is(label, span) {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+
+.field > .amount {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* One of three, side by side. */
+.orders {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.orders button {
+  min-height: 2.25rem;
+  padding: var(--space-1);
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.orders button + button {
+  border-left: 1px solid var(--color-border);
+}
+
+.orders button:hover {
+  color: var(--color-text);
+}
+
+.orders button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.orders button[aria-pressed='true'] {
+  background: var(--color-surface-warm);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -56,6 +107,7 @@
 /* The list pushes the choices under it down, and the column scrolls. */
 .picker {
   display: grid;
+  grid-column: 1 / -1;
   gap: var(--space-1);
   padding: var(--space-2);
   border-radius: var(--radius-control);

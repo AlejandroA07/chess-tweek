@@ -12,21 +12,21 @@ export type ChoiceText = { label: string; values: Record<string, string> }
 type TacticText = { name: string; first: ChoiceText; second: ChoiceText | null }
 
 const piece = (label: string): ChoiceText => ({ label, values: PIECES })
-const MATE = { mate: 'Leads to mate', other: 'Wins something back' }
+const MATE = { mate: 'Mate', other: 'Wins back' }
 
 const TACTICS: Record<TacticKey, TacticText> = {
   fork: { name: 'Fork', first: piece('Piece that forks'), second: null },
   pin: {
     name: 'Pin', first: piece('Piece that pins'),
-    second: { label: 'What the pin does', values: { takes: 'Takes the piece', holds: 'Holds the piece' } },
+    second: { label: 'What the pin does', values: { takes: 'Takes it', holds: 'Holds it' } },
   },
   skewer: {
     name: 'Skewer', first: piece('Piece that skewers'),
-    second: { label: 'What it goes through', values: { king: 'Through the king', piece: 'Through another piece' } },
+    second: { label: 'What it goes through', values: { king: 'The king', piece: 'Another piece' } },
   },
   discoveredAttack: {
     name: 'Discovered attack', first: piece('Piece whose line opens'),
-    second: { label: 'What it does', values: { check: 'Gives check', attack: 'Attacks a piece' } },
+    second: { label: 'What it does', values: { check: 'Check', attack: 'Attack' } },
   },
   doubleCheck: { name: 'Double check', first: piece('Piece that moves'), second: null },
   sacrifice: { name: 'Sacrifice', first: piece('Piece you give up'), second: { label: 'What follows', values: MATE } },
@@ -46,11 +46,11 @@ const TACTICS: Record<TacticKey, TacticText> = {
   },
   quietMove: {
     name: 'Quiet move', first: piece('Piece that moves'),
-    second: { label: 'What follows', values: { mate: 'Leads to mate', other: 'Does not lead to mate' } },
+    second: { label: 'What follows', values: { mate: 'Mate', other: 'No mate' } },
   },
   defensiveMove: {
     name: 'Defensive move', first: piece('Piece that defends'),
-    second: { label: 'What it answers', values: { check: 'Answers a check', quiet: 'A quiet move' } },
+    second: { label: 'What it answers', values: { check: 'A check', quiet: 'No check' } },
   },
   xRayAttack: { name: 'X-ray attack', first: piece('Piece that attacks'), second: null },
   collinearMove: { name: 'Collinear move', first: piece('Piece that moves'), second: null },

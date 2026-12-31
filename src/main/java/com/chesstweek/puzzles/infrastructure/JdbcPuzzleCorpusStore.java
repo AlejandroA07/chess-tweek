@@ -4,7 +4,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -172,45 +171,19 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         return sets;
     }
 
+    /**
+     * The bands whose sets are forgotten. The others keep theirs, and a set of every rating belongs to
+     * none of them, so it stays.
+     */
     private static List<Tactics.Band> lostBands(Range before, Range after) {
-        if (movedBand(before, after)) {
-            return List.of();
-        }
         List<Tactics.Band> lost = new ArrayList<>(PuzzleLibraryFilter.bands(before));
         lost.removeAll(PuzzleLibraryFilter.bands(after));
         return lost;
     }
 
-    /**
-     * Whether the bands only moved, so their sets move with them: one band stays one,
-     * or, as at a new level, a range of the same width shares no band with the one before.
-     */
-    private static boolean movedBand(Range before, Range after) {
-        List<Tactics.Band> from = PuzzleLibraryFilter.bands(before);
-        List<Tactics.Band> to = PuzzleLibraryFilter.bands(after);
-        return from.size() == to.size() && (from.size() == 1
-                || (width(before) == width(after) && Collections.disjoint(from, to)));
-    }
-
-    private static int width(Range range) {
-        return range.high() - range.low();
-    }
-
     private static boolean same(
             Map<PuzzleFeature, Range> before, Map<PuzzleFeature, Range> after, PuzzleFeature feature) {
         return before.get(feature).equals(after.get(feature));
-    }
-
-    /** Moves every set to the band at the same position, starting from the end the bands move to. */
-    private void moveBands(Range before, Range after) {
-        List<Tactics.Band> from = PuzzleLibraryFilter.bands(before);
-        List<Tactics.Band> to = PuzzleLibraryFilter.bands(after);
-        boolean up = to.getFirst().low() > from.getFirst().low();
-        for (int step = 0; step < from.size(); step++) {
-            int band = up ? from.size() - 1 - step : step;
-            jdbc.update("UPDATE training_tactic_set SET band = ? WHERE band = ?",
-                    to.get(band).low(), from.get(band).low());
-        }
     }
 
     @Override
@@ -426,9 +399,6 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
         Range to = after.get(PuzzleFeature.TACTIC_PATTERNS);
         for (Tactics.Band band : lostBands(from, to)) {
             jdbc.update("DELETE FROM training_tactic_set WHERE band = ?", band.low());
-        }
-        if (movedBand(from, to)) {
-            moveBands(from, to);
         }
         categories.refreshCounts();
     }

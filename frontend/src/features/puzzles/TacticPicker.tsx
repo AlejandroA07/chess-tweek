@@ -1,13 +1,15 @@
 // The tactic to practise: a button with the chosen one, which opens the whole list with a search
 // (docs/specs/tactical-recognition.md).
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import styles from './TacticalRecognition.module.css'
 
 type PickerEntry<K extends string> = { value: K; name: string }
 
-export function TacticPicker<K extends string>({ entries, chosen, onChoose }: {
+export function TacticPicker<K extends string>({ entries, chosen, amount, onChoose }: {
   entries: PickerEntry<K>[]
   chosen: K
+  /** Stands beside the button. */
+  amount: ReactNode
   onChoose: (value: K) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -24,6 +26,7 @@ export function TacticPicker<K extends string>({ entries, chosen, onChoose }: {
         aria-controls={open ? `${id}-list` : undefined} aria-labelledby={`${id}-label ${id}-button`} onClick={() => setOpen(!open)}>
         <span>{entries.find(({ value }) => value === chosen)?.name}</span>
       </button>
+      {amount}
       {open && (
         <div id={`${id}-list`} className={styles.picker}>
           <PickerList entries={entries} chosen={chosen}

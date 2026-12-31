@@ -254,6 +254,32 @@ class PatternFamilyMigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_tactic_set_item", Integer.class)).isZero();
     }
 
+    @Test
+    void setsOfWiderRatingsStartAgainAndEachOrderHasItsOwn(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "78");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("INSERT INTO training_puzzle_family_fingerprint VALUES ('fork', 1, 1, 'r-k-q', 14, 3)");
+        jdbc.update("INSERT INTO training_tactic_set VALUES (1, 'owner', 'fork', 'queen', '', 1500, 1, 0)");
+        jdbc.update("INSERT INTO training_tactic_set_item VALUES (1, 1, 7, NULL)");
+        jdbc.update("INSERT INTO training_tactic_size VALUES ('fork', 1500, 'queen', '', 20)");
+
+        migrate(dataSource, "79");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_family_fingerprint", Integer.class)).isOne();
+        for (String table : new String[] {"set", "set_item", "size", "member"}) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_tactic_" + table, Integer.class))
+                    .as(table).isZero();
+        }
+        jdbc.update("INSERT INTO training_tactic_set VALUES (1, 'owner', 'fork', '', '', 0, 'rating', 1, 0)");
+        jdbc.update("INSERT INTO training_tactic_set VALUES (2, 'owner', 'fork', '', '', 0, 'random', 1, 0)");
+        for (String values : new String[] {"'', 0, 'rating'", "'', 50, 'rating'", "'', 1500, 'plies'"}) {
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO training_tactic_set VALUES (3, 'owner', 'fork', '', " + values + ", 1, 0)"))
+                    .as(values).isInstanceOf(DataAccessException.class).hasMessageContaining("constraint failed");
+        }
+    }
+
     private static void insertRows(JdbcTemplate jdbc, String motif) {
         jdbc.update("INSERT INTO training_puzzle_family_fingerprint VALUES (?, 1, 1, 'r_r-k-q', 14, 3)", motif);
         jdbc.update("INSERT INTO training_puzzle_family_member VALUES (?, 'rook', 1500, 14, 3, 1650, 1)", motif);

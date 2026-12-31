@@ -36,6 +36,8 @@ public final class TacticsController {
     private static final Pattern WORD = Pattern.compile("[a-z]{3,20}");
     /** The path's word for a choice that is left open. */
     private static final String MIXED = "mixed";
+    /** The path's word for every rating. */
+    private static final String ALL_RATINGS = "all";
 
     private final LichessSessionAuthorizer sessionAuthorizer;
     private final Tactics tactics;
@@ -56,14 +58,15 @@ public final class TacticsController {
                         .toList())));
     }
 
-    @GetMapping("/{tactic}/{first}/{second}/{band}/set")
+    @GetMapping("/{tactic}/{first}/{second}/{band}/{order}/set")
     public ResponseEntity<?> set(
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("tactic") String tactic,
             @PathVariable("first") String first,
             @PathVariable("second") String second,
-            @PathVariable("band") String band) {
-        Tactics.Choice choice = choice(tactic, first, second, band);
+            @PathVariable("band") String band,
+            @PathVariable("order") String order) {
+        Tactics.Choice choice = choice(tactic, first, second, band, order);
         if (choice == null) {
             return TrainingRequests.error(HttpStatus.BAD_REQUEST, TrainingErrorCodes.INVALID_REQUEST);
         }
@@ -71,15 +74,16 @@ public final class TacticsController {
                 new PresentTacticSetResponse(tactics.set(account, choice).map(TacticsController::response).orElse(null))));
     }
 
-    @PostMapping("/{tactic}/{first}/{second}/{band}/attempts")
+    @PostMapping("/{tactic}/{first}/{second}/{band}/{order}/attempts")
     public ResponseEntity<?> next(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("tactic") String tactic,
             @PathVariable("first") String first,
             @PathVariable("second") String second,
-            @PathVariable("band") String band) {
-        Tactics.Choice choice = choice(tactic, first, second, band);
+            @PathVariable("band") String band,
+            @PathVariable("order") String order) {
+        Tactics.Choice choice = choice(tactic, first, second, band, order);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, choice != null, account -> {
             Tactics.Next next = tactics.next(account, choice);
             return switch (next.outcome()) {
@@ -95,15 +99,16 @@ public final class TacticsController {
     }
 
     /** Draws the next set in place of the present one. */
-    @PostMapping("/{tactic}/{first}/{second}/{band}/sets")
+    @PostMapping("/{tactic}/{first}/{second}/{band}/{order}/sets")
     public ResponseEntity<?> newSet(
             HttpServletRequest request,
             @CookieValue(name = LichessSessionService.COOKIE_NAME, required = false) String sealedSession,
             @PathVariable("tactic") String tactic,
             @PathVariable("first") String first,
             @PathVariable("second") String second,
-            @PathVariable("band") String band) {
-        Tactics.Choice choice = choice(tactic, first, second, band);
+            @PathVariable("band") String band,
+            @PathVariable("order") String order) {
+        Tactics.Choice choice = choice(tactic, first, second, band, order);
         return TrainingRequests.write(request, sessionAuthorizer, sealedSession, choice != null, account ->
                 switch (tactics.newSet(account, choice)) {
                     case DRAWN -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
@@ -121,13 +126,15 @@ public final class TacticsController {
     }
 
     /** The choice a path names, or null when it is not well formed. */
-    private static Tactics.@Nullable Choice choice(String tactic, String first, String second, String bandKey) {
+    private static Tactics.@Nullable Choice choice(
+            String tactic, String first, String second, String bandKey, String orderKey) {
         Tactics.Band band = Tactics.Band.fromKey(bandKey).orElse(null);
-        if (band == null || !Tactics.TACTICS.contains(tactic)
+        Tactics.Order order = Tactics.Order.fromKey(orderKey).orElse(null);
+        if ((band == null && !bandKey.equals(ALL_RATINGS)) || order == null || !Tactics.TACTICS.contains(tactic)
                 || !WORD.matcher(first).matches() || !WORD.matcher(second).matches()) {
             return null;
         }
-        return new Tactics.Choice(tactic, open(first), open(second), band);
+        return new Tactics.Choice(tactic, open(first), open(second), band, order);
     }
 
     private static @Nullable String open(String word) {

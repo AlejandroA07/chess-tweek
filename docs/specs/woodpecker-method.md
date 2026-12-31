@@ -9,7 +9,7 @@ A Woodpecker training mode with the method of *The Woodpecker Method* (Axel Smit
 ## Owner decisions
 
 1. **Lichess puzzles, the book's method (2026-12-26).** The book's own exercises are dropped. This replaces the earlier decisions about the book's 984 exercises and its easy and intermediate levels.
-2. **A stand-alone feature under Training (2026-12-25).** Woodpecker has its own card and sub-menu entry, after Tactic patterns, at `#/training/woodpecker`. It shares nothing with other features and nothing else affects it:
+2. **A stand-alone feature under Training (2026-12-25).** Woodpecker has its own card and sub-menu entry, after Tactical recognition, at `#/training/woodpecker`. It shares nothing with other features and nothing else affects it:
    - its attempts do not count in the Training Lists or in any other feature's progress;
    - a set keeps its puzzles when the app's rating or the library changes. Trimming the library and a backup keep them too.
 3. **The ratings (2026-12-26).** The 50 points that end 200 below the level (`docs/specs/player-rating.md`): level 1650 gives 1400 to 1449, level 1500 gives 1250 to 1299. They always follow the rating and are never fixed in the code.
@@ -53,9 +53,9 @@ For each cycle: the days, the solving time, the points, the accuracy (the share 
 
 ## The page
 
-One screen, as the owner asked on 2026-12-31: the board, with every choice beside it. It is the layout of Tactic patterns (`pattern-families.md`, "The Tactic patterns page") and uses the same shared part, `BoardWithChoices`.
+One screen, as the owner asked on 2026-12-31: the board, with every choice beside it. It is the layout of Tactical recognition (`tactical-recognition.md`) and uses the same shared part, `BoardWithChoices`.
 
-- **Left of the board:** a box for each set, with only its name. Under the boxes: what the chosen set holds, its cycle, puzzles done and ratings, what comes next, **Start**, and the method in short.
+- **Left of the board:** a box for each set, with only its name. Under the boxes: what the chosen set holds, its cycle, puzzles done and ratings, what comes next, and the method in short. **Start** stands at the foot of the column, where Tactical recognition has it; in a narrow window it stands over the boxes.
 - **Right of the board:** the open puzzle with Pause and Show solution, the questions to ask before a move, and at the foot the Explorer's buttons.
 - **The Explorer's buttons:** the step arrows; **New set**, which asks before it ends an unfinished set; **Flip board**, until the next puzzle; and the settings gear with Woodpecker's own rating. There is no Draw arrow button; right-drag still draws.
 - **Start.** The starting position stands on the board until the owner presses Start, Continue or Start cycle, because opening a puzzle starts its clock.

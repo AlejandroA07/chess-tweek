@@ -52,14 +52,14 @@
   cursor: pointer;
 }
 
-.start {
+.step {
   display: grid;
   flex: none;
   gap: var(--space-3);
   font-size: 0.9375rem;
 }
 
-.start p,
+.step p,
 .note {
   margin: 0;
 }

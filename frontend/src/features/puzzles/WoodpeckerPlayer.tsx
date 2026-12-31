@@ -50,10 +50,12 @@ type Phase =
  * Solves one set's puzzles in their order (docs/specs/woodpecker-method.md, "Solving"). It says
  * nothing about a puzzle before its end: no theme, rating, opening, number of moves or hint.
  */
-export function WoodpeckerPlayer({ entry, overview, startHost, replaced, onReplaced, onStart, onSessionFailure }: {
+export function WoodpeckerPlayer({ entry, overview, stepHost, startHost, replaced, onReplaced, onStart, onSessionFailure }: {
   entry: WoodpeckerEntry
   overview: Woodpecker
-  /** The place for Start among the choices, left of the board; null while it is not there yet. */
+  /** The place among the choices for what comes next; null while it is not there yet. */
+  stepHost: HTMLElement | null
+  /** The place for Start at the foot of the choices, left of the board; null while it is not there yet. */
   startHost: HTMLElement | null
   /** This player took the place of another because a new set was made. */
   replaced: boolean
@@ -218,19 +220,21 @@ export function WoodpeckerPlayer({ entry, overview, startHost, replaced, onRepla
   const open = phase.kind === 'loading' || phase.kind === 'playing' || phase.kind === 'paused'
 
   // Start stands with the set, left of the board. The results wait until no puzzle is open.
-  const startArea = startHost !== null && createPortal(<>
-    {notice !== null && phase.kind === 'ready' && <p role="status">{notice}</p>}
-    <NextStep set={set} />
-    {error !== null && phase.kind === 'ready' && <p className={puzzleStyles.error} role="alert">{error}</p>}
-    {!open && <div className={puzzleStyles.playerActions}>
+  const startArea = <>
+    {stepHost !== null && createPortal(<>
+      {notice !== null && phase.kind === 'ready' && <p role="status">{notice}</p>}
+      <NextStep set={set} />
+      {error !== null && phase.kind === 'ready' && <p className={puzzleStyles.error} role="alert">{error}</p>}
+    </>, stepHost)}
+    {startHost !== null && !open && createPortal(<div className={puzzleStyles.playerActions}>
       {phase.kind === 'ready' && <button ref={startRef} className={puzzleStyles.primaryButton} type="button"
         disabled={needsNewSet(set) && overview.library !== 'ready'} onClick={() => void start()}>{startLabel(set)}</button>}
       {hasResults && <button className={puzzleStyles.secondaryButton} type="button"
         onClick={() => setShowResults(!showResults)}>
         {showResults ? 'Back to the board' : 'Results'}
       </button>}
-    </div>}
-  </>, startHost)
+    </div>, startHost)}
+  </>
 
   // The board's buttons keep their place at the foot of the right column, also without a board.
   const boardShown = phase.kind === 'ready' || phase.kind === 'playing' || phase.kind === 'done'

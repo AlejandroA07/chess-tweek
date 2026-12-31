@@ -37,11 +37,11 @@ describe('FeatureRating', () => {
   it('sets a rating for one feature and reloads it once its puzzles are ready', async () => {
     const writes = stub([APP, PREPARING, OWN])
     const onReady = vi.fn()
-    render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={onReady} />)
+    render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={onReady} />)
 
-    expect(await screen.findByText('Tactic patterns: puzzles rated 1400–1699, from the app’s rating.')).toBeInTheDocument()
+    expect(await screen.findByText('Tactical recognition follows your rating, 1650: puzzles rated 1400–1699.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change the rating here' }))
-    const input = screen.getByLabelText('Rating for Tactic patterns only')
+    const input = screen.getByLabelText('Rating for Tactical recognition only')
     expect(input).toHaveValue(1650)
     expect(input).toHaveFocus()
     for (const value of ['399', '3201', '1350.5', '']) {
@@ -57,58 +57,58 @@ describe('FeatureRating', () => {
     expect(writes).toEqual([{ url: '/api/admin/puzzle-corpus/level/features/tactic_patterns', body: { rating: 1350 } }])
 
     await waitFor(() => expect(onReady).toHaveBeenCalledOnce(), { timeout: 4000 })
-    expect(screen.getByText('Tactic patterns: puzzles rated 1100–1399, from the rating set here, 1350.')).toBeInTheDocument()
+    expect(screen.getByText('Tactical recognition: puzzles rated 1100–1399, from the rating set here, 1350.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('goes back to the rating of the app', async () => {
     const writes = stub([OWN, APP])
-    render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={() => undefined} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Use the app’s rating, 1650' }))
-    expect(await screen.findByText(/from the app’s rating/)).toBeInTheDocument()
+    expect(await screen.findByText(/follows your rating/)).toBeInTheDocument()
     expect(writes).toEqual([{ url: '/api/admin/puzzle-corpus/level/features/tactic_patterns', body: { rating: null } }])
   })
 
   it('names the ratings chosen in Settings while the library does not follow the rating', async () => {
     const chosen = { fileKept: true, stored: { importerVersion: 'v1' }, latestImport: null }
     stub([OWN, APP], chosen, false)
-    const { unmount } = render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    const { unmount } = render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={() => undefined} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Use the ratings chosen in Settings' }))
-    expect(await screen.findByText('Tactic patterns: puzzles rated 1400–1699, the ratings you chose in Settings.')).toBeInTheDocument()
+    expect(await screen.findByText('Tactical recognition: puzzles rated 1400–1699, the ratings you chose in Settings.')).toBeInTheDocument()
     unmount()
 
     // Woodpecker always follows the rating.
     stub([{ ...APP, feature: 'woodpecker', low: 1400, high: 1450 }], chosen, false)
     render(<FeatureRating feature="woodpecker" name="Woodpecker" onReady={() => undefined} />)
-    expect(await screen.findByText('Woodpecker: puzzles rated 1400–1449, from the app’s rating.')).toBeInTheDocument()
+    expect(await screen.findByText('Woodpecker follows your rating, 1650: puzzles rated 1400–1449.')).toBeInTheDocument()
   })
 
   it('says that the puzzles need the whole library when only the starter pack is there', async () => {
     stub([PREPARING], { fileKept: false, stored: { importerVersion: 'starter-pack-v1' }, latestImport: null })
-    render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={() => undefined} />)
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('come with the next download of the whole library'))
   })
 
   it.each(['downloading', 'importing', 'finalizing'])('prepares them while the kept file is stored again (%s)', async (phase) => {
     // The file now belongs to the running import, so the server no longer reports it as kept.
     stub([PREPARING], { fileKept: false, stored: { importerVersion: 'v1' }, latestImport: { phase } })
-    render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={() => undefined} />)
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Preparing the puzzles for the new rating'))
   })
 
   it('keeps the typed rating when saving fails, and shows nothing when the rating cannot be read', async () => {
     stub([APP, 'fails'])
-    const { unmount } = render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    const { unmount } = render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={() => undefined} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Change the rating here' }))
-    fireEvent.change(screen.getByLabelText('Rating for Tactic patterns only'), { target: { value: '1350' } })
+    fireEvent.change(screen.getByLabelText('Rating for Tactical recognition only'), { target: { value: '1350' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be changed')
-    expect(screen.getByLabelText('Rating for Tactic patterns only')).toHaveValue(1350)
+    expect(screen.getByLabelText('Rating for Tactical recognition only')).toHaveValue(1350)
     unmount()
 
     stub([{ ...APP, feature: 'puzzles' }])
-    const { container } = render(<FeatureRating feature="tactic_patterns" name="Tactic patterns" onReady={() => undefined} />)
+    const { container } = render(<FeatureRating feature="tactic_patterns" name="Tactical recognition" onReady={() => undefined} />)
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
   })

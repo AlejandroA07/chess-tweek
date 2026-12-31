@@ -123,7 +123,7 @@ export function PlayerRating() {
 }
 
 const FEATURE_NAMES: Record<FeatureKey, string> = {
-  tactic_patterns: 'Tactic patterns',
+  tactic_patterns: 'Tactical recognition',
   puzzles: 'Random, Themes and Openings',
   woodpecker: 'Woodpecker',
 }

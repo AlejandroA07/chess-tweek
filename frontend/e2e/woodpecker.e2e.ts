@@ -112,6 +112,7 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
     expect((await boxOf(page.getByRole('radio', { name: 'Opening' }))).right).toBeLessThan(board.x)
     expect((await boxOf(start)).right).toBeLessThan(board.x)
     expect((await boxOf(start)).bottom).toBeLessThanOrEqual(height)
+    expect((await boxOf(start)).y).toBeGreaterThan((await boxOf(page.getByRole('radio', { name: 'Opening' }))).bottom)
     // The board's buttons keep their place, before a puzzle and during one, and their box fits.
     const gear = page.getByRole('button', { name: 'Settings', exact: true })
     const gearPlace = await boxOf(gear)
@@ -159,7 +160,8 @@ test('in a narrow window the Woodpecker puzzle comes under the board, before the
   const choice = await boxOf(page.getByRole('radio', { name: 'Opening' }))
   const gear = await boxOf(page.getByRole('button', { name: 'Settings', exact: true }))
   expect(gear.y).toBeGreaterThanOrEqual(board.bottom)
-  expect(choice.y).toBeGreaterThan(gear.bottom)
-  expect(start.y).toBeGreaterThan(choice.bottom)
+  // Start stands over the choices here, nearer the board, as on Tactical recognition.
+  expect(start.y).toBeGreaterThan(gear.bottom)
+  expect(choice.y).toBeGreaterThan(start.bottom)
   expect(choice.right).toBeLessThanOrEqual(820)
 })

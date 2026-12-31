@@ -350,7 +350,7 @@ describe('AdminPuzzleCorpus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
 
     expect(await screen.findByText('Removes 5,593,000 stored Puzzles.')).toBeInTheDocument()
-    expect(screen.getByText(/Forgets your place in 3 packages/)).toHaveTextContent('412 Puzzles stay because of your history.')
+    expect(screen.getByText(/Forgets your place in 3 sets/)).toHaveTextContent('412 Puzzles stay because of your history.')
     expect(screen.getByRole('button', { name: 'Remove and rebuild' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Keep current library' }))
     expect(screen.queryByText('Removes 5,593,000 stored Puzzles.')).not.toBeInTheDocument()

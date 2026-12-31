@@ -36,7 +36,8 @@ export function Woodpecker({ address, onSessionFailure }: {
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const [choice, setChoice] = useState(() => address ?? readSetChoice())
-  /** Where the player shows what comes next and Start, among the choices. */
+  /** Where the player shows what comes next, among the choices, and Start, at their foot. */
+  const [stepHost, setStepHost] = useState<HTMLDivElement | null>(null)
   const [startHost, setStartHost] = useState<HTMLDivElement | null>(null)
   /** A new set begins at cycle 1, so the player starts afresh with it. */
   const [replaced, setReplaced] = useState(0)
@@ -63,11 +64,11 @@ export function Woodpecker({ address, onSessionFailure }: {
   return <div className={styles.page}>
     <CornerLink href={THINKING_HOME} label="Back to Practice dashboard" />
     <h2 className={puzzleStyles.visuallyHidden}>The board</h2>
-    <BoardWithChoices label="Woodpecker" choices={<>
+    <BoardWithChoices label="Woodpecker" startRef={setStartHost} choices={<>
       {overview !== undefined && entry !== undefined && <>
         <SetChoice kinds={overview.kinds} chosen={entry.kind} onChoose={choose} />
         <SetNotes entry={entry} />
-        <div ref={setStartHost} className={styles.start} />
+        <div ref={setStepHost} className={styles.step} />
         {entry.current?.ratingChanged === true && entry.current.status !== 'finished' && <p className={styles.note}>
           Your Woodpecker rating changed. This set keeps its puzzles. A new set has puzzles
           rated {overview.low}–{overview.high - 1} and starts at cycle 1: use the round arrow, New set, right of the board.
@@ -86,7 +87,7 @@ export function Woodpecker({ address, onSessionFailure }: {
     </>}>
       {overview !== undefined && entry !== undefined
         ? <WoodpeckerPlayer key={`${entry.kind}/${replaced}`} entry={entry} overview={overview}
-            startHost={startHost} replaced={replaced > 0} onReplaced={() => setReplaced(replaced + 1)}
+            stepHost={stepHost} startHost={startHost} replaced={replaced > 0} onReplaced={() => setReplaced(replaced + 1)}
             onStart={() => choose(entry.kind)} onSessionFailure={onSessionFailure} />
         : <BoardBesideChoices board={<StartingBoard />} info={null} controls={null} />}
     </BoardWithChoices>

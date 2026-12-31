@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { ChessBoard } from '../chess/ChessBoard'
 import styles from './BoardLayout.module.css'
 import { ThinkingQuestions } from './ThinkingQuestions'
@@ -35,15 +35,22 @@ export function BoardLayout({ board, info, controls, label, labelledBy }: {
 }
 
 /**
- * The same screen for a page that chooses its puzzles beside the board (docs/specs/pattern-families.md):
- * the choices to the left, and in `children` a {@link BoardBesideChoices} with the rest.
+ * The same screen for a page that chooses its puzzles beside the board (docs/specs/tactical-recognition.md):
+ * the choices to the left with the button that starts them at their foot, and in `children` a
+ * {@link BoardBesideChoices} with the rest. The page gives `startRef`'s element to what draws that button.
  */
-export function BoardWithChoices({ label, choices, children }: { label: string; choices: ReactNode; children: ReactNode }) {
+export function BoardWithChoices({ label, choices, startRef, children }: {
+  label: string
+  choices: ReactNode
+  startRef: Ref<HTMLDivElement>
+  children: ReactNode
+}) {
   return (
     <section className={styles.layout} aria-label={label} data-title-beside data-no-bar data-choices>
       <div className={styles.side} data-area="choices">
         <div className={styles.sideInner}>
           <div className={styles.info}>{choices}</div>
+          <div ref={startRef} className={styles.start} />
         </div>
       </div>
       {children}

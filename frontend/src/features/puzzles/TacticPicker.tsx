@@ -1,10 +1,9 @@
 // The tactic to practise: a button with the chosen one, which opens the whole list with a search
 // (docs/specs/tactical-recognition.md).
 import { useEffect, useId, useRef, useState } from 'react'
-import { formatCount } from './puzzleViews'
 import styles from './TacticalRecognition.module.css'
 
-type PickerEntry<K extends string> = { value: K; name: string; puzzles: number }
+type PickerEntry<K extends string> = { value: K; name: string }
 
 export function TacticPicker<K extends string>({ entries, chosen, onChoose }: {
   entries: PickerEntry<K>[]
@@ -54,11 +53,10 @@ function PickerList<K extends string>({ entries, chosen, onChoose }: {
         onChange={(event) => setText(event.target.value)} />
       {found.length === 0 && <p role="status">Nothing has that name.</p>}
       <ul aria-label="Tactics">
-        {found.map(({ value, name, puzzles }) => (
+        {found.map(({ value, name }) => (
           <li key={value}>
             <button type="button" aria-current={value === chosen || undefined} onClick={() => onChoose(value)}>
-              <span>{name}</span>
-              <span className={styles.count}>{formatCount(puzzles)}</span>
+              {name}
             </button>
           </li>
         ))}

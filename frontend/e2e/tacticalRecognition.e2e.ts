@@ -44,8 +44,11 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
     const start = await boxOf(page.getByRole('button', { name: START }))
     const tactic = page.getByRole('button', { name: /^Tactic / })
     expect((await boxOf(tactic)).right).toBeLessThan(board.x)
-    expect(start.x).toBeGreaterThan(board.right)
+    // Start is at the foot of the choices, next to the board.
+    expect(start.right).toBeLessThan(board.x)
+    expect(board.x - start.right).toBeLessThan(30)
     expect(start.bottom).toBeLessThanOrEqual(height)
+    expect(board.bottom - start.bottom).toBeLessThan(30)
     // The page itself has nothing to scroll to.
     const overflow = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
     expect(await overflow()).toBeLessThanOrEqual(1)
@@ -53,8 +56,10 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
     // The open list and a tactic with two choices scroll inside the column.
     await tactic.click()
     expect(await overflow()).toBeLessThanOrEqual(1)
+    expect(await boxOf(page.getByRole('button', { name: START }))).toEqual(start)
     await page.getByRole('button', { name: /^Pin/ }).click()
     await expect(page.getByRole('combobox', { name: 'What the pin does' })).toBeVisible()
+    await expect(page.getByRole('button', { name: START })).toBeVisible()
     expect(await overflow()).toBeLessThanOrEqual(1)
     expect(await boxOf(page.locator('[data-active-board]'))).toEqual(board)
 

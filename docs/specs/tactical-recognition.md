@@ -4,14 +4,14 @@ Status: decided by the owner on 2026-12-31, after using the page while it was na
 
 ## What the owner asked for
 
-A list of 25,000 queen forks does not feel like something to solve, and it began with hundreds of nearly empty boards. The owner wants short sets, at random, that get harder to read: more pieces on the board and more moves to find. The numbers on the page should match each other, and every tactic should be chosen by the piece that acts in it.
+A list of 25,000 queen forks does not feel like something to solve, and it began with hundreds of nearly empty boards. The owner wants short sets, at random, that get harder to read: more pieces on the board and more moves to find. Every tactic should be chosen by the piece that acts in it.
 
 ## Owner decisions (2026-12-31)
 
 1. **Name:** Tactical recognition. The address is `#/training/tactical-recognition`; every older address opens it.
 2. **Two choices for each tactic,** and Rating. Both start on **Mixed**. They replace How alike and Group.
 3. **Sets of 20,** drawn at random from the puzzles the owner has not had yet: three with few pieces, then eleven middlegames, then six crowded boards with more moves to find. This replaces "fewest pieces first".
-4. **Every number is for the chosen rating step only.**
+4. **What can be chosen is for the chosen rating step only.** The page shows no numbers of puzzles: the owner had them taken off after trying it, as they do not help to choose.
 5. **The Explorer's buttons:** the step arrows, a new set, flip board, and a settings gear with the rating this page follows (`player-rating.md`). There is no Draw arrow button; right-drag still draws.
 6. **These left the page** and stay in Puzzles, under Themes: kingside and queenside attack, exposed king, zugzwang, advanced pawn, discovered check, and the named mates. Several pieces share the work in them, or the piece is always the same.
 
@@ -54,7 +54,7 @@ A tactic or choice needs at least 10 puzzles at the rating. One with fewer is sh
 
 One screen with the board on it at once (owner decision, 2026-12-30). `BoardWithChoices` in `frontend/src/shared/ui/BoardLayout.tsx` is the shared layout.
 
-- **Left of the board:** Tactic, a list with a search; its choices; Rating; what the tactic is; and how far the set is.
+- **Left of the board:** Tactic, a list with a search; its choices; Rating; what the tactic is; and how far the set is. **Start** is at the foot of this column, next to the board (owner decision, 2026-12-31). In a narrow window it stands over the choices.
 - **Right of the board:** the puzzle's facts, the questions to ask before a move, and the buttons.
 - **Start.** The starting position stands on the board until the owner presses **Start**. Starting counts a puzzle as played, so opening the page or looking through the tactics starts none.
 - **Moves count only from the present position.** A move tried at an earlier position is not sent: the board returns to the present position and says so (`latestOnly` in `frontend/src/shared/chess/ChessBoard.tsx`, on every board where the server checks moves). A wrong move is named, so the owner sees which move was checked.
@@ -66,7 +66,7 @@ One screen with the board on it at once (owner decision, 2026-12-30). `BoardWith
 
 - Every puzzle of a set has the chosen tactic, choices and rating, and passes the library's filter.
 - A set has no puzzle twice, and no puzzle had before while enough new ones are left.
-- The numbers of the first and of the second choice, each with Mixed, are for the same rating step and the present other choice.
+- A choice that cannot be made has fewer than 10 puzzles at the rating with the present other choice, and says so.
 - The puzzles are rebuilt after every import, never on a request.
 
 ## Maybe later

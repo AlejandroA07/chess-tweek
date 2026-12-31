@@ -29,23 +29,22 @@ export function saveChoice(choice: TacticChoice) {
   }
 }
 
-/** One value to choose with its puzzles; one with too few is shown and cannot be chosen. */
-export type Option = { value: string; name: string; puzzles: number; enough: boolean }
-
-export type BandOption = Option & { low: number; high: number }
+/** One value to choose; one with too few puzzles is shown and cannot be chosen. */
+export type Option = { value: string; name: string; enough: boolean }
 
 export type TacticOptions = {
   chosen: TacticSetChoice
+  /** How many puzzles the choice has. */
   puzzles: number
   tactics: (Option & { value: TacticKey })[]
-  bands: BandOption[]
-  /** The puzzles with this choice left mixed, and its values; null when the tactic has no second choice. */
-  first: { mixed: number; options: Option[] }
-  second: { mixed: number; options: Option[] } | null
+  bands: Option[]
+  first: Option[]
+  /** Null when the tactic has no second choice. */
+  second: Option[] | null
 }
 
 /**
- * Everything the page offers for a choice, with every number for the chosen rating step only. A part
+ * Everything the page offers for a choice, by the puzzles of the chosen rating step only. A part
  * of the choice with too few puzzles becomes mixed. Null when the library has no tactic to play.
  */
 export function optionsFor(sizes: TacticSize[], choice: TacticChoice, rating: number | undefined): TacticOptions | null {
@@ -56,7 +55,7 @@ export function optionsFor(sizes: TacticSize[], choice: TacticChoice, rating: nu
       && (wanted.second == null || size.second === wanted.second))
     .reduce((sum, { puzzles }) => sum + puzzles, 0)
   const option = <V extends string>(value: V, name: string, puzzles: number) =>
-    ({ value, name, puzzles, enough: puzzles >= MIN_PUZZLES })
+    ({ value, name, enough: puzzles >= MIN_PUZZLES })
 
   const steps = [...new Map(sizes.map(({ band, low, high }) => [band, { band, low, high }])).values()]
     .filter(({ band }) => TACTIC_KEYS.some((tactic) => count({ tactic, band }) >= MIN_PUZZLES))
@@ -82,20 +81,12 @@ export function optionsFor(sizes: TacticSize[], choice: TacticChoice, rating: nu
     chosen: { tactic, first, second, band },
     puzzles: count({ tactic, band, first, second }),
     tactics,
-    bands: steps.map((step) => ({
-      ...option(step.band, `${step.low}–${step.high - 1}`, count({ tactic, first, second, band: step.band })),
-      low: step.low, high: step.high,
-    })),
-    first: {
-      mixed: count({ tactic, band, second }),
-      // A piece that never plays this part of the tactic is left out, such as a pawn that pins.
-      options: named(text.first.values, (value) => count({ tactic, band, first: value, second }))
-        .filter(({ value }) => count({ tactic, first: value }) > 0),
-    },
-    second: text.second === null ? null : {
-      mixed: count({ tactic, band, first }),
-      options: named(text.second.values, (value) => count({ tactic, band, first, second: value }))
+    bands: steps.map((step) => option(step.band, `${step.low}–${step.high - 1}`, count({ tactic, first, second, band: step.band }))),
+    // A piece that never plays this part of the tactic is left out, such as a pawn that pins.
+    first: named(text.first.values, (value) => count({ tactic, band, first: value, second }))
+      .filter(({ value }) => count({ tactic, first: value }) > 0),
+    second: text.second === null ? null
+      : named(text.second.values, (value) => count({ tactic, band, first, second: value }))
         .filter(({ value }) => count({ tactic, second: value }) > 0),
-    },
   }
 }

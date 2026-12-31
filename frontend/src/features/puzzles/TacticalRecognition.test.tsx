@@ -112,9 +112,9 @@ describe('Tactical recognition', () => {
     expect(await start()).toBeEnabled()
     expect(await tactic()).toHaveTextContent('Fork')
     expect(texts('Piece that forks')).toEqual([
-      'Mixed, 34,004 puzzles', 'Queen, 25,000 puzzles', 'Knight, 9,000 puzzles', 'King, 4 puzzles, too few -',
+      'Mixed', 'Queen', 'Knight', 'King, too few puzzles -',
     ])
-    expect(texts('Rating')).toEqual(['1500–1699, 34,004 puzzles', '1700–1899, 800 puzzles'])
+    expect(texts('Rating')).toEqual(['1500–1699', '1700–1899'])
     expect(screen.getByText('One piece attacks two targets at the same time.')).toBeInTheDocument()
     expect(screen.getByText(/^Each set has 20 puzzles at random/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Questions before you move' })).toBeInTheDocument()
@@ -122,7 +122,7 @@ describe('Tactical recognition', () => {
     expect(posts(requests)).toEqual([])
   })
 
-  it('lists the tactics with their puzzles at the chosen rating only, and searches them', async () => {
+  it('lists the tactics that have enough puzzles at the chosen rating, and searches them', async () => {
     serve()
     show()
     fireEvent.click(await tactic())
@@ -130,9 +130,9 @@ describe('Tactical recognition', () => {
     expect(search).toHaveFocus()
     const names = () => within(screen.getByRole('list', { name: 'Tactics' })).queryAllByRole('button').map((button) => button.textContent)
     // X-ray attack has too few to play.
-    expect(names()).toEqual(['Fork34,004', 'Pin357', 'Intermezzo45'])
+    expect(names()).toEqual(['Fork', 'Pin', 'Intermezzo'])
     fireEvent.change(search, { target: { value: 'inter' } })
-    expect(names()).toEqual(['Intermezzo45'])
+    expect(names()).toEqual(['Intermezzo'])
     fireEvent.change(search, { target: { value: 'dragon' } })
     expect(screen.getByText('Nothing has that name.')).toBeInTheDocument()
     fireEvent.keyDown(search, { key: 'Escape' })
@@ -140,21 +140,21 @@ describe('Tactical recognition', () => {
 
     fireEvent.change(select('Rating'), { target: { value: '1700-1900' } })
     fireEvent.click(await tactic())
-    expect(names()).toEqual(['Fork800', 'Pin90'])
+    expect(names()).toEqual(['Fork', 'Pin'])
   })
 
-  it('has the two choices of each tactic, counted together, and remembers them', async () => {
+  it('has the two choices of each tactic, without numbers, and remembers them', async () => {
     serve()
     const { unmount } = show()
     await pick(/^Pin/)
     expect(await tactic()).toHaveFocus()
-    expect(texts('Piece that pins')).toEqual(['Mixed, 357 puzzles', 'Rook, 340 puzzles', 'Bishop, 17 puzzles'])
-    expect(texts('What the pin does')).toEqual(['Mixed, 357 puzzles', 'Takes the piece, 312 puzzles', 'Holds the piece, 45 puzzles'])
+    expect(texts('Piece that pins')).toEqual(['Mixed', 'Rook', 'Bishop'])
+    expect(texts('What the pin does')).toEqual(['Mixed', 'Takes the piece', 'Holds the piece'])
     fireEvent.change(select('What the pin does'), { target: { value: 'holds' } })
-    expect(texts('Piece that pins')).toEqual(['Mixed, 45 puzzles', 'Rook, 40 puzzles', 'Bishop, 5 puzzles, too few -'])
-    expect(texts('Rating')).toEqual(['1500–1699, 45 puzzles', '1700–1899, 0 puzzles -'])
+    expect(texts('Piece that pins')).toEqual(['Mixed', 'Rook', 'Bishop, too few puzzles -'])
+    expect(texts('Rating')).toEqual(['1500–1699', '1700–1899, too few puzzles -'])
     fireEvent.change(select('Piece that pins'), { target: { value: 'rook' } })
-    expect(texts('What the pin does')).toEqual(['Mixed, 340 puzzles', 'Takes the piece, 300 puzzles', 'Holds the piece, 40 puzzles'])
+    expect(texts('What the pin does')).toEqual(['Mixed', 'Takes the piece', 'Holds the piece'])
     unmount()
 
     show()
@@ -164,7 +164,7 @@ describe('Tactical recognition', () => {
 
     // The in-between moves that neither check nor take are only in Mixed; another tactic starts mixed.
     await pick(/^Intermezzo/)
-    expect(texts('How it gains time')).toEqual(['Mixed, 45 puzzles', 'With check, 30 puzzles'])
+    expect(texts('How it gains time')).toEqual(['Mixed', 'With check'])
     await pick(/^Fork/)
     expect(select('Piece that forks')).toHaveValue('')
   })

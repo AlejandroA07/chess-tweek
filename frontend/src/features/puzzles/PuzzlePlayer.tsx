@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { routePath } from '../../shared/ui/routePath'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
@@ -72,9 +73,10 @@ type OwnPage = {
 
 /**
  * The player stands in a `BoardWithChoices`, whose page has the way back and the heading. The first
- * puzzle waits for this button: starting one counts, so only looking at the page starts none.
+ * puzzle waits for this button: starting one counts, so only looking at the page starts none. It
+ * stands in `startHost`, with the choices.
  */
-type BesideChoices = { startLabel: string; buttons: BoardButtons }
+type BesideChoices = { startLabel: string; startHost: HTMLElement | null; buttons: BoardButtons }
 
 /**
  * The page's own buttons beside the step buttons, for the element that holds them all and for turning
@@ -370,6 +372,11 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
 
   // The layout stays while the next puzzle loads, so nothing around the board jumps.
   if (attempt === null) {
+    const startButton = phase.kind === 'ready' && endAction === null && (
+      <button ref={startRef} className={styles.primaryButton} type="button" onClick={() => void start()}>
+        {source.startLabel !== undefined && (!begun || ended) ? source.startLabel : inSession && sessionId === null ? 'Start a new session' : 'Try another puzzle'}
+      </button>
+    )
     return (
       <Layout
         labelledBy="start-title"
@@ -390,17 +397,9 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
               {phase.kind === 'ready' && endAction !== null && (
                 <Link ref={endRef} className={styles.primaryLink} to={routePath(endAction.href)}>{endAction.label}</Link>
               )}
-              {phase.kind === 'ready' && endAction === null && (
-                <button
-                  ref={startRef}
-                  className={styles.primaryButton}
-                  type="button"
-                  onClick={() => void start()}
-                >
-                  {source.startLabel !== undefined && (!begun || ended) ? source.startLabel : inSession && sessionId === null ? 'Start a new session' : 'Try another puzzle'}
-                </button>
-              )}
+              {source.startLabel === undefined && startButton}
             </div>
+            {source.startLabel !== undefined && source.startHost !== null && createPortal(startButton, source.startHost)}
             {buttons !== null && (
               <div ref={setButtonsHost} className={styles.boardButtons}><IdleBoardControls>{buttons}</IdleBoardControls></div>
             )}

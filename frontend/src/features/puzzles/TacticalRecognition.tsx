@@ -16,7 +16,6 @@ import { CORPUS_QUERY, featureRating, requestCorpusStatus } from './puzzleCorpus
 import { PuzzlePlayer, reportSessionFailure, type BoardButtons, type PlayerSource, type SessionFailure } from './PuzzlePlayer'
 import { PuzzleRequestError, requestPuzzleHint, revealPuzzle, submitPuzzleMove, type PuzzleCompletion } from './puzzles'
 import puzzleStyles from './PuzzleTraining.module.css'
-import { formatCount } from './puzzleViews'
 import { StartingBoard } from './StartingBoard'
 import { optionsFor, readChoice, saveChoice, type Option, type TacticChoice, type TacticOptions } from './tacticChoice'
 import { tacticText } from './tacticNames'
@@ -54,6 +53,7 @@ export function TacticalRecognition({ onSessionFailure }: { onSessionFailure: (f
   const [choice, setChoice] = useState(readChoice)
   /** A new set begins at its first puzzle, so the player starts afresh with it. */
   const [draws, setDraws] = useState(0)
+  const [startHost, setStartHost] = useState<HTMLDivElement | null>(null)
   const queryClient = useQueryClient()
   const reload = () => void queryClient.invalidateQueries({ queryKey: TACTICS_QUERY })
 
@@ -79,7 +79,7 @@ export function TacticalRecognition({ onSessionFailure }: { onSessionFailure: (f
     <div className={styles.page}>
       <CornerLink href={THINKING_HOME} label="Back to Practice dashboard" />
       <h2 className={puzzleStyles.visuallyHidden}>The board</h2>
-      <BoardWithChoices label="Tactical recognition" choices={(
+      <BoardWithChoices label="Tactical recognition" startRef={setStartHost} choices={(
         <>
           {options === null && (
             <p className={puzzleStyles.muted}>
@@ -97,7 +97,7 @@ export function TacticalRecognition({ onSessionFailure }: { onSessionFailure: (f
         </>
       )}>
         {chosen !== undefined && set.data !== undefined ? (
-          <SetPlayer key={`${Object.values(chosen).join('/')}/${draws}`} chosen={chosen} set={set.data}
+          <SetPlayer key={`${Object.values(chosen).join('/')}/${draws}`} chosen={chosen} set={set.data} startHost={startHost}
             buttons={buttons({
               set: set.data,
               draw: () => drawTacticSet(chosen),
@@ -136,8 +136,9 @@ function Field({ label, children }: { label: string; children: (id: string) => R
   return <div className={styles.field}><label htmlFor={id}>{label}</label>{children(id)}</div>
 }
 
-function optionText({ name, puzzles, enough }: Pick<Option, 'name' | 'puzzles' | 'enough'>) {
-  return `${name}, ${formatCount(puzzles)} ${puzzles === 1 ? 'puzzle' : 'puzzles'}${enough || puzzles === 0 ? '' : ', too few'}`
+/** Says why an option cannot be chosen. */
+function optionText({ name, enough }: Option) {
+  return enough ? name : `${name}, too few puzzles`
 }
 
 function Choices({ options, onChoose }: { options: TacticOptions; onChoose: (change: Partial<TacticChoice>) => void }) {
@@ -166,7 +167,7 @@ function Choices({ options, onChoose }: { options: TacticOptions; onChoose: (cha
 
 function Choice({ label, values, chosen, onChoose }: {
   label: string
-  values: { mixed: number; options: Option[] }
+  values: Option[]
   chosen: string | null
   onChoose: (value: string | null) => void
 }) {
@@ -174,8 +175,8 @@ function Choice({ label, values, chosen, onChoose }: {
     <Field label={label}>
       {(id) => (
         <select id={id} value={chosen ?? ''} onChange={(event) => onChoose(event.target.value === '' ? null : event.target.value)}>
-          <option value="">{optionText({ name: 'Mixed', puzzles: values.mixed, enough: true })}</option>
-          {values.options.map((entry) => (
+          <option value="">Mixed</option>
+          {values.map((entry) => (
             <option key={entry.value} value={entry.value} disabled={!entry.enough}>{optionText(entry)}</option>
           ))}
         </select>
@@ -190,7 +191,7 @@ function Notes({ options, set }: { options: TacticOptions; set: TacticSetState |
     <div className={styles.notes}>
       <p>{tacticText(options.chosen.tactic).about}</p>
       <p>
-        {options.puzzles > 20 ? 'Each set has 20 puzzles at random: ' : `All ${options.puzzles} puzzles make one set: `}
+        {options.puzzles > 20 ? 'Each set has 20 puzzles at random: ' : 'These puzzles all fit in one set: '}
         a few clear boards first, then fuller ones, and at the end crowded boards with more moves to find.
       </p>
       {set && <p>Set {set.number}: {set.started} of {set.puzzles} played, {set.clean} solved without a mistake.</p>}
@@ -295,9 +296,10 @@ function isFinished(set: TacticSetState | null) {
 }
 
 /** The shared player for the choice's sets, waiting for Start. */
-function SetPlayer({ chosen, set, buttons, onStarted, onChanged, onSessionFailure }: {
+function SetPlayer({ chosen, set, startHost, buttons, onStarted, onChanged, onSessionFailure }: {
   chosen: TacticSetChoice
   set: TacticSetState | null
+  startHost: HTMLElement | null
   buttons: BoardButtons
   onStarted: (set: TacticSetState) => void
   /** The server's set is not the one shown any more. */
@@ -309,6 +311,7 @@ function SetPlayer({ chosen, set, buttons, onStarted, onChanged, onSessionFailur
   const source: PlayerSource<PuzzleCompletion> = {
     key: Object.values(chosen).join('/'),
     startLabel: startNext ?? (set === null || set.started === 0 ? 'Start' : `Go on with puzzle ${set.started + 1} of ${set.puzzles}`),
+    startHost,
     buttons,
     practice: false,
     nextLabel: startNext ?? 'Next puzzle',

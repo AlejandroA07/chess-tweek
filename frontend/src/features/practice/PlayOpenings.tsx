@@ -2,7 +2,7 @@
 // under the opening each is made for, and the opening list's names.
 import { useDeferredValue, useId, useState, type ReactNode } from 'react'
 import { skipToken, useQuery } from '@tanstack/react-query'
-import { BoardIcon } from './GuidedGame'
+import { BoardIcon } from '../../shared/chess/BoardButton'
 import { MAX_SEARCH, MIN_SEARCH, searchOpenings, type BotHome, type BotRepertoire, type ChosenOpening, type NamedOpening } from './playApi'
 import styles from './ThinkingPractice.module.css'
 

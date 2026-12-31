@@ -2,9 +2,8 @@
 // settings box that opens above them.
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BoardIcon } from './GuidedGame'
+import { BoardButton } from '../../shared/chess/BoardButton'
 import { PlaySwitchBox } from './PlaySwitchBox'
-import styles from './ThinkingPractice.module.css'
 
 export function PlayButtons({ onRestart, flipTitle = 'Flip board', onFlip, moves, within }: {
   onRestart: (() => void) | null
@@ -20,18 +19,12 @@ export function PlayButtons({ onRestart, flipTitle = 'Flip board', onFlip, moves
   const shown = open && moves !== null && within !== null
   return (
     <>
-      <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position"
-        disabled={onRestart === null} onClick={() => onRestart?.()}>
-        <BoardIcon name="restart" />
-      </button>
-      <button className={styles.iconButton} type="button" title={flipTitle} aria-label="Flip board"
-        disabled={onFlip === null} onClick={() => onFlip?.()}>
-        <BoardIcon name="flip" />
-      </button>
-      <button className={styles.iconButton} type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog"
-        aria-expanded={shown} aria-controls={shown ? id : undefined} disabled={moves === null} onClick={() => setOpen(!open)}>
-        <BoardIcon name="settings" />
-      </button>
+      <BoardButton icon="restart" label="Starting position"
+        disabled={onRestart === null} onClick={() => onRestart?.()} />
+      <BoardButton icon="flip" label="Flip board" title={flipTitle}
+        disabled={onFlip === null} onClick={() => onFlip?.()} />
+      <BoardButton icon="settings" label="Settings" aria-haspopup="dialog"
+        aria-expanded={shown} aria-controls={shown ? id : undefined} disabled={moves === null} onClick={() => setOpen(!open)} />
       {shown && createPortal(
         <PlaySwitchBox id={id} on={moves.on} disabled={moves.disabled} within={within}
           onTurn={moves.onTurn} onClose={() => setOpen(false)} />, within)}

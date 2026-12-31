@@ -1,4 +1,5 @@
 // Stepping through a game on a board: the buttons and the arrow keys. Moved from ChessBoard.tsx.
+import type { ReactNode } from 'react'
 import styles from './ChessBoard.module.css'
 
 /** One step through a board's moves. */
@@ -31,4 +32,11 @@ export function BoardSteps({ navigation, label = 'Move navigation' }: { navigati
       <button type="button" disabled={atEnd} aria-label="Last position" onClick={() => onStep('end')}>&gt;|</button>
     </div>
   )
+}
+
+const NOWHERE: BoardNavigation = { atStart: true, atEnd: true, onStep: () => undefined }
+
+/** The buttons of a page whose board has no moves to step through yet; `children` are the page's own. */
+export function IdleBoardControls({ children }: { children: ReactNode }) {
+  return <div className={styles.annotationControls} data-detached="true"><BoardSteps navigation={NOWHERE} />{children}</div>
 }

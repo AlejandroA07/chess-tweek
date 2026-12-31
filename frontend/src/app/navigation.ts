@@ -3,7 +3,7 @@ import { GAME_LISTS, GAMES_HOME, PRACTICE_GAMES } from '../features/games/gameLi
 import { IMPORTED } from '../features/imported/importedRoutes'
 import { SETTINGS } from '../shared/ui/settingsRoute'
 import { EXPLORER } from '../features/practice/explorerRoute'
-import { PLAY_A_GAME, TACTIC_PATTERNS, THINKING_HOME, WOODPECKER, type ThinkingRoute } from '../features/practice/trainingRoutes'
+import { PLAY_A_GAME, TACTICAL_RECOGNITION, THINKING_HOME, WOODPECKER, type ThinkingRoute } from '../features/practice/trainingRoutes'
 import type { IconName } from './NavIcon'
 
 /** `href` identifies the section; `link`, when set, is where its header link leads. */
@@ -55,7 +55,7 @@ export const THINKING_TITLES: Record<ThinkingRoute['kind'], string> = {
   home: 'Practice Dashboard',
   game: 'Explorer',
   play: 'Play against Stockfish',
-  families: 'Tactic patterns',
+  tactics: 'Tactical recognition',
   woodpecker: 'Woodpecker',
 }
 
@@ -67,7 +67,7 @@ export const TRAINING_SECTIONS: { label: string; href: string; kinds: ThinkingRo
   { label: 'Practice Dashboard', href: THINKING_HOME, kinds: ['home'] },
   { label: 'Explorer', href: EXPLORER, kinds: ['game'] },
   { label: 'Play against Stockfish', href: PLAY_A_GAME, kinds: ['play'] },
-  { label: 'Tactic patterns', href: TACTIC_PATTERNS, kinds: ['families'] },
+  { label: 'Tactical recognition', href: TACTICAL_RECOGNITION, kinds: ['tactics'] },
   { label: 'Woodpecker', href: WOODPECKER, kinds: ['woodpecker'] },
 ]
 

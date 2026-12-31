@@ -1227,16 +1227,16 @@ describe('App', () => {
     const sections = screen.getByRole('list', { name: 'Practice' })
     const links = within(sections).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
-      'Practice Dashboard', 'Explorer', 'Play against Stockfish', 'Tactic patterns', 'Woodpecker',
+      'Practice Dashboard', 'Explorer', 'Play against Stockfish', 'Tactical recognition', 'Woodpecker',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '#/training/thinking', '#/training/explorer', '#/training/thinking/play',
-      '#/training/tactic-patterns', '#/training/woodpecker',
+      '#/training/tactical-recognition', '#/training/woodpecker',
     ])
     const practice = within(sections).getByRole('link', { name: 'Practice Dashboard' })
     expect(practice).toHaveAttribute('href', '#/training/thinking')
-    expect(within(sections).getByRole('link', { name: 'Tactic patterns' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns')
+    expect(within(sections).getByRole('link', { name: 'Tactical recognition' }))
+      .toHaveAttribute('href', '#/training/tactical-recognition')
     // The Practice item itself opens the dashboard.
     expect(training).toHaveAttribute('href', '#/training/thinking')
 
@@ -1275,16 +1275,14 @@ describe('App', () => {
     fireEvent.mouseEnter(training.closest('li')!)
     const sections = screen.getByRole('list', { name: 'Practice' })
     expect(within(sections).getByRole('link', { name: 'Practice Dashboard' })).toHaveAttribute('aria-current', 'page')
-    expect(within(sections).getByRole('link', { name: 'Tactic patterns' })).not.toHaveAttribute('aria-current')
+    expect(within(sections).getByRole('link', { name: 'Tactical recognition' })).not.toHaveAttribute('aria-current')
   })
 
   it.each([
     ['#/training/explorer', 'Explorer'],
     ['#/training/thinking/play', 'Play against Stockfish'],
     ['#/training/explorer/game/4', 'Explorer'],
-    ['#/training/tactic-patterns', 'Tactic patterns'],
-    ['#/training/tactic-patterns/knight', 'Tactic patterns'],
-    ['#/training/tactic-patterns/knight/1500-1700', 'Tactic patterns'],
+    ['#/training/tactical-recognition', 'Tactical recognition'],
     ['#/training/woodpecker', 'Woodpecker'],
     ['#/training/woodpecker/opening', 'Woodpecker'],
   ])('marks %s as %s in the Practice sub-menu', (hash, section) => {
@@ -1308,13 +1306,15 @@ describe('App', () => {
   })
 
   it.each([
-    ['#/training/fork-families', '#/training/tactic-patterns'],
-    ['#/training/fork-families/knight/1500-1700', '#/training/tactic-patterns/knight/1500-1700'],
-  ])('opens Tactic patterns from its old Fork families address %s', (hash, current) => {
+    ['#/training/fork-families', '#/training/tactical-recognition'],
+    ['#/training/fork-families/knight/1500-1700', '#/training/tactical-recognition'],
+    ['#/training/tactic-patterns', '#/training/tactical-recognition'],
+    ['#/training/tactic-patterns/knight/n-kq/1500-1700', '#/training/tactical-recognition'],
+  ])('opens Tactical recognition from its old address %s', (hash, current) => {
     window.location.hash = hash
     render(<App />)
     expect(window.location.hash).toBe(current)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Tactic patterns$/)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Tactical recognition$/)
   })
 
   it.each([
@@ -1360,7 +1360,7 @@ describe('App', () => {
     fireEvent.pointerDown(practice, { pointerType: 'touch' })
     fireEvent.click(practice)
     await waitFor(() => expect(window.location.hash).toBe('#/training/thinking'))
-    expect(await screen.findByRole('link', { name: 'Open Tactic patterns' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open Tactical recognition' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Practice' })).not.toBeInTheDocument()
 
     // A second tap on an item whose sections are open follows the item's own link.

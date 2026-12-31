@@ -25,7 +25,7 @@ Guided Reasoning showed the questions a careful player asks before a move, but o
 
 | Screen | Questions |
 | --- | --- |
-| Random, Themes, Openings, Training Lists, Own Puzzles, Tactic patterns | Step 1 |
+| Random, Themes, Openings, Training Lists, Own Puzzles, Tactical recognition | Step 1 |
 | Woodpecker, a game's Test mode | Step 1 |
 | Imported positions that have a solution | Step 1. The owner asked for all puzzles; this one was not in the list they approved. |
 | Explorer, Play against Stockfish | Step 2, folded to one line, since the right column is in use |

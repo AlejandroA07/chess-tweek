@@ -7,7 +7,7 @@ import { routePath } from '../../shared/ui/routePath'
 import { saveGame, stopGame, TITLE_MAX_LENGTH, type GuidedGame as Game } from './guidedGameApi'
 import { failureText } from './guidedGameText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
-import { useBoardPopover } from './useBoardPopover'
+import { useBoardPopover } from '../../shared/ui/useBoardPopover'
 import styles from './ThinkingPractice.module.css'
 
 export function SaveBox({ id, within, game, onStart, line, onGame, onClose, onSessionFailure }: {

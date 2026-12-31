@@ -35,7 +35,7 @@ export function BoardLayout({ board, info, controls, label, labelledBy }: {
 }
 
 /**
- * The same screen for a page that chooses its puzzles beside the board (docs/specs/pattern-families.md):
+ * The same screen for a page that chooses its puzzles beside the board (docs/specs/tactical-recognition.md):
  * the choices to the left, and in `children` a {@link BoardBesideChoices} with the rest.
  */
 export function BoardWithChoices({ label, choices, children }: { label: string; choices: ReactNode; children: ReactNode }) {

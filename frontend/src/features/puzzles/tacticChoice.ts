@@ -1,43 +1,21 @@
-// What the owner practises on Tactic patterns, and how this Mac remembers it (docs/specs/pattern-families.md).
-import { isOneOf } from '../../shared/api/jsonChecks'
-import {
-  isTacticBandKey,
-  isTacticFamilyKey,
-  isTacticGroupKey,
-  type TacticBandKey,
-  type TacticFamily,
-  type TacticFamilyKey,
-  type TacticGroupKey,
-  type TacticPackage,
-  type TacticSection,
-} from './tacticPatternsApi'
+// What the owner practises in Tactical recognition, how this Mac remembers it, and how many puzzles
+// each choice has (docs/specs/tactical-recognition.md).
+import { tacticText } from './tacticNames'
+import { isTacticKey, MIN_PUZZLES, TACTIC_KEYS, type TacticKey, type TacticSetChoice, type TacticSize } from './tacticsApi'
 
-/** How finely a family is split (decision 14): not at all, by target, or by exact moves. */
-const ALIKE = ['family', 'target', 'exact'] as const
-export type Alike = (typeof ALIKE)[number]
+/** A null tactic or band leaves the page to pick; a null `first` or `second` is mixed. */
+export type TacticChoice = { tactic: TacticKey | null; first: string | null; second: string | null; band: string | null }
 
-/** Null leaves the page to pick: the first time, or where a choice no longer exists. */
-export type TacticChoice = {
-  family: TacticFamilyKey | null
-  alike: Alike
-  group: TacticGroupKey | null
-  band: TacticBandKey | null
-}
-
-const STORAGE = 'chess-tweek.tactic-patterns.choice'
-const NOTHING: TacticChoice = { family: null, alike: 'family', group: null, band: null }
+const STORAGE = 'chess-tweek.tactical-recognition.choice'
+const NOTHING: TacticChoice = { tactic: null, first: null, second: null, band: null }
 
 export function readChoice(): TacticChoice {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE) ?? 'null')
     if (typeof saved !== 'object' || saved === null) return NOTHING
-    const { family, alike, group, band } = saved as Record<string, unknown>
-    return {
-      family: isTacticFamilyKey(family) ? family : null,
-      alike: isOneOf(alike, ALIKE) ? alike : 'family',
-      group: isTacticGroupKey(group) ? group : null,
-      band: isTacticBandKey(band) ? band : null,
-    }
+    const { tactic, first, second, band } = saved as Record<string, unknown>
+    const text = (value: unknown) => typeof value === 'string' ? value : null
+    return { tactic: isTacticKey(tactic) ? tactic : null, first: text(first), second: text(second), band: text(band) }
   } catch {
     return NOTHING
   }
@@ -51,22 +29,73 @@ export function saveChoice(choice: TacticChoice) {
   }
 }
 
-/** The choice that an address of one family, group or package makes. */
-export function addressChoice(family: TacticFamilyKey, group: TacticGroupKey | undefined, band: TacticBandKey | null): TacticChoice {
-  // Only the exact moves have the mark that ends the moves before the pattern.
-  const alike = group === undefined ? 'family' : group.includes('_') ? 'exact' : 'target'
-  return { family, alike, group: group ?? null, band }
+/** One value to choose with its puzzles; one with too few is shown and cannot be chosen. */
+export type Option = { value: string; name: string; puzzles: number; enough: boolean }
+
+export type BandOption = Option & { low: number; high: number }
+
+export type TacticOptions = {
+  chosen: TacticSetChoice
+  puzzles: number
+  tactics: (Option & { value: TacticKey })[]
+  bands: BandOption[]
+  /** The puzzles with this choice left mixed, and its values; null when the tactic has no second choice. */
+  first: { mixed: number; options: Option[] }
+  second: { mixed: number; options: Option[] } | null
 }
 
-/** The chosen family, or else Knight forks, or else the largest of the first section. */
-export function familyOf(sections: TacticSection[], chosen: TacticFamilyKey | null): TacticFamily | undefined {
-  const families = sections.flatMap((section) => section.families)
-  return families.find(({ key }) => key === chosen) ?? families.find(({ key }) => key === 'knight') ?? families[0]
-}
+/**
+ * Everything the page offers for a choice, with every number for the chosen rating step only. A part
+ * of the choice with too few puzzles becomes mixed. Null when the library has no tactic to play.
+ */
+export function optionsFor(sizes: TacticSize[], choice: TacticChoice, rating: number | undefined): TacticOptions | null {
+  const count = (wanted: { tactic?: string; first?: string | null; second?: string | null; band?: string }) => sizes
+    .filter((size) => (wanted.tactic === undefined || size.tactic === wanted.tactic)
+      && (wanted.band === undefined || size.band === wanted.band)
+      && (wanted.first == null || size.first === wanted.first)
+      && (wanted.second == null || size.second === wanted.second))
+    .reduce((sum, { puzzles }) => sum + puzzles, 0)
+  const option = <V extends string>(value: V, name: string, puzzles: number) =>
+    ({ value, name, puzzles, enough: puzzles >= MIN_PUZZLES })
 
-/** The chosen package, or else the one for the owner's rating or nearest to it. */
-export function packageOf(packages: TacticPackage[], chosen: TacticBandKey | null, rating: number | undefined): TacticPackage | undefined {
-  const away = ({ low, high }: TacticPackage) => rating === undefined ? 0 : Math.max(low - rating, rating - (high - 1), 0)
-  return packages.find(({ key }) => key === chosen)
-    ?? packages.reduce<TacticPackage | undefined>((best, entry) => best === undefined || away(entry) < away(best) ? entry : best, undefined)
+  const steps = [...new Map(sizes.map(({ band, low, high }) => [band, { band, low, high }])).values()]
+    .filter(({ band }) => TACTIC_KEYS.some((tactic) => count({ tactic, band }) >= MIN_PUZZLES))
+    .sort((a, b) => a.low - b.low)
+  if (steps.length === 0) return null
+  const away = ({ low, high }: { low: number; high: number }) =>
+    rating === undefined ? 0 : Math.max(low - rating, rating - (high - 1), 0)
+  const { band } = steps.find((step) => step.band === choice.band)
+    ?? steps.reduce((best, step) => away(step) < away(best) ? step : best)
+
+  const tactics = TACTIC_KEYS.map((key) => option(key, tacticText(key).name, count({ tactic: key, band })))
+    .filter(({ enough }) => enough)
+  const tactic = (tactics.find(({ value }) => value === choice.tactic) ?? tactics[0]).value
+  const text = tacticText(tactic)
+  const enough = (first: string | null, second: string | null) => count({ tactic, band, first, second }) >= MIN_PUZZLES
+  const first = choice.first !== null && Object.hasOwn(text.first.values, choice.first) && enough(choice.first, null)
+    ? choice.first : null
+  const second = choice.second !== null && text.second !== null && Object.hasOwn(text.second.values, choice.second)
+    && enough(first, choice.second) ? choice.second : null
+  const named = (values: Record<string, string>, puzzles: (value: string) => number) =>
+    Object.entries(values).map(([value, name]) => option(value, name, puzzles(value)))
+  return {
+    chosen: { tactic, first, second, band },
+    puzzles: count({ tactic, band, first, second }),
+    tactics,
+    bands: steps.map((step) => ({
+      ...option(step.band, `${step.low}–${step.high - 1}`, count({ tactic, first, second, band: step.band })),
+      low: step.low, high: step.high,
+    })),
+    first: {
+      mixed: count({ tactic, band, second }),
+      // A piece that never plays this part of the tactic is left out, such as a pawn that pins.
+      options: named(text.first.values, (value) => count({ tactic, band, first: value, second }))
+        .filter(({ value }) => count({ tactic, first: value }) > 0),
+    },
+    second: text.second === null ? null : {
+      mixed: count({ tactic, band, first }),
+      options: named(text.second.values, (value) => count({ tactic, band, first, second: value }))
+        .filter(({ value }) => count({ tactic, second: value }) > 0),
+    },
+  }
 }

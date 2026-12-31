@@ -1,35 +1,33 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stubApi } from './api'
 
+const START = 'Go on with puzzle 7 of 20'
 const FEN = '2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30'
-const pack = (low: number, puzzles: number, progress: { presented: number; lastRating: number } | null = null) =>
-  ({ key: `${low}-${low + 200}`, low, high: low + 200, puzzles, progress })
-const family = (key: string, puzzles: number) => ({ key, puzzles, packages: [pack(1500, puzzles)] })
-const MOTIFS = [
-  { motif: 'fork', families: ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king'].map((key) => family(key, 25_000)) },
-  { motif: 'pin', families: ['rook-wins', 'rook-holds', 'queen-wins', 'queen-holds'].map((key) => family(key, 9_000)) },
-  { motif: 'smotheredMate', families: [family('smothered-mate', 640)] },
+const size = (tactic: string, first: string, second: string | null, puzzles: number, low = 1500) =>
+  ({ tactic, first, second, band: `${low}-${low + 200}`, low, high: low + 200, puzzles })
+const SIZES = [
+  ...['queen', 'rook', 'bishop', 'knight', 'pawn', 'king'].map((piece) => size('fork', piece, null, 25_000)),
+  size('fork', 'knight', null, 15_675, 1700),
+  ...['pin', 'skewer', 'sacrifice', 'attraction', 'deflection', 'capturingDefender', 'interference', 'clearance', 'hangingPiece',
+    'trappedPiece', 'intermezzo', 'quietMove', 'defensiveMove', 'xRayAttack', 'collinearMove', 'attackingF2F7']
+    .map((tactic) => size(tactic, 'rook', 'takes', 9_000)),
 ]
-const TARGETS = ['n-kq', 'n-kr', 'n-qr', 'n-kb', 'n-kn', 'n-rr'].map((key) => family(key, 900))
+const SET = { number: 2, puzzles: 20, started: 6, clean: 5 }
 
 async function openTactics(page: Page) {
   await stubApi(page, 'connected')
-  await page.route('**/api/training/puzzles/families**', (route) => route.fulfill({ json: { motifs: MOTIFS } }))
-  await page.route('**/api/training/puzzles/families/fork/**', (route) => {
+  await page.route(/\/api\/training\/puzzles\/tactics/, (route) => {
     const path = new URL(route.request().url()).pathname
-    if (path.endsWith('/attempts')) {
-      return route.fulfill({ status: 201, json: {
-        attempt: { attemptId: 7, puzzleId: 42, externalId: '4p7AO', positionFen: FEN, setupMove: 'b1f5', rating: 1650, ownerMoves: 2,
-          fastSolveLimitMillis: 30_000, currentList: null },
-        progress: { presented: 35, lastRating: 1650 },
-      } })
-    }
-    if (path.endsWith('/groups')) return route.fulfill({ json: { motif: 'fork', key: 'knight', targets: TARGETS, exact: [] } })
-    const packages = [pack(1500, 25_659, { presented: 34, lastRating: 1612 }), pack(1700, 15_675)]
-    return route.fulfill({ json: { motif: 'fork', key: 'knight', packages, targetGroups: 6, exactGroups: 0 } })
+    if (path.endsWith('/tactics')) return route.fulfill({ json: { sizes: SIZES } })
+    if (!path.endsWith('/attempts')) return route.fulfill({ json: { set: SET } })
+    return route.fulfill({ status: 201, json: {
+      attempt: { attemptId: 7, puzzleId: 42, externalId: '4p7AO', positionFen: FEN, setupMove: 'b1f5', rating: 1650, ownerMoves: 2,
+        fastSolveLimitMillis: 30_000, currentList: null },
+      set: { ...SET, started: 7 },
+    } })
   })
-  await page.goto('/#/training/tactic-patterns')
-  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+  await page.goto('/#/training/tactical-recognition')
+  await expect(page.getByRole('button', { name: START })).toBeVisible()
 }
 
 async function boxOf(locator: Locator) {
@@ -39,11 +37,11 @@ async function boxOf(locator: Locator) {
 }
 
 for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 1080]]) {
-  test(`Tactic patterns fits on one screen with its board in place at ${width} by ${height}`, async ({ page }) => {
+  test(`Tactical recognition fits on one screen with its board in place at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await openTactics(page)
     const board = await boxOf(page.locator('[data-active-board]'))
-    const start = await boxOf(page.getByRole('button', { name: 'Start', exact: true }))
+    const start = await boxOf(page.getByRole('button', { name: START }))
     const tactic = page.getByRole('button', { name: /^Tactic / })
     expect((await boxOf(tactic)).right).toBeLessThan(board.x)
     expect(start.x).toBeGreaterThan(board.right)
@@ -52,22 +50,32 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
     const overflow = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
     expect(await overflow()).toBeLessThanOrEqual(1)
 
-    // The open list and the longest set of choices scroll inside the column.
+    // The open list and a tactic with two choices scroll inside the column.
     await tactic.click()
-    await page.getByRole('button', { name: 'Pins', exact: true }).click()
-    await page.keyboard.press('Escape')
-    await page.getByRole('combobox', { name: 'How alike' }).selectOption('target')
-    await expect(page.getByRole('button', { name: /^Group / })).toBeVisible()
+    expect(await overflow()).toBeLessThanOrEqual(1)
+    await page.getByRole('button', { name: /^Pin/ }).click()
+    await expect(page.getByRole('combobox', { name: 'What the pin does' })).toBeVisible()
     expect(await overflow()).toBeLessThanOrEqual(1)
     expect(await boxOf(page.locator('[data-active-board]'))).toEqual(board)
 
-    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    // The row of buttons is in its place before the first puzzle, and the gear opens over it.
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    const before = await boxOf(settings)
+    expect(before.bottom).toBeLessThanOrEqual(height)
+    await settings.click()
+    const box = await boxOf(page.getByRole('dialog', { name: 'Settings' }))
+    expect(box.x).toBeGreaterThan(board.right)
+    expect(box.bottom).toBeLessThanOrEqual(before.y + 1)
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: START }).click()
     await expect(page.getByRole('heading', { name: 'White to move' })).toBeInViewport()
     for (const name of ['Hint', 'Show solution', 'Questions before you move']) {
       const button = await boxOf(page.getByRole('button', { name, exact: true }))
       expect(button.x).toBeGreaterThan(board.right)
       expect(button.bottom).toBeLessThanOrEqual(height)
     }
+    expect(await boxOf(settings)).toEqual(before)
     expect(await boxOf(page.locator('[data-active-board]'))).toEqual(board)
     expect(await overflow()).toBeLessThanOrEqual(1)
   })
@@ -77,7 +85,7 @@ test('in a narrow window the puzzle comes under the board, before the choices', 
   await page.setViewportSize({ width: 820, height: 1100 })
   await openTactics(page)
   const board = await boxOf(page.locator('[data-active-board]'))
-  const start = await boxOf(page.getByRole('button', { name: 'Start', exact: true }))
+  const start = await boxOf(page.getByRole('button', { name: START }))
   const tactic = await boxOf(page.getByRole('button', { name: /^Tactic / }))
   expect(start.y).toBeGreaterThanOrEqual(board.bottom)
   expect(tactic.y).toBeGreaterThan(start.bottom)
@@ -92,7 +100,7 @@ test('takes no puzzle move from an earlier position, and says so', async ({ page
     sent.push((route.request().postDataJSON() as { move: string }).move)
     return route.fulfill({ json: { outcome: 'correct', opponentReply: 'g8f7', wrongMoves: 0, completion: null } })
   })
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('button', { name: START }).click()
   await page.getByRole('heading', { name: 'White to move' }).waitFor()
   await page.getByRole('button', { name: 'c8, white knight' }).click()
   await page.getByRole('button', { name: 'e7, empty' }).click()

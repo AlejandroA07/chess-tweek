@@ -1,5 +1,4 @@
-/* Tactic patterns (docs/specs/pattern-families.md, "The Tactic patterns page"): the choices to the left
-   of the board. */
+/* Tactical recognition (docs/specs/tactical-recognition.md): the choices to the left of the board. */
 
 .page {
   width: 100%;
@@ -32,8 +31,7 @@
   text-align: left;
 }
 
-.pickerButton,
-.pickerSection {
+.pickerButton {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -41,8 +39,7 @@
   cursor: pointer;
 }
 
-.pickerButton::after,
-.pickerSection::after {
+.pickerButton::after {
   width: 0.4rem;
   height: 0.4rem;
   flex: none;
@@ -52,7 +49,7 @@
   transform: rotate(-45deg);
 }
 
-:is(.pickerButton, .pickerSection)[aria-expanded='true']::after {
+.pickerButton[aria-expanded='true']::after {
   transform: rotate(45deg);
 }
 
@@ -70,21 +67,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.pickerSection {
-  width: 100%;
-  min-height: 2.25rem;
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-weight: 700;
-}
-
-.pickerSection:disabled {
-  cursor: default;
 }
 
 .picker li button {
@@ -114,14 +96,9 @@
   color: var(--color-primary);
 }
 
-.picker small,
 .count {
   color: var(--color-text-muted);
   font-size: 0.75rem;
-}
-
-.picker small {
-  display: block;
 }
 
 .count {
@@ -129,8 +106,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.notes,
-.settings {
+.notes {
   display: grid;
   flex: none;
   justify-items: start;
@@ -144,8 +120,26 @@
   margin: 0;
 }
 
-/* The words of these quiet buttons stand level with the text over them. */
-:is(.notes, .settings) > button {
-  padding-inline: 0;
-  text-align: left;
+/* Opens upwards from the buttons, as the Explorer's settings do. */
+.box {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+}
+
+.box:focus {
+  outline: none;
+}
+
+.box p {
+  margin: 0;
 }

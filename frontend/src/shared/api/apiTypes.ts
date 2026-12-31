@@ -307,32 +307,6 @@ export interface EvaluationResponse {
     whiteExpected: number;
 }
 
-export interface FamiliesResponse {
-    families: FamilySummaryResponse[];
-    motif: string;
-}
-
-export interface FamilyGroupsResponse {
-    exact: FamilySummaryResponse[];
-    key: string;
-    motif: string;
-    targets: FamilySummaryResponse[];
-}
-
-export interface FamilyResponse {
-    exactGroups: number;
-    key: string;
-    motif: string;
-    packages: PatternFamilyPackageResponse[];
-    targetGroups: number;
-}
-
-export interface FamilySummaryResponse {
-    key: string;
-    packages: PatternFamilyPackageResponse[];
-    puzzles: number;
-}
-
 export interface FavoritesResponse {
     games: GameRefResponse[];
 }
@@ -836,10 +810,6 @@ export interface MatchesBody {
     matches: MatchBody[];
 }
 
-export interface MotifsResponse {
-    motifs: FamiliesResponse[];
-}
-
 export interface MoveNoteResponse {
     causes: MoveCause[];
     ply: number;
@@ -1001,24 +971,6 @@ export interface PageResponse {
     total: number;
 }
 
-export interface PatternFamilyNextResponse {
-    attempt: PuzzleAttemptAttemptResponse;
-    progress: PatternFamilyProgressResponse;
-}
-
-export interface PatternFamilyPackageResponse {
-    high: number;
-    key: string;
-    low: number;
-    progress: PatternFamilyProgressResponse | null;
-    puzzles: number;
-}
-
-export interface PatternFamilyProgressResponse {
-    lastRating: number;
-    presented: number;
-}
-
 export interface Perf {
     games: number;
     rating: number;
@@ -1082,6 +1034,10 @@ export interface PositionEvaluation {
     whiteCp: number | null;
     whiteExpected: number;
     whiteMate: number | null;
+}
+
+export interface PresentTacticSetResponse {
+    set: TacticSetResponse | null;
 }
 
 export interface PreviewResponse {
@@ -1366,9 +1322,35 @@ export interface Tactic {
     theme: string;
 }
 
+export interface TacticNextResponse {
+    attempt: PuzzleAttemptAttemptResponse;
+    set: TacticSetResponse;
+}
+
 export interface TacticResponse {
     kind: OwnTacticKind;
     theme: string;
+}
+
+export interface TacticSetResponse {
+    clean: number;
+    number: number;
+    puzzles: number;
+    started: number;
+}
+
+export interface TacticSizeResponse {
+    band: string;
+    first: string;
+    high: number;
+    low: number;
+    puzzles: number;
+    second: string | null;
+    tactic: string;
+}
+
+export interface TacticSizesResponse {
+    sizes: TacticSizeResponse[];
 }
 
 export interface ThemeResponse {

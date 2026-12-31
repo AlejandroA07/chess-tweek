@@ -22,11 +22,11 @@ Owner decisions of 2026-12-26 for issue #260: every feature follows the player's
 - **The starter pack** is stored when the app first opens, before the download: 5,000 puzzles from 1250 to below 1550 at Standard quality, with every theme and puzzles of the London System and the Caro-Kann Defense. `scripts/starter-pack.mjs` makes it from a Lichess snapshot (CC0). The full library replaces it, and puzzles with history stay.
 - **The first download** starts seconds later. Without the internet it is tried again every 15 seconds while the app is open. It continues by itself after the app was closed or the connection was lost, but not after the owner cancelled it.
 - **Later snapshots** are still downloaded only when the owner asks.
-- **Places in Tactic patterns** move with the range at a new level. A range of another width starts them again.
+- **Sets of Tactical recognition** move with the range at a new level. A range of another width starts them again.
 
 ## A rating for one feature
 
-- **Which features:** Tactic patterns, new puzzles of the Puzzles pages (Random, Themes and Openings), and Woodpecker, which uses only the 50 points of its own rule (`woodpecker-method.md`). Each is set on the feature's own page and can go back to the app's rating there. Settings lists the ones that differ. Repetition and Own Puzzles repeat the owner's own puzzles, so they have no rating.
+- **Which features:** Tactical recognition, new puzzles of the Puzzles pages (Random, Themes and Openings), and Woodpecker, which uses only the 50 points of its own rule (`woodpecker-method.md`). Each is set on the feature's own page and can go back to the app's rating there. Settings lists the ones that differ. Repetition and Own Puzzles repeat the owner's own puzzles, so they have no rating.
 - **The range** follows decision 4, from the feature's rating. The library stores the ratings it lacks besides its own range, at the same quality. Every puzzle is stored once.
 - **Only that feature uses it.** The others neither count nor serve the extra puzzles.
 - **Preparing:** when every rating is stored already, the app only switches to it. Otherwise the library is stored again from the snapshot kept on this Mac, without a download, which took 40 to 55 seconds in a test. Until then the feature keeps the puzzles it had. With only the starter pack, or without the kept snapshot, the rating waits for the next download.

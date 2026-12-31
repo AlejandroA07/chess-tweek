@@ -21,9 +21,9 @@ import { TrainingPage, trainingHandle } from './pages/TrainingPage'
 
 /**
  * The current address for a retired one: Admin became Settings, Puzzle Loop's moved, Practice
- * positions, the openings Explorer and Study this variation became the Explorer, Fork families
- * became Tactic patterns, Guided Reasoning became Own Puzzles' Hard to Solve, and My Openings left
- * Puzzles.
+ * positions, the openings Explorer and Study this variation became the Explorer, Fork families and
+ * Tactic patterns became Tactical recognition, Guided Reasoning became Own Puzzles' Hard to Solve,
+ * and My Openings left Puzzles.
  */
 function retiredAddressTarget(hash: string): string | null {
   if (hash === '#/puzzles/openings/mine') return MY_OPENINGS
@@ -60,6 +60,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'training/thinking/guided', Component: RetiredAddress },
       { path: 'training/thinking/game/*', Component: RetiredAddress },
       { path: 'training/fork-families/*', Component: RetiredAddress },
+      { path: 'training/tactic-patterns/*', Component: RetiredAddress },
       { path: 'training/*', Component: TrainingPage, handle: trainingHandle },
       { path: 'games/*', Component: GamesPage, handle: gamesHandle },
       { path: 'puzzles/openings/mine', Component: RetiredAddress },

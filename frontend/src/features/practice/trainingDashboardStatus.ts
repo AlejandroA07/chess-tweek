@@ -5,7 +5,7 @@ import { loadBotGames } from './playApi'
 import { highestBeatenText } from './playText'
 import { reportSessionFailure as reportPuzzleFailure } from '../puzzles/PuzzlePlayer'
 import { PuzzleRequestError } from '../puzzles/puzzles'
-import { loadTacticPatterns, TACTIC_SECTIONS, type TacticSection } from '../puzzles/tacticPatternsApi'
+import { loadTacticSizes, MIN_PUZZLES, type TacticSize } from '../puzzles/tacticsApi'
 import { loadWoodpecker } from '../puzzles/woodpeckerApi'
 import { woodpeckerText } from '../puzzles/woodpeckerText'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
@@ -14,7 +14,7 @@ import type { AccountAccess } from '../../shared/ui/AccountPending'
 export type DashboardStatus = {
   game: CardStatus
   play: CardStatus
-  families: CardStatus
+  tactics: CardStatus
   woodpecker: CardStatus
 }
 
@@ -38,7 +38,7 @@ export function useDashboardStatus({
   const connected = connectionState === 'connected'
   const [game, setGame] = useState<CardStatus>(LOADING)
   const [play, setPlay] = useState<CardStatus>(LOADING)
-  const [families, setFamilies] = useState<CardStatus>(LOADING)
+  const [tactics, setTactics] = useState<CardStatus>(LOADING)
   const [woodpecker, setWoodpecker] = useState<CardStatus>(LOADING)
 
   useEffect(() => {
@@ -60,21 +60,21 @@ export function useDashboardStatus({
     }
     settle(loadSavedGames(controller.signal), setGame, (saved) => savedGamesText(saved.games.length))
     settle(loadBotGames(controller.signal), setPlay, (home) => highestBeatenText(home.ratings))
-    settle(loadTacticPatterns(controller.signal), setFamilies, familiesText)
+    settle(loadTacticSizes(controller.signal), setTactics, tacticsText)
     settle(loadWoodpecker(controller.signal), setWoodpecker, woodpeckerText)
     return () => controller.abort()
   }, [connected, onSessionFailure, attempt])
 
   if (!connected) return null
-  return { game, play, families, woodpecker }
+  return { game, play, tactics, woodpecker }
 }
 
-/** The Tactic patterns status: how many families there are to play. */
-export function familiesText(sections: TacticSection[]) {
-  if (sections.length === 0) return 'No tactic patterns yet'
-  const count = sections.reduce((sum, { families }) => sum + families.length, 0)
-  const kinds = new Intl.ListFormat('en-GB').format(sections.map(({ section }) => TACTIC_SECTIONS[section].title.toLowerCase()))
-  return `${count} ${count === 1 ? 'family' : 'families'} of ${kinds}`
+/** The Tactical recognition status: how many tactics have enough puzzles to play. */
+export function tacticsText(sizes: TacticSize[]) {
+  const puzzles = new Map<string, number>()
+  for (const size of sizes) puzzles.set(size.tactic, (puzzles.get(size.tactic) ?? 0) + size.puzzles)
+  const count = [...puzzles.values()].filter((total) => total >= MIN_PUZZLES).length
+  return count === 0 ? 'No puzzles yet' : `${count} ${count === 1 ? 'tactic' : 'tactics'} to practise`
 }
 
 export function savedGamesText(count: number) {

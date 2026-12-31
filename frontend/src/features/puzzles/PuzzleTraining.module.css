@@ -590,3 +590,8 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
+
+/* Holds a board's buttons, and the box that opens above them. */
+.boardButtons {
+  position: relative;
+}

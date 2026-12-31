@@ -11,10 +11,9 @@ import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-import com.chesstweek.puzzles.api.PatternFamilies;
 
 /**
- * The skewer family of a Puzzle ({@code docs/specs/pattern-families.md}, decision 4): the solution's
+ * The skewer family of a Puzzle ({@code docs/specs/tactical-recognition.md}, decision 4): the solution's
  * moves up to the skewer, the skewering piece, the piece in front, and the piece behind it, without
  * squares, so the same pattern anywhere on the board and for either colour is one family.
  *
@@ -64,7 +63,7 @@ public final class SkewerFingerprints {
             game.playMove(move);
         }
         return new PatternFingerprint(
-                key.filter(value -> value.length() <= PatternFamilies.MAX_FAMILY_KEY_LENGTH), pieces, solution.size());
+                key.filter(value -> value.length() <= PatternFingerprint.MAX_KEY_LENGTH), pieces, solution.size());
     }
 
     /** Whether this move takes the piece that stood behind the one the opponent just moved away. */

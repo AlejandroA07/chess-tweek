@@ -71,8 +71,8 @@ public interface PuzzleCorpus {
     /**
      * {@code puzzles} and {@code databaseBytes} are about what the library would hold, null when no
      * snapshot on this Mac can tell. {@code keptForHistory} Puzzles stay although the filter leaves
-     * them out, because the owner's history uses them. {@code placesReset} counts the package
-     * places that would be forgotten.
+     * them out, because the owner's history uses them. {@code placesReset} counts the Tactical
+     * recognition sets that would be forgotten.
      */
     record Preview(
             @Nullable Long puzzles,

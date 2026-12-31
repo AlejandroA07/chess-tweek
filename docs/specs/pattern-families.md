@@ -1,6 +1,8 @@
 # Pattern families: look-alike puzzles back to back
 
-Status: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example families on Lichess, the owner chose decisions 1 and 2 and took the recommendations that became decisions 3 to 6. Seeing the 701 families that Part 1 built, the owner then chose decisions 7 to 9: a Fork family is the forking piece, under Training. On 2026-12-25 the page was renamed Tactic patterns (decision 10). Work still to do is in GitHub issues.
+Status: replaced on 2026-12-31 by `tactical-recognition.md`, which has the page, its choices and its sets. This page keeps the owner decisions before it and the findings behind the pattern of each tactic, which is still computed and stored; the patterns of the tactics that left the page are not.
+
+History: proposed by the owner on 2026-12-13. On 2026-12-14, after trying example families on Lichess, the owner chose decisions 1 and 2 and took the recommendations that became decisions 3 to 6. Seeing the 701 families that Part 1 built, the owner then chose decisions 7 to 9: a Fork family is the forking piece, under Training. On 2026-12-25 the page was renamed Tactic patterns (decision 10). Work still to do is in GitHub issues.
 
 ## What the owner asked for
 
@@ -201,32 +203,6 @@ With 772,192 Puzzles, the last transaction of an import blocks other writes for 
 3. **Pin, Skewer, and Discovered attack.** One part each: the motif's fingerprint rules and a check of its family sizes, reported to the owner before the motif is shown.
 4. **Choose how alike.** The groups inside each family (decision 14).
 5. **Every Lichess tactic (decision 15, #265).** The named mates, then the other motifs, then the advanced themes.
-
-## The Tactic patterns page
-
-Owner decision of 2026-12-30: one screen with the board on it at once, in place of a page of cards, a page for each tactic and a page to play. It is the layout of the other puzzles (`puzzle-questions.md`) with the choices beside the board. `BoardWithChoices` in `frontend/src/shared/ui/BoardLayout.tsx` is the shared part.
-
-- **Left of the board:** what to practise. **Tactic** opens a list with a search, in the sections Forks, Pins, Skewers, Discovered attacks, Other motifs, Advanced themes and Named mates, the largest first. The sections are folded except the one with the present tactic, and a section without families is left out. **Rating** has the packages with their sizes. **How alike** splits the tactic: All together, By target ("By pieces" for a tactic that is a whole theme) or By exact moves. **Group** is there only when it is split, with a search too, and the largest group is chosen first.
-- Under the choices: what the puzzles have in common, the place in the package, and **Start again from the first puzzle**, which asks first. **Settings** folds away the rating this page trains at (`player-rating.md`).
-- **Right of the board:** the puzzle's facts, the questions to ask before a move, and the buttons.
-- **Start.** The starting position stands on the board until the owner presses **Start**. Starting a puzzle moves the place in the package (decision 9), so opening the page or looking through the tactics must not start one. After that, Next brings the next puzzle at once.
-- **Moves count only from the present position.** The owner can step back to look at earlier moves. A move tried there is not sent: the board returns to the present position and says so (`latestOnly` in `frontend/src/shared/chess/ChessBoard.tsx`, on every board where the server checks moves). A wrong move is named, so the owner sees which move was checked.
-- **The next visit** opens with the last tactic, rating and group. The first time it is Knight forks, at the package for the owner's rating or the nearest one.
-
-As built, for the owner to change:
-
-- Choosing another tactic, rating or group during a puzzle leaves that puzzle, and Start stands ready for the new choice.
-- The choice is remembered on this Mac, not in the database. A tactic without groups at the remembered level shows all its puzzles, and the level comes back with the next tactic that has them.
-- When nothing is left after the place, the page says so and offers no other try, because it cannot help.
-- The older addresses of a tactic, a group or a package open this page with that choice.
-
-## Acceptance
-
-- Every puzzle in a package has the package's fingerprint and a rating inside its band, and passes the library's filter. No shown package has fewer than 10 puzzles.
-- Inside a package, puzzles run by pieces on the board, then solution length, then rating.
-- The same pattern on another part of the board, mirrored, or for the other colour, lands in the same family.
-- Leaving and returning resumes at the next puzzle; restart starts the package again; Mastered puzzles are skipped.
-- Attempts use the existing Puzzle state. No Puzzle record is copied or altered. Families are rebuilt after an import and match the imported snapshot.
 
 ## Maybe later
 

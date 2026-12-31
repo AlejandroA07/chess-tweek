@@ -12,10 +12,9 @@ import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-import com.chesstweek.puzzles.api.PatternFamilies;
 
 /**
- * The fork family of a Puzzle (Stage 9B, {@code docs/specs/pattern-families.md}): the
+ * The fork family of a Puzzle (Stage 9B, {@code docs/specs/tactical-recognition.md}): the
  * solution's moves before the fork, the forking piece, and what it forks, without squares, so the
  * same pattern anywhere on the board and for either colour is one family.
  *
@@ -44,7 +43,7 @@ public final class ForkFingerprints {
     public static final int RULES_VERSION = 1;
 
     /** The longest key stored; a longer lead-in (far beyond any measured Puzzle) has no family. */
-    public static final int MAX_KEY_LENGTH = PatternFamilies.MAX_FAMILY_KEY_LENGTH;
+    public static final int MAX_KEY_LENGTH = PatternFingerprint.MAX_KEY_LENGTH;
 
     private static final String TARGET_ORDER = "kqrbn";
 

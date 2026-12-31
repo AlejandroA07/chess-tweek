@@ -93,7 +93,7 @@ class PuzzleLibraryFilterTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    private static PatternFamilies.Band band(int low, int high) {
-        return new PatternFamilies.Band(low, high);
+    private static Tactics.Band band(int low, int high) {
+        return new Tactics.Band(low, high);
     }
 }

@@ -16,13 +16,10 @@ import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
 /**
- * The patterns of the Lichess motifs that are one family each ({@code docs/specs/pattern-families.md},
- * decision 16). The Theme names the family; the fingerprint says which pieces are in it, without squares.
- * Each pattern is found where Lichess finds the Theme:
+ * The patterns of six of Lichess's motifs ({@code docs/specs/tactical-recognition.md}). A fingerprint says
+ * which pieces are in the pattern, without squares. Each pattern is found where Lichess finds the Theme:
  *
  * <ul>
- *   <li>{@code advancedPawn}: the first pawn move to the last two ranks: {@code p-step} or the promotion
- *       ({@code p-q}), with {@code px} when the pawn takes;
  *   <li>{@code attackingF2F7}: the piece that takes next to the king, and the piece taken ({@code n-p});
  *   <li>{@code capturingDefender}: the piece that takes, the defender taken, and the piece it guarded, or
  *       {@code mate} ({@code n-b-q});
@@ -31,15 +28,13 @@ import io.github.wolfraam.chessgame.move.Move;
  *   <li>{@code sacrifice}: the most valuable piece given up, and whether mate follows ({@code q-mate},
  *       {@code q-other});
  *   <li>{@code trappedPiece}: the piece that moves before the trapped piece is lost, and the trapped
- *       piece ({@code p-n});
- *   <li>{@code exposedKing}, {@code kingsideAttack}, {@code queensideAttack}: the kinds of piece the solver
- *       moves, and whether mate follows ({@code qr-mate}).
+ *       piece ({@code p-n}).
  * </ul>
  *
  * <p>The key is URL-safe: moves as in {@link ForkFingerprints}, joined by {@code .} and ended by {@code _}, then
  * the pattern. They are the moves before the pattern; for a sacrifice, the moves up to the piece being
- * taken; for a hanging piece and the attacks, the whole solution. Any change that can change a key must
- * raise {@link #RULES_VERSION}.
+ * taken; for a hanging piece, the whole solution. Any change that can change a key must raise
+ * {@link #RULES_VERSION}.
  */
 public final class MotifFingerprints {
 
@@ -47,35 +42,23 @@ public final class MotifFingerprints {
     public static final int RULES_VERSION = 1;
 
     private static final Map<String, Function<SolutionLine, Optional<SolutionLine.Found>>> RULES = Map.of(
-            "advancedPawn", MotifFingerprints::advancedPawn,
             "attackingF2F7", MotifFingerprints::attackingF2F7,
             "capturingDefender", MotifFingerprints::capturingDefender,
             "doubleCheck", MotifFingerprints::doubleCheck,
-            "exposedKing", SolutionLine::movers,
             "hangingPiece", MotifFingerprints::hangingPiece,
-            "kingsideAttack", SolutionLine::movers,
-            "queensideAttack", SolutionLine::movers,
             "sacrifice", MotifFingerprints::sacrifice,
             "trappedPiece", MotifFingerprints::trappedPiece);
 
     private MotifFingerprints() {}
 
+    /** Whether the rules here have {@code theme}. */
+    static boolean knows(String theme) {
+        return RULES.containsKey(theme);
+    }
+
     /** The {@code theme}'s pattern in the Puzzle that starts at {@code positionFen} with {@code solution} in UCI. */
     public static PatternFingerprint of(String theme, String positionFen, List<String> solution) {
         return SolutionLine.fingerprint(positionFen, solution, RULES.get(theme));
-    }
-
-    private static Optional<SolutionLine.Found> advancedPawn(SolutionLine line) {
-        int seventh = line.solver() == Side.WHITE ? 6 : 1;
-        for (int index = 0; index < line.moves().size(); index += 2) {
-            Move move = line.moves().get(index);
-            if (line.mover(index).pieceType == PieceType.PAWN && (move.promotion != null || move.to.y == seventh)) {
-                String takes = move.from.x == move.to.x ? "p-" : "px-";
-                return Optional.of(new SolutionLine.Found(
-                        index, takes + (move.promotion == null ? "step" : SolutionMoves.letter(move.promotion))));
-            }
-        }
-        return Optional.empty();
     }
 
     private static Optional<SolutionLine.Found> attackingF2F7(SolutionLine line) {

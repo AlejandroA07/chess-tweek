@@ -16,9 +16,9 @@ import io.github.wolfraam.chessgame.move.Move;
 import com.chesstweek.puzzles.application.SolutionLine.Found;
 
 /**
- * The patterns of Lichess's advanced Themes, one family each ({@code docs/specs/pattern-families.md},
- * decision 17). As in {@link MotifFingerprints}, each pattern is found where Lichess finds the Theme and says
- * which pieces are in it, without squares:
+ * The patterns of Lichess's advanced Themes, except those that are no pattern of one piece
+ * ({@code docs/specs/tactical-recognition.md}). As in {@link MotifFingerprints}, each pattern is found
+ * where Lichess finds the Theme and says which pieces are in it, without squares:
  *
  * <ul>
  *   <li>{@code attraction}: the piece offered and the piece lured ({@code r-k});
@@ -28,19 +28,16 @@ import com.chesstweek.puzzles.application.SolutionLine.Found;
  *       the quiet last move ({@code r-quiet});
  *   <li>{@code deflection}: the piece that pulls, the piece pulled away, and the piece it guarded, or
  *       {@code promotion} ({@code r-k-q});
- *   <li>{@code discoveredCheck}: the piece that moves and the piece that gives check ({@code n-r});
  *   <li>{@code interference}: the piece that steps in, the piece it blocks, and the piece that was guarded
  *       ({@code n-r-q}), after {@code own-} when the opponent blocks their own piece;
  *   <li>{@code intermezzo}: the in-between move, with {@code c} for a check or else {@code x} for a capture,
  *       and the piece taken next ({@code qc-n});
  *   <li>{@code quietMove}: the piece that moves, and whether mate follows ({@code r-mate});
- *   <li>{@code xRayAttack}: the piece that attacks and the piece it attacks through ({@code r-q});
- *   <li>{@code zugzwang}: the kinds of piece the solver moves, and whether mate follows ({@code kp-other}),
- *       because Lichess finds zugzwang with an engine and not in the moves.
+ *   <li>{@code xRayAttack}: the piece that attacks and the piece it attacks through ({@code r-q}).
  * </ul>
  *
- * <p>The moves in the key are those before the pattern; for a zugzwang, the whole solution. Any change that
- * can change a key must raise {@link #RULES_VERSION}.
+ * <p>The moves in the key are those before the pattern. Any change that can change a key must
+ * raise {@link #RULES_VERSION}.
  */
 public final class AdvancedThemeFingerprints {
 
@@ -56,12 +53,10 @@ public final class AdvancedThemeFingerprints {
             Map.entry("collinearMove", AdvancedThemeFingerprints::collinearMove),
             Map.entry("defensiveMove", AdvancedThemeFingerprints::defensiveMove),
             Map.entry("deflection", AdvancedThemeFingerprints::deflection),
-            Map.entry("discoveredCheck", AdvancedThemeFingerprints::discoveredCheck),
             Map.entry("interference", AdvancedThemeFingerprints::interference),
             Map.entry("intermezzo", AdvancedThemeFingerprints::intermezzo),
             Map.entry("quietMove", AdvancedThemeFingerprints::quietMove),
-            Map.entry("xRayAttack", AdvancedThemeFingerprints::xRayAttack),
-            Map.entry("zugzwang", SolutionLine::movers));
+            Map.entry("xRayAttack", AdvancedThemeFingerprints::xRayAttack));
 
     private AdvancedThemeFingerprints() {}
 
@@ -175,20 +170,6 @@ public final class AdvancedThemeFingerprints {
                 return Optional.of(new Found(index - 2, SolutionLine.letter(line.mover(index - 2)) + "-"
                         + SolutionLine.letter(line.mover(index - 1)) + "-"
                         + (promotes ? "promotion" : SolutionLine.letter(won))));
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** A check by a piece other than the one that moves, also when both give check. */
-    private static Optional<Found> discoveredCheck(SolutionLine line) {
-        for (int index = 0; index < line.moves().size(); index += 2) {
-            ChessGame after = line.after(index);
-            Square moved = line.move(index).to;
-            Optional<Square> behind = !after.isKingAttacked() ? Optional.empty()
-                    : after.getSquaresAttackingKing().stream().filter(square -> !square.equals(moved)).findFirst();
-            if (behind.isPresent()) {
-                return found(index, line.mover(index), after.getPiece(behind.get()));
             }
         }
         return Optional.empty();

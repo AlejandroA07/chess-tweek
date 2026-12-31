@@ -1,19 +1,15 @@
-// One choice out of many beside the board: a button with what is chosen, which opens the list to
-// choose from, in sections and with a search (docs/specs/pattern-families.md).
+// The tactic to practise: a button with the chosen one, which opens the whole list with a search
+// (docs/specs/tactical-recognition.md).
 import { useEffect, useId, useRef, useState } from 'react'
-import styles from './TacticPatterns.module.css'
+import { formatCount } from './puzzleViews'
+import styles from './TacticalRecognition.module.css'
 
-export type PickerEntry<K extends string> = { key: K; name: string; detail?: string; count: string }
-/** A section folds under its title; without a title its entries always show. */
-export type PickerSection<K extends string> = { title: string | null; entries: PickerEntry<K>[] }
+type PickerEntry<K extends string> = { value: K; name: string; puzzles: number }
 
-export function TacticPicker<K extends string>({ label, search, sections, chosen, onChoose }: {
-  label: string
-  /** The name of the search field. */
-  search: string
-  sections: PickerSection<K>[]
-  chosen: PickerEntry<K>
-  onChoose: (key: K) => void
+export function TacticPicker<K extends string>({ entries, chosen, onChoose }: {
+  entries: PickerEntry<K>[]
+  chosen: K
+  onChoose: (value: K) => void
 }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -24,17 +20,17 @@ export function TacticPicker<K extends string>({ label, search, sections, chosen
   }
   return (
     <div className={styles.field} onKeyDown={(event) => { if (open && event.key === 'Escape') close() }}>
-      <span id={`${id}-label`}>{label}</span>
+      <span id={`${id}-label`}>Tactic</span>
       <button ref={buttonRef} id={`${id}-button`} className={styles.pickerButton} type="button" aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined} aria-labelledby={`${id}-label ${id}-button`} onClick={() => setOpen(!open)}>
-        <span>{chosen.name}</span>
+        <span>{entries.find(({ value }) => value === chosen)?.name}</span>
       </button>
       {open && (
         <div id={`${id}-list`} className={styles.picker}>
-          <PickerList search={search} sections={sections} chosen={chosen.key}
-            onChoose={(key) => {
+          <PickerList entries={entries} chosen={chosen}
+            onChoose={(value) => {
               close()
-              onChoose(key)
+              onChoose(value)
             }} />
         </div>
       )}
@@ -42,63 +38,31 @@ export function TacticPicker<K extends string>({ label, search, sections, chosen
   )
 }
 
-function PickerList<K extends string>({ search, sections, chosen, onChoose }: {
-  search: string
-  sections: PickerSection<K>[]
+function PickerList<K extends string>({ entries, chosen, onChoose }: {
+  entries: PickerEntry<K>[]
   chosen: K
-  onChoose: (key: K) => void
+  onChoose: (value: K) => void
 }) {
   const [text, setText] = useState('')
   const fieldRef = useRef<HTMLInputElement>(null)
   useEffect(() => fieldRef.current?.focus(), [])
   const words = text.toLowerCase().split(/\s+/).filter((word) => word !== '')
-  const found = sections.map(({ title, entries }) => ({
-    title,
-    entries: entries.filter(({ name, detail }) => {
-      const whole = `${title ?? ''} ${name} ${detail ?? ''}`.toLowerCase()
-      return words.every((word) => whole.includes(word))
-    }),
-  })).filter(({ entries }) => entries.length > 0)
+  const found = entries.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
   return (
     <>
-      <input ref={fieldRef} type="search" aria-label={search} placeholder={search} maxLength={80} value={text}
+      <input ref={fieldRef} type="search" aria-label="Search tactics" placeholder="Search tactics" maxLength={80} value={text}
         onChange={(event) => setText(event.target.value)} />
       {found.length === 0 && <p role="status">Nothing has that name.</p>}
-      {found.map((section) => (
-        <Section key={section.title ?? ''} section={section} chosen={chosen} searching={words.length > 0} onChoose={onChoose} />
-      ))}
+      <ul aria-label="Tactics">
+        {found.map(({ value, name, puzzles }) => (
+          <li key={value}>
+            <button type="button" aria-current={value === chosen || undefined} onClick={() => onChoose(value)}>
+              <span>{name}</span>
+              <span className={styles.count}>{formatCount(puzzles)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
-  )
-}
-
-/** Open where the present choice is; a search opens every section that has something. */
-function Section<K extends string>({ section: { title, entries }, chosen, searching, onChoose }: {
-  section: PickerSection<K>
-  chosen: K
-  searching: boolean
-  onChoose: (key: K) => void
-}) {
-  const [unfolded, setUnfolded] = useState(() => entries.some(({ key }) => key === chosen))
-  const id = useId()
-  const open = searching || title === null || unfolded
-  return (
-    <div>
-      {title !== null && (
-        <button id={id} className={styles.pickerSection} type="button" aria-expanded={open} disabled={searching}
-          onClick={() => setUnfolded(!unfolded)}>{title}</button>
-      )}
-      {open && (
-        <ul aria-labelledby={title === null ? undefined : id}>
-          {entries.map((entry) => (
-            <li key={entry.key}>
-              <button type="button" aria-current={entry.key === chosen || undefined} onClick={() => onChoose(entry.key)}>
-                <span>{entry.name}{entry.detail !== undefined && <>{' '}<small>{entry.detail}</small></>}</span>
-                <span className={styles.count}>{entry.count}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }

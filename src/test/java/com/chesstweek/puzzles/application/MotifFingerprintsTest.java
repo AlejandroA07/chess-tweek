@@ -5,26 +5,15 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.chesstweek.puzzles.api.PatternFamilies;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Fingerprints of the motifs that are one family each, of small positions checked by hand on a board. The
+ * Fingerprints of these motifs, of small positions checked by hand on a board. The
  * key names moves of the solution and the pieces in the pattern.
  */
 class MotifFingerprintsTest {
 
     private static final String BACK_RANK = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
-
-    @Test
-    void anAdvancedPawnReachesTheLastTwoRanks() {
-        assertThat(key("advancedPawn", "6k1/8/P7/8/8/8/8/6K1 w - - 0 1", "a6a7")).contains("p-step");
-        assertThat(key("advancedPawn", "6k1/8/8/8/8/p7/8/6K1 b - - 0 1", "a3a2")).contains("p-step");
-        assertThat(key("advancedPawn", "1r4k1/P7/8/8/8/8/8/6K1 w - - 0 1", "a7b8q")).contains("px-q");
-        assertThat(key("advancedPawn", "6k1/8/P7/8/8/8/8/R5K1 w - - 0 1", "a1b1", "g8h7", "a6a7")).contains("r.k_p-step");
-        assertThat(key("advancedPawn", "6k1/8/8/P7/8/8/8/6K1 w - - 0 1", "a5a6")).isEmpty();
-    }
 
     @Test
     void anAttackOnTheWeakPawnNamesWhatTakesAndWhatIsTaken() {
@@ -79,21 +68,13 @@ class MotifFingerprintsTest {
     }
 
     @Test
-    void anAttackNamesThePiecesTheSolverMoves() {
-        for (String theme : List.of("exposedKing", "kingsideAttack", "queensideAttack")) {
-            assertThat(key(theme, BACK_RANK, "a1a8")).contains("rc_r-mate");
-            assertThat(key(theme, "6k1/8/8/8/8/8/Q7/R5K1 w - - 0 1", "a2g2", "g8h8", "a1a8")).contains("qc.k.rc_qr-other");
-        }
-    }
-
-    @Test
-    void everyOtherMotifHasRulesAndAnUnplayableSolutionHasNoFamily() {
-        for (String theme : PatternFamilies.OTHER_MOTIFS) {
+    void everyOtherMotifHasRulesAndAnUnplayableSolutionHasNoPattern() {
+        for (String theme : List.of("doubleCheck", "sacrifice", "capturingDefender", "hangingPiece",
+                "trappedPiece", "attackingF2F7")) {
             PatternFingerprint result = MotifFingerprints.of(theme, BACK_RANK, List.of("a1b8"));
             assertThat(result.familyKey()).as(theme).isEmpty();
             assertThat(result.pieces()).isEqualTo(6);
             assertThat(result.plies()).isEqualTo(1);
-            assertThat(PatternFamilies.themeFamily(theme)).matches(PatternFamilies.FAMILY_KEY_PATTERN);
         }
     }
 

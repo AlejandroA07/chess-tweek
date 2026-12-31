@@ -60,7 +60,7 @@ describe('PlayerRating', () => {
       { feature: 'puzzles', rating: null, low: 1250, high: 1550, waiting: false },
     ] })
     render(<PlayerRating />)
-    expect(await screen.findByText('With their own rating, set on their pages: Tactic patterns 1350.')).toBeInTheDocument()
+    expect(await screen.findByText('With their own rating, set on their pages: Tactical recognition 1350.')).toBeInTheDocument()
   })
 
   it('asks whether to go back to the current Lichess rating or the default', async () => {

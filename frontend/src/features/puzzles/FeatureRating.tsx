@@ -34,7 +34,7 @@ function needsDownload({ latestImport, stored, fileKept }: CorpusStatus) {
  */
 export function FeatureRating({ feature, name, onReady, onChanged }: {
   feature: FeatureKey
-  /** The feature in a sentence, such as "Tactic patterns". */
+  /** The feature in a sentence, such as "Tactical recognition". */
   name: string
   onReady: () => void
   /** Runs once a rating was saved, even when its puzzles are not ready. */
@@ -100,7 +100,7 @@ export function FeatureRating({ feature, name, onReady, onChanged }: {
     <p>
       {current.rating === null
         ? followsRating
-          ? <>{name}: puzzles rated {range}, from the app&rsquo;s rating.</>
+          ? <>{name} follows your rating, {level.rating}: puzzles rated {range}.</>
           : <>{name}: puzzles rated {range}, the ratings you chose in Settings.</>
         : <>{name}: puzzles rated {range}, from the rating set here, {current.rating}.</>}
     </p>

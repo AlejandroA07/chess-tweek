@@ -76,17 +76,13 @@ _Avoid_: Opening Theme
 A user-visible selection of Puzzle references organized by a Theme, Opening Tag, or another reusable training purpose.
 _Avoid_: Puzzle copy, method library
 
-**Pattern Family**:
-The Puzzles of one Motif in the library that share a pattern; for Fork, the piece that forks (Knight forks, Queen forks, Rook forks, Bishop forks, Pawn forks, King forks), whatever it hits and whatever comes before it; for Pin, the pinning piece and whether the pin wins the pinned piece or holds it so it cannot take; for Skewer, the skewering piece and whether it goes through the king or another piece; for Discovered attack, the piece behind the one that moves and whether it attacks or gives check; for a named mate, another motif or an advanced theme, the Theme itself (Smothered mate, Hanging piece). Each Puzzle's full pattern (the moves before the fork, the forking piece, and what it forks) is stored as its fingerprint. Inside a family the owner can choose **groups** that are more alike: by target (Knight forks king and queen) or by exact moves (also the same moves before it). Families are derived from the Puzzles, never curated. Practice shows them as **Tactic patterns**, the page's name since 2026-12-25 (#234).
-_Avoid_: Cluster, similar puzzles, motif group
+**Tactic Set**:
+Up to 20 Puzzles of one tactic, drawn at random for the owner's choice of piece, detail and rating step in **Tactical recognition** (`docs/specs/tactical-recognition.md`). A set goes from clear boards to crowded ones with more moves to find. The choices come from each Puzzle's pattern, stored as its fingerprint. The page was named Fork families, then Tactic patterns.
+_Avoid_: Package, pattern family, motif group
 
 **Motif**:
-A tactical Theme that has Pattern Families, named by its Lichess Theme key. Fork, Pin, Skewer, Discovered attack, the other Lichess motifs, the advanced themes and each named mate have them.
+A tactical Theme that Tactical recognition practises, named by its Lichess Theme key, such as Fork or Hanging piece. The page calls it a tactic.
 _Avoid_: Pattern (the term of the removed Pattern Ladders)
-
-**Family Package**:
-A Pattern Family within one band: 200 rating points of the feature's range, counted from its lower end (`PatternFamilies.Band`). It is shown only with at least 10 Puzzles and played from the fewest pieces on the board.
-_Avoid_: Ladder, rating package (the terms of the removed Pattern Ladders)
 
 **Puzzle Level**:
 The app's rating, rounded down to a multiple of 50 (`PuzzleLevel`). The rating is the one the owner set, else the best Lichess puzzle rating, else 1500 (`docs/specs/player-rating.md`). While the automatic level is on, the Puzzle library keeps the ratings from 250 below the level to 50 above it.

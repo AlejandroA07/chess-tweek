@@ -1,21 +1,17 @@
 package com.chesstweek.puzzles.application;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import io.github.wolfraam.chessgame.ChessGame;
 import io.github.wolfraam.chessgame.board.Piece;
-import io.github.wolfraam.chessgame.board.PieceType;
 import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-import com.chesstweek.puzzles.api.PatternFamilies;
 
 /**
  * A solution as it is played, for the patterns of whole Themes ({@link MotifFingerprints},
@@ -39,7 +35,7 @@ record SolutionLine(List<ChessGame> positions, List<Move> moves, List<String> sh
                 (found.moves() == 0 ? "" : String.join(".", line.shapes().subList(0, found.moves())) + '_')
                         + found.pattern()));
         return new PatternFingerprint(
-                key.filter(value -> value.length() <= PatternFamilies.MAX_FAMILY_KEY_LENGTH), pieces, solution.size());
+                key.filter(value -> value.length() <= PatternFingerprint.MAX_KEY_LENGTH), pieces, solution.size());
     }
 
     private static Optional<SolutionLine> of(ChessGame start, List<String> solution) {
@@ -87,16 +83,6 @@ record SolutionLine(List<ChessGame> positions, List<Move> moves, List<String> sh
     /** Whether the solution ends in mate. */
     String end() {
         return mate(positions.getLast()) ? "mate" : "other";
-    }
-
-    /** The kinds of piece the solver moves, and whether mate follows, for a Theme that is the whole solution. */
-    static Optional<Found> movers(SolutionLine line) {
-        Set<PieceType> movers = EnumSet.noneOf(PieceType.class);
-        for (int index = 0; index < line.moves().size(); index += 2) {
-            movers.add(line.mover(index).pieceType);
-        }
-        return Optional.of(new Found(line.moves().size(), movers.stream().map(SolutionMoves::letter)
-                .map(String::valueOf).sorted().collect(Collectors.joining()) + "-" + line.end()));
     }
 
     static String letter(Piece piece) {

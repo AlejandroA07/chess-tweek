@@ -1,6 +1,6 @@
 // The box behind the settings button: the switch for the most common moves (docs/specs/bot-games.md).
 import { Switch } from './GuidedGameSettings'
-import { useBoardPopover } from './useBoardPopover'
+import { useBoardPopover } from '../../shared/ui/useBoardPopover'
 import styles from './ThinkingPractice.module.css'
 
 export function PlaySwitchBox({ id, on, disabled, within, onTurn, onClose }: {

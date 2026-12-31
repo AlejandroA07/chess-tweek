@@ -487,7 +487,7 @@ function GuidedBoard({
             onChoose={chooseGame}
             starring={starring}
             onFavorite={(entry) => void toggleFavorite(entry)}
-         />
+          />
         </>
       )}
       {typeof startGames === 'object' && startGames.recent.length === 0 && startGames.favorites.length === 0 && (

@@ -50,9 +50,9 @@ export function daysText(days: number) {
   return days === 1 ? '1 day' : `${days} days`
 }
 
-/** Where a running cycle stands against its days. */
-export function daysLeftText({ startedAt, days, targetDays }: WoodpeckerCycle) {
-  if (startedAt === null) return `${daysText(targetDays)}, counted from the first puzzle`
+/** Where a running cycle stands against its days. They count again from the start until a puzzle is done. */
+export function daysLeftText({ startedAt, days, targetDays, done }: WoodpeckerCycle) {
+  if (startedAt === null || done === 0) return `${daysText(targetDays)}, counted from the first puzzle`
   if (days > targetDays) return `Day ${days}, ${daysText(days - targetDays)} over the target of ${targetDays}`
   if (days === targetDays) return `Day ${days} of ${targetDays}, the last day`
   return `Day ${days} of ${targetDays}, ${daysText(targetDays - days)} left`
@@ -65,6 +65,22 @@ export function solvingTime(milliseconds: number) {
   if (minutes === 0) return `${seconds} s`
   if (minutes < 60) return `${minutes} min ${seconds % 60} s`
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+/** The average solving time of the cycle's puzzles so far, solved and missed; null before the first. */
+export function averageMillis({ done, elapsedMillis }: WoodpeckerCycle) {
+  return done === 0 ? null : elapsedMillis / done
+}
+
+/** The cycle's target solving time for one puzzle; null in cycle 1, which has none. */
+export function targetPerPuzzle({ targetMillis }: WoodpeckerCycle, size: number) {
+  return targetMillis === null ? null : targetMillis / size
+}
+
+/** How many puzzles a day, today included, end a running cycle within its days; null when they are over. */
+export function puzzlesPerDay({ days, targetDays, done }: WoodpeckerCycle, size: number) {
+  const daysLeft = done === 0 ? targetDays : targetDays - days + 1
+  return daysLeft < 1 ? null : Math.ceil((size - done) / daysLeft)
 }
 
 /** The share of puzzles solved, rounded down so that 100% means all of them. */

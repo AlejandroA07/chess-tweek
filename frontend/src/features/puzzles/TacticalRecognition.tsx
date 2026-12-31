@@ -150,7 +150,7 @@ function Amount({ puzzles }: { puzzles: number }) {
   return <p className={styles.amount}>{formatCount(puzzles)} {puzzles === 1 ? 'puzzle' : 'puzzles'}</p>
 }
 
-const ORDER_NAMES: Record<TacticOrder, string> = { rating: 'Rating', pieces: 'Pieces', random: 'Random' }
+const ORDER_NAMES: Record<TacticOrder, string> = { rating: 'Easiest first', pieces: 'Fewest pieces first', random: 'Random' }
 
 /** What each order does with a set. */
 const ORDER_NOTES: Record<TacticOrder, string> = {
@@ -163,7 +163,7 @@ function Orders({ chosen, onChoose }: { chosen: TacticOrder; onChoose: (order: T
   const id = useId()
   return (
     <div className={styles.field}>
-      <span id={id}>Order</span>
+      <span id={id}>Order of the puzzles</span>
       <div className={styles.orders} role="group" aria-labelledby={id}>
         {TACTIC_ORDERS.map((order) => (
           <button key={order} type="button" aria-pressed={order === chosen} onClick={() => onChoose(order)}>

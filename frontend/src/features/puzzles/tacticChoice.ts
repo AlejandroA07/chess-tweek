@@ -107,7 +107,7 @@ export function optionsFor(sizes: TacticSize[], choice: TacticChoice, rating: nu
     },
     tactics,
     bands: [all, ...steps].map((step) => option(step.band,
-      `${step === all ? 'All, ' : ''}${step.low}–${step.high - 1}`, count({ tactic, first, second, band: step.band }))),
+      `${step === all ? 'All, ' : ''}${step.low}–${step.high}`, count({ tactic, first, second, band: step.band }))),
     // A piece that never plays this part of the tactic is left out, such as a pawn that pins.
     first: named(text.first.values, (value) => count({ tactic, band, first: value, second }))
       .filter(({ value }) => count({ tactic, first: value }) > 0),

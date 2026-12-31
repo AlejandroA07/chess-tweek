@@ -83,3 +83,31 @@ test('in a narrow window the puzzle comes under the board, before the choices', 
   expect(tactic.y).toBeGreaterThan(start.bottom)
   expect(tactic.right).toBeLessThanOrEqual(820)
 })
+
+test('takes no puzzle move from an earlier position, and says so', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openTactics(page)
+  const sent: string[] = []
+  await page.route('**/api/training/puzzles/attempts/7/moves', (route) => {
+    sent.push((route.request().postDataJSON() as { move: string }).move)
+    return route.fulfill({ json: { outcome: 'correct', opponentReply: 'g8f7', wrongMoves: 0, completion: null } })
+  })
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('heading', { name: 'White to move' }).waitFor()
+  await page.getByRole('button', { name: 'c8, white knight' }).click()
+  await page.getByRole('button', { name: 'e7, empty' }).click()
+  await expect(page.getByRole('button', { name: 'f7, black king' })).toBeVisible()
+
+  // A small scroll over the board is enough to step back.
+  await page.getByRole('button', { name: 'e7, white knight' }).hover()
+  await page.mouse.wheel(0, -3)
+  await page.getByRole('button', { name: 'g8, black king' }).waitFor()
+  await page.mouse.wheel(0, -3)
+  await page.getByRole('button', { name: 'c8, white knight' }).click()
+
+  await expect(page.getByRole('button', { name: 'e7, white knight' })).toBeVisible()
+  const message = page.getByText(/That was an earlier position/)
+  await expect(message).toBeInViewport({ ratio: 1 })
+  expect((await boxOf(message)).height).toBeGreaterThan(10)
+  expect(sent).toEqual(['c8e7'])
+})

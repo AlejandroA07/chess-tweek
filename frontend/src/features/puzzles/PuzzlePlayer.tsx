@@ -227,7 +227,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
       const result = await source.move(phase.attempt.attemptId, uci)
       setWrongMoves(result.wrongMoves)
       if (result.outcome === 'wrong') {
-        setFeedback({ tone: 'incorrect', text: 'Not the solution. The position is unchanged; try another move.' })
+        setFeedback({ tone: 'incorrect', text: `Not the solution: ${uci.slice(0, 2)} to ${uci.slice(2, 4)}. The position is unchanged; try another move.` })
         return false
       }
       setHintSquare(null)
@@ -363,10 +363,9 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
         info={(
           <>
             {header}
-            <h3 id="start-title" className={styles.puzzleTitle} aria-live="polite" ref={puzzleTitleRef} tabIndex={-1}>
+            <h3 id="start-title" className={begun ? styles.puzzleTitle : styles.visuallyHidden} aria-live="polite" ref={puzzleTitleRef} tabIndex={-1}>
               {phase.kind === 'starting' ? 'Loading a puzzle…' : begun ? 'No puzzle is open' : 'Ready to start'}
             </h3>
-            {!begun && <p className={styles.muted}>Press {source.startLabel} for the first puzzle. Its time counts from then.</p>}
             {notice && <p className={styles.muted} role="status">{notice}</p>}
             {error && <p className={styles.error} role="alert">{error}</p>}
           </>
@@ -407,6 +406,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
           initialLastMove={attempt.lastMove}
           hintSquare={hintSquare}
           controlsHost={controlsHost}
+          latestOnly={phase.kind === 'playing'}
           onMove={move}
         />
       )}

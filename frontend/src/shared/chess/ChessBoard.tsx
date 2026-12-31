@@ -116,6 +116,7 @@ export function InteractiveChessBoard({
   plain = false,
   controlsHost,
   wheelSteps = false,
+  latestOnly = false,
 }: {
   fen: string
   orientation: BoardOrientation
@@ -149,6 +150,11 @@ export function InteractiveChessBoard({
   controlsHost?: HTMLElement | null
   /** The wheel or a swipe over the board steps through {@code navigation}: down or right is forward. */
   wheelSteps?: boolean
+  /**
+   * Moves count only from the last position of the board's own history, as when the server checks
+   * them. A move tried on an earlier one is not sent: the board goes back to the last position.
+   */
+  latestOnly?: boolean
 }) {
   // The inputs that define the shown line; the array itself is a new object on every render.
   const inputKey = [fen, solution ?? '', line.join(' '), initialLastMove ?? '', shownMoves ?? ''].join('|')
@@ -339,6 +345,7 @@ export function InteractiveChessBoard({
 
   const choose = (square: string, piece: Piece | null) => {
     if (disabled) return
+    if (!annotationMode && returnToLatest()) return
     if (annotationMode) {
       if (arrowStart === null) {
         beginArrow(square)
@@ -366,9 +373,17 @@ export function InteractiveChessBoard({
     requestMove(selected, square)
   }
 
+  /** Shows the last position when moves count only there; false when it is shown already. */
+  const returnToLatest = () => {
+    if (!latestOnly || !showHistory(history.length - 1)) return false
+    setAnnotationMessage('That was an earlier position. This is the present one; play your move here.')
+    return true
+  }
+
   // A pawn reaching the last rank waits for the owner's choice of piece, so an under-promotion
   // such as a knight fork can be played; any other move is submitted at once.
   const requestMove = (from: string, to: string) => {
+    if (returnToLatest()) return
     const source = pieceForSquare(placement, from)
     if (source?.kind !== 'p' || (!to.endsWith('1') && !to.endsWith('8'))) {
       void submit(`${from}${to}`)
@@ -543,7 +558,7 @@ export function InteractiveChessBoard({
           Draw arrow
         </button>
       )}
-      <span className={styles.annotationStatus} aria-live="polite">
+      <span className={styles.annotationStatus} data-message={annotationMessage !== null} aria-live="polite">
         {annotationMessage ?? (annotationMode
           ? arrowStart === null ? 'Choose the start square' : 'Choose the end square'
           : plain ? null : `Right-drag shortcut · History ${historyIndex + 1} of ${history.length}`)}

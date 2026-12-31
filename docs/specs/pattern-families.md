@@ -210,6 +210,7 @@ Owner decision of 2026-12-30: one screen with the board on it at once, in place 
 - Under the choices: what the puzzles have in common, the place in the package, and **Start again from the first puzzle**, which asks first. **Settings** folds away the rating this page trains at (`player-rating.md`).
 - **Right of the board:** the puzzle's facts, the questions to ask before a move, and the buttons.
 - **Start.** The starting position stands on the board until the owner presses **Start**. Starting a puzzle moves the place in the package (decision 9), so opening the page or looking through the tactics must not start one. After that, Next brings the next puzzle at once.
+- **Moves count only from the present position.** The owner can step back to look at earlier moves. A move tried there is not sent: the board returns to the present position and says so (`latestOnly` in `frontend/src/shared/chess/ChessBoard.tsx`, on every board where the server checks moves). A wrong move is named, so the owner sees which move was checked.
 - **The next visit** opens with the last tactic, rating and group. The first time it is Knight forks, at the package for the owner's rating or the nearest one.
 
 As built, for the owner to change:

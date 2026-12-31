@@ -211,7 +211,7 @@ function PositionBoard({ importId, position, side, last, back, heading, onRecord
       label={name}
       board={(
         <InteractiveChessBoard fen={position.fen} orientation={orientation} label={label}
-          disabled={busy || outcome !== null} solution={null} line={line} controlsHost={controlsHost} onMove={move} />
+          disabled={busy || outcome !== null} solution={null} line={line} controlsHost={controlsHost} latestOnly onMove={move} />
       )}
       info={(
         <div className={styles.puzzleInfo}>

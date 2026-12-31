@@ -4,7 +4,7 @@ import { GuidedGame } from './GuidedGame'
 import { PlayGame } from './PlayGame'
 import { DashboardCards, connectedStatus } from '../../shared/ui/DashboardCards'
 import { useDashboardStatus, type DashboardStatus } from './trainingDashboardStatus'
-import { TacticPatternsHome, TacticFamilyPage, TacticFamilyPlayer } from '../puzzles/TacticPatterns'
+import { TacticalRecognition } from '../puzzles/TacticalRecognition'
 import { WoodpeckerHome } from '../puzzles/Woodpecker'
 import { WoodpeckerPlayer } from '../puzzles/WoodpeckerPlayer'
 import type { SessionFailure } from './thinkingPracticeParts'
@@ -12,13 +12,13 @@ import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPendi
 import { reloadPage } from '../../shared/ui/reloadPage'
 
 export {
-  TACTIC_PATTERNS,
+  TACTICAL_RECOGNITION,
   THINKING_HOME,
   thinkingRoute,
   trainingRedirect,
   type ThinkingRoute,
 } from './trainingRoutes'
-import { PLAY_A_GAME, TACTIC_PATTERNS, WOODPECKER, type ThinkingRoute } from './trainingRoutes'
+import { PLAY_A_GAME, TACTICAL_RECOGNITION, WOODPECKER, type ThinkingRoute } from './trainingRoutes'
 
 export function ThinkingPractice({
   connectionState,
@@ -40,16 +40,10 @@ export function ThinkingPractice({
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
     return <PlayGame onSessionFailure={onSessionFailure} />
   }
-  if (route.kind === 'families') {
-    // Tactic patterns keeps the place in each package for the local account.
+  if (route.kind === 'tactics') {
+    // The sets are kept for the local account.
     if (connectionState !== 'connected') return <AccountPending access={connectionState} />
-    if (route.family === null) return <TacticPatternsHome onSessionFailure={onSessionFailure} />
-    if (route.band === null) {
-      return <TacticFamilyPage key={`${route.family}/${route.group ?? ''}`} family={route.family} group={route.group}
-        onSessionFailure={onSessionFailure} />
-    }
-    return <TacticFamilyPlayer key={`${route.family}/${route.group ?? ''}/${route.band}`} family={route.family}
-      group={route.group} band={route.band} onSessionFailure={onSessionFailure} />
+    return <TacticalRecognition onSessionFailure={onSessionFailure} />
   }
   if (route.kind === 'woodpecker') {
     // Woodpecker keeps its sets and results for the local account.
@@ -85,10 +79,10 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
     status: 'play',
   },
   {
-    title: 'Tactic patterns',
-    detail: 'Lichess tactic puzzles grouped by pattern, in packages by rating that start with the fewest pieces on the board.',
-    href: TACTIC_PATTERNS,
-    status: 'families',
+    title: 'Tactical recognition',
+    detail: 'Lichess puzzles of one tactic and piece, in random sets of 20 at the rating you choose.',
+    href: TACTICAL_RECOGNITION,
+    status: 'tactics',
   },
   {
     title: 'Woodpecker',

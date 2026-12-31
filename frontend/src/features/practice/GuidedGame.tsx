@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { CornerLink } from '../../shared/ui/CornerLink'
 import { routePath } from '../../shared/ui/routePath'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { InteractiveChessBoard } from '../../shared/chess/ChessBoard'
@@ -19,6 +20,7 @@ import { MovesBox } from '../../shared/chess/MovesBox'
 import { SaveBox } from './SaveBox'
 import { LastMoveReview } from './GuidedGameLastMove'
 import { RepliesPanel } from './GuidedGameReplies'
+import { BoardButton } from '../../shared/chess/BoardButton'
 import { ReplySettingsBox } from './GuidedGameSettings'
 import { StartGameGrid, useStartGames } from './GuidedGameStart'
 import { GameStatus } from './GuidedGameStatus'
@@ -27,6 +29,7 @@ import { useChapterOnBoard } from './useChapterOnBoard'
 import { useGuidedPlay } from './useGuidedPlay'
 import { useMoveVerdict } from './useMoveVerdict'
 import { useReplySettings } from './useReplySettings'
+import { THINKING_HOME } from './trainingRoutes'
 import styles from './ThinkingPractice.module.css'
 import { reportSessionFailure, type SessionFailure } from './thinkingPracticeParts'
 import { AccountPending, type AccountAccess } from '../../shared/ui/AccountPending'
@@ -293,9 +296,7 @@ function GuidedBoard({
 
   return (
     <div className={styles.page}>
-      <Link className={styles.cornerLink} to="/training/thinking" title="Back to Practice dashboard" aria-label="Back to Practice dashboard">
-        <BoardIcon name="back" />
-      </Link>
+      <CornerLink href={THINKING_HOME} label="Back to Practice dashboard" />
       {/* The page title names the mode; a hidden second-level heading keeps the headings in order. */}
       <h2 className={styles.visuallyHidden}>The board</h2>
       <div className={styles.playArea} data-title-beside>
@@ -325,38 +326,22 @@ function GuidedBoard({
                 controlsHost={controlsHost}
                 actions={(
                   <>
-                    <button className={styles.iconButton} type="button" title="Starting position" aria-label="Starting position" disabled={busy !== null || chapter !== null || noteEditing} onClick={() => { setOpenBox(null); reset() }}>
-                      <BoardIcon name="restart" />
-                    </button>
-                    <button className={styles.iconButton} type="button" title="Flip board" aria-label="Flip board" disabled={chapter === null && (busy !== null || noteEditing)} onClick={() => chapter === null ? void flip() : flipChapter()}>
-                      <BoardIcon name="flip" />
-                    </button>
-                    <button
-                      className={styles.iconButton}
-                      type="button"
-                      title="Save"
-                      aria-label="Save"
+                    <BoardButton icon="restart" label="Starting position" disabled={busy !== null || chapter !== null || noteEditing} onClick={() => { setOpenBox(null); reset() }} />
+                    <BoardButton icon="flip" label="Flip board" disabled={chapter === null && (busy !== null || noteEditing)} onClick={() => chapter === null ? void flip() : flipChapter()} />
+                    <BoardButton icon="save" label="Save"
                       aria-haspopup="dialog"
                       aria-expanded={saveOpen}
                       aria-controls={saveOpen ? saveId : undefined}
                       disabled={(game === null && played.length === 0) || chapter !== null || noteEditing}
                       onClick={() => setOpenBox(saveOpen ? null : 'save')}
-                    >
-                      <BoardIcon name="save" />
-                    </button>
-                    <button
-                      className={styles.iconButton}
-                      type="button"
-                      title="Settings"
-                      aria-label="Settings"
+                    />
+                    <BoardButton icon="settings" label="Settings"
                       aria-haspopup="dialog"
                       aria-expanded={settingsOpen}
                       aria-controls={settingsOpen ? settingsId : undefined}
                       disabled={noteEditing}
                       onClick={() => setOpenBox(openBox === 'settings' ? null : 'settings')}
-                    >
-                      <BoardIcon name="settings" />
-                    </button>
+                    />
                   </>
                 )}
                 onMove={(move) => {
@@ -529,25 +514,5 @@ function GuidedBoard({
       </Link>
       </div>
     </div>
-  )
-}
-
-const ICONS = {
-  back: 'M19 12H5M12 5l-7 7 7 7',
-  up: 'M6 15l6-6 6 6',
-  down: 'M6 9l6 6 6-6',
-  restart: 'M4 4v5h5M4.6 9A8 8 0 1 1 4 13.5',
-  flip: 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
-  save: 'M12 4v11M7 10l5 5 5-5M5 20h14',
-  settings: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
-}
-
-/** The pictures on the way back and the board's buttons, which name themselves. */
-export function BoardIcon({ name }: { name: keyof typeof ICONS }) {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d={ICONS[name]} />
-    </svg>
   )
 }

@@ -1,0 +1,198 @@
+/* Tactical recognition (docs/specs/tactical-recognition.md): the choices to the left of the board, each a
+   box of half the column with its number of puzzles beside it, next to the board. */
+
+.page {
+  width: 100%;
+  display: grid;
+}
+
+.field {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: 0.875rem;
+}
+
+.field > :is(label, span) {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+
+.field > .amount {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* One of three, side by side. */
+.orders {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.orders button {
+  min-height: 2.25rem;
+  padding: var(--space-1);
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.orders button + button {
+  border-left: 1px solid var(--color-border);
+}
+
+.orders button:hover {
+  color: var(--color-text);
+}
+
+.orders button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.orders button[aria-pressed='true'] {
+  background: var(--color-surface-warm);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.field > select,
+.pickerButton,
+.picker input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.pickerButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.pickerButton::after {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.pickerButton[aria-expanded='true']::after {
+  transform: rotate(45deg);
+}
+
+/* The list pushes the choices under it down, and the column scrolls. */
+.picker {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-warm);
+}
+
+.picker p,
+.picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker li button {
+  width: 100%;
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker li button:hover,
+.picker li button[aria-current] {
+  background: var(--color-surface);
+}
+
+.picker li button[aria-current] {
+  color: var(--color-primary);
+}
+
+.notes {
+  display: grid;
+  flex: none;
+  justify-items: start;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.notes p {
+  margin: 0;
+}
+
+/* Opens upwards from the buttons, as the Explorer's settings do. */
+.box {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+}
+
+.box:focus {
+  outline: none;
+}
+
+.box p,
+.question p {
+  margin: 0;
+}
+
+/* Under the row with the button that opened it. */
+.question {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-warm);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}

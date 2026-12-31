@@ -1,5 +1,5 @@
 // The small arrows inside the timer and the rating on Play against Stockfish.
-import { BoardIcon } from './GuidedGame'
+import { BoardIcon } from '../../shared/chess/BoardButton'
 import styles from './ThinkingPractice.module.css'
 
 /** For the mouse only: the box itself takes the up and down keys. */

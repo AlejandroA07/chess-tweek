@@ -507,18 +507,18 @@ class PuzzleCorpusLifecycleTest {
             assertThat(count(jdbc, "SELECT COUNT(*) FROM training_puzzle_family_fingerprint "
                     + "WHERE motif <> 'fork' AND puzzle_id = " + pinned)).isEqualTo(3);
 
-            // The owner tries one Puzzle that a narrower filter leaves out, and has places in packages.
+            // The owner tries one Puzzle that a narrower filter leaves out, and has sets.
             long tried = library.puzzle("lichess-puzzle-database", "A1500").orElseThrow().id();
             assertThat(training.startInCategory("owner-id", new PuzzleLibrary.Category(
                     PuzzleLibrary.CategoryKind.THEME, "fork"))).isPresent();
             jdbc.update("UPDATE training_puzzle_attempt SET puzzle_id = ?", tried);
-            insertPlaces(jdbc);
+            insertSets(jdbc);
             var narrower = new PuzzleLibraryFilter(1600, 1800, 90, 80, 200);
             PuzzleCorpus.Preview narrowing = corpus.preview(narrower);
             assertThat(narrowing.puzzles()).isEqualTo(1);
             assertThat(narrowing.removedPuzzles()).isEqualTo(1);
             assertThat(narrowing.keptForHistory()).isEqualTo(1);
-            // The place in the 1400-1599 band; the 1600-1799 band stays.
+            // The set at 1400-1449; the one at 1600-1649 stays.
             assertThat(narrowing.placesReset()).isEqualTo(1);
 
             assertThat(corpus.startImport(narrower)).isEqualTo(PuzzleCorpus.StartResult.STARTED);
@@ -608,7 +608,7 @@ class PuzzleCorpusLifecycleTest {
     }
 
     @Test
-    void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndMovesThePlaces() throws Exception {
+    void aNewLevelStoresTheLibraryAgainFromTheKeptFileAndKeepsTheSetsOfRatingsThatStay() throws Exception {
         lichess.publish(snapshot(
                 record("L1399", 1399, "fork short", ""), record("L1400", 1400, "fork short", ""),
                 record("L1500", 1500, "fork short", ""), record("L1649", 1649, "fork short", ""),
@@ -629,19 +629,21 @@ class PuzzleCorpusLifecycleTest {
             assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699");
 
-            for (int band : new int[] {1400, 1600}) {
-                insertForkPlace(jdbc, band);
+            // Band 0 is a set of every rating, which always stays.
+            for (int band : new int[] {0, 1400, 1600}) {
+                insertForkSet(jdbc, band);
             }
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1750, 90, 80, 200)).placesReset()).isZero();
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1600, 1900, 90, 80, 200)).placesReset()).isZero();
-            // Another width is another set of packages.
-            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1850, 90, 80, 200)).placesReset()).isEqualTo(2);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1450, 1750, 90, 80, 200)).placesReset()).isEqualTo(1);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1650, 1950, 90, 80, 200)).placesReset()).isEqualTo(2);
+            assertThat(corpus.preview(new PuzzleLibraryFilter(1350, 1750, 90, 80, 200)).placesReset()).isZero();
 
             level.ratingRead(1450);
             assertThat(corpus.status().filter()).isEqualTo(new PuzzleLibraryFilter(1400, 1700, 90, 80, 200));
             level.ratingRead(1700);
             assertThat(awaitStopped(corpus).phase()).isEqualTo(PuzzleCorpus.Phase.VERIFIED);
             assertThat(corpusIds(jdbc)).containsExactly("L1400", "L1500", "L1649", "L1699", "L1700");
+            assertThat(jdbc.queryForList("SELECT band FROM training_tactic_set ORDER BY band", Integer.class))
+                    .containsExactly(0, 1600);
             assertThat(level.state().waiting()).isFalse();
             assertThat(lichess.gets).hasValue(1);
 
@@ -750,9 +752,12 @@ class PuzzleCorpusLifecycleTest {
         }
     }
 
-    /** The lowest and the highest rating in the packages of Tactic patterns. */
+    /** The lowest and the highest rating of the downloaded Puzzles in Tactical recognition. */
     private static List<Integer> patternRatings(JdbcTemplate jdbc) {
-        return jdbc.queryForObject("SELECT MIN(rating), MAX(rating) FROM training_puzzle_family_member",
+        return jdbc.queryForObject("SELECT MIN(c.rating), MAX(c.rating) FROM training_tactic_member m "
+                        + "JOIN training_puzzle_current c ON c.puzzle_id = m.puzzle_id "
+                        + "JOIN training_puzzle p ON p.id = m.puzzle_id WHERE c.corpus_import_id IS NOT NULL "
+                        + "AND p.external_id NOT IN ('lDWH9', 'xrHJJ', 't2mmB')",
                 (row, number) -> List.of(row.getInt(1), row.getInt(2)));
     }
 
@@ -768,13 +773,12 @@ class PuzzleCorpusLifecycleTest {
                 "SELECT rating FROM training_puzzle_current WHERE puzzle_id = ?", Integer.class, puzzleId);
     }
 
-    private static void insertForkPlace(JdbcTemplate jdbc, int band) {
+    private static void insertForkSet(JdbcTemplate jdbc, int band) {
         jdbc.update("""
-                INSERT INTO training_puzzle_family_progress (
-                    account_id, motif, family_key, band, last_pieces, last_plies, last_rating,
-                    last_puzzle_id, presented, updated_at_ms)
-                VALUES ('owner-id', 'fork', 'knight', ?, 12, 3, ?, 1, 1, 0)
-                """, band, band);
+                INSERT INTO training_tactic_set (
+                    account_id, motif, first_choice, second_choice, band, play_order, number, created_at_ms)
+                VALUES ('owner-id', 'fork', 'knight', '', ?, 'pieces', 1, 0)
+                """, band);
     }
 
     @Test
@@ -799,8 +803,8 @@ class PuzzleCorpusLifecycleTest {
                     """, Integer.class)).isZero();
             assertThat(corpusFiles()).isEmpty();
             // The features have puzzles at once.
-            assertThat(jdbc.queryForList("SELECT DISTINCT motif FROM training_puzzle_family_package", String.class))
-                    .contains("fork", "pin", "skewer", "discoveredAttack", "backRankMate");
+            assertThat(jdbc.queryForList("SELECT DISTINCT motif FROM training_tactic_size", String.class))
+                    .contains("fork", "pin", "skewer", "discoveredAttack", "hangingPiece");
             assertThat(corpus.installStarter()).isFalse();
 
             // A puzzle the owner attempted stays when the full library does not hold it.
@@ -875,10 +879,10 @@ class PuzzleCorpusLifecycleTest {
         }
     }
 
-    /** One place in each of the 1400-1599 and 1600-1799 bands. */
-    private static void insertPlaces(JdbcTemplate jdbc) {
+    /** One set in each of the 1400-1599 and 1600-1799 bands. */
+    private static void insertSets(JdbcTemplate jdbc) {
         for (int band : new int[] {1400, 1600}) {
-            insertForkPlace(jdbc, band);
+            insertForkSet(jdbc, band);
         }
     }
 
@@ -1020,7 +1024,7 @@ class PuzzleCorpusLifecycleTest {
                 """, Integer.class, theme);
     }
 
-    /** Lichess Puzzle 4p7AO, a real knight fork, so it also belongs to a Tactic patterns family. */
+    /** Lichess Puzzle 4p7AO, a real knight fork, so it also belongs to Tactical recognition. */
     private static String knightFork(String id, int rating) {
         return "%s,2N3k1/p5pp/1p3p2/4pP2/8/8/PP4PP/1b4K1 b - - 3 29,b1f5 c8e7 g8f7 e7f5,%d,70,95,500,fork short,https://lichess.org/game%s,,"
                 .formatted(id, rating, id);

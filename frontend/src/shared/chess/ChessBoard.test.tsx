@@ -567,6 +567,32 @@ describe('InteractiveChessBoard', () => {
     expect(screen.getByRole('button', { name: 'e4, empty' })).toBeInTheDocument()
   })
 
+  it.each(['clicks', 'a drag'])('sends no move from an earlier position where only the last counts, by %s', (how) => {
+    const onMove = vi.fn()
+    // The queen went from b3 to c4 and the king answered; the server is past the first position.
+    render(
+      <InteractiveChessBoard fen="8/3k4/KR6/P1B5/8/1q6/8/8 b - - 5 83" orientation="black" label="Puzzle" disabled={false}
+        solution={null} line={['b3c4', 'a6a7']} latestOnly onMove={onMove} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'First position' }))
+    const queen = screen.getByRole('button', { name: 'b3, black queen' })
+    if (how === 'clicks') {
+      fireEvent.click(queen)
+      fireEvent.click(screen.getByRole('button', { name: 'c4, empty' }))
+    } else {
+      fireEvent.pointerDown(queen, { button: 0, isPrimary: true })
+      fireEvent.pointerUp(screen.getByRole('button', { name: 'c4, empty' }), { button: 0, isPrimary: true })
+    }
+    expect(onMove).not.toHaveBeenCalled()
+    expect(screen.getByText(/That was an earlier position/)).toBeInTheDocument()
+    // The whole move is dropped: no piece of the present position is left picked up.
+    expect(screen.getByRole('button', { name: 'c4, black queen' })).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'c4, black queen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'c5, white bishop' }))
+    expect(onMove).toHaveBeenCalledExactlyOnceWith('c4c5')
+  })
+
   it('moves optimistically and restores a rejected attempt', async () => {
     let finish: ((accepted: boolean) => void) | undefined
     const onMove = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve }))

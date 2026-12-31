@@ -27,43 +27,11 @@ describe('ThinkingPractice', () => {
     expect(thinkingRoute('#/training/openings-puzzles/London_System/London_System/middlegame')).toEqual({ kind: 'home' })
     expect(thinkingRoute('#/training/thinking/loop')).toEqual({ kind: 'home' })
     expect(thinkingRoute('#/training/openings-puzzlesx')).toBeNull()
-    // Tactic patterns: the page, a family, and one of its packages.
-    expect(thinkingRoute('#/training/tactic-patterns')).toEqual({ kind: 'families', family: null, band: null })
-    expect(thinkingRoute('#/training/tactic-patterns/knight')).toEqual({ kind: 'families', family: 'knight', band: null })
-    expect(thinkingRoute('#/training/tactic-patterns/pawn/2100-2300'))
-      .toEqual({ kind: 'families', family: 'pawn', band: '2100-2300' })
-    expect(thinkingRoute('#/training/tactic-patterns/rook-holds/1500-1700'))
-      .toEqual({ kind: 'families', family: 'rook-holds', band: '1500-1700' })
-    expect(thinkingRoute('#/training/tactic-patterns/knight-wins')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/dragon')).toBeNull()
-    // A group inside a family, by target or by exact moves, and one of its packages.
-    expect(thinkingRoute('#/training/tactic-patterns/knight/n-kq'))
-      .toEqual({ kind: 'families', family: 'knight', group: 'n-kq', band: null })
-    expect(thinkingRoute('#/training/tactic-patterns/knight/qxc.kx_n-kq/1500-1700'))
-      .toEqual({ kind: 'families', family: 'knight', group: 'qxc.kx_n-kq', band: '1500-1700' })
-    expect(thinkingRoute('#/training/tactic-patterns/double-bishop-mate/b-b/1500-1700'))
-      .toEqual({ kind: 'families', family: 'double-bishop-mate', group: 'b-b', band: '1500-1700' })
-    expect(thinkingRoute('#/training/tactic-patterns/capturing-defender/b-n-q'))
-      .toEqual({ kind: 'families', family: 'capturing-defender', group: 'b-n-q', band: null })
-    // A group of another family, text that is no group, and a wrong band have no page.
-    expect(thinkingRoute('#/training/tactic-patterns/knight/q-kr')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/knight/groups')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/knight/n-kq/1525-1700')).toBeNull()
-    // The last band of a library's range may be 100 points wide; no band is wider than 200 or starts in between.
-    expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1600'))
-      .toEqual({ kind: 'families', family: 'knight', band: '1500-1600' })
-    expect(thinkingRoute('#/training/tactic-patterns/knight/1500-1800')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/knight/1525-1700')).toBeNull()
-    expect(thinkingRoute('#/training/tactic-patterns/knight/1450-1650'))
-      .toEqual({ kind: 'families', family: 'knight', band: '1450-1650' })
-    // The addresses from when the page was named Fork families read as the same pages.
-    expect(thinkingRoute('#/training/fork-families')).toEqual({ kind: 'families', family: null, band: null })
-    // The bands follow the library's rating range.
-    expect(thinkingRoute('#/training/tactic-patterns/pawn/800-1000'))
-      .toEqual({ kind: 'families', family: 'pawn', band: '800-1000' })
-    expect(thinkingRoute('#/training/tactic-patterns/pawn/1700-1500')).toBeNull()
-    expect(thinkingRoute('#/training/fork-families/pawn/2100-2300'))
-      .toEqual({ kind: 'families', family: 'pawn', band: '2100-2300' })
+    // Tactical recognition is one page; its addresses from when it was Tactic patterns and Fork families open it.
+    for (const address of ['tactical-recognition', 'tactic-patterns', 'tactic-patterns/rook-holds/1500-1700', 'fork-families/pawn']) {
+      expect(thinkingRoute(`#/training/${address}`)).toEqual({ kind: 'tactics' })
+    }
+    expect(thinkingRoute('#/training/tactical-recognition/knight')).toBeNull()
     expect(thinkingRoute('#/training/fork-familiesx')).toBeNull()
     expect(thinkingRoute('#/training/woodpecker')).toEqual({ kind: 'woodpecker', set: null })
     expect(thinkingRoute('#/training/woodpecker/middlegame')).toEqual({ kind: 'woodpecker', set: 'middlegame' })
@@ -78,15 +46,10 @@ describe('ThinkingPractice', () => {
         return response({ ratings: { lowest: 400, highest: 3200, standard: 1500 }, games: [] })
       }
       if (url === '/api/training/bot-games') return response(botHome())
-      if (url === '/api/training/puzzles/families') {
-        const motif = (name: string, keys: string[]) => ({ motif: name, families: keys.map((key) => ({
-          key, puzzles: 10, packages: [{ key: '1500-1700', low: 1500, high: 1700, puzzles: 10, progress: null }],
-        })) })
-        return response({ motifs: [
-          motif('fork', ['knight', 'queen', 'rook', 'bishop', 'pawn', 'king']), motif('pin', ['rook-wins']),
-          motif('skewer', ['rook-king']), motif('discoveredAttack', ['queen-attack']), motif('sacrifice', ['sacrifice']), motif('zugzwang', ['zugzwang']),
-          motif('backRankMate', ['back-rank-mate']), motif('smotheredMate', ['smothered-mate']),
-        ] })
+      if (url === '/api/training/puzzles/tactics') {
+        const size = (tactic: string, first: string, puzzles: number) =>
+          ({ tactic, first, second: null, band: '1500-1700', low: 1500, high: 1700, puzzles })
+        return response({ sizes: [size('fork', 'knight', 6), size('fork', 'queen', 6), size('pin', 'rook', 40), size('skewer', 'rook', 9)] })
       }
       if (url === '/api/training/woodpecker') {
         return response({
@@ -101,7 +64,7 @@ describe('ThinkingPractice', () => {
     const card = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
     expect(await within(card('Explorer')).findByText('No saved games yet')).toBeInTheDocument()
     expect(await within(card('Play against Stockfish')).findByText('Highest rating beaten: 1200 (estimated)')).toBeInTheDocument()
-    expect(await within(card('Tactic patterns')).findByText('13 families of forks, pins, skewers, discovered attacks, other motifs, advanced themes and named mates')).toBeInTheDocument()
+    expect(await within(card('Tactical recognition')).findByText('2 tactics to practise')).toBeInTheDocument()
     expect(await within(card('Woodpecker')).findByText('No set started yet')).toBeInTheDocument()
   })
 
@@ -156,11 +119,11 @@ describe('ThinkingPractice', () => {
     expect(screen.getByRole('list', { name: 'Practice destinations' })).toHaveAttribute('data-columns', '2')
     const cards = within(screen.getByRole('list', { name: 'Practice destinations' })).getAllByRole('listitem')
     expect(cards.map((card) => within(card).getByRole('heading').textContent))
-      .toEqual(['Explorer', 'Play against Stockfish', 'Tactic patterns', 'Woodpecker'])
+      .toEqual(['Explorer', 'Play against Stockfish', 'Tactical recognition', 'Woodpecker'])
     // Every card ends in the same action.
     for (const card of cards) expect(within(card).getByRole('link')).toHaveTextContent(/^Open$/)
-    expect(screen.getByRole('link', { name: 'Open Tactic patterns' }))
-      .toHaveAttribute('href', '#/training/tactic-patterns')
+    expect(screen.getByRole('link', { name: 'Open Tactical recognition' }))
+      .toHaveAttribute('href', '#/training/tactical-recognition')
     expect(screen.getByRole('link', { name: 'Open Woodpecker' }))
       .toHaveAttribute('href', '#/training/woodpecker')
     expect(screen.getByRole('link', { name: 'Open Explorer' }))

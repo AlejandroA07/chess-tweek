@@ -9,7 +9,7 @@ A Woodpecker training mode with the method of *The Woodpecker Method* (Axel Smit
 ## Owner decisions
 
 1. **Lichess puzzles, the book's method (2026-12-26).** The book's own exercises are dropped. This replaces the earlier decisions about the book's 984 exercises and its easy and intermediate levels.
-2. **A stand-alone feature under Training (2026-12-25).** Woodpecker has its own card and sub-menu entry, after Tactic patterns, at `#/training/woodpecker`. It shares nothing with other features and nothing else affects it:
+2. **A stand-alone feature under Training (2026-12-25).** Woodpecker has its own card and sub-menu entry, after Tactical recognition, at `#/training/woodpecker`. It shares nothing with other features and nothing else affects it:
    - its attempts do not count in the Training Lists or in any other feature's progress;
    - a set keeps its puzzles when the app's rating or the library changes. Trimming the library and a backup keep them too.
 3. **The ratings (2026-12-26).** The 50 points that end 200 below the level (`docs/specs/player-rating.md`): level 1650 gives 1400 to 1449, level 1500 gives 1250 to 1299. They always follow the rating and are never fixed in the code.

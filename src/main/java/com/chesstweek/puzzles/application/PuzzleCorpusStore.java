@@ -39,10 +39,10 @@ public interface PuzzleCorpusStore {
     /** The stored corpus Puzzles, by what a filter would do with them. */
     StoredCounts counts(PuzzleLibraryFilter filter);
 
-    /** Makes a filter the library's and rebuilds every feature's packages for the ratings they have now. */
+    /** Makes a filter the library's and rebuilds every index for the ratings they have now. */
     void switchTo(PuzzleLibraryFilter filter);
 
-    /** How many package places applying a filter would forget. */
+    /** How many Tactical recognition sets applying a filter would forget. */
     long placesReset(PuzzleLibraryFilter filter);
 
     void recordDownload(long id, long downloadedBytes, long nowMs);

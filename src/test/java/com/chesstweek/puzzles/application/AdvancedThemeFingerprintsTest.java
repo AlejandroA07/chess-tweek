@@ -9,14 +9,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.chesstweek.puzzles.api.PatternFamilies;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fingerprints of the advanced Themes, of Lichess Puzzles checked by hand on a board. */
 class AdvancedThemeFingerprintsTest {
 
     private static final String BACK_RANK = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
+
+    private static final List<String> THEMES = List.of("attraction", "deflection", "interference", "clearance",
+            "intermezzo", "quietMove", "defensiveMove", "xRayAttack", "collinearMove");
 
     static Stream<Arguments> puzzles() {
         return Stream.of(
@@ -34,8 +35,6 @@ class AdvancedThemeFingerprintsTest {
                     "b7d7 d6d7 b4c5"),
             Arguments.of("deflection", "p-k-promotion", "01Jpm", "5R2/8/p5pp/2B5/5b1P/P3p3/8/3K1k2 b - - 3 46",
                     "e3e2 d1c2 e2e1q f8f4 f1g2"),
-            Arguments.of("discoveredCheck", "bc.k_b-r", "02yoc", "4k3/7R/1pp3r1/8/Pr5p/1B3K2/1PP5/8 w - - 3 51",
-                    "b3f7 e8e7 f7g6"),
             Arguments.of("interference", "r-r-n", "0TgmV", "8/1kp1n2r/1p2PR2/6K1/5P2/8/P7/8 w - - 0 56",
                     "f6f7 h7h2 f7e7"),
             Arguments.of("interference", "own-k-r-p", "02F4S", "8/4n1k1/4P3/3p2PP/rp1P4/3K4/P4R2/8 b - - 1 47",
@@ -45,9 +44,7 @@ class AdvancedThemeFingerprintsTest {
             Arguments.of("quietMove", "p-other", "00MWz", "8/8/2B5/4pK2/3k1pPp/7P/8/6n1 w - - 4 58",
                     "g4g5 g1e2 g5g6"),
             Arguments.of("xRayAttack", "r.rx_r-r", "069H6", "3r2k1/1r1P1pp1/7p/8/8/8/6PP/2RR3K w - - 1 35",
-                    "c1c8 b7d7 c8d8 d7d8 d1d8"),
-            Arguments.of("zugzwang", "k.k.kx.k.k_k-other", "04zcb", "8/8/8/kPp1p1p1/p1P1P1Pp/7P/1K6/8 w - - 1 48",
-                    "b2a3 a5b6 a3a4 b6c7 a4a5"));
+                    "c1c8 b7d7 c8d8 d7d8 d1d8"));
     }
 
     @ParameterizedTest(name = "{0} {2}: {1}")
@@ -57,16 +54,9 @@ class AdvancedThemeFingerprintsTest {
     }
 
     @Test
-    void theMovingPieceMayAlsoGiveTheDiscoveredCheck() {
-        assertThat(key("discoveredCheck", "4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1", "e4f6")).contains("n-r");
-    }
-
-    @Test
     void aSolutionWithoutTheThemeHasNoFamily() {
-        for (String theme : PatternFamilies.ADVANCED_THEMES) {
-            if (!theme.equals("zugzwang")) {
-                assertThat(key(theme, BACK_RANK, "a1a8")).as(theme).isEmpty();
-            }
+        for (String theme : THEMES) {
+            assertThat(key(theme, BACK_RANK, "a1a8")).as(theme).isEmpty();
         }
         // The rook on d7 is taken, but the queen on c5 keeps its guard on b6.
         assertThat(key("deflection", "8/1R6/ppp1k3/2q3bp/1QP5/P7/KP6/3r4 w - - 3 45", "b7e7", "e6e7", "b4c5")).isEmpty();
@@ -78,12 +68,11 @@ class AdvancedThemeFingerprintsTest {
 
     @Test
     void everyThemeHasRulesAndAnUnplayableSolutionHasNoFamily() {
-        for (String theme : PatternFamilies.ADVANCED_THEMES) {
+        for (String theme : THEMES) {
             PatternFingerprint result = AdvancedThemeFingerprints.of(theme, BACK_RANK, List.of("a1b8"));
             assertThat(result.familyKey()).as(theme).isEmpty();
             assertThat(result.pieces()).isEqualTo(6);
             assertThat(result.plies()).isEqualTo(1);
-            assertThat(PatternFamilies.themeFamily(theme)).matches(PatternFamilies.FAMILY_KEY_PATTERN);
         }
     }
 

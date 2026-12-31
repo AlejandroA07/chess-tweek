@@ -156,7 +156,7 @@ describe('PuzzleTraining', () => {
     expect(screen.getByText('30 s')).toBeInTheDocument()
 
     play('a6', 'b7')
-    expect(await screen.findByText(/Not the solution/)).toBeInTheDocument()
+    expect(await screen.findByText(/Not the solution: a6 to b7/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'a6, white bishop' })).toBeInTheDocument()
 
     play('b2', 'g7')

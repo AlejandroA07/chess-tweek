@@ -16,6 +16,11 @@
   gap: var(--space-3);
 }
 
+/* The choices to the left, and the puzzle with the questions to the right. */
+.layout[data-choices] {
+  grid-template-areas: 'choices board puzzle';
+}
+
 .board {
   grid-area: board;
   min-width: 0;
@@ -32,6 +37,14 @@
 
 .side[data-area='questions'] {
   grid-area: questions;
+}
+
+.side[data-area='choices'] {
+  grid-area: choices;
+}
+
+.side[data-area='puzzle'] {
+  grid-area: puzzle;
 }
 
 /* Out of the flow, so a long column never makes the row taller than the board. */
@@ -55,15 +68,43 @@
   overflow-y: auto;
 }
 
+/* As tall as what it says; the questions under it take what is left, and at least their title's line. */
+.puzzleInfo {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: 4px;
+  margin: -4px;
+  overflow-y: auto;
+}
+
+.questionsBelow {
+  flex: 1 1 0;
+  min-height: 2.875rem;
+}
+
 .controls {
   display: grid;
   flex: none;
   gap: var(--space-2);
 }
 
+/* At the foot of the choices, on the side of the board. */
+.start {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+}
+
+.start:empty {
+  display: none;
+}
+
 @media (min-width: 1200px) {
   /* The page's title stands over the left column. */
-  .side[data-area='info'] > .sideInner {
+  .side:is([data-area='info'], [data-area='choices']) > .sideInner {
     top: calc(var(--space-5) + var(--space-3));
   }
 }
@@ -84,13 +125,31 @@
     align-items: start;
   }
 
+  .layout[data-choices] {
+    grid-template-areas:
+      'board puzzle'
+      'board choices';
+  }
+
   .sideInner {
     position: static;
+  }
+
+  .puzzleInfo,
+  .questionsBelow {
+    flex: none;
+    overflow: visible;
   }
 
   .info {
     flex: none;
     overflow: visible;
+  }
+
+  /* The column is as long as its choices here, so the button stands over them, nearer the board. */
+  .start {
+    order: -1;
+    justify-content: flex-start;
   }
 }
 
@@ -105,5 +164,12 @@
       'board'
       'info'
       'questions';
+  }
+
+  .layout[data-choices] {
+    grid-template-areas:
+      'board'
+      'puzzle'
+      'choices';
   }
 }

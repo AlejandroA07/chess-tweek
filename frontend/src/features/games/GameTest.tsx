@@ -272,6 +272,7 @@ export function GameTest({
           initialLastMove={attempt.previousMove}
           hintSquare={hintSquare}
           controlsHost={controlsHost}
+          latestOnly
           onMove={move}
         />
       )}

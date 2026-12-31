@@ -199,6 +199,7 @@ export function WoodpeckerPlayer({ kind, onSessionFailure }: {
           line={line}
           initialLastMove={attempt.setupMove}
           controlsHost={controlsHost}
+          latestOnly={phase.kind === 'playing'}
           onMove={move}
         />}
     info={<>

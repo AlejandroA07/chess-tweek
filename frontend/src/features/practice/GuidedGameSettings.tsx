@@ -2,7 +2,7 @@
 import { MAX_REPLY_RANK, type SavedGames } from './guidedGameApi'
 import { ordinal } from './guidedGameText'
 import { BOT_RATINGS, ratingText } from './botRatings'
-import { useBoardPopover } from './useBoardPopover'
+import { useBoardPopover } from '../../shared/ui/useBoardPopover'
 import styles from './ThinkingPractice.module.css'
 
 /** How the opponent's replies are chosen while autoreplay is on. */

@@ -621,11 +621,6 @@
   padding-right: 0;
 }
 
-.iconButton:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
 .comment > p {
   margin: 0;
 }
@@ -733,29 +728,6 @@
 .saveGame .field {
   flex-wrap: wrap;
   gap: var(--space-1);
-}
-
-.iconButton {
-  display: grid;
-  flex: 1 1 0;
-  place-items: center;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-primary);
-  background: none;
-  cursor: pointer;
-}
-
-.iconButton:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
-}
-
-.iconButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 
 .commonMovesBlock {
@@ -959,29 +931,7 @@
   }
 }
 
-/* The way back is an arrow in the page's margin, right of the moves (owner request, 2026-12-27).
-   In a narrower window it sits above them. App.module.css moves the title over the left column. */
-.cornerLink {
-  display: grid;
-  justify-self: end;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--radius-control);
-  color: var(--color-primary);
-}
-
-.cornerLink:hover {
-  background: var(--color-surface-subtle);
-}
-
 @media (min-width: 1200px) {
-  .cornerLink {
-    position: absolute;
-    top: var(--space-1);
-    right: calc((var(--page-gutter) - 2.5rem) / 2);
-  }
-
   .playArea .sideBox[data-area='left'] > .sideBoxInner {
     top: calc(var(--space-5) + var(--space-3));
   }

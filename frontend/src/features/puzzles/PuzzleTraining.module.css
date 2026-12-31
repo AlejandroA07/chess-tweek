@@ -335,6 +335,10 @@
   gap: var(--space-2);
 }
 
+.playerActions:empty {
+  display: none;
+}
+
 .playerActions > * {
   padding-inline: var(--space-3);
 }
@@ -381,6 +385,45 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+}
+
+/* The facts close to the side to move, when little else stands under them. */
+.title {
+  display: contents;
+}
+
+.closeTitle > .eyebrow {
+  margin: 0;
+}
+
+.hintRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.smallButton {
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.smallButton:hover:not(:disabled),
+.smallButton:focus-visible {
+  background: var(--color-surface-subtle);
+}
+
+.smallButton:disabled {
+  cursor: default;
 }
 
 .status {
@@ -589,4 +632,9 @@
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-3);
+}
+
+/* Holds a board's buttons, and the box that opens above them. */
+.boardButtons {
+  position: relative;
 }

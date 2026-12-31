@@ -21,6 +21,19 @@ class PatternFamilyMigrationTest {
 
     private static final String FEN = "2N3k1/p5pp/1p3p2/4pb2/8/8/PP4PP/6K1 w - - 0 30";
 
+    /** The tactics as V64 knew them; V78 took some off the page. */
+    private static final java.util.List<String> ADVANCED_THEMES = java.util.List.of(
+            "attraction", "clearance", "collinearMove", "defensiveMove", "deflection", "discoveredCheck",
+            "interference", "intermezzo", "quietMove", "xRayAttack", "zugzwang");
+    private static final java.util.List<String> ONE_FAMILY = java.util.List.of(
+            "advancedPawn", "attackingF2F7", "capturingDefender", "doubleCheck", "exposedKing", "hangingPiece",
+            "kingsideAttack", "queensideAttack", "sacrifice", "trappedPiece", "attraction", "clearance",
+            "collinearMove", "defensiveMove", "deflection", "discoveredCheck", "interference", "intermezzo",
+            "quietMove", "xRayAttack", "zugzwang", "anastasiaMate", "arabianMate", "backRankMate",
+            "balestraMate", "blindSwineMate", "bodenMate", "cornerMate", "doubleBishopMate", "dovetailMate",
+            "epauletteMate", "hookMate", "killBoxMate", "morphysMate", "operaMate", "pillsburysMate",
+            "smotheredMate", "swallowstailMate", "triangleMate", "vukovicMate");
+
     @Test
     void addsEmptyFamilyTablesThatRefuseRowsOutsideTheRules(@TempDir Path directory) {
         var dataSource = dataSource(directory);
@@ -66,7 +79,7 @@ class PatternFamilyMigrationTest {
                 """)).isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
 
         // V52 lets a band start wherever the library's rating range does, and nowhere else.
-        migrate(dataSource, null);
+        migrate(dataSource, "77");
         jdbc.update("""
                 INSERT INTO training_puzzle_family_package (motif, family_key, band, puzzle_count)
                 VALUES ('fork', 'n-kb', 1600, 12)
@@ -168,7 +181,7 @@ class PatternFamilyMigrationTest {
                     .isEqualTo(before.get(index)).hasSize(4);
         }
         // Every motif the application fills.
-        for (String motif : com.chesstweek.puzzles.api.PatternFamilies.ONE_FAMILY) {
+        for (String motif : ONE_FAMILY) {
             insertRows(jdbc, motif);
         }
         for (String other : new String[] {"mateIn2", "endgame", "smotheredmate"}) {
@@ -197,7 +210,7 @@ class PatternFamilyMigrationTest {
             assertThat(jdbc.queryForList("SELECT * FROM training_puzzle_family_" + tables[index]))
                     .isEqualTo(before.get(index)).hasSize(3);
         }
-        for (String motif : com.chesstweek.puzzles.api.PatternFamilies.ADVANCED_THEMES) {
+        for (String motif : ADVANCED_THEMES) {
             if (!motif.equals("zugzwang")) {
                 insertRows(jdbc, motif);
             }
@@ -209,6 +222,61 @@ class PatternFamilyMigrationTest {
                 "package VALUES ('mateIn2', 'r-k', 1500, 10)"}) {
             assertThatThrownBy(() -> jdbc.update("INSERT INTO training_puzzle_family_" + row))
                     .isInstanceOf(DataAccessException.class).hasMessageContaining("CHECK constraint failed");
+        }
+    }
+
+    @Test
+    void setsReplaceTheFamiliesAndTheFingerprintsOfTheRemainingTacticsStay(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "77");
+        var jdbc = new JdbcTemplate(dataSource);
+        for (String motif : new String[] {"fork", "xRayAttack", "zugzwang", "smotheredMate", "kingsideAttack"}) {
+            insertRows(jdbc, motif);
+        }
+
+        migrate(dataSource, "78");
+
+        assertThat(jdbc.queryForList("SELECT motif FROM training_puzzle_family_fingerprint ORDER BY motif", String.class))
+                .containsExactly("fork", "xRayAttack");
+        assertThat(jdbc.queryForList(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'training_puzzle_family%'", String.class))
+                .containsExactly("training_puzzle_family_fingerprint");
+        jdbc.update("INSERT INTO training_tactic_set VALUES (1, 'owner', 'fork', 'queen', '', 1500, 1, 0)");
+        jdbc.update("INSERT INTO training_tactic_set_item VALUES (1, 1, 7, NULL)");
+        for (String row : new String[] {"set VALUES (2, 'owner', 'fork', 'queen', '', 1500, 2, 0)",
+                "set VALUES (2, 'owner', 'fork', '', '', 50, 1, 0)", "set_item VALUES (1, 21, 7, NULL)",
+                "set_item VALUES (9, 1, 7, NULL)", "size VALUES ('fork', 1500, 'queen', '', 0)"}) {
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO training_tactic_" + row))
+                    .as(row).isInstanceOf(DataAccessException.class).hasMessageContaining("constraint failed");
+        }
+        // A set takes its Puzzles with it.
+        jdbc.update("DELETE FROM training_tactic_set");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_tactic_set_item", Integer.class)).isZero();
+    }
+
+    @Test
+    void setsOfWiderRatingsStartAgainAndEachOrderHasItsOwn(@TempDir Path directory) {
+        var dataSource = dataSource(directory);
+        migrate(dataSource, "78");
+        var jdbc = new JdbcTemplate(dataSource);
+        jdbc.update("INSERT INTO training_puzzle_family_fingerprint VALUES ('fork', 1, 1, 'r-k-q', 14, 3)");
+        jdbc.update("INSERT INTO training_tactic_set VALUES (1, 'owner', 'fork', 'queen', '', 1500, 1, 0)");
+        jdbc.update("INSERT INTO training_tactic_set_item VALUES (1, 1, 7, NULL)");
+        jdbc.update("INSERT INTO training_tactic_size VALUES ('fork', 1500, 'queen', '', 20)");
+
+        migrate(dataSource, "79");
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_puzzle_family_fingerprint", Integer.class)).isOne();
+        for (String table : new String[] {"set", "set_item", "size", "member"}) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM training_tactic_" + table, Integer.class))
+                    .as(table).isZero();
+        }
+        jdbc.update("INSERT INTO training_tactic_set VALUES (1, 'owner', 'fork', '', '', 0, 'rating', 1, 0)");
+        jdbc.update("INSERT INTO training_tactic_set VALUES (2, 'owner', 'fork', '', '', 0, 'random', 1, 0)");
+        for (String values : new String[] {"'', 0, 'rating'", "'', 50, 'rating'", "'', 1500, 'plies'"}) {
+            assertThatThrownBy(() -> jdbc.update(
+                    "INSERT INTO training_tactic_set VALUES (3, 'owner', 'fork', '', " + values + ", 1, 0)"))
+                    .as(values).isInstanceOf(DataAccessException.class).hasMessageContaining("constraint failed");
         }
     }
 

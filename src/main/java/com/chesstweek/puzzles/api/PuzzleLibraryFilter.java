@@ -25,8 +25,8 @@ public record PuzzleLibraryFilter(
     static final int MAXIMUM_RATING = 4000;
     static final int RATING_STEP = 50;
     private static final Range EVERY_RATING = new Range(MINIMUM_RATING, MAXIMUM_RATING);
-    /** The width of a Tactic patterns band; the last one may be narrower (owner decision 5). */
-    public static final int BAND_WIDTH = 200;
+    /** The width of a Tactical recognition band (owner decision, 2026-12-31). */
+    public static final int BAND_WIDTH = RATING_STEP;
 
     /** The complete snapshot. */
     public static final PuzzleLibraryFilter WHOLE = new PuzzleLibraryFilter(null, null, 500, -100, 0);
@@ -132,16 +132,16 @@ public record PuzzleLibraryFilter(
         return lowRating == null ? EVERY_RATING : new Range(lowRating, highRating);
     }
 
-    /** Tactic patterns' rating bands in the library's range. */
-    public List<PatternFamilies.Band> bands() {
+    /** Tactical recognition's rating bands in the library's range. */
+    public List<Tactics.Band> bands() {
         return bands(range());
     }
 
-    /** Tactic patterns' rating bands in a range, from its lower end. */
-    public static List<PatternFamilies.Band> bands(Range range) {
-        List<PatternFamilies.Band> bands = new ArrayList<>();
+    /** Tactical recognition's rating bands in a range, from its lower end. */
+    public static List<Tactics.Band> bands(Range range) {
+        List<Tactics.Band> bands = new ArrayList<>();
         for (int low = range.low(); low < range.high(); low += BAND_WIDTH) {
-            bands.add(new PatternFamilies.Band(low, Math.min(low + BAND_WIDTH, range.high())));
+            bands.add(new Tactics.Band(low, low + BAND_WIDTH));
         }
         return List.copyOf(bands);
     }

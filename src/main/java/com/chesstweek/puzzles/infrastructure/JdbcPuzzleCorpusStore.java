@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,10 +13,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.chesstweek.puzzles.api.PatternFamilies;
 import com.chesstweek.puzzles.api.PuzzleFeature;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter;
 import com.chesstweek.puzzles.api.PuzzleLibraryFilter.Range;
+import com.chesstweek.puzzles.api.Tactics;
 import com.chesstweek.puzzles.application.LichessPuzzleRecords;
 import com.chesstweek.puzzles.application.PuzzleCorpusStore;
 import com.chesstweek.puzzles.infrastructure.CorpusChunkWriter.Member;
@@ -163,54 +162,28 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
     public long placesReset(PuzzleLibraryFilter filter) {
         Map<PuzzleFeature, Range> before = FeatureRanges.all(jdbc);
         Map<PuzzleFeature, Range> after = FeatureRanges.after(jdbc, filter);
-        long places = 0;
-        for (PatternFamilies.Band band : lostBands(before.get(PuzzleFeature.TACTIC_PATTERNS),
+        long sets = 0;
+        for (Tactics.Band band : lostBands(before.get(PuzzleFeature.TACTIC_PATTERNS),
                 after.get(PuzzleFeature.TACTIC_PATTERNS))) {
-            places += jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM training_puzzle_family_progress WHERE band = ?", Long.class, band.low());
+            sets += jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM training_tactic_set WHERE band = ?", Long.class, band.low());
         }
-        return places;
-    }
-
-    private static List<PatternFamilies.Band> lostBands(Range before, Range after) {
-        if (movedBand(before, after)) {
-            return List.of();
-        }
-        List<PatternFamilies.Band> lost = new ArrayList<>(PuzzleLibraryFilter.bands(before));
-        lost.removeAll(PuzzleLibraryFilter.bands(after));
-        return lost;
+        return sets;
     }
 
     /**
-     * Whether the bands only moved, so their places move with them (decision 8): one band stays one,
-     * or, as at a new level, a range of the same width shares no band with the one before.
+     * The bands whose sets are forgotten. The others keep theirs, and a set of every rating belongs to
+     * none of them, so it stays.
      */
-    private static boolean movedBand(Range before, Range after) {
-        List<PatternFamilies.Band> from = PuzzleLibraryFilter.bands(before);
-        List<PatternFamilies.Band> to = PuzzleLibraryFilter.bands(after);
-        return from.size() == to.size() && (from.size() == 1
-                || (width(before) == width(after) && Collections.disjoint(from, to)));
-    }
-
-    private static int width(Range range) {
-        return range.high() - range.low();
+    private static List<Tactics.Band> lostBands(Range before, Range after) {
+        List<Tactics.Band> lost = new ArrayList<>(PuzzleLibraryFilter.bands(before));
+        lost.removeAll(PuzzleLibraryFilter.bands(after));
+        return lost;
     }
 
     private static boolean same(
             Map<PuzzleFeature, Range> before, Map<PuzzleFeature, Range> after, PuzzleFeature feature) {
         return before.get(feature).equals(after.get(feature));
-    }
-
-    /** Moves every place to the band at the same position, starting from the end the bands move to. */
-    private void moveBands(Range before, Range after) {
-        List<PatternFamilies.Band> from = PuzzleLibraryFilter.bands(before);
-        List<PatternFamilies.Band> to = PuzzleLibraryFilter.bands(after);
-        boolean up = to.getFirst().low() > from.getFirst().low();
-        for (int step = 0; step < from.size(); step++) {
-            int band = up ? from.size() - 1 - step : step;
-            jdbc.update("UPDATE training_puzzle_family_progress SET band = ? WHERE band = ?",
-                    to.get(band).low(), from.get(band).low());
-        }
     }
 
     @Override
@@ -341,7 +314,7 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
             jdbc.batchUpdate(
                     "DELETE FROM training_puzzle_family_fingerprint WHERE motif IN "
-                            + "('" + String.join("', '", PatternFamilies.MOTIFS) + "') AND puzzle_id = ?",
+                            + "('" + String.join("', '", Tactics.TACTICS) + "') AND puzzle_id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
             jdbc.batchUpdate("DELETE FROM training_puzzle WHERE id = ?",
                     deleted, deleted.size(), (statement, id) -> statement.setLong(1, id));
@@ -414,47 +387,21 @@ public class JdbcPuzzleCorpusStore implements PuzzleCorpusStore {
     }
 
     /**
-     * Makes a filter the library's: the features' ranges, the indexes built from them, and the places
-     * in them.
+     * Makes a filter the library's: the features' ranges, the indexes built from them, and the sets
+     * drawn from them.
      */
     private void applyFilter(PuzzleLibraryFilter filter) {
-        PuzzleLibraryFilter earlier = StoredLibraryFilter.current(jdbc);
         Map<PuzzleFeature, Range> before = FeatureRanges.all(jdbc);
         StoredLibraryFilter.save(jdbc, filter);
         FeatureRanges.apply(jdbc, filter);
         Map<PuzzleFeature, Range> after = FeatureRanges.all(jdbc);
         Range from = before.get(PuzzleFeature.TACTIC_PATTERNS);
         Range to = after.get(PuzzleFeature.TACTIC_PATTERNS);
-        for (PatternFamilies.Band band : lostBands(from, to)) {
-            jdbc.update("DELETE FROM training_puzzle_family_progress WHERE band = ?", band.low());
-        }
-        if (movedBand(from, to)) {
-            moveBands(from, to);
+        for (Tactics.Band band : lostBands(from, to)) {
+            jdbc.update("DELETE FROM training_tactic_set WHERE band = ?", band.low());
         }
         categories.refreshCounts();
-        if (!earlier.equals(filter) || !before.equals(after)) {
-            recountPlaces();
-        }
     }
-
-    /**
-     * A place is a point in its package's order, so it stays valid when the package changes, but
-     * the number of Puzzles it covers does not. A place with none of its package left before it
-     * starts again.
-     */
-    private void recountPlaces() {
-        jdbc.update("DELETE FROM training_puzzle_family_progress AS p WHERE NOT EXISTS (SELECT 1 "
-                + FAMILY_COVERED + ")");
-        jdbc.update("UPDATE training_puzzle_family_progress AS p SET presented = (SELECT COUNT(*) "
-                + FAMILY_COVERED + ")");
-    }
-
-    private static final String FAMILY_COVERED = """
-            FROM training_puzzle_family_member m
-            WHERE m.motif = p.motif AND m.family_key = p.family_key AND m.band = p.band
-              AND (m.pieces, m.plies, m.rating, m.puzzle_id)
-                  <= (p.last_pieces, p.last_plies, p.last_rating, p.last_puzzle_id)
-            """;
 
     // Mapping -------------------------------------------------------------------------------
 

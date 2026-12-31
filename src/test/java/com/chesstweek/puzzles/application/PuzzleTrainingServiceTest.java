@@ -316,6 +316,39 @@ class PuzzleTrainingServiceTest {
     }
 
     @Test
+    void acceptsAQueenForkOnTheKingAndBishopAfterOtherTries() {
+        try (var application = start()) {
+            PuzzleLibrary real = application.getBean(PuzzleLibrary.class);
+            long puzzleId = real.randomPuzzle().orElseThrow().id();
+            PuzzleLibrary.Puzzle fork = new PuzzleLibrary.Puzzle(
+                    puzzleId, "lichess-puzzle-database", "TqHSu", "8/3k4/1R6/PKB5/8/1q6/8/8 w - - 4 83",
+                    List.of("b5a6", "b3c4", "a6a7", "c4c5"), "b5a6",
+                    "8/3k4/KR6/P1B5/8/1q6/8/8 b - - 5 83", List.of("b3c4", "a6a7", "c4c5"),
+                    "https://lichess.org/7DfULkFU", "CC0-1.0", null,
+                    1301, 70, 90, 100, List.of("fork"), List.of());
+            PuzzleTraining training = new PuzzleTrainingService(
+                    new SinglePuzzleLibrary(fork),
+                    application.getBean(JdbcPuzzlePerformanceStore.class),
+                    clock);
+            application.getBean(JdbcTemplate.class).update("""
+                    INSERT INTO training_puzzle_performance
+                    SELECT ?, puzzle_id, 'mastered', 0, 0, 0, 0 FROM training_puzzle_current
+                    WHERE puzzle_id <> ?
+                    """, OWNER, puzzleId);
+
+            long attempt = training.startRandom(OWNER).orElseThrow().attemptId();
+            for (String other : List.of("b3a4", "b3c3", "b3d3", "b3b4", "b3a3", "b3d5", "b3f3")) {
+                assertThat(training.move(OWNER, attempt, other).outcome()).isEqualTo(MoveOutcome.WRONG);
+            }
+            training.hint(OWNER, attempt);
+            var check = training.move(OWNER, attempt, "b3c4");
+            assertThat(check.outcome()).isEqualTo(MoveOutcome.CORRECT);
+            assertThat(check.opponentReply()).isEqualTo("a6a7");
+            assertThat(training.move(OWNER, attempt, "c4c5").outcome()).isEqualTo(MoveOutcome.SOLVED);
+        }
+    }
+
+    @Test
     void aPracticeSessionPresentsEveryPuzzleInItsListOnceInAFreshOrder() {
         try (var application = start()) {
             PuzzleTraining training = training(application);

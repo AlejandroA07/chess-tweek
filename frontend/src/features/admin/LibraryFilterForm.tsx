@@ -150,7 +150,7 @@ export function LibraryFilterForm({ status, disabled, onApply, onSessionFailure 
     <section className={styles.section} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`} className={styles.subheading}>Which Puzzles to keep</h3>
       <p className={styles.muted}>
-        {status.filter === null ? 'Not chosen yet.' : `Now: ${describe(status.filter)}.`} Tactic patterns uses the ratings you keep, or a rating of its own. Puzzles you have
+        {status.filter === null ? 'Not chosen yet.' : `Now: ${describe(status.filter)}.`} Tactical recognition uses the ratings you keep, or a rating of its own. Puzzles you have
         attempted or that are in your Training Lists always stay.
       </p>
       <div className={styles.fields}>
@@ -318,7 +318,7 @@ function PreviewText({ preview }: { preview: LibraryPreview }) {
           Run Check and compact afterwards to give their space back.{' '}
         </>}
         {preview.placesReset > 0 && `Forgets your place in ${formatNumber(preview.placesReset)} ${
-          preview.placesReset === 1 ? 'package' : 'packages'} whose ratings change. `}
+          preview.placesReset === 1 ? 'set' : 'sets'} of Tactical recognition whose ratings change. `}
         {preview.keptForHistory > 0 && `${formatNumber(preview.keptForHistory)} ${
           preview.keptForHistory === 1 ? 'Puzzle stays' : 'Puzzles stay'} because of your history.`}
       </p>

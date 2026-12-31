@@ -250,6 +250,7 @@ describe('Tactical recognition', () => {
     expect(await screen.findByText('20 of 20')).toBeInTheDocument()
     await solution()
     expect(await screen.findByText('Set 2 is finished:')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
     expect(screen.getByText(/13 of 20 solved without a mistake\.$/, { selector: '[role="status"]' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start set 3' }))
     expect(await screen.findByText('1 of 20')).toBeInTheDocument()
@@ -275,6 +276,36 @@ describe('Tactical recognition', () => {
     expect(requests.filter((request) => request.endsWith('/reveal'))).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }))
     expect(await screen.findByText('Solution shown.')).toBeInTheDocument()
+  })
+
+  it('cancels the set beside its place, after a question, and waits for Start with a new one', async () => {
+    let refuse = true
+    const requests = serve({ answer: (request) => {
+      if (!request.endsWith('/sets') || !refuse) return undefined
+      refuse = false
+      return response({ error: 'training_unavailable' }, 503)
+    } })
+    show()
+    fireEvent.click(await start())
+    await screen.findByText('1 of 20')
+    const question = () => screen.queryByRole('group', { name: 'Cancel the set' })
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    fireEvent.click(cancel)
+    expect(question()).toHaveTextContent('Cancel set 1? The 19 puzzles you did not start can come again later.')
+    expect(screen.getByRole('button', { name: 'Keep this set' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep this set' }))
+    expect(question()).not.toBeInTheDocument()
+    expect(cancel).toHaveFocus()
+    expect(requests.filter((request) => request.endsWith('/sets'))).toEqual([])
+
+    fireEvent.click(cancel)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel set' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This one is unchanged; try again.')
+    expect(screen.getByText('1 of 20')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel set' }))
+    expect(await start()).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
+    expect(screen.getByText('Set 2: 0 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
   })
 
   it('offers the next set after one that another window finished', async () => {

@@ -77,7 +77,13 @@ type OwnPage = {
  * stands in `startHost`, with the choices. Under the side to move there is only the hint button, which
  * shows the solution when it is pressed again in the same position, and the puzzle's place.
  */
-type BesideChoices = { startLabel: string; startHost: HTMLElement | null; buttons: BoardButtons }
+type BesideChoices = {
+  startLabel: string
+  startHost: HTMLElement | null
+  buttons: BoardButtons
+  /** Stands after the puzzle's place. */
+  afterPlace: ReactNode
+}
 
 /**
  * The page's own buttons beside the step buttons, for the element that holds them all and for turning
@@ -451,6 +457,7 @@ export function PuzzlePlayer<C extends PlayerCompletion>({
                 </button>
               )}
               {attempt.fact !== undefined && <span>{attempt.fact.value}</span>}
+              {source.startLabel !== undefined && source.afterPlace}
             </div>
           ) : <dl className={styles.facts}>
             <div>

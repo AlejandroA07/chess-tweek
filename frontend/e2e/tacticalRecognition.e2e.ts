@@ -89,6 +89,9 @@ for (const [width, height] of [[1280, 600], [1280, 720], [1440, 900], [1920, 108
     expect(hint.y - title.bottom).toBeLessThan(30)
     expect(place.x).toBeGreaterThan(hint.right)
     expect(Math.abs(place.y - hint.y)).toBeLessThan(10)
+    const cancel = await boxOf(page.getByRole('button', { name: 'Cancel', exact: true }))
+    expect(cancel.x).toBeGreaterThan(place.right)
+    expect(Math.abs(cancel.y - hint.y)).toBeLessThan(2)
     for (const name of ['Hint', 'Questions before you move']) {
       const button = await boxOf(page.getByRole('button', { name, exact: true }))
       expect(button.x).toBeGreaterThan(board.right)

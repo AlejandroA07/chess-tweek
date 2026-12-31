@@ -1,6 +1,6 @@
 // Tactical recognition on one screen: what to practise to the left of the board, and the puzzle to its
 // right (docs/specs/tactical-recognition.md).
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryView } from '../../shared/api/queryView'
@@ -75,6 +75,14 @@ export function TacticalRecognition({ onSessionFailure }: { onSessionFailure: (f
     setChoice(next)
     saveChoice(next)
   }
+  const newSet = (of: TacticSetChoice, present: TacticSetState | null): NewSet => ({
+    set: present,
+    draw: () => drawTacticSet(of),
+    onDrawn: () => {
+      void queryClient.invalidateQueries({ queryKey: setQuery(of) }).then(() => setDraws(draws + 1))
+    },
+    onSessionFailure,
+  })
   const buttons = (newSet: NewSet | null): BoardButtons => (board) => (
     <Buttons {...board} newSet={newSet} onRatingReady={reload} />
   )
@@ -101,14 +109,8 @@ export function TacticalRecognition({ onSessionFailure }: { onSessionFailure: (f
       )}>
         {chosen !== undefined && set.data !== undefined ? (
           <SetPlayer key={`${Object.values(chosen).join('/')}/${draws}`} chosen={chosen} set={set.data} startHost={startHost}
-            buttons={buttons({
-              set: set.data,
-              draw: () => drawTacticSet(chosen),
-              onDrawn: () => {
-                void queryClient.invalidateQueries({ queryKey: setQuery(chosen) }).then(() => setDraws(draws + 1))
-              },
-              onSessionFailure,
-            })}
+            buttons={buttons(newSet(chosen, set.data))}
+            cancel={<CancelSet newSet={newSet(chosen, set.data)} />}
             onStarted={(started) => {
               // Keeps this choice for the next visit, and the page in step with the puzzle that was started.
               choose({})
@@ -292,7 +294,41 @@ function Box({ id, label, within, onClose, children }: {
   return <section id={id} ref={boxRef} className={styles.box} role="dialog" aria-label={label} tabIndex={-1}>{children}</section>
 }
 
-function NewSetQuestion({ newSet, set, onClose }: { newSet: NewSet; set: TacticSetState; onClose: () => void }) {
+/** Leaves the set from beside the puzzle's place, after a question: Start then waits with a new one. */
+function CancelSet({ newSet }: { newSet: NewSet }) {
+  const [asking, setAsking] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const { set } = newSet
+  if (set === null || isFinished(set)) return null
+  const close = () => {
+    setAsking(false)
+    buttonRef.current?.focus()
+  }
+  return (
+    <>
+      <button ref={buttonRef} className={puzzleStyles.smallButton} type="button" aria-expanded={asking}
+        onClick={() => setAsking(!asking)}>
+        Cancel
+      </button>
+      {asking && (
+        <div className={styles.question} role="group" aria-label="Cancel the set"
+          onKeyDown={(event) => { if (event.key === 'Escape') close() }}>
+          <NewSetQuestion newSet={newSet} set={set} cancels onClose={close} />
+        </div>
+      )}
+    </>
+  )
+}
+
+function NewSetQuestion({ newSet, set, cancels = false, onClose }: {
+  newSet: NewSet
+  set: TacticSetState
+  /** Worded as an end of this set, and opened at its safe answer. */
+  cancels?: boolean
+  onClose: () => void
+}) {
+  const keepRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (cancels) keepRef.current?.focus() }, [cancels])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const left = set.puzzles - set.started
@@ -313,13 +349,17 @@ function NewSetQuestion({ newSet, set, onClose }: { newSet: NewSet; set: TacticS
   return (
     <>
       <p>
-        <strong>Leave set {set.number} for a new one?</strong>{' '}
+        <strong>{cancels ? `Cancel set ${set.number}?` : `Leave set ${set.number} for a new one?`}</strong>{' '}
         {left > 0 && `The ${left === 1 ? 'puzzle' : `${left} puzzles`} you did not start can come again later. `}
         Your results and Training Lists stay.
       </p>
       <div className={puzzleStyles.playerActions}>
-        <button className={puzzleStyles.primaryButton} type="button" disabled={busy} onClick={() => void draw()}>New set</button>
-        <button className={puzzleStyles.secondaryButton} type="button" disabled={busy} onClick={onClose}>Keep this set</button>
+        <button className={puzzleStyles.primaryButton} type="button" disabled={busy} onClick={() => void draw()}>
+          {cancels ? 'Cancel set' : 'New set'}
+        </button>
+        <button ref={keepRef} className={puzzleStyles.secondaryButton} type="button" disabled={busy} onClick={onClose}>
+          Keep this set
+        </button>
       </div>
       {error !== null && <p className={puzzleStyles.error} role="alert">{error}</p>}
     </>
@@ -337,10 +377,11 @@ function isFinished(set: TacticSetState | null) {
 }
 
 /** The shared player for the choice's sets, waiting for Start. */
-function SetPlayer({ chosen, set, startHost, buttons, onStarted, onChanged, onSessionFailure }: {
+function SetPlayer({ chosen, set, startHost, cancel, buttons, onStarted, onChanged, onSessionFailure }: {
   chosen: TacticSetChoice
   set: TacticSetState | null
   startHost: HTMLElement | null
+  cancel: ReactNode
   buttons: BoardButtons
   onStarted: (set: TacticSetState) => void
   /** The server's set is not the one shown any more. */
@@ -354,6 +395,7 @@ function SetPlayer({ chosen, set, startHost, buttons, onStarted, onChanged, onSe
     startLabel: startNext ?? (set === null || set.started === 0 ? 'Start' : `Go on with puzzle ${set.started + 1} of ${set.puzzles}`),
     startHost,
     buttons,
+    afterPlace: cancel,
     practice: false,
     nextLabel: startNext ?? 'Next puzzle',
     start: {

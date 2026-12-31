@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { requestBody, requestUrl, settle } from '../../test/fetchStub'
 import { ThinkingPractice, type ThinkingRoute } from '../practice/ThinkingPractice'
 import type { Woodpecker, WoodpeckerCycle, WoodpeckerKind, WoodpeckerSet } from './woodpeckerApi'
-import { accuracy, daysLeftText, pickedForText, setChoiceText, solvingTime, woodpeckerText } from './woodpeckerText'
+import { accuracy, daysLeftText, pickedForText, solvingTime, woodpeckerText } from './woodpeckerText'
 
 const BASE = '/api/training/woodpecker'
 const FEN = 'r5k1/5ppp/8/8/8/8/3R1PPP/3R2K1 w - - 0 1'
@@ -42,6 +42,11 @@ function set(values: Partial<WoodpeckerSet> = {}): WoodpeckerSet {
   }
 }
 
+const CORPUS = {
+  fileKept: true, stored: { importerVersion: 'v1' }, latestImport: null,
+  level: { automatic: true, rating: 1650, features: [{ feature: 'woodpecker', rating: null, low: 1400, high: 1450, waiting: false }] },
+}
+
 function overview(sets: Partial<Record<WoodpeckerKind, WoodpeckerSet>> = {}, values: Partial<Woodpecker> = {}): Woodpecker {
   return {
     low: 1400, high: 1450, library: 'ready',
@@ -59,7 +64,7 @@ function open(route: ThinkingRoute, onSessionFailure = vi.fn()) {
 
 const HOME: ThinkingRoute = { kind: 'woodpecker', set: null }
 const choose = (kind: WoodpeckerKind) =>
-  fireEvent.change(screen.getByRole('combobox', { name: 'Set' }), { target: { value: kind } })
+  fireEvent.click(screen.getByRole('radio', { name: { mixed: 'Mixed', middlegame: 'Middlegame', opening: 'Opening' }[kind] }))
 const ATTEMPT = { attemptId: 7, positionFen: FEN, setupMove: 'g7g8', cycle: 2, position: 35, size: 500 }
 
 describe('the Woodpecker page', () => {
@@ -77,8 +82,10 @@ describe('the Woodpecker page', () => {
     open(HOME)
 
     expect(await screen.findByRole('button', { name: 'Continue' })).toBeEnabled()
-    expect(screen.getAllByRole('option').map((option) => option.textContent))
-      .toEqual(['Mixed, cycle 1, 34 of 500', 'Middlegame, cycle 1, 34 of 500', 'Opening, finished'])
+    // The boxes name the sets and nothing else.
+    expect(within(screen.getByRole('group', { name: 'Set' })).getAllByRole('radio').map((radio) => radio.parentElement?.textContent))
+      .toEqual(['Mixed', 'Middlegame', 'Opening'])
+    expect(screen.getByRole('radio', { name: 'Mixed' })).toBeChecked()
     expect(screen.getByText('34 of 500')).toBeInTheDocument()
     expect(screen.getByText('Day 3 of 28, 25 days left.')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Questions before you move' })).toBeInTheDocument()
@@ -96,8 +103,8 @@ describe('the Woodpecker page', () => {
     expect(screen.getByRole('button', { name: 'Start cycle 2' })).toBeEnabled()
     choose('opening')
     expect(screen.getByText(/whole set in one day/)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Start a new set' })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Start a new set' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'New set' })).toBeDisabled()
     expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
   })
 
@@ -135,16 +142,16 @@ describe('the Woodpecker page', () => {
   it('opens the set of the address, else the last one, else one that is being solved', async () => {
     stub((request) => request === `GET ${BASE}` ? response(overview({ middlegame: set() })) : undefined)
     const first = renderWithRouter(<ThinkingPractice connectionState="connected" route={HOME} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('combobox', { name: 'Set' })).toHaveValue('middlegame')
+    expect(await screen.findByRole('radio', { name: 'Middlegame' })).toBeChecked()
     choose('opening')
     first.unmount()
 
     const second = renderWithRouter(<ThinkingPractice connectionState="connected" route={HOME} onSessionFailure={vi.fn()} />)
-    expect(await screen.findByRole('combobox', { name: 'Set' })).toHaveValue('opening')
+    expect(await screen.findByRole('radio', { name: 'Opening' })).toBeChecked()
     second.unmount()
 
     open({ kind: 'woodpecker', set: 'mixed' })
-    expect(await screen.findByRole('combobox', { name: 'Set' })).toHaveValue('mixed')
+    expect(await screen.findByRole('radio', { name: 'Mixed' })).toBeChecked()
   })
 
   it('offers a new set after a rating change, and asks before it ends the old one', async () => {
@@ -155,18 +162,19 @@ describe('the Woodpecker page', () => {
     })
     open(HOME)
     expect(await screen.findByText(/Your Woodpecker rating changed\..*rated 1300–1349/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Start a new set' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New set' }))
+    expect(screen.getByRole('dialog', { name: 'New set' })).toHaveFocus()
     expect(screen.getByText(/Its results stay under Results/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Keep this set' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Keep this set' }))
-    expect(screen.getByRole('button', { name: 'Start a new set' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(requests.filter((request) => request.startsWith('POST'))).toEqual([])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start a new set' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New set' }))
     fireEvent.click(screen.getByRole('button', { name: 'End it and start a new set' }))
     await waitFor(() => expect(requests).toContain(`POST ${BASE}/mixed/sets`))
     // The new set waits for Start, so its clock does not run yet.
-    expect(await screen.findByRole('button', { name: 'Start a new set' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
     expect(requests).not.toContain(`POST ${BASE}/sets/9/attempts`)
   })
 
@@ -193,7 +201,7 @@ describe('the Woodpecker page', () => {
     open(HOME)
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Start a new set' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New set' })).toBeDisabled()
     choose('opening')
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
   })
@@ -266,6 +274,31 @@ describe('solving a Woodpecker set', () => {
     const puzzle = within(screen.getByRole('region', { name: 'White to move' }))
     expect(puzzle.queryByText(/Training List|Rating/)).not.toBeInTheDocument()
     expect(requests.filter((request) => request === `POST ${BASE}/sets/3/attempts`)).toHaveLength(1)
+  })
+
+  it('has the board\'s buttons, with its rating behind the gear', async () => {
+    solving((request) => request === 'GET /api/admin/puzzle-corpus' ? response(CORPUS) : undefined)
+    open(SOLVE)
+    const start = await screen.findByRole('button', { name: 'Continue' })
+    const menu = () => screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+      .filter((label) => ['First position', 'Previous move', 'Next move', 'Last position', 'New set', 'Flip board', 'Settings'].includes(label ?? ''))
+    const all = ['First position', 'Previous move', 'Next move', 'Last position', 'New set', 'Flip board', 'Settings']
+    expect(menu()).toEqual(all)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    const settings = within(screen.getByRole('dialog', { name: 'Settings' }))
+    expect(await settings.findByRole('button', { name: 'Change the rating here' })).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus()
+
+    fireEvent.click(start)
+    await screen.findByRole('heading', { name: 'White to move' })
+    expect(menu()).toEqual(all)
+    expect(screen.queryByRole('button', { name: 'Draw arrow' })).not.toBeInTheDocument()
+    const squares = () => [...document.querySelectorAll('[data-square]')].map((square) => square.getAttribute('data-square'))
+    expect(squares()[0]).toBe('a8')
+    fireEvent.click(screen.getByRole('button', { name: 'Flip board' }))
+    expect(squares()[0]).toBe('h1')
   })
 
   it('hides the board while paused', async () => {
@@ -362,11 +395,6 @@ describe('the Woodpecker texts', () => {
     expect(accuracy({ done: 0, solved: 0 })).toBe('–')
     expect(['discoveredAttack', 'attackingF2F7', 'backRankMate', "Queen's Gambit", 'constructor'].map(pickedForText))
       .toEqual(['Discovered attack', 'Attacking f2 or f7', 'Back rank mate', "Queen's Gambit", 'Constructor'])
-  })
-
-  it('says where a set stands in the list of sets', () => {
-    expect(overview({ mixed: set(), opening: set({ status: 'finished' }) }).kinds.map(setChoiceText))
-      .toEqual(['Mixed, cycle 1, 34 of 500', 'Middlegame, not started', 'Opening, finished'])
   })
 
   it('sums the sets up for the Practice card', () => {

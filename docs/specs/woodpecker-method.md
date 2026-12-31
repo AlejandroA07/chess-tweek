@@ -55,13 +55,14 @@ For each cycle: the days, the solving time, the points, the accuracy (the share 
 
 One screen, as the owner asked on 2026-12-31: the board, with every choice beside it. It is the layout of Tactic patterns (`pattern-families.md`, "The Tactic patterns page") and uses the same shared part, `BoardWithChoices`.
 
-- **Left of the board:** the **Set** with where each one stands, what it holds, its cycle, puzzles done and ratings, and the method in short. **Start a new set** asks before it ends a set. **Settings** folds away Woodpecker's own rating.
-- **Right of the board:** what comes next with its button, then the open puzzle, the questions to ask before a move, and Pause and Show solution.
+- **Left of the board:** a box for each set, with only its name. Under the boxes: what the chosen set holds, its cycle, puzzles done and ratings, what comes next, **Start**, and the method in short.
+- **Right of the board:** the open puzzle with Pause and Show solution, the questions to ask before a move, and at the foot the Explorer's buttons.
+- **The Explorer's buttons:** the step arrows; **New set**, which asks before it ends an unfinished set; **Flip board**, until the next puzzle; and the settings gear with Woodpecker's own rating. There is no Draw arrow button; right-drag still draws.
 - **Start.** The starting position stands on the board until the owner presses Start, Continue or Start cycle, because opening a puzzle starts its clock.
 
 As built, for the owner to change:
 
-- **Results** take the board's place, because the tables need its width. They show the chosen set and its earlier sets. The button is not there while a puzzle is open, so the position is never hidden while its clock runs.
+- **Results** take the board's place, because the tables need its width. They show the chosen set and its earlier sets. The button stands beside Start and is not there while a puzzle is open, so the position is never hidden while its clock runs.
 - Choosing another set during a puzzle leaves that puzzle, which starts again later (see "Solving").
 - A new set that replaces an unfinished one waits for Start.
 - The next visit opens with the last set. It is remembered on this Mac, not in the database. The first time it is a set that is being solved, or else Mixed.

@@ -37,14 +37,6 @@ export function setsWithResults({ current, earlier }: WoodpeckerEntry) {
   return [...(current === null ? [] : [current]), ...earlier].filter(({ cycles }) => cycles[0].done > 0)
 }
 
-/** A set in the list to choose from: where it stands, in a few words. */
-export function setChoiceText({ kind, current }: WoodpeckerEntry) {
-  const { name } = WOODPECKER_KINDS[kind]
-  if (current === null) return `${name}, not started`
-  if (current.status === 'finished') return `${name}, finished`
-  return `${name}, cycle ${currentCycle(current).number}, ${currentCycle(current).done} of ${current.size}`
-}
-
 /** The Practice card's status: where each set in use stands. */
 export function woodpeckerText({ kinds }: Woodpecker) {
   const sets = kinds.flatMap(({ kind, current }) => current === null || current.status === 'finished' ? [] : [

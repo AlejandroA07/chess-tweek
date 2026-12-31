@@ -1,6 +1,97 @@
-/* Woodpecker (docs/specs/woodpecker-method.md). The choices beside the board use the styles of Tactic patterns. */
+/* Woodpecker (docs/specs/woodpecker-method.md, "The page"): the set and Start to the left of the board. */
 
-.next {
+.page {
+  width: 100%;
+  display: grid;
+}
+
+/* A box for each set. The radio button itself is hidden; its box shows the choice and the focus. */
+.sets {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.set {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.set:hover {
+  background: var(--color-surface-subtle);
+}
+
+.set:has(input:checked) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.set:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.set input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.start {
+  display: grid;
+  flex: none;
+  gap: var(--space-3);
+  font-size: 0.9375rem;
+}
+
+.start p,
+.note {
+  margin: 0;
+}
+
+.note {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+/* Opens upwards from the board's buttons, as the Explorer's settings do. */
+.box {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-warm);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.8125rem;
+}
+
+.box:focus {
+  outline: none;
+}
+
+.box p {
   margin: 0;
 }
 

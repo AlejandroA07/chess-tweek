@@ -235,13 +235,13 @@ describe('Tactical recognition', () => {
     // Focus moves in an effect, just after the page has drawn.
     await waitFor(() => expect(screen.getByRole('heading', { name: 'White to move' })).toHaveFocus())
     // Nothing else stands between the side to move and the questions.
-    for (const fact of ['Training List', 'Fast-solve limit', 'Wrong Moves', 'Set 2']) {
+    for (const fact of ['Training List', 'Fast-solve limit', 'Wrong Moves', 'Set']) {
       expect(screen.queryByText(fact)).not.toBeInTheDocument()
     }
     expect(screen.queryByRole('button', { name: 'Show solution' })).not.toBeInTheDocument()
     expect(screen.queryByText(/places this puzzle in Hard to Solve/)).not.toBeInTheDocument()
     expect(screen.getByText('19 of 20')).toBeInTheDocument()
-    expect(screen.getByText('Set 2: 19 of 20 played, 13 solved without a mistake.')).toBeInTheDocument()
+    expect(screen.getByText('This set: 19 of 20 played, 13 solved without a mistake.')).toBeInTheDocument()
     await solution()
     expect(await screen.findByRole('link', { name: 'Open the source game on Lichess' })).toBeInTheDocument()
     expect(screen.queryByText(/is finished/)).not.toBeInTheDocument()
@@ -249,12 +249,12 @@ describe('Tactical recognition', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }))
     expect(await screen.findByText('20 of 20')).toBeInTheDocument()
     await solution()
-    expect(await screen.findByText('Set 2 is finished:')).toBeInTheDocument()
+    expect(await screen.findByText('This set is finished:')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
     expect(screen.getByText(/13 of 20 solved without a mistake\.$/, { selector: '[role="status"]' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Start set 3' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new set' }))
     expect(await screen.findByText('1 of 20')).toBeInTheDocument()
-    expect(screen.getByText('Set 3: 1 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
+    expect(screen.getByText('This set: 1 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
     const own = (action: string) => `POST ${BASE}/${choice}/${action}`
     expect(posts(requests).filter((request) => request.startsWith(`POST ${BASE}`)))
       .toEqual([own('attempts'), own('attempts'), own('sets'), own('attempts')])
@@ -291,7 +291,7 @@ describe('Tactical recognition', () => {
     const question = () => screen.queryByRole('group', { name: 'Cancel the set' })
     const cancel = screen.getByRole('button', { name: 'Cancel' })
     fireEvent.click(cancel)
-    expect(question()).toHaveTextContent('Cancel set 1? The 19 puzzles you did not start can come again later.')
+    expect(question()).toHaveTextContent('Cancel this set? The 19 puzzles you did not start can come again later.')
     expect(screen.getByRole('button', { name: 'Keep this set' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Keep this set' }))
     expect(question()).not.toBeInTheDocument()
@@ -305,7 +305,7 @@ describe('Tactical recognition', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel set' }))
     expect(await start()).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
-    expect(screen.getByText('Set 2: 0 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
+    expect(screen.getByText('This set: 0 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
   })
 
   it('offers the next set after one that another window finished', async () => {
@@ -320,7 +320,7 @@ describe('Tactical recognition', () => {
     show()
     fireEvent.click(await start())
     expect(await screen.findByRole('alert')).toHaveTextContent('This set is finished.')
-    fireEvent.click(await screen.findByRole('button', { name: 'Start set 2' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a new set' }))
     expect(await screen.findByText('1 of 20')).toBeInTheDocument()
   })
 
@@ -408,7 +408,7 @@ describe('Tactical recognition', () => {
       fireEvent.click(within(box()).getByRole('button', { name: 'New set' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('A new set could not be made. This one is unchanged; try again.')
       fireEvent.click(within(box()).getByRole('button', { name: 'New set' }))
-      expect(await screen.findByText('Set 2: 0 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
+      expect(await screen.findByText('This set: 0 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
       expect(await start()).toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })

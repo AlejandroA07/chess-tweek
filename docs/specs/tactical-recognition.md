@@ -48,7 +48,7 @@ A tactic or choice needs at least 10 puzzles at the rating. One with fewer is sh
 - **Parts** of a set with the fewest pieces first (`TacticSetPicker`): puzzles 1 to 3 have at most 12 pieces; 4 to 14 have 13 to 18; 15 to 20 have 19 or more pieces and at least three moves to find. Where a part runs short, the nearest other puzzles fill it. A smaller set keeps the same proportions, and a choice with 20 puzzles or fewer is one set.
 - **Not had yet** means no attempt on the puzzle anywhere in the app. After those come the puzzles whose last attempt is oldest. Mastered puzzles are left out.
 - **Each choice has its own present set for each order,** kept for the account with its number. It goes on where the owner stopped, also after a restart of the app. A puzzle counts as played once it is started, so one that is left unfinished is skipped.
-- **At the end** the page says how many were solved without a wrong move, a hint or Show solution, and offers the next set. **New set** leaves the present one after a question.
+- **At the end** the page says how many were solved without a wrong move, a hint or Show solution, and offers a new set. Sets have no number on the page (owner decision, 2026-12-31). **New set** leaves the present one after a question.
 - **A new rating level** keeps the sets of the steps that stay, and those of all ratings together. The sets of steps that disappear are forgotten, and Settings says how many before it happens.
 - Attempts are ordinary Puzzle attempts, so they update the Training Lists.
 

@@ -237,7 +237,7 @@ function Notes({ options, set }: { options: TacticOptions; set: TacticSetState |
         {options.puzzles.second > 20 ? 'Each set has 20 puzzles at random, ' : 'These puzzles all fit in one set, '}
         {ORDER_NOTES[options.chosen.order]}
       </p>
-      {set && <p>Set {set.number}: {set.started} of {set.puzzles} played, {set.clean} solved without a mistake.</p>}
+      {set && <p>This set: {set.started} of {set.puzzles} played, {set.clean} solved without a mistake.</p>}
     </div>
   )
 }
@@ -349,7 +349,7 @@ function NewSetQuestion({ newSet, set, cancels = false, onClose }: {
   return (
     <>
       <p>
-        <strong>{cancels ? `Cancel set ${set.number}?` : `Leave set ${set.number} for a new one?`}</strong>{' '}
+        <strong>{cancels ? 'Cancel this set?' : 'Leave this set for a new one?'}</strong>{' '}
         {left > 0 && `The ${left === 1 ? 'puzzle' : `${left} puzzles`} you did not start can come again later. `}
         Your results and Training Lists stay.
       </p>
@@ -389,7 +389,7 @@ function SetPlayer({ chosen, set, startHost, cancel, buttons, onStarted, onChang
   onSessionFailure: (failure: SessionFailure) => void
 }) {
   const finished = isFinished(set)
-  const startNext = set === null || !finished ? null : `Start set ${set.number + 1}`
+  const startNext = set === null || !finished ? null : 'Start a new set'
   const source: PlayerSource<PuzzleCompletion> = {
     key: Object.values(chosen).join('/'),
     startLabel: startNext ?? (set === null || set.started === 0 ? 'Start' : `Go on with puzzle ${set.started + 1} of ${set.puzzles}`),
@@ -420,7 +420,7 @@ function SetPlayer({ chosen, set, startHost, cancel, buttons, onStarted, onChang
             name: `Puzzle ${attempt.externalId}`,
             detail: `Lichess ${attempt.rating}`,
             discardable: false,
-            fact: { label: `Set ${next.set.number}`, value: `${next.set.started} of ${next.set.puzzles}` },
+            fact: { label: 'Set', value: `${next.set.started} of ${next.set.puzzles}` },
           }
         } catch (failure) {
           // Another window finished the set.
@@ -441,7 +441,7 @@ function SetPlayer({ chosen, set, startHost, cancel, buttons, onStarted, onChang
     completionExtra: (completion) => (
       <>
         {finished && set !== null && (
-          <p role="status"><strong>Set {set.number} is finished:</strong> {set.clean} of {set.puzzles} solved without a mistake.</p>
+          <p role="status"><strong>This set is finished:</strong> {set.clean} of {set.puzzles} solved without a mistake.</p>
         )}
         <p className={puzzleStyles.muted}>The board stays open: keep moving pieces to explore. These moves are not checked or saved.</p>
         <a className={puzzleStyles.externalLink} href={completion.gameUrl} target="_blank" rel="noreferrer">

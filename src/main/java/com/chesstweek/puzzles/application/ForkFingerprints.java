@@ -12,7 +12,6 @@ import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-
 /**
  * The fork family of a Puzzle (Stage 9B, {@code docs/specs/tactical-recognition.md}): the
  * solution's moves before the fork, the forking piece, and what it forks, without squares, so the

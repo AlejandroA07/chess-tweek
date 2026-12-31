@@ -77,7 +77,7 @@ A user-visible selection of Puzzle references organized by a Theme, Opening Tag,
 _Avoid_: Puzzle copy, method library
 
 **Tactic Set**:
-Up to 20 Puzzles of one tactic, drawn at random for the owner's choice of piece, detail and rating step in **Tactical recognition** (`docs/specs/tactical-recognition.md`). A set goes from clear boards to crowded ones with more moves to find. The choices come from each Puzzle's pattern, stored as its fingerprint. The page was named Fork families, then Tactic patterns.
+Up to 20 Puzzles of one tactic, drawn at random for the owner's choice of piece, detail and rating step in **Tactical recognition** (`docs/specs/tactical-recognition.md`). A set is played from the easiest, from the fewest pieces, or in no order. The choices come from each Puzzle's pattern, stored as its fingerprint. The page was named Fork families, then Tactic patterns.
 _Avoid_: Package, pattern family, motif group
 
 **Motif**:

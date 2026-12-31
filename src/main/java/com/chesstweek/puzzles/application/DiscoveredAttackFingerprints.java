@@ -11,9 +11,8 @@ import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-
 /**
- * The discovered attack family of a Puzzle ({@code docs/specs/tactical-recognition.md}, decision 4): the
+ * The discovered attack family of a Puzzle ({@code docs/specs/pattern-families.md}, decision 4): the
  * solution's moves up to the one that opens the line, the piece the line belongs to, the piece that
  * moved away, the piece attacked, and what the discovery does, without squares, so the same pattern
  * anywhere on the board and for either colour is one family.

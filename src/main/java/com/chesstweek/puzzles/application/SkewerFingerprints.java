@@ -11,9 +11,8 @@ import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-
 /**
- * The skewer family of a Puzzle ({@code docs/specs/tactical-recognition.md}, decision 4): the solution's
+ * The skewer family of a Puzzle ({@code docs/specs/pattern-families.md}, decision 4): the solution's
  * moves up to the skewer, the skewering piece, the piece in front, and the piece behind it, without
  * squares, so the same pattern anywhere on the board and for either colour is one family.
  *

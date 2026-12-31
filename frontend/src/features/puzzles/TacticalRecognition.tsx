@@ -111,11 +111,9 @@ export function TacticalRecognition({ onSessionFailure }: { onSessionFailure: (f
           <SetPlayer key={`${Object.values(chosen).join('/')}/${draws}`} chosen={chosen} set={set.data} startHost={startHost}
             buttons={buttons(newSet(chosen, set.data))}
             cancel={<CancelSet newSet={newSet(chosen, set.data)} />}
-            onStarted={(started) => {
-              // Keeps this choice for the next visit, and the page in step with the puzzle that was started.
-              choose({})
-              queryClient.setQueryData<TacticSetState | null>(setQuery(chosen), started)
-            }}
+            // Keeps this choice for the next visit. Not once the puzzle is there: another may be chosen by then.
+            onStart={() => choose({})}
+            onStarted={(started) => queryClient.setQueryData<TacticSetState | null>(setQuery(chosen), started)}
             onChanged={() => queryClient.invalidateQueries({ queryKey: setQuery(chosen) })}
             onSessionFailure={onSessionFailure} />
         ) : <NoPuzzle buttons={buttons(null)} />}
@@ -377,12 +375,13 @@ function isFinished(set: TacticSetState | null) {
 }
 
 /** The shared player for the choice's sets, waiting for Start. */
-function SetPlayer({ chosen, set, startHost, cancel, buttons, onStarted, onChanged, onSessionFailure }: {
+function SetPlayer({ chosen, set, startHost, cancel, buttons, onStart, onStarted, onChanged, onSessionFailure }: {
   chosen: TacticSetChoice
   set: TacticSetState | null
   startHost: HTMLElement | null
   cancel: ReactNode
   buttons: BoardButtons
+  onStart: () => void
   onStarted: (set: TacticSetState) => void
   /** The server's set is not the one shown any more. */
   onChanged: () => Promise<unknown>
@@ -401,6 +400,7 @@ function SetPlayer({ chosen, set, startHost, cancel, buttons, onStarted, onChang
     start: {
       kind: 'single',
       next: async () => {
+        onStart()
         if (finished) {
           await drawTacticSet(chosen)
           await onChanged()

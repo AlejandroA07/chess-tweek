@@ -80,7 +80,7 @@ const DASHBOARD_CARDS: { title: string; detail: string; href: string; status: ke
   },
   {
     title: 'Tactical recognition',
-    detail: 'Lichess puzzles of one tactic and piece, in sets of 20 that go from clear boards to crowded ones.',
+    detail: 'Lichess puzzles of one tactic and piece, in random sets of 20 at the rating you choose.',
     href: TACTICAL_RECOGNITION,
     status: 'tactics',
   },

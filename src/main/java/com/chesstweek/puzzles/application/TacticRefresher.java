@@ -26,7 +26,7 @@ import com.chesstweek.puzzles.api.Tactics;
  *       transactions ({@link #prepare}), because the chess rules take longer than a request waits for the
  *       database; then the members inside it, like the pattern index;
  *   <li>at startup only when needed: missing fingerprints are filled, as after a rules change, and the
- *       members are rebuilt after a fill or when there are none (once after migration V78, and after a
+ *       members are rebuilt after a fill or when there are none (once after migration V79, and after a
  *       restore). It runs after the migrations and before the web server accepts requests, so no request
  *       can race it. Otherwise startup writes nothing. A failure there is logged and never stops the
  *       application; the next start tries again.

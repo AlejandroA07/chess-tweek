@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
+import { act, fireEvent, screen, waitFor, within, renderWithRouter } from '../../test/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThinkingPractice } from '../practice/ThinkingPractice'
 import { requestUrl, settle } from '../../test/fetchStub'
@@ -306,6 +306,30 @@ describe('Tactical recognition', () => {
     expect(await start()).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'The starting position' })).toBeInTheDocument()
     expect(screen.getByText('This set: 0 of 20 played, 0 solved without a mistake.')).toBeInTheDocument()
+  })
+
+  it('keeps a tactic chosen while the first puzzle of another is still loading', async () => {
+    const requests = serve()
+    const answered = vi.mocked(fetch).getMockImplementation()!
+    let arrive = () => {}
+    const arrived = new Promise<void>((resolve) => { arrive = resolve })
+    vi.mocked(fetch).mockImplementation(async (...call) => {
+      const answer = await answered(...call)
+      if (requestUrl(call[0]).endsWith('/attempts')) await arrived
+      return answer
+    })
+    show()
+    fireEvent.click(await start())
+    await waitFor(() => expect(posts(requests)).toHaveLength(1))
+    await pick(/^Pin/)
+    expect(await start()).toBeInTheDocument()
+    await act(async () => {
+      arrive()
+      await arrived
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(screen.getByLabelText('Piece that pins')).toBeInTheDocument()
+    expect(localStorage.getItem('chess-tweek.tactical-recognition.choice')).toContain('"pin"')
   })
 
   it('offers the next set after one that another window finished', async () => {

@@ -12,7 +12,6 @@ import io.github.wolfraam.chessgame.board.Side;
 import io.github.wolfraam.chessgame.board.Square;
 import io.github.wolfraam.chessgame.move.Move;
 
-
 /**
  * A solution as it is played, for the patterns of whole Themes ({@link MotifFingerprints},
  * {@link AdvancedThemeFingerprints}): the position before each move, the moves, and the position after the

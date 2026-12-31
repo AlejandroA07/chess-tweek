@@ -345,7 +345,6 @@ export function InteractiveChessBoard({
 
   const choose = (square: string, piece: Piece | null) => {
     if (disabled) return
-    if (!annotationMode && returnToLatest()) return
     if (annotationMode) {
       if (arrowStart === null) {
         beginArrow(square)

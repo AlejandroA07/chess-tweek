@@ -232,7 +232,8 @@ describe('Tactic patterns', () => {
     show(PAGE)
     fireEvent.click(await start())
 
-    expect(await screen.findByRole('heading', { name: 'White to move' })).toHaveFocus()
+    // Focus moves in an effect, just after the page has drawn.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'White to move' })).toHaveFocus())
     expect(screen.getByText('35 of 25,659')).toBeInTheDocument()
     expect(screen.getByText('At puzzle 35 of 25,659.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show solution' }))
@@ -241,7 +242,7 @@ describe('Tactic patterns', () => {
 
     // Trying again cannot help, so nothing offers it.
     expect(await screen.findByRole('alert')).toHaveTextContent('No puzzle is left after your place in this package.')
-    expect(screen.getByRole('heading', { name: 'No puzzle is open' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'No puzzle is open' })).toHaveFocus())
     expect(screen.queryByRole('button', { name: 'Try another puzzle' })).not.toBeInTheDocument()
     expect(requests.filter((request) => request.endsWith('/1500-1700/attempts'))).toHaveLength(2)
   })

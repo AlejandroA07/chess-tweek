@@ -104,8 +104,9 @@ test('takes no puzzle move from an earlier position, and says so', async ({ page
   await page.getByRole('button', { name: 'g8, black king' }).waitFor()
   await page.mouse.wheel(0, -3)
   await page.getByRole('button', { name: 'c8, white knight' }).click()
+  await page.getByRole('button', { name: 'e7, empty' }).click()
 
-  await expect(page.getByRole('button', { name: 'e7, white knight' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'e7, white knight' })).toHaveAttribute('aria-pressed', 'false')
   const message = page.getByText(/That was an earlier position/)
   await expect(message).toBeInViewport({ ratio: 1 })
   expect((await boxOf(message)).height).toBeGreaterThan(10)

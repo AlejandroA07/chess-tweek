@@ -576,13 +576,17 @@ describe('InteractiveChessBoard', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'First position' }))
     const queen = screen.getByRole('button', { name: 'b3, black queen' })
-    if (how === 'clicks') fireEvent.click(queen)
-    else {
+    if (how === 'clicks') {
+      fireEvent.click(queen)
+      fireEvent.click(screen.getByRole('button', { name: 'c4, empty' }))
+    } else {
       fireEvent.pointerDown(queen, { button: 0, isPrimary: true })
       fireEvent.pointerUp(screen.getByRole('button', { name: 'c4, empty' }), { button: 0, isPrimary: true })
     }
     expect(onMove).not.toHaveBeenCalled()
     expect(screen.getByText(/That was an earlier position/)).toBeInTheDocument()
+    // The whole move is dropped: no piece of the present position is left picked up.
+    expect(screen.getByRole('button', { name: 'c4, black queen' })).toHaveAttribute('aria-pressed', 'false')
 
     fireEvent.click(screen.getByRole('button', { name: 'c4, black queen' }))
     fireEvent.click(screen.getByRole('button', { name: 'c5, white bishop' }))
